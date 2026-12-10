@@ -2,7 +2,9 @@
 // (migration 00139) per name a stored version depends on, in the kind its format names it, with the range it asks for, and the names a
 // version provides (Debian's Provides). A format's extractor reads them from the format's own stored rows where those are written (a
 // local publish's commit, a remote's fill or describe) and hands them to [Put]; the task describe's entry [Fill] reads what was
-// stored before, from the same rows, without reading an archive. The reads are the package view's (internal/packages/view).
+// stored before, from the same rows, without reading an archive. A version's mark (package_dependency_reads) is the lock of its rows:
+// [Put] takes it first, [Fill] claims it only where no current extractor marked the version, so the two never write over each other.
+// The reads are the package view's (internal/packages/view).
 package dependents
 
 import (
@@ -86,16 +88,38 @@ func Queries(tx meta.Tx) (*q.Queries, error) {
 	return q.New(ptx), nil
 }
 
-// Put replaces the rows of a version with deps and marks the version read by the current extractor, in the transaction of qs. A version
-// that no longer exists writes nothing.
+// Put replaces the rows of a version with deps and marks the version read by the current extractor, in the transaction of qs. It takes
+// the version's mark first, which holds every other writer of the version until the transaction ends. A version that no longer exists
+// writes nothing.
 func Put(ctx context.Context, qs *q.Queries, versionID int64, deps []Dependency) error {
+	if err := qs.PackageDependenciesMark(ctx, q.PackageDependenciesMarkParams{VersionID: versionID, Reader: Reader}); err != nil {
+		return err
+	}
+	return write(ctx, qs, versionID, deps)
+}
+
+// PutFrom is [Put] with the dependencies src reads after the mark: for an extractor whose version's facts other transactions write too
+// (Debian's files of a version, one per architecture), which reads them once those are committed.
+func PutFrom(ctx context.Context, qs *q.Queries, versionID int64, src Source) error {
+	if err := qs.PackageDependenciesMark(ctx, q.PackageDependenciesMarkParams{VersionID: versionID, Reader: Reader}); err != nil {
+		return err
+	}
+	deps, err := src(ctx, qs, []int64{versionID})
+	if err != nil {
+		return err
+	}
+	return write(ctx, qs, versionID, deps[versionID])
+}
+
+// write replaces the rows of a version whose mark the transaction holds.
+func write(ctx context.Context, qs *q.Queries, versionID int64, deps []Dependency) error {
 	if err := qs.PackageDependenciesClear(ctx, versionID); err != nil {
 		return err
 	}
 	deps = clean(deps)
 	p := q.PackageDependenciesPutParams{
-		VersionID: versionID, Reader: Reader,
-		Names: make([]string, len(deps)), Kinds: make([]string, len(deps)), Ranges: make([]string, len(deps)), Provides: make([]bool, len(deps)),
+		VersionID: versionID,
+		Names:     make([]string, len(deps)), Kinds: make([]string, len(deps)), Ranges: make([]string, len(deps)), Provides: make([]bool, len(deps)),
 	}
 	for i, d := range deps {
 		p.Names[i], p.Kinds[i], p.Ranges[i], p.Provides[i] = d.Name, d.Kind, d.Range, d.Provides

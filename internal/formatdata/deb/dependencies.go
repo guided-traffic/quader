@@ -86,11 +86,9 @@ func putDependencies(ctx context.Context, qs *q.Queries, itemID int64) error {
 	return rewriteDependencies(ctx, qs, versionID)
 }
 
-// rewriteDependencies writes the rows of a version from the control paragraphs of its live files; a version with none keeps no row.
+// rewriteDependencies writes the rows of a version from the control paragraphs of its live files; a version with none keeps no row. The
+// paragraphs are read after the version's mark, so that a file of another architecture that another transaction writes is read once it
+// is committed, not left out.
 func rewriteDependencies(ctx context.Context, qs *q.Queries, versionID int64) error {
-	deps, err := DependencySource(ctx, qs, []int64{versionID})
-	if err != nil {
-		return err
-	}
-	return dependents.Put(ctx, qs, versionID, deps[versionID])
+	return dependents.PutFrom(ctx, qs, versionID, DependencySource)
 }

@@ -2,7 +2,9 @@
 // package_runtimes (migration 00209) per runtime a stored version declares, by the product of the end-of-life data (internal/vuln/runtimeeol)
 // and the declaration as the version writes it. A format's extractor reads them from the format's own stored rows where those are written
 // (a local publish's commit, a remote's fill or describe) and hands them to [Put]; the task describe's entry [Fill] reads what was stored
-// before, from the same rows, without reading an archive. The grades read them (VulnRuntimeNeeds) and judge them against the release lines.
+// before, from the same rows, without reading an archive. A version's mark (package_runtime_reads) is the lock of its rows: [Put] takes it
+// first, [Fill] claims it only where no current extractor marked the version. The grades read the rows (VulnRuntimeNeeds) and judge them
+// against the release lines.
 //
 // The formats that declare a runtime are a table ([Formats], formats_test.go of internal/formats/all holds it against the registry): a new
 // format whose versions declare one adds its row there and in startRemoteDescribe, an extractor in internal/formatdata/<id> with one unit
@@ -100,14 +102,23 @@ func Queries(tx meta.Tx) (*q.Queries, error) {
 	return q.New(ptx), nil
 }
 
-// Put replaces the rows of a version with needs and marks the version read by the current extractor, in the transaction of qs. A version
-// that no longer exists writes nothing.
+// Put replaces the rows of a version with needs and marks the version read by the current extractor, in the transaction of qs. It takes
+// the version's mark first, which holds every other writer of the version until the transaction ends. A version that no longer exists
+// writes nothing.
 func Put(ctx context.Context, qs *q.Queries, versionID int64, needs []Need) error {
+	if err := qs.PackageRuntimesMark(ctx, q.PackageRuntimesMarkParams{VersionID: versionID, Reader: Reader}); err != nil {
+		return err
+	}
+	return write(ctx, qs, versionID, needs)
+}
+
+// write replaces the rows of a version whose mark the transaction holds.
+func write(ctx context.Context, qs *q.Queries, versionID int64, needs []Need) error {
 	if err := qs.PackageRuntimesClear(ctx, versionID); err != nil {
 		return err
 	}
 	needs = clean(needs)
-	p := q.PackageRuntimesPutParams{VersionID: versionID, Reader: Reader, Products: make([]string, len(needs)), Declared: make([]string, len(needs))}
+	p := q.PackageRuntimesPutParams{VersionID: versionID, Products: make([]string, len(needs)), Declared: make([]string, len(needs))}
 	for i, n := range needs {
 		p.Products[i], p.Declared[i] = n.Product, n.Declared
 	}

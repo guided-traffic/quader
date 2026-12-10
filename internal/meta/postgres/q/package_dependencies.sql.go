@@ -43,6 +43,41 @@ func (q *Queries) PackageDependenciesAnsible(ctx context.Context, versionIds []i
 	return items, nil
 }
 
+const packageDependenciesClaim = `-- name: PackageDependenciesClaim :many
+INSERT INTO package_dependency_reads (version_id, reader)
+SELECT pv.id, $1::integer FROM package_versions pv WHERE pv.id = ANY($2::bigint[]) ORDER BY pv.id
+ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader WHERE package_dependency_reads.reader < EXCLUDED.reader
+RETURNING version_id
+`
+
+type PackageDependenciesClaimParams struct {
+	Reader     int32
+	VersionIds []int64
+}
+
+// The task describe's mark: marks the versions read by the extractor of version reader where no mark of that reader or a later one is
+// there, and returns those, the versions the task writes. A version an extractor marks in an open transaction is waited for and then
+// left. The marks are taken in version order, so that two claims never wait for each other.
+func (q *Queries) PackageDependenciesClaim(ctx context.Context, arg PackageDependenciesClaimParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, packageDependenciesClaim, arg.Reader, arg.VersionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var version_id int64
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageDependenciesClear = `-- name: PackageDependenciesClear :exec
 
 DELETE FROM package_dependencies WHERE version_id = $1::bigint
@@ -52,7 +87,11 @@ DELETE FROM package_dependencies WHERE version_id = $1::bigint
 // extractor fills where the version's facts are written (internal/packages/dependents), and the selection of the task describe's
 // entry that fills it for what was stored before. The reads of the package view are in queries/package_view.sql
 // (PackageViewDependents, PackageViewDependentVersions, PackageViewProvided).
-// The rows of a version before its extractor writes them again: a version's dependencies are replaced, never merged.
+//
+// The mark of a version (package_dependency_reads) is the lock of its rows: every writer takes it before it clears and writes them, the
+// extractor unconditionally (PackageDependenciesMark), the task only where no current mark is there (PackageDependenciesClaim). The
+// writers of a version so run one after the other, and the task never replaces what an extractor wrote meanwhile.
+// The rows of a version before they are written again, after its mark: a version's dependencies are replaced, never merged.
 func (q *Queries) PackageDependenciesClear(ctx context.Context, versionID int64) error {
 	_, err := q.db.Exec(ctx, packageDependenciesClear, versionID)
 	return err
@@ -91,6 +130,24 @@ func (q *Queries) PackageDependenciesDebControls(ctx context.Context, versionIds
 		return nil, err
 	}
 	return items, nil
+}
+
+const packageDependenciesMark = `-- name: PackageDependenciesMark :exec
+INSERT INTO package_dependency_reads (version_id, reader)
+SELECT pv.id, $1::integer FROM package_versions pv WHERE pv.id = $2::bigint
+ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader
+`
+
+type PackageDependenciesMarkParams struct {
+	Reader    int32
+	VersionID int64
+}
+
+// Marks a version read by the extractor of version reader and locks the mark until the transaction ends; the extractor's first statement
+// for the version, before it clears and writes the rows. A version that no longer exists writes nothing.
+func (q *Queries) PackageDependenciesMark(ctx context.Context, arg PackageDependenciesMarkParams) error {
+	_, err := q.db.Exec(ctx, packageDependenciesMark, arg.Reader, arg.VersionID)
+	return err
 }
 
 const packageDependenciesNPMManifests = `-- name: PackageDependenciesNPMManifests :many
@@ -155,21 +212,13 @@ func (q *Queries) PackageDependenciesNuGetMetadata(ctx context.Context, versionI
 }
 
 const packageDependenciesPut = `-- name: PackageDependenciesPut :exec
-WITH v AS (
-  SELECT pv.id, p.repo_id
-    FROM package_versions pv
-    JOIN packages p ON p.id = pv.package_id
-   WHERE pv.id = $5::bigint
-), mark AS (
-  INSERT INTO package_dependency_reads (version_id, reader)
-  SELECT v.id, $6::integer FROM v
-  ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader
-)
 INSERT INTO package_dependencies (version_id, repo_id, name, kind, range, provides)
-SELECT v.id, v.repo_id, d.name, d.kind, d.range, d.provides
-  FROM v
+SELECT pv.id, p.repo_id, d.name, d.kind, d.range, d.provides
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
  CROSS JOIN (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS kind,
                     unnest($3::text[]) AS range, unnest($4::boolean[]) AS provides) d
+ WHERE pv.id = $5::bigint
 ON CONFLICT DO NOTHING
 `
 
@@ -179,12 +228,11 @@ type PackageDependenciesPutParams struct {
 	Ranges    []string
 	Provides  []bool
 	VersionID int64
-	Reader    int32
 }
 
-// The rows of a version, with its repository, and the mark that its dependencies were read by the extractor of version reader. The four
-// lists are side by side (unnest in the select list zips arrays of one length); a row that is there already is kept. A version that no
-// longer exists writes nothing.
+// The rows of a version, with its repository, after its mark (PackageDependenciesMark or PackageDependenciesClaim). The four lists are
+// side by side (unnest in the select list zips arrays of one length); a row that is there already is kept. A version that no longer
+// exists writes nothing.
 func (q *Queries) PackageDependenciesPut(ctx context.Context, arg PackageDependenciesPutParams) error {
 	_, err := q.db.Exec(ctx, packageDependenciesPut,
 		arg.Names,
@@ -192,7 +240,6 @@ func (q *Queries) PackageDependenciesPut(ctx context.Context, arg PackageDepende
 		arg.Ranges,
 		arg.Provides,
 		arg.VersionID,
-		arg.Reader,
 	)
 	return err
 }

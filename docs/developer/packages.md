@@ -153,7 +153,7 @@ R-API-086, Q-API-455 to Q-API-459, Q-API-490, Q-UI-1709, ADR-333. The rows are k
 | Path | Responsibility |
 |---|---|
 | [internal/formats/dependencies.go](../../internal/formats/dependencies.go) | `DependencyRanges`, the optional interface by which a format declares that its versions name dependencies and reads a range as its client does (`RangeHolds`: `RangeHolds`, `RangeOutside`, `RangeUnknown`); the implementations are `dependencies.go` of [npm](../../internal/formats/npm/dependencies.go), [nuget](../../internal/formats/nuget/dependencies.go), [deb](../../internal/formats/deb/dependencies.go) and [ansible](../../internal/formats/ansible/dependencies.go) (over `version.RequirementHolds`) |
-| [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (replaces a version's rows and marks it read by the extractor's version `Reader`, 2 since a Debian `Provides` keeps its version alone), `VersionOfItem`, and `Fill`, the entry of the task `describe` over each format's `Source` |
+| [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (marks a version read by the extractor's version `Reader`, 2 since a Debian `Provides` keeps its version alone, then replaces its rows), `PutFrom` (the same, reading a `Source` after the mark), `VersionOfItem`, and `Fill`, the entry of the task `describe` over each format's `Source` |
 | `Dependencies` and `DependencySource` of [npm](../../internal/formatdata/npm/dependencies.go), [nuget](../../internal/formatdata/nuget/dependencies.go), [deb](../../internal/formatdata/deb/dependencies.go), [ansible](../../internal/formatdata/ansible/dependencies.go) | Each format's extractor over its own stored row, with the format's name rule, and the read of its rows for the task |
 | [internal/packages/view/dependents.go](../../internal/packages/view/dependents.go) | `Service.Dependents` (the version on the page by `oneVersionHeld`, the repositories of the format the scope reads, the names the package provides, `PackageViewDependents` for the page of 50 and `total`, `PackageViewProvidedBy` and `PackageViewDependentRanges` for the marks; `marker.pick` chooses the newest version one of whose relations holds the version, each distinct relation read once through the adapter's `RangeReader`) and the filter `dependsOn` of `List` (`PackageViewDependentVersions`) |
 | [internal/api/v1/dependents_api.go](../../internal/api/v1/dependents_api.go) | `GET /api/v1/packages/{packageId}/versions/{version}/dependents`, and the reading of `dependsOn` for the list; both ask `formats.CapabilitiesFor(id).DependencyRanges` |
@@ -165,6 +165,20 @@ version, by the item's version), Ansible Galaxy's `PutVersion`, `PutCachedVersio
 those rows calls the format's `Dependencies` and `dependents.Put` beside it; a format that gains dependencies implements
 `formats.DependencyRanges` with its kit cases and adds an extractor, a `Source` in `dependencySources` and a unit case (the checklist of
 [formats.md](formats.md#how-to-add-a-format)).
+
+**The mark is the lock.** A version's row of `package_dependency_reads` serialises its writers: `Put` upserts it first, `Fill` claims it
+(`PackageDependenciesClaim`) only where no mark of the current `Reader` is there, and both clear and write the rows after it. A writer
+whose facts other transactions write too (Debian's files of a version) reads them after the mark (`PutFrom`). `package_runtimes` works
+the same way with `package_runtime_reads`. A writer `W` with the facts and the task's entry `F` on one version:
+
+| Order | What happens | Rows left |
+|---|---|---|
+| `W` commits before `F` selects | `F` does not select the version | `W`'s |
+| `W` commits between `F`'s select and its claim | the claim sees `W`'s mark and leaves the version | `W`'s |
+| `W` holds the mark when `F` claims | the claim waits for `W`'s commit, then leaves the version | `W`'s |
+| `F` claims before `W` marks | `W` waits for `F`'s commit, then clears `F`'s rows and writes | `W`'s |
+
+`F` claims its batch in version order and a writer marks one version, so the two never wait for each other in a circle.
 
 **The marks** (Q-API-456 as revised, Q-API-490). The first statement chooses the page of at most 50 dependents by name and counts them,
 as before. The second reads, for those dependents alone, each distinct relation `(kind, via, range)` with the newest visible version that

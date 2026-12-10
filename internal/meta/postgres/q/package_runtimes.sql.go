@@ -43,6 +43,40 @@ func (q *Queries) PackageRuntimesAnsible(ctx context.Context, versionIds []int64
 	return items, nil
 }
 
+const packageRuntimesClaim = `-- name: PackageRuntimesClaim :many
+INSERT INTO package_runtime_reads (version_id, reader)
+SELECT pv.id, $1::integer FROM package_versions pv WHERE pv.id = ANY($2::bigint[]) ORDER BY pv.id
+ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader WHERE package_runtime_reads.reader < EXCLUDED.reader
+RETURNING version_id
+`
+
+type PackageRuntimesClaimParams struct {
+	Reader     int32
+	VersionIds []int64
+}
+
+// The task describe's mark: marks the versions read by the extractor of version reader where no mark of that reader or a later one is
+// there, and returns those, the versions the task writes; a mark taken in an open transaction is waited for. In version order.
+func (q *Queries) PackageRuntimesClaim(ctx context.Context, arg PackageRuntimesClaimParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, packageRuntimesClaim, arg.Reader, arg.VersionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var version_id int64
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageRuntimesClear = `-- name: PackageRuntimesClear :exec
 
 DELETE FROM package_runtimes WHERE version_id = $1::bigint
@@ -50,25 +84,38 @@ DELETE FROM package_runtimes WHERE version_id = $1::bigint
 
 // The runtimes package versions declare (vulnerability-scanning.md R-VULN-038): the writes of package_runtimes (migration 00209), which a
 // format's extractor fills where the version's facts are written (internal/packages/runtimes), and the selection of the task describe's
-// entry that fills it for what was stored before. The read of the grades is VulnRuntimeNeeds (queries/vuln_api.sql).
-// The rows of a version before its extractor writes them again: a version's runtimes are replaced, never merged.
+// entry that fills it for what was stored before. The read of the grades is VulnRuntimeNeeds (queries/vuln_api.sql). The mark
+// (package_runtime_reads) is the lock of a version's rows, as package_dependency_reads is of its dependencies (package_dependencies.sql).
+// The rows of a version before they are written again, after its mark: a version's runtimes are replaced, never merged.
 func (q *Queries) PackageRuntimesClear(ctx context.Context, versionID int64) error {
 	_, err := q.db.Exec(ctx, packageRuntimesClear, versionID)
 	return err
 }
 
+const packageRuntimesMark = `-- name: PackageRuntimesMark :exec
+INSERT INTO package_runtime_reads (version_id, reader)
+SELECT pv.id, $1::integer FROM package_versions pv WHERE pv.id = $2::bigint
+ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader
+`
+
+type PackageRuntimesMarkParams struct {
+	Reader    int32
+	VersionID int64
+}
+
+// Marks a version's runtimes read by the extractor of version reader and locks the mark until the transaction ends; the extractor's first
+// statement for the version, before it clears and writes the rows. A version that no longer exists writes nothing.
+func (q *Queries) PackageRuntimesMark(ctx context.Context, arg PackageRuntimesMarkParams) error {
+	_, err := q.db.Exec(ctx, packageRuntimesMark, arg.Reader, arg.VersionID)
+	return err
+}
+
 const packageRuntimesPut = `-- name: PackageRuntimesPut :exec
-WITH v AS (
-  SELECT pv.id FROM package_versions pv WHERE pv.id = $3::bigint
-), mark AS (
-  INSERT INTO package_runtime_reads (version_id, reader)
-  SELECT v.id, $4::integer FROM v
-  ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader
-)
 INSERT INTO package_runtimes (version_id, product, declared)
-SELECT v.id, n.product, n.declared
-  FROM v
+SELECT pv.id, n.product, n.declared
+  FROM package_versions pv
  CROSS JOIN (SELECT unnest($1::text[]) AS product, unnest($2::text[]) AS declared) n
+ WHERE pv.id = $3::bigint
 ON CONFLICT DO NOTHING
 `
 
@@ -76,18 +123,12 @@ type PackageRuntimesPutParams struct {
 	Products  []string
 	Declared  []string
 	VersionID int64
-	Reader    int32
 }
 
-// The rows of a version and the mark that its runtimes were read by the extractor of version reader. The two lists are side by side
-// (unnest zips arrays of one length); a row that is there already is kept. A version that no longer exists writes nothing.
+// The rows of a version, after its mark (PackageRuntimesMark or PackageRuntimesClaim). The two lists are side by side (unnest zips arrays
+// of one length); a row that is there already is kept. A version that no longer exists writes nothing.
 func (q *Queries) PackageRuntimesPut(ctx context.Context, arg PackageRuntimesPutParams) error {
-	_, err := q.db.Exec(ctx, packageRuntimesPut,
-		arg.Products,
-		arg.Declared,
-		arg.VersionID,
-		arg.Reader,
-	)
+	_, err := q.db.Exec(ctx, packageRuntimesPut, arg.Products, arg.Declared, arg.VersionID)
 	return err
 }
 

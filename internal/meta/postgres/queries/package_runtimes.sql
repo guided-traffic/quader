@@ -1,25 +1,35 @@
 -- The runtimes package versions declare (vulnerability-scanning.md R-VULN-038): the writes of package_runtimes (migration 00209), which a
 -- format's extractor fills where the version's facts are written (internal/packages/runtimes), and the selection of the task describe's
--- entry that fills it for what was stored before. The read of the grades is VulnRuntimeNeeds (queries/vuln_api.sql).
+-- entry that fills it for what was stored before. The read of the grades is VulnRuntimeNeeds (queries/vuln_api.sql). The mark
+-- (package_runtime_reads) is the lock of a version's rows, as package_dependency_reads is of its dependencies (package_dependencies.sql).
 
 -- name: PackageRuntimesClear :exec
--- The rows of a version before its extractor writes them again: a version's runtimes are replaced, never merged.
+-- The rows of a version before they are written again, after its mark: a version's runtimes are replaced, never merged.
 DELETE FROM package_runtimes WHERE version_id = sqlc.arg(version_id)::bigint;
 
+-- name: PackageRuntimesMark :exec
+-- Marks a version's runtimes read by the extractor of version reader and locks the mark until the transaction ends; the extractor's first
+-- statement for the version, before it clears and writes the rows. A version that no longer exists writes nothing.
+INSERT INTO package_runtime_reads (version_id, reader)
+SELECT pv.id, sqlc.arg(reader)::integer FROM package_versions pv WHERE pv.id = sqlc.arg(version_id)::bigint
+ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader;
+
+-- name: PackageRuntimesClaim :many
+-- The task describe's mark: marks the versions read by the extractor of version reader where no mark of that reader or a later one is
+-- there, and returns those, the versions the task writes; a mark taken in an open transaction is waited for. In version order.
+INSERT INTO package_runtime_reads (version_id, reader)
+SELECT pv.id, sqlc.arg(reader)::integer FROM package_versions pv WHERE pv.id = ANY(sqlc.arg(version_ids)::bigint[]) ORDER BY pv.id
+ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader WHERE package_runtime_reads.reader < EXCLUDED.reader
+RETURNING version_id;
+
 -- name: PackageRuntimesPut :exec
--- The rows of a version and the mark that its runtimes were read by the extractor of version reader. The two lists are side by side
--- (unnest zips arrays of one length); a row that is there already is kept. A version that no longer exists writes nothing.
-WITH v AS (
-  SELECT pv.id FROM package_versions pv WHERE pv.id = sqlc.arg(version_id)::bigint
-), mark AS (
-  INSERT INTO package_runtime_reads (version_id, reader)
-  SELECT v.id, sqlc.arg(reader)::integer FROM v
-  ON CONFLICT (version_id) DO UPDATE SET reader = EXCLUDED.reader
-)
+-- The rows of a version, after its mark (PackageRuntimesMark or PackageRuntimesClaim). The two lists are side by side (unnest zips arrays
+-- of one length); a row that is there already is kept. A version that no longer exists writes nothing.
 INSERT INTO package_runtimes (version_id, product, declared)
-SELECT v.id, n.product, n.declared
-  FROM v
+SELECT pv.id, n.product, n.declared
+  FROM package_versions pv
  CROSS JOIN (SELECT unnest(sqlc.arg(products)::text[]) AS product, unnest(sqlc.arg(declared)::text[]) AS declared) n
+ WHERE pv.id = sqlc.arg(version_id)::bigint
 ON CONFLICT DO NOTHING;
 
 -- name: PackageRuntimesUnread :many

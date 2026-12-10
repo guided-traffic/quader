@@ -2844,6 +2844,8 @@ What a restore left without rows (the table is derived and not exported, R-BAK-0
 are read by an entry of the task `describe` from the same stored rows, without reading an archive: a worker that starts queues it
 while a version is left, a batch of 100 versions per transaction, the cursor saved after each. Until it has run, such a version has no
 dependents and is in no list filtered by `dependsOn`; its own Dependencies block is unchanged (it reads the version's metadata).
+A version's mark of `package_dependency_reads` is the lock of its rows: the extractor takes it before it writes them, the entry only
+where no mark of the current `Reader` is there, so a version the extractor describes while the entry runs keeps the extractor's rows.
 **Kept on 2026-12-10** ([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
 both cases arise with data of the running release, a restore of its own backup and a raised `Reader` after an extractor's fix, so the entry
 is no path for an earlier release's data.
@@ -2915,6 +2917,10 @@ Acceptance criteria:
   constraint, and the `404` of a version not held; the same name in `internal/formats/deb`, unit: the trash and the restore),
   `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (`TestR_NUGET_008_TheDocumentsOfPushedVersions`),
   `npm` (`TestR_NPM_050_…`: the describe job), each read on the role api where the area reads.
+- Integration (`postgres`, `TestR_API_086_TheDescribeTaskNeverWritesOverWhatAnExtractorWritesMeanwhile`, about a second and a half): the
+  entry stopped between its read and its write while an npm description runs, and the description held open while the entry runs, both
+  end with the description's rows, of `package_runtimes` too; two transactions of one Debian version, a file each, keep both files'
+  relations.
 - Integration (`search`, `TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead`, about a second): both
   statements walk `package_dependencies_by_name` by the repositories they are given; the marks' statement finds the dependents of the page
   by their key in those repositories, and both it and the provided names read relations by the primary key.

@@ -31,7 +31,9 @@ func (f Fill) formats() []string {
 }
 
 // QueueUndescribed reads at most limit versions after the cursor whose runtimes are not read and writes their rows, in one transaction. It
-// returns the cursor of the last version read and done when it read fewer than limit; it queues nothing, so it reports none queued.
+// claims the versions' marks before it reads their sources: a version an extractor marked meanwhile, or marks in an open transaction, is
+// left to the extractor, and an extractor that comes later waits for this transaction and writes the rows again. It returns the cursor of
+// the last version read and done when it read fewer than limit; it queues nothing, so it reports none queued.
 func (f Fill) QueueUndescribed(ctx context.Context, after int64, limit, _ int) (next int64, queued int, done bool, err error) {
 	if f.DB == nil {
 		return after, 0, true, errs.E(errs.Internal, errs.CodeInternal, "runtimes: the fill needs a transaction runner")
@@ -49,10 +51,19 @@ func (f Fill) QueueUndescribed(ctx context.Context, after int64, limit, _ int) (
 			return err
 		}
 		done = len(rows) < limit
-		byFormat := map[string][]int64{}
-		for _, r := range rows {
-			byFormat[r.Format] = append(byFormat[r.Format], r.VersionID)
+		ids := make([]int64, len(rows))
+		formatOf := make(map[int64]string, len(rows))
+		for i, r := range rows {
+			ids[i], formatOf[r.VersionID] = r.VersionID, r.Format
 			next = r.VersionID
+		}
+		claimed, err := qs.PackageRuntimesClaim(ctx, q.PackageRuntimesClaimParams{VersionIds: ids, Reader: Reader})
+		if err != nil {
+			return err
+		}
+		byFormat := map[string][]int64{}
+		for _, id := range claimed {
+			byFormat[formatOf[id]] = append(byFormat[formatOf[id]], id)
 		}
 		for format, ids := range byFormat {
 			needs, err := f.Sources[format](ctx, qs, ids)
@@ -60,7 +71,7 @@ func (f Fill) QueueUndescribed(ctx context.Context, after int64, limit, _ int) (
 				return err
 			}
 			for _, id := range ids {
-				if err := Put(ctx, qs, id, needs[id]); err != nil {
+				if err := write(ctx, qs, id, needs[id]); err != nil {
 					return err
 				}
 			}

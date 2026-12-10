@@ -1117,7 +1117,8 @@ H-1683). `packages_name` (00036) has the database's collation and serves neither
 [00139_package_dependencies](../../internal/meta/postgres/migrations/00139_package_dependencies.sql) adds `package_dependencies`, one row
 per name a stored version depends on (or provides: `provides`), with its kind as the format names it and its range as written
 ([api-and-ui.md](../spec/api-and-ui.md) R-API-086, Q-API-455), and `package_dependency_reads`, the mark of a version whose dependencies
-the extractor of version `reader` read. Both reference `package_versions` with a cascade and have no key to `repositories`: the rows go
+the extractor of version `reader` read, which every writer of the version's rows takes first ([packages.md](packages.md#who-depends-on-a-package)).
+Both reference `package_versions` with a cascade and have no key to `repositories`: the rows go
 with their version, so they are in neither list of the purge's convention test and `upstream_repository_purge` is unchanged.
 `repo_id` repeats the version's repository for the index `package_dependencies_by_name (repo_id, name) INCLUDE (version_id, provides)`,
 which the read walks for the repositories the caller may read alone (Q-API-458). Both tables are derived and registered `transient`
