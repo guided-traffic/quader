@@ -156,7 +156,7 @@ web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the
 	cd web && npm run lint
 
 .PHONY: web-test
-web-test: ## Angular unit tests and the R-UI-046 lint-rule tests in web/ (after web-ci); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
+web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the render selection's tests in web/ (after web-ci); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
 	cd web && npm test && npm run test:lint
 
 .PHONY: web-i18n

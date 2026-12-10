@@ -786,6 +786,86 @@ the budget only in place of another.
 | `make ui-renders-parts-check` | each pair of a push's pass and of the nightly's in exactly one part |
 | [renderselection_test.go](../../internal/tools/ciworkflows/renderselection_test.go), [e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go), [workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go) | `FORMATS` and `SCREEN_FORMATS` are the registered formats; the output `screens` per path; the job `ui-layout` takes it, the nightly's job runs the same steps without it |
 
+### Which screens a landing renders
+
+The lander's gate ([hack/lander](../../hack/lander/README.md#the-gate)) renders before the push the screens a landing shows, not every
+screen. [render-selection.mjs](../../web/scripts/render-selection.mjs) derives them from the change, with the docs shots of those
+screens, as a Playwright grep for English and one for German. A grep chosen by hand missed screens twice: the claim tester's mock of the render harness lacked `claimGroups` (CI run 48408451589,
+the screen `failure-ci-claim-tester`), and a landing left the docs shots `remote-downloads` and `explain-access` stale (run 48451818771).
+
+```shell
+node web/scripts/render-selection.mjs                       # the change from origin/main to the working tree: a line per reason
+node web/scripts/render-selection.mjs --base main~3 --json  # another base; the selection as JSON
+node web/scripts/render-selection.mjs --out .out/sel       # grep-en.txt, grep-de.txt and selection.txt, as the gate writes them
+```
+
+The derivation is static: it parses the TypeScript of `web/src` and of the render harness, the route tables, the global stylesheets
+and the translation files of the checkout, renders nothing and reads nothing of an earlier run, so it is the same on every machine,
+and no map can be missing or stale. It takes 1 to 7 s: 1 to 2 s for a change of ten files, 5 to 7 s for one of 185 (the landings below).
+
+Its unit is a declaration: a top-level function, class, variable or statement of a module, a template, a component's stylesheet. A
+screen's **page** is what the routes its path matches name (their components, guards, resolvers and titles), through every module; an
+app's **shell** is what its entry names, without the route table. A changed line that holds only a comment touches nothing.
+
+| A change of | reaches |
+|---|---|
+| a declaration of `web/src` | the screens whose page reaches it; for one of the shell, the screens whose walks name a component of the shell that uses it (its custom element, a class or test ID that at most three files carry), the docs shots that show the shell (region `body` or `main`), and one screen at least |
+| a line of a route table | the screens whose path the innermost route that holds the line matches |
+| a rule of a global stylesheet (`web/src/styles`) | the screens that reach a declaration carrying each of the rule's classes and custom elements, intersected; a line outside such a rule (an element's rule, a variable, a mixin) every screen |
+| the words of a unit of `messages.xlf` (`messages.de.xlf`) | the screens that reach the declaration of the unit's location notes, and the walks that find a control by it; the German file's in German only |
+| the render harness (`web/e2e/renders`) | the screens whose entry in `screens.ts` uses a changed declaration, through others; one the seed (`setup.ts`) or the run (`render.spec.ts`) uses every screen, the docs shots' comparison every shot |
+| a committed docs shot (`docs/manual/shots/<id>.*`) | that shot's screen, as its kind of user |
+| the manual (`docs/manual`, `internal/manual`) | the screens of the documentation site |
+| the apps' build (`web/package.json` but its scripts, its lock, `angular.json`, the apps' `tsconfig`, `index.html`, `web/public`, the Bastion's `build-embed.mjs`) or the render run (`deploy/ui-dev`, `playwright.renders.config.ts`) | every screen |
+| other Go code, scripts, specs | nothing: a changed answer of the API shows in CI's layout legs after the push |
+
+Every docs shot whose screen a change reaches is checked, outside the budget below: a stale shot turns the push red, and a red push
+costs a whole CI run. The gate prints the docs shots' minutes as a line of their own. A screen renders in German only when
+`screens.ts` marks it `de`.
+
+**The budget.** Within 20 minutes of local rendering besides the docs shots (`--budget`; the passes' starts count in it) every reached
+screen renders as every kind of user. Past it the screens whose own entries in `screens.ts` changed come first, then the reasons
+smallest first while they fit; every other reason renders its cheapest screen (one without a walk, as its first kind). What the budget
+leaves is filled with the other screens of the cut reasons, a screen of each in turn, spread over each one's screens in the order of
+their IDs (first, middle, quarters, …), which groups them by area and format: a representative set rather than the first ones. A file
+that most screens show (a table of the shell's problem messages, `value-list.ts`, `paged-resource.ts`, a seed's data) reaches 400 to
+700 screens and cuts its landing; each reason's line says how many of its screens render:
+
+```text
+render selection of d36f741970 (d36f74197)..de8625c424: 115 pairs of screen and kind of user in English, 61 in German, about 20 min within the budget (cut from about 173 min)
+  the docs shots: 60 checked as 59 pairs, about 7 min outside the budget
+  web/src/app/features/ci/claim-tester.ts: 4 screens
+  web/src/app/shared/value-list.ts: 597 screens, 80 rendered; docs shots remote-upstream-package, vulnerabilities-report, … and 47 more
+```
+
+`COST` of the script holds what a pair of screen and kind of user and a pass's start cost locally, measured on 2026-12-10 with an
+earlier selection of the first landing below (105 pairs in English, 26 in German), on a machine with 20 cores and a load average of 20
+to 28 from other builders: 7.2 s of wall time a pair with three workers, and a start of 258 s (the instance claimed and set up) and
+127 s (the German build), so 7 s and 190 s. The English pass took 17.5 minutes, the German one 4.6. The 60 docs shots are 59 pairs,
+about 7 minutes on top of the budget, so a landing that reaches every shot renders for about 27 minutes. Every screen in both
+languages, 982 and 509 pairs of 704 screens, would take about 180 minutes.
+
+| Landing | Changed files | The widest reason reaches | Renders, pairs in English and German | Docs shots checked, minutes | Minutes in the budget, whole and cut | Derived in |
+|---|---|---|---|---|---|---|
+| `52d5c0b11..9334800105`, red run 48408451589 | 96 | 684 of 704 screens (`problem-messages-ci.ts`) | 131 and 45, with `failure-ci-claim-tester` in both | 60, 7 | 169, cut to 20 | 2.3 s |
+| `d36f74197..de8625c42`, red run 48451818771 | 185 | 704 (`signatures.ts` of the seed) | 115 and 61, with `explain`, `repository-npm-remote-downloads`, `cleanup-tab-npm` | 60, 7 | 173, cut to 20 | 4.9 s |
+| `80adbeac5` alone, a fix of the install command | 8 | 188 (`version-command.ts`, every version's page) | 55 and 67 | 5, 1 | 58, cut to 20 | 1.5 s |
+| `85c51c9ff` alone, a registry's cache | 37 | 687 (`problem-messages.ts`) | 137 and 39 | 60, 7 | 170, cut to 20 | 2.0 s |
+
+The two red pushes replayed: the first selects `failure-ci-claim-tester` through `claim-tester.ts` and through the harness's
+`ci-derived.ts`; the second checks the docs shots `remote-downloads`, `explain-access` and `cleanup-tab`, through `value-list.ts` and
+the rule `.with-stop` of `main.scss` among others. The measured English pass, on `de8625c42`, failed on exactly the two shots that were
+still stale there, `remote-downloads` and `explain-access`.
+
+**Not seen.** What only the server or the seed puts on a screen is not followed: a problem code in a server's answer, a seeded row, a
+class put together from strings at run time. A table of the server's problem messages therefore reaches every screen whose page can
+show an error (about 690), and is cut. A docs shot that depends on the time of day is no change at all: `cleanup-tab` failed in run
+48451818771 because its schedule's next run read "Today 02:30" before 02:30 UTC, two masked words where the committed shot, taken later
+in the day, has one (a date); no selection finds that, a mask of `ariaOf` in [docs-shots.ts](../../web/e2e/renders/docs-shots.ts) does.
+
+Held by [render-selection.test.mjs](../../web/scripts/render-selection.test.mjs) (`make web-test`, about 0.4 s, an app of a few
+kilobytes in memory): the reach of each kind of change above, the budget's cut, the grep and the diff's lines.
+
 ### Dialog states
 
 `make ui-states` opens the states of the overlays that no walk of the render set opens and measures each with the render set's
