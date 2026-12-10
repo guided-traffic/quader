@@ -179,8 +179,11 @@ purge and writes `deb.package.deleted` with its journal entry. A file in the tra
 ## The index builder
 
 **Enqueueing.** Every writer of a change calls `group.raise` ([changes.go](../../internal/formatdata/deb/changes.go)): upload, change of coordinates,
-deletion, restore from the trash, withholding and reinstating a file. It enqueues `deb-index` under the key `index:<repository id>` after
-`deb.index_delay` (a waiting job is moved to the earlier time, Q-ARCH-384); a key change and a settings change enqueue at once
+deletion, restore from the trash, withholding and reinstating a file. It gathers the suites of the transaction and registers one pre-commit step
+(`raiseAtCommit`) that raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
+`deb.index_delay` (a waiting job is moved to the earlier time, Q-ARCH-384); the suite rows and the waiting job are so held for the commit only, and
+the numbers of an upload's answer are read in the same step
+([Q-DEB-157](../spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)); a key change and a settings change enqueue at once
 (`Options.KeysChanged`). The task `deb-index-refresh` ([refresh.go](../../internal/formatdata/deb/refresh.go)) enqueues for a local repository whose
 retention is due or that has changes no build published, for a virtual repository whose check is due, and runs the remote part that `Handlers.Refresh` carries, so a registry holds its own part (Q-DEB-120). The local and virtual parts and the job `deb-index`
 run on `Handlers.Indexer`, the builder of the replica the registry belongs to; a process that starts two replicas has two (Q-DEB-121).

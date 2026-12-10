@@ -535,7 +535,9 @@ The indexes of a suite are signed and stored in several compressed variants, so 
 [architecture.md](../architecture.md) R-ARCH-012 item 2 (Q-DEB-6):
 
 - **The job.** Kind `deb-index`, queue `index`, `coalesce` under the key `index:<repository id>` (the key R-REPO-016 uses), enqueued
-  in the transaction of every change of a suite with the delay `deb.index_delay`. A change during a build leaves one job waiting,
+  in the transaction of every change of a suite with the delay `deb.index_delay`. An upload, a change of coordinates and a delete
+  raise the suites' `change_seq` and enqueue in the transaction's pre-commit step, once per transaction, so the two rows every upload
+  of the repository writes are held for the commit only ([Q-DEB-157](#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)). A change during a build leaves one job waiting,
   which builds what the running one missed. An enqueue whose run time is earlier than the waiting job's moves the waiting job to
   that earlier time, so "without delay" never waits behind a delayed job (Q-ARCH-384, built in the job queue).
 - **A build** reads, in one `REPEATABLE READ` snapshot, the suites whose `change_seq` exceeds their `built_seq` (every suite for a
@@ -4553,6 +4555,30 @@ joined by commas; the components offered are those of every chosen suite. **Appl
 [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts). Tests:
 `TestR_DEB_006_CommaSeparatedSuitesAndComponentsMakeEveryCombination` (unit, milliseconds), `R-DEB-006 several suites and components
 separated by commas go in one upload, each listed` of `deb-upload-dialog.spec.ts` (Vitest).
+
+### Q-DEB-157 · A change of a suite raises its change_seq and enqueues the index build in the transaction's pre-commit step
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+R-DEB-010; an application of [Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there).
+
+Every upload into a repository raises `change_seq` of its suites and takes the waiting `index:<repository id>` job, two rows every
+upload of the repository writes. Both were taken where the upload recorded its coordinates, in the body of its transaction, and held
+across the rest of it to the commit: with the auto claim moved to the commit (Q-ARCH-1118), fifty parallel uploads into one suite
+waited on these rows instead (measured 2026-12-10, `deblocal`).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The raise and the enqueue run in the pre-commit step, once per transaction, for every suite the transaction changed in sorted order; the answer's `change_seq` is read there (chosen)** | Both rows are held for the commit only; one step per transaction raises each suite once; no schema change | The body cannot read the raised `change_seq`: the answer reads it in the step, after the raise |
+| (b) Append a row per change to a table of its own and let the build read the highest | No row every upload writes | A new table, its migration and its clean-up; the build's snapshot and the delay bound (Q-DEB-58) read `dirty_since` of the suite row, which an append would have to keep too |
+| (c) Raise the suite in a transaction of its own after the commit | Shortest hold | A crash between the two commits leaves a change no build sees until the next change |
+
+**Choice:** (a). **Rationale:** the build reads the same rows as before (R-DEB-010's snapshot), so nothing changes for the reader of an
+index; only the time the two rows are held shrinks. The suites a transaction changed and whether one of them got a new package are
+gathered from every write of the transaction (`group.raise`) and applied by one step, so an upload into two suites and a delete in the
+same transaction raise each suite once. A key change and a journal replay still raise in their body: neither runs fifty at once.
+**Applied:** `group.raise` and `raiseAtCommit` in [changes.go](../../../internal/formatdata/deb/changes.go), `RecordUpload`,
+`SetCoordinates` and `leaveRow` in [local_store.go](../../../internal/formatdata/deb/local_store.go) (the result is complete once the
+transaction committed). Test: `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` (`deblocal`).
 
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 

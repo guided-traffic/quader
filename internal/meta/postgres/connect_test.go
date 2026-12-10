@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgproto3"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 func testConfig() config.Database {
@@ -321,6 +322,7 @@ func TestClassify(t *testing.T) {
 	}{
 		{"serialization failure", pg("40001"), retrySerialization},
 		{"deadlock", pg("40P01"), retrySerialization},
+		{"R-ARCH-019 a decision a concurrent commit overtook", fmt.Errorf("pre-commit: %w", meta.ErrConcurrentChange), retrySerialization},
 		{"admin shutdown", pg("57P01"), retryFailover},
 		{"cannot connect now", pg("57P03"), retryFailover},
 		{"read-only transaction after a switchover", pg("25006"), retryFailover},

@@ -14,14 +14,15 @@ type LocalStore interface {
 	// are created as they are first named) and the raise of change_seq of every suite the file is listed in, so the next build
 	// reflects it. The identical bytes stored already add the coordinates and change nothing else (UploadResult.Created false);
 	// other bytes for a stored package, version and architecture are refused with deb_version_exists by the caller, which asks
-	// Binary first, and a unique violation here is the same refusal (Q-DEB-4). It enqueues no build: the build is enqueued by the
-	// caller through the job queue in the same transaction. A file it creates queues the reading of its data archive (deb-contents,
-	// R-DEB-039).
-	RecordUpload(ctx context.Context, tx formats.Tx, in rows.UploadInput) (rows.UploadResult, error)
+	// Binary first, and a unique violation here is the same refusal (Q-DEB-4). The raise and the enqueue of the build are the
+	// transaction's pre-commit step (Q-DEB-157), and so are the numbers of the result's Suites: they are read once the transaction
+	// committed. A file it creates queues the reading of its data archive (deb-contents, R-DEB-039).
+	RecordUpload(ctx context.Context, tx formats.Tx, in rows.UploadInput) (*rows.UploadResult, error)
 	// SetCoordinates replaces the coordinates of a stored file (R-DEB-009) and raises change_seq of every suite that gained or
-	// lost it. It returns what was added and removed, so the caller can decide `deploy` and `delete` per side, journal the removal
-	// (Q-DEB-34) and report the suites. The caller has authorized both sides before it calls (the fine check of R-DEB-004).
-	SetCoordinates(ctx context.Context, tx formats.Tx, in rows.CoordinatesChange) (rows.CoordinatesChanged, error)
+	// lost it, in the pre-commit step as RecordUpload does. It returns what was added and removed, so the caller can decide `deploy`
+	// and `delete` per side, journal the removal (Q-DEB-34) and report the suites, whose numbers are read once the transaction
+	// committed. The caller has authorized both sides before it calls (the fine check of R-DEB-004).
+	SetCoordinates(ctx context.Context, tx formats.Tx, in rows.CoordinatesChange) (*rows.CoordinatesChanged, error)
 	// Removed runs for the removal of an item, which the item store has deleted already for a permanent removal (so the path and the digest
 	// come from the event): it raises change_seq of the file's suites (a removal narrows what clients get) and, when
 	// purge is set, deletes the file's row and coordinates; the rows of a file in the trash stay until the item is removed for good,

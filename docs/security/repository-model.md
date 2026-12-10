@@ -91,8 +91,10 @@ therefore which source a client's `npm install` trusts. It has four properties t
   nothing ([claims.go](../../internal/repository/claims.go) `PutClaims`, [claims_api.go](../../internal/api/v1/claims_api.go)).
 - **An automatic claim cannot take a name.** The exact claim of a first publish is skipped when another repository's claim is in
   effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; taking a name over is
-  a manual claim and needs `manage`. The decision reads committed claims in the publish transaction, and a concurrent first
-  publish inserts one claim ([routing.go](../../internal/repository/routing.go) `AutoClaim`).
+  a manual claim and needs `manage`. The decision reads committed claims in the publish transaction and is checked again under
+  the claim's locks in its pre-commit step; a claim committed in between runs the publish again, so a concurrent first publish
+  inserts one claim and an auto claim never lands beside a sibling's claim it did not see
+  ([routing.go](../../internal/repository/routing.go) `AutoClaim`, `writeAutoClaim`; Q-ARCH-1118).
 - **Claims and pin rules fail toward protection.** A claim whose repository is disabled or being deleted still decides: the name
   resolves from nothing (404), not from the remote members. The claims of a deleted repository stay in effect until its row goes.
   A member that cannot be linked into the snapshot is left out, never added. A repository that a virtual repository lists cannot

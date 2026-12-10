@@ -1475,15 +1475,20 @@ patterns.
   claims in a shared virtual repository. Taking a name over on purpose is a manual claim, which
   needs `manage` and is reported as `claim_overlaps`. A manual claim of a pattern that an automatic claim of the same
   repository holds turns that claim into a manual one.
-- The decision of an auto claim is serialised: it takes the configuration lock of the auto claims
-  (`pg_advisory_xact_lock(4, 5)`, R-ARCH-017) when the repository is a member of a virtual repository, then the row of the
-  repository (`FOR NO KEY UPDATE`), and it reads the claims after both. Two first publishes of one name into two members of one
-  virtual repository therefore create one claim (the second records `autoClaim: skipped`), and two first publishes into one
-  repository cannot pass the limit of 1000 ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
-  Both locks end with the publish's transaction, so a publish that rolls back leaves no claim and no lock. A write of the
+- The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits.
+  In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`pg_advisory_xact_lock(4, 5)`,
+  R-ARCH-017) when the repository is a member of a virtual repository, then the row of the repository, by raising its
+  `claims_version`; it reads again what a commit changed since the decision, and inserts the claim. A decision that such a
+  commit overtook runs the publish's transaction again, and the new run decides on the new claims (R-ARCH-019). Two first
+  publishes of one name into two members of one virtual repository therefore create one claim (the second records
+  `autoClaim: skipped`), and two first publishes into one repository cannot pass the limit of 1000
+  ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
+  Both locks are held from the pre-commit step to the commit, never across the rest of the publish, so first publishes into
+  one repository wait for each other's commit and not for each other's transaction
+  ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). A publish that rolls back leaves no claim and no lock. A write of the
   manual claims (`PUT …/claims`) takes the same configuration lock as its first statement, before the repository row, so it and
-  the auto claim of a first publish decide one after the other and the manual write's `claim_overlaps` sees a claim the publish
-  committed.
+  the pre-commit step of a first publish run one after the other: a manual claim committed before that step makes the
+  publish skip its claim, and the manual write's `claim_overlaps` sees a claim the publish committed before it.
 - Claims for names that do not exist yet are created explicitly; this keeps a scope or prefix from
   the remote members before its first publish (resolution). Who may start a name under it is the
   reservation's part, below.
@@ -9441,7 +9446,7 @@ constraint either.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The configuration lock `(4, 5)` for a repository that is a virtual member, then the repository row `FOR NO KEY UPDATE` (chosen) | Both end with the publish's transaction; the claims are read after both | Fits the lock categories of R-ARCH-017 (no hashed key); a repository outside every virtual repository takes no global lock; the row lock also orders the count; one fixed order | The first publishes of virtual members run their decision one after the other for the rest of their transaction, across all formats |
+| (a) The configuration lock `(4, 5)` for a repository that is a virtual member, then the repository row `FOR NO KEY UPDATE` (chosen) | Both end with the publish's transaction; the claims are read after both | Fits the lock categories of R-ARCH-017 (no hashed key); a repository outside every virtual repository takes no global lock; the row lock also orders the count; one fixed order | The first publishes of virtual members run their decision one after the other until their commit, across all formats |
 | (b) A row lock on every virtual repository containing the repository | The shared virtual repository orders the two publishes | Narrower than a global lock | The delete of a repository locks its row before the virtual repositories and a virtual repository's write locks itself before its members: no order of the two row locks fits both, and either one deadlocks with one of them |
 | (c) An advisory lock keyed by a hash of the name | One lock per name | Only publishes of one name wait | R-ARCH-017 forbids a hashed second key, and the count of the limit is not covered |
 | (d) Check again after the insert and delete the second claim | No lock | None | A claim visible for a moment can already have been honoured by the routing of another replica, and a delete is a second write the journal records |
@@ -9456,9 +9461,17 @@ needs anyway). The cost is bounded: only a first publish of a name into a virtua
 the rest of its transaction. The development agent would revisit it when first publishes into virtual members are frequent enough
 for that wait to show in the publish latency; the narrower key would then be a registered object type per virtual repository.
 
+**Changed on 2026-12-10 ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)), the same locks in the same order:** held from the body
+to the commit, the row of the repository made fifty first publishes into one repository wait for each other's whole transaction, and
+half of them met the request's statement timeout on a loaded host. The decision is now made in the body on the committed claims, with
+no lock; the claim takes both locks in the publish's pre-commit step, reads again what changed (the other repositories' claims under
+the configuration lock; its own when the raised `claims_version` is not the one the decision read, raised once for this claim and
+once for each claim the transaction wrote before), and inserts. A decision a commit overtook runs the publish again (`meta.ErrConcurrentChange`). The rows a publish holds when it takes the
+locks are now all those of its body; a manual claims write still takes the configuration lock first and the repository row second.
+
 **Applied in the spec:** R-REPO-023 (the serialisation bullet), R-ARCH-017 (the `config` category lists object type 5). Code:
-`lockAutoClaim` in [routing.go](../../internal/repository/routing.go), `ConfigAutoClaims` in
-[locks.go](../../internal/cluster/locks.go), queries `RepositoryIsMember` and `LockRepositoryForAutoClaim`
+`AutoClaim` and `writeAutoClaim` in [routing.go](../../internal/repository/routing.go), `ConfigAutoClaims` in
+[locks.go](../../internal/cluster/locks.go), queries `AutoClaimState` and `BumpClaimsVersion`
 ([claims.sql](../../internal/meta/postgres/queries/claims.sql)). Tests: `TestAutoClaimConcurrentPublishes`
 (`test/integration/repository`). A manual claims write takes the configuration lock too, as its first statement and so in the same
 order (F-108; `PutClaims` in [claims.go](../../internal/repository/claims.go), test `TestAutoClaimAndManualClaimOfOneName`).

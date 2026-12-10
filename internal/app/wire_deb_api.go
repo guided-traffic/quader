@@ -139,7 +139,7 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 		return nil, errs.E(errs.Conflict, errs.CodeDebWithheld,
 			"This file was deleted before a restore and is withheld; an administrator reinstates it with quader admin deb reinstate.")
 	}
-	var res rows.CoordinatesChanged
+	var res *rows.CoordinatesChanged
 	err = d.run.InTx(ctx, func(tx meta.Tx) error {
 		if err := in.Own(ctx, tx, b.Package); err != nil {
 			return err

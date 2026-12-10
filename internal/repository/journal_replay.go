@@ -853,7 +853,7 @@ func (c *claimReplay) one(pattern, scope string) error {
 // auto creates the claim of a first publish unless a claim in effect together with it covers the name.
 func (c *claimReplay) auto(pattern string) error {
 	r := c.r
-	if ownClaimCovers(pattern, c.existing) {
+	if ownClaimCovers(pattern, patternsOf(c.existing)) {
 		return nil
 	}
 	if err := c.loadOthers(); err != nil {

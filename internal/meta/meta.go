@@ -7,7 +7,10 @@
 // the interfaces.
 package meta
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Roles a replica or a command runs in (R-ARCH-001). The class of a connection
 // follows from the role (R-ARCH-019).
@@ -59,8 +62,16 @@ type Tx interface {
 	SetValue(key, v any)
 }
 
-// Runner runs a function in a transaction and retries serialization failures
-// and deadlocks (R-ARCH-019). Host.InTx of the formats contract is this method.
+// Runner runs a function in a transaction and retries serialization failures,
+// deadlocks and ErrConcurrentChange (R-ARCH-019). Host.InTx of the formats
+// contract is this method.
 type Runner interface {
 	InTx(ctx context.Context, fn func(tx Tx) error) error
 }
+
+// ErrConcurrentChange is what a transaction function or a Before hook returns,
+// wrapped or not, when a transaction that committed meanwhile changed what it
+// decided on without a lock: the runner rolls the attempt back and runs it
+// again, as after a serialization failure, and the next attempt decides on the
+// new state (Q-ARCH-1118).
+var ErrConcurrentChange = errors.New("meta: a concurrent transaction changed what this one decided on")

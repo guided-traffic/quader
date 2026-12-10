@@ -72,8 +72,11 @@ type notesKey struct{}
 // txNotes are the notes of one transaction attempt. They live in the attempt's
 // value slot and in the closures of its two hooks, so they end with the attempt
 // whether it commits or rolls back: nothing is kept anywhere else, and nothing
-// has to be swept.
-type txNotes struct{ notes []note }
+// has to be swept. written is set once the Before hook wrote them.
+type txNotes struct {
+	notes   []note
+	written bool
+}
 
 // Notify attaches a change of a change area to the writing transaction
 // (R-ARCH-018 step 1). Just before COMMIT, whatever point of the transaction
@@ -82,6 +85,10 @@ type txNotes struct{ notes []note }
 // order, so two such transactions cannot deadlock. After COMMIT the writer
 // applies its own invalidation at once and publishes the change on Valkey. A
 // rollback leaves neither the row nor the epoch, and nothing is published.
+//
+// A Before hook of the transaction may notify too (the pre-commit step of an auto
+// claim, Q-ARCH-1118): its note is written by a hook of its own, registered after
+// it, also when the notes of the transaction were written already.
 //
 // version is the payload version (at most the area's PayloadVersion), payload
 // any JSON-encodable value under 1 KiB. A payload never carries a secret or a
@@ -102,7 +109,7 @@ func (c *Changes) Notify(tx meta.Tx, area string, version int, payload any) erro
 		return ErrPayloadTooLarge
 	}
 	t, _ := tx.Value(notesKey{}).(*txNotes)
-	if t == nil {
+	if t == nil || t.written {
 		t = &txNotes{}
 		tx.SetValue(notesKey{}, t)
 		tx.Before(func(ctx context.Context, tx meta.Tx) error { return c.writeNotes(ctx, tx, t) })
@@ -131,6 +138,7 @@ func (c *Changes) writeNotes(ctx context.Context, tx meta.Tx, t *txNotes) error 
 		}
 		n.epoch = epoch
 	}
+	t.written = true
 	return nil
 }
 

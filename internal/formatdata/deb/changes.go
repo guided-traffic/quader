@@ -2,6 +2,8 @@ package deb
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -36,17 +38,70 @@ func (g *group) enqueueDefault(ctx context.Context, tx meta.Tx, repoID int64) er
 	return g.enqueue(ctx, tx, repoID, delay)
 }
 
-// raise raises change_seq of the suites and enqueues the build that publishes the change after deb.index_delay (R-DEB-010). changed
-// says that a change happened that a build must publish: a suite created by it starts with change_seq 1 and is not raised, but it
-// needs its build as much as a raised one.
-func (g *group) raise(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID int64, suites []string, changed bool) error {
-	if err := raise(ctx, qs, repoID, suites); err != nil {
+// raise raises change_seq of the suites and enqueues the build that publishes the change after deb.index_delay (R-DEB-010), both in
+// the transaction's pre-commit step (Q-DEB-157): the row of a suite and the waiting build of the repository are what every change of
+// the repository writes, so they are taken last and held for the commit only. changed says that a change happened that a build must
+// publish: a suite created by it starts with change_seq 1 and is not raised, but it needs its build as much as a raised one. after,
+// when not nil, runs in the same step once the suites are raised: the reading of the numbers a client waits on.
+func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, after func(ctx context.Context, qs *q.Queries) error) {
+	p, _ := tx.Value(raisesKey{}).(*pendingRaises)
+	if p == nil {
+		p = &pendingRaises{repos: map[int64]*pendingRaise{}}
+		tx.SetValue(raisesKey{}, p)
+		tx.Before(func(ctx context.Context, tx meta.Tx) error { return g.raiseAtCommit(ctx, tx, p) })
+	}
+	r := p.repos[repoID]
+	if r == nil {
+		r = &pendingRaise{suites: map[string]bool{}}
+		p.repos[repoID] = r
+	}
+	for _, s := range suites {
+		r.suites[s] = true
+	}
+	r.changed = r.changed || changed
+	if after != nil {
+		r.after = append(r.after, after)
+	}
+}
+
+// raisesKey is the key of the transaction's slot that holds what its pre-commit step raises.
+type raisesKey struct{}
+
+// pendingRaises are the raises of one transaction attempt, per repository. They live in the attempt's value slot and in the closure of
+// its pre-commit step, so a retried attempt starts empty.
+type pendingRaises struct{ repos map[int64]*pendingRaise }
+
+type pendingRaise struct {
+	suites  map[string]bool
+	changed bool
+	after   []func(ctx context.Context, qs *q.Queries) error
+}
+
+// raiseAtCommit is the pre-commit step of raise: per repository in the order of its id, one raise of the suites, the build, and then
+// the readers of the numbers.
+func (g *group) raiseAtCommit(ctx context.Context, tx meta.Tx, p *pendingRaises) error {
+	qs, err := txQueries(tx)
+	if err != nil {
 		return err
 	}
-	if !changed {
-		return nil
+	ids := slices.Sorted(maps.Keys(p.repos))
+	for _, id := range ids {
+		r := p.repos[id]
+		if err := raise(ctx, qs, id, slices.Sorted(maps.Keys(r.suites))); err != nil {
+			return err
+		}
+		if r.changed {
+			if err := g.enqueueDefault(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		for _, fn := range r.after {
+			if err := fn(ctx, qs); err != nil {
+				return err
+			}
+		}
 	}
-	return g.enqueueDefault(ctx, tx, repoID)
+	return nil
 }
 
 // EnqueueFullBuilds enqueues a full build of every local and virtual Debian repository, in tx: the fix-up of a restore (R-DEB-032).

@@ -65,13 +65,16 @@ SELECT p.name
    AND EXISTS (SELECT 1 FROM package_versions pv WHERE pv.package_id = p.id AND pv.trashed_at IS NULL)
  ORDER BY p.name COLLATE "C";
 
--- name: LockRepositoryForAutoClaim :one
--- The row lock of the claim count: two auto claims of one repository decide one after the
--- other, so the repository cannot pass MaxClaims. FOR NO KEY UPDATE conflicts with itself and
--- with the claims_version update that follows, and not with the FOR KEY SHARE of the foreign
--- keys that every publish of the repository holds already (FOR UPDATE would deadlock two
--- publishers that both hold them).
-SELECT id FROM repositories WHERE id = sqlc.arg(repo_id)::bigint FOR NO KEY UPDATE;
+-- name: AutoClaimState :one
+-- What the decision of an auto claim reads, in one snapshot and with no lock (R-REPO-023,
+-- Q-ARCH-1118): the claims version, whether a virtual repository lists the repository as a
+-- member (only then can another repository's claim be in effect together with its own), and
+-- the patterns of its claims in byte order.
+SELECT r.claims_version,
+       EXISTS (SELECT 1 FROM virtual_members WHERE member_id = r.id) AS is_member,
+       ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id ORDER BY c.pattern COLLATE "C")::text[] AS patterns
+  FROM repositories r
+ WHERE r.id = sqlc.arg(repo_id)::bigint;
 
 -- name: InsertAutoClaim :execrows
 -- The auto claim of a first publish: an existing claim of the pattern stays
@@ -86,6 +89,11 @@ ON CONFLICT (repo_id, pattern) DO NOTHING;
 SELECT DISTINCT repo_id FROM namespace_claims WHERE repo_id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: BumpClaimsVersion :one
+-- Every write of a repository's claims raises the version, under the row lock this update
+-- takes (FOR NO KEY UPDATE: it conflicts with every other claims write and not with the FOR KEY
+-- SHARE of the foreign keys that every publish of the repository holds, so two publishers that
+-- both hold them do not deadlock). The pre-commit step of an auto claim takes the row with it, so
+-- it holds the row for the commit only (Q-ARCH-1118).
 UPDATE repositories
    SET claims_version = claims_version + 1
  WHERE id = sqlc.arg(id)::bigint

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -72,6 +73,9 @@ const (
 
 // retryLabel names the cause of a retry for the metric.
 func retryLabel(err error) string {
+	if errors.Is(err, meta.ErrConcurrentChange) {
+		return retryKindSerialization
+	}
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) {
 		switch pe.Code {

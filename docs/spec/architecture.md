@@ -4685,7 +4685,13 @@ Priority: **MVP** · Covers: HA-062
     transaction never meets a serialization failure. The third is the snapshot of a Debian index build
     ([formats/debian.md](formats/debian.md) R-DEB-010, Q-DEB-57): one read of the suites and their files on the request pool,
     closed before anything is rendered or signed.
-  - `meta.InTx` retries SQLSTATE `40001` and `40P01` up to three times.
+  - `meta.InTx` retries SQLSTATE `40001` and `40P01` up to three times, and so a transaction whose function or pre-commit step
+    returns `meta.ErrConcurrentChange`: a decision made without a lock that a concurrent commit overtook.
+  - **A row that every publish into a repository, or every publish of the instance, writes is taken in the pre-commit step**
+    (`tx.Before`), so it is held for the commit only, not across the rest of the transaction: the claims version of the
+    repository's row, a Debian suite's `change_seq`, the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`),
+    the change log's epoch. A decision the step must keep is made in the body without the lock and checked again under it
+    ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
   - **Every read of the main pool on a request path retries like a transaction.** A handler that reads
     without a transaction uses `DB.Read`, never the raw pool. It repeats the read on a failover error
     (SQLSTATE `57P01`, `57P02`, `57P03`, `25006`, `53300`, class `08`, a refused or timed-out connection)
@@ -14911,6 +14917,64 @@ states (`make ui-states`) run in Chromium, whose frames are the browser's.
 within a second, which jsdom's frames do not; a frame's callbacks as jsdom runs them), `TESTS_CLOCK` of [screen.ts](../../web/src/app/testing/screen.ts). A test
 that asks for a frame while `setInterval` is faked, followed by one that waits for a frame, timed out after 3 s at 9cfae96bd; with
 this setup the frame came after 17 ms (a one-time demonstration, 2026-12-10).
+### Q-ARCH-1118 · A row every publish writes is taken in the pre-commit step, and a decision on it is checked there
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` failed at a host load of 82 and of 39 with the request's statement
+timeout on the lock of the auto claim. The first publish of a name took the row of its repository (Q-REPO-285) in the body of its
+transaction and held it across the rest of the publish (about thirty statements: the package, the version, the item, the audit
+event, the format's rows) to the commit, so every other first publish into the repository waited for all of it. Measured with fifty
+uploads of new packages into one Debian repository through three replicas (2026-12-10, the area `deblocal`): the row was held 36 ms
+per publish at a load of 12 and 705 ms at a load of 41 to 46, the holds added up to the wall time (the publishes ran one after the
+other), and 25 of 50 uploads answered `503 database_timeout` at that load. Behind it stood rows of the same kind: a Debian upload
+raised its suite's `change_seq` and took the waiting `index:<repository>` job in its body (R-DEB-010), and the commit of every
+scannable item took the instance's one waiting `malware-scan` job in its body (R-MAL-004).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Such a row is taken in the transaction's pre-commit step (`tx.Before`); a decision the step must keep is made in the body without a lock and checked again under the lock in the step; one that a commit overtook returns `meta.ErrConcurrentChange`, and `meta.InTx` runs the transaction again, as after a serialization failure (chosen) | The row is held from the step to the commit | A publish waits for the others' commits, not for their transactions; the rules of the claims stay as they were (one claim of a name in a virtual repository, the limit of 1000); no schema change | A decision a commit overtook costs a second run of the transaction (after three, 503 with `Retry-After`); the order of the steps is the order of the locks and has to stay one |
+| (b) The lock stays in the body; its wait is bounded by the request's deadline instead of the statement timeout | A longer wait | The smallest change | The publishes still run one after the other, each for its whole transaction; the failure moves to the client's timeout |
+| (c) The claim is written in a transaction of its own before the publish | The lock is held for one short transaction | The shortest hold | A publish that fails afterwards leaves a claim of a name it never published; R-REPO-023 creates the claim in the publish's transaction |
+| (d) The claims version is raised only if it is still the one read (`WHERE claims_version = …`), and the publish runs again if not | No lock wait | Nothing waits | Measured: every first publish of another name into the repository changes the version, and 21 of 50 uploads used up their runs at a load of 6 |
+
+**Choice:** (a).
+
+```mermaid
+sequenceDiagram
+  participant P as Publish
+  participant DB as PostgreSQL
+  P->>DB: body: package, version, item, audit, format rows
+  P->>DB: body: auto claim decided on the committed claims (no lock)
+  Note over P,DB: pre-commit step, in this order
+  P->>DB: lock (4,5) if a virtual member, raise claims_version (row of the repository), check, insert claim
+  P->>DB: raise change_seq of the suites, enqueue index:<repository> (Debian)
+  P->>DB: wake malware-scan, write the change log's notes
+  P->>DB: COMMIT, every lock above released
+```
+
+**Rationale:** (a) shortens what the others wait for from the whole publish to its commit and changes no rule of the claims: the
+check under the lock sees every commit that came before it, and a run that is repeated decides on them. Measured with the same fifty
+uploads (2026-12-10): at a load of 6 to 30 every upload passed, the fifty in 1.1 to 2.1 s (once 6.6 s; 2.3 s before), the wait for the repository's row fell
+from 217 ms to 1 to 78 ms at the median, and the row is held 10 to 15 ms; at a load of 38 to 52, with forty processes burning a core
+each beside the stack, five or six of fifty met the statement timeout (25 before), each after the commits of the others in a row; with
+the auto claim switched off the code before the change failed 8 of 50 at that load. No upload of these runs had to run a second time.
+A row taken this way is: the row of the repository for an auto claim (R-REPO-023), the suites and the waiting index job of a Debian
+change (R-DEB-010, [Q-DEB-157](formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)), the waiting `malware-scan` job (R-MAL-004, once per transaction)
+and, as before, the change log's epoch (R-ARCH-018, step 1). A note written by a pre-commit step that runs after the change log's own
+step is written by a step of its own.
+
+**Applied in the spec:** R-ARCH-019 (the transactions), R-REPO-023 (the serialisation bullet) and Q-REPO-285, R-DEB-010 ("The job"),
+R-MAL-004 ("At commit"). Code: `meta.ErrConcurrentChange` in [meta.go](../../internal/meta/meta.go), its retry in
+[retry.go](../../internal/meta/postgres/retry.go); `AutoClaim` and `writeAutoClaim` in
+[routing.go](../../internal/repository/routing.go), query `AutoClaimState` in
+[claims.sql](../../internal/meta/postgres/queries/claims.sql); `group.raise` in
+[changes.go](../../internal/formatdata/deb/changes.go); `wakeAtCommit` in [hooks.go](../../internal/malware/job/hooks.go); `Notify`
+in [changelog_notify.go](../../internal/cluster/changelog_notify.go). Tests: `TestAutoClaimConcurrentPublishes` and
+`TestAutoClaimAndManualClaimOfOneName` (area `repository`), `TestClassify` (`internal/meta/postgres`), the notes of a late step in
+`internal/cluster`; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's statement timeout of 30 s, as it
+holds the index of the uploads, not how fast a starved host commits fifty of them in a row
+([Q-ARCH-702](#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)).
 
 ## What this does not cover
 

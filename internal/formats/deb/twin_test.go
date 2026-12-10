@@ -136,10 +136,10 @@ func (t *twinStore) seqsOf(repo int64, cs []rows.Coordinate) []rows.SuiteSeq {
 	return out
 }
 
-func (t *twinStore) RecordUpload(_ context.Context, _ formats.Tx, in rows.UploadInput) (rows.UploadResult, error) {
+func (t *twinStore) RecordUpload(_ context.Context, _ formats.Tx, in rows.UploadInput) (*rows.UploadResult, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var res rows.UploadResult
+	res := &rows.UploadResult{}
 	b, ok := t.binaries[in.ItemID]
 	if !ok {
 		c := in.Binary
@@ -165,10 +165,10 @@ func (t *twinStore) RecordUpload(_ context.Context, _ formats.Tx, in rows.Upload
 	return res, nil
 }
 
-func (t *twinStore) SetCoordinates(_ context.Context, _ formats.Tx, in rows.CoordinatesChange) (rows.CoordinatesChanged, error) {
+func (t *twinStore) SetCoordinates(_ context.Context, _ formats.Tx, in rows.CoordinatesChange) (*rows.CoordinatesChanged, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out rows.CoordinatesChanged
+	out := &rows.CoordinatesChanged{}
 	for _, b := range t.binaries {
 		if b.RepoID != in.RepoID || b.Path != in.Path {
 			continue
@@ -190,7 +190,7 @@ func (t *twinStore) SetCoordinates(_ context.Context, _ formats.Tx, in rows.Coor
 		out.Suites = t.seqsOf(in.RepoID, in.Coordinates)
 		return out, nil
 	}
-	return out, errNoFile
+	return nil, errNoFile
 }
 
 func (t *twinStore) leave(repo, item int64, purge bool, trashed bool) (rows.RemovedFile, bool) {

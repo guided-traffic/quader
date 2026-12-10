@@ -17,10 +17,12 @@ import (
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // maxSerializationRetries is how often meta.InTx repeats a transaction that
-// failed with SQLSTATE 40001 or 40P01 (R-ARCH-019).
+// failed with SQLSTATE 40001 or 40P01, or with meta.ErrConcurrentChange
+// (R-ARCH-019).
 const maxSerializationRetries = 3
 
 type retryKind uint8
@@ -40,6 +42,11 @@ const (
 func classify(err error) retryKind {
 	if err == nil {
 		return retryNo
+	}
+	if errors.Is(err, meta.ErrConcurrentChange) {
+		// A decision made without a lock found its ground changed at the commit (Q-ARCH-1118): the attempt is rolled back, and
+		// the next one decides on what committed.
+		return retrySerialization
 	}
 	var stalled *stalledError
 	if errors.As(err, &stalled) {

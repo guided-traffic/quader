@@ -262,7 +262,8 @@ freezes (no byte, no close, sockets open) and checks that another replica holds 
    area has no `cluster_epoch` row after the migrations.
 3. Write: `changes.Notify(tx, "authz", 1, payload)` inside the writing transaction (a `meta.Tx` of `db.Tx`). The payload is JSON under 1 KiB, never a secret
    (`cluster.ErrPayloadTooLarge` otherwise; send a coarse flush entry instead). The epoch update and the change row run last, just before `COMMIT`; several areas in one
-   transaction are updated in name order. After commit the writer applies its own invalidation and publishes the message.
+   transaction are updated in name order. A `Notify` from a pre-commit step that runs after those statements (the auto claim's `writeAutoClaim`) registers a step
+   of its own, which writes its note the same way. After commit the writer applies its own invalidation and publishes the message.
 4. Read: register a cache for the area (below), or implement `cluster.Listener` and call `changes.AddListener` before `Start`. `ApplyChange` must be idempotent: it runs
    for the poll, for a Valkey message and for the writer's own commit. Only the poll advances `changes.Applied(area)`.
 5. Raising `PayloadVersion` is how a new release writes a new payload shape: replicas that know less flush the area.

@@ -97,6 +97,20 @@ func TestNotifyAttempts(t *testing.T) {
 			t.Fatalf("the committed transaction wrote %q before COMMIT", got)
 		}
 	})
+	t.Run("R-ARCH-018 a note of a pre-commit step that runs after the notes were written is written as well", func(t *testing.T) {
+		c := newAttemptChanges(t)
+		tx := &attemptTx{}
+		if err := c.Notify(tx, "unit_attempt", 1, "body"); err != nil {
+			t.Fatal(err)
+		}
+		tx.Before(func(_ context.Context, tx meta.Tx) error { return c.Notify(tx, "unit_attempt", 1, "pre-commit") })
+		if err := tx.RunBefore(context.Background(), tx); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(tx.stmts, ","); got != "BUMP unit_attempt,INSERT unit_attempt,BUMP unit_attempt,INSERT unit_attempt" {
+			t.Fatalf("the transaction wrote %q before COMMIT", got)
+		}
+	})
 	t.Run("R-ARCH-018 a retried attempt notifies again from an empty slot", func(t *testing.T) {
 		c := newAttemptChanges(t)
 		first := &attemptTx{}

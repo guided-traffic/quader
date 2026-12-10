@@ -89,7 +89,17 @@ func TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas(t *testing.T) {
 	// its six pooled connections, and the wait for one ends with the budget (database_unavailable). Two of fifty uploads were refused so
 	// on a runner that carried three runs at once (Test and Release 45229955480); the index of the uploads is what this test holds, not
 	// how fast a starved host frees a connection.
-	e := newEnvOpts(t, envOpts{replicas: 3, env: []string{"QUADER_DATABASE_RETRY_MAX_ELAPSED=30s"}})
+	// The fifty uploads are fifty first publishes into one repository and one suite: each holds the repository's claims version,
+	// the suite's change_seq and the waiting index and scan jobs from its pre-commit step to its commit (R-REPO-023, Q-ARCH-1118,
+	// Q-DEB-157), about a dozen statements, so the last of them waits for the commits of the others. 10 to 15 ms each at a host
+	// load of 10 to 30; at a load of 40 to 50 (forty processes burning a core each beside the stack) 200 to 300 ms each, and five
+	// or six of fifty met the request's statement timeout of 5 s (2026-12-10). The index of the uploads is what this test holds,
+	// not how long a starved host takes to commit fifty of them in a row: the request's statement timeout and the lock timeout
+	// are the session's statement_timeout of 30 s. That an open transaction of a publish blocks no other publish is held by
+	// TestAutoClaimConcurrentPublishes (area repository).
+	e := newEnvOpts(t, envOpts{replicas: 3, env: []string{
+		"QUADER_DATABASE_RETRY_MAX_ELAPSED=30s", "QUADER_DATABASE_SESSION_LOCK_TIMEOUT=30s", "QUADER_DATABASE_REQUEST_STATEMENT_TIMEOUT=30s",
+	}})
 	const n = 50
 	var wg sync.WaitGroup
 	seqs := make([]int64, n)

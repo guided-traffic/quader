@@ -10871,10 +10871,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-322 questions on [spec/architecture.md](spec/architecture.md).
+323 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 322 questions</summary>
+<summary>Q-ARCH: 323 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11200,6 +11200,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1108](spec/architecture.md#q-arch-1108--a-renders-answer-is-type-checked-against-the-apis-schemas) | A render's answer is type-checked against the API's schemas | Decided by the development agent | (a) Every body goes through helpers of `e2e/renders/answer.ts` typed by the generated schema (`answer<'Name'>`, `amend<'Name'>`, `problem`), `npm run lint` type-checks `web/e2e` with `tsc`, and a rule reports a `route.fulfill` that writes a body past them | — |
 | [Q-ARCH-1109](spec/architecture.md#q-arch-1109--the-walks-of-the-renders-find-their-controls-by-place-or-by-message-id-never-by-english-words) | The walks of the renders find their controls by place or by message ID, never by English words | Decided by the development agent | (a) A walk finds a control by its place (a selector, a test id, a value) or by `ui(id, locale)` of `e2e/texts.ts`, and a rule of `check-rules.mjs` reports a literal where a walk locates or asserts words that messages.xlf holds with a different German; a literal whose English is the point carries `walk-words: <why>` | — |
 | [Q-ARCH-1115](spec/architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes) | The unit tests' window draws its animation frames on the host's clock, whatever a spec fakes | Decided by the development agent | (d) `test-setup.ts` draws the window's frames itself on the host's `setTimeout`, taken once before any spec of the worker ran, about every 16 ms as jsdom does; a spec file that leaves the test's clock on fails in its own `afterAll` | — |
+| [Q-ARCH-1118](spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there) | A row every publish writes is taken in the pre-commit step, and a decision on it is checked there | Decided by the development agent | (a) Such a row is taken in the transaction's pre-commit step (`tx.Before`); a decision the step must keep is made in the body without a lock and checked again under the lock in the step; one that a commit overtook returns `meta.ErrConcurrentChange`, and `meta.InTx` runs the transaction again, as after a serialization failure | — |
 
 </details>
 
@@ -12397,10 +12398,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-123 questions on [spec/formats/debian.md](spec/formats/debian.md).
+124 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 123 questions</summary>
+<summary>Q-DEB: 124 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12527,6 +12528,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-149](spec/formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) | A suite stands for the release its codename names, and a package is matched by its source in that release | Decided by the development agent | (a) A suite stands for a release when its name, lower-cased and cut at its first `-` or `/`, is the codename of a release of Debian (woody 3.0 to duke 15); a file is matched under `<codename>/<source>` of each such suite with its source version; a version none of whose suites stands for a release says `no_release` | [ADR-338](#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release) |
 | [Q-DEB-152](spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components) | Upload package on the screen offers the repository's own suites and components | Decided by the development agent on 2026-12-10 | (a). | — |
 | [Q-DEB-153](spec/formats/debian.md#q-deb-153--upload-package-takes-several-suites-and-components-as-names-separated-by-commas) | Upload package takes several suites and components as names separated by commas | Decided by the development agent on 2026-12-10 | (b). | — |
+| [Q-DEB-157](spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step) | A change of a suite raises its change_seq and enqueues the index build in the transaction's pre-commit step | Decided by the development agent on 2026-12-10 | (a). | — |
 
 </details>
 

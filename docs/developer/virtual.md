@@ -157,8 +157,23 @@ never to refuse a publish; its result is for the deploy's audit event. The spec 
 | `skipped` | a claim of another repository is in effect in a virtual repository that contains this one: a `members` claim of a repository that shares a virtual repository with it, or a `global` claim while it is a member of any virtual repository | `autoClaim: skipped` |
 | `limit` | the repository holds 1000 claims | `autoClaim: limit` |
 
-The reads run in `tx`, so the decision is made on committed claims; two replicas publishing the same new name insert one claim
-and move the revision once. `CoveredByOwnClaim` and `ExposureSet` are the two inputs of the shadowing check (R-REPO-048) and
+The decision reads the committed claims in `tx` with no lock (`AutoClaimState`, and for a virtual member the other repositories'
+claims); a claim the transaction decided earlier counts as the repository's own. A `Created` claim is written by a pre-commit step
+(`writeAutoClaim`), which takes the locks of
+[Q-REPO-285](../spec/repositories-and-proxy.md#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)
+and checks the decision again
+([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)):
+
+| Step | Where | Lock | Reads |
+|---|---|---|---|
+| decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, own patterns; `ListOtherClaims` for a member |
+| check | pre-commit (`writeAutoClaim`) | `(4, 5)` for a member, then the repository row by `BumpClaimsVersion` | the other claims again for a member; the own claims again when the raised version is not the one expected |
+| write | pre-commit | the same, to the commit | `InsertAutoClaim`, `recordClaims` (audit, journal, `claims` note) |
+
+A check that fails returns `meta.ErrConcurrentChange` and `meta.InTx` runs the publish again, which then decides `covered`,
+`skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. Until the
+transaction commits, `res.Created` is the decision, not a row: the formats' hooks only record `res.String()` in the audit event.
+`CoveredByOwnClaim` and `ExposureSet` are the two inputs of the shadowing check (R-REPO-048) and
 read the replica's index and snapshot; they run before the transaction.
 
 `ClaimsFor` is the lookup by normalized name for engines that need the claimants (the search and audit-forwarding filters of

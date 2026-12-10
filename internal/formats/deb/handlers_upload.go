@@ -97,7 +97,7 @@ type uploadCommit struct {
 	shadowSkipped bool
 	// shadow is what the shadowing check found when it asked (R-REPO-048); the commit records it with the name's first version.
 	shadow formats.ShadowOutcome
-	result rows.UploadResult
+	result *rows.UploadResult
 }
 
 func coordStrings(cs []rows.Coordinate) []string {
@@ -182,7 +182,7 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 	}); err != nil {
 		return err
 	}
-	return writeAnswer(w, r201, in, sum, pc.result)
+	return writeAnswer(w, r201, in, sum, *pc.result)
 }
 
 const (
@@ -195,7 +195,7 @@ const (
 func (f *Format) addCoordinates(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, in *incoming, existing rows.Binary, coords []rows.Coordinate) error {
 	repo := rq.RepoRef()
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: in.path, Actions: []formats.Action{formats.ActionDeploy}}
-	var res rows.UploadResult
+	var res *rows.UploadResult
 	err := rq.Host.Write(ctx, rq, func(tx formats.Tx, pw formats.PackageWriter) error {
 		pkg, _, err := pw.EnsureLocked(ctx, repo, in.name(), in.name())
 		if err != nil {
@@ -221,7 +221,7 @@ func (f *Format) addCoordinates(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	return writeAnswer(w, r200, in, existing.SHA256[:], res)
+	return writeAnswer(w, r200, in, existing.SHA256[:], *res)
 }
 
 // checkWithheld refuses the bytes a restore's replay withheld (R-DEB-032).

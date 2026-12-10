@@ -88,34 +88,35 @@ func binaryOf(r q.DebBinaryByItemRow) rows.Binary {
 }
 
 // RecordUpload records a package file in the transaction that writes its item: the row, its coordinates (a suite exists from the first
-// coordinate that names it) and the raise of change_seq of every suite that gained the file, so the next build reflects it. The file of
-// an identical upload keeps its row and gains the coordinates of the request. A package, version and architecture stored with other
-// bytes meets the unique key, which is the refusal 409 deb_version_exists (Q-DEB-4): the handler asks first, this is the race.
-func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.UploadInput) (rows.UploadResult, error) {
-	var res rows.UploadResult
+// coordinate that names it) and the raise of change_seq of every suite that gained the file, so the next build reflects it; the raise
+// and the numbers of the result's Suites are the transaction's pre-commit step (Q-DEB-157). The file of an identical upload keeps its
+// row and gains the coordinates of the request. A package, version and architecture stored with other bytes meets the unique key,
+// which is the refusal 409 deb_version_exists (Q-DEB-4): the handler asks first, this is the race.
+func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.UploadInput) (*rows.UploadResult, error) {
+	res := &rows.UploadResult{}
 	qs, err := txQueries(tx)
 	if err != nil {
-		return res, err
+		return nil, err
 	}
 	n, err := qs.DebInsertBinary(ctx, q.DebInsertBinaryParams{
 		ItemID: in.ItemID, RepoID: in.RepoID, Package: in.Package, Version: in.Version, Architecture: in.Architecture, Source: in.Source, Control: in.Control,
 	})
 	if err != nil {
 		if postgres.IsState(err, "23505") {
-			return res, errs.E(errs.Conflict, errs.CodeDebVersionExists,
+			return nil, errs.E(errs.Conflict, errs.CodeDebVersionExists,
 				in.Package+" "+in.Version+" "+in.Architecture+" is stored already with other bytes; delete the file first, or upload the changed package under a new version.")
 		}
-		return res, err
+		return nil, err
 	}
 	res.Created = n == 1
 	if res.Created {
 		// Who depends on what (R-API-086): the version's relations with this file's.
 		if err := putDependencies(ctx, qs, in.ItemID); err != nil {
-			return res, err
+			return nil, err
 		}
 		// The data archive is read after the upload, by a job (R-DEB-039): its changelog, copyright and file list.
 		if _, err := s.queueContents(ctx, tx, in.RepoID, in.Package, 0); err != nil {
-			return res, err
+			return nil, err
 		}
 	}
 	touched := map[string]bool{}
@@ -123,34 +124,32 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 	for _, c := range in.Coordinates {
 		made, err := qs.DebEnsureSuite(ctx, q.DebEnsureSuiteParams{RepoID: in.RepoID, Suite: c.Suite})
 		if err != nil {
-			return res, err
+			return nil, err
 		}
 		if made == 1 {
 			fresh[c.Suite] = true
 		}
 		added, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: in.ItemID, RepoID: in.RepoID, Suite: c.Suite, Component: c.Component})
 		if err != nil {
-			return res, err
+			return nil, err
 		}
 		if added == 1 {
 			res.Added = append(res.Added, c)
 			touched[c.Suite] = !fresh[c.Suite]
 		}
 	}
-	if err := s.raise(ctx, tx, qs, in.RepoID, mapKeys(touched), len(res.Added) > 0); err != nil {
-		return res, err
-	}
 	all, err := qs.DebCoordinatesOf(ctx, in.ItemID)
 	if err != nil {
-		return res, err
+		return nil, err
 	}
 	if err := checkBounds(ctx, qs, in.RepoID, len(all), suitesOf(res.Added)); err != nil {
-		return res, err
+		return nil, err
 	}
 	res.Coordinates = toCoords(all)
-	if res.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(res.Coordinates)); err != nil {
-		return res, err
-	}
+	s.raise(tx, in.RepoID, mapKeys(touched), len(res.Added) > 0, func(ctx context.Context, qs *q.Queries) (err error) {
+		res.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(res.Coordinates))
+		return err
+	})
 	return res, nil
 }
 
@@ -165,27 +164,28 @@ func mapKeys(m map[string]bool) []string {
 	return out
 }
 
-// SetCoordinates replaces the coordinates of a stored file (R-DEB-009) and raises change_seq of every suite that gained or lost it. The
-// caller has authorized both sides. A file would be left without coordinates only by an empty list, which the caller refuses.
-func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.CoordinatesChange) (rows.CoordinatesChanged, error) {
-	var out rows.CoordinatesChanged
+// SetCoordinates replaces the coordinates of a stored file (R-DEB-009) and raises change_seq of every suite that gained or lost it, in
+// the transaction's pre-commit step with the numbers of the result's Suites (Q-DEB-157). The caller has authorized both sides. A file
+// would be left without coordinates only by an empty list, which the caller refuses.
+func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.CoordinatesChange) (*rows.CoordinatesChanged, error) {
+	out := &rows.CoordinatesChanged{}
 	qs, err := txQueries(tx)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
 	rowsB, err := qs.DebBinaryByPath(ctx, q.DebBinaryByPathParams{RepoID: in.RepoID, Path: in.Path})
 	if err != nil {
-		return out, err
+		return nil, err
 	}
 	if len(rowsB) == 0 {
-		return out, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no package file at "+in.Path+".")
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no package file at "+in.Path+".")
 	}
 	b := rowsB[0]
 	out.ItemID, out.Package, out.Version = b.ItemID, b.Package, b.Version
 	copy(out.SHA256[:], b.Sha256)
 	current, err := qs.DebCoordinatesOf(ctx, b.ItemID)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
 	have := toCoords(current)
 	touched := map[string]bool{}
@@ -193,7 +193,7 @@ func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.Coor
 	for _, c := range have {
 		if !slices.Contains(in.Coordinates, c) {
 			if _, err := qs.DebDeleteCoordinate(ctx, q.DebDeleteCoordinateParams{ItemID: b.ItemID, Suite: c.Suite, Component: c.Component}); err != nil {
-				return out, err
+				return nil, err
 			}
 			out.Removed = append(out.Removed, c)
 			touched[c.Suite] = true
@@ -205,25 +205,25 @@ func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.Coor
 		}
 		made, err := qs.DebEnsureSuite(ctx, q.DebEnsureSuiteParams{RepoID: in.RepoID, Suite: c.Suite})
 		if err != nil {
-			return out, err
+			return nil, err
 		}
 		if made == 1 {
 			fresh[c.Suite] = true
 		}
 		if _, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: b.ItemID, RepoID: in.RepoID, Suite: c.Suite, Component: c.Component}); err != nil {
-			return out, err
+			return nil, err
 		}
 		out.Added = append(out.Added, c)
 		touched[c.Suite] = !fresh[c.Suite]
 	}
-	if err := s.raise(ctx, tx, qs, in.RepoID, mapKeys(touched), len(out.Added)+len(out.Removed) > 0); err != nil {
-		return out, err
-	}
 	if err := checkBounds(ctx, qs, in.RepoID, len(in.Coordinates), suitesOf(out.Added)); err != nil {
-		return out, err
+		return nil, err
 	}
-	out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates))
-	return out, err
+	s.raise(tx, in.RepoID, mapKeys(touched), len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries) (err error) {
+		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates))
+		return err
+	})
+	return out, nil
 }
 
 // The bounds of R-DEB-009: 32 coordinates per file, 64 suites per repository, 32 components per suite. They are read after the rows
@@ -314,9 +314,7 @@ func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, rep
 		return out, false, err
 	}
 	out.Suites = suitesOf(toCoords(cs))
-	if err := s.raise(ctx, tx, qs, repoID, out.Suites, len(out.Suites) > 0); err != nil {
-		return out, false, err
-	}
+	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, nil)
 	if purge {
 		if _, err := qs.DebDeleteBinary(ctx, itemID); err != nil {
 			return out, false, err

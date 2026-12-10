@@ -11,6 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const autoClaimState = `-- name: AutoClaimState :one
+SELECT r.claims_version,
+       EXISTS (SELECT 1 FROM virtual_members WHERE member_id = r.id) AS is_member,
+       ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id ORDER BY c.pattern COLLATE "C")::text[] AS patterns
+  FROM repositories r
+ WHERE r.id = $1::bigint
+`
+
+type AutoClaimStateRow struct {
+	ClaimsVersion int64
+	IsMember      bool
+	Patterns      []string
+}
+
+// What the decision of an auto claim reads, in one snapshot and with no lock (R-REPO-023,
+// Q-ARCH-1118): the claims version, whether a virtual repository lists the repository as a
+// member (only then can another repository's claim be in effect together with its own), and
+// the patterns of its claims in byte order.
+func (q *Queries) AutoClaimState(ctx context.Context, repoID int64) (AutoClaimStateRow, error) {
+	row := q.db.QueryRow(ctx, autoClaimState, repoID)
+	var i AutoClaimStateRow
+	err := row.Scan(&i.ClaimsVersion, &i.IsMember, &i.Patterns)
+	return i, err
+}
+
 const bumpClaimsVersion = `-- name: BumpClaimsVersion :one
 UPDATE repositories
    SET claims_version = claims_version + 1
@@ -18,6 +43,11 @@ UPDATE repositories
 RETURNING claims_version
 `
 
+// Every write of a repository's claims raises the version, under the row lock this update
+// takes (FOR NO KEY UPDATE: it conflicts with every other claims write and not with the FOR KEY
+// SHARE of the foreign keys that every publish of the repository holds, so two publishers that
+// both hold them do not deadlock). The pre-commit step of an auto claim takes the row with it, so
+// it holds the row for the commit only (Q-ARCH-1118).
 func (q *Queries) BumpClaimsVersion(ctx context.Context, id int64) (int64, error) {
 	row := q.db.QueryRow(ctx, bumpClaimsVersion, id)
 	var claims_version int64
@@ -469,22 +499,6 @@ func (q *Queries) ListRepositoryClaims(ctx context.Context, repoID int64) ([]Lis
 		return nil, err
 	}
 	return items, nil
-}
-
-const lockRepositoryForAutoClaim = `-- name: LockRepositoryForAutoClaim :one
-SELECT id FROM repositories WHERE id = $1::bigint FOR NO KEY UPDATE
-`
-
-// The row lock of the claim count: two auto claims of one repository decide one after the
-// other, so the repository cannot pass MaxClaims. FOR NO KEY UPDATE conflicts with itself and
-// with the claims_version update that follows, and not with the FOR KEY SHARE of the foreign
-// keys that every publish of the repository holds already (FOR UPDATE would deadlock two
-// publishers that both hold them).
-func (q *Queries) LockRepositoryForAutoClaim(ctx context.Context, repoID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, lockRepositoryForAutoClaim, repoID)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const queueAdvisoriesOfClaimedNames = `-- name: QueueAdvisoriesOfClaimedNames :execrows

@@ -496,10 +496,17 @@ const (
 // per name and repository, never for a later version: a name that is claimed
 // already changes nothing. The deploy's audit event records the result.
 //
-// The decision is serialised by lockAutoClaim (Q-REPO-285) and its reads run in
-// tx, so it is made on the claims the earlier publishes committed: two first
-// publishes of one name into two members of a virtual repository insert one claim,
-// and a repository does not pass MaxClaims. A rolled-back publish leaves no claim.
+// The decision is made here on the committed claims, with no lock; the claim is
+// written in the publish's pre-commit step under the locks of Q-REPO-285, which
+// first checks that the decision still holds (Q-ARCH-1118). The locks are
+// therefore held for the commit only: first publishes into one repository wait
+// for each other's commit, not for each other's whole transaction. A claim that
+// committed in between and changes the decision (a sibling member claimed the
+// name, the repository reached MaxClaims, a manual claim covers the name) runs
+// the transaction again, and the next attempt decides on it: two first
+// publishes of one name into two members of a virtual repository insert one
+// claim, and a repository does not pass MaxClaims. A rolled-back publish leaves
+// no claim.
 func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, by Caller) (AutoClaimResult, error) {
 	info, ok := rt.cat.Lookup(local.Format)
 	if !ok || local.Class != Local || !info.PinsAndClaims || !info.PackageNames || !local.autoClaim {
@@ -513,54 +520,67 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 	if err != nil {
 		return AutoClaimResult{}, err
 	}
-	if err := lockAutoClaim(ctx, tx, qs, local.rid); err != nil {
-		return AutoClaimResult{}, err
-	}
-	own, err := qs.ListRepositoryClaims(ctx, local.rid)
+	st, err := qs.AutoClaimState(ctx, local.rid)
 	if err != nil {
 		return AutoClaimResult{}, err
 	}
-	if ownClaimCovers(norm, own) {
-		return AutoClaimResult{Reason: AutoClaimCovered}, nil
+	// The claims this transaction decided to create in the repository already count as the repository's own.
+	pending, _ := tx.Value(pendingAutoClaimsKey{local.rid}).([]string)
+	st.Patterns = append(slices.Clip(st.Patterns), pending...)
+	res, err := decideAutoClaim(ctx, qs, local, norm, st)
+	if err != nil || !res.Created {
+		return res, err
 	}
-	others, err := qs.ListOtherClaims(ctx, q.ListOtherClaimsParams{RepoID: local.rid, Format: local.Format})
-	if err != nil {
-		return AutoClaimResult{}, err
-	}
-	if otherClaimCovers(norm, others) {
-		return AutoClaimResult{Reason: AutoClaimSkipped}, nil
-	}
-	if len(own) >= MaxClaims {
-		return AutoClaimResult{Reason: AutoClaimLimit}, nil
-	}
-	pat := ClaimPattern{literal: norm, kind: claimExact}.String()
-	n, err := qs.InsertAutoClaim(ctx, q.InsertAutoClaimParams{RepoID: local.rid, Pattern: pat, Actor: by.principalID()})
-	if err != nil {
-		return AutoClaimResult{}, err
-	}
-	if n == 0 { // a concurrent first publish of the name inserted it
-		return AutoClaimResult{Reason: AutoClaimCovered}, nil
-	}
-	version, err := qs.BumpClaimsVersion(ctx, local.rid)
-	if err != nil {
-		return AutoClaimResult{}, err
-	}
-	auto := []claimChange{{Pattern: pat, Scope: ScopeMembers}}
-	if err := recordClaims(ctx, tx, rt.rec, rt.notif, by, local, claimsRecord{source: SourceAuto, added: auto, journaled: auto, version: version}); err != nil {
-		return AutoClaimResult{}, err
-	}
-	return AutoClaimResult{Created: true, Pattern: pat}, nil
+	tx.SetValue(pendingAutoClaimsKey{local.rid}, append(slices.Clip(pending), res.Pattern))
+	want := st.ClaimsVersion + int64(len(pending)) + 1
+	tx.Before(func(ctx context.Context, tx meta.Tx) error {
+		return rt.writeAutoClaim(ctx, tx, local, norm, st.IsMember, want, by)
+	})
+	return res, nil
 }
 
-// lockAutoClaim serialises the decision of an auto claim with the others that could change its outcome, until the
-// transaction ends (Q-REPO-285). Two locks, always taken in this order: the configuration lock of the auto claims, only
-// for a repository that is a member of a virtual repository (a claim of another repository is in effect together with
-// this one's only through a virtual repository, so a repository outside every virtual repository takes no global lock),
-// and the row of the repository, which orders the claim count against MaxClaims. A publish holds no other claim lock, so
-// the order cannot be reversed; the rows the publish holds before (its package, the foreign keys of the repository) do
-// not conflict with either lock. The decision then reads the claims committed by the publishes that held the locks first.
-func lockAutoClaim(ctx context.Context, tx meta.Tx, qs *q.Queries, rid int64) error {
-	member, err := qs.RepositoryIsMember(ctx, rid)
+// pendingAutoClaimsKey keys the patterns of the auto claims a transaction decided to create in a repository and writes in
+// its pre-commit step.
+type pendingAutoClaimsKey struct{ rid int64 }
+
+// decideAutoClaim is the decision of an auto claim on the claims of st and, for a member of a virtual repository, on the
+// claims of the other repositories as they are committed now.
+func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm string, st q.AutoClaimStateRow) (AutoClaimResult, error) {
+	if ownClaimCovers(norm, st.Patterns) {
+		return AutoClaimResult{Reason: AutoClaimCovered}, nil
+	}
+	// A claim of another repository is in effect together with this one's only through a virtual repository that contains
+	// both, so a repository outside every virtual repository reads none.
+	if st.IsMember {
+		covered, err := otherClaimCoversNow(ctx, qs, local, norm)
+		if err != nil {
+			return AutoClaimResult{}, err
+		}
+		if covered {
+			return AutoClaimResult{Reason: AutoClaimSkipped}, nil
+		}
+	}
+	if len(st.Patterns) >= MaxClaims {
+		return AutoClaimResult{Reason: AutoClaimLimit}, nil
+	}
+	return AutoClaimResult{Created: true, Pattern: exactClaim(norm)}, nil
+}
+
+// exactClaim is the pattern of the exact claim of a normalized name.
+func exactClaim(norm string) string { return ClaimPattern{literal: norm, kind: claimExact}.String() }
+
+// writeAutoClaim is the pre-commit step of an auto claim that AutoClaim decided to create (Q-ARCH-1118, Q-REPO-285). For a
+// member of a virtual repository it takes the configuration lock of the auto claims and reads the other repositories'
+// claims again under it. Then it raises the claims version, which takes the row of the repository: every write of a
+// repository's claims raises the version under that row, so the version want (one above the decision's, and one more for
+// each claim this transaction wrote before) says that no other transaction changed them; another says one did, and they
+// are read again under the row and decided on again. Both locks end with the
+// commit that follows. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the publish again.
+//
+// The configuration lock comes before the repository row, as in a write of the manual claims (PutClaims). The note of the
+// claim is registered here, so the change log's own pre-commit step runs after this one.
+func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Repository, norm string, member bool, want int64, by Caller) error {
+	qs, err := queries(tx)
 	if err != nil {
 		return err
 	}
@@ -568,20 +588,75 @@ func lockAutoClaim(ctx context.Context, tx meta.Tx, qs *q.Queries, rid int64) er
 		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
 			return err
 		}
+		covered, err := otherClaimCoversNow(ctx, qs, local, norm)
+		if err != nil {
+			return err
+		}
+		if covered {
+			return errClaimsChanged()
+		}
 	}
-	_, err = qs.LockRepositoryForAutoClaim(ctx, rid)
-	return err
+	version, err := qs.BumpClaimsVersion(ctx, local.rid)
+	if err != nil {
+		return err
+	}
+	if version != want {
+		own, err := qs.ListRepositoryClaims(ctx, local.rid)
+		if err != nil {
+			return err
+		}
+		if ownClaimCovers(norm, patternsOf(own)) || len(own) >= MaxClaims {
+			return errClaimsChanged()
+		}
+	}
+	pattern := exactClaim(norm)
+	n, err := qs.InsertAutoClaim(ctx, q.InsertAutoClaimParams{RepoID: local.rid, Pattern: pattern, Actor: by.principalID()})
+	if err != nil {
+		return err
+	}
+	if n == 0 { // a claim of the pattern that no read above saw; no writer of claims leaves one
+		return errClaimsChanged()
+	}
+	auto := []claimChange{{Pattern: pattern, Scope: ScopeMembers}}
+	return recordClaims(ctx, tx, rt.rec, rt.notif, by, local, claimsRecord{source: SourceAuto, added: auto, journaled: auto, version: version})
+}
+
+// otherClaimCoversNow reads the claims of the other repositories of the format as they are committed and reports whether
+// one that is in effect together with the repository covers the name.
+func otherClaimCoversNow(ctx context.Context, qs *q.Queries, local Repository, norm string) (bool, error) {
+	others, err := qs.ListOtherClaims(ctx, q.ListOtherClaimsParams{RepoID: local.rid, Format: local.Format})
+	if err != nil {
+		return false, err
+	}
+	return otherClaimCovers(norm, others), nil
+}
+
+// errClaimsChanged is the pre-commit step of an auto claim whose decision a claim committed since has overtaken: the runner
+// runs the publish again (meta.ErrConcurrentChange), and only a publish that meets it on every attempt answers 503 with
+// Retry-After.
+func errClaimsChanged() error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The namespace claims of the repository kept changing while this publish committed; try again.",
+		errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
 }
 
 // ownClaimCovers reports whether a claim of the repository itself covers the name: the first of the two checks of the auto
 // claim of a first publish (R-REPO-023).
-func ownClaimCovers(norm string, own []q.ListRepositoryClaimsRow) bool {
-	for _, c := range own {
-		if p, err := ParseClaimPattern(c.Pattern); err == nil && p.Match(norm) {
+func ownClaimCovers(norm string, patterns []string) bool {
+	for _, pattern := range patterns {
+		if p, err := ParseClaimPattern(pattern); err == nil && p.Match(norm) {
 			return true
 		}
 	}
 	return false
+}
+
+// patternsOf is the patterns of claim rows.
+func patternsOf(rows []q.ListRepositoryClaimsRow) []string {
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.Pattern
+	}
+	return out
 }
 
 // otherClaimCovers reports whether a claim of another repository that is in effect in a virtual repository containing this
