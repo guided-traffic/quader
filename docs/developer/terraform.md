@@ -1,9 +1,9 @@
 # The Terraform format
 
 The format `terraform` ([formats/terraform.md](../spec/formats/terraform.md)): the registry protocols of Terraform and OpenTofu. Built is
-the local class with modules (TF-3): the publish of a module archive, the module registry protocol by path, delete, restore and reindex.
-Providers, the bound host, the download grant and the client setup of the plan are not built yet; the status line of each requirement
-says which package builds what. The format contract is [formats.md](formats.md); the security view is
+the local class with modules (TF-3): the publish of a module archive, discovery on a host bound to the repository and by path, the module
+registry protocol with the download grant on `X-Terraform-Get`, delete, restore and reindex. Providers and the client setup of the plan
+are not built yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
@@ -21,6 +21,12 @@ says which package builds what. The format contract is [formats.md](formats.md);
 - **The format's tables are for the screens, the tombstones and the reindex.** `tf_versions`, `tf_files` and `tf_tombstones` (migration
   [00228](../../internal/meta/postgres/migrations/00228_terraform_versions.sql)) are written by the storage hooks in the transaction that
   writes or removes the item.
+- **Discovery is a declared bound path.** `catalog.Facts.BoundPaths` lists `/.well-known/terraform.json`; the route of that template
+  answers at the root of a bound host and below the repository's path ([formats.md](formats.md#a-path-at-the-root-of-a-bound-host)).
+  The document names the repository's full path on either host: `Host.Links` drops the project and the key only for the registry root.
+- **The archive's URL carries the token's grant.** `download` hands `rq.Host.DownloadGrants().URL` the archive's absolute address,
+  and the archive route alone declares `DownloadGrant` ([formats.md](formats.md#what-a-download-grant-needs-of-a-format)): the clients
+  fetch it without their credential.
 - **Immutable, with tombstones.** The same bytes again answer `200`, other bytes `409 terraform_version_exists`; a trash or a delete
   writes a tombstone, after which the number answers `409 terraform_version_deleted`; a restore from the trash clears it.
 
@@ -31,8 +37,9 @@ flowchart LR
   items -- "OnCommit (hooks.go)" --> rows[(packages, package_versions<br/>tf_versions, tf_files)]
   tf[terraform / tofu] -- "GET …/versions" --> handlers[handlers.go]
   handlers -- "Packages().Versions" --> rows
-  tf -- "GET …/download → 204 X-Terraform-Get" --> handlers
-  tf -- "GET …/archive.tar.gz" --> items
+  tf -- "GET /.well-known/terraform.json (bound host)" --> handlers
+  tf -- "GET …/download → 204 X-Terraform-Get + grant" --> handlers
+  tf -- "GET …/archive.tar.gz?qdr_… (no credential)" --> items
   reindex[job terraform-reindex] -- "path + item" --> rows
 ```
 
@@ -66,17 +73,21 @@ checkpoints by path; its result counts `read`, `written` and `skipped`.
 
 | Tier | Where | Run time [V, 2026-12-10, development machine] | Data |
 |---|---|---|---|
-| Unit and kit | [internal/formats/terraform](../../internal/formats/terraform) | 1.4 s plain, 3.0 s with race and coverage; the kit 0.22 s | the fixtures of `testdata`, 2.3 KB together, made with bsdtar 3.5.3 and Info-ZIP 3.0 from a module `terraform validate` of Terraform 1.15.8 accepts; the crafted archives with the same tools (a link, a hard link, `..`, an absolute name, no configuration at the root) |
+| Unit and kit | [internal/formats/terraform](../../internal/formats/terraform) | 1.4 s plain, 3.0 s with race and coverage; the kit 0.22 s; the grant's case below a millisecond | the fixtures of `testdata`, 2.3 KB together, made with bsdtar 3.5.3 and Info-ZIP 3.0 from a module `terraform validate` of Terraform 1.15.8 accepts; the crafted archives with the same tools (a link, a hard link, `..`, an absolute name, no configuration at the root) |
 | Unit | [internal/formatdata/terraform](../../internal/formatdata/terraform/reindex_test.go) | 0.3 s | paths |
-| Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 4.3 s of tests, 5.1 s for the package | the two fixture archives |
+| Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 4.4 s of tests, 5.4 s for the package | the two fixture archives; one replica with a second endpoint bound to the repository, a second, public repository |
 
-The e2e set of the clients, the grant's cases and the bound host's come with their packages.
+The bound host and the grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery document on
+the bound endpoint, both archives through their grants without a header, the refusal after the token's revocation, and an anonymous read
+of a public repository without a grant. The e2e set of the clients comes with TF-5.
 
 ## What TF-4 and TF-5 build on
 
 - **TF-4 (providers):** `rows.KindProvider` and the `kind` columns exist; `RemoveVersion` takes the tombstone's kind; the version
   `attributes` carry what the download answer needs without a read of the format's tables; discovery gains `providers.v1` in
   `discovery` of handlers.go. Declaring signatures there makes a module archive `GateArtifact` ([H-3006](../security/terraform.md#h-3006--the-signature-gate-of-a-terraform-repository-passes-every-module)).
-- **TF-5 (client surface):** `setup.go` is replaced by the bound host's data and the `TF_TOKEN_<host>` lines; the guide's headings are
+- **TF-5 (client surface):** `setup.go` is replaced by the bound host's data and the `TF_TOKEN_<host>` lines (whether the clients
+  expand the `credentials` block's `${QUADER_TOKEN}` is not verified, so the page's caption has the reader put the token in its place);
+  the e2e set proves that both clients send the archive's escaped path as the grant signed it; the guide's headings are
   units of [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts); `FORMAT_CLIENTS` names `terraform` and `tofu`; the
   render set lists `terraform` with an empty budget.

@@ -242,16 +242,19 @@ func (h *Host) RestoredAt(ctx context.Context) (time.Time, error) {
 
 // Links implements [formats.Host].
 func (h *Host) Links(rq *formats.Request) formats.LinkBuilder {
-	return newLinks(rq, h.protocolBase(rq.Repo.Format))
+	template, root := h.protocolBase(rq.Repo.Format)
+	return newLinks(rq, template, root)
 }
 
 // protocolBase is the protocol base path template of a registered format: "/api/<id>/{project}/{key}/", or the registry
-// root's "/v2/{project}/{key}/". The dispatcher only routes a request to a registered format.
-func (h *Host) protocolBase(id string) string {
+// root's "/v2/{project}/{key}/", and whether the format declares the registry root. The dispatcher only routes a request to a
+// registered format.
+func (h *Host) protocolBase(id string) (string, bool) {
 	if f, ok := h.o.Formats(id); ok {
-		return f.Descriptor().ProtocolBasePath
+		d := f.Descriptor()
+		return d.ProtocolBasePath, d.RegistryRoot
 	}
-	return "/api/" + id + "/{project}/{key}/"
+	return "/api/" + id + "/{project}/{key}/", false
 }
 
 // coordinate completes a target into the coordinate the decision point decides:

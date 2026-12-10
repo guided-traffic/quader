@@ -1,10 +1,13 @@
 package formathost
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // Every URL a format returns to a client carries the project: two repositories with the same
@@ -60,5 +63,23 @@ func TestLinksOnABoundHostOmitTheRepository(t *testing.T) {
 		if got != want {
 			t.Errorf("%s, want %s", got, want)
 		}
+	}
+}
+
+// On a host bound to a repository of a format without the registry root, the format's routes answer only below the protocol base path
+// with the project and the key (a declared bound path aside, catalog.Facts.BoundPaths), so its links keep both (R-EP-006, R-TF-002).
+func TestLinksOnABoundHostKeepTheRepositoryOfAFormatWithoutTheRegistryRoot(t *testing.T) {
+	key := qname.Repo{Project: "infra", Key: "tf-local"}
+	rq := &formats.Request{
+		Request:  httptest.NewRequest(http.MethodGet, "/.well-known/terraform.json", nil),
+		Repo:     &repository.Repository{Name: key},
+		Endpoint: formats.EndpointFacts{Bound: true, BoundRepo: key},
+	}
+	l := newLinks(rq, "/api/terraform/{project}/{key}/", false)
+	if got, want := l.Repository(), "/api/terraform/infra/tf-local/"; got != want {
+		t.Errorf("Repository: %s, want %s", got, want)
+	}
+	if got := newLinks(rq, "/v2/{project}/{key}/", true).Repository(); got != "/v2/" {
+		t.Errorf("Repository of the registry root on its bound host: %s, want /v2/", got)
 	}
 }

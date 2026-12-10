@@ -427,6 +427,11 @@ does two things and writes no dispatcher code:
 is false for a repository of another format, so a binding leaves `/v2/` and every other format's routes as they are. A Bastion answers a
 declared path `404` until it serves them ([H-3000](../spec/bastion.md#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)).
 
+A request through a declared path is `rq.Endpoint.Bound`, but only the registry root's routes answer on a bound host without the project
+and the key: `Host.Links` drops them for the format that declares `RegistryRoot` alone, so the links a declared path's document hands out
+keep the full protocol base path ([links.go](../../internal/formathost/links.go)). Declaring today: Terraform's
+`/.well-known/terraform.json`.
+
 ## What a signed link needs of a format
 
 With the installation's switch on, a download may be answered `307` to a signed link of the object store
@@ -476,7 +481,9 @@ sequenceDiagram
 | `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, registry token, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
 | The in-memory host returns the URL unchanged unless `HostOptions.Grants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
 
-Declaring today: no format. The mechanism's own test format is in [grant_test.go](../../internal/api/dispatch/grant_test.go).
+Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`
+([handlers.go](../../internal/formats/terraform/handlers.go) `download`). The mechanism's own test format is in
+[grant_test.go](../../internal/api/dispatch/grant_test.go).
 
 ## Wiring
 

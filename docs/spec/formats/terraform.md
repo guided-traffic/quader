@@ -1,7 +1,7 @@
 # Terraform and OpenTofu registries
 
-Status: specification; the local class's modules are **built** (TF-3, [developer/terraform.md](../../developer/terraform.md)), the
-rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
+Status: specification; the local class's modules are **built**, with discovery on a bound host and the download grant of their archives
+(TF-1 to TF-3, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
@@ -153,7 +153,8 @@ Acceptance criteria:
 ### R-TF-002 · Service discovery on a bound host
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-007
 
-Status: **Partly built**: the document, answered by path on every endpoint (TF-3); the bound host TF-1.
+Status: **Built**: the dispatch of a bound path (TF-1), the format's declaration and the document (TF-3); a bound virtual repository's
+document TF-8.
 
 - On a host that `host_roots` binds to a Terraform repository R ([endpoints.md](../endpoints.md) R-EP-006, R-EP-007),
   `GET /.well-known/terraform.json` answers `200`, `Content-Type: application/json`, `Cache-Control: no-cache`:
@@ -185,6 +186,13 @@ Acceptance criteria:
   private gets `401` (unit, `internal/api/dispatch`, TF-1).
 - `terraform init` and `tofu init` of a configuration with a module `<main host>/acme/network/aws` and a provider
   `<main host>/acme/inventory` succeed with the main host bound in the set's values (e2e `terraform`).
+
+- **Built** (TF-1, TF-3): `catalog.Facts.BoundPaths` of [format.go](../../../internal/formats/terraform/format.go) declares
+  `/.well-known/terraform.json`, and the route of that template answers at the root of a bound host and by path; the module service is
+  the repository's full path on either host, because a format without the registry root answers on a bound host only below
+  `/api/terraform/<project>/<key>/` ([links.go](../../../internal/formathost/links.go)). `TestR_TF_002_TheDiscoveryDocument` (unit);
+  `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal` reads the document on a bound endpoint, `401` anonymously, `404` on
+  the unbound host.
 
 ### R-TF-003 · Names, versions and immutability
 Priority: **P2** · Covers: PKG-TF-004, PKG-TF-005, PKG-TF-007, PKG-TF-009
@@ -251,7 +259,7 @@ Acceptance criteria:
 ### R-TF-005 · Module registry protocol
 Priority: **P2** · Covers: PKG-TF-005
 
-Status: **Partly built**: the three routes (TF-3); the grant in `X-Terraform-Get` TF-2.
+Status: **Built** (TF-3, with the grant of R-EP-021).
 
 | Route (below `<repo URL>`) | Answer |
 |---|---|
@@ -272,9 +280,12 @@ Acceptance criteria:
   public repository gets a URL without a grant that works (integration area `terraformlocal`).
 
 - **Built** (TF-3): [handlers.go](../../../internal/formats/terraform/handlers.go): the version list from the generic versions, newest by
-  precedence, with an ETag of its bytes; the download answer with the archive's absolute address and without a grant, so a client fetches
-  it with its token until TF-2 adds the grant; the archive as a stored download. The archive's type is the version's
-  `attributes.archive`, so the download answer reads no row of the format.
+  precedence, with an ETag of its bytes; the download answer with the archive's absolute address through
+  `rq.Host.DownloadGrants().URL`; the archive as a stored download on the route that declares `DownloadGrant`. The archive's type is the
+  version's `attributes.archive`, so the download answer reads no row of the format. `TestR_TF_005_TheDownloadAnswerCarriesTheGrant`
+  (unit); `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal` fetches both archives through the grant on a bound host
+  without a header, `401` without the grant and after the revocation of the token, and an anonymous caller of a public repository gets
+  and reads the URL without one.
 
 ### R-TF-006 · Publish a provider version
 Priority: **P2** · Covers: PKG-TF-009
@@ -384,7 +395,8 @@ Acceptance criteria:
 ### R-TF-009 · Client authentication
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Not built** (the grant itself is built with R-EP-021; package TF-3 for the format's use of it, TF-5 for the snippets).
+Status: **Partly built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005); the snippets with
+`TF_TOKEN_<host>` and the CI token's case TF-5.
 
 - The clients send `Authorization: Bearer <token>` to a host whose credentials they hold: from `TF_TOKEN_<host>` (Terraform 1.2 and later,
   every OpenTofu), from a `credentials "<host>" { token = "…" }` block of the CLI configuration, or from a credentials helper. Quader
@@ -1066,13 +1078,6 @@ block with the bucket as a placeholder.
 
 The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover); the ones
 below belong to mechanisms that are not built.
-
-### H-2961 · A download grant works for whoever holds its URL until it expires
-
-Live once R-TF-005 is built (R-EP-021, the grant, is); real for a CI job that prints client logs at debug level or exports OpenTofu's traces, which
-carry the URL (OpenTofu's install span records the full URL, `traceattrs.URLFull`; which Terraform log level prints it is not verified). Bounded by
-`qdr_exp` (300 s by default) and by the token: a revoked or expired token ends every grant at once, and the grant reads only what the token
-may read. The CI token's revocation at the job's end closes the window for a pipeline.
 
 ### H-2962 · A deploy permission on a Terraform repository runs code in every pipeline that installs from it
 

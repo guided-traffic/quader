@@ -111,8 +111,14 @@ func (f Format) download(ctx context.Context, rq *formats.Request, w http.Respon
 	if !found {
 		return notFound("The repository holds no version " + ver + " of the module " + m.Display() + ".")
 	}
+	// The clients fetch the archive without their credential, so the URL carries the grant of the request's token (R-EP-021); an
+	// anonymous request and a session get it unchanged.
+	loc, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)))
+	if err != nil {
+		return err
+	}
 	h := w.Header()
-	h.Set("X-Terraform-Get", rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)))
+	h.Set("X-Terraform-Get", loc)
 	h.Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusNoContent)
 	return nil

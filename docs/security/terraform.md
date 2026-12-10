@@ -1,11 +1,12 @@
-# Terraform modules: archives, identity and immutability
+# Terraform modules: archives, identity, discovery and the download grant
 
-Status: built for the local class's modules ([R-TF-002 to R-TF-004, R-TF-010 and R-TF-011](../spec/formats/terraform.md)); the
-developer view is [terraform.md](../developer/terraform.md). Providers, the signing key, the bound host, the download grant, remotes and
-virtual repositories are specified on the same spec page and are not built; this page covers what runs.
+Status: built for the local class's modules ([R-TF-002 to R-TF-005, R-TF-010 and R-TF-011](../spec/formats/terraform.md)); the
+developer view is [terraform.md](../developer/terraform.md). Providers, the signing key, remotes and virtual repositories are specified on
+the same spec page and are not built; this page covers what runs.
 
 Perspective: what a caller can put into a local Terraform repository through the upload route, what stands between an uploaded archive
-and the stored rows, what a reader gets back, and what keeps a deleted version number from coming back. The mechanisms are the upload
+and the stored rows, what a reader gets back on a bound host and by path, what the URL of a module's archive gives whoever holds it, and
+what keeps a deleted version number from coming back. The mechanisms are the upload
 ([upload.go](../../internal/formats/terraform/upload.go)), the archive reader ([archive.go](../../internal/formats/terraform/archive.go)
 over [internal/formats/untrusted](../../internal/formats/untrusted)), the commit and removal hooks
 ([hooks.go](../../internal/formats/terraform/hooks.go)), the data port ([internal/formatdata/terraform](../../internal/formatdata/terraform/store.go))
@@ -23,7 +24,13 @@ and its reindex ([reindex.go](../../internal/formatdata/terraform/reindex.go)).
  commit transaction: package row lock, tombstone and number again, claim, generic version, tf_versions and tf_files
       │
       ▼
- reader (Terraform, OpenTofu, curl): read on the module's path ──▶ the version list and the archive byte for byte
+ reader (Terraform, OpenTofu, curl) with a token, on a host bound to the repository or by path
+      │ GET /.well-known/terraform.json, versions, download: read on the module's path
+      ▼
+ 204, X-Terraform-Get: the archive's absolute URL + qdr_exp, qdr_tid, qdr_sig (the token's grant; none for anonymous)
+      │ GET without a credential; the grant is checked, then decided as the token's own read
+      ▼
+ the archive byte for byte
       │
       ▼
  the client extracts the archive and runs its HCL with the pipeline's credentials (outside Quader)
@@ -49,6 +56,27 @@ in `OnCommit`, so no stored file lacks the row that names it.
 **What a reader gets.** The archive is served byte for byte with the digest stored at the commit; a read needs `read` on the module's
 path, as every format's read does.
 
+## Discovery on a bound host
+
+`/.well-known/terraform.json` is the only path the format declares at a host's root (`catalog.Facts.BoundPaths`). It answers only on a
+host whose `host_roots` binds a Terraform repository, with that repository fixed; on any other host it is the `404` problem, so a host
+bound to another format's repository is not opened to it. The document is a `read` of the bound repository, decided like every read: an
+anonymous caller of a repository that is not public gets the `401` challenge and learns nothing about which repository the host serves.
+The service path it names is the repository's full path, `/api/terraform/<project>/<key>/v1/modules/`, which every later request is
+decided on as on the shared host.
+
+## The download grant
+
+Terraform and OpenTofu fetch the URL of `X-Terraform-Get` without their credential. The download answer is a `read` with the token; its
+URL carries the token's grant ([R-EP-021](../spec/endpoints.md#r-ep-021--download-grant-a-tokens-short-lived-url-for-a-client-that-sends-no-credential)):
+bound to the token, to the host and to the escaped path of that one archive, and valid until `qdr_exp`. Only the archive route takes a
+grant (`DownloadGrant`); a grant on any other route is `401`. At use the grant is decided as the token's own request, so a revoked or
+expired token, or a permission withdrawn since, ends it at once. An anonymous caller of a public repository and a session get the URL
+without a grant, and a request a grant authenticated gets none either, so a grant never renews itself. The module path is drawn from the
+grammar of R-TF-003 (letters, digits, `-`, `_`, `.`), so the escaped path the grant covers is the path the clients send. What the URL
+gives whoever holds it is H-2961 below; how the grant's key is held is
+[tokens-and-credentials.md](tokens-and-credentials.md#what-this-does-not-cover).
+
 ## Immutability and the tombstone
 
 A version is never accepted again with other bytes: the same bytes are a repeat (`200`, nothing changes), other bytes are `409`
@@ -63,6 +91,13 @@ reads no archive, skips a tombstoned number and writes only what differs, so it 
 digest beyond the item's own.
 
 ## What this does not cover
+
+### H-2961 · A download grant works for whoever holds its URL until it expires
+
+Live with R-TF-005 (TF-3); real for a CI job that prints client logs at debug level or exports OpenTofu's traces, which
+carry the URL (OpenTofu's install span records the full URL, `traceattrs.URLFull`; which Terraform log level prints it is not verified). Bounded by
+`qdr_exp` (300 s by default) and by the token: a revoked or expired token ends every grant at once, and the grant reads only what the token
+may read. The CI token's revocation at the job's end closes the window for a pipeline.
 
 ### H-3006 · The signature gate of a Terraform repository passes every module
 

@@ -19,16 +19,18 @@ type linkBuilder struct {
 	// template is the protocol base path of the request's format (catalog.Facts.ProtocolBasePath).
 	template string
 	key      qname.Repo
-	// bound is true on a host whose root is bound to the repository (EndpointFacts.Bound).
+	// bound is true on a host whose root is bound to the repository (EndpointFacts.Bound) for the format of the registry root, whose
+	// routes answer there without the project and the key. Every other format answers on a bound host only below its protocol base
+	// path with both (a declared bound path aside, catalog.Facts.BoundPaths), so its links keep them.
 	bound bool
 }
 
 var _ formats.LinkBuilder = linkBuilder{}
 
-func newLinks(rq *formats.Request, template string) linkBuilder {
+func newLinks(rq *formats.Request, template string, registryRoot bool) linkBuilder {
 	return linkBuilder{
 		base:     strings.TrimSuffix(httpserver.InfoFrom(rq.Context()).BaseURL, "/"),
-		template: template, key: rq.Repo.Name, bound: rq.Endpoint.Bound,
+		template: template, key: rq.Repo.Name, bound: rq.Endpoint.Bound && registryRoot,
 	}
 }
 

@@ -10,13 +10,16 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestR_TF_004_AModuleIsPublishedAndReadByPath: a module archive uploaded with PUT is stored once and read back through the module
-// registry protocol by path: the same bytes again answer 200, other bytes under the number 409 terraform_version_exists, an archive
-// without a configuration file at its root 422 and stores nothing, a reader may not publish; the discovery document, the version list,
-// the download answer and the archive its X-Terraform-Get names answer as R-TF-002 and R-TF-005 say, and an anonymous caller of the
-// private repository is challenged (R-TF-003, R-TF-004, R-TF-005).
+// registry protocol: the same bytes again answer 200, other bytes under the number 409 terraform_version_exists, an archive without a
+// configuration file at its root 422 and stores nothing, a reader may not publish; the discovery document answers by path and at the
+// root of the bound host and nowhere else, the version list, the download answer and the archive its X-Terraform-Get names answer as
+// R-TF-002 and R-TF-005 say, the archive is fetched through that URL's grant without a credential until the token is revoked, an
+// anonymous caller of the private repository is challenged, and once the repository is public an anonymous caller gets and reads the URL
+// without a grant (R-TF-002 to R-TF-005, endpoints.md R-EP-006, R-EP-021).
 //
 // Integration, area terraformlocal: archives of 271 to 337 bytes; a few seconds with the replica's start.
 func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
@@ -46,8 +49,18 @@ func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
 	}
 	e.mustPublish("1.1.0", zip)
 
-	if a := e.get(e.tokC, ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != `{"modules.v1":"`+base+`v1/modules/"}` {
+	discovery := `{"modules.v1":"` + base + `v1/modules/"}`
+	if a := e.get(e.tokC, ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != discovery {
 		t.Errorf("the discovery document by path: %d %s", a.Status, a.Body)
+	}
+	if a := e.bound(http.MethodGet, "/.well-known/terraform.json", e.tokC); a.Status != http.StatusOK || string(a.Body) != discovery {
+		t.Errorf("the discovery document at the root of the bound host: %d %s", a.Status, a.Body)
+	}
+	if a := e.bound(http.MethodGet, "/.well-known/terraform.json", ""); a.Status != http.StatusUnauthorized {
+		t.Errorf("an anonymous discovery on the bound host of the private repository: %d, want 401", a.Status)
+	}
+	if a := e.st.Do(e.r, http.MethodGet, "/.well-known/terraform.json", e.tokC, nil); a.Status != http.StatusNotFound {
+		t.Errorf("the discovery document at the root of the unbound host: %d, want 404", a.Status)
 	}
 	list := e.get(e.tokC, "v1/modules/Acme/Network/aws/versions")
 	if list.Status != http.StatusOK || string(list.Body) != `{"modules":[{"versions":[{"version":"1.1.0"},{"version":"1.0.0"}]}]}` {
@@ -60,31 +73,56 @@ func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
 		t.Errorf("an anonymous caller of the private repository: %d, want 401", a.Status)
 	}
 
+	// The clients follow X-Terraform-Get without their credential: the URL is on the host the client asked and carries the grant.
+	var granted string
 	for _, c := range []struct {
 		version, file string
 		body          []byte
 	}{{"1.0.0", "archive.tar.gz", tgz}, {"1.1.0", "archive.zip", zip}} {
-		d := e.get(e.tokC, "v1/modules/acme/network/aws/"+c.version+"/download")
+		d := e.bound(http.MethodGet, base+"v1/modules/acme/network/aws/"+c.version+"/download", e.tokC)
 		loc := d.Header.Get("X-Terraform-Get")
-		if d.Status != http.StatusNoContent || !strings.HasSuffix(loc, base+"v1/modules/"+module+"/"+c.version+"/"+c.file) {
-			t.Errorf("the download of %s: %d %q", c.version, d.Status, loc)
-			continue
-		}
 		u, err := url.Parse(loc)
-		if err != nil || !u.IsAbs() {
-			t.Errorf("X-Terraform-Get %q is not absolute", loc)
+		if d.Status != http.StatusNoContent || err != nil || !u.IsAbs() || u.Host != boundHost || u.Path != base+"v1/modules/"+module+"/"+c.version+"/"+c.file ||
+			u.Query().Get("qdr_sig") == "" {
+			t.Errorf("the download of %s: %d %q, want an absolute URL on %s with a grant", c.version, d.Status, loc, boundHost)
 			continue
 		}
-		got := e.st.Do(e.r, http.MethodGet, u.Path, e.tokC, nil)
-		if got.Status != http.StatusOK || !bytes.Equal(got.Body, c.body) {
-			t.Errorf("the archive of %s: %d, %d bytes, want the %d published", c.version, got.Status, len(got.Body), len(c.body))
+		granted = u.RequestURI()
+		if got := e.bound(http.MethodGet, granted, ""); got.Status != http.StatusOK || !bytes.Equal(got.Body, c.body) {
+			t.Errorf("the archive of %s through its grant: %d, %d bytes, want the %d published", c.version, got.Status, len(got.Body), len(c.body))
 		}
-		if h := e.st.Do(e.r, http.MethodHead, u.Path, e.tokC, nil); h.Status != http.StatusOK || len(h.Body) != 0 {
-			t.Errorf("HEAD of the archive of %s: %d with %d bytes", c.version, h.Status, len(h.Body))
+		if h := e.bound(http.MethodHead, granted, ""); h.Status != http.StatusOK || len(h.Body) != 0 {
+			t.Errorf("HEAD of the archive of %s through its grant: %d with %d bytes", c.version, h.Status, len(h.Body))
+		}
+		if a := e.bound(http.MethodGet, u.Path, ""); a.Status != http.StatusUnauthorized {
+			t.Errorf("the archive of %s without the grant: %d, want 401", c.version, a.Status)
 		}
 	}
 	if a := e.get(e.tokC, "v1/modules/acme/network/aws/1.0.0/archive.zip"); a.Status != http.StatusNotFound {
 		t.Errorf("the archive of the other type: %d, want 404", a.Status)
+	}
+	// A grant reads only while its token does: the revocation of carol's token ends it.
+	if granted == "" {
+		return
+	}
+	if a := e.st.Do(e.r, http.MethodPost, "/api/v1/tokens/revoke", "", map[string]string{"token": e.tokC}); a.Status != http.StatusAccepted {
+		t.Fatalf("the revocation of carol's token: %d %s", a.Status, a.Body)
+	}
+	waitFor(t, "the refusal of the revoked token's grant", 10*time.Second, func() bool {
+		return e.bound(http.MethodGet, granted, "").Status == http.StatusUnauthorized
+	})
+	// An anonymous caller of a public repository has no token to grant: it gets the URL without a grant, which it reads as it read the
+	// answer.
+	if a := e.st.Do(e.r, http.MethodPut, publicBase+"upload/modules/"+module+"/1.0.0", e.tokA, tgz); a.Status != http.StatusCreated {
+		t.Fatalf("the publish to the public repository: %d %s", a.Status, a.Body)
+	}
+	d := e.st.Do(e.r, http.MethodGet, publicBase+"v1/modules/"+module+"/1.0.0/download", "", nil)
+	loc, err := url.Parse(d.Header.Get("X-Terraform-Get"))
+	if d.Status != http.StatusNoContent || err != nil || loc.RawQuery != "" || loc.Path != publicBase+"v1/modules/"+module+"/1.0.0/archive.tar.gz" {
+		t.Fatalf("the anonymous download answer: %d %q, want the archive's URL without a grant", d.Status, d.Header.Get("X-Terraform-Get"))
+	}
+	if a := e.st.Do(e.r, http.MethodGet, loc.RequestURI(), "", nil); a.Status != http.StatusOK || !bytes.Equal(a.Body, tgz) {
+		t.Errorf("the anonymous archive: %d, %d bytes", a.Status, len(a.Body))
 	}
 }
 

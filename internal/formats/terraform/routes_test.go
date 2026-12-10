@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -114,5 +115,41 @@ func TestR_TF_005_TheModuleDocuments(t *testing.T) {
 	nf, _ := h.Serve(ctx, http.MethodGet, "v1/modules/acme/storage/aws/versions", nil, false)
 	if nf.Code != http.StatusNotFound || nf.Header().Get("Content-Type") != errs.ProblemContentType {
 		t.Errorf("unknown module: %d %v", nf.Code, nf.Header())
+	}
+}
+
+// grantOf is a download grant of the in-memory host: it appends a marker, or refuses as the host refuses a URL that is not absolute.
+type grantOf struct{ err error }
+
+func (g grantOf) URL(_ *formats.Request, raw string) (string, error) {
+	return raw + "?qdr_sig=test", g.err
+}
+
+// TestR_TF_005_TheDownloadAnswerCarriesTheGrant: X-Terraform-Get is the URL the host's download grants return for the archive's address,
+// only the archive route takes a grant, and a refusal of the grants is the answer's (R-TF-005, endpoints.md R-EP-021).
+func TestR_TF_005_TheDownloadAnswerCarriesTheGrant(t *testing.T) {
+	for _, r := range (Format{}).Routes() {
+		if r.DownloadGrant != (r.Name == RouteModuleArchive) {
+			t.Errorf("%s: DownloadGrant %v", r.Name, r.DownloadGrant)
+		}
+	}
+	ctx := context.Background()
+	const download = "v1/modules/acme/network/aws/1.0.0/download"
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: grantOf{}})
+	if err := publishModule("1.0.0", "module.tar.gz")(h); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := h.Serve(ctx, http.MethodGet, download, nil, false)
+	want := formattest.DefaultBaseURL + "/api/terraform/it/tf-local/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_sig=test"
+	if d.Code != http.StatusNoContent || d.Header().Get("X-Terraform-Get") != want {
+		t.Errorf("download: %d %q, want %q", d.Code, d.Header().Get("X-Terraform-Get"), want)
+	}
+	no := grantOf{err: errs.E(errs.Internal, errs.CodeInternal, "A download grant needs an absolute URL.")}
+	refused := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: no})
+	if err := publishModule("1.0.0", "module.tar.gz")(refused); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := refused.Serve(ctx, http.MethodGet, download, nil, false); d.Code != http.StatusInternalServerError || d.Header().Get("X-Terraform-Get") != "" {
+		t.Errorf("a refused grant: %d %q", d.Code, d.Header().Get("X-Terraform-Get"))
 	}
 }

@@ -2,7 +2,8 @@
 
 // Package terraformlocal tests what only the integration stack shows of the local class of the Terraform format: the publish of a module
 // through the generic upload path, the module registry documents read by path, the delete that leaves a tombstone and the job
-// terraform-reindex (formats/terraform.md R-TF-003 to R-TF-005, R-TF-011). The grammars, the archive rules and the byte-exact documents
+// terraform-reindex, service discovery on a host bound to the repository and the download grant of X-Terraform-Get (formats/terraform.md
+// R-TF-002 to R-TF-005, R-TF-011). The grammars, the archive rules and the byte-exact documents
 // are the unit tests' and the kit's.
 package terraformlocal
 
@@ -25,10 +26,16 @@ const (
 	repo    = "tf-local"
 	base    = "/api/terraform/" + project + "/" + repo + "/"
 	module  = "acme/network/aws"
+
+	// publicBase is the address of a second repository whose artifacts are public.
+	publicBase = "/api/terraform/" + project + "/tf-public/"
+
+	// boundHost is the host of the endpoint "tf", whose host_roots binds it to the repository (R-TF-002, endpoints.md R-EP-006).
+	boundHost = "tf.quader.test"
 )
 
-// env is one installation with a private local Terraform repository and two people: alice may read, deploy and delete, carol may only
-// read. ops is the administrator.
+// env is one installation with a private local Terraform repository, a public one in the same public project, and two people: alice
+// may read, deploy and delete, carol may only read the private one. ops is the administrator. Beside the default endpoint the replica serves the endpoint "tf" on boundHost, bound to the repository.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -43,13 +50,18 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "terraform", "")
-	st.Policy("terraform-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
+	st.Repository("tf-public", "local", "terraform", "")
+	st.Exec("UPDATE project SET visibility = 'public'")
+	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = 'tf-public'")
+	st.Policy("terraform-writers", []string{"read", "deploy", "delete"}, []string{repo, "tf-public"}, alice)
 	st.Policy("terraform-readers", []string{"read"}, []string{repo}, carol)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: `{"tf":{"listen":"127.0.0.1:0","base_url":"http://` +
+		boundHost + `","surface":["packages"],"exposure":"all","auth":{"token_types":["pat","sat"],"bound_tokens_only":false},` +
+		`"host_roots":{"` + boundHost + `":"` + project + `/` + repo + `"}}}`})
 	return e
 }
 
@@ -85,6 +97,12 @@ func (e *env) mustPublish(version string, archive []byte) {
 func (e *env) get(token, path string) testenv.Answer {
 	e.t.Helper()
 	return e.st.Do(e.r, http.MethodGet, base+path, token, nil)
+}
+
+// bound sends a request to the endpoint bound to the repository, with its Host.
+func (e *env) bound(method, path, token string) testenv.Answer {
+	e.t.Helper()
+	return e.st.DoAt(e.r.Addr("tf"), boundHost, method, path, token, nil)
 }
 
 // waitFor polls until the condition holds or the time is over.

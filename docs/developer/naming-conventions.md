@@ -201,8 +201,9 @@ What `terraform`, `tofu`, a token and the storage see of a Terraform repository 
 | What | Name or pattern | Built |
 |---|---|---|
 | Repository address | `<base URL>/api/terraform/<projectKey>/<repoKey>/` | yes |
-| Discovery | `.well-known/terraform.json` below the address, `{"modules.v1":"<address path>v1/modules/"}`; on a bound host's root with TF-1 | by path |
+| Discovery | `/.well-known/terraform.json` at the root of a host `host_roots` binds to the repository, and below the address; `{"modules.v1":"<address path>v1/modules/"}` on either | yes |
 | Module routes | `v1/modules/<ns>/<name>/<system>/versions`, `…/<version>/download` (`204`, `X-Terraform-Get`), `…/<version>/archive.tar.gz` or `archive.zip` | yes |
+| Archive URL of `X-Terraform-Get` | `<address>v1/modules/<ns>/<name>/<system>/<version>/archive.<tar.gz\|zip>?qdr_exp=…&qdr_tid=…&qdr_sig=v1.…` for a token; without the query for anonymous and a session | yes |
 | Publish | `PUT upload/modules/<ns>/<name>/<system>/<version>`, the archive as the body, its type by its first bytes | yes |
 | Package name | `<ns>/<name>/<system>` in lower case; namespace and name `[0-9A-Za-z]` with `-` and `_` inside, 1 to 64; system `[0-9a-z]{1,64}` | yes |
 | Version | semantic versioning 2.0.0 without build metadata; a leading `v` of an upload is dropped | yes |

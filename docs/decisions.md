@@ -4091,7 +4091,7 @@ authentication stage, which runs before the dispatcher, has to know where such a
 
 **Consequences.** An addition: no format changes code to keep building. The Terraform format declares its archive, zip, `SHA256SUMS` and
 signature routes and calls `rq.Host.DownloadGrants().URL(rq, link)` on the URLs it renders for them. A grant is a bearer credential for its
-lifetime ([H-2961](spec/formats/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires)), and a holder of the
+lifetime ([H-2961](security/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires)), and a holder of the
 key ring can mint one for any token whose ID it knows
 ([H-3003](security/tokens-and-credentials.md#h-3003--a-holder-of-the-key-ring-mints-a-download-grant-for-any-token-it-knows-the-id-of)).
 

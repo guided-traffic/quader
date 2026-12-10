@@ -76,6 +76,9 @@ func (Format) Descriptor() formats.Descriptor {
 			OwnershipDefault: catalog.OwnershipEnforce,
 			// The clients show the status of a refusal; the body is problem details for a person who asks with curl (R-TF-010).
 			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeProblem},
+			// Service discovery is read at the root of a host bound to the repository (R-TF-002, endpoints.md R-EP-006); the route of
+			// the same template answers it there and by path below the repository's address.
+			BoundPaths: []string{"/" + DiscoveryPath},
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},
@@ -114,6 +117,8 @@ func (f Format) Routes() []formats.Route {
 			Name: RouteModuleArchive, Method: http.MethodGet, Template: "/v1/modules/{namespace}/{name}/{system}/{version}/{archive}",
 			Examples: []string{"v1/modules/acme/network/aws/1.2.0/archive.tar.gz", "v1/modules/acme/network/aws/1.2.0/archive.zip"},
 			Action:   formats.ActionRead, Kind: formats.Download, Handler: f.archive, Match: matchArchive,
+			// The clients fetch the URL of X-Terraform-Get without a credential (R-TF-005, endpoints.md R-EP-021).
+			DownloadGrant: true,
 		},
 		{
 			Name: RouteModuleUpload, Method: http.MethodPut, Template: "/upload/modules/{namespace}/{name}/{system}/{version}",
