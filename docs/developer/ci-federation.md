@@ -30,7 +30,7 @@ package P4 the screens ([web-ui.md](web-ui.md#ci-identity)).
   invalidated through the areas `ci_mappings` and `ci_issuer_keys`; the exchange re-reads issuer and mappings `FOR SHARE` and compares
   `version` and `mappings_version` (Q-CI-15); Valkey holds only the two limiters' counters (R-CI-029).
 - **A CI token carries its frozen grants** (Q-CI-17): `claims.Frozen` is written to `api_token.ci_context` by the exchange, read into the token
-  cache entry, and travels `token.Info.CI` → `auth.Result.CI` → `httpserver.Principal.CI` → `authz.Subject.CI`. It is per contributing mapping
+  cache entry, and travels `token.Info.CI` → `auth.Result.CI` → `caller.Principal.CI` → `authz.Subject.CI`. It is per contributing mapping
   (Q-CI-17 as amended 2026-11-02): `Frozen.Contributions` holds one `claims.FrozenMapping` per tier that matched, with its tier, its project
   (key and ID) for a project tier, its groups by principal ID, its inline grants, its mapping's `GrantVersion` and its own
   `ExpiresAt`. Policy and group grants stay live through the principal set
@@ -1050,7 +1050,7 @@ flowchart LR
 |---|---|
 | [auth/ci_principals.go](../../internal/auth/ci_principals.go) | `ciPrincipals`: each frozen user and account once through the principal store, its groups when active; not found is left out, a store failure is 503 |
 | [auth/stage.go](../../internal/auth/stage.go), [auth/standing.go](../../internal/auth/standing.go), [auth/explain_subject.go](../../internal/auth/explain_subject.go) | the stage sets `Result.CIPrincipals`; `Standing` and `Reauthenticate` read them again (the latter through `Subject.WithCIPrincipals`); the explanation of a token reads them |
-| [httpserver/principal.go](../../internal/httpserver/principal.go), [app/m1_convert.go](../../internal/app/m1_convert.go), [api/edge/subject.go](../../internal/api/edge/subject.go) | the hand-over of `CIPrincipals` into `authz.Subject` |
+| [httpserver/caller/principal.go](../../internal/httpserver/caller/principal.go), [app/m1_convert.go](../../internal/app/m1_convert.go), [api/edge/subject.go](../../internal/api/edge/subject.go) | the hand-over of `CIPrincipals` into `authz.Subject` |
 | [authz/ci.go](../../internal/authz/ci.go) | `derive` (claim groups, active accounts and their groups), `boundUser`, `userAllows` with `userAnswers`, `principalsFor`, `accountGrant`, `ciGrantedBy`; the shortcuts skip a bound contribution |
 | [authz/visibility.go](../../internal/authz/visibility.go), [authz/decide.go](../../internal/authz/decide.go), [authz/explain.go](../../internal/authz/explain.go), [authz/ownership_ci.go](../../internal/authz/ownership_ci.go) | `ciInternal`; `deny.triggering-user`; the explanation's step and the names of claim groups and accounts; the IDs an ownership claim names |
 | [ci/claims/derived.go](../../internal/ci/claims/derived.go), [ci/issuers_trust.go](../../internal/ci/issuers_trust.go) | `MaxServiceAccounts` (64); `checkClaimGroupsTx`: an issuer whose mapping takes groups from a claim does not become public |

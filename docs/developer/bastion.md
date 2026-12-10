@@ -60,7 +60,7 @@ parallel: it says which package owns which file, which seams join them, how a re
 | 4b | The engine (R-BAS-018 to R-BAS-024, R-BAS-029) — **built** | [internal/bastion/engine](../../internal/bastion/engine) | `engine.Engine` |
 | 4c | The integration of 4a, 4b, 5 and 6 into one role, and the end-to-end suite (R-BAS-043, R-BAS-048) — **built** | [server](../../internal/bastion/server) (the wiring), [roletest](../../internal/bastion/roletest), the engine's use of the cache, the guard and the link | none |
 | 5 | Cache backends, eviction, integrity (R-BAS-030 to R-BAS-032) — **built** | the two backends, `Cache`, `Fill`, the sweep in `internal/bastion/cache/…` | `cache.Backend`, `cache.Cache` |
-| 6 | Valkey, rate limits, failed-auth timeout, blocking (R-BAS-034 to R-BAS-037) — **built** | the Valkey implementation of `shared.*` in `internal/bastion/shared/…`, `guard.New` and its `Instance`, the Valkey mechanism in `internal/cluster/valkey_bastion.go` | `shared.State`, `guard.Guard` |
+| 6 | Valkey, rate limits, failed-auth timeout, blocking (R-BAS-034 to R-BAS-037) — **built** | the Valkey implementation of `shared.*` in `internal/bastion/shared/…`, `guard.New` and its `Instance`, the Valkey mechanism in `internal/cluster/kv/valkey_bastion.go` | `shared.State`, `guard.Guard` |
 | 7 | Metrics' consumers (R-BAS-040) | the PrometheusRule's metric inputs (the names are defined); the download buffer went to 4a | none |
 | 8 | UI, client setup, manual (R-BAS-007) | the Bastions screen ([web-ui.md](web-ui.md#the-bastions-screen)), the `bastion=` parameter of `getClientSetup` ([packages_api.go](../../internal/api/v1/packages_api.go), [packages.md](packages.md#client-setup)), the **Install from** select of the setup page and **From** of every command panel (W-41's D2), [docs/manual/bastion/](../manual/bastion/what-a-bastion-is.md) (built) | none; reads `BastionGet` and `BastionLastBaseURL` through `PackageServices.Bastions` |
 
@@ -174,9 +174,9 @@ What the Recognize stage decides, in order (Q-BAS-115, Q-BAS-116):
 | [audit/events_bastion_iface.go](../../internal/audit/events_bastion_iface.go) | `bastion.contact`, `bastion.downloads.dropped` (asynchronous), `bastion.deployments.changed` (transactional) |
 | [meta/postgres/queries/bastion_feed_names.sql](../../internal/meta/postgres/queries/bastion_feed_names.sql), [bastion_contact_cap.sql](../../internal/meta/postgres/queries/bastion_contact_cap.sql) | the two statements package 2 added to the contract's files |
 
-Things other code now relies on: `httpserver.Credential.ExpiresAt` (the marking's `expires=` and the check's `expiresAt`), `httpserver.KindBastion`,
+Things other code now relies on: `caller.Credential.ExpiresAt` (the marking's `expires=` and the check's `expiresAt`), `caller.KindBastion`,
 `httpserver.WithClient` (the check runs a credential for the caller's address), `httpserver.WithResolved` (the re-derivation),
-`audit.Event.At`, `auth.NewAddressThrottle`, `postgres.IsNoRows`, `cluster.Limiter.TakeNAt` (a request charged n units, n `INCR` in one transaction, at most `MaxTakeUnits`), and
+`audit.Event.At`, `auth.NewAddressThrottle`, `postgres.IsNoRows`, `kv.Limiter.TakeNAt` (a request charged n units, n `INCR` in one transaction, at most `MaxTakeUnits`), and
 `App.credentialStage`, which records nothing in the request log: `App.authenticate` does, so the check leaves the line of the registration
 alone (Q-BAS-119). The kind `bastion` has an empty principal set in the decision point (`authz.kindBastion`). Recognition is also where the main installation's own hot path can be slowed by a Bastion: it adds a header lookup to every
 request of the default endpoint and a store lookup only for a value that starts with `qdr_bst_`.
@@ -253,11 +253,11 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [gui/](../../internal/bastion/gui) | the read-only web interface (W-35's P9): see [its section](#the-web-interface-package-p9) |
 | [shared/local.go](../../internal/bastion/shared/local.go) | the local forms: token buckets, sliding-window counters, block list, flights, answers in memory, all bounded |
 | [throughput/throughput.go](../../internal/bastion/throughput/throughput.go) | the throughput of R-BAS-097: `Pacer` over `shared.Bytes` and the applied configuration; the buckets (total, anonymous share, the catalogue's half), the reservation per slice of 100 ms, `Admit` (a miss's first bytes within its queue time, else `mainclient.ThroughputError`), `Running` and `Reader` (paced, never refused), the class's hourly volume, `Export` (the limit's gauge) |
-| [shared/bytes.go](../../internal/bastion/shared/bytes.go) | `Bytes`: the counters per name and window of the throughput (`State.Bytes`) and of the budgets (`State.Budget`, the key family `budget`), the replica's share in memory without Valkey with the expiry it was made with, `cluster.BastionStore`'s `Claim`, `ClaimWithPrevious` (a claim that counts the previous window's counter too, the budgets' leases, Q-BAS-550), `Release` and `Add` with it |
+| [shared/bytes.go](../../internal/bastion/shared/bytes.go) | `Bytes`: the counters per name and window of the throughput (`State.Bytes`) and of the budgets (`State.Budget`, the key family `budget`), the replica's share in memory without Valkey with the expiry it was made with, `kv.BastionStore`'s `Claim`, `ClaimWithPrevious` (a claim that counts the previous window's counter too, the budgets' leases, Q-BAS-550), `Release` and `Add` with it |
 | [budget/budget.go](../../internal/bastion/budget/budget.go), [budget/pace.go](../../internal/bastion/budget/pace.go) | the budgets of the Bastion's place (R-BAS-096): `SubjectOf` (the subject and rule of a request, Q-BAS-470), `Budgets` (`Charge`, `Limited`, `Blocks`), `Charge` (`Request`, `Count`, `Upstream`, `Transfer` with the lease, `Pace`, `Served`, `Refused` and its block, `End`), Audit in `decide`, the codes of R-LIM-020 |
 | [usage/usage.go](../../internal/bastion/usage/usage.go) | the replica's usage buffer (R-LIM-045, Q-LIM-308): rows per subject, credential, repository and rule in buckets of five minutes, the overflow rows, `Drain` and `Restore` |
 | [server/status.go](../../internal/bastion/server/status.go) | `reporting`: what every flush of the download reporter carries, the usage and the replica's state (the cache's gauges and counters, `throughput.Pacer.Status`, the budgets' limited subjects, the blocks of the guard and the budgets), Q-BAS-474; `cache.shared` from the backend (`reporting.sharedCache`, the bucket's, Q-BAS-480); `sharedState` from `State.Sharing` and `bastion.replicas` (R-BAS-137) |
-| [shared/valkey.go](../../internal/bastion/shared/valkey.go) | `Open`, `New`, `Options`: the Valkey forms over `cluster.BastionStore`, the limiters of R-ARCH-034 and the FlightLock, with the local forms as the fallback; the signing of answer records |
+| [shared/valkey.go](../../internal/bastion/shared/valkey.go) | `Open`, `New`, `Options`: the Valkey forms over `kv.BastionStore`, the limiters of R-ARCH-034 and the FlightLock, with the local forms as the fallback; the signing of answer records |
 | [guard/guard.go](../../internal/bastion/guard/guard.go) | `Guard`, `Verdict`, `AddressKey` |
 | [guard/instance.go](../../internal/bastion/guard/instance.go) | `New`, `Options` (`Figures`, the configuration of the decision), `Instance`: the limits of the classes anonymous, authenticated and `gui` (`Page`), the miss limits, the timeout, the blocking, `Blocks` (the blocks and timeouts the replica set, for its status) |
 | [guard/ceiling.go](../../internal/bastion/guard/ceiling.go) | `Ceiling`, `NewCeiling`: the anonymous ceiling of R-BAS-094 over the shared state, which the slot budget takes (`mainclient.Ceiling`) |
@@ -355,11 +355,11 @@ figures are no keys of the configuration file but the configuration the main ins
 | `shared.State` | new field `Timeouts` (a `BlockList` for the failed-authentication timeouts) | R-BAS-036 needs a timeout that outlives the counting window |
 | `shared.Limiter` | `Add` and `Count` return the count **in the units of the configured value**: a local form multiplies its count by `bastion.replicas`; `Replicas()` stays but a caller need not use it | one comparison for every form (Q-BAS-92) |
 | `shared.Limiter` | new `AddIfWithin(name, key, window, limit)`: counts the event only if the count with it stays within `limit` | a refused miss consumes nothing (Q-BAS-127); the miss limits use it, the failure and refusal counters keep `Add` |
-| `cluster.Limiter` | new `TakeUncharged` and `EstimateWithin` ([limiter_uncharged.go](../../internal/cluster/limiter_uncharged.go)) | the Valkey forms of the same: a refusal counts itself in a counter of refusals (`<limiter>-refused`) that the estimate subtracts; no `DECR`, the Bastion's ACL has none |
+| `kv.Limiter` | new `TakeUncharged` and `EstimateWithin` ([limiter_uncharged.go](../../internal/cluster/kv/limiter_uncharged.go)) | the Valkey forms of the same: a refusal counts itself in a counter of refusals (`<limiter>-refused`) that the estimate subtracts; no `DECR`, the Bastion's ACL has none |
 | `shared.FlightLock` | on an error `held` is **true**: the replica fetches itself | the lock is an optimization (R-BAS-034) |
 | `shared.SweepLease` | with Valkey unavailable the lease is held and `err` is nil | a sweep only deletes (R-BAS-031) |
 | `shared.AnswerStore` | the Valkey form signs on `Put` and verifies on `Get`; the engine hands over the record and **does not sign** | Q-BAS-93; a record above 1 KiB (signature included) is refused with an error and kept in memory by the engine only |
-| `cluster.WithoutKeyspace`, `cluster.BastionStore`, `cluster.FlightKeyFromHash`, `cluster.Limiter.Estimate` | new in `internal/cluster` | the typed mechanisms behind the Valkey form ([valkey.md](valkey.md#the-bastions-keys)) |
+| `kv.WithoutKeyspace`, `kv.BastionStore`, `kv.FlightKeyFromHash`, `kv.Limiter.Estimate` | new in `internal/cluster` | the typed mechanisms behind the Valkey form ([valkey.md](valkey.md#the-bastions-keys)) |
 
 **Where the engine calls the guard** (R-BAS-018). Every method takes the address as `guard.AddressKey` returns it.
 
@@ -385,7 +385,7 @@ admits the request (Q-BAS-94). The exempt networks are the configuration's canon
   (right for the main installation's logins), the Bastion's `TakeUncharged` does not.
 - Request limits: a token bucket without Valkey, the sliding window of the admitted requests with it (limiters `bastion.requests_authenticated`,
   `bastion.requests_anonymous`, `bastion.requests_gui`); the local rate and burst are divided by `bastion.replicas`. A figure that changes
-  while the replica runs replaces the Valkey limiter under its name (`cluster.LimiterSet.SetLimiter`, Q-BAS-449).
+  while the replica runs replaces the Valkey limiter under its name (`kv.LimiterSet.SetLimiter`, Q-BAS-449).
 - Miss limits: the count of the admitted misses of the sliding minute (limiters `bastion.misses_authenticated`, `bastion.misses_anonymous`);
   the retry delay is 15 s. The sliding estimate can admit more than the limit around a window boundary
   ([H-474](../spec/bastion.md#h-474--the-sliding-estimate-of-a-limit-admits-more-than-the-limit-in-a-minute-that-spans-a-boundary)).
@@ -414,7 +414,7 @@ entries per map; an entry evicted while it still counts starts again, which admi
 visits the blocks shard by shard.
 
 **Valkey and its absence.** `shared.Open(ctx, shared.Options{...})` returns the local state for `valkey.mode: none` and the Valkey state otherwise,
-with a closer. The Valkey form runs on `cluster.NewValkey(..., cluster.WithoutKeyspace(), cluster.WithMarkRefusal())` and keeps a memory next to every mechanism: the block list
+with a closer. The Valkey form runs on `kv.NewValkey(..., kv.WithoutKeyspace(), kv.WithMarkRefusal())` and keeps a memory next to every mechanism: the block list
 writes to both, reads memory first (a blocked address costs no round trip) and then Valkey; the limiters are the cluster limiters whose fallback is
 the replica's share; the answers are Valkey only (the engine has its own memory). A Valkey that is down, refuses the credential or is slow makes
 the state run from memory and never the replica unready; `quader_valkey_available` and `quader_ratelimit_fallback{limiter}` show it. Losing Valkey
@@ -482,7 +482,7 @@ The flood figures, the exempt networks, the slots and the anonymous ceiling are 
   feed's `settings` entry, at the latest with its next regular handshake. `maintest.Configuration` sends the same (a copy of
   `settings.Builtin`, held to it by a test). The integration suite gives a Bastion other figures on the Bastion's side of the wire
   (`bastionOptions.Configure` in [replica_test.go](../../test/integration/bastion/replica_test.go)). A new
-shared mechanism is a typed method in `internal/cluster/valkey_bastion.go` first, then the interface in `shared.go`, its local form in `local.go` and its
+shared mechanism is a typed method in `internal/cluster/kv/valkey_bastion.go` first, then the interface in `shared.go`, its local form in `local.go` and its
 Valkey form in `valkey.go`.
 
 ## Request flows
@@ -1464,7 +1464,7 @@ and the name key live for the replica's life (H-1327). What the key protects and
 
 The Mark stage ([bastionmark](../../internal/api/bastionmark/mark.go)) wraps the response writer of every request that carries a
 `Recognition` and strips every `Quader-Bastion-` header from every other response. The chain is `client address → Recognize → Mark →
-authentication → rate limits → router`; the authentication stage reports the caller it accepted through `httpserver.WithPrincipalNote`,
+authentication → rate limits → router`; the authentication stage reports the caller it accepted through `caller.WithPrincipalNote`,
 so the subject is right for answers that never reach a route. What happens to one forwarded read:
 
 1. The dispatcher (or `rawfiles`) matches the route and calls `Observer.Matched`. A forwarded write, which a Bastion never sends since E15,
@@ -1491,7 +1491,7 @@ The serve-time signature gate's write question (`mayWrite`, a `PathsAllowed` of 
 can only clear the package, never name another. At the status line `marking` reads the package and, when `iface.ValidPackage` accepts it,
 `packageRead` computes the caller's shape on it: `full` for a `full` shape on the repository, `partial` for `none` or no shape, and for a
 `partial` one `ShapeResolver.PackageShapes` (`authz.Engine.PackageReachOn`, in memory) on the index `Decided` kept; then
-`bastionmain.CapRegistryPackage` with the grant (`httpserver.RegistryGrant.PullsImage`: pull on exactly that image, no manifest pin). A
+`bastionmain.CapRegistryPackage` with the grant (`caller.RegistryGrant.PullsImage`: pull on exactly that image, no manifest pin). A
 document is `shared` when `Read` or `Package-Read` is `full` (`classOf`); `absent` still needs `Read: full`. `/files/` decides through
 `files.Access` and never notes, so its responses carry no package. Adding a rights question to the host for a format: note its package as
 the four do, or a response that draws on it could be marked with a package it was not decided for alone.

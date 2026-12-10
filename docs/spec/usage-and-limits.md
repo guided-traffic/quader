@@ -192,7 +192,7 @@ place that counts.
   charges what it serves, its hits included, to that key ([bastion.md](bastion.md) R-BAS-096).
 - A subject identifier never contains a token secret or a hash of one.
 - A request on a protocol path whose principal kind is none of the above (a future kind) is charged to the client address until
-  this table names it; a test lists the principal kinds of [internal/httpserver/principal.go](../../internal/httpserver/principal.go)
+  this table names it; a test lists the principal kinds of [internal/httpserver/caller/principal.go](../../internal/httpserver/caller/principal.go)
   and fails for a kind the table does not name.
 
 Acceptance criteria:
@@ -3143,7 +3143,7 @@ installation already uses.
 | (c) Counters of refusals carried by the flush (`limits.flush_interval`, 1 s) | 1 | No new command, no second round trip | The refusals are subtracted up to a second late: a client that comes back after a `Retry-After` of 1 s can meet its own refusals, so the `Retry-After` is not true, which is what the owner asked for |
 | (d) Read the windows, decide, then count in a second round trip | 2 for every admitted request | No script | Doubles the cost of every request; two replicas can both admit the last place of a window |
 
-**Choice:** (a). The script ([valkey_take.go](../../internal/cluster/valkey_take.go)) runs `GET` on the current and the previous
+**Choice:** (a). The script ([valkey_take.go](../../internal/cluster/kv/valkey_take.go)) runs `GET` on the current and the previous
 counter of each window and on the marker, and `INCRBY` and `EXPIRE NX` on the current counters when the request fits: at most three
 windows and nine commands inside Valkey, against seven commands of the transaction before (three per window and the marker's `GET`),
 with the same one round trip. Valkey with Sentinel runs scripts on the primary and replicates their writes as effects; its script
@@ -3156,7 +3156,7 @@ no round trip. The development agent would revisit this if an installation's Val
 `EVAL` off): then (c) is the variant without a script, at the price of a `Retry-After` that can be a second short.
 
 **Applied in the spec:** R-LIM-017, R-LIM-018, R-LIM-019, R-LIM-020; [architecture.md](architecture.md) R-ARCH-031 (the command list),
-R-ARCH-034. Code: `OpTake` in [valkey_limits.go](../../internal/cluster/valkey_limits.go), [valkey_take.go](../../internal/cluster/valkey_take.go),
+R-ARCH-034. Code: `OpTake` in [valkey_limits.go](../../internal/cluster/kv/valkey_limits.go), [valkey_take.go](../../internal/cluster/kv/valkey_take.go),
 `Engine.Check` in [engine.go](../../internal/limits/engine.go). Tests: `TestR_LIM_017_ARefusedRequestFillsNoRequestWindow` in
 [engine_test.go](../../internal/limits/engine_test.go), `TestR_LIM_017_ARefusedRequestFillsNoRequestWindowAndAHammeringCallerIsNotBlocked`
 in [figures_test.go](../../test/integration/limits/figures_test.go) (against the stack's Valkey with Sentinel).
@@ -3343,9 +3343,9 @@ disagreed. The development agent would revisit this if a class of the management
 `Retry-After`; the block of R-LIM-025 is the model for one.
 
 **Applied in the spec:** [architecture.md](architecture.md) R-ARCH-034; [api-and-ui.md](api-and-ui.md) R-API-016; R-LIM-019. Code:
-`Limiter.TakeNAt`, `Limiter.BatchTake` in [limiter.go](../../internal/cluster/limiter.go), `windowTake` in
-[valkey_ratelimit.go](../../internal/cluster/valkey_ratelimit.go). Tests: `TestLimiterCluster` in
-[limiter_test.go](../../internal/cluster/limiter_test.go).
+`Limiter.TakeNAt`, `Limiter.BatchTake` in [limiter.go](../../internal/cluster/kv/limiter.go), `windowTake` in
+[valkey_ratelimit.go](../../internal/cluster/kv/valkey_ratelimit.go). Tests: `TestLimiterCluster` in
+[limiter_test.go](../../internal/cluster/kv/limiter_test.go).
 
 ### Q-LIM-62 · A request through a virtual repository to a well-known member is decided at the addressed repository, and the member's ceilings bound it
 
@@ -3473,7 +3473,7 @@ minute it was 554 ms, within R-HA-057's bound of the baseline plus twice the com
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Give every lease up in both places: on the share at once, in Valkey by the drop of the flush or of the refusal; a drop that did not reach Valkey is sent again with every flush until one does or the lease has ended there (its last renewal plus `limits.parallel.lease`); renewals go to both (chosen) | The share counts the replica's own downloads in progress; Valkey loses an ended lease at the next flush that reaches it | Covers the take Valkey ran after the timeout, which nothing on the replica can know of; no round trip more (the drops ride the flush); bounded by the lease's end and `cluster.MaxFallbackBuckets` | A `ZREM` in Valkey for leases that were only on the share; a drop that reaches Valkey before the late take of the same lease leaves that take for its minute |
+| (a) Give every lease up in both places: on the share at once, in Valkey by the drop of the flush or of the refusal; a drop that did not reach Valkey is sent again with every flush until one does or the lease has ended there (its last renewal plus `limits.parallel.lease`); renewals go to both (chosen) | The share counts the replica's own downloads in progress; Valkey loses an ended lease at the next flush that reaches it | Covers the take Valkey ran after the timeout, which nothing on the replica can know of; no round trip more (the drops ride the flush); bounded by the lease's end and `kv.MaxFallbackBuckets` | A `ZREM` in Valkey for leases that were only on the share; a drop that reaches Valkey before the late take of the same lease leaves that take for its minute |
 | (b) Remember where each take ran and give the lease up only there | | No `ZREM` wasted | The take that timed out and ran later stays in Valkey for its minute: the case of a slow Valkey |
 | (c) Merge the share's leases into Valkey when it answers again | | One count | R-LIM-019 merges nothing (H-1005); more round trips; misses the late take as well |
 | (d) Let the share count only leases younger than a few seconds | | No bookkeeping | A long download leaves the count; the number is arbitrary |
@@ -3604,13 +3604,13 @@ a class turn out to be the bulk of their requests.
 
 **Applied in the spec:** R-LIM-017, R-LIM-022, Q-LIM-61; [endpoints.md](endpoints.md) R-EP-015; [architecture.md](architecture.md)
 R-ARCH-034. Code: `Engine.MayFetch`, `Engine.giveBack` in [engine.go](../../internal/limits/engine.go); `OpGiveBack`, `WindowTake.Peek` in
-[valkey_limits.go](../../internal/cluster/valkey_limits.go) and [valkey_take.go](../../internal/cluster/valkey_take.go);
-`Limiter.GiveBack` in [limiter.go](../../internal/cluster/limiter.go); `giveBackEndpointClass` in
+[valkey_limits.go](../../internal/cluster/kv/valkey_limits.go) and [valkey_take.go](../../internal/cluster/kv/valkey_take.go);
+`Limiter.GiveBack` in [limiter.go](../../internal/cluster/kv/limiter.go); `giveBackEndpointClass` in
 [endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go), called from [ratelimit.go](../../internal/api/v1/ratelimit.go).
 Tests: `TestR_LIM_022_ARefusedUpstreamRequestIsCountedNowhere` in [engine_test.go](../../internal/limits/engine_test.go),
 `TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass` in
 [endpoint_ratelimit_test.go](../../internal/api/v1/endpoint_ratelimit_test.go), `TestLimiterGiveBack` in
-[limiter_test.go](../../internal/cluster/limiter_test.go), and the script against the stack's Valkey in
+[limiter_test.go](../../internal/cluster/kv/limiter_test.go), and the script against the stack's Valkey in
 `TestR_LIM_017_AGiveBackTakesBackWhatATakeCountedAndAPeekAddsNothing` ([units_test.go](../../test/integration/valkey/units_test.go)).
 
 ### Q-LIM-111 · A replica reports the epoch of the limits it decides with
@@ -3668,7 +3668,7 @@ builder of the limits' screens on 2026-11-23 and read in the code the same day: 
 and to whole hours from two hours. A wait of 2 h 0 min 1 s was "Try again in 3 hours." beside `Retry-After: 7201`, one of 2 min 1 s
 "3 minutes" beside `121`: two times for one refusal, the text's up to an hour later. A `rate_limited` refusal of `requestsPerHour` that
 says "113 minutes" is not one of them: the sliding window's wait can reach two windows when the current one holds more than the limit
-(`cluster.RoomAfter`), and its header said 6,780 s as well.
+(`kv.RoomAfter`), and its header said 6,780 s as well.
 
 | Option | What it means | For | Against |
 |---|---|---|---|

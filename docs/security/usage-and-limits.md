@@ -130,7 +130,7 @@ is dead. A deleted token's rules go with the daily task `limits-cleanup`; a new 
 token's ID ([Q-LIM-49](../spec/usage-and-limits.md#q-lim-49--a-deleted-technical-tokens-rules-and-blocks-go-with-the-daily-task-its-usage-stays)).
 A registry token issued for a technical token's secret spends the technical token's budget, on the token request and on every
 registry request after it (tested on the request path: `TestR_LIM_001_ARegistryTokenOfATechnicalTokenIsChargedToTheTechnicalToken`). Built: the subject is the technical token's ID, which the authentication stage hands on as `Credential.TechnicalTokenID`
-([principal.go](../../internal/httpserver/principal.go)); a rotation's successor and a new secret carry the same ID
+([principal.go](../../internal/httpserver/caller/principal.go)); a rotation's successor and a new secret carry the same ID
 ([rotate.go](../../internal/auth/token/rotate.go), [technical.go](../../internal/auth/token/technical.go)). The tokens of a repository's
 accounts are revoked when the repository is marked `deleting` ([permissions.md](permissions.md#account-grants)).
 

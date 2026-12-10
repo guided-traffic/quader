@@ -59,10 +59,10 @@ Rules that follow:
 
 - `authz` never imports package `auth` (only `auth/principal` and `auth/token`), and no domain package imports
   `httpserver`. The edge type and the domain type are converted at two places only: `principalFromResult`
-  ([m1_convert.go](../../internal/app/m1_convert.go)) from `auth.Result` to `httpserver.Principal`, and
-  `edge.SubjectFrom` ([subject.go](../../internal/api/edge/subject.go); `v1.SubjectFrom(ctx)` delegates) from `httpserver.Principal` and the listener's endpoint to `authz.Subject`.
+  ([m1_convert.go](../../internal/app/m1_convert.go)) from `auth.Result` to `caller.Principal`, and
+  `edge.SubjectFrom` ([subject.go](../../internal/api/edge/subject.go); `v1.SubjectFrom(ctx)` delegates) from `caller.Principal` and the listener's endpoint to `authz.Subject`.
   Extend both when a field is added to either side.
-- `httpserver.Principal` carries no administrator flag. Whether the caller holds a capability is decided by
+- `caller.Principal` carries no administrator flag. Whether the caller holds a capability is decided by
   `authz` from role bindings, the credential's `Scope` and the principal `Kind` (local administrator holds `admin`
   without a binding, R-AUTHZ-010).
 - Groups on the principal are resolved by the authentication stage at request time from the `auth_principals`
@@ -72,7 +72,7 @@ Rules that follow:
 
 | Type | File | Defined by contract | Owner of the implementation |
 |---|---|---|---|
-| `httpserver.Principal`, `Credential` (its `Scope` is the `*scope.Scope` of [internal/auth/scope](../../internal/auth/scope/scope.go)), `GroupRef`, `PrincipalKind`, `AuthMethod`, `TokenType`, `AnonymousPrincipal()` | [principal.go](../../internal/httpserver/principal.go) | the value the chain stores; `Anonymous` stays, `Name` stays | WP1.2 fills it |
+| `caller.Principal`, `Credential` (its `Scope` is the `*scope.Scope` of [internal/auth/scope](../../internal/auth/scope/scope.go)), `GroupRef`, `PrincipalKind`, `AuthMethod`, `TokenType`, `AnonymousPrincipal()` | [principal.go](../../internal/httpserver/caller/principal.go) | the value the chain stores; `Anonymous` stays, `Name` stays | WP1.2 fills it |
 | `auth.Authenticator`, `Result`, `Credential`, `EndpointRules`, `Method` | [auth.go](../../internal/auth/auth.go) | the authentication stage: credential sources and precedence of R-AUTH-001 to a `Result` or a 401 | WP1.2 (stage), WP1.9 (`EndpointRules` content, R-EP-010) |
 | `principal.Store`, `Principal`, `Kind`, `Status`, `GroupRef`, `ErrNotFound` | [principal.go](../../internal/auth/principal/principal.go) | read side of the principal table, cache-backed | WP1.2 |
 | `principal.Provisioner`, `LoginClaims`, `GroupClaimState`, `ErrUsernameTaken`, `ErrNotProvisioned`, `ErrUserDisabled`, `ErrUsernameInvalid` | same, [errors.go](../../internal/auth/principal/errors.go) | the seam login -> identity: just-in-time user, group sync, `user.*` events in its own transaction. `LoginClaims` carries the identity key (`Issuer`, `Subject`), the mapped values, `Groups` (Quader group names the provider's rules mapped) and the provider policy (`GroupSync`, `ClaimState`, `KeepOnMissing`, `CreateGroups`, `JIT`, `SyncUsername`, `Source`); a refused sign-in is one of the four errors, which the login maps to its failure reasons (Q-AUTH-21, Q-AUTH-36) | WP1.2 implements, WP1.1 calls |
@@ -93,7 +93,7 @@ request ─► chain stage 6 (httpserver.Chain.Authenticate)
               1. NuGet API key (on a route that declares it, rules.APIKeyRoute)   2. Authorization: Bearer|Basic -> token.Validator
               3. session cookie -> session.Validator (+ CSRF)   4. none -> anonymous if allowed
               a present credential that is invalid -> 401 (never falls through)
-            principalFromResult(res) ──► httpserver.Principal ──► WithPrincipal(ctx)
+            principalFromResult(res) ──► caller.Principal ──► WithPrincipal(ctx)
        ─► stage 7 rate limit (the api area's rateLimit)
        ─► handler
             management API: authorizingMux -> Server.decide -> v1.Access.Require(ctx, permission)
@@ -120,7 +120,7 @@ Changes WP1.3 made to the contracts above (see [authorization.md](authorization.
 | `authz.Outcome` | `DenyEpochUnknown` (412 `authz_epoch_unknown`) appended after `DenyStale` |
 | `authz.Decision` | `Target` (the coordinate as the caller sent it) and `Sources` (policy names or `role:admin`) added; `Err()`, `Status()` and `Allowed()` are in [errors.go](../../internal/authz/errors.go) |
 | `authz.Authorizer` implementation | `*authz.Engine` is also the `authz.Decider` (`Begin` and the `…On` forms: one index per request, Q-AUTHZ-159), and offers `Check`, `Effective` and `RecordAllowed`; `authz.NotFound()` is the one 404 for hidden and missing resources |
-| `httpserver.Principal` | `MinEpoch int64`, the parsed `Quader-Authz-Min-Epoch` of an authenticated request (Q-AUTHZ-17); `edge.SubjectFrom` copies it |
+| `caller.Principal` | `MinEpoch int64`, the parsed `Quader-Authz-Min-Epoch` of an authenticated request (Q-AUTHZ-17); `edge.SubjectFrom` copies it |
 | `v1.Access` | `v1.NewAccess` takes the per-request `authz.Decider` and holds the request's `edge.Access`; `v1.ActionAccess` (`RequireAction`) is the optional second interface it implements for the action form. The services of the composition root (`RepositoryServices.Authz`, `EndpointServices.Authorizer`) are typed `authz.Decider` as well, so there is no conversion from `authz.Authorizer` (`v1.DeciderOf` is gone) |
 | wiring | the authz area (`wireAuthz`) takes no anonymous-switch input any more (R-AUTH-037); `App.publicContent` reads the installed index |
 | `permission` strings of `Require` | capability names, and `role:<role>` for the role form |
@@ -152,7 +152,7 @@ so concurrent inserts merge. Delete nothing outside your markers.
 | | `components.schemas` (end of file) | the same eight |
 | [internal/errs/codes.go](../../internal/errs/codes.go) | constants (after the specific codes) | the same eight |
 | | `registry` slice (end) | the same eight |
-| [internal/cluster/valkey_keys.go](../../internal/cluster/valkey_keys.go) | key families (end of file) | api, identity |
+| [internal/cluster/kv/valkey_keys.go](../../internal/cluster/kv/valkey_keys.go) | key families (end of file) | api, identity |
 | [internal/cluster/areas.go](../../internal/cluster/areas.go) | `init` (`RegisterArea`) and the area-name constants | identity, authz, repository |
 | [internal/config/m1.go](../../internal/config/m1.go) | fields of `Auth` | identity, login |
 | | `Authz`, `API`, `Repositories` | authz, api, repository |
@@ -203,7 +203,7 @@ constant. The list is the starting set from the spec pages; an owner adds more i
 
 | Kind | Name | Area | Where specified |
 |---|---|---|---|
-| Key family | `rl` v1 (`rl:v1:<limiter>:<b>:<window>`), expiry 2 x window | `api` (the limiter `cluster.LimiterSet.NewLimiter`, see [valkey.md](valkey.md#rate-limit-counters); also used by identity for `auth.credential_failures`, `auth.flow_starts`, `auth.flow_callbacks`, `auth.token_revocations`, `auth.device_code_failures`) | R-ARCH-034, R-AUTH-038 |
+| Key family | `rl` v1 (`rl:v1:<limiter>:<b>:<window>`), expiry 2 x window | `api` (the limiter `kv.LimiterSet.NewLimiter`, see [valkey.md](valkey.md#rate-limit-counters); also used by identity for `auth.credential_failures`, `auth.flow_starts`, `auth.flow_callbacks`, `auth.token_revocations`, `auth.device_code_failures`) | R-ARCH-034, R-AUTH-038 |
 | Key family | `tokseen` v1 (`tokseen:v1:<t>`), expiry `auth.rate_limit.recent_token_window` | `identity` | R-ARCH-030, R-AUTH-038 |
 | Change area | `auth` (token, session, principal, group and settings changes; the caches `auth_tokens`, `auth_sessions`, `auth_principals`, `auth_settings`) | `identity` registers it, with `login` notifying it when a session ends: payload version 1, `principal.Change` (Q-AUTH-22), for a session `{"t":"session","s":[{"i":<id>,"h":<hex SHA-256 of the secret>}]}`. `auth_sessions` (login) evicts the named hashes, ignores `token`, `membership`, `group` and `settings` and flushes on any other payload; the identity caches ignore `session` ([login.md](login.md#seams-to-the-other-areas)) | R-AUTH-023, R-ARCH-018 |
 | Change area | `authz` (policies, role bindings, exposure rules, authorization settings) | `authz`; `endpoints` notifies it for exposure rules | R-AUTHZ-028 |
@@ -257,7 +257,7 @@ form of the `x-quader-permission` of each operation (R-API-008).
 
 | Decision | Choice | Why |
 |---|---|---|
-| Where the principal lives | `httpserver.Principal` is a plain edge value; `auth.Result` and `authz.Subject` are the domain types; two converters at the seam | the layer rules forbid a domain package from importing `httpserver`; one type in a leaf package would have moved `Principal` out of the edge layer |
+| Where the principal lives | `caller.Principal` is a plain edge value; `auth.Result` and `authz.Subject` are the domain types; two converters at the seam | the layer rules forbid a domain package from importing `httpserver`; one type in a leaf package would have moved `Principal` out of the edge layer |
 | How `authz` satisfies `v1.Access` | the adapter `v1.NewAccess(authz.Decider)` over the engine's per-request forms | the domain package cannot read the edge's context key |
 | Groups on the principal | filled by the stage from the principal cache at request time | R-AUTHZ-002: membership is resolved at evaluation, tokens carry no groups |
 | Principal store package | `internal/auth/principal`, added to R-ARCH-003 | the store is below token, session, oidc and authz, which avoids a cycle through package `auth` |
@@ -320,7 +320,7 @@ Changes to the contracts above; the page of the area is [endpoints.md](endpoints
 | `authz.Snapshot` | `Exposure []q.EndpointsExposureBuildRow`, read in the build's snapshot |
 | `auth.EndpointRules` | `Refused func(*http.Request, Refusal)` and the type `Refusal` (`RefusedTokenType`, `RefusedTokenBinding`, `RefusedAnonymous`); the stage calls it for each endpoint refusal. `endpointRules` in `m1_convert.go` fills every field from the configuration |
 | `token.rejected` | the schema of `events_identity.go` accepts reason `endpoint_not_accepted` and the members `refusal` and `tokenType` |
-| `cluster.LimiterSet` | `NewLimiterShared(name, scope, rate, burst, share)`: a limiter whose fallback share divides by its own count (Q-ARCH-45); `NewLimiter` is it with a nil share |
+| `kv.LimiterSet` | `NewLimiterShared(name, scope, rate, burst, share)`: a limiter whose fallback share divides by its own count (Q-ARCH-45); `NewLimiter` is it with a nil share |
 | `v1.Options` | `Endpoints EndpointServices`; `app.startClient` passes `a.endpointServices()` |
 | rate-limit fields | `setRateLimitFields` adds `RateLimit-Policy` and `RateLimit` instead of setting them, so the endpoint class and the API class both appear |
 | `app.App` | `Authorizer()` returns the decision point, for the integration tests that ask whether a grant has reached the replica |

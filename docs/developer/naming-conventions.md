@@ -287,16 +287,16 @@ What an `ansible-galaxy` client, a token and the storage see of an Ansible Galax
 |---|---|---|
 | Key prefix | `valkey.key_prefix`, default `quader:`, must end in `:` | yes |
 | Keyspace | the first 12 hex digits of `system_state.keyspace_id`, dashes removed | yes (`internal/app/wire_valkey.go`) |
-| Key shape | `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>…]`; a part matches `^[A-Za-z0-9_-]{1,128}$` | yes (`internal/cluster/valkey_keys.go`) |
-| Health probe | `quader:<ks>:probe:v1:<instance>`, expires after 30 s | yes (`internal/cluster/valkey.go`) |
+| Key shape | `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>…]`; a part matches `^[A-Za-z0-9_-]{1,128}$` | yes (`internal/cluster/kv/valkey_keys.go`) |
+| Health probe | `quader:<ks>:probe:v1:<instance>`, expires after 30 s | yes (`internal/cluster/kv/valkey.go`) |
 | Change channel | `quader:<ks>:inv:v1` | yes (`internal/cluster/changelog*.go`) |
-| Client names | `quader:<instance>:pubsub` (Pub/Sub), `quader:<instance>:probe` (Sentinel probe) | yes (`internal/cluster/valkey_pubsub.go`, `valkey_sentinel.go`) |
-| Rate limits | `<key_prefix><keyspace>:rl:v1:<…>`, family `rl` with a 24 h expiry (`internal/cluster/valkey_keys.go`, `valkey_ratelimit.go`) | yes |
+| Client names | `quader:<instance>:pubsub` (Pub/Sub), `quader:<instance>:probe` (Sentinel probe) | yes (`internal/cluster/kv/valkey_pubsub.go`, `valkey_sentinel.go`) |
+| Rate limits | `<key_prefix><keyspace>:rl:v1:<…>`, family `rl` with a 24 h expiry (`internal/cluster/kv/valkey_keys.go`, `valkey_ratelimit.go`) | yes |
 | Token-seen markers | `<key_prefix><keyspace>:tokseen:v1:<…>`, family `tokseen`, expiry bounded by `MaxTokenSeenWindow` (`valkey_keys.go`) | yes |
-| Negative cache, flight locks, fill channel | `…:neg:v1:…`, `…:lock:fetch:v1:…`, the `fill` channel | yes ([valkey_keys.go](../../internal/cluster/valkey_keys.go)) |
+| Negative cache, flight locks, fill channel | `…:neg:v1:…`, `…:lock:fetch:v1:…`, the `fill` channel | yes ([valkey_keys.go](../../internal/cluster/kv/valkey_keys.go)) |
 | Bastion key prefix | `quader-bastion:<valkey.key_prefix>:` (the Bastion's own `valkey` section; empty means the host of `server.base_url`); the Bastion's client has no keyspace segment | yes ([bastion_role.go](../../internal/config/bastion_role.go), `WithoutKeyspace`) |
-| Bastion block list, level, timeout | `<bastion prefix>block:v1:<address>`, `block:level:v1:<address>`, `timeout:v1:<address>`; the address is an IPv4 address or an IPv6 `/64`, written with `:` as `_` and `.` and `/` as `-` (`203-0-113-7`, `2001_db8_1_2__-64`) | yes ([valkey_bastion.go](../../internal/cluster/valkey_bastion.go)) |
-| Bastion answers, sweep lease, fetch lock | `<bastion prefix>ans:v1:<kind>:<sha256>` (signed), `sweep:v1`, `lock:fetch:v1:<sha256 of the cache key>` | yes (same file, [valkey_flight.go](../../internal/cluster/valkey_flight.go)) |
+| Bastion block list, level, timeout | `<bastion prefix>block:v1:<address>`, `block:level:v1:<address>`, `timeout:v1:<address>`; the address is an IPv4 address or an IPv6 `/64`, written with `:` as `_` and `.` and `/` as `-` (`203-0-113-7`, `2001_db8_1_2__-64`) | yes ([valkey_bastion.go](../../internal/cluster/kv/valkey_bastion.go)) |
+| Bastion answers, sweep lease, fetch lock | `<bastion prefix>ans:v1:<kind>:<sha256>` (signed), `sweep:v1`, `lock:fetch:v1:<sha256 of the cache key>` | yes (same file, [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go)) |
 | Bastion limiters | `bastion.requests_authenticated`, `bastion.requests_anonymous`, `bastion.requests_gui`, `bastion.misses_authenticated`, `bastion.misses_anonymous`, `bastion.failed_auth`, `bastion.refusals`, and the anonymous ceiling's `bastion.ceiling_requests`, `bastion.ceiling_hour` under the key `anonymous` (the `limiter` label of `quader_ratelimit_*`; counters under `rl:v1:bastion-<name>:…`) | yes ([guard/instance.go](../../internal/bastion/guard/instance.go), [guard/ceiling.go](../../internal/bastion/guard/ceiling.go)) |
 
 ## Object storage
@@ -423,7 +423,7 @@ Built families, all with the `quader_` prefix:
 | `quader_auth_session_touch_failures_total`, `quader_auth_csrf_failures_total` | the labels of `internal/auth/session/metrics.go` | yes |
 | `quader_scim_requests_total` | `resource`, `operation`, `status` of `internal/scim/service.go` | yes |
 | `quader_authz_decisions_total`, `quader_authz_evaluation_seconds`, `quader_authz_epoch`, `quader_authz_min_epoch_total`, `quader_authz_stale_waits_total`, `quader_authz_index_rebuilds_total`, `quader_authz_index_rebuild_seconds`, `quader_authz_index_staleness_seconds`, `quader_authz_index_builds_discarded_total`, `quader_exposure_rules`, `quader_exposure_hidden_total` | the labels of `internal/authz/metrics.go` | yes |
-| `quader_api_rate_limited_total`, `quader_ratelimit_decisions_total` | the labels of `internal/api/v1/ratelimit.go` and `internal/cluster/limiter.go` | yes |
+| `quader_api_rate_limited_total`, `quader_ratelimit_decisions_total` | the labels of `internal/api/v1/ratelimit.go` and `internal/cluster/kv/limiter.go` | yes |
 | `quader_jobs_claimed_total`, `quader_jobs_completed_total`, `quader_jobs_running`, `quader_jobs_duration_seconds`, `quader_jobs_claim_errors_total` | the labels of `internal/jobs/metrics.go` | yes |
 | `quader_cache_requests_total`, `quader_cache_entries`, `quader_cache_bytes` | the labels of `internal/cache/metrics.go` | yes |
 | `quader_ci_exchanges_total`, `quader_ci_exchange_duration_seconds`, `quader_ci_signing_keys_refresh_total`, `quader_ci_mapping_set_stale_total` | `issuer` and, as the name says, `outcome`, `reason`, `trigger` ([internal/ci/metrics.go](../../internal/ci/metrics.go), R-CI-020); `quader_ci_signing_keys_refresh_total` counts key fetches by `trigger` (`scheduled`, `unknown_kid`, `admin`) and `outcome` (`success`, `error`) since the key store exists; `quader_ci_exchanges_total` counts every exchange by `issuer` (empty before an issuer was resolved), `outcome` (`success`, `denied` for a 400 or 429, `error` for a 5xx) and `reason` (empty on success), `quader_ci_exchange_duration_seconds` times it by `issuer`, `quader_ci_mapping_set_stale_total` counts the exchanges whose copy lagged and evaluated again from PostgreSQL |

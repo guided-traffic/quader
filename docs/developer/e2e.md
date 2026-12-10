@@ -1277,7 +1277,7 @@ profile after the fixes (`SET=push` and `SET=failover`, above): the measurements
    ([Q-HA-66](../spec/ha-and-helm.md#q-ha-66--the-rate-limit-window-of-a-request-that-a-database-outage-held)): step 5 of the chain
    records `RequestInfo.Received`, and the API and endpoint limits call `Limiter.TakeAt` with it, which counts and decides the request in
    the window it arrived in ([valkey.md](valkey.md)). Regression: `TestLimiterCluster` in
-   [internal/cluster/limiter_test.go](../../internal/cluster/limiter_test.go) ("requests a stage held are charged to the windows they
+   [internal/cluster/kv/limiter_test.go](../../internal/cluster/kv/limiter_test.go) ("requests a stage held are charged to the windows they
    arrived in": 24 held requests of a client at 8/s are all admitted by arrival, 10 by the time of the check, and a client at twice its
    rate is still held to its burst) and `TestAuthenticationStage` in [internal/httpserver/chain_test.go](../../internal/httpserver/chain_test.go)
    (`Received` lies before the authentication). After the fix the switchover ran three times in a row with k6 only `2xx` and `304`.

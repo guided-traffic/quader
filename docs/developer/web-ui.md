@@ -1532,7 +1532,7 @@ sentence ([Q-UI-1080](../spec/api-and-ui.md#q-ui-1080--a-server-sends-a-code-the
    names as fields of their own (`CiWarning.names`). The server may keep an English `detail` beside it for a reader of the API; the
    screen never shows it as its words. A Go test holds the server's codes to the enum
    (`TestR_UI_214_EveryCodeASentenceStandsForIsInTheAPIsEnum` in [server_texts_test.go](../../internal/api/v1/server_texts_test.go)):
-   a new code joins the enum, its list in the server (`repository.WarningCodes()`, `mirror.Codes()`, `cluster.ReasonCodes()`) and the test.
+   a new code joins the enum, its list in the server (`repository.WarningCodes()`, `mirror.Codes()`, `kv.ReasonCodes()`) and the test.
 2. **The screen's function says it**, a `switch` over the generated type with one `$localize` per code, so `tsc` fails where a code
    has no case: `repositoryWarningText` ([repository-warnings.ts](../../web/src/app/features/repositories/repository-warnings.ts)),
    `previewNoteText` ([download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts)),

@@ -46,7 +46,7 @@ Built on 2026-11-22. What each file does:
 
 | File | Responsibility |
 |---|---|
-| [blob/objects.go](../../internal/blob/objects.go) | `ObjectStore.Presign(ctx, key, PresignOptions) (Link, error)`: the life, the three overrides, the address; `LinkLife` (the credential's bound, `MinCredentialLife` 5 s, `ErrCredentialExpiring`) |
+| [blob/object/objects.go](../../internal/blob/object/objects.go) | `ObjectStore.Presign(ctx, key, PresignOptions) (Link, error)`: the life, the three overrides, the address; `LinkLife` (the credential's bound, `MinCredentialLife` 5 s, `ErrCredentialExpiring`) |
 | [blob/linkcheck.go](../../internal/blob/linkcheck.go) | `CheckLink` and `LinkCheck` with its two parts (`Works`, `Overrides`); the conformance check `checkPresign` runs the same body |
 | [blob/connections.go](../../internal/blob/connections.go), [copies.go](../../internal/blob/copies.go), [guard.go](../../internal/blob/guard.go) | a connection's `LinkCheck`, guarded `Presign` and `HTTPClient`; `Connections.ServableOf` over copies read already; the guard forwards `HTTPClient` |
 | [blob/s3/client.go](../../internal/blob/s3/client.go) | `Presign`: the credential retrieved once and signed with, the overrides in the signed query, `BaseEndpoint` the public address |

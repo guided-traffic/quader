@@ -71,7 +71,7 @@ symlink) and a file rewritten in place both work. The mechanism is one package, 
   which answers with a temporary self-generated certificate so that the HTTPS probes reach `/readyz` instead of restarting the
   pod ([H-68](#h-68--the-operations-listener-serves-a-temporary-certificate-until-its-pair-loads)). A PostgreSQL or Valkey
   client whose configured file does not load at start fails its construction, and the process ends
-  ([postgres/connect.go](../../internal/meta/postgres/connect.go), `newDBTLS`; [cluster/valkey_tls.go](../../internal/cluster/valkey_tls.go),
+  ([postgres/connect.go](../../internal/meta/postgres/connect.go), `newDBTLS`; [cluster/kv/valkey_tls.go](../../internal/cluster/kv/valkey_tls.go),
   `newValkeyTLS`). A CA file of `proxy.outbound.tls.ca_files` that does not load at start does not end the process: the
   factory reports it, the `outbound` readiness check holds the first readiness, and the object store waits for the file and
   retries (any other outbound configuration error ends the start) ([app.go](../../internal/app/app.go), `bootstrap`; [wire_blob.go](../../internal/app/wire_blob.go), `wireBlob`).
@@ -105,11 +105,11 @@ and the host name against the roots (the file in `ssl_root_cert_file`, or the sy
 be trusted without a host name check. `require` without a root file is refused unless `allow_insecure` is set, because
 the password is then sent to whoever answers. The client certificate pair is optional and read on each new connection.
 
-**Valkey and Sentinels** ([cluster/valkey_tls.go](../../internal/cluster/valkey_tls.go), [cluster/valkey.go](../../internal/cluster/valkey.go),
+**Valkey and Sentinels** ([cluster/kv/valkey_tls.go](../../internal/cluster/kv/valkey_tls.go), [cluster/kv/valkey.go](../../internal/cluster/kv/valkey.go),
 [config/valkey.go](../../internal/config/valkey.go)). `valkey.tls.mode` takes `verify-full` (default, system roots without a
 `ca_file`), `verify-ca` or `disable`. `verify-ca` requires `ca_file` (refused at load and at dial). `disable` requires
 `allow_insecure`. At start a Sentinel-mode replica logs a warning when the Sentinels have no password, and another when the
-data nodes are verified against the system roots ([valkey.go](../../internal/cluster/valkey.go), `warnWeakTrust`). These are
+data nodes are verified against the system roots ([valkey.go](../../internal/cluster/kv/valkey.go), `warnWeakTrust`). These are
 warnings only: no configuration switch turns them into errors yet ([spec ha-and-helm](../spec/ha-and-helm.md#r-ha-056--valkey-with-sentinel-connection-and-supported-topologies)).
 A server certificate the replica does not trust, or a handshake the server refuses, is an answer, not silence: a starting replica
 stays unready with the `valkey` check `config_error` until it is fixed. A handshake that ends at its deadline is silence, and the
@@ -192,7 +192,7 @@ The gaps of the spec pages that sit on these connections:
 
 ### H-64 · Sentinel trust with the chart defaults
 
-Stage: the connection to each Sentinel and the primary it names ([cluster/valkey.go](../../internal/cluster/valkey.go),
+Stage: the connection to each Sentinel and the primary it names ([cluster/kv/valkey.go](../../internal/cluster/kv/valkey.go),
 `warnWeakTrust`).
 
 Live with the chart defaults: `secrets.valkeySentinel.existingSecret` is empty, so Sentinels are reached without a password,

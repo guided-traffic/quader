@@ -3699,7 +3699,7 @@ is reused by the commit of step 5, so a fill costs one evaluation query.
 
 The order on a miss:
 1. Single-flight within the replica, then the cross-replica flight lock in Valkey through
-   `cluster.FlightLock` (R-ARCH-033), both per the collapse protocol of the proxy page (INV-11).
+   `kv.FlightLock` (R-ARCH-033), both per the collapse protocol of the proxy page (INV-11).
    While Valkey is unavailable, only the single-flight within the replica applies.
 2. `RemoteAdapter.UpstreamRequest` builds the request. A client from `internal/outbound`
    (R-ARCH-022) sends it. For a format whose addressing follows a discovery document (`Discoverer`, R-NUGET-014),
@@ -4265,7 +4265,7 @@ connections (Q-ARCH-14).
   replica at start-up, by `quader migrate` and by the daily task. Concurrent calls serialise on a row
   lock of `audit_policy` (`SELECT … FOR UPDATE`) and take no advisory lock. The category test below
   is therefore unaffected.
-- `cluster.FlightLock` uses no PostgreSQL lock; R-ARCH-033 specifies it.
+- `kv.FlightLock` uses no PostgreSQL lock; R-ARCH-033 specifies it.
 - Session-scoped connections depend on session state, so a transaction-mode pooler breaks them.
   Before a `worker` replica takes its first lease, and before `quader migrate` or `quader backup`
   starts, the process runs `SELECT pg_backend_pid()` five times, outside a transaction, on its
@@ -4823,7 +4823,7 @@ Normative rules:
     its own key.
 - **Small values.** No value or payload exceeds 1 KiB.
 - **One gateway.** Only `internal/cluster` talks to Valkey. Key families and channel families are registered in
-  `internal/cluster/valkey_keys.go`, and a key is formed only by `(*Valkey).Key(family, parts...)`.
+  `internal/cluster/kv/valkey_keys.go`, and a key is formed only by `(*Valkey).Key(family, parts...)`.
   A part matches `^[A-Za-z0-9_-]{1,128}$`, so a dotted name such as `auth.credential_failures` is
   written with underscores. Other packages use `FlightLock`, the negative-cache store, the limiter
   and `Notify`.
@@ -4899,9 +4899,9 @@ inside the process.
   not grow with the request rate.
 - **Calls.** Every call carries `valkey.command_timeout` as its deadline, and no call runs inside a
   PostgreSQL transaction (R-ARCH-019). Every call passes the replica's circuit breaker of R-HA-057
-  (`valkey.circuit_breaker`). While the breaker is open, every call returns `cluster.ErrUnavailable`
+  (`valkey.circuit_breaker`). While the breaker is open, every call returns `kv.ErrUnavailable`
   at once, without network I/O.
-- **Degradation.** `cluster.ErrUnavailable` is never returned to a client and never fails a
+- **Degradation.** `kv.ErrUnavailable` is never returned to a client and never fails a
   request; each mechanism degrades as R-ARCH-030 states. Valkey being unreachable never makes a
   replica unready (INV-12): `/readyz` lists `valkey` under `degraded`. A starting replica waits for
   Valkey's first answer for at most `valkey.startup_answer_timeout` before its first readiness
@@ -4975,7 +4975,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: HA-007
 
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 owns the collapse protocol and
-its settings. This requirement specifies `cluster.FlightLock`, the only way the proxy reaches the
+its settings. This requirement specifies `kv.FlightLock`, the only way the proxy reaches the
 cross-replica lock (INV-11, Q-ARCH-6).
 
 ```go
@@ -6599,7 +6599,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 | (c) Collapse within a replica only | Single-flight per process, no cross-replica lock | No shared state | n replicas cause up to n identical upstream fetches, and n grows with the load. Breaks P-12 and multiplies upstream rate-limit use. |
 | (d) Valkey lock with TTL and extension | `SET … NX PX` to acquire, `SET … IFEQ` to extend every third of the TTL, `DELIFEQ` to release; waiters subscribe to the flight's channel and poll; the in-process single-flight stays in front; without Valkey, (c) | Holds no PostgreSQL connection while acquiring, waiting or transferring. Works with any pooler. A crashed holder frees the flight within the TTL. Valkey's own commands do compare-and-extend and compare-and-delete, so no script is needed. | A holder killed without shutdown delays waiters by up to the TTL, where (a) released at once on a closed socket. A failover can lose the lock (asynchronous replication, [distributed locks](https://valkey.io/topics/distlock/)); the result is a duplicate fetch. |
 
-**Choice:** (d) — a Valkey lock per flight with a 30 s TTL that the holder extends, behind `cluster.FlightLock`, with the in-process single-flight in front and collapsing per replica as the fallback.
+**Choice:** (d) — a Valkey lock per flight with a 30 s TTL that the holder extends, behind `kv.FlightLock`, with the in-process single-flight in front and collapsing per replica as the fallback.
 
 **Rationale:**
 - Connections decide it. Under (a) every `web` replica holds up to 16 lock-pool connections plus a
@@ -6615,7 +6615,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
   keepalive, about 2 minutes (R-HA-013); only a process crash with a closed socket was faster.
 - (b) moves the cost into PostgreSQL writes on the hot path. (c) gives up P-12 exactly when the load
   needs many replicas.
-- `cluster.FlightLock` keeps the proxy independent of the mechanism, as before.
+- `kv.FlightLock` keeps the proxy independent of the mechanism, as before.
 - Revisit if `quader_flight_lock_lost_total` or the bypass counter rises under normal load, or if
   container-layer remotes (P1) show waiters timing out behind killed holders; the TTL is then the
   first lever.
@@ -7425,7 +7425,7 @@ pattern keeps raw names out of keys. Removing the dashes keeps the keyspace in a
 for every installation. The development agent would revisit this if a mechanism needs keys that are
 built from more than one family, or a part that cannot be an identifier or a hash.
 
-**Applied in the spec:** R-ARCH-030: the registry file is `internal/cluster/valkey_keys.go`; the part
+**Applied in the spec:** R-ARCH-030: the registry file is `internal/cluster/kv/valkey_keys.go`; the part
 form and the `Key` call are stated; the keyspace derivation says that the dashes are removed.
 
 ### Q-ARCH-27 · Valkey connections: data, Pub/Sub and Sentinel probes
@@ -7947,7 +7947,7 @@ Context: besides the format facts, the token scope existed three times (`token.S
 | (c) Copies owned by each layer | As before | No new package | The drift this decision removes |
 
 **Choice:** (a). The scope leaf holds `Scope`, `Grant`, `Patterns`, `Options`, `Default`, `Parse`, `ParseStored`, `Marshal` and
-`Within`; `httpserver.Credential.Scope` is a `*scope.Scope` and its separate `Endpoints` field is gone (the binding is
+`Within`; `caller.Credential.Scope` is a `*scope.Scope` and its separate `Endpoints` field is gone (the binding is
 `Scope.Endpoints`). The names `Action`, `Path` and a narrow authorization `Target` reach a format as aliases in the contract in
 the same way when the contract is written (WP2.1). The token package keeps `Scope`, `ScopeGrant`, `Patterns`, `ScopeOptions`,
 `DefaultScope`, `ParseScope` and `ParseStoredScope` as aliases and one-line forwards, so the identity area compiles unchanged
@@ -12427,10 +12427,10 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The family `lim` (48 hours) with batches of window adds and reads, markers and leases in one `MULTI` (`cluster.LimitBatch`); `maxLimiterWindow` of the `rl` family stays 12 hours (chosen) | Per-call figures without a limiter per budget key | Stage 7 counts the budget key's windows, reads its marker and runs the class of R-API-016 in one round trip (`Limiter.BatchTake`) | Two shapes of counter in `internal/cluster` |
+| (a) The family `lim` (48 hours) with batches of window adds and reads, markers and leases in one `MULTI` (`kv.LimitBatch`); `maxLimiterWindow` of the `rl` family stays 12 hours (chosen) | Per-call figures without a limiter per budget key | Stage 7 counts the budget key's windows, reads its marker and runs the class of R-API-016 in one round trip (`Limiter.BatchTake`) | Two shapes of counter in `internal/cluster` |
 | (b) Limiters with per-call policies and windows to 24 hours | As R-LIM-017 words the change | One mechanism | A limiter per figure and budget key, and a round trip per limiter |
 
-**Choice:** (a). The arithmetic is R-ARCH-034's (`cluster.Estimate`, `cluster.RoomAfter`). **Applied in the spec:** R-LIM-017,
+**Choice:** (a). The arithmetic is R-ARCH-034's (`kv.Estimate`, `kv.RoomAfter`). **Applied in the spec:** R-LIM-017,
 R-ARCH-034.
 
 ### Q-ARCH-520 · The client images of the acceptance suites come from the GitHub Actions cache, as the tar of `docker save`, keyed by their inputs

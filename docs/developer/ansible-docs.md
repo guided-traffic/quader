@@ -59,7 +59,7 @@ keeps a relative link only when `docgen.PageLink` matches it. A name of another 
 `collectionLookup` answers from the caller's package view (a scope with the collection's exact name and `View.Package`, once per collection
 and request, at most 16 per entry; the project of the documentation's own repository first); a name of `ansible.builtin` becomes
 `docgen.BuiltinDocs` with `<name>_<type>.html`. `docsReadOf` leaves the lookup out for a request of a Bastion's catalogue
-(`httpserver.BastionFrom`). In the browser, `DocProse` binds the prose with `docLinks`: the README
+(`caller.BastionFrom`). In the browser, `DocProse` binds the prose with `docLinks`: the README
 component keeps a link of the same grammar (`parseDocLink` of `docs-model.ts`), gives it the page's address (`Router.createUrlTree` with
 the entry and the fragment, or another collection's package commands) and opens it in place; a link to the public documentation gets its
 host and the mark of another site beside it (`showDestination`). The entry page scrolls to the fragment of the address (`target`, from `ActivatedRoute.fragment` of the

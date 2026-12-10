@@ -11,26 +11,26 @@ Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: noth
 | File | Responsibility |
 |---|---|
 | [`doc.go`](../../internal/cluster/doc.go) | Package documentation |
-| [`valkey.go`](../../internal/cluster/valkey.go) | `NewValkey`, lifecycle, `Available`/`Status`/`StartupError`, connect loop, monitor (primary changes, health probe), version check, start-up trust warnings |
-| [`valkey_answer.go`](../../internal/cluster/valkey_answer.go) | `Answered` (closed at the first answer, accepted or refused), `WithScriptCheck`, the access check of the first connection (`checkAccess`: the probe write, the mark's write and the take script) |
-| [`valkey_ops.go`](../../internal/cluster/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout |
-| [`valkey_keys.go`](../../internal/cluster/valkey_keys.go) | Key and channel family registry (`registerKeyFamily`, `registerChannelFamily`), `Key`/`Channel` types, `formKey`/`formKeyTTL`/`channel`, keyspace |
-| [`valkey_limits.go`](../../internal/cluster/valkey_limits.go) | The counters of the download limits ([usage-and-limits.md](usage-and-limits.md)): `LimitBatch` (window adds and reads, block markers, leases in a sorted set), `LimitCounters.Run` (one `MULTI`/`EXEC` per batch, `INCRBY`, `EXPIRE NX`, `GET`, `SET NX EX`, `SET XX KEEPTTL`, `DELIFEQ`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZCARD`), `MemoryLimits` (the same semantics in the replica's memory: the fallback and the unit tests), the key family `lim` (48 h) |
-| [`valkey_take.go`](../../internal/cluster/valkey_take.go) | The take: the one script Quader runs (`EVALSHA`, `EVAL` on `NOSCRIPT`), which decides and counts the windows of a request in one step and counts nothing when it refuses (Q-LIM-57, Q-LIM-61); `WindowTake`, `WindowState`; the same step on `MemoryLimits` for the fallback, and `MemoryLimits.Return` |
-| [`valkey_ratelimit.go`](../../internal/cluster/valkey_ratelimit.go), [`limiter.go`](../../internal/cluster/limiter.go) | The rate-limit counters (key family `rl`) and the limiter with its per-replica fallback, see [Rate-limit counters](#rate-limit-counters) |
-| [`valkey_flight.go`](../../internal/cluster/valkey_flight.go) | `FlightKey`, `FlightLock` (`Acquire`, `Wait`), `FlightHold` (extension, `Release`, `Lost`), the shared flight subscriptions, see [FlightLock](#flightlock) |
-| [`valkey_negative.go`](../../internal/cluster/valkey_negative.go) | `NegativeStore` (`Lookup`, `Record`): the entries of the negative cache in Valkey, see [Negative store](#negative-store) |
-| [`valkey_bastion.go`](../../internal/cluster/valkey_bastion.go), [`limiter_estimate.go`](../../internal/cluster/limiter_estimate.go) | The Bastion's state: `BastionStore` (marks, answer records, sweep and catalogue leases), `FlightKeyFromHash`, `Limiter.Estimate`, see [The Bastion's keys](#the-bastions-keys) |
-| [`valkey_mark.go`](../../internal/cluster/valkey_mark.go) | The installation mark (R-BAS-136): `WithInstallationMark` (the main installation writes it), `WithMarkRefusal` (a Bastion reads it and refuses), `Refused`, see [The installation mark](#the-installation-mark) |
-| [`valkey_pubsub.go`](../../internal/cluster/valkey_pubsub.go) | `subscribe`, the one Pub/Sub connection and its resubscription |
-| [`valkey_reason.go`](../../internal/cluster/valkey_reason.go) | `ReasonCode`, the fixed vocabulary of `ValkeyStatus.ReasonCode` |
-| [`valkey_integration.go`](../../internal/cluster/valkey_integration.go) | Compiled only with the `integration` build tag: `cluster.Raw(v)` and `RegisterTestKeyFamily`/`RegisterTestChannelFamily` for `test/integration/valkey`; no build of the binary has it |
-| [`valkey_endpoint.go`](../../internal/cluster/valkey_endpoint.go) | Endpoint and standalone mode: `HELLO`'s `mode` and `role` at every attempt, the rebind after `READONLY` or a redial to another address, the peer record behind `Status().Primary`, the Pub/Sub connection's `ROLE` check, see [Endpoint mode](#endpoint-mode) |
-| [`valkey_sentinel.go`](../../internal/cluster/valkey_sentinel.go) | Sentinel probe (`quader_valkey_sentinels_reachable`) and startup classification (Q-HA-13) |
-| [`valkey_breaker.go`](../../internal/cluster/valkey_breaker.go) | Circuit breaker |
-| [`valkey_errors.go`](../../internal/cluster/valkey_errors.go) | Error kinds (`quader_valkey_errors_total{kind}`) and what counts for the breaker |
-| [`valkey_tls.go`](../../internal/cluster/valkey_tls.go), [`valkey_auth.go`](../../internal/cluster/valkey_auth.go) | TLS modes and the CA bundle and client pair read again for every handshake; credential files read per connection attempt |
-| [`valkey_metrics.go`](../../internal/cluster/valkey_metrics.go), [`valkey_version.go`](../../internal/cluster/valkey_version.go) | `quader_valkey_*` families; the 9.0 floor |
+| [`valkey.go`](../../internal/cluster/kv/valkey.go) | `NewValkey`, lifecycle, `Available`/`Status`/`StartupError`, connect loop, monitor (primary changes, health probe), version check, start-up trust warnings |
+| [`valkey_answer.go`](../../internal/cluster/kv/valkey_answer.go) | `Answered` (closed at the first answer, accepted or refused), `WithScriptCheck`, the access check of the first connection (`checkAccess`: the probe write, the mark's write and the take script) |
+| [`valkey_ops.go`](../../internal/cluster/kv/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout |
+| [`valkey_keys.go`](../../internal/cluster/kv/valkey_keys.go) | Key and channel family registry (`registerKeyFamily`, `registerChannelFamily`), `Key`/`Channel` types, `formKey`/`formKeyTTL`/`channel`, keyspace |
+| [`valkey_limits.go`](../../internal/cluster/kv/valkey_limits.go) | The counters of the download limits ([usage-and-limits.md](usage-and-limits.md)): `LimitBatch` (window adds and reads, block markers, leases in a sorted set), `LimitCounters.Run` (one `MULTI`/`EXEC` per batch, `INCRBY`, `EXPIRE NX`, `GET`, `SET NX EX`, `SET XX KEEPTTL`, `DELIFEQ`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZCARD`), `MemoryLimits` (the same semantics in the replica's memory: the fallback and the unit tests), the key family `lim` (48 h) |
+| [`valkey_take.go`](../../internal/cluster/kv/valkey_take.go) | The take: the one script Quader runs (`EVALSHA`, `EVAL` on `NOSCRIPT`), which decides and counts the windows of a request in one step and counts nothing when it refuses (Q-LIM-57, Q-LIM-61); `WindowTake`, `WindowState`; the same step on `MemoryLimits` for the fallback, and `MemoryLimits.Return` |
+| [`valkey_ratelimit.go`](../../internal/cluster/kv/valkey_ratelimit.go), [`limiter.go`](../../internal/cluster/kv/limiter.go) | The rate-limit counters (key family `rl`) and the limiter with its per-replica fallback, see [Rate-limit counters](#rate-limit-counters) |
+| [`valkey_flight.go`](../../internal/cluster/kv/valkey_flight.go) | `FlightKey`, `FlightLock` (`Acquire`, `Wait`), `FlightHold` (extension, `Release`, `Lost`), the shared flight subscriptions, see [FlightLock](#flightlock) |
+| [`valkey_negative.go`](../../internal/cluster/kv/valkey_negative.go) | `NegativeStore` (`Lookup`, `Record`): the entries of the negative cache in Valkey, see [Negative store](#negative-store) |
+| [`valkey_bastion.go`](../../internal/cluster/kv/valkey_bastion.go), [`limiter_estimate.go`](../../internal/cluster/kv/limiter_estimate.go) | The Bastion's state: `BastionStore` (marks, answer records, sweep and catalogue leases), `FlightKeyFromHash`, `Limiter.Estimate`, see [The Bastion's keys](#the-bastions-keys) |
+| [`valkey_mark.go`](../../internal/cluster/kv/valkey_mark.go) | The installation mark (R-BAS-136): `WithInstallationMark` (the main installation writes it), `WithMarkRefusal` (a Bastion reads it and refuses), `Refused`, see [The installation mark](#the-installation-mark) |
+| [`valkey_pubsub.go`](../../internal/cluster/kv/valkey_pubsub.go) | `subscribe`, the one Pub/Sub connection and its resubscription |
+| [`valkey_reason.go`](../../internal/cluster/kv/valkey_reason.go) | `ReasonCode`, the fixed vocabulary of `ValkeyStatus.ReasonCode` |
+| [`valkey_integration.go`](../../internal/cluster/kv/valkey_integration.go) | Compiled only with the `integration` build tag: `kv.Raw(v)` and `RegisterTestKeyFamily`/`RegisterTestChannelFamily` for `test/integration/valkey`; no build of the binary has it |
+| [`valkey_endpoint.go`](../../internal/cluster/kv/valkey_endpoint.go) | Endpoint and standalone mode: `HELLO`'s `mode` and `role` at every attempt, the rebind after `READONLY` or a redial to another address, the peer record behind `Status().Primary`, the Pub/Sub connection's `ROLE` check, see [Endpoint mode](#endpoint-mode) |
+| [`valkey_sentinel.go`](../../internal/cluster/kv/valkey_sentinel.go) | Sentinel probe (`quader_valkey_sentinels_reachable`) and startup classification (Q-HA-13) |
+| [`valkey_breaker.go`](../../internal/cluster/kv/valkey_breaker.go) | Circuit breaker |
+| [`valkey_errors.go`](../../internal/cluster/kv/valkey_errors.go) | Error kinds (`quader_valkey_errors_total{kind}`) and what counts for the breaker |
+| [`valkey_tls.go`](../../internal/cluster/kv/valkey_tls.go), [`valkey_auth.go`](../../internal/cluster/kv/valkey_auth.go) | TLS modes and the CA bundle and client pair read again for every handshake; credential files read per connection attempt |
+| [`valkey_metrics.go`](../../internal/cluster/kv/valkey_metrics.go), [`valkey_version.go`](../../internal/cluster/kv/valkey_version.go) | `quader_valkey_*` families; the 9.0 floor |
 
 ## Connections and discovery
 
@@ -42,7 +42,7 @@ The Sentinel probe is separate: every refresh interval, every configured Sentine
 
 ### Endpoint mode
 
-`valkey.mode: endpoint` ([R-HA-056 "Endpoint mode"](../spec/ha-and-helm.md#r-ha-056--valkey-with-sentinel-connection-and-supported-topologies), [Q-HA-541](../spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover)) and `standalone` share one code path in [`valkey_endpoint.go`](../../internal/cluster/valkey_endpoint.go): valkey-go's single client (`ForceSingleClient`) on `valkey.address`, no Sentinel connection.
+`valkey.mode: endpoint` ([R-HA-056 "Endpoint mode"](../spec/ha-and-helm.md#r-ha-056--valkey-with-sentinel-connection-and-supported-topologies), [Q-HA-541](../spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover)) and `standalone` share one code path in [`valkey_endpoint.go`](../../internal/cluster/kv/valkey_endpoint.go): valkey-go's single client (`ForceSingleClient`) on `valkey.address`, no Sentinel connection.
 
 - **Attempt.** `checkNode` reads the `HELLO` reply the version check already sends: `mode: cluster` is `errClusterMode`, a configuration error (`classifyStartup`); a `role` other than `master` is `errNotPrimary`, classified `readonly` and reported as `connecting` ("the endpoint names a replica"), retried with `reconnect.*`.
 - **Rebind.** `exec` hands every `READONLY` to `leaveDemoted`, which starts one `rebindLoop` (single-flight under `v.mu`, `rebinding`): `newClient` dials the address again, `checkNode` checks it, the swap replaces `v.client` and `v.peers` and closes the old client. A rebind after `READONLY` always calls `primaryMoved` (counter, log, mark check of a Bastion, `ps.poke`, hooks); one the monitor started because a redial landed elsewhere (`checkPeers`) calls it when the address changed.
@@ -68,7 +68,7 @@ The Sentinel probe is separate: every refresh interval, every configured Sentine
 | Certificate rejected | false | `config_error` | non-nil |
 | Server below 9.0 (HELLO `version`) | false, reason `valkey 8.1.11 is not supported; quader requires 9.0 or later` | `unsupported` | nil |
 
-Later states: `circuit_open` (breaker open), `probe_failed` (last health probe failed), `closed` (after `Close`), `foreign_installation` (a Bastion's client found the mark at a probe or a primary change). `Status().DegradedReason` is the free text: it can name addresses and server replies, so it goes to the log (`valkey degraded` carries `reason_code` and `reason`) and the authenticated replica list; `/readyz?verbose=1` on the ops listener shows only the code (`cluster.ReasonCodes()` lists them).
+Later states: `circuit_open` (breaker open), `probe_failed` (last health probe failed), `closed` (after `Close`), `foreign_installation` (a Bastion's client found the mark at a probe or a primary change). `Status().DegradedReason` is the free text: it can name addresses and server replies, so it goes to the log (`valkey degraded` carries `reason_code` and `reason`) and the authenticated replica list; `/readyz?verbose=1` on the ops listener shows only the code (`kv.ReasonCodes()` lists them).
 
 **TLS material reload** (R-HA-056, R-ARCH-035). `newValkeyTLS` holds a `tlsfiles.Reloader` for `valkey.tls.ca_file`
 (or the system roots) and one for `cert_file`/`key_file`. valkey-go carries only a base `tls.Config` as the "TLS on"
@@ -77,7 +77,7 @@ and Sentinels alike: the CA pool read now, the client certificate read when the 
 chain check of `verify-ca` against this handshake's pool. A file that does not load at start fails `NewValkey`; one
 that breaks later keeps the last good material and is counted (`quader_tls_reload_errors_total{kind="valkey"}`).
 Connections are recycled every `max_conn_lifetime`, so a rotated CA or client certificate is in use within that
-lifetime even without reconnects. `cluster.WithTLSMetrics` passes the families, see [tls.md](tls.md).
+lifetime even without reconnects. `kv.WithTLSMetrics` passes the families, see [tls.md](tls.md).
 
 **Start-up warnings.** In Sentinel mode `NewValkey` logs one WARN each when `valkey.sentinel.password_file` is unset (anyone who reaches a Sentinel can name another primary) and when TLS verifies against the system roots (`valkey.tls.ca_file` unset: a primary a Sentinel names passes with any publicly issued certificate for that name). The configuration has no strictness switch that turns them into errors. `tls.mode: verify-ca` without `tls.ca_file` is refused by the configuration check and by `NewValkey`: verify-ca skips the host name, and with the system roots any public certificate would pass.
 
@@ -108,19 +108,19 @@ Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channe
 
 ## Rate-limit counters
 
-[`limiter.go`](../../internal/cluster/limiter.go) and [`valkey_ratelimit.go`](../../internal/cluster/valkey_ratelimit.go) are the
+[`limiter.go`](../../internal/cluster/kv/limiter.go) and [`valkey_ratelimit.go`](../../internal/cluster/kv/valkey_ratelimit.go) are the
 limiter of R-ARCH-034. It is the one mechanism that other packages use through a typed API: the management API's classes
 (`api_read`, `api_write`, `api_anonymous`, R-API-016) and, from the identity area, the brute-force counters of R-AUTH-038
 (`auth.credential_failures`, `auth.flow_starts`, `auth.flow_callbacks`, `auth.token_revocations`, `auth.device_code_failures`), and the upstream tests' budget
 per principal (`api.upstream_tests`, R-REPO-024).
 
 ```go
-set, err := cluster.NewLimiterSet(cluster.LimiterOptions{
+set, err := kv.NewLimiterSet(kv.LimiterOptions{
     Valkey: vk,                  // nil: every limiter runs its fallback
     Registry: reg,               // quader_ratelimit_decisions_total, quader_ratelimit_fallback
     LiveReplicas: live.Get,      // n: live replicas of this replica's role, refreshed with the heartbeat
 })
-l := set.NewLimiter("api_read", cluster.ScopeCluster, 50 /* per second */, 200 /* burst */)
+l := set.NewLimiter("api_read", kv.ScopeCluster, 50 /* per second */, 200 /* burst */)
 
 v := l.Take(ctx, bucket)         // counts the request, then decides
 v.Allowed; v.Remaining; v.RetryAfter; v.Reset; v.Limit; v.Window; v.Mode
@@ -137,7 +137,7 @@ l.Count(ctx, bucket)             // one failure
   on a bad or duplicate name or a window above 12 h. The window is `burst ÷ rate` seconds, at least 1 s.
 - Scope `cluster` counts in Valkey (key family `rl`, version 1, `rl:v1:<limiter>:<bucket hash>:<window index>`, expiry
   two windows; the limiter name has `.` written as `-`; the bucket is a SHA-256, never a raw name). A `Take` is one round
-  trip: the take of [valkey_take.go](../../internal/cluster/valkey_take.go), one script (`EVALSHA` in `MULTI`/`EXEC`) that reads
+  trip: the take of [valkey_take.go](../../internal/cluster/kv/valkey_take.go), one script (`EVALSHA` in `MULTI`/`EXEC`) that reads
   both windows and adds the request with `INCRBY` and `EXPIRE … NX` only when it fits, so a refused request uses up nothing
   (Q-LIM-61); on `NOSCRIPT` (a restarted or promoted primary) the take is sent once more as `EVAL` with the body. `TakeNAt(ctx, bucket,
   n, at)` charges n units in one take, n at most `MaxTakeUnits` (100); the download intake of the Bastion interface charges a batch
@@ -164,18 +164,18 @@ l.Count(ctx, bucket)             // one failure
   (whole seconds, at least 1), `Remaining` is `burst` minus the window's estimate, `Reset` the time to the end of the
   window. During the fallback they describe the replica's share.
 
-Tests: [limiter_test.go](../../internal/cluster/limiter_test.go) (fake storage and clock: the 300-of-1000 bound over three
+Tests: [limiter_test.go](../../internal/cluster/kv/limiter_test.go) (fake storage and clock: the 300-of-1000 bound over three
 replicas with and without storage, the 4 s / 5 s windows, Retry-After, count-only, fallback bounds) and
 [test/integration/api](../../test/integration/api/ratelimit_test.go) (three replicas against the real Valkey, the client
 closed, a Sentinel that does not answer, and `CLIENT PAUSE WRITE` for the delay bound).
 
 ## FlightLock
 
-[`valkey_flight.go`](../../internal/cluster/valkey_flight.go) is the cross-replica lock of R-ARCH-033 and the Valkey half of the collapse protocol of R-REPO-026 (INV-11). The proxy reaches it only through the `FlightLock` interface and never sees a key.
+[`valkey_flight.go`](../../internal/cluster/kv/valkey_flight.go) is the cross-replica lock of R-ARCH-033 and the Valkey half of the collapse protocol of R-REPO-026 (INV-11). The proxy reaches it only through the `FlightLock` interface and never sees a key.
 
 ```go
-f := cluster.NewFlightKey(repoID, canonicalPath, variant) // sha256(id 0x00 path 0x00 variant), 64 hex digits
-lock := cluster.NewFlightLock(vk, cluster.FlightLockOptions{
+f := kv.NewFlightKey(repoID, canonicalPath, variant) // sha256(id 0x00 path 0x00 variant), 64 hex digits
+lock := kv.NewFlightLock(vk, kv.FlightLockOptions{
     TTL: ttl,                // cluster.flight_lock_ttl (30 s)
     PollInterval: poll,      // proxy.lock_poll_interval_ms (1 s)
     InstanceUID: instance,   // empty: the instance name of vk
@@ -183,9 +183,9 @@ lock := cluster.NewFlightLock(vk, cluster.FlightLockOptions{
 })                           // vk == nil: every call is ErrUnavailable
 
 h, ok, err := lock.Acquire(ctx, f)  // SET lock:fetch:v1:<f> <token> NX PX <ttl>
-// errors.Is(err, cluster.ErrUnavailable): fetch under the in-process single-flight only
+// errors.Is(err, kv.ErrUnavailable): fetch under the in-process single-flight only
 // !ok: another holder; lock.Wait(ctx, f), then repeat the proxy's checks
-defer h.Release(ctx, cluster.OutcomeStored, traceparent) // DELIFEQ, then PUBLISH fill:v1:<f>
+defer h.Release(ctx, kv.OutcomeStored, traceparent) // DELIFEQ, then PUBLISH fill:v1:<f>
 h.Lost()                            // an extension found the key gone or foreign
 ```
 
@@ -195,16 +195,16 @@ h.Lost()                            // an extension found the key gone or foreig
 - **Wait.** Registers the waiter on the flight's channel first, then `GET`s the key; no key returns `OutcomeGone` at once. A waiter whose first `GET` falls between the release's `DELIFEQ` and its `PUBLISH` gets `OutcomeGone` too, so a test that needs `stored` or `failed` waits for that `GET` (`memServer.count("GET")`) before it releases. Otherwise the waiter sleeps until the outcome message, the poll interval, a re-subscription of the Pub/Sub connection (`OnSubscribed(reconnect=true)`, after a primary change or a broken connection: every waiter checks its key) or the end of `ctx` (returned as `ctx`'s error). After each wake-up other than a message it checks the key again. The subscription reaches the server a moment after the registration, and a message published in that gap is missed; the poll covers it, as it covers a dropped message (Q-ARCH-15).
 - **Shared subscriptions.** The waiters of one flight on a replica share one `Valkey.subscribe` registration: 50 waiters cost one `SUBSCRIBE`, and the last one leaving removes it. The outcome is handed to the waiters from the Pub/Sub reader goroutine without blocking.
 - **Errors.** Every failed Valkey call, an open breaker and a missing keyspace included, returns an error that wraps `ErrUnavailable` and counts `quader_valkey_degraded_total{mechanism="flight_lock"}`; with the breaker open there is no network I/O. A context that ended returns its own error. A `FlightKey` that is not from `NewFlightKey` is refused with a plain error.
-- **Tests on a manual clock.** The waiter's poll timer and the hold's extension ticker come from a `flightClock`; the lock runs on the wall clock (`wallClock`, `time.NewTimer` and `time.NewTicker` as before). [valkey_flight_test.go](../../internal/cluster/valkey_flight_test.go) runs them, and the expiry of `memServer`'s keys, on one `manualClock` that moves only when a case calls `Advance`: the killed holder is freed at the look at TTL + poll and not before the TTL, the dropped message is covered by the poll one interval later, the hold extends once per third of the TTL, all counted in looks and extensions, so a runner that stalls the test only makes it slower (run 47511729847). The 30 s `waitGuard` only ends a case that hangs. The takeover in wall time is a separate case that runs only with `QUADER_PERF_GATE=1` (`make test-performance`, Q-ARCH-220); `TestFlightLockConcurrentFlights` keeps the wall clock because a waiter that missed the message needs the poll to run by itself.
+- **Tests on a manual clock.** The waiter's poll timer and the hold's extension ticker come from a `flightClock`; the lock runs on the wall clock (`wallClock`, `time.NewTimer` and `time.NewTicker` as before). [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go) runs them, and the expiry of `memServer`'s keys, on one `manualClock` that moves only when a case calls `Advance`: the killed holder is freed at the look at TTL + poll and not before the TTL, the dropped message is covered by the poll one interval later, the hold extends once per third of the TTL, all counted in looks and extensions, so a runner that stalls the test only makes it slower (run 47511729847). The 30 s `waitGuard` only ends a case that hangs. The takeover in wall time is a separate case that runs only with `QUADER_PERF_GATE=1` (`make test-performance`, Q-ARCH-220); `TestFlightLockConcurrentFlights` keeps the wall clock because a waiter that missed the message needs the poll to run by itself.
 - **What lives elsewhere.** The in-process single-flight group in front of `Acquire`, the bypass reasons (`quader_flight_lock_bypass_total`), the re-check after `Wait` and the shutdown rule (release with `failed` 5 s before the deadline) belong to the proxy engine (`internal/proxy`, `flight.go`); none of it is in this package.
 
 ## Negative store
 
-[`valkey_negative.go`](../../internal/cluster/valkey_negative.go) holds the Valkey half of the negative cache (R-REPO-028, R-ARCH-030).
+[`valkey_negative.go`](../../internal/cluster/kv/valkey_negative.go) holds the Valkey half of the negative cache (R-REPO-028, R-ARCH-030).
 
 ```go
-store := cluster.NewNegativeStore(vk)          // vk == nil: every call is ErrUnavailable
-err := store.Record(ctx, repoID, f, cluster.NegativeEntry{Status: 404, SentAt: sentAt}, notFoundTTL)
+store := kv.NewNegativeStore(vk)          // vk == nil: every call is ErrUnavailable
+err := store.Record(ctx, repoID, f, kv.NegativeEntry{Status: 404, SentAt: sentAt}, notFoundTTL)
 e, found, err := store.Lookup(ctx, repoID, f)  // found == false: none, or a malformed one that is now deleted
 ```
 
@@ -231,8 +231,8 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
 | `lock:fetch` | `lock:fetch:v1:<sha256 hex of the cache key>` | the holder's token | `cluster.flight_lock_ttl`, 30 s | `NewFlightLock` over `FlightKeyFromHash` |
 | `rl` | `rl:v1:bastion-<name>:<hash>:<window>` | a counter | two windows | `LimiterSet.NewLimiter`, `Limiter.TakeUncharged`, `Limiter.Estimate`, `Limiter.EstimateWithin` |
 | `rl` | `rl:v1:bastion-<name>-refused:<hash>:<window>` | a counter of the refusals of the limiter above | two windows | `Limiter.TakeUncharged`, `Limiter.EstimateWithin` (Q-BAS-127) |
-| `throughput` | `throughput:v1:<bucket>:<slice>`, `throughput:v1:hour-<class>:<hour>` | the bytes the replicas claimed of a slice of 100 ms of a bucket (`total`, `anonymous`), and the bytes a class read in an hour, both counted from the Unix epoch | the slice's end plus 10 s; two hours | `BastionStore.ClaimBytes`, `ReleaseBytes`, `AddBytes` ([valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go), R-BAS-097) |
-| `budget` | `budget:v1:<what>-<hash>:<window>` | per subject of the Bastion's place (the hash is the first 16 bytes of the SHA-256 of its key, in hex): `req`, `up`, `ref` (requests, upstream and refused requests of an hour), `cac`, `unc` (cached and uncached bytes of an hour), `day` (bytes of a day), `par` (transfers in progress, in the counter of the hour they began), `pacecac`, `paceunc` (bytes of a slice of 100 ms), `blk` (a block, in the counter of its quarter hour) | two windows and an hour; the slice's end plus 10 s; 31 minutes for a block; at most 50 hours | `BastionStore.Claim`, `Release`, `Add` with `CountersBudget` ([valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go), R-BAS-096) |
+| `throughput` | `throughput:v1:<bucket>:<slice>`, `throughput:v1:hour-<class>:<hour>` | the bytes the replicas claimed of a slice of 100 ms of a bucket (`total`, `anonymous`), and the bytes a class read in an hour, both counted from the Unix epoch | the slice's end plus 10 s; two hours | `BastionStore.ClaimBytes`, `ReleaseBytes`, `AddBytes` ([valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go), R-BAS-097) |
+| `budget` | `budget:v1:<what>-<hash>:<window>` | per subject of the Bastion's place (the hash is the first 16 bytes of the SHA-256 of its key, in hex): `req`, `up`, `ref` (requests, upstream and refused requests of an hour), `cac`, `unc` (cached and uncached bytes of an hour), `day` (bytes of a day), `par` (transfers in progress, in the counter of the hour they began), `pacecac`, `paceunc` (bytes of a slice of 100 ms), `blk` (a block, in the counter of its quarter hour) | two windows and an hour; the slice's end plus 10 s; 31 minutes for a block; at most 50 hours | `BastionStore.Claim`, `Release`, `Add` with `CountersBudget` ([valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go), R-BAS-096) |
 | `rl` | `rl:v1:bastion-budget_rate_<hash of the rule>:<hash>:<window>` | the request rate of a subject at the rule of the Bastion's place it is charged by | two windows | `Limiter.TakeUncharged` (R-BAS-096) |
 
 - **Addresses.** The guard's address key is an IPv4 address or the /64 of an IPv6 address. A key part may hold identifiers and hashes only,
@@ -247,7 +247,7 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
 - **Counters.** `Limiter.Estimate` is the counting form that returns the number (the sliding-window estimate, rounded up) for the failed
   authentications and the refusals that lead to a block. It never falls back; while Valkey is unusable it returns `ErrUnavailable` and sets the
   limiter's fallback flag (`quader_ratelimit_fallback{limiter}`), and `shared` counts in memory, scaled by `bastion.replicas`.
-- **Limits do not charge what they refuse** ([limiter_uncharged.go](../../internal/cluster/limiter_uncharged.go), Q-BAS-127). The request limits use
+- **Limits do not charge what they refuse** ([limiter_uncharged.go](../../internal/cluster/kv/limiter_uncharged.go), Q-BAS-127). The request limits use
   `TakeUncharged` and the miss limits `EstimateWithin`: the same one round trip as `hit` (`MULTI`, `INCR`, `EXPIRE NX`, `GET` of the previous
   window, and `GET` of the two windows of the refusal counter, `EXEC`), and a refusal then counts itself with `INCR` in the counter
   `<limiter>-refused` of the same window and expiry. The estimate is the counter minus the refusals. `DECR` is not used: the Bastion's ACL user
@@ -264,14 +264,14 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
   `&quader-bastion:*`, and reads the installation mark: `%R~quader:installation:v1`. In the integration stack it exists only on the Bastion's own Valkey (`bastion-valkey`,
   [users-bastion.acl](../../test/integration/conf/users-bastion.acl)), never on the main installation's, as in production.
 
-Tests: [valkey_bastion_test.go](../../internal/cluster/valkey_bastion_test.go) (the keys against `memServer`, the address mapping, the answer
+Tests: [valkey_bastion_test.go](../../internal/cluster/kv/valkey_bastion_test.go) (the keys against `memServer`, the address mapping, the answer
 records, the lease, the flight key, `Estimate` against the in-memory counters) and
 [test/integration/bastionshared](../../test/integration/bastionshared) (two replicas against the stack's `bastion-valkey`, see [bastion.md](bastion.md#tests)).
 
 ### The installation mark
 
 A Bastion never uses the main installation's Valkey (R-BAS-136). The one key outside the prefix rule, `quader:installation:v1`
-(`installationMark` in [valkey_keys.go](../../internal/cluster/valkey_keys.go), listed by `registeredFamilies` as `Fixed`):
+(`installationMark` in [valkey_keys.go](../../internal/cluster/kv/valkey_keys.go), listed by `registeredFamilies` as `Fixed`):
 
 | Side | Option | When | What |
 |---|---|---|---|
@@ -298,6 +298,6 @@ After `circuit_breaker.failure_threshold` consecutive failures the breaker refus
 
 ## Tests
 
-- Unit (`go test -race ./internal/cluster/...`): the first answer and the access check against fake servers ([valkey_answer_test.go](../../internal/cluster/valkey_answer_test.go): a server that is silent for the first attempt and answers or refuses the next, one that stays silent, `NOPERM` for `EVAL` and for the probe write, the scripts allowed, `OOM` in the check; a start while a fake Sentinel fails the primary over, which names the old primary that gives no answer and then the promoted one, in [valkey_failover_start_test.go](../../internal/cluster/valkey_failover_start_test.go)); the wait of step 10 with the readiness registry, and the `valkey` check that clears as soon as the client turns available, in [internal/app/valkey_answer_test.go](../../internal/app/valkey_answer_test.go); the flight lock and the negative store against `memServer` ([valkey_flight_fake_test.go](../../internal/cluster/valkey_flight_fake_test.go): an in-memory server with `SET` `NX`/`PX`/`IFEQ`, `GET`, `DELIFEQ`, `PUBLISH` and RESP3 `SUBSCRIBE` pushes that can lose a key, drop messages and cut the Pub/Sub connection; [valkey_flight_test.go](../../internal/cluster/valkey_flight_test.go), [valkey_negative_test.go](../../internal/cluster/valkey_negative_test.go)), breaker with a fake clock, error classification (real server errors via a fake RESP server in `valkey_fake_test.go`), key registry, version decision, startup classification, reason codes, start-up warnings, TLS modes with real handshakes, credential rotation, the client against fake servers (8.1 refusal, WRONGPASS, unreachable Sentinels, breaker and the `OnAvailable` hook at its close), and the exported surface (`valkey_surface_test.go`).
-- Integration (`make integration-up`, then `make test-integration`; package [`test/integration/valkey`](../../test/integration/valkey)): connection names and count, wrong name/password/CA with their reason codes, failover with and without `+switch-master` (the stack is returned to its layout), Pub/Sub, key TTL scan, breaker via `CLIENT PAUSE WRITE`, the flight lock ([flight_test.go](../../test/integration/valkey/flight_test.go): acquire, extension past the TTL, release and the outcome message, 50 waiters on two replicas with one subscription each, a dropped message completed by the poll, a killed holder taken over within TTL + poll, the breaker open, a lock deleted on the new primary after a forced failover with at most two holders, and a waiter woken by the re-subscription after a primary change), the negative store ([negative_test.go](../../test/integration/valkey/negative_test.go)) and a throwaway Valkey 8.1 (refusal; image pinned in `tools/versions.env`). The stack runs Valkey 9.1, the only line tested while Quader is in development. The tests reach the raw commands through `cluster.Raw(v)` (integration build tag only).
+- Unit (`go test -race ./internal/cluster/...`): the first answer and the access check against fake servers ([valkey_answer_test.go](../../internal/cluster/kv/valkey_answer_test.go): a server that is silent for the first attempt and answers or refuses the next, one that stays silent, `NOPERM` for `EVAL` and for the probe write, the scripts allowed, `OOM` in the check; a start while a fake Sentinel fails the primary over, which names the old primary that gives no answer and then the promoted one, in [valkey_failover_start_test.go](../../internal/cluster/kv/valkey_failover_start_test.go)); the wait of step 10 with the readiness registry, and the `valkey` check that clears as soon as the client turns available, in [internal/app/valkey_answer_test.go](../../internal/app/valkey_answer_test.go); the flight lock and the negative store against `memServer` ([valkey_flight_fake_test.go](../../internal/cluster/kv/valkey_flight_fake_test.go): an in-memory server with `SET` `NX`/`PX`/`IFEQ`, `GET`, `DELIFEQ`, `PUBLISH` and RESP3 `SUBSCRIBE` pushes that can lose a key, drop messages and cut the Pub/Sub connection; [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go), [valkey_negative_test.go](../../internal/cluster/kv/valkey_negative_test.go)), breaker with a fake clock, error classification (real server errors via a fake RESP server in `valkey_fake_test.go`), key registry, version decision, startup classification, reason codes, start-up warnings, TLS modes with real handshakes, credential rotation, the client against fake servers (8.1 refusal, WRONGPASS, unreachable Sentinels, breaker and the `OnAvailable` hook at its close), and the exported surface (`valkey_surface_test.go`).
+- Integration (`make integration-up`, then `make test-integration`; package [`test/integration/valkey`](../../test/integration/valkey)): connection names and count, wrong name/password/CA with their reason codes, failover with and without `+switch-master` (the stack is returned to its layout), Pub/Sub, key TTL scan, breaker via `CLIENT PAUSE WRITE`, the flight lock ([flight_test.go](../../test/integration/valkey/flight_test.go): acquire, extension past the TTL, release and the outcome message, 50 waiters on two replicas with one subscription each, a dropped message completed by the poll, a killed holder taken over within TTL + poll, the breaker open, a lock deleted on the new primary after a forced failover with at most two holders, and a waiter woken by the re-subscription after a primary change), the negative store ([negative_test.go](../../test/integration/valkey/negative_test.go)) and a throwaway Valkey 8.1 (refusal; image pinned in `tools/versions.env`). The stack runs Valkey 9.1, the only line tested while Quader is in development. The tests reach the raw commands through `kv.Raw(v)` (integration build tag only).
 - The tests that create a Sentinel ACL user (`nosub`) delete it at the end.

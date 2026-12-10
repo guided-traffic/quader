@@ -288,7 +288,7 @@ GET /healthz             → 200 {"status":"alive"} | 503 {"status":"stuck","stu
 ```
 
 A check's `status` is `pass`, `fail` (gating) or `degraded` (reported). The `valkey` check's
-`reason` is the client's reason code, a fixed vocabulary (`cluster.ReasonCodes`): `connecting`,
+`reason` is the client's reason code, a fixed vocabulary (`kv.ReasonCodes`): `connecting`,
 `no_sentinel`, `timeout`, `auth_failed` (`WRONGPASS`, `NOAUTH`, `NOPERM`), `config_error` (a
 certificate the replica does not trust, a primary name no reachable Sentinel knows), `unsupported`,
 `circuit_open`, `probe_failed`, `closed` and `foreign_installation` (a Bastion's client that found the main installation's
@@ -6524,7 +6524,7 @@ token ID and authentication method; the User-Agent was filled by hand in some pl
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Each producer builds both | As before | No shared code | Drift |
-| (b) One path (chosen) | `httpserver.SourceFrom(ctx)` (the chain carries the User-Agent in `RequestInfo`) feeds `completeSource` and every hand-built source; `v1.ActorFrom(httpserver.Principal)` sits next to `SubjectFrom`; `principal.IDOrEmpty` is the one rule for a principal ID in an actor. The three Caller types (`repository.Caller`, `principal.Caller`, `files.Caller`) stay, because each carries other inputs, and all take their actor from `ActorFrom`, so each carries the token ID and the method | One definition | Three Caller types remain |
+| (b) One path (chosen) | `caller.SourceFrom(ctx)` (the chain carries the User-Agent in `RequestInfo`) feeds `completeSource` and every hand-built source; `v1.ActorFrom(caller.Principal)` sits next to `SubjectFrom`; `principal.IDOrEmpty` is the one rule for a principal ID in an actor. The three Caller types (`repository.Caller`, `principal.Caller`, `files.Caller`) stay, because each carries other inputs, and all take their actor from `ActorFrom`, so each carries the token ID and the method | One definition | Three Caller types remain |
 
 **Choice:** (b).
 

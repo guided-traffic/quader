@@ -2341,7 +2341,7 @@ ALTER TABLE api_token ADD COLUMN technical_token_id uuid NULL REFERENCES technic
 ALTER TABLE api_token ADD CONSTRAINT api_token_sat_technical CHECK ((type = 'sat') = (technical_token_id IS NOT NULL));
 ```
 
-The token cache entry carries `technical_token_id`, and the authentication stage puts it into `httpserver.Credential.TechnicalTokenID`
+The token cache entry carries `technical_token_id`, and the authentication stage puts it into `caller.Credential.TechnicalTokenID`
 (R-AUTH-023), so the subject is known without a query.
 
 API, below each account's base path (`/api/v1/service-accounts/{name}`, `/api/v1/projects/{projectKey}/service-accounts/{name}`,
@@ -5236,7 +5236,7 @@ or expired one. A disabled owner and a storage failure are not.
 its own test pins the comparison.
 
 **Applied in the spec:** R-ARCH-034's count-only form reads "reports whether … reaches burst", and
-`cluster.Limiter.Exceeded` compares with `>=`; its unit test pins the comparison.
+`kv.Limiter.Exceeded` compares with `>=`; its unit test pins the comparison.
 
 ### Q-AUTH-21 · What the login flow hands to the provisioner
 

@@ -293,7 +293,7 @@ quader/
 M1 ([m1-contracts.md](m1-contracts.md)): the shared types and interfaces of `internal/audit/` (event registry, recorder),
 `internal/auth/` with `principal/`, `token/`, `session/` and `oidc/`, `internal/authz/` and `internal/repository/` are
 implemented; `internal/api/rawfiles/` and `internal/files/` carry the raw transfer. The `Principal` the
-chain stores is in [internal/httpserver/principal.go](../../internal/httpserver/principal.go).
+chain stores is in [internal/httpserver/caller/principal.go](../../internal/httpserver/caller/principal.go).
 
 M2 starts with its schema: the tables of the remote engine, the virtual engine, claims, ownership and npm exist
 ([database.md](database.md#m2-tables)), with their configuration keys ([configuration.md](configuration.md#m2-keys)), change

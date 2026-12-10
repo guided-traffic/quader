@@ -3833,7 +3833,7 @@ exposure ([endpoints.md](endpoints.md) R-EP-013,
 *Built on 2026-11-27 (W-41's B2):* [distribution.go](../../internal/authz/distribution.go) (the index's part, the ceiling, the reason),
 [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go), [reach.go](../../internal/authz/reach.go),
 [ceiling.go](../../internal/authz/ceiling.go), the snapshot's rows of [source.go](../../internal/authz/source.go); the subject's Bastion in
-[subject.go](../../internal/api/edge/subject.go) and `httpserver.WithBastion`; the epoch raised by
+[subject.go](../../internal/api/edge/subject.go) and `caller.WithBastion`; the epoch raised by
 [distribution.go](../../internal/bastionmain/distribution.go), [distribution_replay.go](../../internal/bastionmain/distribution_replay.go)
 and [bastions.go](../../internal/repository/bastions.go).
 
@@ -4579,11 +4579,11 @@ its configuration check and `bridgeAccess` are removed; the anonymous read of th
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-`Subject.MinEpoch` exists in the contract, but nothing built it: `v1.SubjectFrom` converts a `httpserver.Principal`, which had no such field, and the files and format handlers call `SubjectFrom(PrincipalFrom(ctx))` without the request.
+`Subject.MinEpoch` exists in the contract, but nothing built it: `v1.SubjectFrom` converts a `caller.Principal`, which had no such field, and the files and format handlers call `SubjectFrom(PrincipalFrom(ctx))` without the request.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A field of `httpserver.Principal` | The composition root's authentication wrapper reads the header after authentication succeeded and stores the parsed value; `SubjectFrom` copies it | Every caller of `SubjectFrom` gets the header for free; "authenticated first, header second" is the order of the wrapper; an anonymous principal never carries it | A contract type gains a field |
+| (a) A field of `caller.Principal` | The composition root's authentication wrapper reads the header after authentication succeeded and stores the parsed value; `SubjectFrom` copies it | Every caller of `SubjectFrom` gets the header for free; "authenticated first, header second" is the order of the wrapper; an anonymous principal never carries it | A contract type gains a field |
 | (b) A context value | A middleware stores the raw header | No contract change | A second implicit input, parsed in a place the chain does not own |
 | (c) Each handler reads the header | | Local | Every handler must remember; the 400 for a malformed value is repeated |
 

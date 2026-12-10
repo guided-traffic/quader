@@ -28,7 +28,7 @@ whose policy denies nothing:
 
 Every S3 client is of purpose `objectstore`, because each is built through `s3.NewFromFactory`
 ([blob/s3/client.go](../../internal/blob/s3/client.go)): the blob store and the journal shipper of the replicas, and, in the Jobs of the
-backup lane, the backup target client (`backup.target`, [target.go](../../internal/blob/s3/target.go), `NewTarget`), the backup's read of
+backup lane, the backup target client (`backup.target`, [target.go](../../internal/blob/s3/s3target/target.go), `NewTarget`), the backup's read of
 the blob bucket (`backup.source`, [backup_create.go](../../cmd/quader/backup_create.go)) and the journal reader of a restore and of the
 post-restore ([journal/replay/open.go](../../internal/journal/replay/open.go), `OpenJournal`). None of them passes the address policy, so
 the endpoint of `backup.target` is as unchecked as `storage.connections[].endpoint`.

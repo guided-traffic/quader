@@ -39,7 +39,7 @@ pulled forward by the mirror mode, Q-REPO-143), BEYOND-028 of
 |---|---|
 | Base tables (`repositories`, `items`, `blobs`, `packages`), upload and download pipeline, spool, delete, copy, move, properties, property sets, trash can, garbage collection, quotas, the remote-cache cleanup job | [storage.md](storage.md) |
 | Permission model, cache-fill rule, virtual-repository gate, capabilities and roles, projects, package ownership, existence hiding | [authorization.md](authorization.md) |
-| Format plug-in interface in Go, job framework, change areas and signals (R-ARCH-018), the Valkey usage map and client (R-ARCH-030, R-ARCH-031), `cluster.FlightLock` (R-ARCH-033), per-replica state rules (R-ARCH-032), process shutdown (R-ARCH-024), the stored-secret key | [architecture.md](architecture.md) |
+| Format plug-in interface in Go, job framework, change areas and signals (R-ARCH-018), the Valkey usage map and client (R-ARCH-030, R-ARCH-031), `kv.FlightLock` (R-ARCH-033), per-replica state rules (R-ARCH-032), process shutdown (R-ARCH-024), the stored-secret key | [architecture.md](architecture.md) |
 | npm and NuGet: document classes, metadata merge, URL rewrite details, digest sources, version-removal tracking, format settings | [formats/npm.md](formats/npm.md), [formats/nuget.md](formats/nuget.md) |
 | Public base URL and trusted proxies, metrics catalog, upstream log record, audit storage, cache-invalidation endpoint surface, configuration as code and `secretRef`, read-only maintenance mode | [operations-and-observability.md](operations-and-observability.md) |
 | API conventions (error envelope, paging, job resource), UI | [api-and-ui.md](api-and-ui.md) |
@@ -3236,7 +3236,7 @@ Priority: **MVP** · Covers: quader-only
 
 Concurrent requests for the same uncached or expired entry MUST cause one upstream fetch per
 cluster, not one per request (INV-11). Since 2026-10-28 the cross-replica part is a lock in Valkey
-behind `cluster.FlightLock` ([architecture.md](architecture.md) R-ARCH-033, Q-ARCH-6), not a
+behind `kv.FlightLock` ([architecture.md](architecture.md) R-ARCH-033, Q-ARCH-6), not a
 PostgreSQL advisory lock. The protocol:
 
 1. **Flight key.** (repository id, canonical path, variant). `<f>`, the lowercase hex SHA-256 of
@@ -3394,7 +3394,7 @@ Acceptance criteria (two replicas, counting stub upstream that delays every resp
   fetches of one artifact on two replicas: exactly one cache entry exists, every completed client
   response matches it, and a `proxy.upstream_digest_changed` event exists.
 - A test over `internal/proxy` fails on an import of the Valkey client and on any `pg_advisory*` or
-  `pg_try_advisory*` call; the proxy reaches the lock only through `cluster.FlightLock`.
+  `pg_try_advisory*` call; the proxy reaches the lock only through `kv.FlightLock`.
 
 ### R-REPO-027 · Metadata freshness and refresh timeout
 Priority: **MVP** · Covers: RMT-018, RMT-019

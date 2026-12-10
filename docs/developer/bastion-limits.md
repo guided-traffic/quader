@@ -183,7 +183,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `guard.Ceiling`, taken in the slot budget after the slot by every request of the anonymous class, the background refresh included
   (Q-BAS-445, `mainclient.CeilingError`, `reason="anonymous_ceiling"`); the stored object `configuration/current.json`
   (`cache.Cache.StoreConfiguration`, signed in the domain `configuration`, sealed with a cache key) applied by `Server.Start` before the client
-  listener binds; a Valkey limiter whose figures change is replaced under its name (`cluster.LimiterSet.SetLimiter`, Q-BAS-449). The chart
+  listener binds; a Valkey limiter whose figures change is replaced under its name (`kv.LimiterSet.SetLimiter`, Q-BAS-449). The chart
   lost `config.bastion.limits`, `failed_auth`, `blocking` and `main.max_concurrent`, `anonymous_share`, `queue_timeout` (no alias),
   `_validate.tpl`'s edge check, and gained `edgeLimit.exemptCIDRs` and the chart-managed `bastion.edge_limit`, which every handshake reports
   (Q-BAS-447). The defaults (Q-BAS-448): ceiling 100 a second, burst 2,000, 36,000 an hour; slots 64, 0.25 and a wait of 5 s; the reasoning
@@ -216,7 +216,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   (Q-LIM-308). The engine's glue is [budget.go](../../internal/bastion/engine/budget.go) (`stepBudget` after `stepCredentials`, `learnSubject`
   in `recordAnswers`, `chargeUpstream` in `forward`, `admitTransfer` in `serveSource`, `serveFill` and
   `passThrough`, the bytes and the pace in `countingWriter`, `endCharge` in `rq.end`, `refuseBudget` through the format's shape). The
-  counters are `shared.State.Budget`, the throughput's counter type in a Valkey key family of its own, `budget` (`cluster.CountersBudget`,
+  counters are `shared.State.Budget`, the throughput's counter type in a Valkey key family of its own, `budget` (`kv.CountersBudget`,
   up to 50 hours); the local counters now keep the expiry they were made with, as Valkey's `EXPIRE NX` does. The settings gained
   `Applied.Enforce` and `Applied.Place`; the server builds the budgets and `reporting` ([status.go](../../internal/bastion/server/status.go)),
   which the download reporter calls with every flush (`ReporterOptions.Report`, `Restore`): the usage and the replica's state with the
@@ -245,7 +245,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
 - **Identifiers**: Q-BAS-331, Q-BAS-332, H-2289.
 - *Built on 2026-11-26.* The package [internal/bastion/throughput](../../internal/bastion/throughput/throughput.go) (`Pacer`, the paced
   reader) over the byte counters `shared.Bytes` ([bytes.go](../../internal/bastion/shared/bytes.go)) and, with Valkey,
-  `cluster.BastionStore.ClaimBytes`, `ReleaseBytes` and `AddBytes` ([valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go),
+  `kv.BastionStore.ClaimBytes`, `ReleaseBytes` and `AddBytes` ([valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go),
   the key family `throughput`); the files the plan named changed less than planned: the client of the main installation admits and paces
   every forward in one place (`mainclient.Throughput`, `HTTPClient.Do`), so `fill.go` and `forward.go` only keep the cap's wait out of the
   stall bound and the floor, and `handover.go` paces the direct read. The default of 200 MB/s with an anonymous share of 25 % is the

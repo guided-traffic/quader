@@ -79,9 +79,9 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [format/bloblist.go](../../internal/backup/format/bloblist.go) | `BlobListWriter`/`Reader` (zstd text), `Diff` (referenced vs known: new list and to-copy set), `Union` (the keep set), `SumWriter` |
 | [target/store.go](../../internal/backup/target/store.go) | `target.Store`: Head, Get, Put, Writer, List (ordered), Delete, Copy, Probe; the errors |
 | [target/targettest/conformance.go](../../internal/backup/target/targettest/conformance.go) | `Conformance`: the contract suite the in-memory target and the S3 adapter both run |
-| [blob/s3/target.go](../../internal/blob/s3/target.go) | `s3.Target`, `NewTarget`: Head, Get, Put (conditional create), List, Delete, Probe, `CheckSSE` |
-| [blob/s3/target_writer.go](../../internal/blob/s3/target_writer.go) | the multipart streaming `Writer` |
-| [blob/s3/target_copy.go](../../internal/blob/s3/target_copy.go) | `Copy`: `CopyObject`, or `UploadPartCopy` above the single-copy limit |
+| [blob/s3/s3target/target.go](../../internal/blob/s3/s3target/target.go) | `s3target.Target`, `NewTarget`: Head, Get, Put (conditional create), List, Delete, Probe, `CheckSSE` |
+| [blob/s3/s3target/target_writer.go](../../internal/blob/s3/s3target/target_writer.go) | the multipart streaming `Writer` |
+| [blob/s3/s3target/target_copy.go](../../internal/blob/s3/s3target/target_copy.go) | `Copy`: `CopyObject`, or `UploadPartCopy` above the single-copy limit |
 | [fixup/fixup.go](../../internal/backup/fixup/fixup.go) | `Register`, `RegisterPurger`, `Fixups`, `Purgers`; the orders of the core fix-ups |
 | [exit.go](../../internal/backup/exit.go) | exit codes, failure codes, `ExitCode`, `ErrorCode`, `BusyError`, sentinel errors |
 | [state.go](../../internal/backup/state.go) | `Operation`, `State`, `Hold`, `Trigger`, `Progress`, `Run`, `NewRun` |
@@ -112,7 +112,7 @@ restore` and `quader admin post-restore` run the same replay.
 
 ### The S3 target adapter
 
-`s3.NewTarget(ctx, cfg config.Backup, f *outbound.Factory, opts ...s3.TargetOption) (*s3.Target, error)` is how `cmd/quader` turns the
+`s3target.NewTarget(ctx, cfg config.Backup, f *outbound.Factory, opts ...s3.TargetOption) (*s3target.Target, error)` is how `cmd/quader` turns the
 configuration into a `target.Store`; `NewTargetWithClient` takes an HTTP client from `internal/outbound` instead of a factory. The
 `Target` builds its own client from `backup.target` only (endpoint, region, `ca_file`, credential chain, encryption): it never
 reads an element of `storage.connections`, so the runtime credential of a blob-store connection cannot reach it (R-BAK-015, Q-STOR-165). `Endpoint()` and `Bucket()` give
@@ -128,7 +128,7 @@ the same-bucket check of R-BAK-002 what it compares against the source.
 - **Copy** is `CopyObject` up to the single-copy limit (5 GiB) and `UploadPartCopy` parts of `backup.copy.part_size` above it, both
   with the target's encryption headers. A source on another endpoint, `AccessDenied` or `NotImplemented` return
   `target.ErrServerCopyUnavailable`; the caller decides by `backup.copy.server_side` whether to stream. Tests lower the limit and the
-  parts with `s3.WithSingleCopyLimit` and `s3.WithCopyPartSize`, and the writer's part with `s3.WithWritePartSize`.
+  parts with `s3target.WithSingleCopyLimit` and `s3target.WithCopyPartSize`, and the writer's part with `s3target.WithWritePartSize`.
 - **Liveness** (Q-BAK-51, Q-STOR-168). A copy request has no body, so the byte-idle watchdog cannot judge it: each request is
   bounded by `2 min + size / 8 MiB/s` (`WithCopyBound`), runs on a client without a response-header timeout, and a bound that
   expires returns `ErrServerCopyUnavailable` after aborting the multipart upload within 10 s. `ObjectRef.Progress(copied)` is called
@@ -188,14 +188,14 @@ test fails otherwise (R-BAK-004).
 | [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number |
 | [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming, the blob list's SHA-256 |
 | [restore/source.go](../../internal/backup/restore/source.go) | a table file as a reader that verifies size and SHA-256 on `Close`; the canary rows of check 3 |
-| [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |
+| [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3target.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |
 | [restore/reuse.go](../../internal/backup/restore/reuse.go) | `--existing-blobs reuse` (R-BAK-025): check 5 on evidence, the resumed mode, the adoption walk with the writer check, the pause of the finish |
 | [app/wire_restore_adopt.go](../../internal/app/wire_restore_adopt.go) | `RestoreAdopt`: the orphan sweep over every connection with deletions forced off, on the restore's session |
 | [meta/postgres/migrate_restore.go](../../internal/meta/postgres/migrate_restore.go) | `RestoreSession`: the lock, `MigrateTo` (the runner's restore mode, R-BAK-023), the marker |
 | [meta/postgres/backup_load.go](../../internal/meta/postgres/backup_load.go) | the load transaction: order from the foreign keys, stage tables, `COPY`, sequences, damaged blobs |
 | [meta/postgres/backup_restore_state.go](../../internal/meta/postgres/backup_restore_state.go) | inspection of check 4, anchor, phases, `Fix`, `Finish`, the statements of the revision and blob fix-ups |
 | [fixup/](../../internal/backup/fixup) `jobs.go system_state.go revisions.go storage_usage.go mirror_state.go` | the core fix-ups of R-BAK-022 |
-| [blob/s3/blobsink.go](../../internal/blob/s3/blobsink.go) | the blob sink: server-side copy from the target, streaming with hashing, the prefix listing and the probe |
+| [blob/s3/s3target/blobsink.go](../../internal/blob/s3/s3target/blobsink.go) | the blob sink: server-side copy from the target, streaming with hashing, the prefix listing and the probe |
 
 **Phases and resumption.** The marker `restore_in_progress` carries the phase: `blobs` (set with the last schema step), `loaded` (set by
 the load transaction), `fixed` (set with the fix-ups). A step is skipped when the phase is past it, and steps 5, 7 and 8 are idempotent.

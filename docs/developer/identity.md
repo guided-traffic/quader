@@ -32,7 +32,7 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 | [internal/audit/events_bastion.go](../../internal/audit/events_bastion.go) | `bastion.created`, `bastion.updated`, `bastion.disabled`, `bastion.enabled`, `bastion.deleted`; the disable (with its way) and the deletion carry the journal entry (Q-BAS-145, R-BAS-133), `bastion.updated` an optional one for removed networks (R-BAS-017); `bastion.handover.enabled` and `bastion.handover.disabled`, the switch-off journaled (R-BAS-071) |
 | [internal/bastionmain](../../internal/bastionmain) | The Bastion registrations (`registrations.go`: `Registrations`, the service behind `/api/v1/bastions` and `quader admin bastion`) and the `TokenAuthenticator` over the token service (`authenticator.go`); see [bastion.md](bastion.md) |
 | [internal/scim](../../internal/scim/service.go) | SCIM 2.0 provisioning (R-AUTH-039): `Service.Serve` (the admission of the connector's bearer token, the dispatch of the fifteen operations), the documents and their reading (`protocol.go`, `discovery.go`), the filter and PATCH grammars (`filter.go`, `patch.go`), `WriteError` (the SCIM error shape, registered for the chain's refusals below `/api/v1/scim/v2/`); the writes are `Manager.SCIM*` of [principal/scim.go](../../internal/auth/principal/scim.go) with `Caller.SCIM`, the connector's token `IssueSCIM` and `ApplyDeclaredSCIMTx` of [token/scim.go](../../internal/auth/token/scim.go), the declaration [migrate_scim.go](../../internal/app/migrate_scim.go); see [scim-provisioning.md](../security/scim-provisioning.md) |
-| [internal/cluster/valkey_tokseen.go](../../internal/cluster/valkey_tokseen.go) | `TokenSeen`: the throttle-exemption marker (key family `tokseen`) |
+| [internal/cluster/kv/valkey_tokseen.go](../../internal/cluster/kv/valkey_tokseen.go) | `TokenSeen`: the throttle-exemption marker (key family `tokseen`) |
 | [internal/meta/postgres/queries/identity.sql](../../internal/meta/postgres/queries/identity.sql) | Every identity query; parameters are plain Go types because the packages above import no driver |
 | [internal/app/wire_identity.go](../../internal/app/wire_identity.go) | The composition: `wireIdentity`, `registerIdentityJobs`, `publicRoute`, `apiKeyRoute` (the dispatcher's answer to "is this an API-key route", Q-AUTH-186) |
 
@@ -70,7 +70,7 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 |---|---|
 | `token.go` | The contract: `Type`, `Scope`, `Info`, `Validator`, the `Err*` values |
 | `format.go` | Generate, `Check` (syntax step), `Hash`, `Hint` (R-AUTH-022) |
-| `scope.go` | aliases of the scope type (`Scope`, `ScopeGrant`, `Patterns`, `ScopeOptions`) and forwards (`ParseScope`, `DefaultScope`, `ParseStoredScope`); the type, `Parse` (validation, limits), `Marshal` and `Within` (the derivation rule) live in the leaf [internal/auth/scope](../../internal/auth/scope/scope.go), which the stage, `httpserver.Credential` and `authz.Subject` use as well. `scope.Options` (`ScopeOptions`) carries the cross-area checks (actions, system items, endpoints and the three pattern dimensions); `app.TokenScopeOptions` fills them from `authz.Actions()`, `authz.Capabilities()` and the authz validators (Q-AUTH-151). The `repositories` dimension is `authz.ValidateSelector`, which reads a selector in the instance context (`<projectGlob>/<keyGlob>[:<format>]` or `@any…`): a bare key is `400 invalid_scope` (R-AUTH-024, Q-AUTHZ-216) |
+| `scope.go` | aliases of the scope type (`Scope`, `ScopeGrant`, `Patterns`, `ScopeOptions`) and forwards (`ParseScope`, `DefaultScope`, `ParseStoredScope`); the type, `Parse` (validation, limits), `Marshal` and `Within` (the derivation rule) live in the leaf [internal/auth/scope](../../internal/auth/scope/scope.go), which the stage, `caller.Credential` and `authz.Subject` use as well. `scope.Options` (`ScopeOptions`) carries the cross-area checks (actions, system items, endpoints and the three pattern dimensions); `app.TokenScopeOptions` fills them from `authz.Actions()`, `authz.Capabilities()` and the authz validators (Q-AUTH-151). The `repositories` dimension is `authz.ValidateSelector`, which reads a selector in the instance context (`<projectGlob>/<keyGlob>[:<format>]` or `@any…`): a bare key is `400 invalid_scope` (R-AUTH-024, Q-AUTHZ-216) |
 | `lifetime.go` | `resolveLifetime` (R-AUTH-026) |
 | `service.go` | `Service`: `Create`, `Get`, `List` (`ListFilter.Line` narrows it to one token and its line: the tokens derived from it or from its rotation predecessors), the record types; `CreateRequest.Delegated` (an Owner of the project, without an administrator capability, issues the token of a project service account: no `system` item, `admin: false`, 422 `invalid_scope`; not self-rotatable, 422 `validation_failed` at `/selfRotatable`, Q-AUTH-192; both in `checkDelegated`; never non-expiring, capped at the SAT maximum, Q-AUTH-190); `token.created` and `token.revoked` carry the owner's `project`; `insert` with `lineageCheck` (locks the parent and the rotated token with their `derived_from` chains and decides on what it finds then) |
 | `rotate.go`, `revoke.go` | `Rotate` (the successor keeps the lineage, Q-AUTH-89), `Revoke`, `RevokeByValue`, `RevokeAll`; `revokeTree` locks the tree before the cascade; `DescendsFrom` (whether a token's `derived_from` chain leads to another or to one of its rotation predecessors, the line of a narrowed token in the token API, Q-AUTH-199) |
@@ -182,10 +182,10 @@ unchanged), so a fill that raced a revocation serves one request and is not cach
 ## Brute-force protection (R-AUTH-038)
 
 - `auth.FailureLimiter` is the interface the stage codes against (`Exceeded(ctx, bucket)`, `Count(ctx, bucket)`); it is the
-  count-only form of R-ARCH-034, so `*cluster.Limiter` of the API area fits without an adapter. The bucket is the client
+  count-only form of R-ARCH-034, so `*kv.Limiter` of the API area fits without an adapter. The bucket is the client
   address from `httpserver.RequestInfo.Client`; addresses in `auth.rate_limit.exempt_cidrs` are never throttled.
 - The throttle is consulted only for a credential that is not in the replica's cache. In throttled mode a credential with
-  a `tokseen` marker (`cluster.TokenSeen`, validated from PostgreSQL on any replica within
+  a `tokseen` marker (`kv.TokenSeen`, validated from PostgreSQL on any replica within
   `auth.rate_limit.recent_token_window`) is still validated; any other gets 429. The marker only lets the lookup run.
 - Every rejection of a presented credential is counted (malformed, unknown, revoked, expired); a disabled owner and a
   storage failure are not. The throttle trips at the budget, not above it (Q-AUTH-20): 300 failures per minute mean 300
@@ -204,7 +204,7 @@ unchanged), so a fill that raced a revocation serves one request and is not cach
 
 The stage never sees a Bastion token: `token.Service.Check` answers a `qdr_bst_` value as an unknown token, and a Bastion request is recognized
 before the stage runs ([bastion.md](bastion.md#package-2-the-main-installations-interface)). Three things there touch the stage: `auth.Credential.ExpiresAt`
-(and `httpserver.Credential.ExpiresAt`) carry the validated token's expiry for the marking and the check; `auth.NewAddressThrottle(limiter, addr, exempt, scope)`
+(and `caller.Credential.ExpiresAt`) carry the validated token's expiry for the marking and the check; `auth.NewAddressThrottle(limiter, addr, exempt, scope)`
 builds the throttle of one address, with a bucket prefix for a kind of credential that counts apart (the Bastion token, `bastionmain.ThrottleScope`);
 and the check of the Bastion interface calls the same stage function as a direct request does, from a request of its own with the caller's address
 (`httpserver.WithClient`), so the rules of this page apply to the caller of a Bastion unchanged.
@@ -260,7 +260,7 @@ authentication stage is the auth area's (`wireAuth`, `authArea.stage`). What it 
 |---|---|---|
 | Audit recorder | `wire_api.go` `auditRecorder` | `infra.rec`, the audit area's recorder of step 4 ([audit.md](audit.md#the-source-of-an-event)), `audit.Nop{}` on a process without PostgreSQL |
 | `sessionsArea.store` (`session.Validator`) | `wire_login.go` `wireSessions` | login: `wireSessions` runs after `wireIdentity` and before `wireAuth`; a role without the sessions area (`packages`, `worker`) has no store, and `wireAuth` keeps the nil store a nil interface |
-| `limitsArea.failures`, `limitsArea.flowStarts`, `limitsArea.flowCallbacks`, `limitsArea.tokenRevocations` | `wire_api.go` `wireLimits` | `cluster.LimiterSet.NewLimiter("auth.credential_failures", …)`, `"auth.flow_starts"`, `"auth.flow_callbacks"` and `"auth.token_revocations"` |
+| `limitsArea.failures`, `limitsArea.flowStarts`, `limitsArea.flowCallbacks`, `limitsArea.tokenRevocations` | `wire_api.go` `wireLimits` | `kv.LimiterSet.NewLimiter("auth.credential_failures", …)`, `"auth.flow_starts"`, `"auth.flow_callbacks"` and `"auth.token_revocations"` |
 | `BreakGlassName` | `wire_identity.go` | `auth.break_glass.username`, the reserved username of the provisioner and the manager |
 | `Provisioner` | `identityArea.provisioner` | login: `wireLogin` hands it to the OIDC service, whose callback calls `SignIn` |
 | `principal.Metrics` | `wire_identity.go` `identityArea.metrics` | one instance per replica; the session store and the login count into the same families |
@@ -342,7 +342,7 @@ non-expiring, `admin: false`), or a token of the account itself under the deriva
 them: `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external_issue.go)) answers it `403 external_cannot_issue` first,
 and the rotation of a service account's token and every CI mapping write ask it too (Q-AUTHZ-428). `token.Service.Create`
 and `CreateTx` refuse a SAT without a technical token (`notTechnical`), so a secret is never issued outside these calls. The
-stage hands the technical token's ID on as `Credential.TechnicalTokenID` ([principal.go](../../internal/httpserver/principal.go)),
+stage hands the technical token's ID on as `Credential.TechnicalTokenID` ([principal.go](../../internal/httpserver/caller/principal.go)),
 the subject of the download budgets of package 2 ([usage-and-limits.md](usage-and-limits.md)).
 
 Every secret records its issuer (`api_token.issuer_id`, `issuer_was_external`, migration

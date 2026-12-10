@@ -2664,7 +2664,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A separate S3 client in the backup package | `internal/backup` imports the AWS SDK | Independent of the blob store's client | R-ARCH-002 allows the SDK in `internal/blob/s3` only; the retry classification, error mapping, stall detector and credential files would be written twice |
-| (b) `s3.Target` in `internal/blob/s3` over a second `Client` built from `backup.target` (chosen) | `target.go`, `target_writer.go`, `target_copy.go` implement `target.Store`; the constructor maps `backup.target` to the object-store section and builds its own HTTP client, credential chain and retryer | One place for the SDK, one error classification, the rotation of credential files of R-STOR-031 applies unchanged | The transport and retry settings of the target are the storage.s3 defaults, since `backup.target` has no keys for them |
+| (b) `s3target.Target` in `internal/blob/s3` over a second `Client` built from `backup.target` (chosen) | `target.go`, `target_writer.go`, `target_copy.go` implement `target.Store`; the constructor maps `backup.target` to the object-store section and builds its own HTTP client, credential chain and retryer | One place for the SDK, one error classification, the rotation of credential files of R-STOR-031 applies unchanged | The transport and retry settings of the target are the storage.s3 defaults, since `backup.target` has no keys for them |
 
 A conditional create sends `If-None-Match: *` (PutObject, CompleteMultipartUpload). A `412` is `ErrExists`. A store that answers `501`, `NotImplemented` or `400 InvalidArgument` is remembered for the life of the `Target`, and every later conditional create does a `HeadObject` first and writes unconditionally: not atomic, and `ErrConditionalUnsupported` is not returned. The marker and the pool never need the atomic form, because the one-run rule is held in PostgreSQL (Q-BAK-4) and every key below the target is immutable (R-BAK-002). A store that ignores the header silently gets the same guarantee as the fallback.
 
@@ -2994,7 +2994,7 @@ Streaming uploads of unknown size take their part size from `PutOptions.SizeHint
 
 **Rationale:** A copy is the one request the lane makes whose duration is the store's, not the network's; the only honest limit is a function of the size. The development agent would revisit the rate when a store is measured below it, and could then make it a key of `backup.copy`.
 
-**Applied:** R-BAK-006, R-BAK-013, R-BAK-005; `internal/backup/target/store.go` (`ObjectRef.Progress`, `PutOptions.SizeHint`), `internal/blob/s3/target_copy.go`, `target_writer.go`, `idle.go`, `blobsink.go`, `client.go`.
+**Applied:** R-BAK-006, R-BAK-013, R-BAK-005; `internal/backup/target/store.go` (`ObjectRef.Progress`, `PutOptions.SizeHint`), `internal/blob/s3/s3target/target_copy.go`, `target_writer.go`, `idle.go`, `blobsink.go`, `client.go`.
 
 ### Q-BAK-52 · The pruning phase reports a listing page as progress, bounds every delete by `finalize_timeout`, and keeps blob-list decoders small
 
@@ -3027,7 +3027,7 @@ A pod killed after the commit of step 9 and before its exit leaves a database wi
 
 **Choice:** (b), the memory bound, the already-restored rule and the mapping.
 **Rationale:** A restore that is retried by the Job must make progress on every attempt; each of the three cases would otherwise repeat for ever or fail a Job that succeeded. Revisit if the bound needs to be a key, or if a statement of the restore needs more than four times the stall timeout.
-**Applied:** R-BAK-013, R-BAK-021; `internal/backup/restore/restore.go` (`whileTicking`, `alreadyRestored`, `classify`), `internal/meta/postgres/backup_load.go` (`LoadPlan.Keepalive`), `internal/blob/s3/blobsink.go`.
+**Applied:** R-BAK-013, R-BAK-021; `internal/backup/restore/restore.go` (`whileTicking`, `alreadyRestored`, `classify`), `internal/meta/postgres/backup_load.go` (`LoadPlan.Keepalive`), `internal/blob/s3/s3target/blobsink.go`.
 
 ### Q-BAK-54 · A blob whose row is not ok is listed as damaged and not copied, and the previous blob list is verified while it streams
 
@@ -3201,7 +3201,7 @@ row of `system.backup.completed`). Code: `finish` in [create.go](../../internal/
 Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it.
 
 Context: the backup reads one `StoreSource` ([internal/backup/blobsource.go](../../internal/backup/blobsource.go)) and copies
-server-side only from the target's endpoint ([internal/blob/s3/target_copy.go](../../internal/blob/s3/target_copy.go)).
+server-side only from the target's endpoint ([internal/blob/s3/s3target/target_copy.go](../../internal/blob/s3/s3target/target_copy.go)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3519,7 +3519,7 @@ often under the same key, so the new object has the damaged object's name.
 | A store or a bucket policy that keeps existing keys (an object lock on an unversioned store, a policy that denies `s3:PutObject` over a key, H-46's mitigation) | Refused (`AccessDenied`, `ObjectLocked`, `InvalidObjectState` or `403`: `target.ErrWriteRefused`) | Never a failed run: the next copy is tried; without one, as for no copy (item 8): listed damaged with `verify`'s mark, kept when suspect. The warning names the object, the finding and the store's refusal; the run completes with warnings and the mark stays |
 
 **Applied in the spec:** R-BAK-002, R-BAK-019, R-BAK-032 item 8; code: `repairOne` of
-[repair.go](../../internal/backup/create/repair.go), `werr` of [target.go](../../internal/blob/s3/target.go), `MarkPool` of
+[repair.go](../../internal/backup/create/repair.go), `werr` of [target.go](../../internal/blob/s3/s3target/target.go), `MarkPool` of
 [pooldamage.go](../../internal/backup/pooldamage.go), the migration `00183_backup_pool_damage`.
 
 ### Q-BAK-85 · A scheduled keyless verification of the newest backup, recorded where the backup's login cannot write

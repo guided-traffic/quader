@@ -1717,8 +1717,8 @@ Priority: **P1** · Covers: STOR-032
 - **Signed** with the query parameters of AWS Signature Version 4 for `GET` of the object's key on the connection R-STOR-074 chose, by
   that connection's runtime credential (R-STOR-031), against its public address. `ObjectStore.Presign` takes what it signs as options
   (the life, the three overrides below, the address) and answers the link with its expiry
-  ([Q-STOR-293](#q-stor-293--a-link-is-signed-by-the-connections-runtime-credential)). As built: `blob.PresignOptions` and `blob.Link`
-  ([objects.go](../../internal/blob/objects.go)); the S3 adapter retrieves the credential once and signs with it, so the expiry and the
+  ([Q-STOR-293](#q-stor-293--a-link-is-signed-by-the-connections-runtime-credential)). As built: `object.PresignOptions` and `object.Link`
+  ([objects.go](../../internal/blob/object/objects.go)); the S3 adapter retrieves the credential once and signs with it, so the expiry and the
   signature agree ([client.go](../../internal/blob/s3/client.go)); the in-memory store signs with a key of its own and answers its links
   as a store does ([presign.go](../../internal/blob/blobtest/presign.go)).
 - **The headers of the store's answer** ([Q-STOR-287](#q-stor-287--a-links-answer-carries-the-content-type-the-file-name-and-no-store-and-the-redirect-carries-the-four-content-headers)).
@@ -1769,7 +1769,7 @@ Acceptance criteria:
 - Unit (`internal/api/edge`): the `307` carries `Location`, `Cache-Control: no-store`, `Content-Length: 0` and the four content headers,
   and no `ETag` (`TestR_STOR_072_TheRedirect`).
 - Unit (`internal/blob`): a link lives its life in whole seconds, the earlier of it and the credential's expiry, and a credential that ends
-  within 5 s signs none, in the S3 adapter and in the in-memory store alike (`blob.LinkLife`, `TestR_STOR_072_TheLinksLife`).
+  within 5 s signs none, in the S3 adapter and in the in-memory store alike (`object.LinkLife`, `TestR_STOR_072_TheLinksLife`).
 - Conformance (`checkPresign`, the job `s3-conformance` against Silo, milliseconds): the link's answer carries the overridden
   `Content-Type`, `Content-Disposition` and `Cache-Control`.
 
@@ -3588,7 +3588,7 @@ Priority: **P1** · Covers: STOR-022
   the empty algorithm when the store reports none): the actual state of today's writes beside the configured mode, a bucket default under
   `none` included. It is known per connection and start, not per object
   ([H-2425](../security/object-store-connections.md#h-2425--server-side-encryption-is-known-per-connection-not-per-object)). *Built* on
-  2026-11-26 (W-37 package P2: `ObjectInfo.SSE` in [objects.go](../../internal/blob/objects.go), the S3 adapter's `Head` and `Get` in
+  2026-11-26 (W-37 package P2: `ObjectInfo.SSE` in [objects.go](../../internal/blob/object/objects.go), the S3 adapter's `Head` and `Get` in
   [client.go](../../internal/blob/s3/client.go), `probeMetadata` in [startcheck.go](../../internal/blob/startcheck.go);
   `TestR_STOR_035_TheStoreAppliedEncryption` in `internal/blob` and `internal/blob/s3`, unit, milliseconds).
 
@@ -4701,7 +4701,7 @@ Stage 1 leaves exactly this room for stages 2 and 3 and specifies neither
 ([Q-STOR-244](#q-stor-244--the-store-interface-carries-object-metadata-and-every-size-check-compares-the-copys-stored-size),
 [Q-STOR-245](#q-stor-245--stage-3-asks-the-store-which-copies-can-serve-a-blob-now)).
 
-- **Object metadata in the store's interface** ([internal/blob/objects.go](../../internal/blob/objects.go) `ObjectStore`, which carries none
+- **Object metadata in the store's interface** ([internal/blob/object/objects.go](../../internal/blob/object/objects.go) `ObjectStore`, which carries none
   today): `Put` and `CreateMultipart` take a `Metadata` (`map[string]string`, keys `[a-z0-9-]+`, the prefix `quader-` reserved for Quader,
   at most 2 KiB in all, the bound AWS documents for user metadata); `Copy` takes one too, `nil` keeping the source's metadata
   (`x-amz-metadata-directive: COPY`) and a value replacing it (`REPLACE`); `ObjectInfo` of `Head` and `Get` returns it. The S3 adapter,
@@ -8792,7 +8792,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The target is configured like `storage.s3`, with every key | `backup.target` repeats the transport, retry and checksum sections | Full control per target | A large section for a client that runs for minutes a day; the chart renders it twice |
-| (b) The target takes the endpoint, TLS, credential and encryption keys of `backup.target` and the transport defaults of `storage.s3` (chosen) | `s3.NewTarget` builds a `config.StorageS3` from `backup.target` with the default timeouts (5 s dial, 30 s response header, 60 s idle transfer), five attempts with a 20 s backoff cap and `when_supported` checksums; `backup.target.ca_file` is the target's whole trust store | The rules of R-STOR-030 (https, normalized endpoint, own CA), R-STOR-031 (credential sources, file rotation) and R-STOR-033 (timeouts, stall detector) apply by construction | A target behind a proxy or with a tuned retry has no key for it until one is added to `backup.target` |
+| (b) The target takes the endpoint, TLS, credential and encryption keys of `backup.target` and the transport defaults of `storage.s3` (chosen) | `s3target.NewTarget` builds a `config.StorageS3` from `backup.target` with the default timeouts (5 s dial, 30 s response header, 60 s idle transfer), five attempts with a 20 s backoff cap and `when_supported` checksums; `backup.target.ca_file` is the target's whole trust store | The rules of R-STOR-030 (https, normalized endpoint, own CA), R-STOR-031 (credential sources, file rotation) and R-STOR-033 (timeouts, stall detector) apply by construction | A target behind a proxy or with a tuned retry has no key for it until one is added to `backup.target` |
 
 The runtime credential is never read: the target's credential comes from `backup.target.credentials` and the SDK default chain of the backup pod's environment, and the target section is not derived from `storage.s3` (R-BAK-015).
 
@@ -8800,7 +8800,7 @@ The runtime credential is never read: the target's credential comes from `backup
 
 **Rationale:** The second client needs the same hardening as the first, and the backup pod is the only place it runs. The development agent would revisit this when an operator needs a proxy or other transport settings for the target.
 
-**Applied:** R-STOR-030, R-STOR-031, R-STOR-033, R-BAK-015; `internal/blob/s3/target.go` (`targetStorage`), `internal/blob/s3/client.go` (`factoryClient`).
+**Applied:** R-STOR-030, R-STOR-031, R-STOR-033, R-BAK-015; `internal/blob/s3/s3target/target.go` (`targetStorage`), `internal/blob/s3/client.go` (`factoryClient`).
 
 ### Q-STOR-164 · The blob sink of a restore verifies by hash when it streams and by size when the store copies
 
@@ -8809,11 +8809,11 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Re-read every written object and hash it | A full read of the blob store after the copy | Catches a tampered pool object | Doubles the transfer of a restore that is bounded by transfer |
-| (b) Hash while streaming, check the size after a server-side copy (chosen) | `s3.BlobSink.Put` hashes the stream and never completes a multipart upload or sends a single request whose SHA-256 differs from the digest; `CopyFrom` confirms the size with `HeadObject` | A restore costs one pass; a streamed object is never made visible with wrong bytes | A pool object altered in place keeps its size and passes a server-side copy (H-558); `quader backup verify --deep` is the check |
+| (b) Hash while streaming, check the size after a server-side copy (chosen) | `s3target.BlobSink.Put` hashes the stream and never completes a multipart upload or sends a single request whose SHA-256 differs from the digest; `CopyFrom` confirms the size with `HeadObject` | A restore costs one pass; a streamed object is never made visible with wrong bytes | A pool object altered in place keeps its size and passes a server-side copy (H-558); `quader backup verify --deep` is the check |
 
 **Choice:** (b). A part is buffered in memory (`storage.s3.multipart.part_size`), an object up to `multipart.threshold` is buffered whole; no spool file is used.
 **Rationale:** A restore must finish at the speed of the store. Revisit if the store reports the full-object SHA-256 of a copy: the sink would compare it, as R-BAK-006 requires of the create run.
-**Applied:** R-BAK-006, R-BAK-021 step 3, R-STOR-047 (the recount after the load); `internal/blob/s3/blobsink.go`.
+**Applied:** R-BAK-006, R-BAK-021 step 3, R-STOR-047 (the recount after the load); `internal/blob/s3/s3target/blobsink.go`.
 
 ### Q-STOR-163 · The collector's hold check is part of its claim transaction, and a valid global hold ends a run before its candidates
 
@@ -8843,7 +8843,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** R-STOR-033 asks that transfers fail when they stall, not when they are long; for a request without a body, "stalled" is only decidable against the size. The development agent would revisit this if the store is found to send keep-alive bytes during a completion, which would allow the byte-idle rule back for it.
 
-**Applied:** R-STOR-033, R-BAK-006; `internal/blob/s3/client.go` (`copyAPI`, `CompleteMultipart`), `internal/blob/s3/idle.go` (`body.Read`), `internal/blob/s3/target_copy.go`.
+**Applied:** R-STOR-033, R-BAK-006; `internal/blob/s3/client.go` (`copyAPI`, `CompleteMultipart`), `internal/blob/s3/idle.go` (`body.Read`), `internal/blob/s3/s3target/target_copy.go`.
 
 ### Q-STOR-170 · The collection run aborts a live session for its idle time and an open one for its age
 
@@ -9724,7 +9724,7 @@ key lies in the object's metadata is the owner's (decision 2, option e), for sta
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
-Context: the interface has no metadata anywhere ([internal/blob/objects.go](../../internal/blob/objects.go)); six checks compare a stored
+Context: the interface has no metadata anywhere ([internal/blob/object/objects.go](../../internal/blob/object/objects.go)); six checks compare a stored
 object's size with the plain size of the row (the research of 2026-11-22: commit, download, recheck, verify, backup, restore).
 
 | Option | What it means | For | Against |
@@ -9915,7 +9915,7 @@ Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object
 
 Context: R-STOR-056 pipes "a `GetObject` of the source (ranged parts above the multipart threshold)" into `PutObject` or the target's
 multipart upload. The store's interface takes a seekable body for a single request, because a retry sends it again, and the payload
-checksum of a request before its bytes (R-STOR-006, [objects.go](../../internal/blob/objects.go)). The multipart threshold is 100 MiB by
+checksum of a request before its bytes (R-STOR-006, [objects.go](../../internal/blob/object/objects.go)). The multipart threshold is 100 MiB by
 default; the worker's spool is 5 GiB in the chart, shared with the image scanning's database, while an upload may be 10 GiB.
 
 | Option | What it means | For | Against |

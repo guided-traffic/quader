@@ -59,7 +59,7 @@ Advisory locks need no grant beyond the connection's own rights. The lock keys a
 
 The client reads the user name from `valkey.username_file` and the password from `valkey.password_file`. An empty
 `username_file` means the `default` user ([config/valkey.go](../../internal/config/valkey.go); the empty name in
-[valkey_auth.go](../../internal/cluster/valkey_auth.go), `readSecretFile`). The Sentinel pair is separate
+[valkey_auth.go](../../internal/cluster/kv/valkey_auth.go), `readSecretFile`). The Sentinel pair is separate
 (`valkey.sentinel.username_file`, `password_file`).
 
 What Quader asks Valkey to allow for its own user is in [R-ARCH-031](../spec/architecture.md#r-arch-031--valkey-client-sentinel-discovery-tls-acl-and-degradation):
@@ -86,7 +86,7 @@ Quader calls these S3 operations and no others ([internal/blob/s3](../../interna
 | Operations | Who calls them | Code |
 |---|---|---|
 | `PutObject`, `CreateMultipartUpload`, `UploadPart`, `CompleteMultipartUpload`, `AbortMultipartUpload`, `HeadObject`, `GetObject`, `DeleteObject`, `DeleteObjects`, `ListObjectsV2` | the blob store of the replicas, the journal shipper, the backup's reads of the blob bucket, the backup target client | [client.go](../../internal/blob/s3/client.go) |
-| `CopyObject`, `UploadPartCopy` | the server-side copy of a blob into the target at a backup, and into the blob store at a restore (R-BAK-006); and the copy of the finalize of an upload session, from its staging object to the content address, on every replica that takes uploads (R-STOR-011; one `CopyObject` up to 5 GiB, parts of 1 GiB above) | [target_copy.go](../../internal/blob/s3/target_copy.go), [blobsink.go](../../internal/blob/s3/blobsink.go), [copy.go](../../internal/blob/s3/copy.go) |
+| `CopyObject`, `UploadPartCopy` | the server-side copy of a blob into the target at a backup, and into the blob store at a restore (R-BAK-006); and the copy of the finalize of an upload session, from its staging object to the content address, on every replica that takes uploads (R-STOR-011; one `CopyObject` up to 5 GiB, parts of 1 GiB above) | [target_copy.go](../../internal/blob/s3/s3target/target_copy.go), [blobsink.go](../../internal/blob/s3/s3target/blobsink.go), [copy.go](../../internal/blob/s3/copy.go) |
 | `ListObjectVersions`, and `GetObject` with a `VersionId` | the journal reader of a restore and of the post-restore, with the credential of `restore.journalCredentials` or `postRestore.journalCredentials` | [journalstore.go](../../internal/blob/s3/journalstore.go) |
 | `GetBucketVersioning`, `GetBucketLifecycleConfiguration` | the platform check of the blob bucket's protection (R-HA-023); a credential that may not read them gives "unknown", the common answer for the runtime credential | [protection.go](../../internal/blob/s3/protection.go) |
 
@@ -234,7 +234,7 @@ warning at start stays, and the manual's [limitations](../manual/operate/limitat
 
 ### H-72 · The default Valkey user holds every right until ACL users exist
 
-Stage: every connection from a replica to a data node and to a Sentinel ([cluster/valkey_auth.go](../../internal/cluster/valkey_auth.go)).
+Stage: every connection from a replica to a data node and to a Sentinel ([cluster/kv/valkey_auth.go](../../internal/cluster/kv/valkey_auth.go)).
 
 Live wherever `valkey.username_file` is empty or the chart's `secrets.valkey.usernameKey` is empty, and so in the local profile,
 whose values set `usernameKey: ""` ([values-dev.yaml](../../deploy/dev/values-dev.yaml)). The owner's valkey operator cannot yet

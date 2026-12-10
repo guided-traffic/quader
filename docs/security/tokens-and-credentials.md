@@ -65,7 +65,7 @@ accepts only bound tokens, is `invalid_token`. The response never says whether a
   `technical_token` holds the account, a name unique in the account and a stable ID; `api_token.technical_token_id` names it, a
   `CHECK` holds that a SAT and only a SAT names one, and a trigger holds that the token and the secret belong to the same account.
   A rotation and **Issue new secret** keep the ID, so the stage's `Credential.TechnicalTokenID` names the same token across
-  secrets ([principal.go](../../internal/httpserver/principal.go)). An account holds at most
+  secrets ([principal.go](../../internal/httpserver/caller/principal.go)). An account holds at most
   `auth.tokens.max_technical_tokens_per_account` technical tokens and at most `auth.tokens.max_active_per_principal.sat` of them
   with a live secret; a second live secret of one token comes only from a rotation's overlap (`409 technical_token_active`).
   Deleting a technical token revokes its secrets and deletes the row; the cleanup task deletes a token once the retention has

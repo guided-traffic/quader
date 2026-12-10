@@ -7624,7 +7624,7 @@ a configuration error, a replica a failed attempt; `ERR role change occurred` (a
 observed) is not classified, since the connection closes anyway; no new reason code, a rebind that meets a replica reports
 `connecting`; no trust warning, H-64 is Sentinel-specific; the installation facts gain the mode `endpoint` and show the primary
 name and the Sentinels in Sentinel mode only. **Applied in the spec:** R-HA-056 "Endpoint mode", the failure modes table,
-[architecture.md](architecture.md) R-ARCH-031. Code: [valkey_endpoint.go](../../internal/cluster/valkey_endpoint.go). Tests:
+[architecture.md](architecture.md) R-ARCH-031. Code: [valkey_endpoint.go](../../internal/cluster/kv/valkey_endpoint.go). Tests:
 `TestR_HA_056_EndpointMode*` (unit, fake nodes), `TestEndpointFailover` (integration, a TCP forwarder as the endpoint in front of
 the stack's Sentinel failover).
 
@@ -8151,7 +8151,7 @@ safety gain that the warning does not already give. The gap is recorded as an op
 Sentinel password: then the missing password becomes an error (a) for the production values, and the choice becomes (c).
 
 **Applied in the spec:** [R-HA-056](#r-ha-056--valkey-with-sentinel-connection-and-supported-topologies) (the warnings of the
-connection bullet); the code is `warnWeakTrust` in [internal/cluster/valkey.go](../../internal/cluster/valkey.go).
+connection bullet); the code is `warnWeakTrust` in [internal/cluster/kv/valkey.go](../../internal/cluster/kv/valkey.go).
 
 ### Q-HA-64 · How the end-to-end tests of the access core hold Valkey down, reach a replica directly and get the login configuration into the dev profile
 
@@ -8232,7 +8232,7 @@ replicas expiring during a 6 s hold. Variant C of R-HA-059, a drain of the Postg
 | (c) Exempt a request from the limit when it waited | A request that waited longer than a bound skips the limiter | Simple | An outage would open the limit for every client at once, the abusive ones too |
 | (d) Keep it | Clients retry a `429` | No change | A non-retrying client fails on a switchover it did not cause; R-HA-052's zero failed iterations and variant C's k6 condition fail in about one switchover in three |
 
-**Choice:** (a). `Limiter.TakeAt` in [internal/cluster/limiter.go](../../internal/cluster/limiter.go), called by the stages of
+**Choice:** (a). `Limiter.TakeAt` in [internal/cluster/kv/limiter.go](../../internal/cluster/kv/limiter.go), called by the stages of
 [ratelimit.go](../../internal/api/v1/ratelimit.go) and [endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go) with
 `RequestInfo.Received` ([internal/httpserver/chain.go](../../internal/httpserver/chain.go), step 5). An arrival time in the future or
 zero is the time of the check. The login limiters (R-AUTH-038) take no token and run before any wait; they keep `Take`.
@@ -10784,9 +10784,9 @@ valkey.startup_answer_timeout` while the Sentinels were failing over).
 **Applied:** R-HA-007 (three rows), R-HA-008 (the Valkey bullet, an acceptance criterion), R-HA-056 (the ACL row, the configuration, the acceptance
 criteria), R-HA-057 (rule 4, the outage criterion), Q-HA-13 (option (d), the choice); [operations-and-observability.md](operations-and-observability.md)
 R-OPS-001; [architecture.md](architecture.md) R-ARCH-024 step 7 and 10, R-ARCH-031. Code: [wire_valkey.go](../../internal/app/wire_valkey.go)
-(`awaitValkeyAnswer`), [app.go](../../internal/app/app.go) (step 10, `startupCheck`), [valkey_answer.go](../../internal/cluster/valkey_answer.go)
+(`awaitValkeyAnswer`), [app.go](../../internal/app/app.go) (step 10, `startupCheck`), [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go)
 (`Answered`, the access check), [config/valkey.go](../../internal/config/valkey.go). Tests: [valkey_answer_test.go](../../internal/app/valkey_answer_test.go),
-[valkey_answer_test.go](../../internal/cluster/valkey_answer_test.go), [valkey_failover_start_test.go](../../internal/cluster/valkey_failover_start_test.go)
+[valkey_answer_test.go](../../internal/cluster/kv/valkey_answer_test.go), [valkey_failover_start_test.go](../../internal/cluster/kv/valkey_failover_start_test.go)
 (a start during a Sentinel failover, F-249), [startup_test.go](../../test/integration/valkey/startup_test.go),
 [e12_valkey_test.go](../../test/e2e/e12_valkey_test.go).
 
@@ -11000,7 +11000,7 @@ Context: R-HA-007 says a failing S3 credential is "counted as object-store failu
 | (b) Only the answers that name the credential count (chosen) | `InvalidAccessKeyId`, `SignatureDoesNotMatch`, `ExpiredToken`, `InvalidToken`, `AuthorizationHeaderMalformed` | Matches "credential errors"; a plain `AccessDenied` stays an answer about the request, as the existing test of R-STOR-033 requires | A store that answers a revoked key with a plain `AccessDenied` does not open the circuit |
 | (c) Leave it and change the contract | Write that the circuit stays closed | No code | The alert and the fast failure the row promises would not exist |
 
-**Choice:** (b): `blob.IsCredentialRejection`, counted by the guard, one `WARN` line when the circuit opens (and when a probe fails) with `credential_source` and `code`. **Rationale:** the failure the row describes is the credential's; a missing permission is not. Revisit when a supported store answers a revoked key with a plain `AccessDenied`. **Applied in the spec:** R-HA-007's row, R-STOR-033's circuit bullet. Code: [guard.go](../../internal/blob/guard.go), [objects.go](../../internal/blob/objects.go), [wire_blob.go](../../internal/app/wire_blob.go).
+**Choice:** (b): `object.IsCredentialRejection`, counted by the guard, one `WARN` line when the circuit opens (and when a probe fails) with `credential_source` and `code`. **Rationale:** the failure the row describes is the credential's; a missing permission is not. Revisit when a supported store answers a revoked key with a plain `AccessDenied`. **Applied in the spec:** R-HA-007's row, R-STOR-033's circuit bullet. Code: [guard.go](../../internal/blob/guard.go), [objects.go](../../internal/blob/object/objects.go), [wire_blob.go](../../internal/app/wire_blob.go).
 
 ### Q-HA-255 · The FLUSHALL criterion is run on documents that are in flight
 
@@ -12337,7 +12337,7 @@ R-HA-056 said "no scripting command" until this change, so that ACL was the docu
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The login only | An answer is HELLO answered (accepted) or a refusal that `classifyStartup` already reads | No new command | The window Q-HA-293 closes for a wrong password stays open for a wrong ACL: the replica is ready and counts its limits alone |
-| (b) The login, and on the first connection one write of the replica's probe key and the take script with no key, as `EVAL` and then `EVALSHA` (chosen) | `checkAccess` in [valkey_answer.go](../../internal/cluster/valkey_answer.go); the script with no window and no marker reads and writes nothing and answers `{1, nil}`; the script runs only for a client made with `WithScriptCheck` (the main installation's) | Catches the ACL that the documents made likely and a key pattern that misses the prefix; three commands once per process; `EVAL` first loads the script, so a user with `EVALSHA` but no `EVAL` is caught as well | Other commands of R-ARCH-031's list are not checked ([H-1050](#h-1050--only-the-probe-write-and-the-take-script-are-checked-at-start-another-missing-command-shows-at-its-first-use)) |
+| (b) The login, and on the first connection one write of the replica's probe key and the take script with no key, as `EVAL` and then `EVALSHA` (chosen) | `checkAccess` in [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go); the script with no window and no marker reads and writes nothing and answers `{1, nil}`; the script runs only for a client made with `WithScriptCheck` (the main installation's) | Catches the ACL that the documents made likely and a key pattern that misses the prefix; three commands once per process; `EVAL` first loads the script, so a user with `EVALSHA` but no `EVAL` is caught as well | Other commands of R-ARCH-031's list are not checked ([H-1050](#h-1050--only-the-probe-write-and-the-take-script-are-checked-at-start-another-missing-command-shows-at-its-first-use)) |
 | (c) Every command of the list at start | Each command once | Complete | Writes, publishes, subscribes and opens a transaction in the installation's keyspace at every start for what the first use shows as well; `ACL DRYRUN` would test them without effect, but it is an administrative command the user must not have |
 
 **Choice:** (b). What each outcome of an attempt is, and why:
@@ -12386,7 +12386,7 @@ a new one, and the replica's next attempt reaches it. The numbers, each with its
 | Degraded window the spec allows a running replica after a primary loss | `down-after-milliseconds` + 15 s = 20 s | R-HA-057, criterion "Primary loss" |
 | Measured: planned failover, every replica on the new primary | 2 s (E0.13, `TestNPMHA`, `TestNuGetHA`); 7.4 to 8.0 s (`TestHAFaults_ValkeyPlannedFailover`, nightly 42601429868) | [e2e.md](../developer/e2e.md) |
 | Measured: primary pod force-deleted | 10 s (E0.13) | [e2e.md](../developer/e2e.md) |
-| One retry of a starting client | backoff up to `reconnect.max_backoff` 5 s, then the attempt: up to 0.9 s for three Sentinels at `sentinel_query_timeout` 0.3 s and up to `connect_timeout` 2 s for the primary, then up to 0.6 s for the probe of the Sentinels after a failure: 8.5 s | [config/valkey.go](../../internal/config/valkey.go), `connectLoop` and `connectFailed` in [valkey.go](../../internal/cluster/valkey.go) |
+| One retry of a starting client | backoff up to `reconnect.max_backoff` 5 s, then the attempt: up to 0.9 s for three Sentinels at `sentinel_query_timeout` 0.3 s and up to `connect_timeout` 2 s for the primary, then up to 0.6 s for the probe of the Sentinels after a failure: 8.5 s | [config/valkey.go](../../internal/config/valkey.go), `connectLoop` and `connectFailed` in [valkey.go](../../internal/cluster/kv/valkey.go) |
 | A split election after a drain | the next automatic failover after 2 × `failover-timeout` = 120 s | Q-HA-181; this is "a Valkey that is away for longer" and is not meant to fit |
 
 So the answer of a start during an ordinary failover comes at most one retry after the new primary is named: 10 s + 8.5 s =
@@ -12435,7 +12435,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: every role of the binary (`api`, `packages`, `worker`, and the development roles `web` and `all`) starts the Valkey
 client at step 7 and runs step 10, so all of them wait (Q-HA-330); the `shell` has no client. The quader Bastion
-(the binary `quader-bastion`) uses the same client, `cluster.NewValkey` with `WithoutKeyspace`, from
+(the binary `quader-bastion`) uses the same client, `kv.NewValkey` with `WithoutKeyspace`, from
 [shared/valkey.go](../../internal/bastion/shared/valkey.go) (`Open`), and its Valkey is optional: "Valkey being unavailable never
 makes a replica unready" ([bastion.md](bastion.md) R-BAS-034), and that includes a refusal, which `Open` only logs.
 
@@ -14211,7 +14211,7 @@ exit, and its effect is lost; the next use records most of them again, a half-fi
 
 Component: `QuaderValkeySentinelsDegraded` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), R-OPS-046). Subject: whether the alert fires in an installation when the Sentinel quorum is lost. `promtool test rules` feeds the gauge's series to the expression; the set `ha-faults` checks the gauge `quader_valkey_sentinels_reachable` on the pods. The profile `alerts` runs a Prometheus through the ServiceMonitor and proves `QuaderValkeyUnavailable` and the other alerts its tests wait for firing; for this one it only reads that it resolves after the outage (`TestAlerts_R_OPS_046_ValkeyOutage`).
 
-A metric name the code does not register fails the rule test's subtest "every metric an expression reads is a metric of the catalogue the binary exports" ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go); `quader_valkey_sentinels_reachable` is registered in [valkey_metrics.go](../../internal/cluster/valkey_metrics.go)). Live today, for this alert: a label or selector of the rule that the scraped series do not carry would leave it silent while both tiers stay green.
+A metric name the code does not register fails the rule test's subtest "every metric an expression reads is a metric of the catalogue the binary exports" ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go); `quader_valkey_sentinels_reachable` is registered in [valkey_metrics.go](../../internal/cluster/kv/valkey_metrics.go)). Live today, for this alert: a label or selector of the rule that the scraped series do not carry would leave it silent while both tiers stay green.
 
 ### H-792 · A restore pod whose database connection hangs is not shown to end
 
@@ -14242,7 +14242,7 @@ Component: the trusted CA bundle of R-HA-043. Subject: the operator who rotates 
 ### H-1050 · Only the probe write and the take script are checked at start; another missing command shows at its first use
 
 Component: the access check of a replica's first Valkey connection ([Q-HA-331](#q-ha-331--an-answer-is-the-login-or-its-refusal-and-the-first-connection-also-writes-the-probe-key-and-runs-the-take-script),
-`checkAccess` in [valkey_answer.go](../../internal/cluster/valkey_answer.go)). Subject: an ACL user that lacks another command of
+`checkAccess` in [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go)). Subject: an ACL user that lacks another command of
 [architecture.md](architecture.md) R-ARCH-031's list (`GET`, `INCR`, `ZADD`, `PUBLISH`, `SUBSCRIBE`, `MULTI`, `DELIFEQ` and the
 others). Live in every installation whose operator writes the ACL by hand. What makes it real: the replica becomes ready, and the
 mechanism that needs the command meets `NOPERM` at its first use: the call counts as `quader_valkey_errors_total{kind="auth"}`,
@@ -14272,7 +14272,7 @@ with the poolers installed.
 ### H-2640 · In endpoint mode the failover window is the provider's
 
 Component: endpoint mode of R-HA-056 ([Q-HA-541](#q-ha-541--how-the-endpoint-mode-follows-a-failover),
-[valkey_endpoint.go](../../internal/cluster/valkey_endpoint.go)). Subject: how long every replica runs degraded after a failover of a
+[valkey_endpoint.go](../../internal/cluster/kv/valkey_endpoint.go)). Subject: how long every replica runs degraded after a failover of a
 managed Valkey. Live on every installation with `valkey.mode: endpoint`. What makes it real: Quader follows the name, so it reaches
 the promoted node only once the provider's DNS name (its TTL) or the platform's Service names it and the cluster's DNS cache (CoreDNS
 caches for 30 s by default) has let it through; until then a reconnect meets the demoted node, answers `connecting` with "the endpoint

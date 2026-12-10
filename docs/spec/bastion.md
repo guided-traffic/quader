@@ -2256,15 +2256,15 @@ policy, the operator's manifest). The mark refuses a path opened by mistake and 
 [H-2452](../security/bastion.md#h-2452--a-valkey-the-main-installation-has-not-marked-yet-is-used-until-its-first-mark).
 
 *Built on 2026-11-28 (Bastion Valkey P2):* `WithInstallationMark`, `WithMarkRefusal`, `readMark` and `refuse` of
-[valkey_mark.go](../../internal/cluster/valkey_mark.go), the key in [valkey_keys.go](../../internal/cluster/valkey_keys.go), the reads in
-`attempt`, `checkPrimary` and `probe` of [valkey.go](../../internal/cluster/valkey.go), the main installation's option in
+[valkey_mark.go](../../internal/cluster/kv/valkey_mark.go), the key in [valkey_keys.go](../../internal/cluster/kv/valkey_keys.go), the reads in
+`attempt`, `checkPrimary` and `probe` of [valkey.go](../../internal/cluster/kv/valkey.go), the main installation's option in
 [wire_valkey.go](../../internal/app/wire_valkey.go), `Open` and `State.Sharing` of
 [shared/valkey.go](../../internal/bastion/shared/valkey.go) and [shared.go](../../internal/bastion/shared/shared.go), the stack's rule in
 [users-bastion.acl](../../test/integration/conf/users-bastion.acl).
 
 Acceptance criteria:
 
-- Unit ([valkey_mark_test.go](../../internal/cluster/valkey_mark_test.go), the fake RESP server, bytes, about 2 s together):
+- Unit ([valkey_mark_test.go](../../internal/cluster/kv/valkey_mark_test.go), the fake RESP server, bytes, about 2 s together):
   `TestR_BAS_136_ABastionReadsTheMarkBeforeItWritesAndRefusesAMarkedValkey` (no write, one read, `foreign_installation`, no reconnect
   within the backoff), `TestR_BAS_136_AMarkThatAppearsLaterClosesTheBastionsClient`,
   `TestR_BAS_136_TheMainInstallationMarksItsValkeyAtEveryConnectionAndProbe` (also with the prefix `quader2:`),
@@ -4261,7 +4261,7 @@ Q-STOR-347; the record is
 
 | Fact | Read in |
 |---|---|
-| The store signs a link for `GET` of one key for a life and takes no other option; its one caller is the conformance check | `ObjectStore.Presign` in [objects.go](../../internal/blob/objects.go) (line 197), [client.go](../../internal/blob/s3/client.go) (line 461), [conformance.go](../../internal/blob/conformance.go) (line 573) |
+| The store signs a link for `GET` of one key for a life and takes no other option; its one caller is the conformance check | `ObjectStore.Presign` in [objects.go](../../internal/blob/object/objects.go) (line 197), [client.go](../../internal/blob/s3/client.go) (line 461), [conformance.go](../../internal/blob/conformance.go) (line 573) |
 | `blob.Store.Servable` and `blob.Store.CopyDataKey` exist (several connections' package A and encryption's package 2, read again on 2026-11-22); nothing calls `CopyDataKey`, and an architecture rule allows `internal/blob` and `internal/downloadlinks` only | [copies.go](../../internal/blob/copies.go), [datakey.go](../../internal/blob/datakey.go), [archtest/datakey.go](../../internal/archtest/datakey.go) |
 | A stored file a format serves through the item store, and every file of `/files/`, is answered by `edge.ServeItem`, which runs `Admit` before it opens the object and writes the status line, and `Served` after a complete body | [content.go](../../internal/api/edge/content.go) (lines 16 to 29, 56 to 130), `itemStore.Serve` in [ingest.go](../../internal/formathost/ingest.go) (lines 387 to 444), [handler.go](../../internal/api/rawfiles/handler.go) (lines 283 to 292) |
 | A format sets headers of a stored file at its status line: OCI's `validatorWriter` writes `Docker-Content-Digest`, the `ETag` `"sha256:<hex>"` and the content type when a `200`, `206` or `304` goes out | [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go) (lines 46 to 66) |
@@ -5180,7 +5180,7 @@ main installation's marking (P3) and the Bastion's reading of them (P4) are buil
 beside the repository shape; at the status line `marking` reads `Absence.Package` for a `200` or `304` of a `Download`, `Metadata` or
 `Computed` route that is no probe, and `packageRead` gives `-Package-Read`: `full` for a `full` repository shape, `partial` for `none` or no
 shape, and for a `partial` one `ShapeResolver.PackageShapes` (`authz.Engine.PackageReachOn`, in memory on the kept index, no database
-statement); a registry token is then limited by `bastionmain.CapRegistryPackage` with `httpserver.RegistryGrant.PullsImage`, which also
+statement); a registry token is then limited by `bastionmain.CapRegistryPackage` with `caller.RegistryGrant.PullsImage`, which also
 refuses a grant pinned to one manifest (a scan token's reaches no image's tags). `classOf` makes a document `shared` on `Read: full` or
 `Package-Read: full`. A name `iface.ValidPackage` refuses gives no package and no `shared` by it
 ([mark.go](../../internal/api/bastionmark/mark.go)). `TestR_BAS_082_TheMarkingPerPackage` holds the criterion's cases with the rig's notes
@@ -6113,8 +6113,8 @@ throughput is enforced at the Bastion, on every byte it reads.
 
 *Built on 2026-11-26 (package E10).* [internal/bastion/throughput](../../internal/bastion/throughput/throughput.go): `Pacer` (the buckets,
 the reservation per slice, `Admit`, `Running`, `Reader` for a handover's direct read, `CatalogueReader` for W-35's pull, which no package
-calls yet); the counters `shared.Bytes` ([bytes.go](../../internal/bastion/shared/bytes.go)) over `cluster.BastionStore.ClaimBytes`,
-`ReleaseBytes` and `AddBytes` ([valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go)); the client of the main
+calls yet); the counters `shared.Bytes` ([bytes.go](../../internal/bastion/shared/bytes.go)) over `kv.BastionStore.ClaimBytes`,
+`ReleaseBytes` and `AddBytes` ([valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go)); the client of the main
 installation admits every forward after its slot and paces its body (`mainclient.Throughput`, `ThroughputError`, `Response.Pacing`); the
 engine paces a handover's direct read, answers the refusals (`refuseThroughput` in [respond.go](../../internal/bastion/engine/respond.go)),
 and lets neither the fill's stall bound nor the pass-through's floor count the cap's wait. The default is the built-in configuration's and
@@ -7140,7 +7140,7 @@ The priority is the one of R-BAS-101 to R-BAS-108.
 
 *Built on 2026-11-26 (W-35's P7):* [sync.go](../../internal/bastion/catalogue/sync.go),
 [catalogue.go](../../internal/bastion/mainclient/catalogue.go) of the client, the lease `AcquireCatalogue` of
-[valkey_bastion.go](../../internal/cluster/valkey_bastion.go) and `State.CatalogueLease` of the shared state.
+[valkey_bastion.go](../../internal/cluster/kv/valkey_bastion.go) and `State.CatalogueLease` of the shared state.
 
 Acceptance criteria:
 
@@ -10157,7 +10157,7 @@ the Bastion token. A token the authenticator refuses counts as a failure of the 
 prefix `bastion:`, so that the rejected credentials of the authentication stage never refuse a Bastion token and the other way round), and an
 address in throttled mode (300 rejected Bastion tokens a minute by default) is refused `429 rate_limited` with `Retry-After` before the
 authenticator is asked, a valid token included: an address that sent 300 rejected Bastion tokens in a minute is not a Bastion. The principal of a recognized interface request is the registration
-(`httpserver.KindBastion`); it is the bucket `token:<token ID>` of the class `read` of R-API-016 whatever the method.
+(`caller.KindBastion`); it is the bucket `token:<token ID>` of the class `read` of R-API-016 whatever the method.
 
 **Rationale:** the stage that refuses anonymous callers must not refuse the one caller whose proof it has just checked; and the cheapest
 way to hold the token store to the strength of every other credential is to count its failures where they are seen. The development
@@ -10185,7 +10185,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) A method on the stage that takes a credential and an address | Exported entry point of the stage | No synthetic request | A change to `internal/auth` for one caller |
 
 **Choice:** (a). The verdicts become the subject: a principal is `token` (with `tokenId`, `principalId` and the token's expiry,
-`httpserver.Credential.ExpiresAt`, absent for a token that does not expire) or `anonymous`; `invalid_token` and `principal_disabled`
+`caller.Credential.ExpiresAt`, absent for a token that does not expire) or `anonymous`; `invalid_token` and `principal_disabled`
 are `invalid`; `credentials_required` is `anonymous_refused`; `rate_limited` is `throttled` with `retryAfterSeconds` rounded up; a
 failure of the stage's stores is an error of the operation (`503`), never a verdict. A subject that cannot be used (`invalid`,
 `anonymous_refused`, `throttled`) carries an empty `repositories` object: the Bastion answers its caller from the kind. For a usable
@@ -10313,13 +10313,13 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `internal/api/bastionmark` (edge) implements `Stages.Mark`; the chain's authentication stage reports the caller it accepted through a generic hook in the context (`httpserver.WithPrincipalNote`) (chosen) | The stage runs before authentication, so it sees the response of every later stage, and reads the principal the way edge code does | Layering holds (`bastionmain` stays a domain package); the subject is right for a `429`, a `404` of no route and a refusal that never reach the observer | A small hook in the chain |
+| (a) `internal/api/bastionmark` (edge) implements `Stages.Mark`; the chain's authentication stage reports the caller it accepted through a generic hook in the context (`caller.WithPrincipalNote`) (chosen) | The stage runs before authentication, so it sees the response of every later stage, and reads the principal the way edge code does | Layering holds (`bastionmain` stays a domain package); the subject is right for a `429`, a `404` of no route and a refusal that never reach the observer | A small hook in the chain |
 | (b) The marking in `internal/bastionmain` | One package | Matches the contracts page | It would import `internal/httpserver` for the principal and the content, an edge package |
 | (c) The observer captures the subject at `Decided` only | No hook | Nothing in the chain | Every earlier answer would have no subject |
 
 **Choice:** (a). The authentication stage calls the note after it accepted a credential or the anonymous caller; a request that
 never reached a successful authentication (a rejected credential, a refusal of an earlier stage) has no note and its subject is
-`invalid`. The stage maps the principal to the header: a token with its ID, principal ID and expiry (`httpserver.Credential` gains
+`invalid`. The stage maps the principal to the header: a token with its ID, principal ID and expiry (`caller.Credential` gains
 `ExpiresAt`, filled from the token the validator returned), `anonymous` without a credential, and `invalid` for a credential that
 is no token. A `401` is `invalid` whatever the principal was: the Bastion cannot use the credential. Interface routes carry
 `Quader-Bastion-Class: pass` and `Quader-Bastion-Interface` and nothing else. The stage counts
@@ -11318,7 +11318,7 @@ Bastion token write some 50,000 `artifact.downloaded` rows a second, and it fill
 | (d) One `INCRBY` per batch, charged per event | Exact | One command | Needs `INCRBY` in the ACL of the main installation's Valkey user, which the chart, the local profile and the integration stack would all have to grant; the integration test against the stack found the limiter falling back to the replica's share without it |
 
 **Choice:** (a). An empty batch that reports only lost events costs nothing. The limiter falls back to the replica's share while Valkey
-is unavailable, like every limiter of R-ARCH-034; a request of more than `cluster.MaxTakeUnits` (100) units is refused without being
+is unavailable, like every limiter of R-ARCH-034; a request of more than `kv.MaxTakeUnits` (100) units is refused without being
 counted. Configuration refuses an `events_burst` whose whole units do not hold `max_batch` rounded up (a full batch would never fit), one
 below 100, and a window above 12 hours.
 
@@ -11327,7 +11327,7 @@ would revisit the default if a Bastion's normal traffic meets it (the lost count
 budget shared by all registrations if many registrations at once fill the audit buffer (H-468).
 
 **Applied in the spec:** R-BAS-016; code: [downloads.go](../../internal/bastionmain/downloads.go) (`EventBudget`),
-[limiter.go](../../internal/cluster/limiter.go) (`TakeNAt`), [valkey_ratelimit.go](../../internal/cluster/valkey_ratelimit.go),
+[limiter.go](../../internal/cluster/kv/limiter.go) (`TakeNAt`), [valkey_ratelimit.go](../../internal/cluster/kv/valkey_ratelimit.go),
 [wire_bastion.go](../../internal/app/wire_bastion.go) (`LimiterBastionDownloadEvents`), [bastions.go](../../internal/config/bastions.go),
 `TestR_BAS_016_DownloadEventsAreChargedToTheRegistrationByTheirCount`, `TestR_BAS_016_ARequestIsChargedItsUnits`.
 
@@ -11586,7 +11586,7 @@ had the same shape with Valkey, where R-ARCH-034's `Take` counts a refused reque
 | (c) Count refusals with a decay | Refusals count a fraction | Fewer refusals count | Another parameter, an estimate nobody can state in a sentence |
 
 **Choice:** (a). With Valkey the counter is incremented before the decision, in one round trip and without a script, as R-ARCH-034 has it, and a refusal counts itself a second time in a counter of refusals of its own
-(same window, same expiry); the estimate is the counter minus the refusals (`Limiter.TakeUncharged` for the request limits, `Limiter.EstimateWithin` for the miss limits, [internal/cluster/limiter_uncharged.go](../../internal/cluster/limiter_uncharged.go)).
+(same window, same expiry); the estimate is the counter minus the refusals (`Limiter.TakeUncharged` for the request limits, `Limiter.EstimateWithin` for the miss limits, [internal/cluster/kv/limiter_uncharged.go](../../internal/cluster/kv/limiter_uncharged.go)).
 The Bastion's Valkey user has no `DECR` (its ACL lists `INCR`, `EXPIRE`, `GET`, `MULTI`, `EXEC`), so a refund by decrement was not available. Without Valkey the request limit was a token bucket, which takes nothing when it refuses,
 and the miss count is undone in the same lock (`shared.Limiter.AddIfWithin`). The failure counter of R-BAS-036 and the counter of refusals keep counting every event: they count what happened, not what is admitted.
 
@@ -11595,7 +11595,7 @@ starves a client slightly over it, and then blocks the address, turns the guard 
 The development agent would revisit this if a client that stays at exactly the limit for long must be told apart from a flood by the Bastion (a lower threshold or a rate of refusals would then be the lever), or if the Bastion's Valkey user
 gains `DECR`, which would save the second counter.
 
-**Applied in the spec:** R-BAS-035, R-BAS-036, R-BAS-037, Q-BAS-92 (amended), H-474; code: [guard](../../internal/bastion/guard/instance.go), [shared](../../internal/bastion/shared/local.go), [cluster](../../internal/cluster/limiter_uncharged.go),
+**Applied in the spec:** R-BAS-035, R-BAS-036, R-BAS-037, Q-BAS-92 (amended), H-474; code: [guard](../../internal/bastion/guard/instance.go), [shared](../../internal/bastion/shared/local.go), [cluster](../../internal/cluster/kv/limiter_uncharged.go),
 `TestR_BAS_035_R_BAS_037_AClientSlightlyOverTheMissLimitKeepsItsBudgetAndIsNotBlocked`, `TestR_BAS_035_R_BAS_037_AClientSlightlyOverTheRequestRateKeepsItsRateAndIsNotBlocked`, `TestR_BAS_037_AFloodOfMissesStillBlocks`,
 `TestR_BAS_035_R_BAS_037_WithValkeyAClientSlightlyOverItsLimitsKeepsItsRateAndIsNotBlocked`.
 
@@ -11633,7 +11633,7 @@ imports the audit types, the scope type and the CI claims, and `internal/blob/s3
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The rule is transitive; the packages it cannot narrow are listed with their importer and reason (chosen) | `CheckBastionImports` walks the closure from the allowed platform packages; a package that enters it and is not allowed or listed is a violation that names the chain. A runtime test proves the operative claim: no connection attempt to a PostgreSQL address | Honest and enforced; a new edge fails the build with its chain | The binary still contains the listed packages (H-473) |
-| (b) Split `internal/cluster`, `internal/httpserver` and `internal/blob/s3` now | A Valkey-only package, a request-context package without audit and principal types, the S3 client without the interface | The closure is really narrow | `cluster.NewValkey`, `httpserver.SourceFrom` and `httpserver.Principal` have dozens of callers in the packages the other developers of this wave are changing; the split belongs to a wave of its own |
+| (b) Split `internal/cluster`, `internal/httpserver` and `internal/blob/s3` now | A Valkey-only package, a request-context package without audit and principal types, the S3 client without the interface | The closure is really narrow | `kv.NewValkey`, `caller.SourceFrom` and `caller.Principal` have dozens of callers in the packages the other developers of this wave are changing; the split belongs to a wave of its own |
 | (c) Keep the direct rule and correct the sentence | Smaller | Nothing is enforced for the closure | A new transitive subsystem enters unseen |
 
 **Choice:** (a). **Rationale:** R-BAS-001's operative claim is that the role enables no other subsystem; the test of the process proves it, and the rule makes the compile-time closure a reviewed list instead of an accident. The development agent would revisit it when
@@ -15846,12 +15846,12 @@ registration of a name was an error, which the guard reads as "admit". With R-BA
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `cluster.LimiterSet.SetLimiter` replaces the limiter under its name with the new figures; counters of the same window go on, those of another window start empty (chosen) | One limiter per name | The metrics' label and the key stay; a new figure holds at the next request | After a change of a window an address's count starts at zero once |
+| (a) `kv.LimiterSet.SetLimiter` replaces the limiter under its name with the new figures; counters of the same window go on, those of another window start empty (chosen) | One limiter per name | The metrics' label and the key stay; a new figure holds at the next request | After a change of a window an address's count starts at zero once |
 | (b) A name per set of figures | `bastion.requests_anonymous.r50b1000` | Nothing replaced | A new label and new keys per change, and old limiters stay registered |
 | (c) Restart the replica on a change | | Nothing new | Against R-BAS-093's "without a restart" |
 
 **Choice:** (a). A bucket whose burst would take more than the limiters' longest window of 12 hours to refill holds the burst of 12 hours.
-**Applied in the spec:** R-BAS-035; code: [limiter.go](../../internal/cluster/limiter.go), [valkey.go](../../internal/bastion/shared/valkey.go).
+**Applied in the spec:** R-BAS-035; code: [limiter.go](../../internal/cluster/kv/limiter.go), [valkey.go](../../internal/bastion/shared/valkey.go).
 
 ### Q-BAS-450 · Every answer of the Bastion's own goes through one renderer by the declared shape, and each shape carries the code
 
@@ -15963,7 +15963,7 @@ script (`INCRBY`, `EXPIRE`, `GET`, `MULTI`, `EXEC`), and a running transfer must
 | (c) A fixed second | 1 s windows | Fewer round trips | A second's whole figure at its start; transfers race at every boundary |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-097; code: [throughput.go](../../internal/bastion/throughput/throughput.go),
-[valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go).
+[valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go).
 
 ### Q-BAS-457 · A miss at the cap is refused at once when its first bytes would come after its queue time
 
@@ -17378,7 +17378,7 @@ Valkey password Secret is in reach of the Bastion's chart: the mistake is one co
 
 **Choice:** (b) behind (a). Cost: one `SET` per main installation replica and probe (5 s), one `GET` per Bastion replica and connection,
 primary change and probe; nothing per request. **Applied in the spec:** R-BAS-034, R-BAS-136, [architecture.md](architecture.md)
-R-ARCH-030 and R-ARCH-031; code: [valkey_mark.go](../../internal/cluster/valkey_mark.go).
+R-ARCH-030 and R-ARCH-031; code: [valkey_mark.go](../../internal/cluster/kv/valkey_mark.go).
 
 ### Q-BAS-535 · A Bastion that finds the mark closes its client for the life of the process and counts per replica
 
@@ -17392,7 +17392,7 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 | (d) Keep retrying and use the Valkey once the mark is gone | Heals after a correction | Reconnects to the main installation's Valkey every backoff, which is the path; a deleted mark hands it back |
 
 **Choice:** (a). A correction is a rollout. **Applied in the spec:** R-BAS-034, R-BAS-040, R-BAS-136; code: `refuse` in
-[valkey_mark.go](../../internal/cluster/valkey_mark.go), `Open` in [shared/valkey.go](../../internal/bastion/shared/valkey.go).
+[valkey_mark.go](../../internal/cluster/kv/valkey_mark.go), `Open` in [shared/valkey.go](../../internal/bastion/shared/valkey.go).
 
 ### Q-BAS-536 · The mark is one fixed key, quader:installation:v1, whatever the main installation's key prefix
 
@@ -17406,7 +17406,7 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 
 **Choice:** (b), expiry 24 h: the mark outlasts a restart or an outage of the main installation of up to a day, and a Valkey restarted
 without persistence has it back within one probe of any main installation replica. **Applied in the spec:** R-BAS-136,
-[architecture.md](architecture.md) R-ARCH-030 and R-ARCH-031; code: `installationMark` in [valkey_keys.go](../../internal/cluster/valkey_keys.go).
+[architecture.md](architecture.md) R-ARCH-030 and R-ARCH-031; code: `installationMark` in [valkey_keys.go](../../internal/cluster/kv/valkey_keys.go).
 
 ### Q-BAS-537 · No Quader configuration names a Valkey database any more
 
@@ -17420,7 +17420,7 @@ Status: **Decided by the development agent** on 2026-11-28 — selected from the
 
 **Choice:** (a). Nothing used another database than 0 (`SelectDB` was its only use). **Applied in the spec:** R-BAS-034, R-BAS-136,
 [architecture.md](architecture.md) R-ARCH-031, [ha-and-helm.md](ha-and-helm.md) R-HA-056; code: `config.Valkey`, `config.BastionValkey`,
-`clientOption` in [valkey.go](../../internal/cluster/valkey.go).
+`clientOption` in [valkey.go](../../internal/cluster/kv/valkey.go).
 
 ### Q-BAS-538 · A Bastion's Valkey needs a password
 
@@ -17672,8 +17672,8 @@ paced at the floor hold twice its figure's request slots.
 
 **Choice:** (a). **Applied in the spec:** R-BAS-096; H-2368 closed; code: `claimLease` in
 [budget.go](../../internal/bastion/budget/budget.go), `ClaimWithPrevious` of `shared.Bytes` in
-[bytes.go](../../internal/bastion/shared/bytes.go) and of `cluster.BastionStore` in
-[valkey_bastion_bytes.go](../../internal/cluster/valkey_bastion_bytes.go).
+[bytes.go](../../internal/bastion/shared/bytes.go) and of `kv.BastionStore` in
+[valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go).
 
 ### Q-BAS-551 · A replica's paced transfers hold at most half of its request slots
 

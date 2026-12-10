@@ -184,7 +184,7 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   NuGet member searches and page reads, a mirror pass's requests and every other goroutine of the request path are held the same way; the
   architecture test fails a bare `go` statement there ([R-ARCH-028](../spec/architecture.md#r-arch-028--resource-limits-for-untrusted-package-content)).
   The same input still panics on every request for it: the cost is a `500` and a log line each time, never the replica.
-- **Across replicas.** The flight lock in Valkey (`cluster.FlightLock`, [R-ARCH-033](../spec/architecture.md#r-arch-033--cross-replica-request-collapsing-through-valkey-flightlock));
+- **Across replicas.** The flight lock in Valkey (`kv.FlightLock`, [R-ARCH-033](../spec/architecture.md#r-arch-033--cross-replica-request-collapsing-through-valkey-flightlock));
   a waiter repeats the checks of steps 4 to 8 after every wait and fetches without the lock after `proxy.fetch_wait_timeout_seconds` (120 s by
   default), so a stuck or foreign lock delays a request and never fails it. Without Valkey each replica fetches under its own single flight.
 - **Duplicates are correct.** A bypass, a lost lock or an unavailable Valkey can fetch one entry twice: blob commits are idempotent by content,

@@ -22,7 +22,7 @@ R-HA-072). The chart never creates a Secret ([values.yaml](../../deploy/helm/qua
 | Credential | Where it lives | When a process reads it | Where it is not |
 |---|---|---|---|
 | PostgreSQL user and password | files under `/var/run/secrets/quader/database/` | on every new connection ([postgres/connect.go](../../internal/meta/postgres/connect.go), `beforeConnect`) | the connection string carries neither ([connString](../../internal/meta/postgres/connect.go)) |
-| Valkey user and password, Sentinel user and password | files under `/var/run/secrets/quader/valkey/` and `valkey-sentinel/` | on every connection attempt, through `AuthCredentialsFn` ([cluster/valkey_auth.go](../../internal/cluster/valkey_auth.go)) | the process holds the values only while it authenticates |
+| Valkey user and password, Sentinel user and password | files under `/var/run/secrets/quader/valkey/` and `valkey-sentinel/` | on every connection attempt, through `AuthCredentialsFn` ([cluster/kv/valkey_auth.go](../../internal/cluster/kv/valkey_auth.go)) | the process holds the values only while it authenticates |
 | Object-store access key and secret, per connection | files under `/var/run/secrets/quader/s3-<id>/` (`credentials_source: static`, the entry of `secrets.storageConnections` with that id), or the SDK's default chain, or a web-identity token file | the static files at most once per second ([blob/s3/credentials.go](../../internal/blob/s3/credentials.go), `fileReread`) | the default chain, logged once per connection with the provider that answered: [privilege-footprint.md](privilege-footprint.md#object-store) |
 | Metrics bearer token | file `metrics.bearer_token_file` | on every request to `/metrics` with `auth: static` ([observability/metrics.go](../../internal/observability/metrics.go), `authorized`) | not logged |
 | OTLP headers | file `tracing.headers_file`, `Name: value` per line | once, when the exporter is built ([observability/otlp.go](../../internal/observability/otlp.go)) | not in the configuration |
@@ -373,7 +373,7 @@ uploads, with mode `0600` and UUID names ([spool.go](../../internal/blob/spool.g
 ([H-2](../spec/architecture.md#h-2--the-upload-spool-is-not-encrypted-by-quader)).
 
 Valkey holds coordination state and the negative cache of remote repositories. Keys are built from registered families with a
-mandatory expiry ([valkey_keys.go](../../internal/cluster/valkey_keys.go)); their parts match `[A-Za-z0-9_-]`. Nothing Quader
+mandatory expiry ([valkey_keys.go](../../internal/cluster/kv/valkey_keys.go)); their parts match `[A-Za-z0-9_-]`. Nothing Quader
 serves is read from Valkey and no positive authentication or authorization result is ([spec Q-ARCH-16](../spec/architecture.md#q-arch-16--what-valkey-may-hold)).
 What a Valkey writer can do is on [roles-and-trust-boundaries.md](roles-and-trust-boundaries.md).
 
