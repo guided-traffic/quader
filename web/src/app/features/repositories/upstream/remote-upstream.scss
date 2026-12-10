@@ -111,15 +111,23 @@
     flex-wrap: nowrap;
   }
 
-  li {
+  // Every line as high as its button, so that the lines with one and without stand evenly; a line too narrow for its button wraps it
+  // under the name, its word aligned with the name's (the button's own padding pulled back).
+  &.with-unread li {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--quader-space-1) var(--quader-space-3);
+    align-items: center;
+    gap: 0 var(--quader-space-3);
+    min-block-size: var(--quader-control-height);
   }
 
   .unread {
     color: var(--quader-text-muted);
+  }
+
+  .btn {
+    padding-inline: var(--quader-space-1);
+    margin-inline-start: calc(-1 * var(--quader-space-1));
   }
 }
 

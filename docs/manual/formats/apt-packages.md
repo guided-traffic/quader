@@ -54,8 +54,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 | Suite | the suite published last; `stable` in an empty repository | the repository's suites; type a new name to start a suite |
 | Component | `main` | the components the chosen suites list |
 
-The result lists where the package is listed and links to the version; a refusal says why. Several suites or components in one upload stay with `curl`.
-Several suites or components in one upload are separated by commas (`bookworm, trixie`): the file is stored once and listed in every combination. The dialog shows the stored package, version and architecture with the suites and components it is listed in, and a link to the version; a refused upload shows why.
+Separate several suites or components by commas. The result lists where the package is listed and links to the version; a refusal says why.
 
 A stored file's suites and components change through the API without a new upload, to move a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
 
@@ -81,15 +80,7 @@ The tab **Upstream** of a remote searches the indexes the remote holds, as `apt 
 yet, **Read the index** stands beside the **Suite** field. The read verifies the release with the **Upstream keys** and fetches the
 level's `Packages` and `Translation-en`. It is a row on the tab **Downloads**, charged to you
 ([Downloads into a remote's cache](../administer/remote-downloads.md)); trixie's `main` and `amd64` (about 21 MB) took 17 seconds.
-The tab **Upstream** of a remote searches the indexes the remote holds, as `apt search` does: every word must occur in the package's
-name, its `Provides`, or its short or long description; **Names only** searches the name and `Provides` alone. A suite is searchable once
-a client ran `apt update` through the remote, or once you chose **Read the index** at the suite, a component or an architecture (or beside
-the **Suite** field, for a suite the tab does not list yet). The read fetches the suite's signed release, verified with the
-**Upstream keys**, and the level's `Packages` with the architecture `all` and its `Translation-en`; a suite reads the components and
-architectures of the mirror settings, by default `main` and `amd64`. A component or an architecture the suite's release names but no
-one has read yet is listed with *not read yet* and a **Read the index** of its own. It is a row on the tab **Downloads**, charged to you
-([Downloads into a remote's cache](../administer/remote-downloads.md)), and the tab shows its progress in place until it is read.
-A read of trixie's `main` and `amd64` (about 21 MB) took 17 seconds in Quader's measurement.
+A level not read yet says so, with its own **Read the index**.
 
 ## Keys and clocks
 

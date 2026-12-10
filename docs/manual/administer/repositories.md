@@ -118,11 +118,7 @@ opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrit
 
 **Advanced**, last, holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
 A disabled remote repository keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
-([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone.
-A disabled remote repository keeps its cache; while it holds files, **Delete cache** there removes them after a question, in a
-background job, and the repository fetches them from its upstream again once it is enabled. It needs `delete` on the repository
-([Permissions](permissions.md#actions)); someone who holds it through a policy but may not change the settings, and anyone who holds it
-on a well-known registry that is off, finds **Advanced** with **Delete cache** alone.
+([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as it does on a well-known registry.
 Deleting asks for the key and a recent sign-in, and is final. A repository still a member or target of a virtual repository is
 refused; **Delete** in the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or
 remote repository's content goes in a background job; the key is free again when it ends.

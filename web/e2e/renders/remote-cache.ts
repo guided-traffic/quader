@@ -5,7 +5,7 @@ import { mainProject } from './seed';
 /** The deletion the walk requests, as `DELETE …/cache` and the job's read answer it in the browser. */
 const JOB_ID = '01933b2a-7c41-7d1e-9a52-3f0e4b8c2d50';
 
-function job(done: number): Schema<'Job'> {
+function job(done: number, repository: string): Schema<'Job'> {
   return {
     id: JOB_ID,
     kind: 'remote-cache-delete',
@@ -20,17 +20,16 @@ function job(done: number): Schema<'Job'> {
     result: null,
     error: null,
     triggeredBy: null,
-    target: { kind: 'repository', key: `${mainProject}/npmjs` },
+    target: { kind: 'repository', key: repository },
     href: `/api/v1/system/jobs/${JOB_ID}`,
   };
 }
 
-/** The figures, the deletion and the job of npmjs, answered in the browser, so the seed's repository keeps its cache. */
-async function answerCache(page: Page, base: string): Promise<void> {
+/** The figures, the deletion and the job of a repository, answered in the browser, so the seed's repository keeps its cache. */
+async function answerCache(page: Page, base: string, repository = `${mainProject}/npmjs`): Promise<void> {
   await page.route(
     (url: URL) => url.pathname === `${base}/storage-quota`,
-    (route: Route) =>
-      answer<'RepositoryStorageQuota'>(route, { repository: `${mainProject}/npmjs`, quotaBytes: null, usedBytes: 1_610_612_736, scheduledBytes: 0, reached: false }),
+    (route: Route) => answer<'RepositoryStorageQuota'>(route, { repository, quotaBytes: null, usedBytes: 1_610_612_736, scheduledBytes: 0, reached: false }),
   );
   await page.route(
     (url: URL) => url.pathname === `${base}/cache`,
@@ -41,7 +40,7 @@ async function answerCache(page: Page, base: string): Promise<void> {
         { status: 202 },
       ),
   );
-  await page.route((url: URL) => url.pathname === `/api/v1/system/jobs/${JOB_ID}`, (route: Route) => answer<'Job'>(route, job(310)));
+  await page.route((url: URL) => url.pathname === `/api/v1/system/jobs/${JOB_ID}`, (route: Route) => answer<'Job'>(route, job(310, repository)));
 }
 
 /** Opens Advanced and waits for the line of Delete cache, scrolled into view. */
@@ -100,6 +99,23 @@ export async function* deleteRemoteCacheAlone(page: Page): AsyncGenerator<string
     }));
   });
   await answerCache(page, base);
+  await page.reload();
+  await openAdvanced(page);
+  yield 'alone';
+}
+
+/**
+ * The same act on a well-known registry that is switched off, upstream/npmjs, for an administrator on its settings (Q-REPO-505, amended
+ * 2026-12-10): no Advanced of a project's acts, **Advanced** with **Delete cache** alone. The repository's read says `disabled`, as the
+ * registry's state does; its figures, the deletion and the job are answered in the browser.
+ */
+export async function* deleteRemoteCacheWellKnown(page: Page): AsyncGenerator<string> {
+  const base = '/api/v1/projects/upstream/repositories/npmjs';
+  await page.route(
+    (url: URL) => url.pathname === base,
+    (route: Route) => (route.request().method() === 'GET' ? amend<'Repository'>(route, { disabled: true }) : route.fallback()),
+  );
+  await answerCache(page, base, 'upstream/npmjs');
   await page.reload();
   await openAdvanced(page);
   yield 'alone';
