@@ -1,5 +1,5 @@
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, input, output } from '@angular/core';
 import { Job, JobState, jobCancellable } from '../../api/jobs-api';
 import { jobProgressText } from '../../shared/job-progress';
 import { TechnicalDetails } from '../../shared/technical-details';
@@ -132,6 +132,7 @@ export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
 })
 export class JobTable {
   private readonly session = inject(SessionStore);
+  private readonly locale = inject(LOCALE_ID);
 
   readonly jobs = input.required<readonly Job[]>();
   readonly caption = input.required<string>();
@@ -162,7 +163,7 @@ export class JobTable {
 
   /** The progress as "3/10 items" in the reader's language, or empty for a job that reports none. */
   protected progressText(job: Job): string {
-    return job.progress ? jobProgressText(job.progress) : '';
+    return job.progress ? jobProgressText(job.progress, this.locale) : '';
   }
 
   protected canCancel(job: Job): boolean {

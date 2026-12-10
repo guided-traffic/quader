@@ -18841,7 +18841,7 @@
         <note category="location">src/app/features/settings/storage/findings-list.ts:187</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:130</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:191</note>
-        <note category="location">src/app/features/system/job-table.ts:152</note>
+        <note category="location">src/app/features/system/job-table.ts:153</note>
         <note category="location">src/app/features/system/tasks-card.ts:123</note>
         <note category="location">src/app/views/files/folder-view.ts:227</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:288</note>
@@ -58633,7 +58633,7 @@
     </unit>
     <unit id="jobs.col.kind">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:146</note>
+        <note category="location">src/app/features/system/job-table.ts:147</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -58641,7 +58641,7 @@
     </unit>
     <unit id="jobs.col.state">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:147</note>
+        <note category="location">src/app/features/system/job-table.ts:148</note>
       </notes>
       <segment>
         <source>State</source>
@@ -58649,7 +58649,7 @@
     </unit>
     <unit id="jobs.col.enqueued">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:148</note>
+        <note category="location">src/app/features/system/job-table.ts:149</note>
       </notes>
       <segment>
         <source>Enqueued</source>
@@ -58657,7 +58657,7 @@
     </unit>
     <unit id="jobs.col.progress">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:149</note>
+        <note category="location">src/app/features/system/job-table.ts:150</note>
       </notes>
       <segment>
         <source>Progress</source>
@@ -58665,7 +58665,7 @@
     </unit>
     <unit id="jobs.col.replica">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:150</note>
+        <note category="location">src/app/features/system/job-table.ts:151</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -58673,7 +58673,7 @@
     </unit>
     <unit id="jobs.col.result">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:151</note>
+        <note category="location">src/app/features/system/job-table.ts:152</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -58681,7 +58681,7 @@
     </unit>
     <unit id="jobs.cancel.label">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:177</note>
+        <note category="location">src/app/features/system/job-table.ts:178</note>
       </notes>
       <segment>
         <source>Cancel job <ph id="0" equiv="kind" disp="job.kind"/></source>
@@ -69283,7 +69283,7 @@
     </unit>
     <unit id="job.state.queued">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:28</note>
+        <note category="location">src/app/shared/job-progress.ts:29</note>
       </notes>
       <segment>
         <source>queued</source>
@@ -69291,7 +69291,7 @@
     </unit>
     <unit id="job.state.running">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:30</note>
+        <note category="location">src/app/shared/job-progress.ts:31</note>
       </notes>
       <segment>
         <source>running</source>
@@ -69299,7 +69299,7 @@
     </unit>
     <unit id="job.state.cancelling">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:32</note>
+        <note category="location">src/app/shared/job-progress.ts:33</note>
       </notes>
       <segment>
         <source>cancelling</source>
@@ -69307,7 +69307,7 @@
     </unit>
     <unit id="job.state.succeeded">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:34</note>
+        <note category="location">src/app/shared/job-progress.ts:35</note>
       </notes>
       <segment>
         <source>succeeded</source>
@@ -69315,7 +69315,7 @@
     </unit>
     <unit id="job.state.failed">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:36</note>
+        <note category="location">src/app/shared/job-progress.ts:37</note>
       </notes>
       <segment>
         <source>failed</source>
@@ -69323,7 +69323,7 @@
     </unit>
     <unit id="job.state.cancelled">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:38</note>
+        <note category="location">src/app/shared/job-progress.ts:39</note>
       </notes>
       <segment>
         <source>cancelled</source>
@@ -69331,7 +69331,7 @@
     </unit>
     <unit id="job.unit.item">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:48</note>
+        <note category="location">src/app/shared/job-progress.ts:49</note>
       </notes>
       <segment>
         <source>item</source>
@@ -69339,7 +69339,7 @@
     </unit>
     <unit id="job.unit.items">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:48</note>
+        <note category="location">src/app/shared/job-progress.ts:49</note>
       </notes>
       <segment>
         <source>items</source>
@@ -69347,7 +69347,7 @@
     </unit>
     <unit id="job.unit.version">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:49</note>
+        <note category="location">src/app/shared/job-progress.ts:50</note>
       </notes>
       <segment>
         <source>version</source>
@@ -69355,7 +69355,7 @@
     </unit>
     <unit id="job.unit.versions">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:49</note>
+        <note category="location">src/app/shared/job-progress.ts:50</note>
       </notes>
       <segment>
         <source>versions</source>
@@ -69363,7 +69363,7 @@
     </unit>
     <unit id="job.unit.package">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:50</note>
+        <note category="location">src/app/shared/job-progress.ts:51</note>
       </notes>
       <segment>
         <source>package</source>
@@ -69371,7 +69371,7 @@
     </unit>
     <unit id="job.unit.packages">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:50</note>
+        <note category="location">src/app/shared/job-progress.ts:51</note>
       </notes>
       <segment>
         <source>packages</source>
@@ -69379,7 +69379,7 @@
     </unit>
     <unit id="job.unit.manifest">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:51</note>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
       </notes>
       <segment>
         <source>manifest</source>
@@ -69387,7 +69387,7 @@
     </unit>
     <unit id="job.unit.manifests">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:51</note>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
       </notes>
       <segment>
         <source>manifests</source>
@@ -69395,7 +69395,7 @@
     </unit>
     <unit id="job.unit.record">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:52</note>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
       </notes>
       <segment>
         <source>record</source>
@@ -69403,7 +69403,7 @@
     </unit>
     <unit id="job.unit.records">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:52</note>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
       </notes>
       <segment>
         <source>records</source>
@@ -69411,7 +69411,7 @@
     </unit>
     <unit id="job.unit.step">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:53</note>
+        <note category="location">src/app/shared/job-progress.ts:54</note>
       </notes>
       <segment>
         <source>step</source>
@@ -69419,7 +69419,7 @@
     </unit>
     <unit id="job.unit.steps">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:53</note>
+        <note category="location">src/app/shared/job-progress.ts:54</note>
       </notes>
       <segment>
         <source>steps</source>
@@ -69427,7 +69427,7 @@
     </unit>
     <unit id="job.progress.label">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:132</note>
+        <note category="location">src/app/shared/job-progress.ts:139</note>
       </notes>
       <segment>
         <source>Job progress</source>
@@ -69435,15 +69435,15 @@
     </unit>
     <unit id="job.announce.progress">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:241</note>
+        <note category="location">src/app/shared/job-progress.ts:248</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="progress.done"/> of <ph id="3" equiv="total" disp="progress.total"/></source>
+        <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="jobCount(progress.done, this.locale)"/> of <ph id="3" equiv="total" disp="jobCount(progress.total, this.locale)"/></source>
       </segment>
     </unit>
     <unit id="job.announce.state">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:242</note>
+        <note category="location">src/app/shared/job-progress.ts:249</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/></source>

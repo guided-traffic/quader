@@ -861,7 +861,8 @@ Rules this page adds:
 - **What the progress counts** ([Q-UI-1885](#q-ui-1885--a-jobs-progress-names-its-unit-by-a-code-and-the-screens-say-it-in-words)).
   `progress.unit` is a code of the closed list `JobProgressUnit` (`items`, `versions`, `packages`, `manifests`, `records`, `steps`),
   never a word to show; the screens say it in the reader's language, in the singular when the last number is one ("3/10 items",
-  "0/1 version"). A handler saves one of the constants of `jobs.Unit`; a stored text that is no code is answered as `null`.
+  "0/1 version"), and group the counts as that language does ("1,240/3,000 items", "1.240/3.000 Elemente"). A handler saves one of the
+  constants of `jobs.Unit`; a stored text that is no code is answered as `null`.
 
 Acceptance criteria:
 
@@ -38055,11 +38056,13 @@ The progress line under a running job and the jobs table printed the handler's E
 | (c) The server translates by `Accept-Language` | No words on the client | The only server text of the job API that would be translated; the screens translate everything else |
 
 **Choice:** (a). The words are chosen by the last number of the line, the total, or the count while the total is unknown, as every
-count of the screens is (R-UI-045). The grading of the package list's grades counted "pairs" (a package in its repository); its code is
+count of the screens is (R-UI-045). The counts are grouped by the reader's locale (`jobCount`), in the progress line, its announcement
+and the jobs table alike. The grading of the package list's grades counted "pairs" (a package in its repository); its code is
 `packages`. **Applied:** [unit.go](../../internal/jobs/unit.go) `jobs.Unit`, `toJob` of
 [jobs_api.go](../../internal/api/v1/jobs_api.go), `jobProgressText` of [job-progress.ts](../../web/src/app/shared/job-progress.ts),
 which the jobs table uses too. Tests: `TestR_API_015_TheProgressUnitsAreTheOnesTheJobsDeclare` (unit, the schema's list against
-`jobs.Units`), `R-API-015 says the unit a job counts in words` of `system-jobs.spec.ts`; a unit without its words fails the type check
+`jobs.Units`), `R-API-015 says the unit a job counts in words`, `R-API-015 groups the counts as the reader's language does` and `R-UI-042
+the progress line and its announcement group the counts by the page's locale` of `system-jobs.spec.ts` (unit, milliseconds); a unit without its words fails the type check
 of the `Record` over `JobProgressUnit`, and one without its German words the i18n check.
 
 ## What this does not cover

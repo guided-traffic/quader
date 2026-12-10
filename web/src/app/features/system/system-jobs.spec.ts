@@ -1,3 +1,4 @@
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { ApiError } from '../../api/problem';
@@ -6,7 +7,7 @@ import { JobsApi } from '../../api/jobs-api';
 import { FakeEncryptionApi } from '../../api/testing/fakes';
 import { FakeJobsApi, sampleJob } from '../../api/testing/fakes-catalog';
 import { applyFilters, button, chipTexts, expectAccessible, openFilters, renderScreen, settle, text, type } from '../../testing/screen';
-import { JobProgress, jobProgressText } from '../../shared/job-progress';
+import { JobProgress, jobCount, jobProgressText } from '../../shared/job-progress';
 import { JobsPage } from './jobs-page';
 import { SystemStatus } from './system-status';
 import { ringGaps, rotationStep } from './system-status-model';
@@ -400,13 +401,37 @@ describe('Jobs screen', () => {
 
 describe('Job progress', () => {
   it('R-API-015 says the unit a job counts in words, in the singular for one, and the counts beside it', () => {
-    expect(jobProgressText({ done: 3, total: 10, unit: 'items' })).toBe('3/10\u00a0items');
-    expect(jobProgressText({ done: 0, total: 1, unit: 'versions' })).toBe('0/1\u00a0version');
-    expect(jobProgressText({ done: 120, total: 120, unit: 'packages' })).toBe('120/120\u00a0packages');
-    expect(jobProgressText({ done: 1, total: null, unit: 'manifests' })).toBe('1\u00a0manifest');
-    expect(jobProgressText({ done: 5, total: null, unit: 'records' })).toBe('5\u00a0records');
-    expect(jobProgressText({ done: 2, total: 4, unit: 'steps' })).toBe('2/4\u00a0steps');
-    expect(jobProgressText({ done: 2, total: 4, unit: null })).toBe('2/4');
+    expect(jobProgressText({ done: 3, total: 10, unit: 'items' }, 'en-US')).toBe('3/10\u00a0items');
+    expect(jobProgressText({ done: 0, total: 1, unit: 'versions' }, 'en-US')).toBe('0/1\u00a0version');
+    expect(jobProgressText({ done: 120, total: 120, unit: 'packages' }, 'en-US')).toBe('120/120\u00a0packages');
+    expect(jobProgressText({ done: 1, total: null, unit: 'manifests' }, 'en-US')).toBe('1\u00a0manifest');
+    expect(jobProgressText({ done: 5, total: null, unit: 'records' }, 'en-US')).toBe('5\u00a0records');
+    expect(jobProgressText({ done: 2, total: 4, unit: 'steps' }, 'en-US')).toBe('2/4\u00a0steps');
+    expect(jobProgressText({ done: 2, total: 4, unit: null }, 'en-US')).toBe('2/4');
+  });
+
+  it('R-API-015 groups the counts as the reader\'s language does, in English and in German', () => {
+    expect(jobProgressText({ done: 1240, total: 3000, unit: 'items' }, 'en-US')).toBe('1,240/3,000\u00a0items');
+    expect(jobProgressText({ done: 1240, total: 3000, unit: 'items' }, 'de')).toBe('1.240/3.000\u00a0items');
+    expect(jobProgressText({ done: 12500, total: null, unit: null }, 'de')).toBe('12.500');
+    expect(jobCount(999, 'de')).toBe('999');
+  });
+
+  it('R-UI-042 the progress line and its announcement group the counts by the page\'s locale', async () => {
+    const { fixture } = await renderScreen(JobProgress, {
+      inputs: { jobId: 'j-1', label: 'Re-encryption' },
+      providers: [{ provide: LOCALE_ID, useValue: 'de' }],
+      setup: (get) => {
+        (get(JobsApi) as FakeJobsApi).jobList = [
+          sampleJob({ id: 'j-1', state: 'running', progress: { done: 1240, total: 3000, unit: 'items' }, result: null }),
+        ];
+      },
+    });
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.counts')?.textContent).toBe('1.240/3.000\u00a0items');
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('1.240 of 3.000');
+    fixture.destroy();
   });
 
   it('R-UI-042 polls a job until it ends, shows progress and announces at most every 10 seconds', async () => {
