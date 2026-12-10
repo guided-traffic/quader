@@ -6,7 +6,8 @@
 #                        packages, worker, vuln-scanner-trivy, malware-scanner-clamav) from the Issuer quader-dev-ca (values-dev.yaml tls.certManager), each
 #                        for quader-<kind>.<ns>.svc and quader-ops.<ns>.svc, and HAProxy Ingress verifies each backend
 #                        under its kind's name.
-#   quader-edge-tls      the edge's certificate for clients on the host (https://localhost:<port>)
+#   quader-edge-tls      the edge's certificate for clients on the host (https://localhost:<port>) and for the bound host of the
+#                        Terraform e2e set (https://tf-registry.quader.localhost, reached from its client pods)
 #   quader-s3-tls        the SeaweedFS S3 endpoint (https://quader-s3.quader.svc:9000)
 #   quader-customers-tls            the endpoint `customers` (values-dev.yaml endpoints.customers): its exact host and
 #                                   the Service names the edge verifies, quader-ep-customers.<ns>.svc (packages pods)
@@ -78,6 +79,7 @@ spec:
   usages: [digital signature, key encipherment, server auth]
   dnsNames:
     - localhost
+    - tf-registry.quader.localhost   # the bound host of the Terraform e2e set (values-dev.yaml additional_base_urls)
   ipAddresses:
     - 127.0.0.1
     - ::1

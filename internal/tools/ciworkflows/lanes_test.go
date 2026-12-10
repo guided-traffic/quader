@@ -10,11 +10,13 @@ import (
 
 // nightlyMinutes are the minutes of each lane job of performance.yml, from its first leg's start to its last leg's end, the longer
 // of the nightlies 47638922542 (2026-12-06) and 48069772257 (2026-12-08). A new lane job writes its own here from a nightly or a
-// dispatch of its sets (Q-ARCH-545).
+// dispatch of its sets (Q-ARCH-545); format-terraform's 11 are format-deb's, the leg of the same shape (a fresh cluster, three client
+// pods, a set of seconds), until a nightly writes its own: locally the leg took 4.0 minutes on 2026-12-10 (dev-up 2.8, the set 1.2).
 var nightlyMinutes = map[string]int{
 	"e2e-npm": 150, "e2e-nuget": 110,
 	"e2e": 38, "npm-ha-soak": 40, "e2e-edge": 28, "e2e-drain-pooler": 24,
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
+	"format-terraform": 11,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).

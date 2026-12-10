@@ -6,7 +6,7 @@
 #   client-images.sh load <set> <tar> [<note>]   loads the images from <tar>; without a loadable tar fails with a sentence that names
 #                                                the images and, from <note> (the builder's <tar>.failure), the fetch that failed
 #
-# <set> is npm, nuget, oci, apt or ansible: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
+# <set> is npm, nuget, oci, apt, ansible or terraform: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
 # into kind. In CI the composite .github/actions/client-images runs `key`, then in the job `clients images` of the run (one
 # matrix row per set and runner kind, Q-ARCH-638) a lookup of the cache and on a miss `build` and the save, and in every leg the
 # restore and `load`. No workflow step builds a clients image another way, and no leg builds one (tests of
@@ -42,7 +42,7 @@
 # Writes built=true (`build`) and key=... (`key`) to GITHUB_OUTPUT when that is set.
 set -euo pipefail
 
-usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible)" >&2; exit 2; }
+usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform)" >&2; exit 2; }
 [ "$#" -ge 2 ] || usage
 command="$1" set_name="$2"
 
@@ -93,6 +93,14 @@ case "$set_name" in
     pins=(E2E_ANSIBLECLIENTS_CORE217_IMAGE E2E_ANSIBLECLIENTS_CORE217_VERSION E2E_ANSIBLECLIENTS_CORE221_IMAGE E2E_ANSIBLECLIENTS_CORE221_VERSION)
     scripts=(.github/scripts/apt-install.sh .github/scripts/fetch.sh)
     build() { "$repo_root/test/e2e/ansibleclients/build.sh" quader-e2e-ansibleclients-; } ;;
+  terraform)
+    dir=test/e2e/terraformclients
+    images=("quader-e2e-terraformclients-terraform15:$tag" "quader-e2e-terraformclients-terraform:$tag" "quader-e2e-terraformclients-tofu:$tag")
+    pins=(E2E_TERRAFORMCLIENTS_BASE_IMAGE E2E_TERRAFORMCLIENTS_TERRAFORM15_VERSION E2E_TERRAFORMCLIENTS_TERRAFORM15_SHA256_LINUX_AMD64
+      E2E_TERRAFORMCLIENTS_TERRAFORM15_SHA256_LINUX_ARM64 TERRAFORM_VERSION TERRAFORM_SHA256_LINUX_AMD64 TERRAFORM_SHA256_LINUX_ARM64
+      TOFU_VERSION TOFU_SHA256_LINUX_AMD64 TOFU_SHA256_LINUX_ARM64)
+    scripts=(.github/scripts/apt-install.sh .github/scripts/fetch.sh)
+    build() { "$repo_root/test/e2e/terraformclients/build.sh" quader-e2e-terraformclients-; } ;;
   *) usage ;;
 esac
 

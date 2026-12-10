@@ -104,6 +104,13 @@
 #   e2e.sh ansible-clients  the smoke test of the Ansible client pods (every image runs the ansible-core release and the Python its pin names, the CA is
 #                       trusted, the edge answers); builds the two images and starts the pods, which stay up
 #   e2e.sh ansible-clients-down  removes the Ansible client pods and their namespace
+#   e2e.sh terraform    the Terraform registry acceptance tests (every TestTerraform... and TestTerraformClients): one client pod per image (Terraform
+#                       1.5.7, the newest Terraform, the newest OpenTofu in the namespace quader-e2e-terraform); the scatter profile; a module published
+#                       with curl and installed by each client from the bound host tf-registry.quader.localhost, with TF_TOKEN_<host> or the
+#                       credentials block, as the setup snippets render them; CI: job e2e-terraform
+#   e2e.sh terraform-clients  the smoke test of the Terraform client pods (every image runs the release its pin names, the CA is trusted, the
+#                       bound host and the edge answer); builds the three images and starts the pods, which stay up
+#   e2e.sh terraform-clients-down  removes the Terraform client pods and their namespace
 #   e2e.sh backup       the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -128,7 +135,7 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT and ANSIBLE; QUADER_E2E_<KIND>_CLIENTS_PODS (how many) for NPM,
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE and TERRAFORM; QUADER_E2E_<KIND>_CLIENTS_PODS (how many) for NPM,
 # NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI, DEB and ANSIBLE.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
@@ -272,6 +279,15 @@ case "$set_name" in
   # The addition of the run that closes the phase: the set ansible with Valkey stopped.
   ansible-closing) run='^TestAnsibleClosing'; ANSIBLE_CLIENTS=1; export QUADER_E2E_ANSIBLESTUB=1 QUADER_E2E_ANSIBLE_CLOSING=1 ;;
   # <<< F0 ansible
+  # >>> TF-5 terraform
+  # The Terraform registry acceptance tests (formats/terraform.md R-TF-014, docs/developer/e2e.md#the-terraform-tests): one client pod per image
+  # (Terraform 1.5.7, the newest Terraform, the newest OpenTofu in the namespace quader-e2e-terraform), the scatter profile, the repository
+  # e2e/terraform on the bound host tf-registry.quader.localhost (values-dev.yaml endpoints.default.hostRoots). CI runs `terraform` as the job
+  # e2e-terraform.
+  terraform-clients) run='^TestTerraformClients$'; TERRAFORM_CLIENTS=1 ;;
+  terraform-clients-down) TERRAFORM_CLIENTS=down ;;
+  terraform) run='^TestTerraform'; TERRAFORM_CLIENTS=1 ;;
+  # <<< TF-5 terraform
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -822,7 +838,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -909,6 +925,20 @@ if [ "${ANSIBLE_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_ANSIBLE_CLIENTS_POD_PREFIX="quader-e2e-ansible-" QUADER_E2E_ANSIBLE_CLIENTS_NAMESPACE="quader-e2e-ansible"
 fi
 # <<< F0 ansible
+
+# >>> TF-5 terraform
+# ── the Terraform client pods ────────────────────────────────────────────────
+# The client pods of the Terraform acceptance tests (formats/terraform.md R-TF-014, docs/developer/e2e.md#the-terraform-clients): one pod per
+# image, each a real terraform or tofu, in the namespace quader-e2e-terraform (Pod Security level baseline, deploy/dev/terraform-clients.yaml).
+# Each pod's forwarders listen on 127.0.0.1:443, where hostAliases put the bound host tf-registry.quader.localhost, and on 127.0.0.1:<edge port>,
+# and relay to the in-cluster edge, so the module addresses and the token variable of the setup snippets work unchanged; the dev CA is mounted
+# from a ConfigMap, never baked into the images. The tests run the clients through `kubectl -n quader-e2e-terraform exec <pod> -- ...`.
+if [ "${TERRAFORM_CLIENTS:-}" = down ]; then named_clients_down terraform; log "Terraform client pods removed"; exit 0; fi
+if [ "${TERRAFORM_CLIENTS:-}" = 1 ]; then
+  named_clients_up terraform Terraform terraform15 terraform tofu
+  export QUADER_E2E_TERRAFORM_CLIENTS_POD_PREFIX="quader-e2e-terraform-" QUADER_E2E_TERRAFORM_CLIENTS_NAMESPACE="quader-e2e-terraform"
+fi
+# <<< TF-5 terraform
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

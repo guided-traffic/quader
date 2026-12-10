@@ -18,8 +18,8 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb and ansible (each format's own leg), bastion and vuln. The legs push, access-long and
-# ci run on every change and are not decided here.
+# The legs decided here: npm, nuget, oci, deb, ansible and terraform (each format's own leg), bastion and vuln. The legs push,
+# access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
 #    the clone), a pull request whose base or head is not in the clone and any error of this script run the legs of shared code
@@ -42,7 +42,7 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, terraform) render
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav) render
 #    theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
@@ -51,7 +51,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible"
+FORMATS="npm nuget oci deb ansible terraform"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -137,6 +137,16 @@ EOF
 ^test/e2e/ansible_
 ^test/e2e/ansibleclients/
 ^web/e2e/formats/ansible/
+EOF
+      ;;
+    terraform)
+      cat <<'EOF'
+^internal/formats/terraform/
+^internal/formatdata/terraform/
+^(internal|cmd)/(.*[/_.])?terraform([/_.]|$)
+^deploy/dev/terraform-clients\.yaml$
+^test/e2e/terraform_
+^test/e2e/terraformclients/
 EOF
       ;;
   esac
@@ -267,6 +277,7 @@ workflow_job_owner() {
     e2e-oci) echo oci ;;
     e2e-deb) echo deb ;;
     e2e-ansible) echo ansible ;;
+    e2e-terraform) echo terraform ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -275,8 +286,10 @@ workflow_job_owner() {
 }
 
 # The owner of a pin of tools/versions.env: the pins of a format's client images (and of NuGet's golden vectors) are that
-# format's; the analyser's and ClamAV's images are the leg vuln's, whose set loads both into kind and runs the image and the
-# malware scanning with them (deploy/dev/values-vuln.yaml), and no other leg's; every other pin is shared.
+# format's, the releases of Terraform and OpenTofu too, which the acceptance tests of the Terraform provider also run
+# (test/integration/tfprovider, in no e2e leg); the analyser's and ClamAV's images are the leg vuln's, whose set loads both into
+# kind and runs the image and the malware scanning with them (deploy/dev/values-vuln.yaml), and no other leg's; every other pin
+# is shared.
 pin_owner() {
   case $1 in
     TRIVY_IMAGE|CLAMAV_IMAGE) echo vuln ;;
@@ -285,6 +298,7 @@ pin_owner() {
     E2E_OCICLIENTS_*) echo oci ;;
     E2E_APTCLIENTS_*) echo deb ;;
     E2E_ANSIBLECLIENTS_*) echo ansible ;;
+    E2E_TERRAFORMCLIENTS_*|TERRAFORM_*|TOFU_*) echo terraform ;;
     *) echo shared ;;
   esac
 }
@@ -295,6 +309,7 @@ L_nuget=$(format_paths nuget)
 L_oci=$(format_paths oci)
 L_deb=$(format_paths deb)
 L_ansible=$(format_paths ansible)
+L_terraform=$(format_paths terraform)
 L_shared_inside=$(shared_inside_format)
 L_none=$(no_format_leg)
 L_none_except=$(no_format_leg_except)
@@ -322,6 +337,7 @@ format_list() {
     oci) LIST=$L_oci ;;
     deb) LIST=$L_deb ;;
     ansible) LIST=$L_ansible ;;
+    terraform) LIST=$L_terraform ;;
   esac
 }
 
@@ -421,8 +437,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/terraform/
-^internal/formatdata/terraform/
 EOF
 }
 L_screen_only=$(screen_format_paths)
@@ -446,7 +460,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav terraform; do
+    for f in generic clamav; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0
