@@ -13,7 +13,7 @@ The chart deploys none of these; Quader's pods need no persistent volume.
 
 | Need | Requirement |
 |---|---|
-| Kubernetes, Helm | Kubernetes 1.30 or later; the chart is tested with Helm 4. The pods meet the restricted Pod Security Standard. |
+| Kubernetes, Helm | Kubernetes 1.31 or later (tested: 1.34, 1.37); Helm 4 or 3. The pods meet the restricted Pod Security Standard. |
 | PostgreSQL | 16 or later, a `UTF8` database that orders text like C ([below](#the-database)) and a login that is not a superuser. A [CloudNativePG](https://cloudnative-pg.io/documentation/) cluster gives what the chart reads: the read-write Service, the application Secret and the CA Secret. |
 | Valkey | 9.0 or later over TLS: three or more [Sentinels](https://valkey.io/topics/sentinel/), or a managed primary endpoint without cluster mode (`config.valkey.mode: endpoint`); standalone is refused under `highAvailability.enforce`. Its network policy admits only the release's `api`, `packages` and `worker` pods; a Bastion has a Valkey of its own ([Bastion](../bastion/set-up-a-bastion.md#a-valkey-of-the-bastions-own)). |
 | Object storage | An S3-compatible bucket and its credentials; SeaweedFS, MinIO and Ceph RGW need `force_path_style: true`. |

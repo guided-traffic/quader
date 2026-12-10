@@ -6695,7 +6695,7 @@ test report, so no test of the evidence record names this requirement.
 
 | Requirement | Value |
 |---|---|
-| Kubernetes | 1.34 to 1.37 tested (the range Helm 4.3 supports, verified 2026-10-28 on [Helm version skew](https://helm.sh/docs/topics/version_skew/)). The chart uses no field newer than 1.31: PDB `unhealthyPodEvictionPolicy` and Job `podFailurePolicy` are stable since 1.31, `nodeTaintsPolicy` is on by default since 1.26 and GA since 1.33, CronJob `timeZone` stable since 1.27. 1.31–1.33 are expected to work untested |
+| Kubernetes | 1.31 or later, and the three charts' `kubeVersion: ">=1.31.0-0"` refuses an older one: the chart uses no field newer than 1.31 (PDB `unhealthyPodEvictionPolicy` and Job `podFailurePolicy` are stable since 1.31, `nodeTaintsPolicy` is on by default since 1.26 and GA since 1.33, CronJob `timeZone` stable since 1.27). Tested: 1.34 and 1.37, the ends of the range Helm 4.3 supports (verified 2026-10-28 on [Helm version skew](https://helm.sh/docs/topics/version_skew/)), with the main chart only; 1.31 to 1.33 are expected to work untested. The floor is the APIs', not the tests': refusing 1.31 to 1.33 would refuse clusters that admit every object the chart renders (the development agent, 2026-12-10) |
 | Helm | 4.x. Helm 3 (latest 3.x) is supported until its security support ends on 2027-02-10 ([Helm 3 end of life](https://helm.sh/blog/helm-v3-end-of-life)) |
 | Gateway API (optional) | CRDs v1.2 or later, Standard channel |
 | Prometheus Operator CRDs (optional) | `monitoring.coreos.com/v1` for ServiceMonitor and PrometheusRule |
