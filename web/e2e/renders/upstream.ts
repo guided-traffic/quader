@@ -328,7 +328,7 @@ export async function answerNpm(p: Page, over: { caps?: (r: Route) => Promise<vo
     if (q === 'zzqx') return answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null });
     return answer<'UpstreamSearchPage'>(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null, withheldNote: null });
   }));
-  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], packages: [], total: null, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: null, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
   await p.route(packageUrl, over.pkg ?? ((r) => answer<'UpstreamPackage'>(r, packageOf(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider'))));
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, verdicts(r.request().postDataJSON())));
   await p.route(requestsUrl, (r) => {
@@ -591,7 +591,7 @@ const hubCaps: Schema<'UpstreamCatalogue'> = {
   hosts: ['hub.docker.com'],
 };
 
-const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
 
 const hubLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
   '': emptyLevel,
@@ -636,8 +636,9 @@ const debCaps: Schema<'UpstreamCatalogue'> = {
 };
 
 const debLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
-  '': { levels: ['trixie', 'trixie-updates', 'trixie-security', 'bookworm'], packages: [], total: 4, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null },
-  trixie: { levels: ['main', 'contrib', 'non-free', 'non-free-firmware'], packages: [], total: 4, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null },
+  '': { levels: ['trixie', 'trixie-updates', 'trixie-security', 'bookworm'], unread: [], packages: [], total: 4, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null },
+  // main is read; the other components the release names are not yet (Q-CUR-272).
+  trixie: { levels: ['contrib', 'main', 'non-free', 'non-free-firmware'], unread: ['contrib', 'non-free', 'non-free-firmware'], packages: [], total: 4, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null },
 };
 
 function debHits(): Schema<'UpstreamHit'>[] {
@@ -720,7 +721,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await expect(status.locator('.banner-warning')).toBeVisible({ timeout: 15_000 });
   yield 'index-failed';
   // A remote nothing has read yet: its root lists no suite, and a suite is entered by its name to open it or to read its index.
-  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
   await open(p, '');
   await expect(p.locator(`${tab} [data-testid="upstream-read-index-root"]`)).toBeVisible();
   yield 'unread';

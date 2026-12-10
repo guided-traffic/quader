@@ -1219,6 +1219,7 @@ discover.LevelPage: field Levels []string
 discover.LevelPage: field Packages []Hit
 discover.LevelPage: field Total int
 discover.LevelPage: field Unknown *UnknownLevel
+discover.LevelPage: field Unread []string
 discover.LevelRef: field Path []string
 discover.LevelRequest: field Cursor Cursor
 discover.LevelRequest: field Level LevelRef

@@ -336,6 +336,11 @@ func (r *run) catalogueLevel(ctx context.Context, cat formats.Catalogue, u *fake
 				failf("Children answers the package %q, which the format's name rule does not take as a normalized name", h.Name)
 			}
 		}
+		for _, l := range p.Unread {
+			if !slices.Contains(p.Levels, l) {
+				failf("Children page %d names %q unread, which is none of its levels (Q-CUR-272)", i+1, l)
+			}
+		}
 		entries += len(p.Levels) + len(p.Packages)
 		if p.Done {
 			if i == 0 {

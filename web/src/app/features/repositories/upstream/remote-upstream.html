@@ -99,9 +99,28 @@
       @if (page(); as p) {
         @if (p.levels.length > 0) {
           <p class="level-kind">{{ kindText(kindAt(level().length)) }}</p>
-          <ul class="level-children">
+          <!-- A level the upstream names whose index Quader has not read yet (Debian, Q-CUR-272) says so, with its own Read the index;
+               while one is listed, the levels stand one per line. -->
+          <ul class="level-children" [class.with-unread]="p.unread.length > 0">
             @for (child of p.levels; track child) {
-              <li translate="no"><a [routerLink]="[]" [queryParams]="levelLink(childPath(child))" queryParamsHandling="merge">{{ child }}</a></li>
+              <li>
+                <a translate="no" [routerLink]="[]" [queryParams]="levelLink(childPath(child))" queryParamsHandling="merge">{{ child }}</a>
+                @if (p.unread.includes(child)) {
+                  &ngsp;<span class="unread" i18n="@@upstream.level.unread">not read yet</span>
+                  @if (mayReadIndex()) {
+                    &ngsp;<button
+                      class="btn btn-tertiary"
+                      type="button"
+                      data-testid="upstream-read-index-level"
+                      [attr.aria-label]="readChildLabel(child)"
+                      [disabled]="indexReading()"
+                      [quaderBusy]="childBusy(child)"
+                      (click)="readIndex(childPath(child))"
+                      i18n="@@upstream.index.read"
+                    >Read the index</button>
+                  }
+                }
+              </li>
             }
           </ul>
         }

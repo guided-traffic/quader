@@ -1361,8 +1361,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     says why and what to enter instead ("ghcr.io offers no search; enter an image's full name, for example stefanprodan/podinfo.").
     The sentences per code are [Q-CUR-166](#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)'s.
   - Where the format has levels, a level bar beside the results (the breadcrumb of the level, its children as a list); for Debian the
-    suites the remote knows and **Read the index** for a suite or component whose index is not read yet (a download ahead of the index
-    documents, R-DEB-036).
+    suites the remote knows, the components and architectures the release names, each one whose index is not read yet marked "not read
+    yet" with its own **Read the index** (a download ahead of the index documents, R-DEB-036, Q-CUR-272).
   - The results: one row per package: name (wrapping inside itself), the upstream's description (two lines at most, the rest under **Show more**, [R-UI-275](api-and-ui.md#r-ui-275--a-lists-description-is-bounded-and-opens-downward-and-the-name-takes-only-the-room-the-other-columns-leave)), the latest version, the
     state as a badge (**Allowed**, **Blocked**, **Not allowed**, **Requested**), **Stored** with the count of stored versions.
   - A package opened (in place, as the content list's rows open, `collapse-region`): its versions, newest first, paged by 100 with
@@ -4347,6 +4347,32 @@ search".
 `readIndex` in [background_download.go](../../internal/formathost/background_download.go), `indexSubject` in
 [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `readIndex` in
 [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts).
+
+### Q-CUR-272 · Debian's levels list what the release names and mark what Quader has not read
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+R-CUR-007, R-CUR-018, R-DEB-036; it closes what Q-CUR-270 left: a suite listed only the components Quader had parsed an index of, so
+`contrib` of a suite whose `main` a client had read was nowhere to be seen, and **Read the index** at the suite reads the mirror's
+components only.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A suite lists its release's `Components`, a component the release's `Architectures`, beside the parsed ones; a level not parsed is in the page's `unread`, and the screen marks it "not read yet" with its own **Read the index** (chosen) | The release the levels already read to tell an unknown level from an empty one (Q-CUR-165) | Every level the upstream has is one click from being read, where it is listed; no index is read without the person's act; at most the release's two requests a listing, none while its stored copy is fresh | The suite's listing reads the release every time, from storage while fresh |
+| (b) Only the levels a person typed | No release read | Nothing new | A plain user has to know the archive's component names |
+| (c) Read every index the release names when a suite is opened | The whole suite searchable at once | Nothing to click | Megabytes per component and architecture fetched and charged for a look; the person did not ask |
+
+**Choice:** (a). A page that names an unread level is not kept by the catalogue's cache (`readsSoon`): it changes as soon as a read ends.
+A release that does not read when the remote holds parsed levels leaves those listed; with none, its error is the page's. The root lists
+the suites of `deb.mirror` not parsed yet as unread too, at no request. The format contract gains the field `discover.LevelPage.Unread`:
+an addition, so its version stays (R-ARCH-008). **Rationale:** the release is the upstream's own list of its
+levels, and the place a person looks for `contrib` is the suite's list. **Applied in the spec:** R-DEB-036, R-CUR-018, the API
+(`UpstreamLevelPage.unread`). Code: `Children`, `parsedLevels` and `namedLevels` of [catalogue.go](../../internal/formats/deb/catalogue.go),
+`discover.LevelPage.Unread`, `readsSoon` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), the level list of
+[remote-upstream.html](../../web/src/app/features/repositories/upstream/remote-upstream.html). Tests:
+`TestR_CUR_007_ADebianLevelListsWhatItsReleaseNamesAndMarksTheUnread` (unit, milliseconds, the recorded InRelease of 32 KB),
+`TestR_CUR_007_APageWithAnUnreadLevelIsNotKept` (unit, milliseconds), kit check 22 (an unread level is one of the page's),
+`TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` (area `debremote`, three level reads more, milliseconds), and the case "a
+component the release names and Quader has not read" of `remote-upstream.spec.ts`.
 
 ### Q-CUR-271 · The gauge of open requests is set by the dispatch task with the queue's gauges
 

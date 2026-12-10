@@ -11053,7 +11053,8 @@ export interface paths {
          * List a level of the upstream of a remote repository
          * @description One page of a level (R-CUR-007, R-CUR-009): the levels below it and the packages directly in it, each package with the
          *     repository's state. A level is its path joined by `/`, each part URL-encoded; none is the root. Where a level's own names are not
-         *     listable (npm's scopes, Docker Hub's namespaces), the root lists nothing and a level is entered by its name. A level the upstream
+         *     listable (npm's scopes, Docker Hub's namespaces), the root lists nothing and a level is entered by its name. Debian's levels list
+         *     what the release names too, those not read yet in `unread` (Q-CUR-272). A level the upstream
          *     does not have answers `unknown`, with the naming rule its name breaks and a suggestion where there is one (Q-CUR-165). In the mode
          *     `onlyAllowed` a caller who may not set rules sees only the delivered packages, with `withheld`. `400 catalogue_not_offered` where
          *     the upstream lists no levels. Needs `read`; a local or virtual repository answers `400 not_applicable`.
@@ -25592,6 +25593,12 @@ export interface components {
         /** @description One page of a level (R-CUR-007, R-CUR-009). */
         UpstreamLevelPage: {
             levels: string[];
+            /**
+             * @description The levels of this page the upstream names and whose index Quader has not read yet, each one of `levels`, where the search
+             *     reads the index Quader holds (Debian: a component or an architecture the suite's release names, a suite of the mirror; its
+             *     **Read the index** reads it, Q-CUR-272). Empty for every other format.
+             */
+            unread: string[];
             packages: components["schemas"]["UpstreamHit"][];
             total: number | null;
             nextCursor: string | null;
@@ -48706,6 +48713,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "levels": [],
+                     *       "unread": [],
                      *       "packages": [
                      *         {
                      *           "name": "@tufjs/cli",

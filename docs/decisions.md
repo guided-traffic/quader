@@ -12243,10 +12243,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-140 questions on [spec/remote-curation.md](spec/remote-curation.md).
+141 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 140 questions</summary>
+<summary>Q-CUR: 141 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12390,6 +12390,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-269](spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5) | Debian's long descriptions come from Translation-en and from a Packages record's own lines, under apt's Description-md5 | Decided by the development agent while building the rest of T-24 | (a). apt's md5 (the field's value with `\n ` before each continuation line and a final newline) was checked against 2,000 paragraphs of trixie's `Translation-en`: all equal. | — |
 | [Q-CUR-270](spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run) | Read the index is a row of the download queue, charged to who starts it, parsed in its run | Decided by the development agent while building the rest of T-24 | (a) A row of the queue (origin `person`, its probe `{"index": true}`, its name the level as the levels API spells it, its version empty); its run reads the release and the level's indexes through the row's upstream and parses them in the run | — |
 | [Q-CUR-271](spec/remote-curation.md#q-cur-271--the-gauge-of-open-requests-is-set-by-the-dispatch-task-with-the-queues-gauges) | The gauge of open requests is set by the dispatch task with the queue's gauges | Decided by the development agent while building the rest of T-24 | (a) `quader_remote_delivery_requests_open{repo}` in the queue's metrics, set by `remote-downloads-dispatch` every minute from `DeliveryRequestsOpenCounts`, as `quader_remote_downloads` is | — |
+| [Q-CUR-272](spec/remote-curation.md#q-cur-272--debians-levels-list-what-the-release-names-and-mark-what-quader-has-not-read) | Debian's levels list what the release names and mark what Quader has not read | Decided by the development agent on 2026-12-10 | (a) A suite lists its release's `Components`, a component the release's `Architectures`, beside the parsed ones; a level not parsed is in the page's `unread`, and the screen marks it "not read yet" with its own **Read the index** | — |
 
 </details>
 

@@ -45,6 +45,8 @@ import { failureSentence } from '../downloads/download-words';
 interface ListPage {
   readonly hits: readonly UpstreamHit[];
   readonly levels: readonly string[];
+  /** The levels the upstream names whose index Quader has not read yet (Debian, Q-CUR-272); none for a search. */
+  readonly unread: readonly string[];
   readonly total: number | null;
   readonly truncated: boolean;
   readonly withheld: number | null;
@@ -277,12 +279,13 @@ export class RemoteUpstream {
   private async readPage(listing: 'search' | 'level', q: string, level: readonly string[], namesOnly: boolean, cursor: string | null): Promise<ListPage> {
     if (listing === 'search') {
       const p = await this.api.search(this.repository(), { q, namesOnly, cursor });
-      return { hits: this.settle(p.hits), levels: [], total: p.total, truncated: p.truncated, withheld: p.withheld, next: p.done ? null : p.nextCursor, unknown: null };
+      return { hits: this.settle(p.hits), levels: [], unread: [], total: p.total, truncated: p.truncated, withheld: p.withheld, next: p.done ? null : p.nextCursor, unknown: null };
     }
     const p = await this.api.level(this.repository(), level, cursor);
     return {
       hits: this.settle(p.packages),
       levels: p.levels,
+      unread: p.unread,
       total: p.total,
       truncated: false,
       withheld: p.withheld,
@@ -319,6 +322,7 @@ export class RemoteUpstream {
               ...next,
               hits: appendPage(before.hits, next.hits, (h) => h.name),
               levels: appendPage(before.levels, next.levels, (l) => l),
+              unread: appendPage(before.unread, next.unread, (l) => l),
               withheld: (before.withheld ?? 0) + (next.withheld ?? 0),
             },
       );
@@ -435,6 +439,16 @@ export class RemoteUpstream {
    * would or manages it; the server decides again.
    */
   protected readonly mayReadIndex = computed(() => this.caps()?.search === 'index' && (this.actions.mayFill() || this.actions.manager()));
+  /** A start of the read of a level listed below the one shown is on its way to the server (R-UI-217). */
+  protected childBusy(child: string): boolean {
+    return this.actions.isBusy(`index ${this.childPath(child).map((p) => encodeURIComponent(p)).join('/')}`);
+  }
+
+  /** The accessible name of a listed level's **Read the index**: the level it reads. */
+  protected readChildLabel(child: string): string {
+    return $localize`:@@upstream.index.read-level:Read the index of ${levelName(this.childPath(child))}:level:`;
+  }
+
   /** The read of the index started here, followed in place until it ends (R-UI-213). */
   protected readonly indexRead = signal<IndexRead | null>(null);
   /** A read waits or runs: the tab reads its row fast, and no second read starts. */

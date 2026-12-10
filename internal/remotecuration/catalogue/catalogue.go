@@ -280,6 +280,7 @@ func (e *Engine) Children(ctx context.Context, t Target, rq discover.LevelReques
 			p.Packages = p.Packages[:max(0, rq.Limit-len(p.Levels))]
 			p.Levels = p.Levels[:min(len(p.Levels), rq.Limit)]
 		}
+		p.Unread = slices.DeleteFunc(p.Unread, func(l string) bool { return !slices.Contains(p.Levels, l) })
 		p.Packages = cutHits(p.Packages, rq.Limit)
 		if p.Unknown != nil && len(p.Levels)+len(p.Packages) > 0 {
 			p.Unknown = nil // a level that lists something is known, whatever the format said (Q-CUR-165)
@@ -448,10 +449,17 @@ func (e *Engine) call(ctx context.Context, t Target, call string, args any, into
 		return e.fail(t, call, err, st, cctx)
 	}
 	e.o.Metrics.count(t.Repo, call, OutcomeOK)
-	if asked.Load() || !foundNothing(v) {
+	if (asked.Load() || !foundNothing(v)) && !readsSoon(v) {
 		e.cache.put(key, v, st.CacheBytes, st.CacheTTL)
 	}
 	return assign(v, into)
+}
+
+// readsSoon says that a page names a level whose index Quader has not read yet (Q-CUR-272): it changes as soon as Read the index ends,
+// so it is never kept, and the next listing reads what Quader holds again.
+func readsSoon(v any) bool {
+	p, ok := v.(discover.LevelPage)
+	return ok && len(p.Unread) > 0
 }
 
 // foundNothing says that a page found nothing: a package not found, a search without a hit, a level without an entry. Such a page is

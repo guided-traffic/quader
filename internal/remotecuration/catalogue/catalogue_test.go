@@ -455,3 +455,41 @@ func TestR_CUR_007_AnUnknownLevelIsKeptAndAPageWithEntriesIsKnown(t *testing.T) 
 		}
 	})
 }
+
+// TestR_CUR_007_APageWithAnUnreadLevelIsNotKept: a page that names a level whose index Quader has not read is asked again on the next
+// call, so the level shows as read once Read the index ended, while a page without one is kept; the unread levels a page names are its
+// own, also when the limit cuts it (Q-CUR-272). A fake format and a fake upstream in process; milliseconds, no data.
+func TestR_CUR_007_APageWithAnUnreadLevelIsNotKept(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
+	tgt := Target{RepoID: 7, Repo: "it/deb-remote", Format: "deb", Upstream: "https://deb.debian.org/debian/"}
+	rq := discover.LevelRequest{Level: discover.LevelRef{Path: []string{"trixie"}}}
+	for name, c := range map[string]struct {
+		page discover.LevelPage
+		gets int
+	}{
+		"with an unread level":    {discover.LevelPage{Levels: []string{"contrib", "main"}, Unread: []string{"contrib"}, Done: true}, 2},
+		"without an unread level": {discover.LevelPage{Levels: []string{"main"}, Done: true}, 1},
+	} {
+		t.Run("R-CUR-007 a page "+name, func(t *testing.T) {
+			l := &fakeLender{}
+			e := newEngine(t, &unknownCatalogue{page: c.page}, l, defaults(), func() time.Time { return t0 })
+			for range 2 {
+				if _, err := e.Children(ctx, tgt, rq); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if gets, _ := l.totals(); gets != c.gets {
+				t.Fatalf("two identical calls sent %d requests, want %d", gets, c.gets)
+			}
+		})
+	}
+	t.Run("R-CUR-007 a cut page names the unread of its own levels", func(t *testing.T) {
+		cat := &unknownCatalogue{page: discover.LevelPage{Levels: []string{"contrib", "main", "non-free"}, Unread: []string{"contrib", "non-free"}}}
+		e := newEngine(t, cat, &fakeLender{}, defaults(), func() time.Time { return t0 })
+		p, err := e.Children(ctx, tgt, discover.LevelRequest{Level: rq.Level, Limit: 2})
+		if err != nil || !reflect.DeepEqual(p.Unread, []string{"contrib"}) {
+			t.Fatalf("%+v %v", p, err)
+		}
+	})
+}

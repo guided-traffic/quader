@@ -194,6 +194,9 @@ type LevelPage struct {
 	// Unknown says that the upstream does not have the level, told apart from a level it has that lists nothing (R-CUR-007,
 	// Q-CUR-165); nil where the level lists something or where the upstream does not tell the two apart. A page with it lists nothing.
 	Unknown *UnknownLevel
+	// Unread names the levels of this page that the upstream has and whose index Quader has not read yet, where the format answers
+	// from the indexes it read (Debian, Q-CUR-272); each is one of Levels. A page with them changes as soon as an index is read.
+	Unread []string
 }
 
 // UnknownLevel is why a level lists nothing: the upstream does not have it. A format sets it where its upstream tells an unknown level

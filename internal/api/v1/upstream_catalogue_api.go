@@ -206,7 +206,7 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	out := map[string]any{
-		"levels": listOf(page.Levels), "packages": pkgs, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
+		"levels": listOf(page.Levels), "unread": listOf(page.Unread), "packages": pkgs, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
 		"done": page.Done, "withheld": nil, "withheldNote": nil, "unknown": unknownLevel(c, page.Unknown),
 	}
 	withholding(out, c, withheld)

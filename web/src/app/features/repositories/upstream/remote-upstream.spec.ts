@@ -665,7 +665,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        c.levels[''] = { levels: ['trixie', 'bookworm'], packages: [], total: 2, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { levels: ['trixie', 'bookworm'], unread: [], packages: [], total: 2, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
       },
     });
     const bar = root.querySelector<HTMLElement>('[data-testid="upstream-levels"]')!;
@@ -685,8 +685,8 @@ describe('The tab Upstream of a remote repository', () => {
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
         const page = { total: 3, withheld: null, withheldNote: null, unknown: null };
-        c.levels[''] = { ...page, levels: ['trixie'], packages: [upstreamHit({ name: 'a-pkg' }), upstreamHit({ name: 'b-pkg' })], nextCursor: 'c1', done: false };
-        c.levels['#c1'] = { ...page, levels: ['trixie', 'bookworm'], packages: [upstreamHit({ name: 'b-pkg' }), upstreamHit({ name: 'c-pkg' })], nextCursor: null, done: true };
+        c.levels[''] = { ...page, levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'a-pkg' }), upstreamHit({ name: 'b-pkg' })], nextCursor: 'c1', done: false };
+        c.levels['#c1'] = { ...page, levels: ['trixie', 'bookworm'], unread: [], packages: [upstreamHit({ name: 'b-pkg' }), upstreamHit({ name: 'c-pkg' })], nextCursor: null, done: true };
       },
     });
     button(root, 'Load more').click();
@@ -702,7 +702,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        c.levels[''] = { levels: ['trixie'], packages: [upstreamHit({ name: 'common-lisp-controller' })], total: 38655, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'common-lisp-controller' })], total: 38655, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
         c.hits = [upstreamHit({ name: 'common-files' })];
       },
     });
@@ -731,7 +731,7 @@ describe('The tab Upstream of a remote repository', () => {
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'upstream', levels: ['namespace'], searchHint: 'dockerHub' });
         c.levels['guided-traffic'] = {
-          levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null,
+          levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null,
           unknown: { upstream: 'Docker Hub', rule: 'lowercaseDigits', forbidden: '-', suggestion: 'guidedtraffic' },
         };
       },
@@ -747,7 +747,7 @@ describe('The tab Upstream of a remote repository', () => {
     const plain = await open({ format: 'oci', url: '/projects/web/repositories/npmjs/upstream?level=guidedtraffik', fake: (c) => {
       c.capsAnswer = catalogueCaps({ search: 'upstream', levels: ['namespace'], searchHint: 'dockerHub' });
       c.levels['guidedtraffik'] = {
-        levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null,
+        levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null,
         unknown: { upstream: 'Docker Hub', rule: null, forbidden: null, suggestion: null },
       };
     } });
@@ -961,6 +961,37 @@ describe('Read the index of a Debian remote (R-DEB-036)', () => {
       },
     });
     expect(reader.root.querySelector('[data-testid="upstream-read-index"]')).toBeNull();
+  });
+
+  it('R-DEB-036 a component the release names and Quader has not read says so, with its own Read the index; a reader sees the word alone', async () => {
+    const suite = (c: FakeUpstreamCatalogueApi) => {
+      debCaps(c);
+      c.levels['trixie'] = {
+        levels: ['contrib', 'main', 'non-free'], unread: ['contrib', 'non-free'], packages: [], total: 3, nextCursor: null, done: true,
+        withheld: null, withheldNote: null, unknown: null,
+      };
+    };
+    const { root, fixture, downloads } = await open({ format: 'deb', url: '/projects/web/repositories/npmjs/upstream?level=trixie', fake: suite });
+    const rows = [...root.querySelectorAll<HTMLElement>('.level-children li')];
+    expect(rows.map((li) => text(li))).toEqual(['contrib not read yet Read the index', 'main', 'non-free not read yet Read the index']);
+    const read = rows[2]!.querySelector<HTMLButtonElement>('[data-testid="upstream-read-index-level"]')!;
+    expect(read.getAttribute('aria-label')).toBe('Read the index of trixie / non-free');
+    read.click();
+    await settle(fixture);
+    expect(downloads.starts).toEqual([{ level: 'index', section: 'trixie/non-free' }]);
+    expect(text(root.querySelector('[data-testid="upstream-index-read"]')!)).toBe('Reading the index of trixie / non-free from the upstream.');
+    await expectAccessible(root);
+
+    const reader = await open({
+      format: 'deb',
+      url: '/projects/web/repositories/npmjs/upstream?level=trixie',
+      fake: (c) => {
+        suite(c);
+        (TestBed.inject(SessionApi) as FakeSessionApi).allow = () => false;
+      },
+    });
+    expect([...reader.root.querySelectorAll('.level-children li')].map((li) => text(li))).toEqual(['contrib not read yet', 'main', 'non-free not read yet']);
+    expect(reader.root.querySelector('[data-testid="upstream-read-index-level"]')).toBeNull();
   });
 });
 

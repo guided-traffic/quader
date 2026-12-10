@@ -104,6 +104,23 @@
   margin: 0;
   padding: 0;
   list-style: none;
+
+  // A level not read yet carries its word and its Read the index on its own line (Q-CUR-272).
+  &.with-unread {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--quader-space-1) var(--quader-space-3);
+  }
+
+  .unread {
+    color: var(--quader-text-muted);
+  }
 }
 
 .enter-level {

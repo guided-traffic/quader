@@ -25935,9 +25935,14 @@ type UpstreamLevelPage struct {
 
 	// Unknown The upstream does not have this level, told apart from a level it has that lists nothing (Q-CUR-165); `null` where the
 	// level lists something or where the upstream does not tell the two apart.
-	Unknown      *UpstreamUnknownLevel `json:"unknown"`
-	Withheld     *int                  `json:"withheld"`
-	WithheldNote *string               `json:"withheldNote"`
+	Unknown *UpstreamUnknownLevel `json:"unknown"`
+
+	// Unread The levels of this page the upstream names and whose index Quader has not read yet, each one of `levels`, where the search
+	// reads the index Quader holds (Debian: a component or an architecture the suite's release names, a suite of the mirror; its
+	// **Read the index** reads it, Q-CUR-272). Empty for every other format.
+	Unread       []string `json:"unread"`
+	Withheld     *int     `json:"withheld"`
+	WithheldNote *string  `json:"withheldNote"`
 }
 
 // UpstreamPackage A package looked up by its exact name and one page of its versions (R-CUR-007, R-CUR-009).

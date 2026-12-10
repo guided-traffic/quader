@@ -473,6 +473,7 @@ async function answerGalaxy(page: Page): Promise<void> {
   await page.route(levelsUrl, (r) =>
     answer<'UpstreamLevelPage'>(r, {
       levels: [],
+      unread: [],
       packages: [
         galaxyHit('community.docker', {
           description: 'Modules and plugins for working with Docker',

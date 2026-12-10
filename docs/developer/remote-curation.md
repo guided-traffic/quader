@@ -210,7 +210,8 @@ Tests and what they cost (each run once):
 | `TestR_DEB_036_ATranslationsLongDescriptionsAreKeptByTheirDescriptionMD5`, `…AnInlineLongDescriptionIsKeyedAsAptKeysIt`, `…TheLongDescriptionsAreBounded` (`internal/formatdata/deb`) | unit | milliseconds | a `Translation-en` and a `Packages` of a few hundred bytes each; the bound's 8 KiB description built in memory |
 | `TestR_DEB_036_TheEnglishTranslationsAreParsedBesideThePackagesIndexes` (`internal/formats/deb/rows`), `TestR_DEB_036_ReadTheIndexTakesASuiteAComponentOrAnArchitecture` (`internal/formats/deb`) | unit | microseconds | none |
 | `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` (area `debremote`): a word of a long description is found only after the read, not by names only | integration | about 3 s | the stub's suite `stable`, a few KB |
-| "Read the index of a Debian remote (R-DEB-036, Q-CUR-270)" (`remote-upstream.spec.ts`, two cases) | Vitest | milliseconds | canned answers |
+| "Read the index of a Debian remote (R-DEB-036, Q-CUR-270)" (`remote-upstream.spec.ts`, three cases, the unread levels of Q-CUR-272 among them) | Vitest | milliseconds | canned answers |
+| `TestR_CUR_007_ADebianLevelListsWhatItsReleaseNamesAndMarksTheUnread` (`internal/formats/deb`), `TestR_CUR_007_APageWithAnUnreadLevelIsNotKept` (`internal/remotecuration/catalogue`): the levels a release names beside the parsed ones, `Unread` and the cache that keeps no such page (Q-CUR-272) | unit | milliseconds | the recorded InRelease of 32 KB |
 
 What a leg gains: the unit job well under a second; the integration shards about 9.6 s (npm 2.7 s and the sub-section, debremote 4.5 s with Read the index (Q-CUR-270),
 ociremote 2.3 s). A new format adds its `catalogue.go`, a kit fixture of a few kilobytes and no integration case of its own unless its catalogue

@@ -132,7 +132,7 @@ export class FakeUpstreamCatalogueApi extends UpstreamCatalogueApi {
   override async level(repository: string, path: readonly string[], cursor: string | null): Promise<UpstreamLevelPage> {
     this.calls.push(`level ${path.join('/')}${cursor ? ` #${cursor}` : ''}`);
     const key = path.join('/') + (cursor ? `#${cursor}` : '');
-    return this.levels[key] ?? { levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+    return this.levels[key] ?? { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
   }
 
   override async package(repository: string, name: string, cursor: string | null, filter: string): Promise<UpstreamPackage> {

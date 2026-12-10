@@ -164,7 +164,8 @@ func indexOfLevel(l discover.LevelRef) (dir, index string, err error) {
 }
 
 // Children implements [discover.Catalogue]: the root lists the suites the remote holds a release of and those of its mirror, a suite
-// the components of its parsed binary indexes, a component their architectures, and an architecture the names of its index.
+// the components of its parsed binary indexes and those its release names, a component their architectures and those the release names,
+// and an architecture the names of its index. A level named but not parsed is Unread (Q-CUR-272): Read the index reads it.
 func (a remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
 	st, repoID, err := a.catalogueStore(u)
 	if err != nil {
@@ -190,44 +191,107 @@ func (a remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq dis
 	if err != nil {
 		return discover.LevelPage{}, err
 	}
-	set := map[string]bool{}
-	switch len(rq.Level.Path) {
-	case 0:
-		for _, s := range suites {
-			set[suiteName(s.Dir)] = true
+	read := parsedLevels(suites, rq.Level.Path)
+	named, known, err := a.namedLevels(ctx, u, rq.Level.Path)
+	if err != nil {
+		if len(read) == 0 {
+			return discover.LevelPage{}, err
 		}
-		for _, s := range SettingsOf(u.Settings()).Mirror.Suites {
-			set[suiteName(s)] = true
-		}
-	default:
-		dir := suiteDir(rq.Level.Path[0])
-		for _, s := range suites {
-			if s.Dir != dir {
-				continue
-			}
-			for _, idx := range s.Indexes {
-				comp, rest, ok := strings.Cut(idx, "/binary-")
-				arch, _, ok2 := strings.Cut(rest, "/")
-				switch {
-				case !ok || !ok2:
-				case len(rq.Level.Path) == 1:
-					set[comp] = true
-				case comp == rq.Level.Path[1]:
-					set[arch] = true
-				}
-			}
+		// The release does not read now: the level lists what Quader parsed, as before the release named more.
+		named, known = nil, true
+	}
+	unread := map[string]bool{}
+	for _, n := range named {
+		if !read[n] {
+			unread[n] = true
 		}
 	}
-	names := make([]string, 0, len(set))
-	for n := range set {
+	names := make([]string, 0, len(read)+len(unread))
+	for n := range read {
+		names = append(names, n)
+	}
+	for n := range unread {
 		names = append(names, n)
 	}
 	sort.Strings(names)
 	if len(names) == 0 && len(rq.Level.Path) > 0 {
-		return levelKnown(ctx, u, rq.Level.Path)
+		if !known {
+			return discover.LevelPage{Total: 0, Done: true, Unknown: &discover.UnknownLevel{}}, nil
+		}
+		return discover.LevelPage{Total: 0, Done: true}, nil
 	}
 	page, next, done := pageStrings(names, rq.Cursor, pageSize(rq.Limit, discover.MaxLevelEntries))
-	return discover.LevelPage{Levels: page, Total: len(names), Cursor: next, Done: done}, nil
+	var pageUnread []string
+	for _, n := range page {
+		if unread[n] {
+			pageUnread = append(pageUnread, n)
+		}
+	}
+	return discover.LevelPage{Levels: page, Total: len(names), Cursor: next, Done: done, Unread: pageUnread}, nil
+}
+
+// parsedLevels is what the remote parsed below a level: at the root the suites it holds a parsed index of, at a suite the components of
+// its parsed binary indexes, at a component their architectures.
+func parsedLevels(suites []rows.CatalogueSuite, path []string) map[string]bool {
+	set := map[string]bool{}
+	if len(path) == 0 {
+		for _, s := range suites {
+			set[suiteName(s.Dir)] = true
+		}
+		return set
+	}
+	dir := suiteDir(path[0])
+	for _, s := range suites {
+		if s.Dir != dir {
+			continue
+		}
+		for _, idx := range s.Indexes {
+			comp, rest, ok := strings.Cut(idx, "/binary-")
+			arch, _, ok2 := strings.Cut(rest, "/")
+			switch {
+			case !ok || !ok2:
+			case len(path) == 1:
+				set[comp] = true
+			case comp == path[1]:
+				set[arch] = true
+			}
+		}
+	}
+	return set
+}
+
+// namedLevels is what the upstream names below a level, read or not: at the root the suites of the mirror (no request), at a suite the
+// Components of its release, at a component the release's Architectures, at most the two requests of the release (the stored copy while
+// it is fresh). known is false when the upstream has no release of the suite, or the release's Components does not name the component;
+// a release without the field, or one that does not read, names nothing and leaves the level known (as [levelKnown] does).
+func (a remoteAdapter) namedLevels(ctx context.Context, u discover.Upstream, path []string) (names []string, known bool, err error) {
+	if len(path) == 0 {
+		for _, s := range SettingsOf(u.Settings()).Mirror.Suites {
+			names = append(names, suiteName(s))
+		}
+		return names, true, nil
+	}
+	text, found, err := suiteRelease(ctx, u, suiteDir(path[0]))
+	switch {
+	case err != nil:
+		return nil, false, err
+	case !found:
+		return nil, false, nil
+	case text == nil:
+		return nil, true, nil
+	}
+	p, err := control.Parse(text)
+	if err != nil {
+		return nil, true, nil //nolint:nilerr // a release that does not parse names nothing; the remote's own read reports it
+	}
+	comps := strings.Fields(p.Value("Components"))
+	if len(path) == 1 {
+		return comps, true, nil
+	}
+	if len(comps) > 0 && !containsString(comps, path[1]) {
+		return nil, false, nil
+	}
+	return strings.Fields(p.Value("Architectures")), true, nil
 }
 
 // levelKnown is the page of a suite, a component or an architecture that lists nothing (Q-CUR-165): unknown when the upstream has no
