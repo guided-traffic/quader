@@ -26,6 +26,7 @@ import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
 import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
+import { englishLocators, pageWords } from './walk-words-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = new ESLint({ cwd: root });
@@ -491,6 +492,16 @@ test("a journey's text named by its ID must be a plain unit of the translation f
   assert.match(found[0].problem, /the code says "Malware scan" and messages.xlf "Malware"/);
   assert.match(found[1].problem, /no plain source/);
   assert.match(found[3].problem, /no plain German target/);
+  // A walk of the renders names the run's language: its ID is held to both files.
+  const walk = ["await page.getByRole('button', { name: ui('nav.a', locale) }).click();", "await page.getByRole('button', { name: ui('nav.e', locale) }).click();"].join('\n');
+  const withKeys = `${en}<unit id="nav.e">\n<segment>\n<source>Keys</source>\n</segment>\n</unit>\n`;
+  assert.deepEqual(
+    journeyTextFindings(walk, withKeys, de, code).map((f) => [f.line, f.id, f.problem]),
+    [[2, 'nav.e', 'no plain German target of the ID in the translation file']],
+  );
+  // A template's text keeps the white space around it in the source; the code's words are the same words.
+  const spaced = '<unit id="nav.f">\n<segment>\n<source> (signatures)</source>\n</segment>\n</unit>\n';
+  assert.deepEqual(journeyTextFindings("await page.getByRole('button', { name: ui('nav.f') });", spaced, de, ['<span i18n="@@nav.f"> (signatures)</span>']), []);
 });
 
 test("a test name that carries a decision's number fails the check, one that carries a requirement ID passes", () => {
@@ -806,4 +817,54 @@ test("a render's answer with a body past the typed helpers fails the rule; the h
   for (const text of good) assert.deepEqual(untypedAnswers(text), [], text);
   // The mark without its reason is no mark.
   assert.equal(untypedAnswers('// answer-untyped:\nawait route.fulfill({ body: x });').length, 1);
+});
+
+test("a walk that locates or asserts English words of the pages fails the rule; a place, an ID, a value and a marked literal pass", () => {
+  const unit = (id, en, de) => [`<unit id="${id}">\n<segment>\n<source>${en}</source>\n</segment>\n</unit>`, `<unit id="${id}">\n<segment>\n<source>${en}</source>\n<target>${de}</target>\n</segment>\n</unit>`];
+  const units = [
+    unit('a.delete', 'Delete', 'Löschen'),
+    unit('a.private', 'Private', 'Privat'),
+    unit('a.retry', 'Retry', 'Erneut versuchen'),
+    unit('a.details', 'Details', 'Details'),
+    unit('a.actions', 'Actions for <ph id="0" equiv="name"/>', 'Aktionen für <ph id="0" equiv="name"/>'),
+    unit('a.limited', 'Too many searches. Suggestions return in <ph id="0" equiv="seconds"/> s.', 'Zu viele Suchen. Vorschläge kommen in <ph id="0" equiv="seconds"/> s wieder.'),
+    unit('a.save', 'Save changes', 'Änderungen speichern'),
+    unit('a.main', 'Main', 'Haupt'),
+  ];
+  const words = pageWords(units.map((u) => u[0]).join('\n'), units.map((u) => u[1]).join('\n'));
+  const bad = [
+    "await page.getByRole('button', { name: 'Delete' }).click();",
+    "await page.getByRole('radio', { name: /^Private/ }).check();",
+    "await page.getByRole('button', { name: 'Actions for scanner-trivy' }).click();",
+    'await page.getByRole(\'button\', { name: `Actions for ${name}` }).click();',
+    "await expect(page.locator('.status')).toContainText('Too many searches');",
+    "await page.getByRole('button', { name: 'Save changes (signatures)' }).click();",
+    "await expect(page.locator('main notice button', { hasText: 'Retry' })).toBeVisible();",
+    "await expect(page.getByText(narrow ? 'Private' : 'Details')).toBeVisible();",
+    // The words a selector reads: an attribute a person hears, and Playwright's text selectors.
+    "await drawer.locator('select[aria-label=\"Private\"]').selectOption('x');",
+    "await page.locator('main button:has-text(\"Save changes\")').click();",
+    // A helper of the file that passes its parameter on as a name takes words there.
+    "const heading = (name: string) => list.getByRole('group', { name, exact: true });\nawait expect(heading('Private')).toBeVisible();",
+  ];
+  for (const text of bad) assert.equal(englishLocators(text, words).length, 1, text);
+  assert.deepEqual(
+    englishLocators("const a = 1;\nawait page.getByLabel('Delete').click();", words).map((f) => [f.line, f.literal, f.id, f.german]),
+    [[2, "'Delete'", 'a.delete', 'Löschen']],
+  );
+  const good = [
+    "await page.getByRole('button', { name: ui('a.delete', locale) }).click();",
+    "await page.locator('main #class-private').check();",
+    "await page.locator('main [data-testid=\"delete\"]').click();",
+    "await page.locator('main button[aria-label=\"scanner-trivy\"]').click();",
+    "await page.getByRole('button', { name: 'Details' }).click();",
+    "await expect(page.locator('main quader-error-notice button', { hasText: /^(Retry|Erneut versuchen)$/ })).toBeVisible();",
+    "await page.getByRole('button', { name: 'scanner-trivy' }).click();",
+    "await answer<'Item'>(route, { name: 'Delete', state: 'Private' });",
+    "await takeOption(page, 'main'); // walk-words: the branch's name",
+    "// walk-words: the server's word, shown as it is\nawait expect(page.getByText('Main', { exact: true })).toBeVisible();",
+  ];
+  for (const text of good) assert.deepEqual(englishLocators(text, words), [], text);
+  // The mark without its reason is no mark.
+  assert.equal(englishLocators("// walk-words:\nawait page.getByText('Delete').click();", words).length, 1);
 });

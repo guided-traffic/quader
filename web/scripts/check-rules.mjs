@@ -42,6 +42,9 @@
 //  - Q-ARCH-1108: a render answers a call with a body only through the typed helpers of e2e/renders/answer.ts, whose bodies
 //    `npm run lint` type-checks against the API's schemas; a body no schema describes carries `answer-untyped: <why>`
 //    (render-answers-rule.mjs).
+//  - Q-ARCH-1109: a walk of the renders locates and asserts no English words of the pages: a control by its place or by
+//    `ui(id, locale)`, so that the German pass can walk it; a literal whose English is the point carries `walk-words: <why>`
+//    (walk-words-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +68,7 @@ import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStops
 import { countsWithoutOne } from './plural-rule.mjs';
 import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
+import { englishLocators, pageWords } from './walk-words-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -348,6 +352,20 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
     for (const { line, problem } of untypedAnswers(readFileSync(file, 'utf8'))) {
       failed = true;
       console.error(`Q-ARCH-1108: ${relative(root, file)}:${line}: ${problem}`);
+    }
+  }
+}
+
+// A walk finds its controls by their place or by their ID, so that the German pass (UI_RENDERS_LOCALE=de) walks the same screens.
+{
+  const locales = join(root, 'src/locale');
+  const words = pageWords(readFileSync(join(locales, 'messages.xlf'), 'utf8'), readFileSync(join(locales, 'messages.de.xlf'), 'utf8'));
+  for (const file of [...walk(join(root, 'e2e/renders'))].filter((p) => p.endsWith('.ts'))) {
+    for (const { line, literal, id, german } of englishLocators(readFileSync(file, 'utf8'), words)) {
+      failed = true;
+      console.error(
+        `Q-ARCH-1109: ${relative(root, file)}:${line}: ${literal} holds English words of the pages (${id}, German "${german}"); find the control by its place or by ui(<the ID its component gives the words>, locale), or mark the literal with walk-words: <why>`,
+      );
     }
   }
 }

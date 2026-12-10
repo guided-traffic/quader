@@ -1,6 +1,8 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
 import { amend, answer, read, problem, Schema } from './answer';
 import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, delegatedPolicy, exposureRule, instancePolicy, kinds, mainProject, otherProject, projectMapping, projectPolicy, systemMapping } from './seed';
+import { locale } from './paths';
+import { ui } from '../texts';
 
 /**
  * The states of the pages and the shell that need the real page behind them (WP3 of the render guard's plan, R-UI-173, R-UI-175):
@@ -402,7 +404,7 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   });
   await page.reload();
   // The section renders its keys once it is opened: found by its heading.
-  const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: 'Signing keys' });
+  const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('ci.issuer.keys', locale) });
   await toggle.click();
   const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
   const table = section.locator('[data-testid="deb-key-table"]');

@@ -534,6 +534,7 @@ export async function* valkeyDegraded(page: Page): AsyncGenerator<string> {
 export async function* valkeyModes(page: Page): AsyncGenerator<string> {
   const info = '**/api/v1/system/info';
   await reloadWith<'SystemInfo'>(page, info, (b) => ({ ...b, valkey: { ...b.valkey, mode: 'endpoint', primaryName: '', sentinels: 0 } }));
+  // walk-words: the mode as the server names it, which the page shows as it is in either language.
   await expect(page.locator('main').getByText('endpoint', { exact: true })).toBeVisible();
   yield 'valkey-endpoint';
   await reloadWith<'SystemInfo'>(page, info, (b) => ({ ...b, valkey: { ...b.valkey, mode: 'sentinel', primaryName: 'quader', sentinels: 3 } }));

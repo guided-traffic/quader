@@ -14840,6 +14840,33 @@ layout leg of CI, after the release.
 `check-rules.mjs`, tested in `lint-rules.test.mjs`), the `lint` script of [package.json](../../web/package.json)
 (`tsc -p e2e/tsconfig.json`), the Bastion's read types in [answers.ts](../../web/src/bastion/data/answers.ts).
 
+### Q-ARCH-1109 · The walks of the renders find their controls by place or by message ID, never by English words
+
+Status: **Decided by the development agent**; it stands until the owner objects.
+
+Context: the German pass of the renders (`UI_RENDERS_LOCALE=de`, Q-UI-1048) walks the screens marked `de`. Walks found buttons,
+headings and dialogs by their English names, so the pass stopped at the first one (the project switcher's walk, the new OCI remote's)
+and the screens behind them were never rendered in German; a step guarded by a count was skipped in German without a failure.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A walk finds a control by its place (a selector, a test id, a value) or by `ui(id, locale)` of `e2e/texts.ts`, and a rule of `check-rules.mjs` reports a literal where a walk locates or asserts words that messages.xlf holds with a different German; a literal whose English is the point carries `walk-words: <why>` (chosen) | Every walk of `e2e/renders` is language-independent | The German pass walks every screen it is given; the guard adds about 1.2 s to `make web-lint` | Words built at run time (a `new RegExp` of a variable) or passed through a helper of another file are not seen |
+| (b) Hold only the walks of screens marked `de` | The rule follows each `de` screen's walk | Fewer walks to change | A screen turned to `de` later fails only in the German pass, which runs locally |
+| (c) German alternatives in the walks' regexes | `/^(Retry\|Erneut versuchen)$/` | No ID needed | Two languages to keep in step by hand, and a third doubles them again |
+
+**Choice:** (a). **Rationale:** the ID follows a change of the words without a search, the rule's whole scope is small (no walk of
+`e2e/renders` holds such a literal now), and a screen can be marked `de` without touching its walk. The screens the change freed are
+marked `de`, each with one kind of user where it has several (Q-UI-1090); the German pass stays local, so no CI leg gains a second.
+
+**Applied:** [walk-words-rule.mjs](../../web/scripts/walk-words-rule.mjs) (run by `check-rules.mjs`, tested in `lint-rules.test.mjs`),
+the walks of [screens.ts](../../web/e2e/renders/screens.ts), [bastions.ts](../../web/e2e/renders/bastions.ts) and
+[states.ts](../../web/e2e/renders/states.ts); [journey-texts-rule.mjs](../../web/scripts/journey-texts-rule.mjs) compares the code's
+words with messages.xlf as the page's name takes them, white space squeezed. The German pass of the freed screens found four texts a
+person typed in a German page without `translate="no"` (R-UI-214): the reason of a release in the signature gate, a limit rule's
+note and its profile's name, and the profile's name in the usage page's sentence of the rule; the release's reason of the malware
+finds, written the same way, is marked with them. A technical token's name in the question before its deletion is now a value of
+the sentence (Q-UI-1213).
+
 ## What this does not cover
 
 

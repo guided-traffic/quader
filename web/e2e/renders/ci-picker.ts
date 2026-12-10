@@ -170,7 +170,7 @@ export async function* pickerSteps(page: Page): AsyncGenerator<string> {
   await takeOption(page, 'acme-corp/payments-api');
   await openStep(page, 2);
   yield 'branches';
-  await takeOption(page, 'main');
+  await takeOption(page, 'main'); // walk-words: the branch's name, not a word of the pages
   await openStep(page, 3);
   await takeOption(page, 'production');
   await expect(dialog(page).locator('[data-testid="picker-summary"]')).toBeVisible();
@@ -271,7 +271,7 @@ export async function* pickerBitbucket(page: Page): AsyncGenerator<string> {
   await takeOption(page, 'acme/portal-cli');
   yield '';
   await openStep(page, 2);
-  await takeOption(page, 'main');
+  await takeOption(page, 'main'); // walk-words: the branch's name, not a word of the pages
   yield 'branch';
   await dialog(page).locator('button.btn-confirm').click();
   await expect(dialog(page)).toHaveCount(0);

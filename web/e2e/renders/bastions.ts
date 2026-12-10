@@ -1,6 +1,8 @@
 import { Locator, Page, expect } from '@playwright/test';
 import { Schema, amend, answer as respond } from './answer';
 import { Api, expectStatus, mainProject, psql } from './seed';
+import { locale } from './paths';
+import { ui } from '../texts';
 
 /**
  * The Bastions screen's direct reads from the object store (bastion.md R-BAS-071), answered in the browser: the render profile has no
@@ -944,7 +946,7 @@ async function answer(page: Page, frankfurtOn: boolean, connections: readonly Co
 export async function* bastionsHandover(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Bastions', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: ui('bastions.heading', locale), level: 1 })).toBeVisible();
   // The seed's registration, opened; the profile's own Bastion (`make ui-dev-bastion`, registered as `ui-dev` by the render run) may
   // stand beside it, folded.
   await expect(page.locator('main quader-bastion-card', { hasText: seededBastion.name })).toBeVisible();
@@ -955,7 +957,7 @@ export async function* bastionsHandover(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-empty-state')).toBeVisible();
   yield 'empty';
   await answer(page, true, readable);
-  await expect(page.getByRole('switch', { name: 'Direct reads from the object store for dmz-frankfurt-edge' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('main quader-bastion-card', { hasText: 'dmz-frankfurt-edge' }).locator('[data-testid="bastion-handover-row"] [role="switch"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('main [data-testid="bastion-declared"]')).toBeVisible();
   yield 'switch';
   await answer(page, true, blocked);
@@ -1085,7 +1087,7 @@ export async function* auditDataKeys(page: Page): AsyncGenerator<string> {
   );
   await page.reload();
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('main td.action', { hasText: 'Data key of a file handed to a Bastion' }).first()).toBeVisible();
+  await expect(page.locator('main td.action', { hasText: ui('audit.action.bastion.data_key.handed', locale) }).first()).toBeVisible();
   yield '';
   await page.unroute(isList);
 }

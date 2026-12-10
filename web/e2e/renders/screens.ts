@@ -461,7 +461,7 @@ async function* systemRepositories(page: Page): AsyncGenerator<string> {
 
 /** The repositories of every project with the project chosen in the drawer (Q-UI-1042). */
 const projectFilter = async (drawer: Locator): Promise<void> => {
-  await drawer.getByRole('combobox', { name: 'Project' }).selectOption(mainProject);
+  await drawer.getByRole('combobox', { name: ui('repo.col.project', locale) }).selectOption(mainProject);
 };
 
 /**
@@ -490,42 +490,42 @@ async function* projectDetails(page: Page): AsyncGenerator<string> {
 /** The repository list of the main project with two filters set: a format and a class. */
 const repositoryChips = async (drawer: Locator): Promise<void> => {
   await drawer.getByRole('combobox', { name: 'Format' }).selectOption('npm');
-  await drawer.getByRole('combobox', { name: 'Class' }).selectOption('local');
+  await drawer.getByRole('combobox', { name: ui('repo.col.class', locale) }).selectOption('local');
 };
 
 /** The packages of the main project with three filters set: a type, a repository and a period. */
 const packageChips = async (drawer: Locator): Promise<void> => {
   await drawer.getByRole('checkbox', { name: 'npm', exact: true }).check();
   await drawer.getByRole('checkbox', { name: `${mainProject}/npm-vendor`, exact: true }).check();
-  await drawer.getByRole('combobox', { name: 'Created' }).selectOption('30');
+  await drawer.getByRole('combobox', { name: ui('pkg.filter.created', locale) }).selectOption('30');
 };
 
 /** The findings of the main project with five filters set: more chips than fit beside **Filters** at 390 px. */
 const findingChips = async (drawer: Locator): Promise<void> => {
-  await drawer.getByRole('checkbox', { name: 'Critical', exact: true }).check();
-  await drawer.getByRole('checkbox', { name: 'High', exact: true }).check();
+  await drawer.getByRole('checkbox', { name: ui('vuln.severity.critical', locale), exact: true }).check();
+  await drawer.getByRole('checkbox', { name: ui('vuln.severity.high', locale), exact: true }).check();
   await drawer.getByRole('checkbox', { name: `${mainProject}/npm-vendor`, exact: true }).check();
-  await drawer.getByLabel('Fix available').selectOption('true');
-  await drawer.getByRole('combobox', { name: 'Kind' }).selectOption('vulnerability');
+  await drawer.getByLabel(ui('vuln.filter.fix', locale)).selectOption('true');
+  await drawer.getByRole('combobox', { name: ui('vuln.filter.kind', locale) }).selectOption('vulnerability');
 };
 
 /** The security dashboard's drawer with two projects (one with a long name) and a severity set (R-UI-159, Q-UI-624). */
 const securityChips = async (drawer: Locator): Promise<void> => {
   await drawer.getByRole('checkbox', { name: 'Web frontend', exact: true }).check();
   await drawer.getByRole('checkbox', { name: 'Customer portal release engineering and delivery', exact: true }).check();
-  await drawer.getByRole('checkbox', { name: 'Critical', exact: true }).check();
+  await drawer.getByRole('checkbox', { name: ui('vuln.severity.critical', locale), exact: true }).check();
 };
 
 /** The audit log filtered by a resource, its kind and its identifier (Q-UI-998): the events of the advisory sync's task. */
 const auditResource = async (drawer: Locator): Promise<void> => {
-  await drawer.getByLabel('Resource kind', { exact: true }).fill('task');
-  await drawer.getByLabel('Resource ID', { exact: true }).fill('vuln-sync-osv');
+  await drawer.getByLabel(ui('audit.filter.resource-type', locale), { exact: true }).fill('task');
+  await drawer.getByLabel(ui('audit.filter.resource-id', locale), { exact: true }).fill('vuln-sync-osv');
 };
 
 /** The users with two filters set. */
 const userChips = async (drawer: Locator): Promise<void> => {
   await drawer.getByLabel('Status').selectOption('active');
-  await drawer.getByLabel('Origin').selectOption('jit');
+  await drawer.getByLabel(ui('users.origin', locale)).selectOption('jit');
 };
 
 /**
@@ -820,10 +820,10 @@ function uploadedItem(url: URL): Schema<'Item'> {
 
 async function* folderOperations(page: Page): AsyncGenerator<string> {
   yield '';
-  if ((await page.getByRole('button', { name: 'Upload files' }).count()) === 0) return;
-  await page.getByRole('button', { name: 'Upload files' }).click();
+  if ((await page.getByRole('button', { name: ui('files.upload', locale) }).count()) === 0) return;
+  await page.getByRole('button', { name: ui('files.upload', locale) }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { name: 'Upload files' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: ui('upload.title', locale) })).toBeVisible();
   await dialog.locator('input[type=file]').setInputFiles({
     name: 'design-system-2.5.0-release-notes-for-the-customer-portal-frontend.md',
     mimeType: 'text/markdown',
@@ -833,28 +833,28 @@ async function* folderOperations(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/projects/*/repositories/*/content/**', (route) =>
     route.request().method() === 'PUT' ? answer<'Item'>(route, uploadedItem(new URL(route.request().url())), { status: 201 }) : route.fallback(),
   );
-  await dialog.getByRole('button', { name: 'Upload', exact: true }).click();
-  await expect(dialog.getByText('uploaded', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: ui('files.upload-verb', locale), exact: true }).click();
+  await expect(dialog.getByText(ui('upload.state.done', locale), { exact: true })).toBeVisible();
   yield 'uploaded';
   await page.unroute('**/api/v1/projects/*/repositories/*/content/**');
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'New folder' }).click();
-  await page.getByLabel('Folder name').fill('2026/q4-hotfixes');
+  await dialog.getByRole('button', { name: ui('upload.close', locale) }).click();
+  await page.getByRole('button', { name: ui('files.new-folder', locale) }).click();
+  await page.getByLabel(ui('folder.name', locale)).fill('2026/q4-hotfixes');
   yield 'new-folder';
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'More actions for this folder' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Delete folder' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: ui('folder.cancel', locale) }).click();
+  await page.getByRole('button', { name: ui('files.folder-actions', locale) }).click();
+  await expect(page.getByRole('menuitem', { name: ui('files.delete-folder', locale) })).toBeVisible();
   yield 'folder-menu';
-  await page.getByRole('menuitem', { name: 'Delete folder' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Delete releases/design-system/2.5.0?');
+  await page.getByRole('menuitem', { name: ui('files.delete-folder', locale) }).click();
+  await expect(page.getByRole('dialog')).toContainText('releases/design-system/2.5.0');
   yield 'delete-folder';
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: ui('confirm.cancel', locale) }).click();
 }
 
 /** A deep path as it opens, then, where it is narrow, with the folders in between opened from their menu (Q-UI-521). */
 async function* deepPath(page: Page): AsyncGenerator<string> {
   yield '';
-  const more = page.getByRole('button', { name: 'Show the folders in between' });
+  const more = page.getByRole('button', { name: ui('files.trail.between', locale) });
   if (!(await more.isVisible())) return;
   await more.click();
   await expect(page.getByRole('menu')).toBeVisible();
@@ -901,20 +901,20 @@ async function* docNoneChangelog(page: Page): AsyncGenerator<string> {
 async function* fileView(page: Page): AsyncGenerator<string> {
   yield '';
   await page.getByRole('button', { name: /^Details/ }).click();
-  await expect(page.getByText('Counts reach the database within a minute of a download.')).toBeVisible();
+  await expect(page.getByText(ui('files.stats.hint', locale))).toBeVisible();
   yield 'details';
-  const remove = page.locator('.file-actions').getByRole('button', { name: 'Delete' });
+  const remove = page.locator('.file-actions').getByRole('button', { name: ui('files.delete', locale) });
   if ((await remove.count()) === 0) return;
   await remove.click();
-  await expect(page.getByRole('dialog')).toContainText('The file is deleted for good.');
+  await expect(page.getByRole('dialog')).toContainText(ui('files.delete.file', locale));
   yield 'delete';
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: ui('confirm.cancel', locale) }).click();
 }
 
 /** A version's details of the ClamAV definitions with the fold of the archive's checksums open (R-UI-194). */
 async function openChecksums(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Checksums of the archive/ }).click();
-  await expect(page.getByText('MD5 computed by Quader')).toBeVisible();
+  await page.getByRole('button', { name: opening(ui('clamav.checksums', locale)) }).click();
+  await expect(page.getByText(ui('clamav.fact.computed-md5', locale))).toBeVisible();
 }
 
 /** The file of `upstream/clamav` the file page of a system repository shows: a signature database as the task stores it. */
@@ -959,7 +959,7 @@ async function* systemFileView(page: Page): AsyncGenerator<string> {
   await expect(page.locator('[data-testid="file-system"]')).toBeVisible();
   yield '';
   await page.getByRole('button', { name: /^Details/ }).click();
-  await expect(page.getByText('Counts reach the database within a minute of a download.')).toBeVisible();
+  await expect(page.getByText(ui('files.stats.hint', locale))).toBeVisible();
   yield 'details';
   await page.unroute(`${base}/items?**`);
   await page.unroute(`${base}/stats?**`);
@@ -976,8 +976,8 @@ async function* systemRows(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main tbody th[scope="row"] .badge', { hasText: /^System$/ })).toHaveCount(1);
   await expect(page.locator('main tbody td.class-cell', { hasText: /^\s*settings\s*System\s*$/ })).toHaveCount(1);
   yield '';
-  await page.getByRole('button', { name: 'Actions for scanner-trivy' }).click();
-  await expect(page.locator('.menu').getByRole('menuitem', { name: 'Files' })).toBeVisible();
+  await page.locator('main tbody tr', { has: page.getByRole('link', { name: 'scanner-trivy', exact: true }) }).locator('button[aria-haspopup]').click();
+  await expect(page.locator('.menu').getByRole('menuitem', { name: ui('repo.content.files-menu', locale) })).toBeVisible();
   yield 'menu';
   await page.keyboard.press('Escape');
 }
@@ -986,7 +986,7 @@ async function* systemRows(page: Page): AsyncGenerator<string> {
 async function* systemSuggestions(page: Page): AsyncGenerator<string> {
   yield '';
   const narrow = (page.viewportSize()?.width ?? 1440) < 576;
-  if (narrow) await page.getByRole('button', { name: 'Search', exact: true }).click();
+  if (narrow) await page.getByRole('button', { name: ui('search.label', locale), exact: true }).click();
   else await page.locator('#global-search').click();
   await page.locator('#global-search').fill('scanner');
   await expect(page.locator('#search-suggestions [role=option]', { hasText: 'scanner-trivy' })).toContainText('System');
@@ -996,12 +996,12 @@ async function* systemSuggestions(page: Page): AsyncGenerator<string> {
 /** A folder with more entries than a page holds, then filtered while a page is still to load, then with every page loaded. */
 async function* manyEntries(page: Page): AsyncGenerator<string> {
   yield '';
-  const filter = page.getByRole('searchbox', { name: 'Filter files' });
+  const filter = page.getByRole('searchbox', { name: ui('repo.content.filter-files', locale) });
   await filter.fill('00');
-  await expect(page.getByText('The filter searches the 200 entries loaded so far.')).toBeVisible();
+  await expect(page.locator('main .filter-note')).toContainText('200');
   yield 'filtered';
   await filter.fill('');
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: ui('list.load-more', locale) }).click();
   await expect(page.locator('main tbody tr')).toHaveCount(230);
   yield 'more';
 }
@@ -1009,7 +1009,7 @@ async function* manyEntries(page: Page): AsyncGenerator<string> {
 /** The list as it opens, then sorted by its Detected button: the click fails where the button cannot be reached. */
 async function* sortByDetection(page: Page): AsyncGenerator<string> {
   yield '';
-  await page.locator('th').getByRole('button', { name: 'Detected', exact: true }).click();
+  await page.locator('th').getByRole('button', { name: ui('vuln.col.detected', locale), exact: true }).click();
   await expect(page).toHaveURL(/sort=detectedAt/);
   yield 'sorted';
 }
@@ -1098,7 +1098,7 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   // Angular checks the keys of a list only where it compares the list with the one before, never on its first render after the reload:
   // one read more, as the page's timer makes every 15 s, so that a key given twice fails this step on every run, not once in three.
   const reread = page.waitForResponse(replicas);
-  await page.getByRole('button', { name: 'Refresh now', exact: true }).click();
+  await page.getByRole('button', { name: ui('system.refresh', locale), exact: true }).click();
   await reread;
   await page.waitForLoadState('networkidle');
   yield 'replicas-lost';
@@ -1293,15 +1293,15 @@ async function* searchField(page: Page): AsyncGenerator<string> {
   const field = page.locator('#global-search');
   const list = page.locator('#search-suggestions');
   const heading = (name: string | RegExp) => list.getByRole('group', { name, exact: typeof name === 'string' });
-  if (narrow) await page.getByRole('button', { name: 'Search', exact: true }).click();
+  if (narrow) await page.getByRole('button', { name: ui('search.label', locale), exact: true }).click();
   else await field.click();
   await expect(list).toBeVisible();
-  const admin = (await heading('Admin area').count()) > 0;
+  const admin = (await heading(ui('search.group.admin-area', locale)).count()) > 0;
   yield 'search-empty';
   // An anonymous visitor reads the public repository collections of the platform project only.
-  const anonymous = (await page.getByRole('link', { name: 'Sign in' }).count()) > 0;
+  const anonymous = (await page.getByRole('link', { name: ui('shell.sign-in', locale) }).count()) > 0;
   await field.fill(anonymous ? 'coll' : 'web');
-  await expect(heading('Repositories')).toBeVisible();
+  await expect(heading(ui('search.group.repositories', locale))).toBeVisible();
   yield 'search-typing';
   // The other states are a signed-in user's; an anonymous visitor's list differs only in what it may read.
   if (narrow || anonymous) return;
@@ -1309,46 +1309,47 @@ async function* searchField(page: Page): AsyncGenerator<string> {
   await expect(list.locator('[role=option]').first()).toContainText('release-candidates');
   yield 'search-long';
   await field.fill('zzqx');
-  await expect(page.locator('.search-status')).toContainText('Nothing you may read matches');
+  await expect(page.locator('.search-status')).toContainText('zzqx');
   yield 'search-none';
   if (admin) {
     await field.fill('us');
-    await expect(heading(/^Admin pages/)).toBeVisible();
+    await expect(heading(opening(ui('search.group.admin-pages', locale)))).toBeVisible();
     yield 'search-admin';
   }
   await page.locator('.search-filter').click();
   await expect(page.locator('.search-filter-menu')).toBeVisible();
   yield 'search-filter-menu';
-  await page.getByRole('menuitemradio', { name: 'Packages' }).click();
+  await page.getByRole('menuitemradio', { name: ui('search.group.packages', locale) }).click();
   await field.fill('acme');
-  await expect(heading('Packages')).toBeVisible();
+  await expect(heading(ui('search.group.packages', locale))).toBeVisible();
   yield 'search-chip';
   await routeTooMany(page, 30);
   await field.fill('acme-ui');
-  await expect(page.locator('.search-status')).toContainText('Too many searches');
+  // The seconds the answer named, in the sentence of either language.
+  await expect(page.locator('.search-status')).toContainText(/\b30\b/);
   yield 'search-limited';
 }
 
 /** Below 1024 px the side bar is a drawer behind the top bar's menu button (R-UI-002). */
 async function openSidebar(page: Page): Promise<void> {
   if ((page.viewportSize()?.width ?? 1440) >= 1024) return;
-  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.getByRole('button', { name: ui('shell.menu', locale) }).click();
   await expect(page.locator('aside.sidebar')).toBeVisible();
 }
 
 /** The admin area with its side bar shown, pinned or in the drawer: no entry Projects and none Repositories (Q-UI-1040). */
 async function* adminSidebarShown(page: Page): AsyncGenerator<string> {
   await openSidebar(page);
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const nav = page.getByRole('navigation', { name: ui('shell.nav', locale) });
   await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Repositories', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: ui('nav.repositories', locale), exact: true })).toHaveCount(0);
   yield '';
 }
 
 /** The page with its side bar shown: as it is where the side bar is pinned, the drawer opened below 1024 px. */
 async function* sidebarShown(page: Page): AsyncGenerator<string> {
   await openSidebar(page);
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('group', { name: 'Security audit', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: ui('shell.nav', locale) }).getByRole('group', { name: ui('nav.section.security-audit', locale), exact: true })).toBeVisible();
   yield '';
 }
 
@@ -1369,18 +1370,18 @@ async function* frequentPlaces(page: Page): AsyncGenerator<string> {
   }
   await page.goto('/ui/projects');
   await openSidebar(page);
-  const group = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Recently opened' });
+  const group = page.getByRole('navigation', { name: ui('shell.nav', locale) }).getByRole('button', { name: ui('nav.recent', locale) });
   if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click();
   await expect(page.locator('#nav-group-recent a').first()).toBeVisible();
   yield '';
   await page.keyboard.press('Escape');
   const narrow = (page.viewportSize()?.width ?? 1440) < 576;
-  if (narrow) await page.getByRole('button', { name: 'Search', exact: true }).click();
+  if (narrow) await page.getByRole('button', { name: ui('search.label', locale), exact: true }).click();
   else await page.locator('#global-search').click();
-  await expect(page.locator('#search-suggestions').getByRole('group', { name: 'Frequently visited repositories' })).toBeVisible();
+  await expect(page.locator('#search-suggestions').getByRole('group', { name: ui('search.group.frequent-repositories', locale) })).toBeVisible();
   yield 'search-frequent';
   await page.goto(`/ui/projects/${mainProject}/repositories`);
-  if (narrow) await page.getByRole('button', { name: 'Open navigation' }).click();
+  if (narrow) await page.getByRole('button', { name: ui('shell.menu', locale) }).click();
   await page.locator('.switcher-button').click();
   await expect(page.locator('#project-switcher-panel')).toBeVisible();
   yield 'switcher';
@@ -1393,14 +1394,15 @@ async function* frequentPlaces(page: Page): AsyncGenerator<string> {
 async function* versionsTable(page: Page): AsyncGenerator<string> {
   yield '';
   const table = page.locator('main .pkg-versions');
-  await page.getByRole('searchbox', { name: 'Filter versions' }).fill('3.');
+  await page.getByRole('searchbox', { name: ui('pkg.ver.filter', locale) }).fill('3.');
   await expect(table.locator('tbody tr')).toHaveCount(12);
   yield 'filtered';
-  await page.getByRole('searchbox', { name: 'Filter versions' }).fill('');
+  await page.getByRole('searchbox', { name: ui('pkg.ver.filter', locale) }).fill('');
   // Whole names: the column's help button is named "About the column Security", which a name matched as a part also finds. The grade
   // sorts in either form of the pair (Q-UI-1708): Vulnerabilities where the table shows it apart (1,440 px), Security where it shows
   // them joined; the hidden form's header is no button a reader reaches, so the visible one is the one sort button that matches.
-  const byGrade = table.locator('th').getByRole('button', { name: /^(Vulnerabilities|Security)$/ });
+  const grade = new RegExp(`^(${ui('repo.content.col.vulnerabilities', locale)}|${ui('security.col', locale)})$`);
+  const byGrade = table.locator('th').getByRole('button', { name: grade });
   await byGrade.click();
   await byGrade.click();
   await expect(page).toHaveURL(/sort=-vulnerabilities/);
@@ -1410,8 +1412,9 @@ async function* versionsTable(page: Page): AsyncGenerator<string> {
 /** The closed Advanced section at the end of a page, opened: where a page keeps its destructive action (the style guide). */
 async function* advancedOpen(page: Page): AsyncGenerator<string> {
   yield '';
-  await page.locator('main quader-disclosure').last().getByRole('button', { name: 'Advanced' }).click();
-  await expect(page.locator('main quader-disclosure').last().getByRole('button', { name: /^(Delete|Revoke all)/ }).first()).toBeVisible();
+  // By its place: the last fold of the page, its destructive button the one in the style guide's danger style.
+  await page.locator('main quader-disclosure').last().locator('.toggle').click();
+  await expect(page.locator('main quader-disclosure').last().locator('.btn-danger').first()).toBeVisible();
   yield 'advanced';
 }
 
@@ -1440,7 +1443,7 @@ async function* allSections(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-disclosure:not(.inline) > .disclosure > .collapse-region:not(.open)')).toHaveCount(0);
   // But the fold of the wiki's own level (R-UI-055): closed while the wiki has the repository's level, which the first picture
   // shows, and opened here, so that its options are rendered for a repository whose wiki does not differ too.
-  const wiki = page.locator('main quader-repository-visibility').getByRole('button', { name: /^Wiki visibility/ });
+  const wiki = page.locator('main quader-repository-visibility').getByRole('button', { name: opening(ui('repo.visibility.wiki-fold', locale)) });
   if ((await wiki.count()) > 0 && (await wiki.getAttribute('aria-expanded')) !== 'true') {
     await wiki.click();
     await expect(wiki).toHaveAttribute('aria-expanded', 'true');
@@ -1507,7 +1510,7 @@ async function* mirrorMode(page: Page): AsyncGenerator<string> {
   // The section is found by its radio of the mode, not by its heading: a change puts "Unsaved changes" into the heading's name.
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.getByRole('button', { name: 'Mirror', exact: true }).click();
-  await section.getByRole('radio', { name: /^Mirror/ }).check();
+  await section.getByRole('radio', { name: opening(ui('mirror.mode.mirror', locale)) }).check();
   await expect(section.locator('quader-format-settings')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'mirror';
@@ -1706,37 +1709,42 @@ async function* technicalTokens(page: Page): AsyncGenerator<string> {
   yield '';
   // A token's own changes from its row's menu (G5-51), where the caller may make them: the dialog of its description, then the
   // confirmation of its removal; each is cancelled, nothing is saved.
-  const menu = page.locator('main quader-technical-token-table').first().getByRole('button', { name: /^Actions for / });
+  const menu = page.locator('main quader-technical-token-table').first().locator('td.actions button[aria-haspopup]');
   if ((await menu.count()) > 0) {
     await menu.first().click();
-    await page.getByRole('menuitem', { name: 'Edit description' }).click();
+    await page.getByRole('menuitem', { name: ui('tt-table.edit-description', locale) }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('textbox')).toBeVisible();
     yield 'description';
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: ui('tt-desc.cancel', locale) }).click();
     await expect(dialog).toHaveCount(0);
     await menu.first().click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    await expect(dialog.getByRole('button', { name: 'Delete' })).toBeVisible();
+    await page.getByRole('menuitem', { name: ui('tt-table.delete', locale) }).click();
+    await expect(dialog.getByRole('button', { name: ui('tt.delete-confirm', locale) })).toBeVisible();
     yield 'delete';
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: ui('confirm.cancel', locale) }).click();
     await expect(dialog).toHaveCount(0);
   }
   // The rule dialog of a token's limit, at the account's place (R-UI-181): its limit opens Set limit for a token without a rule.
-  const setLimit = page.locator('main quader-technical-token-table').first().getByRole('button', { name: /Set limit/ });
+  const setLimit = page.locator('main quader-technical-token-table').first().getByRole('button', { name: new RegExp(ui('tt-table.set-limit', locale)) });
   if ((await setLimit.count()) > 0) {
     await setLimit.first().click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('combobox', { name: 'Profile' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: ui('limits.rule.profile', locale) })).toBeVisible();
     yield 'set-limit';
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: ui('limits.cancel', locale) }).click();
     await expect(dialog).toHaveCount(0);
   }
-  const create = page.locator('main').getByRole('button', { name: 'New technical token' });
+  const create = page.locator('main').getByRole('button', { name: ui('tt.create', locale) });
   if ((await create.count()) === 0) return;
   await create.click();
   await expect(page.locator('main quader-token-form input[name="name"]')).toBeVisible();
   yield 'new-token';
+}
+
+/** A name that begins with the words of the pages (a control whose name goes on with a count, a value or a sentence). */
+function opening(words: string): RegExp {
+  return new RegExp(`^${words.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
 
 /**
@@ -1751,13 +1759,13 @@ function sectionHeaded(page: Page, heading: string): { readonly section: Locator
 
 /** A repository's settings with its section Service accounts open, then its create dialog with the rights (R-UI-181). */
 async function* repositoryAccounts(page: Page): AsyncGenerator<string> {
-  const { section, toggle } = sectionHeaded(page, 'Service accounts');
+  const { section, toggle } = sectionHeaded(page, ui('repo.settings.service-accounts', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(section.locator('quader-repository-service-accounts tbody tr').first()).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield '';
-  await section.getByRole('button', { name: 'New service account' }).click();
+  await section.getByRole('button', { name: ui('repo-sas.add', locale) }).click();
   await expect(page.locator('quader-service-account-create-dialog .rights')).toBeVisible();
   yield 'new-account';
 }
@@ -1765,7 +1773,7 @@ async function* repositoryAccounts(page: Page): AsyncGenerator<string> {
 /** The closed Visibility section of a project's settings page, opened: where the level of a project is chosen (R-UI-054). */
 async function* visibilityOpen(page: Page): AsyncGenerator<string> {
   yield '';
-  await sectionHeaded(page, 'Visibility').toggle.click();
+  await sectionHeaded(page, ui('project.visibility', locale)).toggle.click();
   await expect(page.locator('main quader-visibility-level').first()).toBeVisible();
   yield 'visibility';
 }
@@ -1778,8 +1786,9 @@ async function* visibilityOpen(page: Page): AsyncGenerator<string> {
 async function* restrictedLevels(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-restricted-levels')).toBeVisible();
   yield '';
-  await page.locator('main quader-restricted-levels').getByRole('checkbox', { name: /Public/ }).check();
-  await expect(page.locator('main quader-visibility-level').getByRole('radio', { name: /Public/ })).toBeDisabled();
+  // Public by its place: the last of the levels, the value of its option.
+  await page.locator('main quader-restricted-levels input[type="checkbox"]').last().check();
+  await expect(page.locator('main quader-visibility-level input[type="radio"][value="public"]')).toBeDisabled();
   yield 'restricted';
 }
 
@@ -2110,11 +2119,11 @@ async function openHeaded(page: Page, heading: string): Promise<void> {
  */
 async function* storageSettings(page: Page): AsyncGenerator<string> {
   const settings = '**/api/v1/download-links/settings';
-  await expect(page.getByRole('heading', { name: 'Download links' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: ui('links.heading', locale) })).toBeVisible();
   yield '';
   await openHeaded(page, 'Details');
   yield 'details';
-  await page.getByRole('button', { name: /^Test link/ }).first().click();
+  await page.getByRole('button', { name: opening(ui('links.test', locale)) }).first().click();
   await expect(page.locator('main [data-testid^="links-test-"] quader-address-field').first()).toBeVisible();
   yield 'test';
   await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({ ...b, enabled: true }));
@@ -2154,7 +2163,7 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
     const url = 'https://objects.archive.internal.example.com/quader-blobs/quader/_probe/link-test-4f1c?X-Amz-Expires=60&X-Amz-Signature=5e3d';
     return answer<'DownloadLinkTest'>(route, { url, expiresAt: new Date(Date.now() + 60_000).toISOString(), command: `curl -fsS '${url}'` });
   });
-  await page.getByRole('button', { name: 'Test link (archive)' }).click();
+  await page.getByRole('button', { name: `${ui('links.test', locale)} (archive)` }).click();
   await expect(page.locator('main [data-testid="links-test-archive"] quader-address-field')).toBeVisible();
   yield 'encrypted-test';
   await page.unroute(test);
@@ -2175,8 +2184,8 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   await page.locator('main #links-life').fill('5');
   await page.locator('main input[id^="links-address-"]').first().fill('http://objects.example.com/blobs');
   // By its whole name: the page's section Untagged images has a Save changes of its own.
-  await page.getByRole('button', { name: 'Save changes (download links)', exact: true }).click();
-  await expect(page.getByText('Enter a number of seconds from 10 to 3,600.')).toBeVisible();
+  await page.getByRole('button', { name: ui('links.save', locale) + ui('links.save-for', locale), exact: true }).click();
+  await expect(page.getByText(ui('links.life.invalid', locale))).toBeVisible();
   yield 'invalid';
 }
 
@@ -2274,6 +2283,7 @@ async function* quotaUpload(page: Page): AsyncGenerator<string> {
         }, { headers: { 'X-Request-Id': '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q' } })
       : route.fallback(),
   );
+  // walk-words: the icon's ligature, which no language translates.
   await page.locator('main .files-actions button.btn-default:has(.material-icons:text("upload"))').first().click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('input[type=file]').setInputFiles([{ name: 'portal-assets-2.6.0.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('quota render') }]);
@@ -2301,7 +2311,7 @@ async function* restrictedSettings(page: Page): AsyncGenerator<string> {
  */
 async function* visibilityRefused(page: Page): AsyncGenerator<string> {
   const block = page.locator('main quader-repository-visibility');
-  await block.getByRole('group', { name: 'Visibility level' }).getByRole('radio', { name: /^Private/ }).check();
+  await block.locator('quader-visibility-level').first().locator('input[type="radio"][value="private"]').check();
   const stored = `**/api/v1/projects/${mainProject}/repositories/npm-internal`;
   await page.route(stored, (route) =>
     route.request().method() === 'PATCH'
@@ -2318,8 +2328,8 @@ async function* visibilityRefused(page: Page): AsyncGenerator<string> {
         })
       : route.fallback(),
   );
-  await block.getByRole('button', { name: /^Save changes/ }).click();
-  await expect(block.getByRole('button', { name: /^Wiki visibility/ })).toHaveAttribute('aria-expanded', 'true');
+  await block.locator('button[type="submit"]').click();
+  await expect(block.getByRole('button', { name: opening(ui('repo.visibility.wiki-fold', locale)) })).toHaveAttribute('aria-expanded', 'true');
   await expect(block.locator('.field-error')).toHaveCount(2);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield '';
@@ -2355,9 +2365,10 @@ async function chooseProject(page: Page): Promise<void> {
  */
 function createForm(cls: 'Local' | 'Remote' | 'Virtual'): Screen['walk'] {
   return async function* (page) {
-    await expect(page.locator('main h1')).toContainText(/^New .+ repository$/);
+    // The title's words ("New npm repository") are the page's spec's; the walk waits for the heading alone.
+    await expect(page.locator('main h1')).toBeVisible();
     await chooseProject(page);
-    if (cls !== 'Local') await page.getByRole('radio', { name: new RegExp(`^${cls}`) }).check();
+    if (cls !== 'Local') await page.locator(`main #class-${cls.toLowerCase()}`).check();
     await expect(page.locator('#f-key')).not.toHaveValue('');
     yield 'opened';
     if (cls === 'Virtual') {
@@ -2365,19 +2376,19 @@ function createForm(cls: 'Local' | 'Remote' | 'Virtual'): Screen['walk'] {
       const members = page.locator('[data-testid="vm-members"] [role="option"]');
       for (let i = 0; i < 2 && (await available.count()) > 0; i++) {
         await available.first().click();
-        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        await page.getByRole('button', { name: ui('virtual.add', locale), exact: true }).click();
         // The added repository leaves the list of the available ones before the next is picked.
         await expect(members).toHaveCount(i + 1);
       }
       yield 'members';
     }
-    await page.getByRole('button', { name: 'Advanced settings' }).click();
+    await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
     await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
     yield 'advanced';
     if (cls === 'Local') {
       // The request as the API takes it: the form's second closed section, with the chevron of every other one (Q-UI-552).
-      await page.getByRole('button', { name: 'Advanced settings' }).click();
-      await page.getByRole('button', { name: 'Show as API request' }).click();
+      await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+      await page.getByRole('button', { name: ui('repo.review.api', locale) }).click();
       await expect(page.locator('.api-request .collapse-region.open')).toHaveCount(1);
       yield 'api-request';
     }
@@ -2398,12 +2409,12 @@ async function* createErrors(page: Page): AsyncGenerator<string> {
   // The project's suggested key arrives first; a key typed before it would be typed into it.
   await expect(page.locator('#f-key')).not.toHaveValue('');
   await page.locator('#f-key').fill('npm-internal');
-  await expect(page.locator('#e-key')).toHaveText('A repository with this key already exists in the project.');
+  await expect(page.locator('#e-key')).toHaveText(ui('repo.key.taken', locale));
   yield 'key-taken';
   await page.locator('#f-key').fill('renders-npm-refused');
-  await page.getByRole('button', { name: 'Advanced settings' }).click();
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await page.locator('#f-includePatterns').fill('@acme/[');
-  await page.getByRole('button', { name: 'Advanced settings' }).click();
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await page.route('**/api/v1/projects/*/repositories', (route) =>
     route.request().method() === 'POST'
       ? problem(route, {
@@ -2416,7 +2427,7 @@ async function* createErrors(page: Page): AsyncGenerator<string> {
         })
       : route.fallback(),
   );
-  await page.getByRole('button', { name: 'Create repository' }).click();
+  await page.getByRole('button', { name: ui('repo.wizard.create', locale) }).click();
   await expect(page.locator('main [role="alert"]')).toBeVisible();
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   yield 'server-error';
@@ -2463,13 +2474,13 @@ async function* eightMembers(page: Page): AsyncGenerator<string> {
       ? answer<'RepositoryList'>(route, eightCandidates())
       : route.fallback(),
   );
-  await page.getByRole('radio', { name: /^Virtual/ }).check();
+  await page.locator('main #class-virtual').check();
   const available = page.locator('[data-testid="vm-available"] [role="option"]');
   const members = page.locator('[data-testid="vm-members"] [role="option"]');
   await expect(available).toHaveCount(8);
   for (let i = 0; i < 8; i++) {
     await available.first().click();
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: ui('virtual.add', locale), exact: true }).click();
     await expect(members).toHaveCount(i + 1);
   }
   yield 'eight-members';
@@ -2511,8 +2522,8 @@ async function* debClassHints(page: Page): AsyncGenerator<string> {
 /** The states of the creation form the class walks do not reach (R-UI-086, R-UI-081). */
 const createStates: Screen[] = [
   { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
-  { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: createErrors, expected: refused },
-  { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: eightMembers },
+  { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
+  { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },
 ];
 
@@ -2520,7 +2531,8 @@ const createStates: Screen[] = [
 const createForms: Screen[] = (['oci', 'npm', 'ansible', 'nuget', 'deb'] as const).flatMap((name) =>
   (['Local', 'Remote', 'Virtual'] as const).flatMap((cls): Screen[] => {
     const id = `new-${name}-${cls.toLowerCase()}`;
-    return [{ id, path: `/ui/projects/${mainProject}/repositories/new/${name}`, kinds: ['power'], walk: createForm(cls) }];
+    // OCI's three in the German pass too: every class's steps of the walk, once.
+    return [{ id, path: `/ui/projects/${mainProject}/repositories/new/${name}`, kinds: ['power'], walk: createForm(cls), ...(name === 'oci' ? { de: true } : {}) }];
   }),
 );
 
@@ -2642,7 +2654,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
       ];
       for (const [state, body] of answers) {
         await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
-        await upstream.getByRole('button', { name: 'Test connection' }).click();
+        await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
         await expect(upstream.locator('[data-testid="upstream-test-result"]')).toBeVisible();
         yield state;
         await page.unroute('**/upstream-tests');
@@ -2650,7 +2662,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
       await page.locator('#f-remote-url').fill('https://registry.example-company.com/team/');
       yield 'typed-url';
     }
-    const details = upstream.getByRole('button', { name: 'Upstream details' });
+    const details = upstream.getByRole('button', { name: ui('upstream.details', locale) });
     await details.click();
     await expect(details).toHaveAttribute('aria-expanded', 'true');
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -2659,7 +2671,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
     // Each click adds a row above the button, drawn by the render after the click: the next click waits for it. A click whose press
     // lands before that render and whose release after it, on the moved button's old place, is no click (one row of two at 1,024 px,
     // 2026-11-27).
-    const add = upstream.getByRole('button', { name: 'Add host' });
+    const add = upstream.getByRole('button', { name: ui('upstream.hosts.add', locale) });
     await add.click();
     await expect(rows).toHaveCount(n - 1);
     await add.click();
@@ -2691,23 +2703,23 @@ async function* registryPresetsWalk(page: Page): AsyncGenerator<string> {
   yield 'page';
   await section.scrollIntoViewIfNeeded();
   yield 'presets';
-  const add = section.getByRole('button', { name: 'Add registry' });
+  const add = section.getByRole('button', { name: ui('presets.add', locale) });
   if ((await add.count()) === 0) return;
   await add.click();
   const dialog = page.locator('quader-registry-preset-dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name').fill('Artifacts of the platform team');
-  await dialog.getByLabel('Upstream URL').fill('https://registry.platform.example-company.com/');
-  await dialog.getByRole('button', { name: 'Add host' }).click();
+  await dialog.getByLabel(ui('upstream.url', locale)).fill('https://registry.platform.example-company.com/');
+  await dialog.getByRole('button', { name: ui('upstream.hosts.add', locale) }).click();
   await dialog.locator('.host-row input[type="text"]').first().fill('login.platform.example-company.com');
   yield 'add-dialog';
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await section.getByRole('button', { name: 'Actions for Registry of the build farm in Frankfurt' }).click();
+  await dialog.getByRole('button', { name: ui('confirm.cancel', locale) }).click();
+  await section.locator('tbody tr', { hasText: 'build farm in Frankfurt' }).locator('button[aria-haspopup]').click();
   yield 'row-menu';
-  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByRole('menuitem', { name: ui('presets.edit', locale) }).click();
   await expect(dialog).toBeVisible();
   yield 'edit-dialog';
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('button', { name: ui('confirm.cancel', locale) }).click();
 }
 
 /**
@@ -2902,16 +2914,16 @@ async function* registryPresetsEmpty(page: Page): AsyncGenerator<string> {
   );
   await page.reload();
   const section = page.locator('quader-registry-presets');
-  await expect(section).toContainText('No registry of this installation yet.');
+  await expect(section).toContainText(ui('presets.empty', locale));
   await section.scrollIntoViewIfNeeded();
   yield 'empty';
   await page.unroute('**/api/v1/settings/registry-presets');
 }
 
 const upstreams: Screen[] = [
-  { id: 'upstream-oci', path: `/ui/projects/${mainProject}/repositories/new/oci`, kinds: ['power'], walk: upstreamWalk('GitLab', true) },
-  { id: 'upstream-npm', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: upstreamWalk(null, false) },
-  { id: 'upstream-deb', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: upstreamWalk(null, false) },
+  { id: 'upstream-oci', path: `/ui/projects/${mainProject}/repositories/new/oci`, kinds: ['power'], de: true, walk: upstreamWalk('GitLab', true) },
+  { id: 'upstream-npm', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: upstreamWalk(null, false) },
+  { id: 'upstream-deb', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], de: true, walk: upstreamWalk(null, false) },
   { id: 'upstream-ansible-hint', path: `/ui/projects/${mainProject}/repositories/new/ansible`, kinds: ['power'], walk: upstreamHint, only: [1440, 390], de: true },
 ];
 
@@ -2953,31 +2965,31 @@ async function* limitsModes(page: Page): AsyncGenerator<string> {
  */
 async function* limitRulesWalk(page: Page): AsyncGenerator<string> {
   yield '';
-  const add = page.locator('main').getByRole('button', { name: 'Add rule' });
+  const add = page.locator('main').getByRole('button', { name: ui('limits.rules.add', locale) });
   if ((await add.count()) > 0) {
     await add.click();
-    const dialog = page.getByRole('dialog', { name: 'Add rule' });
+    const dialog = page.getByRole('dialog', { name: ui('limits.rule.add-title', locale) });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('combobox', { name: 'Profile' }).selectOption('restricted');
-    await dialog.getByRole('button', { name: 'Change single figures' }).click();
+    await dialog.getByRole('combobox', { name: ui('limits.rule.profile', locale) }).selectOption('restricted');
+    await dialog.getByRole('button', { name: ui('limits.rule.single', locale) }).click();
     await expect(dialog.locator('input[name="cachedBytesPerHour"]')).toBeVisible();
     yield 'add-rule';
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await page.locator('main').getByRole('button', { name: 'Switch to Enforce…' }).click();
-    await expect(page.getByRole('dialog', { name: 'Switch to Enforce' })).toBeVisible();
+    await dialog.getByRole('button', { name: ui('limits.cancel', locale) }).click();
+    await page.locator('main').getByRole('button', { name: ui('limits.mode.to-enforce', locale) }).click();
+    await expect(page.getByRole('dialog', { name: ui('limits.mode.to-enforce-title', locale) })).toBeVisible();
     yield 'switch';
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: ui('limits.cancel', locale) }).click();
   }
   await inEnforce(page);
   await expect(page.locator('main quader-limit-mode')).toContainText('Enforce');
   yield 'enforce';
   // The switch back removes the protection: its dialog says so (Q-LIM-4).
-  const toAudit = page.locator('main').getByRole('button', { name: 'Switch to Audit…' });
+  const toAudit = page.locator('main').getByRole('button', { name: ui('limits.mode.to-audit', locale) });
   if ((await toAudit.count()) > 0) {
     await toAudit.click();
-    await expect(page.getByRole('dialog', { name: 'Switch to Audit' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: ui('limits.mode.to-audit-title', locale) })).toBeVisible();
     yield 'to-audit';
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: ui('limits.cancel', locale) }).click();
   }
   await backToAudit(page);
 }
@@ -2986,7 +2998,7 @@ async function* limitRulesWalk(page: Page): AsyncGenerator<string> {
 async function* usageWalk(page: Page): AsyncGenerator<string> {
   yield '';
   await page.locator('main .filter-toggle').first().click();
-  await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: ui('filters.title', locale) })).toBeVisible();
   yield 'filters';
   await page.keyboard.press('Escape');
   await inEnforce(page);
@@ -2998,7 +3010,7 @@ async function* usageWalk(page: Page): AsyncGenerator<string> {
 /** A caller's usage (R-UI-184, R-UI-185): as it opens, with the explanation for a repository, the history as a table, in Enforce. */
 async function* usageDetailWalk(page: Page): AsyncGenerator<string> {
   yield '';
-  const explain = page.locator('main').getByRole('button', { name: 'Explain for a repository' });
+  const explain = page.locator('main').getByRole('button', { name: ui('explain.open', locale) });
   await explain.click();
   // The panel opens over 200 ms with its content clipped: a field focused meanwhile scrolls the clipped content, and the button under
   // it moves with the opening, so on a loaded runner the press of the click landed on the button and its release beside it, and
@@ -3006,10 +3018,10 @@ async function* usageDetailWalk(page: Page): AsyncGenerator<string> {
   await expect(explain).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await page.locator('#explain-repository').fill(`${mainProject}/npm-internal`);
-  await page.locator('main quader-limit-explain').getByRole('button', { name: 'Explain', exact: true }).click();
+  await page.locator('main quader-limit-explain').getByRole('button', { name: ui('explain.ask', locale), exact: true }).click();
   await expect(page.locator('main ol.steps li').first()).toBeVisible();
   yield 'explain';
-  await page.locator('main quader-usage-history').getByRole('button', { name: 'Show as table' }).click();
+  await page.locator('main quader-usage-history').getByRole('button', { name: ui('vuln.trend.show-table', locale) }).click();
   yield 'table';
   // R-UI-242: the caller also took something through the seed's Bastion, answered in the browser (the profile runs no Bastion, and no
   // Bastion reports usage yet): By place lists the installation, the Bastion and the sum. The three screens of this walk read the detail
@@ -3050,16 +3062,16 @@ async function* usageDetailWalk(page: Page): AsyncGenerator<string> {
 /** The section **Download limits** of a settings page opened (R-UI-180), then the rule dialog of an Owner. */
 async function* limitsSectionOpen(page: Page): AsyncGenerator<string> {
   yield '';
-  const { section, toggle } = sectionHeaded(page, 'Download limits');
+  const { section, toggle } = sectionHeaded(page, ui('limits.section.heading', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   yield 'limits';
-  const add = section.getByRole('button', { name: 'Add rule' });
+  const add = section.getByRole('button', { name: ui('limits.rules.add', locale) });
   if ((await add.count()) === 0) return;
   await add.click();
-  await expect(page.getByRole('dialog', { name: 'Add rule' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: ui('limits.rule.add-title', locale) })).toBeVisible();
   yield 'add-rule';
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: ui('limits.cancel', locale) }).click();
 }
 
 // ---- The signatures (R-SIG-035 to R-SIG-038) ----
@@ -3112,12 +3124,12 @@ async function* signatureImages(page: Page): AsyncGenerator<string> {
   yield 'technical';
   const image = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
   await answerWith<'SignatureVersionReport'>(page, image, issuedImage('referrer'));
-  await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText('As a referrer of the image');
+  await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText(ui('sig.receipt.served-referrer', locale));
   yield 'receipt';
   await routeWith<'SignatureVersionReport'>(page, image, issuedImage('hides_signature'));
   await page.goto(`${ver(P, { format: 'oci', name: signedImage.untrusted }, '1.4.0')}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
-  await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText('older cosign signature');
+  await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText(ui('sig.receipt.reason-hides', locale));
   yield 'untrusted';
   await page.unroute(image);
 }
@@ -3132,7 +3144,7 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   // The section reads the file's answer when it opens, so the change is in place before the toggle.
   const report = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/signatures?**`;
   await routeWith<'SignatureFileReport'>(page, report, issuedFile);
-  const { toggle } = sectionHeaded(page, 'Signatures');
+  const { toggle } = sectionHeaded(page, ui('files.signatures', locale));
   await toggle.click();
   await expect(page.locator('main [data-testid="signature-origin"]')).toBeVisible();
   await expect(page.locator('main [data-testid="signature-receipt"]')).toBeVisible();
@@ -3142,7 +3154,7 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   // R-SIG-056: the same file while its receipt waits for the checks, before any is listed.
   await routeWith<'SignatureFileReport'>(page, report, pendingReceiptFile);
   await page.reload();
-  await sectionHeaded(page, 'Signatures').toggle.click();
+  await sectionHeaded(page, ui('files.signatures', locale)).toggle.click();
   await expect(page.locator('main [data-testid="signature-receipt-pending"]')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'receipt-pending';
@@ -3338,24 +3350,24 @@ async function* setupVerify(page: Page): AsyncGenerator<string> {
 /** The project's section **Trust anchors** opened (R-SIG-037), its form for an Owner; then the switch off, with the anchor not applied. */
 async function* projectAnchors(page: Page): AsyncGenerator<string> {
   const anchors = `**/api/v1/projects/${mainProject}/signatures/anchors`;
-  const { toggle } = sectionHeaded(page, 'Trust anchors');
+  const { toggle } = sectionHeaded(page, ui('sig.project.heading', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield '';
-  const add = page.getByRole('button', { name: 'Add trust anchor' });
+  const add = page.getByRole('button', { name: ui('sig.form.heading', locale) });
   if ((await add.count()) > 0) {
     await add.click();
-    await expect(page.getByRole('dialog', { name: 'Add a trust anchor to this project' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: ui('sig.form.heading-project', locale) })).toBeVisible();
     yield 'add';
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: ui('sig.form.cancel', locale) }).click();
   }
   await answerWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({
     ...b,
     projectAnchors: false,
     items: b.items.map((a) => ({ ...a, applied: false })),
   }));
-  const off = sectionHeaded(page, 'Trust anchors');
+  const off = sectionHeaded(page, ui('sig.project.heading', locale));
   if ((await off.toggle.count()) > 0) {
     await off.toggle.click();
     await expect(page.locator('main [data-testid="project-anchors-off"]')).toBeVisible();
@@ -3366,7 +3378,7 @@ async function* projectAnchors(page: Page): AsyncGenerator<string> {
 
 /** A remote repository's closed section **Signatures** opened (R-SIG-040): the fetch of the upstream's signatures. */
 async function* signaturesSection(page: Page): AsyncGenerator<string> {
-  const { toggle } = sectionHeaded(page, 'Signatures');
+  const { toggle } = sectionHeaded(page, ui('repo.signatures.heading', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -3379,18 +3391,18 @@ async function* signatureFindings(page: Page): AsyncGenerator<string> {
   yield '';
   // The findings' own head, after the refused downloads' (R-SIG-074).
   await page.locator('main .filter-toggle').last().click();
-  const drawer = page.getByRole('dialog', { name: 'Filters' });
+  const drawer = page.getByRole('dialog', { name: ui('filters.title', locale) });
   await expect(drawer.locator('form.filter-form')).toBeVisible();
   yield 'filters';
-  await drawer.locator('select[aria-label="Kind"]').selectOption('blocked');
-  await drawer.getByRole('button', { name: 'Apply filters' }).click();
+  await drawer.getByRole('combobox', { name: ui('sig.findings.filter.kind', locale) }).selectOption('blocked');
+  await drawer.getByRole('button', { name: ui('filters.apply', locale) }).click();
   await expect(drawer).toBeHidden();
   await expect(page.locator('main .list-filters .chip-row')).toBeVisible();
   await expect(page.locator('main tbody tr').first()).toBeVisible();
   yield 'blocked';
   await page.route('**/api/v1/signatures/findings?**', (route) => answer<'SignatureFindingPage'>(route, { items: [], nextCursor: null }));
   await page.goto('/ui/security/signatures');
-  await expect(page.getByText('No invalid signatures.')).toBeVisible();
+  await expect(page.getByText(ui('sig.findings.empty', locale))).toBeVisible();
   yield 'empty';
   await page.unroute('**/api/v1/signatures/findings?**');
 }
@@ -3422,7 +3434,7 @@ function gatePreviewOf(complete: boolean): Schema<'SignatureGatePreview'> {
 
 /** Opens the section Signatures of a repository's settings and waits for its state line or its notice. */
 async function openGate(page: Page): Promise<void> {
-  const { toggle } = sectionHeaded(page, 'Signatures');
+  const { toggle } = sectionHeaded(page, ui('repo.signatures.heading', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('main [data-testid="gate-state"], main [data-testid="gate-checks-off"]').first()).toBeVisible();
@@ -3442,11 +3454,11 @@ async function* gateSection(page: Page): AsyncGenerator<string> {
   yield 'off';
   await page.route(preview, (route) => answer<'SignatureGatePreview'>(route, gatePreviewOf(true)));
   await page.locator('main [data-testid="repo-signatures"] quader-checkbox input').first().check();
-  await page.getByRole('button', { name: 'Save changes (signatures)' }).click();
+  await page.getByRole('button', { name: ui('repo.settings.save', locale) + ui('repo.signatures.save-for', locale) }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   yield 'confirm';
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('button', { name: ui('confirm.cancel', locale) }).click();
   const gateOf = (anchors: readonly string[]) => (b: Schema<'Repository'>): Schema<'Repository'> =>
     b.signatures ? { ...b, signatures: { ...b.signatures, onlyVerified: true, anchors: [...anchors] } } : b;
   await answerWith<'Repository'>(page, doc, gateOf([]));
@@ -3516,7 +3528,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
   yield '';
   await withGate(page, report, gateView('refused'));
-  await page.getByRole('tab', { name: 'Signatures' }).click();
+  await page.getByRole('tab', { name: ui('pkg.tab.signatures', locale) }).click();
   await expect(page.locator('main [data-testid="gate-refused"]')).toBeVisible();
   yield 'signatures';
   const release = page.locator('main [data-testid="signature-banner"] button');
@@ -3526,7 +3538,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('textbox').fill('The vendor signs its releases from 3.6.0 on; the hotfix of ticket OPS-4711 needs this one today.');
     yield 'release';
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: ui('sig.release.cancel', locale) }).click();
     await withGate(page, report, gateView('pass', { passedBy: { kind: 'release', signature: null } }));
     await page.route(releases, (route) =>
       answer<'SignatureReleaseList'>(route, {
@@ -3547,7 +3559,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
       }),
     );
     await answerWith<'PackageVersion'>(page, details, (b) => b);
-    await page.getByRole('tab', { name: 'Signatures' }).click();
+    await page.getByRole('tab', { name: ui('pkg.tab.signatures', locale) }).click();
     await expect(page.locator('main [data-testid="gate-released"] .release-reason')).toBeVisible();
     yield 'released';
     await page.unroute(releases);
@@ -3647,7 +3659,7 @@ async function* refusedFileWalk(page: Page): AsyncGenerator<string> {
       }),
     })),
   );
-  const { toggle } = sectionHeaded(page, 'Signatures');
+  const { toggle } = sectionHeaded(page, ui('files.signatures', locale));
   await toggle.click();
   await expect(page.locator('main [data-testid="gate-refused"]')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -3822,7 +3834,7 @@ async function* disabledVersion(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="install-disabled"]')).toBeVisible();
   await expect(page.locator('main quader-install-command')).toHaveCount(0);
   yield '';
-  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.getByRole('tab', { name: ui('pkg.tab.files', locale) }).click();
   await expect(page.locator('main .version-tabs quader-data-table tbody tr').first()).toBeVisible();
   await expect(page.locator('main .version-tabs a[download]')).toHaveCount(0);
   yield 'files';
@@ -3864,7 +3876,7 @@ async function* listUnavailable(page: Page): AsyncGenerator<string> {
     await page.reload();
   };
   await refuse(503, 'database_unavailable', 'The database is not reachable.', 'Service Unavailable');
-  await expect(page.locator('main quader-error-notice button', { hasText: 'Retry' })).toBeVisible();
+  await expect(page.locator('main quader-error-notice button', { hasText: ui('error.retry', locale) })).toBeVisible();
   yield '';
   await refuse(
     500,
@@ -3875,7 +3887,7 @@ async function* listUnavailable(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-error-notice .request')).toBeVisible();
   yield 'unknown-code';
   await refuse(403, 'forbidden', 'missing repositories:read', 'Forbidden');
-  await expect(page.locator('main quader-error-notice', { hasText: 'You do not have the permission for this.' })).toBeVisible();
+  await expect(page.locator('main quader-error-notice', { hasText: ui('problem.forbidden', locale) })).toBeVisible();
   yield 'forbidden';
   await page.unroute(list);
 }
@@ -3885,7 +3897,10 @@ const unavailable = [
   { match: /^GET \/api\/v1\/repositories\?.* answered (503|500|403)$/, why: 'the walk answers the list 503, 500 and 403 to render the error notice\'s states' },
 ];
 const unavailableNotice = [
-  { match: /Retry|Request ID|You do not have the permission for this\./, why: 'the error states of the list, which the walk renders' },
+  {
+    match: new RegExp(['error.retry', 'failure.request-id', 'problem.forbidden'].map((id) => opening(ui(id, locale)).source.slice(1)).join('|')),
+    why: 'the error states of the list, which the walk renders',
+  },
 ];
 
 /**
@@ -4196,21 +4211,21 @@ export const screens: readonly Screen[] = [
   { id: 'projects-details', path: '/ui/projects', kinds: auditors, walk: projectDetails, widths: [1100, 1280], de: ['admin'] },
   // The repositories of every project under Your work (R-UI-020, Q-UI-1040, Q-UI-1042): as each kind of user sees them, with the
   // drawer's filters open; the row menu; the rows of upstream with the badge System (R-UI-193); a filter that matches nothing.
-  { id: 'all-repositories', path: '/ui/repositories', kinds: all, walk: filtersOpen(projectFilter), widths: [1100, 1280] },
+  { id: 'all-repositories', path: '/ui/repositories', kinds: all, de: ['admin'], walk: filtersOpen(projectFilter), widths: [1100, 1280] },
   { id: 'all-repositories-menu', path: '/ui/repositories', kinds: ['admin'], walk: rowMenuOpen },
   // The tooltips of a format's icon, a logo's and Quader's own (R-UI-020).
   { id: 'all-repositories-format-tips', path: '/ui/repositories', kinds: ['admin'], walk: formatTips, de: true },
   // The filter by class System: the repository of a system-only format, its class cell System (Q-UI-1203).
   { id: 'all-repositories-system', path: '/ui/repositories?class=system', kinds: ['admin'], de: true },
-  { id: 'all-repositories-upstream', path: '/ui/repositories?project=upstream', kinds: admins, walk: systemRows },
+  { id: 'all-repositories-upstream', path: '/ui/repositories?project=upstream', kinds: admins, de: true, walk: systemRows },
   { id: 'all-repositories-none', path: '/ui/repositories?q=zzqx', kinds: ['plain'] },
   // The search field and its list on the start page; anonymous while the seed makes a project public (R-UI-095).
-  { id: 'search-field', path: '/ui/projects', kinds: ['anonymous', ...all], walk: searchField, expected: tooMany },
+  { id: 'search-field', path: '/ui/projects', kinds: ['anonymous', ...all], de: ['admin'], walk: searchField, expected: tooMany },
   // The side bar's Recently opened and the project switcher read the search's store (R-UI-096, R-UI-167); an anonymous visitor's
   // start page (R-UI-095).
-  { id: 'sidebar-recent', path: '/ui/projects', kinds: ['plain', 'power'], walk: frequentPlaces },
+  { id: 'sidebar-recent', path: '/ui/projects', kinds: ['plain', 'power'], de: ['plain'], walk: frequentPlaces },
   // The auditor's home side bar: the two context titles Your work and Security audit (R-UI-168), at 390 px in the drawer.
-  { id: 'sidebar-auditor', path: '/ui/projects', kinds: ['auditor'], walk: sidebarShown },
+  { id: 'sidebar-auditor', path: '/ui/projects', kinds: ['auditor'], de: true, walk: sidebarShown },
   { id: 'projects-anonymous', path: '/ui/projects', kinds: ['anonymous'], expected: tooMany },
   // The results page of the search (R-UI-098): every tab with matches, a text without a match, a tab opened by `kind`.
   { id: 'search-results', path: '/ui/search?q=web', kinds: all, de: true },
@@ -4241,16 +4256,16 @@ export const screens: readonly Screen[] = [
   { id: 'search-results-files-none', path: '/ui/search?q=zzqx&kind=file', kinds: ['plain'], de: true },
   { id: 'search-results-files-filtered', path: '/ui/search?q=setup&kind=file&format=nuget&pathGlob=installers/**', kinds: ['plain'], de: true },
   { id: 'search-field-files', path: '/ui/projects', kinds: ['plain'], walk: fileSuggestions, de: true },
-  { id: 'repositories', path: `${P}/repositories`, kinds: all, walk: filtersOpen(repositoryChips), widths: [1100] },
+  { id: 'repositories', path: `${P}/repositories`, kinds: all, de: ['admin'], walk: filtersOpen(repositoryChips), widths: [1100] },
   // The column Size of a project's list in both languages, sizes from KiB to TiB (R-UI-020; the owner, 2026-12-03); the walk of the
   // list above names its controls in English.
   { id: 'repositories-sizes', path: `${P}/repositories`, kinds: ['admin'], only: narrowAndWide, de: true },
   // A list's error states (G5-20): the shared notice with Retry on its line (R-UI-175), with a request ID and Copy, and a refusal.
-  { id: 'repositories-unavailable', path: `${P}/repositories`, kinds: ['plain'], walk: listUnavailable, expected: unavailable, notices: unavailableNotice },
+  { id: 'repositories-unavailable', path: `${P}/repositories`, kinds: ['plain'], de: true, walk: listUnavailable, expected: unavailable, notices: unavailableNotice },
   // The failures of a repository's page as the shared error notice shows them (R-UI-216): the owner's two 502s as one notice, a
   // gateway's error page, a server not ready, an unknown code, field problems and a rate limit.
   { id: 'repository-failures', path: `${P}/repositories/npm-internal`, kinds: ['plain'], walk: failureStates, expected: failureExpected, notices: failureNotices, de: true },
-  { id: 'repositories-long-keys', path: `${O}/repositories`, kinds: all, walk: filtersOpen() },
+  { id: 'repositories-long-keys', path: `${O}/repositories`, kinds: all, de: ['admin'], walk: filtersOpen() },
   // The row menus of the lists that have one, open (G5-20): a project's repositories, every project's, a service account's technical
   // tokens, the exposure rules of an endpoint and the registries of upstream.
   { id: 'repositories-menu', path: `${P}/repositories`, kinds: ['power'], walk: rowMenuOpen },
@@ -4414,7 +4429,7 @@ export const screens: readonly Screen[] = [
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
   // sorted by grade and by time): the format after the name, the time under the version (the owner's "Paketliste bei 1024 px:
   // Option e", 2026-12-05). The walk of the chips finds its controls by English words.
-  { id: 'packages', path: `${P}/packages`, kinds: all, walk: filtersOpen(packageChips), tables: packageList },
+  { id: 'packages', path: `${P}/packages`, kinds: all, de: ['admin'], walk: filtersOpen(packageChips), tables: packageList },
   { id: 'packages-other-project', path: `${O}/packages`, kinds: all, walk: filtersOpen(), tables: packageList, de: ['plain'] },
   // A project's packages sorted by grade on the server over the whole list (Q-UI-373), the worst first.
   { id: 'packages-by-grade', path: `${P}/packages?sort=-grade`, kinds: ['plain'], de: true, tables: packageList },
@@ -4458,7 +4473,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-owners-why-not', path: table(P, ownersOne), kinds: ['power'], walk: ownVerdictCannot, de: true },
   { id: 'package-npm', path: pkg(P, npmPackage), kinds: all, walk: versionHead, de: true },
   { id: 'package-npm-versions', path: table(P, npmPackage), kinds: all, tables: versionList },
-  { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, walk: versionsTable, tables: versionList },
+  { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, de: ['admin'], walk: versionsTable, tables: versionList },
   { id: 'package-npm-graded', path: pkg(P, gradedPackage), kinds: all },
   { id: 'package-npm-long-name', path: pkg(P, longNamePackage), kinds: ['plain'], walk: versionHead, de: true },
   // The newest version with a long README (tables, code, an image); a package of thirty versions, the switch bounded at ten; one of
@@ -4562,7 +4577,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-npm-none', path: `${ver(P, { format: 'npm', name: 'tiny-colors' }, '1.2.0')}?tab=vulnerabilities`, kinds: ['plain'] },
   { id: 'package-version-npm-long-name', path: ver(P, longNamePackage, '0.4.0'), kinds: ['plain'] },
   // Its repositories disabled: no command, no Download, one sentence (Q-UI-965), as the file of a disabled repository.
-  { id: 'package-version-disabled', path: ver(P, npmPackage, '1.1.0'), kinds: ['plain'], walk: disabledVersion },
+  { id: 'package-version-disabled', path: ver(P, npmPackage, '1.1.0'), kinds: ['plain'], de: true, walk: disabledVersion },
   // A version blocked for a vulnerability in one and in every repository that holds it (Q-UI-1882): no Install through a blocking one.
   { id: 'package-version-vuln-blocked', path: ver(P, gradedPackage, gradedPackage.version), kinds: ['plain', 'admin'], walk: blockedVersion, de: ['plain'] },
   // The tab's findings narrowed by a segment of the card's bar (Q-UI-379).
@@ -4766,11 +4781,11 @@ export const screens: readonly Screen[] = [
   { id: 'search-results-roles', path: '/ui/search?q=geerlingguy&kind=package', kinds: ['plain'], de: true, tables: searchHits },
   // The folders and files of a repository on its page (R-UI-010 to R-UI-012, ADR-203): a folder with the Owner's operations, a
   // folder deep in a path of long names, a folder of more than a page, an empty folder, a file and a package format's raw files.
-  { id: 'files-folder', path: `${P}/repositories/assets/files/releases/design-system/2.5.0`, kinds: all, walk: folderOperations },
-  { id: 'files-deep', path: `${P}/repositories/assets/files/${deepFolder}`, kinds: all, walk: deepPath },
-  { id: 'files-many', path: `${P}/repositories/assets/files/icons/material`, kinds: ['plain'], walk: manyEntries },
+  { id: 'files-folder', path: `${P}/repositories/assets/files/releases/design-system/2.5.0`, kinds: all, de: ['admin'], walk: folderOperations },
+  { id: 'files-deep', path: `${P}/repositories/assets/files/${deepFolder}`, kinds: all, de: ['admin'], walk: deepPath },
+  { id: 'files-many', path: `${P}/repositories/assets/files/icons/material`, kinds: ['plain'], de: true, walk: manyEntries },
   { id: 'files-empty-folder', path: `${P}/repositories/assets/files/drafts`, kinds: all },
-  { id: 'files-file', path: `${P}/repositories/assets/files/README.md`, kinds: all, walk: fileView },
+  { id: 'files-file', path: `${P}/repositories/assets/files/README.md`, kinds: all, de: ['admin'], walk: fileView },
   // The properties of a file, a folder and a version (storage.md R-STOR-020, Q-UI-1840, Q-UI-1841): the block in Details with a
   // collection's keys beside Ansible Galaxy's below ansible., its editor with a set's key taken, a folder's with the box for everything
   // below, a version's tab Details, and a version read through its virtual repository, read only and named by its member.
@@ -4901,24 +4916,24 @@ export const screens: readonly Screen[] = [
     tables: 'quader-data-table.version-files',
     de: true,
   },
-  { id: 'package-version-signatures-oci', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: signatureImages },
+  { id: 'package-version-signatures-oci', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], de: true, walk: signatureImages },
   // A repository's gate at a version, an image and a file (R-SIG-074): what a plain user meets, and the release for an administrator.
-  { id: 'package-version-signature-refused', path: `${ver(P, manyVersionsPackage, signedVersions.none)}?tab=files`, kinds: ['plain', 'admin'], walk: refusedVersionWalk },
+  { id: 'package-version-signature-refused', path: `${ver(P, manyVersionsPackage, signedVersions.none)}?tab=files`, kinds: ['plain', 'admin'], de: ['admin'], walk: refusedVersionWalk },
   { id: 'package-version-signature-gate-oci', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: gateImage },
   // A refused image index names each platform's decision, and that a passing platform is still served by its digest (R-SIG-074).
   { id: 'package-version-signature-gate-oci-refused', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: gateImageRefused, de: true },
-  { id: 'files-signature-refused', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain', 'admin'], walk: refusedFileWalk },
-  { id: 'files-signatures', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain'], walk: signatureFile },
-  { id: 'vulnerabilities', path: `${P}/vulnerabilities`, kinds: all, walk: filtersOpen(findingChips), tables: 'quader-vulnerability-report > quader-data-table' },
+  { id: 'files-signature-refused', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain', 'admin'], de: ['admin'], walk: refusedFileWalk },
+  { id: 'files-signatures', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain'], de: true, walk: signatureFile },
+  { id: 'vulnerabilities', path: `${P}/vulnerabilities`, kinds: all, de: ['admin'], walk: filtersOpen(findingChips), tables: 'quader-vulnerability-report > quader-data-table' },
   // Stale and missing advisory data: the administrator's banners, the reader's closed section (Q-UI-966); the database for images by
   // its own name (Q-VULN-273).
   { id: 'vulnerabilities-stale', path: `${P}/vulnerabilities`, kinds: ['plain', 'admin'], walk: staleAdvisories, de: true },
   // A filter is a chip beside Filters; the list sorts by Detected at every width, at 390 px from the sort row above its stacked rows (Q-UI-391).
-  { id: 'vulnerabilities-filtered', path: `${P}/vulnerabilities?severity=high`, kinds: admins, walk: sortByDetection, tables: 'quader-vulnerability-report > quader-data-table' },
+  { id: 'vulnerabilities-filtered', path: `${P}/vulnerabilities?severity=high`, kinds: admins, de: true, walk: sortByDetection, tables: 'quader-vulnerability-report > quader-data-table' },
   { id: 'members', path: `${P}/members`, kinds: all },
   // The security dashboard under Security audit (R-UI-158, R-UI-159): its title, the line of the scope, the counts, the trend, then
   // the list with its one search; the drawer with the projects; the chips; a text in the search; a finding opened from it.
-  { id: 'security', path: '/ui/security', kinds: auditors, walk: filtersOpen(securityChips), tables: 'quader-vulnerability-report > quader-data-table' },
+  { id: 'security', path: '/ui/security', kinds: auditors, de: ['admin'], walk: filtersOpen(securityChips), tables: 'quader-vulnerability-report > quader-data-table' },
   { id: 'security-search', path: '/ui/security', kinds: ['auditor'], walk: searched('DEMO-2026-00001') },
   { id: 'security-project', path: `/ui/security?project=${mainProject}`, kinds: ['auditor'], tables: 'quader-vulnerability-report > quader-data-table' },
   // The page Malware under Security audit (R-MAL-025, Q-UI-1005): what the auditor assesses and releases; an administrator sees the same.
@@ -4933,7 +4948,7 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   // The page Signatures under Security audit (R-SIG-038, Q-UI-1005): invalid signatures and blocked signers; an administrator sees the same.
-  { id: 'security-signatures', path: '/ui/security/signatures', kinds: ['auditor'], walk: signatureFindings, tables: 'quader-signature-findings > quader-data-table' },
+  { id: 'security-signatures', path: '/ui/security/signatures', kinds: ['auditor'], de: true, walk: signatureFindings, tables: 'quader-signature-findings > quader-data-table' },
   // The refused downloads and the releases of the gates (R-SIG-074), with the release's dialog for both who triage.
   { id: 'security-signature-refusals', path: '/ui/security/signatures', kinds: auditors, walk: refusalsWalk, de: true },
   // Set up client of a repository (R-UI-120): every format and class of the seed, the long keys, and a public repository signed out.
@@ -4961,7 +4976,7 @@ export const screens: readonly Screen[] = [
   { id: 'search', path: '/ui/search?q=npm', kinds: all },
   // The registries of upstream and its two system repositories, each of these with the badge System (R-UI-193, Q-UI-902).
   { id: 'search-system', path: '/ui/search?q=upstream', kinds: admins },
-  { id: 'search-field-system', path: '/ui/projects', kinds: admins, walk: systemSuggestions },
+  { id: 'search-field-system', path: '/ui/projects', kinds: admins, de: true, walk: systemSuggestions },
   { id: 'search-none', path: '/ui/search?q=no-such-repository', kinds: ['admin'] },
   // Guides (R-UI-124): the formats as tiles, the repositories of a format, the guide of a class without a repository.
   { id: 'guides', path: '/ui/guides', kinds: ['anonymous', ...all], expected: noSession },
@@ -4990,7 +5005,7 @@ export const screens: readonly Screen[] = [
   { id: 'page-loads', path: '/ui/user-settings/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },
   { id: 'profile-tokens', path: '/ui/user-settings/tokens', kinds: all },
   // The plain user holds a token (setup.ts): its revoke-all, last on the page behind Advanced.
-  { id: 'profile-tokens-advanced', path: '/ui/user-settings/tokens', kinds: ['plain'], walk: advancedOpen },
+  { id: 'profile-tokens-advanced', path: '/ui/user-settings/tokens', kinds: ['plain'], de: true, walk: advancedOpen },
   // A tooltip open over the token's Rotate (Q-UI-1065): the one screen that shows the bubble.
   { id: 'profile-tokens-tooltip', path: '/ui/user-settings/tokens', kinds: ['plain'], walk: tooltipOpen, de: true },
   // The mode, the language, the time format and the shortcuts (R-UI-029, R-API-021).
@@ -5003,7 +5018,7 @@ export const screens: readonly Screen[] = [
   { id: 'ci-accounts-three', path: '/ui/user-settings/connected-accounts', kinds: ['power'], walk: accountsThree, de: true },
   { id: 'ci-accounts-outcome', path: '/ui/user-settings/connected-accounts', kinds: ['power'], walk: accountsOutcome, de: true },
   // A user's own usage and limits (R-UI-185).
-  { id: 'profile-usage', path: '/ui/user-settings/usage', kinds: all, walk: usageDetailWalk },
+  { id: 'profile-usage', path: '/ui/user-settings/usage', kinds: all, de: ['admin'], walk: usageDetailWalk },
   { id: 'not-found', path: '/ui/no-such-page', kinds: all },
 
   // What an Owner of the project maintains, and the settings a reader is offered in the list.
@@ -5027,7 +5042,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-npm-syncs', path: `${P}/repositories/npmjs/settings#syncs`, kinds: all, de: true },
   { id: 'repository-settings-npm-virtual', path: `${P}/repositories/npm/settings`, kinds: all, walk: allSections, de: true },
   { id: 'repository-settings-generic', path: `${P}/repositories/assets/settings`, kinds: owners, walk: allSections },
-  { id: 'repository-settings-generic-advanced', path: `${P}/repositories/assets/settings`, kinds: admins, walk: advancedOpen },
+  { id: 'repository-settings-generic-advanced', path: `${P}/repositories/assets/settings`, kinds: admins, de: true, walk: advancedOpen },
   // The box Unlisted checked, under the level Public (R-GENERIC-018).
   { id: 'repository-settings-generic-unlisted', path: `${O}/repositories/${unlistedFiles.repo}/settings`, kinds: admins, de: true },
   { id: 'repository-settings-oci', path: `${P}/repositories/images/settings`, kinds: all, walk: allSections },
@@ -5037,28 +5052,28 @@ export const screens: readonly Screen[] = [
   { id: 'policies', path: `${P}/policies`, kinds: owners },
   { id: 'policy-new', path: `${P}/policies/new`, kinds: owners },
   { id: 'project-service-accounts', path: `${P}/service-accounts`, kinds: owners },
-  { id: 'project-service-account', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: owners, walk: technicalTokens },
+  { id: 'project-service-account', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: owners, de: ['admin'], walk: technicalTokens },
   // The project's Owner as an external user issues no technical token and reads why (Q-AUTHZ-428, renders/external-owner.ts).
   { id: 'project-service-account-external', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: ['power'], walk: externalTokens, de: true },
   // A repository's service account and the section of the repository's settings that lists them (R-UI-181).
-  { id: 'repository-service-account', path: `${P}/repositories/npm-internal/service-accounts/${repositoryServiceAccount}`, kinds: owners, walk: technicalTokens },
+  { id: 'repository-service-account', path: `${P}/repositories/npm-internal/service-accounts/${repositoryServiceAccount}`, kinds: owners, de: ['admin'], walk: technicalTokens },
   // The section Names (R-UI-087, Q-UI-1730): three claims and a reservation with the person search open, no manual claim, long ID
   // prefixes one of which applies in every virtual repository, and package ownership switched off with a reservation kept from before.
   { id: 'repository-settings-names', path: `${P}/repositories/${namesReserved.repo}/settings`, kinds: owners, walk: namesSearch, de: true },
   { id: 'repository-settings-names-none', path: `${P}/repositories/${namesNone.repo}/settings`, kinds: ['power'], walk: namesOpened, de: true },
   { id: 'repository-settings-names-long', path: `${O}/repositories/${namesLong.repo}/settings`, kinds: admins, walk: namesOpened, de: true },
   { id: 'repository-settings-names-off', path: `${P}/repositories/${namesOff.repo}/settings`, kinds: ['power'], walk: namesOpened, de: true },
-  { id: 'repository-settings-service-accounts', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: repositoryAccounts },
+  { id: 'repository-settings-service-accounts', path: `${P}/repositories/npm-internal/settings`, kinds: owners, de: ['admin'], walk: repositoryAccounts },
   // The issuers available to projects (R-CI-035): none as seeded, one, three, and the project's mapping suspended (renders/states.ts).
   { id: 'project-ci', path: `${P}/ci`, kinds: owners, walk: projectCiChoices },
   // A project's mapping editor without an issuer in the address: the issuer select and the policy picker (Q-UI-334).
   { id: 'project-ci-mapping-new', path: `${P}/ci/mappings/new`, kinds: owners },
-  { id: 'project-settings', path: `${P}/settings`, kinds: owners, walk: visibilityOpen },
+  { id: 'project-settings', path: `${P}/settings`, kinds: owners, de: ['admin'], walk: visibilityOpen },
   // The download limits of a project and of a remote repository, and the project's usage (R-UI-180, R-UI-183, R-UI-184).
   // The main project has no maximum: its read answers 200 with `maximum` null (Q-API-356).
-  { id: 'project-settings-limits', path: `${P}/settings`, kinds: owners, walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
+  { id: 'project-settings-limits', path: `${P}/settings`, kinds: owners, de: ['admin'], walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
   // The project's trust anchors (R-SIG-037): the Owner's form, a member's read, and the switch off.
-  { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table' },
+  { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], de: ['admin'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table' },
   // The storage quotas (R-STOR-029): Size against a quota near it and over it, the administrator's section, a repository's own quota,
   // the line above a repository's content and an upload the quota refused.
   { id: 'project-settings-quota', path: `${P}/settings`, kinds: [...owners, 'plain'], walk: projectQuota, de: true },
@@ -5067,10 +5082,10 @@ export const screens: readonly Screen[] = [
   { id: 'repository-quota-notice', path: `${P}/repositories/npm-internal`, kinds: all, walk: quotaNotice, de: true },
   { id: 'repository-quota-notice-project', path: `/ui/projects/${longProject}/repositories/signed-release-artifacts`, kinds: admins, de: true },
   { id: 'files-upload-quota', path: `${P}/repositories/assets/files`, kinds: ['power'], walk: quotaUpload, de: true, expected: [{ match: /^PUT \/api\/v1\/projects\/[^/]+\/repositories\/assets\/content\/.+ answered 507$/, why: 'the upload the walk answers with a reached storage quota' }] },
-  { id: 'repository-settings-limits', path: `${P}/repositories/npmjs/settings`, kinds: owners, walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
-  { id: 'project-usage', path: `${P}/usage`, kinds: owners, walk: usageWalk },
+  { id: 'repository-settings-limits', path: `${P}/repositories/npmjs/settings`, kinds: owners, de: ['admin'], walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
+  { id: 'project-usage', path: `${P}/usage`, kinds: owners, de: ['admin'], walk: usageWalk },
   { id: 'project-usage-repository', path: `${P}/usage?repository=npmjs`, kinds: owners, walk: limitsModes },
-  { id: 'project-usage-caller', path: `${P}/usage/user/${kinds.power}`, kinds: owners, walk: usageDetailWalk },
+  { id: 'project-usage-caller', path: `${P}/usage/user/${kinds.power}`, kinds: owners, de: ['admin'], walk: usageDetailWalk },
   { id: 'repository-settings-restricted', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: restrictedSettings },
   // The strict repository's section Malware scan (R-MAL-020): its Owner may not switch it off, an administrator may.
   {
@@ -5087,7 +5102,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-links', path: `${P}/repositories/images/settings`, kinds: owners, walk: downloadLinksSection, de: true },
   // <<< download-links
   // The fetch of a remote's signatures (R-SIG-040): a project's remote, and Docker Hub of the project upstream, an administrator's.
-  { id: 'repository-settings-signatures', path: `${P}/repositories/npmjs/settings`, kinds: owners, walk: signaturesSection },
+  { id: 'repository-settings-signatures', path: `${P}/repositories/npmjs/settings`, kinds: owners, de: ['admin'], walk: signaturesSection },
   // The gate of a repository (R-SIG-074): off, the question before switching on, any anchor, chosen anchors with a removed one (read-only
   // for the Owner where loosening is not hers), the checks switched off. A Debian repository's section is in repository-settings-deb.
   {
@@ -5098,12 +5113,13 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/assets\/signatures\/preview answered 409$/, why: 'the walk answers the preview as an installation whose signature checks are switched off' }],
   },
   { id: 'setup-signature-gate', path: `${P}/repositories/${gateRepo}/setup`, kinds: all, walk: gateSetup },
-  { id: 'repository-settings-signatures-docker-hub', path: '/ui/projects/upstream/repositories/docker-hub/settings', kinds: admins, walk: signaturesSection },
+  { id: 'repository-settings-signatures-docker-hub', path: '/ui/projects/upstream/repositories/docker-hub/settings', kinds: admins, de: true, walk: signaturesSection },
   // The one state of the visibility section that no stored repository shows: the server's answer under each level's group.
   {
     id: 'repository-settings-visibility-refused',
     path: `${P}/repositories/npm-internal/settings`,
     kinds: ['power'],
+    de: true,
     walk: visibilityRefused,
     expected: [{ match: /^PATCH \/api\/v1\/projects\/[^/]+\/repositories\/npm-internal answered 422$/, why: 'the save the walk refuses with a field problem at each level' }],
   },
@@ -5161,12 +5177,12 @@ export const screens: readonly Screen[] = [
   { id: 'topbar-downloads-panel', path: '/ui/projects', kinds: auditors, walk: downloadsPanelWalk, expected: downloadsExpected, de: true },
   { id: 'topbar-downloads-none', path: '/ui/projects', kinds: ['plain', 'power'] },
   // The admin area's side bar without Projects and Repositories (Q-UI-1040), in the drawer at 390 px.
-  { id: 'sidebar-admin', path: '/ui/admin/dashboard', kinds: admins, walk: adminSidebarShown },
+  { id: 'sidebar-admin', path: '/ui/admin/dashboard', kinds: admins, de: true, walk: adminSidebarShown },
   // The public registries Quader offers (R-UI-187, R-UI-188): the list grouped by format, and a Debian archive's page, the one with
   // the most to lay out (its archive keys). The member editor's placeholder is in repository-settings-oci-virtual.
-  { id: 'admin-upstream', path: '/ui/admin/upstream', kinds: admins, walk: registryPresetsWalk },
+  { id: 'admin-upstream', path: '/ui/admin/upstream', kinds: admins, de: true, walk: registryPresetsWalk },
   // The section of the installation's registries without any (R-UI-195): the list answered empty by the route.
-  { id: 'admin-upstream-presets-empty', path: '/ui/admin/upstream', kinds: ['admin'], walk: registryPresetsEmpty },
+  { id: 'admin-upstream-presets-empty', path: '/ui/admin/upstream', kinds: ['admin'], de: true, walk: registryPresetsEmpty },
   // The column Status (R-UI-187, the owner of 2026-12-03): every case of its symbols, answered in the browser, and one hint open on hover.
   { id: 'admin-upstream-status', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamStatusWalk, de: true },
   // The row of clamav in System repositories with its switch ClamAV definition updates (R-UI-187, Q-UI-903): on as the seed left it,
@@ -5208,11 +5224,11 @@ export const screens: readonly Screen[] = [
   // Its client setup as it opens, and with the guide's sections open: the four ways of R-CLAMAV-006 (public, a token, a client
   // certificate on the profile's endpoint that admits one, without freshclam).
   { id: 'clamav-setup', path: '/ui/projects/upstream/repositories/clamav/setup', kinds: ['plain', 'admin'], walk: clamavSetupWalk },
-  { id: 'admin-users', path: '/ui/admin/users', kinds: admins, walk: filtersOpen(userChips) },
+  { id: 'admin-users', path: '/ui/admin/users', kinds: admins, de: true, walk: filtersOpen(userChips) },
   { id: 'admin-user', path: '/ui/admin/users/sam', kinds: admins },
   // The break-glass account: no Advanced action, so the page asks the token list whether it offers Revoke all.
   { id: 'admin-user-break-glass', path: '/ui/admin/users/admin', kinds: admins },
-  { id: 'admin-user-advanced', path: '/ui/admin/users/sam', kinds: admins, walk: advancedOpen },
+  { id: 'admin-user-advanced', path: '/ui/admin/users/sam', kinds: admins, de: true, walk: advancedOpen },
   // A user's connected accounts at CI providers, metadata only, and an administrator's Disconnect (R-UI-280).
   { id: 'user-ci-accounts', path: '/ui/admin/users/sam', kinds: admins, walk: userAccounts, de: true },
   // The provider connections of the values, read-only (R-CI-037, Q-UI-1693).
@@ -5221,33 +5237,33 @@ export const screens: readonly Screen[] = [
   { id: 'admin-user-helm', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
   // A user SCIM provisions (R-UI-024, R-AUTH-039): the note and the read-only fields; disabled by SCIM, Advanced without Enable.
   { id: 'admin-user-scim', path: '/ui/admin/users/sam', kinds: ['admin'], walk: scimUser, de: true },
-  { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, walk: filtersOpen() },
-  { id: 'admin-group', path: `/ui/admin/groups/${group}`, kinds: admins, walk: principalSearch('Add a member', 'ad') },
+  { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, de: true, walk: filtersOpen() },
+  { id: 'admin-group', path: `/ui/admin/groups/${group}`, kinds: admins, de: true, walk: principalSearch(ui('group.add-member', locale), 'ad') },
   // A group that marks its members external (R-AUTH-044): the switch on; its member's page names it under the box.
   { id: 'admin-group-external', path: `/ui/admin/groups/${externalGroup}`, kinds: admins },
   // A group a binding of the Helm configuration names: the mark at its role, the name and Delete group unavailable (Q-AUTHZ-235, R-UI-270).
   { id: 'admin-group-helm', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: helmGroup, de: true, states: overlays('delete') },
   { id: 'admin-user-external', path: `/ui/admin/users/${externalUser}`, kinds: admins },
   { id: 'admin-service-accounts', path: '/ui/admin/service-accounts', kinds: admins, walk: searched('release') },
-  { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, walk: technicalTokens },
+  { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, de: true, walk: technicalTokens },
   { id: 'admin-service-account-menu', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: rowMenuOpen },
   // An account a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
   { id: 'admin-service-account-helm', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: helmServiceAccount, de: true, states: overlays('delete') },
-  { id: 'admin-permissions', path: '/ui/admin/permissions', kinds: admins, walk: filtersOpen() },
+  { id: 'admin-permissions', path: '/ui/admin/permissions', kinds: admins, de: true, walk: filtersOpen() },
   { id: 'admin-permission-new', path: '/ui/admin/permissions/new', kinds: admins },
-  { id: 'admin-roles', path: '/ui/admin/roles', kinds: admins, walk: principalSearch('Bind to', 'sa') },
+  { id: 'admin-roles', path: '/ui/admin/roles', kinds: admins, de: true, walk: principalSearch(ui('roles.bind-principal', locale), 'sa') },
   // A binding of the Helm configuration: its Unbind unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).
   { id: 'admin-roles-helm', path: '/ui/admin/roles', kinds: admins, walk: helmRoleBinding, de: true, states: overlays('unbind') },
-  { id: 'admin-tokens', path: '/ui/admin/tokens', kinds: admins, walk: filtersOpen() },
+  { id: 'admin-tokens', path: '/ui/admin/tokens', kinds: admins, de: true, walk: filtersOpen() },
   // The usage and the download limits (R-UI-177 to R-UI-184): the administrator changes, the auditor reads.
-  { id: 'admin-usage', path: '/ui/admin/usage', kinds: auditors, walk: usageWalk },
-  { id: 'admin-usage-caller', path: `/ui/admin/usage/user/${kinds.power}`, kinds: auditors, walk: usageDetailWalk },
+  { id: 'admin-usage', path: '/ui/admin/usage', kinds: auditors, de: ['admin'], walk: usageWalk },
+  { id: 'admin-usage-caller', path: `/ui/admin/usage/user/${kinds.power}`, kinds: auditors, de: ['admin'], walk: usageDetailWalk },
   // A ClamAV installation's certificate subject: its certificates by serial under By credential (R-UI-184, R-LIM-027).
   { id: 'admin-usage-caller-certificate', path: `/ui/admin/usage/certificate/${encodeURIComponent(certificateSubject)}`, kinds: ['admin'] },
   // A blocked anonymous address and a CI project as callers (R-UI-184): the block's notice, a subject without credentials.
   { id: 'admin-usage-caller-blocked', path: `/ui/admin/usage/anonymous/${blockedAddress}`, kinds: admins, walk: limitsModes },
   { id: 'admin-usage-caller-ci', path: `/ui/admin/usage/ci/${ciIssuer}:${ciProject.id}`, kinds: admins },
-  { id: 'admin-limits', path: '/ui/admin/limits', kinds: auditors, walk: limitRulesWalk, tables: 'quader-limit-rules quader-data-table' },
+  { id: 'admin-limits', path: '/ui/admin/limits', kinds: auditors, de: ['admin'], walk: limitRulesWalk, tables: 'quader-limit-rules quader-data-table' },
   { id: 'admin-limits-profiles', path: '/ui/admin/limits/profiles', kinds: auditors, de: true },
   { id: 'admin-limits-profile', path: '/ui/admin/limits/profiles/standard', kinds: auditors, de: true },
   { id: 'admin-limits-profile-unlimited', path: '/ui/admin/limits/profiles/unlimited', kinds: admins },
@@ -5260,9 +5276,9 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-states', path: '/ui/admin/ci', kinds: admins, walk: ciViewStates, de: true, states: { ...overlays('row-menu', 'editor', 'actions'), discard: { widths: narrowAndWide } } },
   { id: 'admin-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins },
   { id: 'admin-ci-new', path: '/ui/admin/ci/new', kinds: admins },
-  { id: 'admin-ci-issuances', path: '/ui/admin/ci?tab=issuances', kinds: admins, walk: issuances, states: overlays('detail') },
+  { id: 'admin-ci-issuances', path: '/ui/admin/ci?tab=issuances', kinds: admins, de: true, walk: issuances, states: overlays('detail') },
   // The direct reads from the object store on a registration's card (R-BAS-071), answered in the browser (bastions.ts).
-  { id: 'admin-bastions', path: '/ui/admin/bastions', kinds: admins, walk: bastionsHandover, tables: 'quader-bastion-card quader-data-table' },
+  { id: 'admin-bastions', path: '/ui/admin/bastions', kinds: admins, de: true, walk: bastionsHandover, tables: 'quader-bastion-card quader-data-table' },
   { id: 'admin-bastions-read', path: '/ui/admin/bastions', kinds: ['auditor'], walk: bastionsRead, tables: 'quader-bastion-card quader-data-table' },
   // What a Bastion's replicas read from the object store per connection: working, failing with the store's code, not read yet (R-BAS-075,
   // H-1480); in German too.
@@ -5306,7 +5322,7 @@ export const screens: readonly Screen[] = [
   // The upstream of a remote where it is entered: the presets, the credentials, Test connection, the details (R-UI-082).
   ...upstreams,
   // At 1,280 px too: the log scrolled sideways there (its Source address column).
-  { id: 'admin-audit', path: '/ui/admin/audit', kinds: admins, walk: filtersOpen(auditResource), widths: [1280], tables: 'quader-audit-log quader-data-table' },
+  { id: 'admin-audit', path: '/ui/admin/audit', kinds: admins, de: true, walk: filtersOpen(auditResource), widths: [1280], tables: 'quader-audit-log quader-data-table' },
   // One event opened: its time on one line at 390 px, the copy buttons of its IDs on their lines (R-UI-037).
   { id: 'admin-audit-event', path: '/ui/admin/audit', kinds: admins, walk: auditEvent, widths: [1280], tables: 'quader-audit-log quader-data-table' },
   // The traces of data keys handed to a Bastion (storage.md R-STOR-096), answered in the browser: the list and one opened.
@@ -5327,7 +5343,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: databaseCommandsOpen, de: true },
   // The auditor reads the sources (settings:read).
   { id: 'admin-advisory-sources-read', path: '/ui/admin/advisory-sources', kinds: ['auditor'] },
-  { id: 'admin-system', path: '/ui/admin/system', kinds: admins, walk: systemScanners },
+  { id: 'admin-system', path: '/ui/admin/system', kinds: admins, de: true, walk: systemScanners },
   // The owner's page (R-UI-277): three roles of several replicas each, their tables and the scanner kinds' on shared column lines.
   { id: 'admin-system-roles', path: '/ui/admin/system', kinds: admins, walk: threeRoles },
   // The auditor reads the replicas and the scanner replicas (settings:read, R-OPS-048).
@@ -5344,7 +5360,7 @@ export const screens: readonly Screen[] = [
   // SCIM provisioning (R-UI-031, R-AUTH-039): Off as the profile is, then on without a token, the token issued and shown once, an issued
   // token with the question of Issue new token, and the token of the Helm configuration with its reason (renders/scim.ts).
   { id: 'admin-settings-auth-scim', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: scimSettings, de: true, states: overlays('replace', 'declared-reason') },
-  { id: 'admin-settings-general', path: '/ui/admin/settings/general', kinds: admins, walk: restrictedLevels },
+  { id: 'admin-settings-general', path: '/ui/admin/settings/general', kinds: admins, de: true, walk: restrictedLevels },
   // The malware scanning's page (R-MAL-023): every state of the administrator's, and the auditor's read-only page with the link to the finds.
   { id: 'admin-settings-malware', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareSettings, de: true },
   { id: 'admin-settings-malware-read', path: '/ui/admin/settings/malware', kinds: ['auditor'] },
@@ -5359,7 +5375,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-property-set-editor', path: `/ui/admin/settings/property-sets/${buildSet}`, kinds: admins, walk: setEditor, de: true },
   { id: 'repository-settings-property-sets', path: `${P}/repositories/assets/settings`, kinds: owners, walk: repositorySets, de: true },
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
-  { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, walk: storageSettings },
+  { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, de: true, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },
   // The capacity guard (storage.md R-STOR-029, W68-B): unset, set, nearly full with the administrators' notice, full, declared.
   { id: 'admin-settings-storage-capacity', path: '/ui/admin/settings/storage', kinds: admins, walk: storageCapacity, de: true },

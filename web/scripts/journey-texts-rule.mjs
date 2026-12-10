@@ -17,12 +17,15 @@ export function messageText(xlf, id, part = 'source') {
   return m[1].replace(/&(amp|lt|gt|quot|apos);/g, (e) => ENTITIES[e]);
 }
 
-/** The IDs a journey names: `ui('id')` and `ui('id', 'de')`, with their line. */
+/**
+ * The IDs a journey names: `ui('id')` and `ui('id', 'de')`, with their line. A walk of the renders that names the run's language,
+ * `ui('id', locale)`, runs in both (Q-UI-1048), so its ID is held to both files.
+ */
 export function journeyTextIds(code) {
   const out = [];
   code.split('\n').forEach((line, i) => {
-    for (const m of line.matchAll(/\bui\(\s*'([\w.@-]+)'\s*(?:,\s*'(en|de)'\s*)?\)/g)) {
-      out.push({ line: i + 1, id: m[1], locale: m[2] ?? 'en' });
+    for (const m of line.matchAll(/\bui\(\s*'([\w.@-]+)'\s*(?:,\s*(?:'(en|de)'|([A-Za-z_$][\w$]*))\s*)?\)/g)) {
+      for (const locale of m[3] ? ['en', 'de'] : [m[2] ?? 'en']) out.push({ line: i + 1, id: m[1], locale });
     }
   });
   return out;
@@ -54,7 +57,9 @@ export function journeyTextFindings(code, en, de, sources) {
     }
     if (locale === 'en') {
       const words = codeText(sources, id);
-      if (words !== null && words !== text) {
+      // White space as the page's name takes it: a template's text keeps the spaces around it in messages.xlf (" (signatures)").
+      const squeezed = (s) => s.replace(/[ \t\r\n]+/g, ' ').trim();
+      if (words !== null && squeezed(words) !== squeezed(text)) {
         found.push({ line, id, problem: `the code says "${words}" and messages.xlf "${text}": run npm run extract-i18n` });
       }
     }

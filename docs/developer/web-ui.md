@@ -438,9 +438,13 @@ make ui-dev-down                  # when done (keeps the data)
 **German and other engines.** `UI_RENDERS_LOCALE=de` renders the screens marked `de: true` in `screens.ts` (Set up client, the
 tabs Details, Downloads and Upstream, the command menus, a tooltip, the toasts, an image's missing-data notice, the top bar's downloads panel, a version's files with the widest signature state so far, an Ansible collection's version with the strip of the most tabs and the longest German labels, the authentication settings with the longest German heading, the profile editor of the download limits with its longest help (the group Transfers), a repository's sections Malware scan and Download links, Settings › Signatures with its dialogs, and a server's failure on each screen that says one, its Technical details opened (`failure-…`, [server-texts.ts](../../web/e2e/renders/server-texts.ts), R-UI-214)) against a dev server that builds the German locale (`UI_LOCALE=de` of [web.sh](../../deploy/ui-dev/web.sh),
 the configurations `de` of [angular.json](../../web/angular.json)) on the instance's port; `renders.sh` starts it, and refuses a dev
-server that runs already in the other language (stop it first). A screen joins the German pass with the flag once its walk finds
-its controls by their place (a selector, a test ID, an `aria-controls`), never by an English word
-([Q-UI-1048](../spec/api-and-ui.md#q-ui-1048--a-german-pass-of-the-renders-for-the-screens-marked-for-it)).
+server that runs already in the other language (stop it first). Every walk finds its controls by their place (a selector, a test ID,
+an `aria-controls`, a value) or by the message ID of their words (`ui(id, locale)` of [e2e/texts.ts](../../web/e2e/texts.ts)), never by
+an English word ([Q-UI-1048](../spec/api-and-ui.md#q-ui-1048--a-german-pass-of-the-renders-for-the-screens-marked-for-it)), so a screen
+joins the German pass with the flag alone: `make web-lint` reports a literal of a walk that locates or asserts words messages.xlf holds
+with a different German, also inside a selector (`[aria-label="…"]`, `:has-text()`) ([walk-words-rule.mjs](../../web/scripts/walk-words-rule.mjs),
+[Q-ARCH-1109](../spec/architecture.md#q-arch-1109--the-walks-of-the-renders-find-their-controls-by-place-or-by-message-id-never-by-english-words));
+a literal whose English is the point (a value the page shows as the server names it, a branch's name) carries `walk-words: <why>`.
 **Answers in the browser.** A walk that answers a call of the page writes the body through the helpers of
 [renders/answer.ts](../../web/e2e/renders/answer.ts): `answer<'Name'>(route, body)` and `amend<'Name'>(route, change)` (the server's
 answer, changed) against the schema of api/openapi.yaml, `problem(route, body)` for a refusal, `answerAs<T>`/`amendAs<T>` against the
