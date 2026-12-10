@@ -108,8 +108,16 @@ func TestR_SIG_061_TheGateIsARepositorySettingAnOwnerMayNarrow(t *testing.T) {
 
 	on := e.patchRepo(e.tokOwen, "files-internal", `{"signatures":{"onlyVerified":true}}`)
 	wantStatus(t, on, 200, `"onlyVerified":true`)
-	if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'repository.narrowed' AND entry->'signatures'->'after'->>'onlyVerified' = 'true'`); n != 1 {
-		t.Fatalf("%d narrowing entries", n)
+	narrowed := 0
+	for _, j := range e.st.Journal(t, "repository.narrowed") {
+		if sig, _ := j.Entry["signatures"].(map[string]any); sig != nil {
+			if after, _ := sig["after"].(map[string]any); after["onlyVerified"] == true {
+				narrowed++
+			}
+		}
+	}
+	if narrowed != 1 {
+		t.Fatalf("%d narrowing entries", narrowed)
 	}
 	wantStatus(t, e.patchRepo(e.tokOwen, "files-internal", `{"signatures":{"onlyVerified":true,"anchors":["`+ref+`"]}}`), 200, ref)
 	wantStatus(t, e.patchRepo(e.tokOwen, "files-internal", `{"signatures":{"onlyVerified":true,"anchors":["`+ref+`","installation/second-key"]}}`),

@@ -130,7 +130,7 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		if download("files-internal", "tools/u.bin") != http.StatusForbidden {
 			t.Fatal("the withdrawn release still passes")
 		}
-		if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'signature.release.withdrawn' AND entry->>'repository' = 'web/files-internal'`); n != 1 {
+		if n := withdrawalsJournaled(t, e.st, "web/files-internal"); n != 1 {
 			t.Fatalf("%d journal entries of the withdrawal", n)
 		}
 		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'signature.release.granted'`); n != 2 {
@@ -363,9 +363,22 @@ func blockReleases(t *testing.T, e *trustEnv, u gateUsers, k1 releaseKey, sha fu
 	if want := "signature.signer.blocked " + strconv.FormatFloat(blk["id"].(float64), 'f', 0, 64); cause != want {
 		t.Fatalf("the withdrawal's cause: %q, want %q", cause, want)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'signature.release.withdrawn' AND entry->>'repository' = 'web/files-internal'`); n != 2 {
+	if n := withdrawalsJournaled(t, e.st, "web/files-internal"); n != 2 {
 		t.Fatalf("%d journal entries of withdrawals in files-internal, want 2", n)
 	}
+}
+
+// withdrawalsJournaled counts the revocation journal's signature.release.withdrawn entries of a repository, in the outbox or shipped
+// already: the worker's shipper moves an entry to the object store within seconds, so the outbox alone loses the older ones.
+func withdrawalsJournaled(t *testing.T, st *testenv.Stack, repository string) int {
+	t.Helper()
+	n := 0
+	for _, j := range st.Journal(t, "signature.release.withdrawn") {
+		if j.Entry["repository"] == repository {
+			n++
+		}
+	}
+	return n
 }
 
 func sha256Of(b []byte) []byte { d := sha256.Sum256(b); return d[:] }
