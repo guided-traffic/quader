@@ -9717,7 +9717,11 @@ element the app marks `translate="no"`), a number with its unit, a format, a cla
 (R-UI-145, Q-UI-428, Q-UI-563). A technical token's name in a list of tokens (a service account's, Tokens of the admin area) is
 one such unit: whole where its column has the room, cut with an ellipsis only where the column is narrower, its whole name the title
 (`.fit-name`, [Q-UI-1700](#q-ui-1700--a-technical-tokens-name-uses-the-room-its-column-has)), never broken at a hyphen (at 390 px it broke
-at every hyphen, a finding of 2026-11-30; `.ellipsis` then cut a name of 63 characters at 24 beside the room for all of it). The toggle of an inline fold is a button, so its label stays on one line
+at every hyphen, a finding of 2026-11-30; `.ellipsis` then cut a name of 63 characters at 24 beside the room for all of it). A token's
+hint under its name (`qdr_sat_BfSE`) in every list of tokens (a person's, a service account's, Tokens of the admin area, a caller's usage)
+is one too: on one line, cut with an ellipsis at its edge only where its line is narrower, its whole hint the title (`.token-hint`,
+[Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)); as a value of running text it
+stood as "qdr_sat_" / "BfSE" beside the token's actions at 390 px until 2026-12-10. The toggle of an inline fold is a button, so its label stays on one line
 too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). Not covered: a name that breaks inside itself beside its icon
 (Q-UI-425), a key a list lets break after its hyphens (`th.wrap-name`, Q-UI-303), and the name of a row that stands as a block
 (R-UI-174).
@@ -9760,6 +9764,9 @@ Acceptance criteria:
 - Fixtures (`layout-checks.spec.ts`, three engines): a malware find's "· found 1 hour ago" wrapped to the start of a line is found; the
   same on one line, the place and the time a line each, and a wrapped line of facts whose first dots the clip hides pass. The web lint
   refuses a separator drawn by CSS in any other way (`separator-rule.mjs`, tested by `lint-rules.test.mjs`).
+- Fixture (`layout-checks.spec.ts`, three engines): a token's hint in a stacked row at 390 px beside the German actions stays one line,
+  cut at its edge, with no finding; as a value of running text it breaks (`R-UI-171 a token's hint narrower than its room stays one line,
+  cut with an ellipsis at its edge; as a value of running text it breaks`).
 - Fixtures (`layout-checks.spec.ts`, Chromium, Firefox and WebKit): "Authentifizierungseinstellungen" in a heading of 358 px at the
   first heading's size is found; with a soft hyphen at its joint it breaks there and passes; a heading that wraps between its words and a
   long name pass.
@@ -37891,6 +37898,26 @@ two lines had it.
 (`layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts)). **Applied:** `_list-screens.scss`; R-UI-174. Tests: the fixture
 `R-UI-174 a stacked row's link of two lines starts on its column's name's line; on its last line's baseline it is found`
 (`layout-checks.spec.ts`, three engines).
+
+### Q-UI-1902 · A token's hint stays on one line, cut with an ellipsis where its line is narrower
+
+Status: **Decided by the development agent** (2026-12-10), within R-UI-171 and Q-UI-1700; it stands until the owner objects.
+
+Context: a token's hint was a value of running text (`code[translate='no']`, which breaks anywhere where it is longer than its line), so
+at 390 px, beside a token's actions, it stood as "qdr_sat_" / "BfSE". A hint is an identifier the reader matches against the
+token in a tool's configuration; a part of it on each line reads as two values.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `.token-hint`: one line, cut with an ellipsis at its edge where the line is narrower, the whole hint as the title (chosen) | As the technical token's name is cut (Q-UI-1700) | Never two pieces; whole wherever the line holds it, which it does in every list at 1,440 px and in most rows at 390 px | Where a row's actions leave the name less room than the hint (a person's token with **Check access**, **Rotate** and **Revoke** at 390 px), the hint's end is behind the ellipsis and in the title |
+| (b) The hint widens its column to its whole width | `nowrap` without a cut | Always whole | At 390 px the stacked row's head has no room: the actions would be pushed past the row's edge |
+| (c) Breaking anywhere, as before | Nothing to build | Always whole | "qdr_sat_" / "BfSE" |
+
+**Choice:** (a), in the token lists of [token-table.ts](../../web/src/app/shared/access/token-table.ts),
+[technical-token-table.ts](../../web/src/app/features/service-accounts/technical-token-table.ts) and
+[usage-tables.ts](../../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. **Applied:** R-UI-171. Tests: the
+fixture `R-UI-171 a token's hint narrower than its room stays one line, cut with an ellipsis at its edge; as a value of running text it
+breaks` (`layout-checks.spec.ts`, three engines).
 
 ## What this does not cover
 

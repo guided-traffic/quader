@@ -651,6 +651,18 @@ td.class-cell .material-icons {
       white-space: nowrap;
     }
 
+    // A token's hint (`qdr_sat_BfSE`) is one identifier (R-UI-171, Q-UI-1902): never broken, cut with an ellipsis at its edge only where
+    // its line is narrower than it, its whole text the title.
+    // As a value of running text (`code[translate='no']`, which breaks anywhere where it is longer than its line) it stood as "qdr_sat_" /
+    // "BfSE" beside a token's actions in the token lists at 390 px. On the line's top: a box that cuts its text stands on its bottom edge.
+    .token-hint {
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+
     // A long address or identifier wraps instead of pushing the action column out of view.
     td code {
       overflow-wrap: anywhere;

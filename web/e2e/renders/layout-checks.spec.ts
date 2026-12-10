@@ -422,6 +422,32 @@ test.describe("a technical token's name fits its column (R-UI-171)", () => {
     });
     expect(over).toBeLessThanOrEqual(0);
   });
+
+  // A token's row stacked at 390 px with the app's stylesheet: the name and the hint beside the token's actions, as the token lists put
+  // them in German (2026-12-10, "qdr_sat_" / "BfSE", in English too). The room beside the actions is narrower than the hint.
+  const hintRow = (cls: string): string =>
+    `<div class="quader-data-table stacked" style="inline-size: 390px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody><tr>
+       <th scope="row" class="wrap-name"><span translate="no">laptop npm</span><code id="hint" translate="no" class="secondary ${cls}" title="qdr_sat_BfSE">qdr_sat_BfSE</code></th>
+       <td class="actions"><button type="button" class="btn btn-tertiary">Zugriff prüfen</button><button type="button" class="btn btn-tertiary">Rotieren</button><button type="button" class="btn btn-tertiary">Widerrufen</button></td>
+       <td data-label="Läuft ab">in 2 Monaten</td>
+     </tr></tbody></table></div></div></div>`;
+  const hintLines = (page: Page): Promise<number> =>
+    page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById('hint')!);
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+    });
+
+  test("R-UI-171 a token's hint narrower than its room stays one line, cut with an ellipsis at its edge; as a value of running text it breaks", async ({
+    page,
+  }) => {
+    const found = await check(page, hintRow('token-hint'), '', true);
+    expect(found, describe(found)).toEqual([]);
+    expect(await hintLines(page)).toBe(1);
+    expect(await page.evaluate(() => { const el = document.getElementById('hint')!; return el.scrollWidth - el.clientWidth; })).toBeGreaterThan(1);
+    await check(page, hintRow(''), '', true);
+    expect(await hintLines(page)).toBeGreaterThan(1);
+  });
 });
 
 test.describe('a button joined to a field (R-UI-175)', () => {

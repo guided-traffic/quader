@@ -103,7 +103,7 @@ export class UsageByRepositoryTable {
               <span class="token">
                 <span>{{ r.credential.description || tokenWord }}</span>
                 @if (r.credential.hint) {
-                  <code class="secondary" translate="no">{{ r.credential.hint }}…</code>
+                  <code class="secondary token-hint" translate="no" [attr.title]="r.credential.hint + '…'">{{ r.credential.hint }}…</code>
                 }
               </span>
             }

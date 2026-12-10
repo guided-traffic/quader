@@ -56,7 +56,7 @@ export interface TokenLimitsView {
             @if (secretOf(t); as s) {
               <!-- An active token's secret with its expiry on one line (Q-UI-761): the hint names the secret that expires. -->
               <span class="secondary"
-                ><code translate="no">{{ s.hint }}</code>
+                ><code class="token-hint" translate="no" [attr.title]="s.hint">{{ s.hint }}</code>
                 @if (t.state === 'active') {
                   @if (s.expiresAt) {
                     · <span class="expiry" i18n="@@tt-table.expires-line">expires <quader-time-ago [at]="s.expiresAt" absolute="title" /></span>

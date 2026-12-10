@@ -14512,10 +14512,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-968 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+969 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 968 questions</summary>
+<summary>Q-UI: 969 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15487,6 +15487,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1881](spec/api-and-ui.md#q-ui-1881--a-reason-a-repositorys-settings-decide-links-to-them-an-installations-reason-to-the-advisory-sources-for-an-administrator) | A reason a repository's settings decide links to them, an installation's reason to the advisory sources for an administrator | Decided by the development agent on 2026-12-09, revising the choice of [Q-UI-1870](spec/api-and-ui.md#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) ("no reason is a link") in the change that builds the page it waited for (Q-UI-1880) | (a) A reason of the repository's settings names its repositories, at most three, each a link to its settings' section `#vulnerabilities` for a reader who may change that repository (`canWriteRepositories` of its project) and plain text for any other, then "and N more"; an installation's reason ends in the link **Advisory sources** for a holder of `settings:read` only | — |
 | [Q-UI-1882](spec/api-and-ui.md#q-ui-1882--a-repository-the-vulnerability-gate-blocks-the-version-in-offers-no-install-command-for-it) | A repository the vulnerability gate blocks the version in offers no install command for it | Decided by the development agent on 2026-12-09, revising the last sentence of [Q-UI-882](spec/api-and-ui.md#q-ui-882--a-file-the-gate-refuses-offers-no-download-and-its-fact-says-why) for a version a finding blocks | (a) The head's menu leaves out each repository the version report names as blocking (`repositories[].blocked`), and a virtual one once every available repository that holds the version blocks it; where none is left the head has no button and one muted sentence under the facts says why: "Every repository that holds this version blocks its download for a vulnerability: the banner below names them." | — |
 | [Q-UI-1900](spec/api-and-ui.md#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names) | A stacked cell's link stands on the line's top, so its first line is the name's | Decided by the development agent | (a) A stacked cell's link stands on the line's top (`td[data-label] a:not(.btn) { vertical-align: top }` in `_list-screens.scss`) | — |
+| [Q-UI-1902](spec/api-and-ui.md#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower) | A token's hint stays on one line, cut with an ellipsis where its line is narrower | Decided by the development agent | (a), in the token lists of [token-table.ts](../web/src/app/shared/access/token-table.ts), [technical-token-table.ts](../web/src/app/features/service-accounts/technical-token-table.ts) and [usage-tables.ts](../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. | — |
 
 </details>
 
