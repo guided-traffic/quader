@@ -13,8 +13,9 @@ These scripts are what it runs; they assume the root of a checkout as the workin
 ## The gate
 
 ```sh
-make lander-gate IT="./test/integration/npm/ ./test/integration/files/" GREP="admin-storage|repository-files"
-make lander-gate                       # no integration area, no renders
+make lander-gate IT="./test/integration/npm/ ./test/integration/files/"   # the renders the change shows, derived
+make lander-gate GREP="admin-storage|repository-files"                     # these screens instead
+make lander-gate                       # no integration area; the derived renders
 STOP=1 make lander-gate IT=...         # stop at the first failed check
 ```
 
@@ -25,10 +26,17 @@ STOP=1 make lander-gate IT=...         # stop at the first failed check
 | 3 | `make web-test`, `make web-lint`, `make web-i18n-check`, `make ui-layout-test`, `make ui-states` | Playwright's browsers |
 | 4 | `make test` (race detector, coverage), `make chart-test` | promtool (fetched by make) |
 | 5 | `test/integration/run.sh $IT` when `IT` is set | a running integration stack of the main checkout |
-| 6 | `make ui-renders GREP=$GREP`, English and German, when `GREP` is set | the checkout's own instance of the UI profile |
+| 6 | `node web/scripts/render-selection.mjs` when `GREP` is empty: the screens and docs shots the change from `origin/main` shows, a line per reason in the gate's output and in `.out/lander/selection/selection.txt` | `web/node_modules` (check 1) |
+| 7 | `make ui-renders`, English with the selection's English grep (or `GREP`), German with its German one (or `GREP`); a language with nothing to render is skipped | the checkout's own instance of the UI profile |
 
-`IT` names the integration areas a landing touches ([Which areas a changed answer needs](../../docs/developer/build-and-test.md#which-areas-a-changed-answer-needs));
-`GREP` the screens it touches: the owner's rule of 2026-12-07 renders only those, and CI's layout legs check every screen after the push.
+`IT` names the integration areas a landing touches ([Which areas a changed answer needs](../../docs/developer/build-and-test.md#which-areas-a-changed-answer-needs)).
+The renders are the screens the landing shows (the owner's rule of 2026-12-07: renders of the touched screens only, CI's layout legs
+check every screen after the push). Without `GREP` they follow from the change ([Which screens a landing
+renders](../../docs/developer/web-ui.md#which-screens-a-landing-renders)): every screen whose page, shell, stylesheet rule, words or
+render walk the change touches, within a budget of 20 minutes of rendering; past it each reason renders one screen at least and the
+rest of the budget a spread of the screens that were cut. Every docs shot of those screens renders besides, outside the budget, since a
+stale shot turns the push red; the gate prints their minutes on a line of their own. A `GREP` chosen by hand missed screens twice (CI
+runs 48408451589 and 48451818771); it is for a rerun of one screen.
 `make test` takes the longest of the checks; the gate's run time was not measured as a whole.
 
 ## A landing, in order
@@ -36,7 +44,7 @@ STOP=1 make lander-gate IT=...         # stop at the first failed check
 ```sh
 git switch -c landing origin/main
 python3 hack/lander/pick.py <commit>...    # a stop names the files to resolve; then run it again without arguments
-make lander-gate IT="..." GREP="..."
+make lander-gate IT="..."
 git push origin landing:main
 hack/lander/watch.sh "$(git rev-parse HEAD)"
 ```

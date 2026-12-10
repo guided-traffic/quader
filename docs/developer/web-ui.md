@@ -789,8 +789,9 @@ the budget only in place of another.
 ### Which screens a landing renders
 
 The lander's gate ([hack/lander](../../hack/lander/README.md#the-gate)) renders before the push the screens a landing shows, not every
-screen. [render-selection.mjs](../../web/scripts/render-selection.mjs) derives them from the change, with the docs shots of those
-screens, as a Playwright grep for English and one for German. A grep chosen by hand missed screens twice: the claim tester's mock of the render harness lacked `claimGroups` (CI run 48408451589,
+screen: `make lander-gate` without `GREP` derives them from the change, with
+[render-selection.mjs](../../web/scripts/render-selection.mjs), and renders them in English and German; an explicit `GREP` still wins.
+A grep chosen by hand missed screens twice: the claim tester's mock of the render harness lacked `claimGroups` (CI run 48408451589,
 the screen `failure-ci-claim-tester`), and a landing left the docs shots `remote-downloads` and `explain-access` stale (run 48451818771).
 
 ```shell

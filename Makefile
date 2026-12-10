@@ -557,7 +557,7 @@ integration-run: ## go test -count=1 -p 1 -tags integration -timeout 30m ARGS on
 	test/integration/run.sh $(ARGS)
 
 .PHONY: lander-gate
-lander-gate: ## The lander's gate on this checkout: every check once, a log each in .out/lander (IT=<integration packages>, GREP=<screens to render in English and German>, STOP=1 at the first failure; hack/lander/README.md)
+lander-gate: ## The lander's gate on this checkout: every check once, a log each in .out/lander (IT=<integration packages>; the renders the change shows, or GREP=<screens to render in English and German>; STOP=1 at the first failure; hack/lander/README.md)
 	IT="$(IT)" GREP="$(GREP)" STOP="$(STOP)" hack/lander/gate.sh
 
 # SHARD=a|b|c|d splits the packages over the four CI jobs, each with its own stack, by a rule on the area's name that places a new

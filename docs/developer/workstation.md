@@ -158,7 +158,7 @@ The log `~/Library/Logs/go-cache-trim.log` gets one line per run.
 
 ## Landing
 
-The lander's scripts and its gate are in [hack/lander/](../../hack/lander/README.md) (`make lander-gate IT=… GREP=…`); the rule block
+The lander's scripts and its gate are in [hack/lander/](../../hack/lander/README.md) (`make lander-gate IT=…`, which renders the screens the change shows); the rule block
 every builder's brief carries is [builder-brief.md](../projektplan/builder-brief.md).
 
 ## Not verified
