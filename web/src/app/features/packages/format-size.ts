@@ -1,9 +1,6 @@
-const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'] as const;
+import { buildLocale } from '../../shared/format-count';
 
-/** The locale of the build: the one `$localize` was compiled for, English where the build has none. */
-function buildLocale(): string {
-  return (typeof $localize !== 'undefined' && $localize.locale) || 'en-US';
-}
+const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'] as const;
 
 /**
  * A size in bytes in binary units, one decimal from KiB up, with the decimal mark of the locale (`47.1 KiB`, German `47,1 KiB`);

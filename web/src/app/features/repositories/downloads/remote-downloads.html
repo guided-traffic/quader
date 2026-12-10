@@ -113,7 +113,7 @@
       <button class="btn btn-default" type="button" [attr.aria-pressed]="state() === s" (click)="setState(s)">
         {{ stateText(s) }}
         @if (countOf(s); as n) {
-          <span class="badge">{{ n }}</span>
+          <span class="badge">{{ count(n) }}</span>
         }
       </button>
     }
@@ -182,7 +182,7 @@
           <span><ng-container i18n="@@downloads.bulk.versions-found">Versions found</ng-container>&ngsp;<quader-no-value /></span>
         }
         @for (x of bulkRows(b); track x.state) {
-          <span>{{ stateText(x.state) }} {{ x.n }}</span>
+          <span>{{ stateText(x.state) }} {{ count(x.n) }}</span>
         }
         @if (bulkLimitLine(b); as wait) {
           <span class="limit-line wraps">{{ wait }}</span>
@@ -326,7 +326,7 @@
           <span [class.secondary]="!!p || !!a">{{ o }}</span>
         }
         @if (r.refused > 0) {
-          <span class="secondary"><ng-container i18n="@@downloads.progress.refused">{{ r.refused }} refused by a gate</ng-container></span>
+          <span class="secondary"><ng-container i18n="@@downloads.progress.refused">{{ count(r.refused) }} refused by a gate</ng-container></span>
         }
         @if (!p && !a && !o && !w) {
           <quader-no-value />
@@ -427,7 +427,7 @@
                   }
                   @if (r.files > 0) {
                     <dt i18n="@@downloads.fact.files">Files</dt>
-                    <dd i18n="@@downloads.fact.files-value">{{ r.files }} named, {{ r.stored }} stored, {{ r.present }} already stored, {{ r.refused }} refused</dd>
+                    <dd i18n="@@downloads.fact.files-value">{{ count(r.files) }} named, {{ count(r.stored) }} stored, {{ count(r.present) }} already stored, {{ count(r.refused) }} refused</dd>
                   }
                   @if (r.bytes > 0) {
                     <dt i18n="@@downloads.fact.bytes">Stored</dt>

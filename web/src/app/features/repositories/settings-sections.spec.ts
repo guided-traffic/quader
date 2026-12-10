@@ -320,9 +320,15 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       const holder = await wellKnown('docker-hub', [], true);
       expect(sectionHeadings(holder.root)).toEqual(['Advanced']);
       await openSection(holder.fixture, holder.root, 'Advanced');
+      // It is a registry that is off, in the words of its page, never a disabled repository.
+      expect(text(holder.root)).toContain('Delete the cache of this registry, which is off.');
+      expect(text(holder.root)).toContain('that take storage while the registry is off.');
+      expect(text(holder.root)).not.toContain('disabled');
       button(holder.root.querySelector<HTMLElement>('#cache')!, 'Delete cache').click();
       await settle(holder.fixture);
-      button(holder.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Delete cache').click();
+      const question = holder.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(text(question)).toContain('Switched on, the registry fetches what a client asks for from its upstream anew.');
+      button(question, 'Delete cache').click();
       await settle(holder.fixture);
       expect((holder.get(RepositoriesApi) as FakeRepositoriesApi).cacheDeletes).toEqual(['upstream/docker-hub']);
 
@@ -331,6 +337,9 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       await openSection(admin.fixture, admin.root, 'Advanced');
       expect(admin.root.querySelector('#cache')).not.toBeNull();
       expect(text(admin.root)).not.toContain('Enable repository');
+      // The administrator reads the registry's state: its badge and the line say the same, Not switched on.
+      expect(text(admin.root)).toContain('Not switched on');
+      expect(text(admin.root)).toContain('Delete the cache of this registry, which is not switched on.');
 
       // scanner-trivy keeps its cache, the product's (Q-REPO-505), in either view.
       expect((await wellKnown('scanner-trivy', [], true)).root.querySelector('#cache')).toBeNull();

@@ -58,6 +58,7 @@ import { DownloadLimitNotice, headerEntries } from './download-limit-notice';
 import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
 import { ValueTextView } from '../../../shared/value-list';
+import { formatCount } from '../../../shared/format-count';
 
 export { DOWNLOADS_REFRESH_MS };
 
@@ -474,6 +475,9 @@ export class RemoteDownloads {
     return c ? c[state] : null;
   }
 
+  /** A count of the queue or of a bulk as the template prints it, grouped as the reader's language does (Q-UI-1885). */
+  protected readonly count = (n: number): string => formatCount(n);
+
   // ---- A row ----
 
   protected isOpen(r: RemoteDownload): boolean {
@@ -536,14 +540,14 @@ export class RemoteDownloads {
   /** The attempt of a row: "Attempt 2 of 5", for a row that has made one. */
   protected attemptText(r: RemoteDownload): string | null {
     if (r.attempts <= 0) return null;
-    return $localize`:@@downloads.attempt:Attempt ${r.attempts}:attempt: of ${r.maxAttempts}:max:`;
+    return $localize`:@@downloads.attempt:Attempt ${formatCount(r.attempts)}:attempt: of ${formatCount(r.maxAttempts)}:max:`;
   }
 
   /** The files a row stored or found stored, of the files it named, and the bytes; nothing before it named any. */
   protected progressText(r: RemoteDownload): string | null {
     if (r.files <= 0) return null;
-    const done = r.stored + r.present;
-    const files = $localize`:@@downloads.progress.files:Files: ${done}:done: of ${r.files}:files:`;
+    const done = formatCount(r.stored + r.present);
+    const files = $localize`:@@downloads.progress.files:Files: ${done}:done: of ${formatCount(r.files)}:files:`;
     return r.bytes > 0 ? `${files} · ${formatSize(r.bytes)}` : files;
   }
 
@@ -610,7 +614,7 @@ export class RemoteDownloads {
         { class: this.failure() ?? undefined, bulk: this.bulkId() ?? undefined },
         newIdempotencyKey(),
       );
-      this.notifier.status($localize`:@@downloads.retried-all:Failed downloads that wait again: ${n}:count:.`);
+      this.notifier.status($localize`:@@downloads.retried-all:Failed downloads that wait again: ${formatCount(n)}:count:.`);
     } catch (e) {
       this.failureToasts.alert(e);
     } finally {
@@ -707,7 +711,7 @@ export class RemoteDownloads {
   /** A bulk's rows by state in one line: "Running 1 · Waiting 2". */
   protected bulkRowsLine(b: RemoteDownloadBulk): string {
     return this.bulkRows(b)
-      .map((x) => `${downloadStateText(x.state)} ${x.n}`)
+      .map((x) => `${downloadStateText(x.state)} ${formatCount(x.n)}`)
       .join(' · ');
   }
 
@@ -759,7 +763,7 @@ export class RemoteDownloads {
 
   /** The versions of a bulk in a line of its own: "2 of 100 queued". */
   protected bulkVersions(b: RemoteDownloadBulk): string {
-    return $localize`:@@downloads.bulks.versions:${b.versionsQueued}:queued: of ${b.versionsFound}:found: queued`;
+    return $localize`:@@downloads.bulks.versions:${formatCount(b.versionsQueued)}:queued: of ${formatCount(b.versionsFound)}:found: queued`;
   }
 
   protected bulkCounts(b: RemoteDownloadBulk): string {
@@ -767,10 +771,10 @@ export class RemoteDownloads {
     const found =
       b.versionsFound === 1
         ? $localize`:@@downloads.bulk.found-one:of 1\u00a0version found`
-        : $localize`:@@downloads.bulk.found:of ${b.versionsFound}:found:\u00a0versions found`;
+        : $localize`:@@downloads.bulk.found:of ${formatCount(b.versionsFound)}:found:\u00a0versions found`;
     return b.versionsQueued === 1
       ? $localize`:@@downloads.bulk.counts-one:1 ${found}:found: is queued`
-      : $localize`:@@downloads.bulk.counts:${b.versionsQueued}:queued: ${found}:found: are queued`;
+      : $localize`:@@downloads.bulk.counts:${formatCount(b.versionsQueued)}:queued: ${found}:found: are queued`;
   }
 
   /** What a bulk of a package was asked for by version (Q-CUR-193): "From 5.0.0 up to 5.4.7"; null without a range. */
@@ -786,8 +790,8 @@ export class RemoteDownloads {
         : $localize`:@@downloads.bulk.bounds-no-pre-one:At most 1\u00a0version and ${bytes}:bytes:, without pre-releases`;
     }
     return b.bounds.includePrereleases
-      ? $localize`:@@downloads.bulk.bounds:At most ${b.bounds.maxVersions}:versions:\u00a0versions and ${bytes}:bytes:, pre-releases included`
-      : $localize`:@@downloads.bulk.bounds-no-pre:At most ${b.bounds.maxVersions}:versions:\u00a0versions and ${bytes}:bytes:, without pre-releases`;
+      ? $localize`:@@downloads.bulk.bounds:At most ${formatCount(b.bounds.maxVersions)}:versions:\u00a0versions and ${bytes}:bytes:, pre-releases included`
+      : $localize`:@@downloads.bulk.bounds-no-pre:At most ${formatCount(b.bounds.maxVersions)}:versions:\u00a0versions and ${bytes}:bytes:, without pre-releases`;
   }
 
   protected bulkRows(b: RemoteDownloadBulk): readonly { readonly state: RemoteDownloadState; readonly n: number }[] {

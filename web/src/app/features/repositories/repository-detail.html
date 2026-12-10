@@ -168,7 +168,7 @@
         }
         @if (consumerCache()) {
           <!-- A holder of delete through a policy finds Delete cache of the disabled remote alone under Advanced (Q-REPO-505). -->
-          <quader-remote-cache alone [project]="project()" [repository]="key()" />
+          <quader-remote-cache alone [project]="project()" [repository]="key()" [registry]="registryState()" />
         }
       </div>
     }
@@ -719,7 +719,7 @@
             <!-- A disabled remote keeps its cache until its unused period or this removes it (Q-REPO-505): Delete cache beside Enable, for a
                  holder of delete, which the section asks the server itself. -->
             @if (repo.disabled && repo.class === 'remote') {
-              <quader-remote-cache [project]="project()" [repository]="key()" />
+              <quader-remote-cache [project]="project()" [repository]="key()" [registry]="registryState()" />
             }
             @if (canMove() && moveOptions().length > 1) {
               <section class="advanced-action" aria-labelledby="repo-move">
@@ -750,7 +750,7 @@
         } @else if (cacheAlone(repo)) {
           <!-- A reader of the configuration who may not change it, or of a well-known registry that is off, finds Delete cache alone
                under Advanced when the server admits it to delete (Q-REPO-505). -->
-          <quader-remote-cache alone [project]="project()" [repository]="key()" />
+          <quader-remote-cache alone [project]="project()" [repository]="key()" [registry]="registryState()" />
         }
       </div>
 

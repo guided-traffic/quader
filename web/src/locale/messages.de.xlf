@@ -34254,7 +34254,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-storage-quota.ts:99</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:194</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:526</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:535</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:95</note>
         <note category="location">src/app/features/repositories/repository-names.ts:287</note>
@@ -35765,8 +35765,8 @@
         <note category="location">src/app/features/repositories/repository-create.html:92,94</note>
         <note category="location">src/app/features/repositories/repository-create.ts:618</note>
         <note category="location">src/app/features/repositories/repository-detail.html:217,219</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:639</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:669</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:648</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:678</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -35779,8 +35779,8 @@
         <note category="location">src/app/features/repositories/repository-create.html:177,178</note>
         <note category="location">src/app/features/repositories/repository-create.ts:620</note>
         <note category="location">src/app/features/repositories/repository-detail.html:599,600</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:649</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:671</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:658</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:680</note>
       </notes>
       <segment>
         <source>Administrator notes</source>
@@ -35791,7 +35791,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
         <note category="location">src/app/features/repositories/repository-create.ts:622</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:673</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:682</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:46,48</note>
       </notes>
       <segment>
@@ -35803,7 +35803,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
         <note category="location">src/app/features/repositories/repository-create.ts:624</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:675</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:684</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:63,65</note>
       </notes>
       <segment>
@@ -35815,7 +35815,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
         <note category="location">src/app/features/repositories/repository-create.ts:626</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:677</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:686</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:105,107</note>
       </notes>
       <segment>
@@ -37422,7 +37422,7 @@
     </unit>
     <unit id="repo.tabs">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:33</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:34</note>
       </notes>
       <segment>
         <source>Views of the repository</source>
@@ -37431,7 +37431,7 @@
     </unit>
     <unit id="repo.tab.upstream">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:37,38</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:38,39</note>
       </notes>
       <segment>
         <source>Upstream</source>
@@ -37440,7 +37440,7 @@
     </unit>
     <unit id="repo.tab.downloads">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:41,42</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:42,43</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -37449,7 +37449,7 @@
     </unit>
     <unit id="repo.tab.downloads-failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:42,43</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:43,44</note>
       </notes>
       <segment>
         <source>· <ph id="0" equiv="INTERPOLATION" disp="{{ n }}"/> failed</source>
@@ -37458,7 +37458,7 @@
     </unit>
     <unit id="repo.tab.cleanup">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:47,50</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:48,51</note>
       </notes>
       <segment>
         <source>Cleanup</source>
@@ -37467,7 +37467,7 @@
     </unit>
     <unit id="repo.tab.details">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:52,55</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:53,56</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -38981,7 +38981,7 @@
     </unit>
     <unit id="syncs.run.waits">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:39</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:40</note>
       </notes>
       <segment>
         <source>Waits</source>
@@ -38990,7 +38990,7 @@
     </unit>
     <unit id="syncs.run.not-run">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:40</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:41</note>
       </notes>
       <segment>
         <source>Not run</source>
@@ -38999,7 +38999,7 @@
     </unit>
     <unit id="syncs.run.overlapped">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:43</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:44</note>
       </notes>
       <segment>
         <source>Its previous run has not ended yet.</source>
@@ -39008,7 +39008,7 @@
     </unit>
     <unit id="syncs.run.limited-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:47</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:48</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> limits how often Quader may ask it.</source>
@@ -39017,7 +39017,7 @@
     </unit>
     <unit id="syncs.run.limited">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:48</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:49</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it.</source>
@@ -39026,7 +39026,7 @@
     </unit>
     <unit id="syncs.run.bounded">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:51</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:52</note>
       </notes>
       <segment>
         <source>A storage bound holds: the syncs&apos; size limit, the project&apos;s storage quota or the storage&apos;s warning level.</source>
@@ -39035,7 +39035,7 @@
     </unit>
     <unit id="syncs.run.disabled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:53</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:54</note>
       </notes>
       <segment>
         <source>The repository is disabled or offline.</source>
@@ -39044,7 +39044,7 @@
     </unit>
     <unit id="syncs.run.paused-all">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:55</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:56</note>
       </notes>
       <segment>
         <source>The syncs of this repository are paused.</source>
@@ -39053,7 +39053,7 @@
     </unit>
     <unit id="syncs.run.started">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:59</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:60</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -39062,7 +39062,7 @@
     </unit>
     <unit id="syncs.run.none">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:60</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:61</note>
       </notes>
       <segment>
         <source>No run yet</source>
@@ -39071,7 +39071,7 @@
     </unit>
     <unit id="syncs.run.finding">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:63</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:64</note>
       </notes>
       <segment>
         <source>Finding what is new</source>
@@ -39080,16 +39080,16 @@
     </unit>
     <unit id="syncs.run.running">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:65</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:66</note>
       </notes>
       <segment>
-        <source>Downloading <ph id="0" equiv="count" disp="run.versionsQueued"/> new</source>
-        <target><ph id="0" equiv="count" disp="run.versionsQueued"/> neue werden heruntergeladen</target>
+        <source>Downloading <ph id="0" equiv="count" disp="formatCount(run.versionsQueued)"/> new</source>
+        <target><ph id="0" equiv="count" disp="formatCount(run.versionsQueued)"/> neue werden heruntergeladen</target>
       </segment>
     </unit>
     <unit id="syncs.run.failed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:67</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:68</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -39098,7 +39098,7 @@
     </unit>
     <unit id="syncs.run.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:69</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:70</note>
       </notes>
       <segment>
         <source>Cancelled</source>
@@ -39107,7 +39107,7 @@
     </unit>
     <unit id="syncs.run.nothing-new">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:72</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:73</note>
       </notes>
       <segment>
         <source>Nothing new</source>
@@ -39116,16 +39116,16 @@
     </unit>
     <unit id="syncs.run.downloaded">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:73</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:74</note>
       </notes>
       <segment>
-        <source>Downloaded <ph id="0" equiv="count" disp="run.versionsQueued"/> new</source>
-        <target><ph id="0" equiv="count" disp="run.versionsQueued"/> neue heruntergeladen</target>
+        <source>Downloaded <ph id="0" equiv="count" disp="formatCount(run.versionsQueued)"/> new</source>
+        <target><ph id="0" equiv="count" disp="formatCount(run.versionsQueued)"/> neue heruntergeladen</target>
       </segment>
     </unit>
     <unit id="syncs.caption">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:131</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:132</note>
       </notes>
       <segment>
         <source>Downloads this repository keeps in sync, newest first</source>
@@ -39134,7 +39134,7 @@
     </unit>
     <unit id="syncs.col.subject">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:135</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:136</note>
       </notes>
       <segment>
         <source>Kept in sync</source>
@@ -39143,7 +39143,7 @@
     </unit>
     <unit id="syncs.col.last">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:136</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:137</note>
       </notes>
       <segment>
         <source>Last run</source>
@@ -39152,7 +39152,7 @@
     </unit>
     <unit id="syncs.col.next">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:137</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:138</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -39161,9 +39161,9 @@
     </unit>
     <unit id="downloads.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:138</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:295</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:305</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:139</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:296</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:306</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -39172,7 +39172,7 @@
     </unit>
     <unit id="syncs.package">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:208</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:209</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="subject" disp="s.subject"/></source>
@@ -39181,7 +39181,7 @@
     </unit>
     <unit id="syncs.section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:209</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:210</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="subject" disp="s.subject"/></source>
@@ -39190,34 +39190,34 @@
     </unit>
     <unit id="syncs.newest">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:220</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:221</note>
       </notes>
       <segment>
-        <source>The newest <ph id="0" equiv="count" disp="s.bounds.maxVersions"/>, pre-releases included</source>
-        <target>Die neuesten <ph id="0" equiv="count" disp="s.bounds.maxVersions"/>, Vorabversionen eingeschlossen</target>
+        <source>The newest <ph id="0" equiv="count" disp="formatCount(s.bounds.maxVersions)"/>, pre-releases included</source>
+        <target>Die neuesten <ph id="0" equiv="count" disp="formatCount(s.bounds.maxVersions)"/>, Vorabversionen eingeschlossen</target>
       </segment>
     </unit>
     <unit id="syncs.newest-no-pre">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:221</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:222</note>
       </notes>
       <segment>
-        <source>The newest <ph id="0" equiv="count" disp="s.bounds.maxVersions"/>, without pre-releases</source>
-        <target>Die neuesten <ph id="0" equiv="count" disp="s.bounds.maxVersions"/>, ohne Vorabversionen</target>
+        <source>The newest <ph id="0" equiv="count" disp="formatCount(s.bounds.maxVersions)"/>, without pre-releases</source>
+        <target>Die neuesten <ph id="0" equiv="count" disp="formatCount(s.bounds.maxVersions)"/>, ohne Vorabversionen</target>
       </segment>
     </unit>
     <unit id="syncs.run.refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:237</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:238</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="count" disp="b.versionsRefused"/> not delivered</source>
-        <target><ph id="0" equiv="count" disp="b.versionsRefused"/> nicht ausgeliefert</target>
+        <source><ph id="0" equiv="count" disp="formatCount(b.versionsRefused)"/> not delivered</source>
+        <target><ph id="0" equiv="count" disp="formatCount(b.versionsRefused)"/> nicht ausgeliefert</target>
       </segment>
     </unit>
     <unit id="syncs.run.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:252</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:253</note>
       </notes>
       <segment>
         <source>The downloads of the last run that keeps <ph id="0" equiv="subject" disp="s.subject"/> in sync</source>
@@ -39226,7 +39226,7 @@
     </unit>
     <unit id="syncs.menu">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:256</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:257</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="subject" disp="s.subject"/></source>
@@ -39235,7 +39235,7 @@
     </unit>
     <unit id="syncs.run-started">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:266</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:267</note>
       </notes>
       <segment>
         <source>A run that keeps <ph id="0" equiv="subject" disp="s.subject"/> in sync has started.</source>
@@ -39244,7 +39244,7 @@
     </unit>
     <unit id="syncs.paused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:277</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:278</note>
       </notes>
       <segment>
         <source>The sync of <ph id="0" equiv="subject" disp="s.subject"/> is paused: it starts no run until it is resumed.</source>
@@ -39253,7 +39253,7 @@
     </unit>
     <unit id="syncs.resumed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:278</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:279</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="s.subject"/> is kept in sync again.</source>
@@ -39262,7 +39262,7 @@
     </unit>
     <unit id="syncs.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:285</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:286</note>
       </notes>
       <segment>
         <source>Stop keeping <ph id="0" equiv="subject" disp="s.subject"/> in sync?</source>
@@ -39271,7 +39271,7 @@
     </unit>
     <unit id="syncs.remove.text">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:287</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:288</note>
       </notes>
       <segment>
         <source>Quader stops downloading what is new of it. What it stored stays, and a run in progress ends as a bulk download.</source>
@@ -39280,7 +39280,7 @@
     </unit>
     <unit id="syncs.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:289</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:290</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -39289,7 +39289,7 @@
     </unit>
     <unit id="syncs.removed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:295</note>
+        <note category="location">src/app/features/repositories/downloads/download-syncs.ts:296</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="s.subject"/> is no longer kept in sync.</source>
@@ -40355,7 +40355,7 @@
     <unit id="downloads.bulk.start-again">
       <notes>
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:172,174</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:647</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:651</note>
       </notes>
       <segment>
         <source>Start again</source>
@@ -40430,8 +40430,8 @@
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:329</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.refused }}"/> refused by a gate</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ r.refused }}"/> von einer Prüfung abgewiesen</target>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.refused) }}"/> refused by a gate</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.refused) }}"/> von einer Prüfung abgewiesen</target>
       </segment>
     </unit>
     <unit id="downloads.failure.title">
@@ -40566,8 +40566,8 @@
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:430,431</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.files }}"/> named, <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.stored }}"/> stored, <ph id="2" equiv="INTERPOLATION_2" disp="{{ r.present }}"/> already stored, <ph id="3" equiv="INTERPOLATION_3" disp="{{ r.refused }}"/> refused</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ r.files }}"/> genannt, <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.stored }}"/> gespeichert, <ph id="2" equiv="INTERPOLATION_2" disp="{{ r.present }}"/> schon gespeichert, <ph id="3" equiv="INTERPOLATION_3" disp="{{ r.refused }}"/> abgewiesen</target>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.files) }}"/> named, <ph id="1" equiv="INTERPOLATION_1" disp="{{ count(r.stored) }}"/> stored, <ph id="2" equiv="INTERPOLATION_2" disp="{{ count(r.present) }}"/> already stored, <ph id="3" equiv="INTERPOLATION_3" disp="{{ count(r.refused) }}"/> refused</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ count(r.files) }}"/> genannt, <ph id="1" equiv="INTERPOLATION_1" disp="{{ count(r.stored) }}"/> gespeichert, <ph id="2" equiv="INTERPOLATION_2" disp="{{ count(r.present) }}"/> schon gespeichert, <ph id="3" equiv="INTERPOLATION_3" disp="{{ count(r.refused) }}"/> abgewiesen</target>
       </segment>
     </unit>
     <unit id="downloads.fact.bytes">
@@ -40581,7 +40581,7 @@
     </unit>
     <unit id="downloads.bulks.caption">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:213</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:214</note>
       </notes>
       <segment>
         <source>Bulk downloads of this repository, newest first</source>
@@ -40590,7 +40590,7 @@
     </unit>
     <unit id="downloads.caption">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:277</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:278</note>
       </notes>
       <segment>
         <source>Downloads of this repository, running and waiting first</source>
@@ -40599,7 +40599,7 @@
     </unit>
     <unit id="downloads.empty">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:278</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:279</note>
       </notes>
       <segment>
         <source>There is no download yet.</source>
@@ -40608,7 +40608,7 @@
     </unit>
     <unit id="downloads.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:279</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:280</note>
       </notes>
       <segment>
         <source>No download matches.</source>
@@ -40617,7 +40617,7 @@
     </unit>
     <unit id="downloads.filter.state">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:280</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:281</note>
       </notes>
       <segment>
         <source>State</source>
@@ -40626,7 +40626,7 @@
     </unit>
     <unit id="downloads.col.subject">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:289</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:290</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -40635,7 +40635,7 @@
     </unit>
     <unit id="downloads.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:290</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:291</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -40644,8 +40644,8 @@
     </unit>
     <unit id="downloads.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:291</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:302</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:292</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:303</note>
       </notes>
       <segment>
         <source>State</source>
@@ -40654,7 +40654,7 @@
     </unit>
     <unit id="downloads.col.progress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:293</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:294</note>
       </notes>
       <segment>
         <source>Progress</source>
@@ -40663,8 +40663,8 @@
     </unit>
     <unit id="downloads.col.failure">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:294</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:304</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:295</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:305</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -40673,7 +40673,7 @@
     </unit>
     <unit id="downloads.bulks.col.bulk">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:301</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:302</note>
       </notes>
       <segment>
         <source>Bulk download</source>
@@ -40682,7 +40682,7 @@
     </unit>
     <unit id="downloads.bulks.col.versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:303</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:304</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -40691,7 +40691,7 @@
     </unit>
     <unit id="downloads.row.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:493</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:497</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="subject" disp="downloadSubject(r)"/></source>
@@ -40700,7 +40700,7 @@
     </unit>
     <unit id="downloads.origin.you">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:500</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:504</note>
       </notes>
       <segment>
         <source>You</source>
@@ -40709,25 +40709,25 @@
     </unit>
     <unit id="downloads.attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:539</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:543</note>
       </notes>
       <segment>
-        <source>Attempt <ph id="0" equiv="attempt" disp="r.attempts"/> of <ph id="1" equiv="max" disp="r.maxAttempts"/></source>
-        <target>Versuch <ph id="0" equiv="attempt" disp="r.attempts"/> von <ph id="1" equiv="max" disp="r.maxAttempts"/></target>
+        <source>Attempt <ph id="0" equiv="attempt" disp="formatCount(r.attempts)"/> of <ph id="1" equiv="max" disp="formatCount(r.maxAttempts)"/></source>
+        <target>Versuch <ph id="0" equiv="attempt" disp="formatCount(r.attempts)"/> von <ph id="1" equiv="max" disp="formatCount(r.maxAttempts)"/></target>
       </segment>
     </unit>
     <unit id="downloads.progress.files">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:546</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:550</note>
       </notes>
       <segment>
-        <source>Files: <ph id="0" equiv="done" disp="done"/> of <ph id="1" equiv="files" disp="r.files"/></source>
-        <target>Dateien: <ph id="0" equiv="done" disp="done"/> von <ph id="1" equiv="files" disp="r.files"/></target>
+        <source>Files: <ph id="0" equiv="done" disp="done"/> of <ph id="1" equiv="files" disp="formatCount(r.files)"/></source>
+        <target>Dateien: <ph id="0" equiv="done" disp="done"/> von <ph id="1" equiv="files" disp="formatCount(r.files)"/></target>
       </segment>
     </unit>
     <unit id="downloads.retried">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:579</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:583</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="downloadSubject(r)"/> waits for its download again.</source>
@@ -40736,7 +40736,7 @@
     </unit>
     <unit id="downloads.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:580</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:584</note>
       </notes>
       <segment>
         <source>The download of <ph id="0" equiv="subject" disp="downloadSubject(r)"/> is cancelled.</source>
@@ -40745,7 +40745,7 @@
     </unit>
     <unit id="downloads.retry">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:595</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:599</note>
       </notes>
       <segment>
         <source>Retry</source>
@@ -40754,8 +40754,8 @@
     </unit>
     <unit id="downloads.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:595</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:648</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:599</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:652</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -40764,16 +40764,16 @@
     </unit>
     <unit id="downloads.retried-all">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:613</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:617</note>
       </notes>
       <segment>
-        <source>Failed downloads that wait again: <ph id="0" equiv="count" disp="n"/>.</source>
-        <target>Fehlgeschlagene Downloads, die wieder warten: <ph id="0" equiv="count" disp="n"/>.</target>
+        <source>Failed downloads that wait again: <ph id="0" equiv="count" disp="formatCount(n)"/>.</source>
+        <target>Fehlgeschlagene Downloads, die wieder warten: <ph id="0" equiv="count" disp="formatCount(n)"/>.</target>
       </segment>
     </unit>
     <unit id="downloads.bulk.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:662</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:666</note>
       </notes>
       <segment>
         <source>The bulk download of <ph id="0" equiv="subject" disp="b.subject"/> is cancelled.</source>
@@ -40782,7 +40782,7 @@
     </unit>
     <unit id="downloads.bulk.started-again">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:666</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:670</note>
       </notes>
       <segment>
         <source>The bulk download of <ph id="0" equiv="subject" disp="b.subject"/> starts again: Quader reads its versions from the upstream.</source>
@@ -40791,7 +40791,7 @@
     </unit>
     <unit id="downloads.bulk.failed-versions-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:699</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:703</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="name"/>&apos;s version list could not be read</source>
@@ -40800,7 +40800,7 @@
     </unit>
     <unit id="downloads.bulk.failed-versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:700</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:704</note>
       </notes>
       <segment>
         <source>The upstream&apos;s version list could not be read</source>
@@ -40809,7 +40809,7 @@
     </unit>
     <unit id="downloads.bulk.failed-section-of">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:703</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:707</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="name"/>&apos;s list of the sub-section could not be read</source>
@@ -40818,7 +40818,7 @@
     </unit>
     <unit id="downloads.bulk.failed-section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:704</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:708</note>
       </notes>
       <segment>
         <source>The upstream&apos;s list of the sub-section could not be read</source>
@@ -40827,7 +40827,7 @@
     </unit>
     <unit id="downloads.bulk.open">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:715</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:719</note>
       </notes>
       <segment>
         <source>The downloads of the bulk: <ph id="0" equiv="title" disp="this.bulkTitle(b)"/></source>
@@ -40836,7 +40836,7 @@
     </unit>
     <unit id="downloads.bulk.package">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:721</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:725</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="subject" disp="b.subject"/></source>
@@ -40845,7 +40845,7 @@
     </unit>
     <unit id="downloads.bulk.section">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:722</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:726</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="subject" disp="b.subject"/></source>
@@ -40854,7 +40854,7 @@
     </unit>
     <unit id="downloads.bulk.state.expanding">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:746</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:750</note>
       </notes>
       <segment>
         <source>Finding versions</source>
@@ -40863,7 +40863,7 @@
     </unit>
     <unit id="downloads.bulk.state.queued">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:748</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:752</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -40872,7 +40872,7 @@
     </unit>
     <unit id="downloads.bulk.state.done">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:750</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:754</note>
       </notes>
       <segment>
         <source>Done</source>
@@ -40881,7 +40881,7 @@
     </unit>
     <unit id="downloads.bulk.state.bounded">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:752</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:756</note>
       </notes>
       <segment>
         <source>Stopped at a bound</source>
@@ -40890,7 +40890,7 @@
     </unit>
     <unit id="downloads.bulk.state.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:754</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:758</note>
       </notes>
       <segment>
         <source>Cancelled</source>
@@ -40899,7 +40899,7 @@
     </unit>
     <unit id="downloads.bulk.state.failed">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:756</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:760</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -40908,16 +40908,16 @@
     </unit>
     <unit id="downloads.bulks.versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:762</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:766</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="queued" disp="b.versionsQueued"/> of <ph id="1" equiv="found" disp="b.versionsFound"/> queued</source>
-        <target><ph id="0" equiv="queued" disp="b.versionsQueued"/> von <ph id="1" equiv="found" disp="b.versionsFound"/> eingereiht</target>
+        <source><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> of <ph id="1" equiv="found" disp="formatCount(b.versionsFound)"/> queued</source>
+        <target><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> von <ph id="1" equiv="found" disp="formatCount(b.versionsFound)"/> eingereiht</target>
       </segment>
     </unit>
     <unit id="downloads.bulk.found-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:769</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:773</note>
       </notes>
       <segment>
         <source>of 1 version found</source>
@@ -40926,16 +40926,16 @@
     </unit>
     <unit id="downloads.bulk.found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:770</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:774</note>
       </notes>
       <segment>
-        <source>of <ph id="0" equiv="found" disp="b.versionsFound"/> versions found</source>
-        <target>von <ph id="0" equiv="found" disp="b.versionsFound"/> gefundenen Versionen</target>
+        <source>of <ph id="0" equiv="found" disp="formatCount(b.versionsFound)"/> versions found</source>
+        <target>von <ph id="0" equiv="found" disp="formatCount(b.versionsFound)"/> gefundenen Versionen</target>
       </segment>
     </unit>
     <unit id="downloads.bulk.counts-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:772</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:776</note>
       </notes>
       <segment>
         <source>1 <ph id="0" equiv="found" disp="found"/> is queued</source>
@@ -40944,16 +40944,16 @@
     </unit>
     <unit id="downloads.bulk.counts">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:773</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:777</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="queued" disp="b.versionsQueued"/> <ph id="1" equiv="found" disp="found"/> are queued</source>
-        <target><ph id="0" equiv="queued" disp="b.versionsQueued"/> <ph id="1" equiv="found" disp="found"/> sind eingereiht</target>
+        <source><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> <ph id="1" equiv="found" disp="found"/> are queued</source>
+        <target><ph id="0" equiv="queued" disp="formatCount(b.versionsQueued)"/> <ph id="1" equiv="found" disp="found"/> sind eingereiht</target>
       </segment>
     </unit>
     <unit id="downloads.bulk.bounds-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:785</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:789</note>
       </notes>
       <segment>
         <source>At most 1 version and <ph id="0" equiv="bytes" disp="bytes"/>, pre-releases included</source>
@@ -40962,7 +40962,7 @@
     </unit>
     <unit id="downloads.bulk.bounds-no-pre-one">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:786</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:790</note>
       </notes>
       <segment>
         <source>At most 1 version and <ph id="0" equiv="bytes" disp="bytes"/>, without pre-releases</source>
@@ -40971,20 +40971,20 @@
     </unit>
     <unit id="downloads.bulk.bounds">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:789</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:793</note>
       </notes>
       <segment>
-        <source>At most <ph id="0" equiv="versions" disp="b.bounds.maxVersions"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, pre-releases included</source>
-        <target>Höchstens <ph id="0" equiv="versions" disp="b.bounds.maxVersions"/> Versionen und <ph id="1" equiv="bytes" disp="bytes"/>, Vorabversionen eingeschlossen</target>
+        <source>At most <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, pre-releases included</source>
+        <target>Höchstens <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> Versionen und <ph id="1" equiv="bytes" disp="bytes"/>, Vorabversionen eingeschlossen</target>
       </segment>
     </unit>
     <unit id="downloads.bulk.bounds-no-pre">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:790</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.ts:794</note>
       </notes>
       <segment>
-        <source>At most <ph id="0" equiv="versions" disp="b.bounds.maxVersions"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, without pre-releases</source>
-        <target>Höchstens <ph id="0" equiv="versions" disp="b.bounds.maxVersions"/> Versionen und <ph id="1" equiv="bytes" disp="bytes"/>, ohne Vorabversionen</target>
+        <source>At most <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> versions and <ph id="1" equiv="bytes" disp="bytes"/>, without pre-releases</source>
+        <target>Höchstens <ph id="0" equiv="versions" disp="formatCount(b.bounds.maxVersions)"/> Versionen und <ph id="1" equiv="bytes" disp="bytes"/>, ohne Vorabversionen</target>
       </segment>
     </unit>
     <unit id="route.repositories.files.title">
@@ -41238,7 +41238,7 @@
         <note category="location">src/app/features/repositories/repository-create.html:190,191</note>
         <note category="location">src/app/features/repositories/repository-detail.html:144</note>
         <note category="location">src/app/features/repositories/repository-detail.html:370</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:643</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:652</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -42566,7 +42566,7 @@
     </unit>
     <unit id="repo.detail.advanced">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:38,39</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:41,42</note>
         <note category="location">src/app/features/repositories/repository-detail.html:701,702</note>
       </notes>
       <segment>
@@ -42574,18 +42574,9 @@
         <target>Erweitert</target>
       </segment>
     </unit>
-    <unit id="repo.cache.advanced-hint">
-      <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:40,42</note>
-      </notes>
-      <segment>
-        <source>Delete the cache of this disabled repository.</source>
-        <target>Den Cache dieses deaktivierten Repositorys löschen.</target>
-      </segment>
-    </unit>
     <unit id="repo.cache.heading">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:50,51</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:52,53</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -42594,7 +42585,7 @@
     </unit>
     <unit id="repo.cache.delete">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:59,61</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:61,63</note>
       </notes>
       <segment>
         <source> Delete cache </source>
@@ -42603,16 +42594,70 @@
     </unit>
     <unit id="repo.cache.progress">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:116</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:120</note>
       </notes>
       <segment>
         <source>Deleting the cache</source>
         <target>Der Cache wird gelöscht</target>
       </segment>
     </unit>
+    <unit id="repo.cache.advanced-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:131</note>
+      </notes>
+      <segment>
+        <source>Delete the cache of this disabled repository.</source>
+        <target>Den Cache dieses deaktivierten Repositorys löschen.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.advanced-hint-not-switched-on">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:133</note>
+      </notes>
+      <segment>
+        <source>Delete the cache of this registry, which is not switched on.</source>
+        <target>Den Cache dieser Registry löschen, die nicht eingeschaltet ist.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.advanced-hint-switched-off">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:135</note>
+      </notes>
+      <segment>
+        <source>Delete the cache of this registry, which is switched off.</source>
+        <target>Den Cache dieser Registry löschen, die ausgeschaltet ist.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.advanced-hint-off">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:137</note>
+      </notes>
+      <segment>
+        <source>Delete the cache of this registry, which is off.</source>
+        <target>Den Cache dieser Registry löschen, die aus ist.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.registry-held-unknown">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:145</note>
+      </notes>
+      <segment>
+        <source>Its cache takes storage while the registry is off.</source>
+        <target>Ihr Cache belegt Speicherplatz, solange die Registry aus ist.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.registry-held">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:146</note>
+      </notes>
+      <segment>
+        <source>Its cache holds <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> that take storage while the registry is off.</source>
+        <target>Ihr Cache hält <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/>, die Speicherplatz belegen, solange die Registry aus ist.</target>
+      </segment>
+    </unit>
     <unit id="repo.cache.held-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:126</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:149</note>
       </notes>
       <segment>
         <source>Its cache takes storage while the repository is disabled.</source>
@@ -42621,25 +42666,34 @@
     </unit>
     <unit id="repo.cache.held">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:127</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:150</note>
       </notes>
       <segment>
         <source>Its cache holds <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> that take storage while the repository is disabled.</source>
         <target>Sein Cache hält <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/>, die Speicherplatz belegen, solange das Repository deaktiviert ist.</target>
       </segment>
     </unit>
-    <unit id="repo.cache.title">
+    <unit id="repo.cache.registry-question-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:135</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:157</note>
       </notes>
       <segment>
-        <source>Delete the cache of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
-        <target>Den Cache von <ph id="0" equiv="key" disp="this.ref()"/> löschen?</target>
+        <source>Everything it cached is deleted for good. Switched on, the registry fetches what a client asks for from its upstream anew.</source>
+        <target>Alles, was sie im Cache hält, wird endgültig gelöscht. Eingeschaltet holt die Registry, was ein Client anfragt, neu von ihrem Upstream.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.registry-question">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:158</note>
+      </notes>
+      <segment>
+        <source>The <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> it cached are deleted for good. Switched on, the registry fetches what a client asks for from its upstream anew.</source>
+        <target>Die <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> in ihrem Cache werden endgültig gelöscht. Eingeschaltet holt die Registry, was ein Client anfragt, neu von ihrem Upstream.</target>
       </segment>
     </unit>
     <unit id="repo.cache.question-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:138</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:161</note>
       </notes>
       <segment>
         <source>Everything it cached is deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.</source>
@@ -42648,16 +42702,25 @@
     </unit>
     <unit id="repo.cache.question">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:139</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:162</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> it cached are deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.</source>
         <target>Die <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> in seinem Cache werden endgültig gelöscht. Wieder aktiviert holt das Repository, was ein Client anfragt, neu von seinem Upstream.</target>
       </segment>
     </unit>
+    <unit id="repo.cache.title">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:170</note>
+      </notes>
+      <segment>
+        <source>Delete the cache of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
+        <target>Den Cache von <ph id="0" equiv="key" disp="this.ref()"/> löschen?</target>
+      </segment>
+    </unit>
     <unit id="repo.cache.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:141</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:172</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -42666,7 +42729,7 @@
     </unit>
     <unit id="repo.cache.done">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:167</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:198</note>
       </notes>
       <segment>
         <source>The cache is deleted.</source>
@@ -42675,7 +42738,7 @@
     </unit>
     <unit id="repo.cache.stopped">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:169</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:200</note>
       </notes>
       <segment>
         <source>The cache deletion stopped before its end. What is left stays in the cache.</source>
@@ -43058,7 +43121,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:186,187</note>
         <note category="location">src/app/features/repositories/repository-detail.html:473,474</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:647</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:656</note>
       </notes>
       <segment>
         <source>Access details</source>
@@ -43214,7 +43277,7 @@
     <unit id="repo.detail.api.copy-request">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:434</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:577</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:586</note>
       </notes>
       <segment>
         <source>Copy the request</source>
@@ -43583,7 +43646,7 @@
     <unit id="upstream.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:300,301</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:641</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:650</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:89</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:117,118</note>
       </notes>
@@ -43820,7 +43883,7 @@
     <unit id="repo.enable.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:712,714</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1309</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1318</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -43848,7 +43911,7 @@
     <unit id="repo.disable.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:716,718</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1304</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1313</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -43920,7 +43983,7 @@
     </unit>
     <unit id="wellknown.account.basic-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:282</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:291</note>
       </notes>
       <segment>
         <source>Username and password of <ph id="0" equiv="user" disp="remote.username"/></source>
@@ -43929,7 +43992,7 @@
     </unit>
     <unit id="upstream.auth.basic">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:283</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:292</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:96</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:15</note>
       </notes>
@@ -43940,7 +44003,7 @@
     </unit>
     <unit id="upstream.auth.bearer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:285</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:294</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:98</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:16</note>
       </notes>
@@ -43951,7 +44014,7 @@
     </unit>
     <unit id="wellknown.account.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:287</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:296</note>
       </notes>
       <segment>
         <source>No account</source>
@@ -43960,7 +44023,7 @@
     </unit>
     <unit id="repo.settings.access-hint-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:313</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:322</note>
       </notes>
       <segment>
         <source>What callers without access learn about the repository.</source>
@@ -43969,7 +44032,7 @@
     </unit>
     <unit id="repo.settings.access-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:314</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:323</note>
       </notes>
       <segment>
         <source>Which paths the repository admits, and what callers without access learn about it.</source>
@@ -43978,7 +44041,7 @@
     </unit>
     <unit id="repo.settings.nuget-reindex-running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:373</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:382</note>
       </notes>
       <segment>
         <source>Reading the packages again</source>
@@ -43987,7 +44050,7 @@
     </unit>
     <unit id="repo.detail.api.copy-document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:576</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:585</note>
       </notes>
       <segment>
         <source>Copy the stored document</source>
@@ -43996,7 +44059,7 @@
     </unit>
     <unit id="repo.settings.format-heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:654</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:663</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="this.formatLabel()"/> settings</source>
@@ -44005,8 +44068,8 @@
     </unit>
     <unit id="repo.edit.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:756</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:782</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:765</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:791</note>
       </notes>
       <segment>
         <source>Repository saved.</source>
@@ -44015,7 +44078,7 @@
     </unit>
     <unit id="repo.visibility.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:895</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:904</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -44024,7 +44087,7 @@
     </unit>
     <unit id="repo.malware.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:962</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:971</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository now.</source>
@@ -44033,7 +44096,7 @@
     </unit>
     <unit id="repo.malware.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:963</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:972</note>
       </notes>
       <segment>
         <source>This repository follows the installation&apos;s malware setting again.</source>
@@ -44042,7 +44105,7 @@
     </unit>
     <unit id="repo.vuln.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1002</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1011</note>
       </notes>
       <segment>
         <source>The vulnerability scanning of this repository is saved.</source>
@@ -44051,7 +44114,7 @@
     </unit>
     <unit id="repo.vuln.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1003</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1012</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are no longer checked for vulnerabilities.</source>
@@ -44060,7 +44123,7 @@
     </unit>
     <unit id="repo.links.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1065</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1074</note>
       </notes>
       <segment>
         <source>Large downloads of this repository may go by signed links again.</source>
@@ -44069,7 +44132,7 @@
     </unit>
     <unit id="repo.links.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1066</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1075</note>
       </notes>
       <segment>
         <source>Quader delivers every download of this repository itself now.</source>
@@ -44078,7 +44141,7 @@
     </unit>
     <unit id="repo.quota.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1105</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1114</note>
       </notes>
       <segment>
         <source>Storage quota of this repository removed.</source>
@@ -44087,7 +44150,7 @@
     </unit>
     <unit id="repo.quota.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1106</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1115</note>
       </notes>
       <segment>
         <source>Storage quota of this repository saved.</source>
@@ -44096,7 +44159,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1143</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1152</note>
       </notes>
       <segment>
         <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
@@ -44105,7 +44168,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1145</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1154</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -44114,7 +44177,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1147</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1156</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -44123,7 +44186,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1148</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1157</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -44132,7 +44195,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1170</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1179</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -44141,7 +44204,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1171</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1180</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -44150,7 +44213,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1204</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1213</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -44159,7 +44222,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1233</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1242</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -44168,7 +44231,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1233</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1242</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -44177,7 +44240,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1300</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1309</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -44186,7 +44249,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1302</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1311</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -44195,7 +44258,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1307</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1316</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -44204,7 +44267,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1308</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1317</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -44213,7 +44276,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1344</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1353</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -44222,7 +44285,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1345</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1354</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -44231,7 +44294,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1351</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1360</note>
         <note category="location">src/app/features/repositories/repository-list.ts:550</note>
       </notes>
       <segment>
@@ -44241,7 +44304,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1353</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1362</note>
         <note category="location">src/app/features/repositories/repository-list.ts:552</note>
       </notes>
       <segment>
@@ -44251,7 +44314,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1355</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1364</note>
         <note category="location">src/app/features/repositories/repository-list.ts:554</note>
       </notes>
       <segment>
@@ -44261,7 +44324,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1389</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1398</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -44270,7 +44333,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1407</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1416</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -44279,7 +44342,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1409</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1418</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -44288,7 +44351,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1411</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1420</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -44297,7 +44360,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1420</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1429</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -44306,7 +44369,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1434</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1443</note>
         <note category="location">src/app/features/repositories/repository-list.ts:599</note>
       </notes>
       <segment>
@@ -44316,7 +44379,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1439</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1448</note>
         <note category="location">src/app/features/repositories/repository-list.ts:589</note>
       </notes>
       <segment>
@@ -44326,7 +44389,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1444</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1453</note>
         <note category="location">src/app/features/repositories/repository-list.ts:501</note>
       </notes>
       <segment>
@@ -44336,7 +44399,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1450</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1459</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -44345,7 +44408,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1453</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1462</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -44354,7 +44417,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1456</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1465</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -44363,7 +44426,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1457</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1466</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -77817,7 +77880,7 @@
     </unit>
     <unit id="job.state.queued">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:29</note>
+        <note category="location">src/app/shared/job-progress.ts:30</note>
       </notes>
       <segment>
         <source>queued</source>
@@ -77826,7 +77889,7 @@
     </unit>
     <unit id="job.state.running">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:31</note>
+        <note category="location">src/app/shared/job-progress.ts:32</note>
       </notes>
       <segment>
         <source>running</source>
@@ -77835,7 +77898,7 @@
     </unit>
     <unit id="job.state.cancelling">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:33</note>
+        <note category="location">src/app/shared/job-progress.ts:34</note>
       </notes>
       <segment>
         <source>cancelling</source>
@@ -77844,7 +77907,7 @@
     </unit>
     <unit id="job.state.succeeded">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:35</note>
+        <note category="location">src/app/shared/job-progress.ts:36</note>
       </notes>
       <segment>
         <source>succeeded</source>
@@ -77853,7 +77916,7 @@
     </unit>
     <unit id="job.state.failed">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:37</note>
+        <note category="location">src/app/shared/job-progress.ts:38</note>
       </notes>
       <segment>
         <source>failed</source>
@@ -77862,7 +77925,7 @@
     </unit>
     <unit id="job.state.cancelled">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:39</note>
+        <note category="location">src/app/shared/job-progress.ts:40</note>
       </notes>
       <segment>
         <source>cancelled</source>
@@ -77871,7 +77934,7 @@
     </unit>
     <unit id="job.unit.item">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:49</note>
+        <note category="location">src/app/shared/job-progress.ts:50</note>
       </notes>
       <segment>
         <source>item</source>
@@ -77880,7 +77943,7 @@
     </unit>
     <unit id="job.unit.items">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:49</note>
+        <note category="location">src/app/shared/job-progress.ts:50</note>
       </notes>
       <segment>
         <source>items</source>
@@ -77889,7 +77952,7 @@
     </unit>
     <unit id="job.unit.version">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:50</note>
+        <note category="location">src/app/shared/job-progress.ts:51</note>
       </notes>
       <segment>
         <source>version</source>
@@ -77898,7 +77961,7 @@
     </unit>
     <unit id="job.unit.versions">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:50</note>
+        <note category="location">src/app/shared/job-progress.ts:51</note>
       </notes>
       <segment>
         <source>versions</source>
@@ -77907,7 +77970,7 @@
     </unit>
     <unit id="job.unit.package">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:51</note>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
       </notes>
       <segment>
         <source>package</source>
@@ -77916,7 +77979,7 @@
     </unit>
     <unit id="job.unit.packages">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:51</note>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
       </notes>
       <segment>
         <source>packages</source>
@@ -77925,7 +77988,7 @@
     </unit>
     <unit id="job.unit.manifest">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:52</note>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
       </notes>
       <segment>
         <source>manifest</source>
@@ -77934,7 +77997,7 @@
     </unit>
     <unit id="job.unit.manifests">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:52</note>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
       </notes>
       <segment>
         <source>manifests</source>
@@ -77943,7 +78006,7 @@
     </unit>
     <unit id="job.unit.record">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:53</note>
+        <note category="location">src/app/shared/job-progress.ts:54</note>
       </notes>
       <segment>
         <source>record</source>
@@ -77952,7 +78015,7 @@
     </unit>
     <unit id="job.unit.records">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:53</note>
+        <note category="location">src/app/shared/job-progress.ts:54</note>
       </notes>
       <segment>
         <source>records</source>
@@ -77961,7 +78024,7 @@
     </unit>
     <unit id="job.unit.step">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:54</note>
+        <note category="location">src/app/shared/job-progress.ts:55</note>
       </notes>
       <segment>
         <source>step</source>
@@ -77970,7 +78033,7 @@
     </unit>
     <unit id="job.unit.steps">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:54</note>
+        <note category="location">src/app/shared/job-progress.ts:55</note>
       </notes>
       <segment>
         <source>steps</source>
@@ -77979,7 +78042,7 @@
     </unit>
     <unit id="job.progress.label">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:139</note>
+        <note category="location">src/app/shared/job-progress.ts:135</note>
       </notes>
       <segment>
         <source>Job progress</source>
@@ -77988,16 +78051,16 @@
     </unit>
     <unit id="job.announce.progress">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:248</note>
+        <note category="location">src/app/shared/job-progress.ts:244</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="jobCount(progress.done, this.locale)"/> of <ph id="3" equiv="total" disp="jobCount(progress.total, this.locale)"/></source>
-        <target><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="jobCount(progress.done, this.locale)"/> von <ph id="3" equiv="total" disp="jobCount(progress.total, this.locale)"/></target>
+        <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="formatCount(progress.done, this.locale)"/> of <ph id="3" equiv="total" disp="formatCount(progress.total, this.locale)"/></source>
+        <target><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="formatCount(progress.done, this.locale)"/> von <ph id="3" equiv="total" disp="formatCount(progress.total, this.locale)"/></target>
       </segment>
     </unit>
     <unit id="job.announce.state">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:249</note>
+        <note category="location">src/app/shared/job-progress.ts:245</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/></source>

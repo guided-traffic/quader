@@ -14,12 +14,15 @@ import { asApiError, valueOf } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { formatSize } from '../packages/format-size';
+import { MemberState } from '../upstream/upstream-words';
 
 /**
  * **Delete cache** of a project's disabled remote repository (repositories-and-proxy.md Q-REPO-505), in the section **Advanced** of its
  * settings after **Enable repository**. The parent places it only for a disabled remote; it shows itself to exactly whom the server
  * admits, a holder of `delete` on the repository or an administrator, by the server's own permission check. A caller who may not change
  * the settings (a holder of `delete` through a policy) gets it `alone`: in a section **Advanced** of its own, which holds nothing else.
+ * A well-known registry of the project `upstream` is not a disabled repository to its reader: its words are the registry's state, as its
+ * badge and its page in the admin area say them (`registry`, R-UI-190).
  * It reads what the cache holds (`usedBytes` of the repository's storage figures, R-STOR-049) once and shows nothing while it holds
  * nothing; a failed read keeps the action with a sentence without a figure.
  * The button asks first, then requests `DELETE …/cache` and follows the job `remote-cache-delete` in its place; a deletion that already
@@ -36,8 +39,7 @@ import { formatSize } from '../packages/format-size';
           class="advanced"
           i18n-heading="@@repo.detail.advanced"
           heading="Advanced"
-          i18n-hint="@@repo.cache.advanced-hint"
-          hint="Delete the cache of this disabled repository."
+          [hint]="advancedHint()"
         >
           <ng-container *ngTemplateOutlet="act" />
         </quader-disclosure>
@@ -93,6 +95,8 @@ export class RemoteCacheSection {
   readonly repository = input.required<string>();
   /** In a section **Advanced** of its own, for a caller whose page has none. */
   readonly alone = input(false, { transform: booleanAttribute });
+  /** The state of a well-known registry that is off, whose words the section uses; null for a project's repository. */
+  readonly registry = input<MemberState | null>(null);
   protected readonly ref = computed(() => repoRef(this.project(), this.repository()));
 
   /** The server's answer to `delete` on the repository, the permission of `DELETE …/cache` (Q-REPO-505), or the administrator role. */
@@ -120,12 +124,43 @@ export class RemoteCacheSection {
     () => valueOf(this.allowed) === true && (this.job() !== null || (this.bytes() ?? 0) > 0 || this.figures.error() != null),
   );
 
+  /** The line under **Advanced** of its own: the repository's state in the words its page uses for it. */
+  protected readonly advancedHint = computed(() => {
+    switch (this.registry()) {
+      case null:
+        return $localize`:@@repo.cache.advanced-hint:Delete the cache of this disabled repository.`;
+      case 'not-switched-on':
+        return $localize`:@@repo.cache.advanced-hint-not-switched-on:Delete the cache of this registry, which is not switched on.`;
+      case 'switched-off':
+        return $localize`:@@repo.cache.advanced-hint-switched-off:Delete the cache of this registry, which is switched off.`;
+      default:
+        return $localize`:@@repo.cache.advanced-hint-off:Delete the cache of this registry, which is off.`;
+    }
+  });
+
   protected readonly held = computed(() => {
     const bytes = this.bytes();
+    if (this.registry() !== null) {
+      return bytes === null
+        ? $localize`:@@repo.cache.registry-held-unknown:Its cache takes storage while the registry is off.`
+        : $localize`:@@repo.cache.registry-held:Its cache holds ${formatSize(bytes, this.locale)}:size: that take storage while the registry is off.`;
+    }
     return bytes === null
       ? $localize`:@@repo.cache.held-unknown:Its cache takes storage while the repository is disabled.`
       : $localize`:@@repo.cache.held:Its cache holds ${formatSize(bytes, this.locale)}:size: that take storage while the repository is disabled.`;
   });
+
+  /** What the question says of the deletion: gone for good, fetched anew once the repository or the registry serves again. */
+  private question(bytes: number | null): string {
+    if (this.registry() !== null) {
+      return bytes === null
+        ? $localize`:@@repo.cache.registry-question-unknown:Everything it cached is deleted for good. Switched on, the registry fetches what a client asks for from its upstream anew.`
+        : $localize`:@@repo.cache.registry-question:The ${formatSize(bytes, this.locale)}:size: it cached are deleted for good. Switched on, the registry fetches what a client asks for from its upstream anew.`;
+    }
+    return bytes === null
+      ? $localize`:@@repo.cache.question-unknown:Everything it cached is deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.`
+      : $localize`:@@repo.cache.question:The ${formatSize(bytes, this.locale)}:size: it cached are deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.`;
+  }
 
   /** Asks first, naming what goes and that it does not come back from here; then queues the job and follows it. */
   protected async remove(): Promise<void> {
@@ -133,11 +168,7 @@ export class RemoteCacheSection {
     const bytes = this.bytes();
     const answer = await this.confirm.ask({
       title: $localize`:@@repo.cache.title:Delete the cache of ${this.ref()}:key:?`,
-      lines: [
-        bytes === null
-          ? $localize`:@@repo.cache.question-unknown:Everything it cached is deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.`
-          : $localize`:@@repo.cache.question:The ${formatSize(bytes, this.locale)}:size: it cached are deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.`,
-      ],
+      lines: [this.question(bytes)],
       confirmLabel: $localize`:@@repo.cache.confirm:Delete cache`,
     });
     if (!answer) return;

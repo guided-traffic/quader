@@ -9,6 +9,7 @@ import { LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
 import { Confirm } from '../../../shared/confirm-dialog';
 import { FailureToasts } from '../../../shared/failure-dialog';
+import { formatCount } from '../../../shared/format-count';
 import { asApiError } from '../../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { TimeAgo } from '../../../shared/ui/time-ago';
@@ -62,7 +63,7 @@ export function syncRunWords(s: RemoteDownloadSync, upstream: string | null): Sy
     case 'expanding':
       return word($localize`:@@syncs.run.finding:Finding what is new`, 'badge', 'sync');
     case 'queued':
-      return word($localize`:@@syncs.run.running:Downloading ${run.versionsQueued}:count:\u00a0new`, 'badge', 'sync');
+      return word($localize`:@@syncs.run.running:Downloading ${formatCount(run.versionsQueued)}:count:\u00a0new`, 'badge', 'sync');
     case 'failed':
       return word($localize`:@@syncs.run.failed:Failed`, 'bad', 'error');
     case 'cancelled':
@@ -70,7 +71,7 @@ export function syncRunWords(s: RemoteDownloadSync, upstream: string | null): Sy
   }
   return run.versionsQueued === 0
     ? word($localize`:@@syncs.run.nothing-new:Nothing new`, 'ok', 'check_circle')
-    : word($localize`:@@syncs.run.downloaded:Downloaded ${run.versionsQueued}:count:\u00a0new`, 'ok', 'check_circle');
+    : word($localize`:@@syncs.run.downloaded:Downloaded ${formatCount(run.versionsQueued)}:count:\u00a0new`, 'ok', 'check_circle');
 }
 
 /**
@@ -217,8 +218,8 @@ export class DownloadSyncs {
   /** How many of the newest versions it keeps: "The newest 2". */
   protected newest(s: RemoteDownloadSync): string {
     return s.bounds.includePrereleases
-      ? $localize`:@@syncs.newest:The newest ${s.bounds.maxVersions}:count:, pre-releases included`
-      : $localize`:@@syncs.newest-no-pre:The newest ${s.bounds.maxVersions}:count:, without pre-releases`;
+      ? $localize`:@@syncs.newest:The newest ${formatCount(s.bounds.maxVersions)}:count:, pre-releases included`
+      : $localize`:@@syncs.newest-no-pre:The newest ${formatCount(s.bounds.maxVersions)}:count:, without pre-releases`;
   }
 
   protected setUpBySelf(s: RemoteDownloadSync): boolean {
@@ -234,7 +235,7 @@ export class DownloadSyncs {
   /** The run's rows in one line, where it queued any: "Running 1 · Waiting 2", or what it left out. */
   protected runLine(b: RemoteDownloadBulk): string | null {
     const parts: string[] = [];
-    if (b.versionsRefused > 0) parts.push($localize`:@@syncs.run.refused:${b.versionsRefused}:count: not delivered`);
+    if (b.versionsRefused > 0) parts.push($localize`:@@syncs.run.refused:${formatCount(b.versionsRefused)}:count: not delivered`);
     return parts.length ? parts.join(' · ') : null;
   }
 

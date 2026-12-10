@@ -4,6 +4,7 @@ import { DeliveryRequestsApi } from '../../../api/delivery-requests-api';
 import { RemoteDownloadCounts, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { LIVE_SLOW_MS, live, refreshResource } from '../../../core/live-refresh';
 import { SessionStore } from '../../../core/session-store';
+import { formatCount } from '../../../shared/format-count';
 import { valueOf } from '../../../shared/paged-resource';
 import { TabStrip } from '../../../shared/ui/tab-strip';
 
@@ -132,7 +133,7 @@ export class RepositoryTabs {
 
   protected readonly failed = computed(() => {
     const c = this.given() ?? valueOf(this.read) ?? this.counts();
-    return c && c.failed > 0 ? c.failed : null;
+    return c && c.failed > 0 ? formatCount(c.failed) : null;
   });
 
   /**
@@ -156,9 +157,9 @@ export class RepositoryTabs {
 
   protected readonly openRequests = computed<string | null>(() => {
     const given = this.requestCount();
-    if (given !== undefined) return given && given > 0 ? String(given) : null;
+    if (given !== undefined) return given && given > 0 ? formatCount(given) : null;
     const r = valueOf(this.readRequests);
     if (!r || r.n === 0) return null;
-    return r.more ? `${r.n}+` : String(r.n);
+    return r.more ? `${formatCount(r.n)}+` : formatCount(r.n);
   });
 }

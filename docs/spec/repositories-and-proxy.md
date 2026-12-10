@@ -11577,7 +11577,10 @@ without `delete` (a policy written by hand; the presets give `manage` only with 
 **Amended on 2026-12-10, by the development agent:** a well-known registry that is off offers **Delete cache** on its settings too, alone
 under **Advanced**, to exactly whom the server admits (a global policy's holder of `delete` on `upstream/<key>`, an administrator). The
 screen had left the project `upstream` out by the guard that keeps a well-known repository's disable, move and delete off its settings
-(R-UI-190); the server never refused it. A system repository stays without it, as on its admin-area page.
+(R-UI-190); the server never refused it. A system repository stays without it, as on its admin-area page. The section says the
+registry's state in the words of its badge and its admin-area page, never "disabled repository": "Delete the cache of this registry,
+which is not switched on" (switched off, off), its cache takes storage "while the registry is off", and the question says that the
+registry fetches anew once switched on.
 
 **Applied in the spec:** R-REPO-045, R-REPO-068, [api-and-ui.md](api-and-ui.md) R-UI-011, R-UI-187, R-UI-188 and the table of
 operations, [operations-and-observability.md](operations-and-observability.md) (the event `repository.cache_deleted`),

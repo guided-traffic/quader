@@ -38056,13 +38056,17 @@ The progress line under a running job and the jobs table printed the handler's E
 | (c) The server translates by `Accept-Language` | No words on the client | The only server text of the job API that would be translated; the screens translate everything else |
 
 **Choice:** (a). The words are chosen by the last number of the line, the total, or the count while the total is unknown, as every
-count of the screens is (R-UI-045). The counts are grouped by the reader's locale (`jobCount`), in the progress line, its announcement
-and the jobs table alike. The grading of the package list's grades counted "pairs" (a package in its repository); its code is
+count of the screens is (R-UI-045). The counts are grouped by the reader's locale (`formatCount` of
+[format-count.ts](../../web/src/app/shared/format-count.ts)), in the progress line, its announcement and the jobs table alike, and so
+are the counts of a remote's downloads queue and of its bulks and syncs: a row's files, its attempt and what a gate refused, the
+filter's counts, a bulk's versions and rows, the tab's failed downloads and open requests. The grading of the package list's grades counted "pairs" (a package in its repository); its code is
 `packages`. **Applied:** [unit.go](../../internal/jobs/unit.go) `jobs.Unit`, `toJob` of
 [jobs_api.go](../../internal/api/v1/jobs_api.go), `jobProgressText` of [job-progress.ts](../../web/src/app/shared/job-progress.ts),
 which the jobs table uses too. Tests: `TestR_API_015_TheProgressUnitsAreTheOnesTheJobsDeclare` (unit, the schema's list against
 `jobs.Units`), `R-API-015 says the unit a job counts in words`, `R-API-015 groups the counts as the reader's language does` and `R-UI-042
-the progress line and its announcement group the counts by the page's locale` of `system-jobs.spec.ts` (unit, milliseconds); a unit without its words fails the type check
+the progress line and its announcement group the counts by the page's locale` of `system-jobs.spec.ts`, `R-API-015 groups a count as
+the reader's language does` of `format-count.spec.ts` and `R-CUR-018 the counts of a row and of a bulk are grouped as the language of
+the build does` of `remote-downloads.spec.ts` (unit, milliseconds); a unit without its words fails the type check
 of the `Record` over `JobProgressUnit`, and one without its German words the i18n check.
 
 ## What this does not cover

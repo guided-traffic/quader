@@ -7,7 +7,8 @@ import { JobsApi } from '../../api/jobs-api';
 import { FakeEncryptionApi } from '../../api/testing/fakes';
 import { FakeJobsApi, sampleJob } from '../../api/testing/fakes-catalog';
 import { applyFilters, button, chipTexts, expectAccessible, openFilters, renderScreen, settle, text, type } from '../../testing/screen';
-import { JobProgress, jobCount, jobProgressText } from '../../shared/job-progress';
+import { formatCount } from '../../shared/format-count';
+import { JobProgress, jobProgressText } from '../../shared/job-progress';
 import { JobsPage } from './jobs-page';
 import { SystemStatus } from './system-status';
 import { ringGaps, rotationStep } from './system-status-model';
@@ -414,7 +415,7 @@ describe('Job progress', () => {
     expect(jobProgressText({ done: 1240, total: 3000, unit: 'items' }, 'en-US')).toBe('1,240/3,000\u00a0items');
     expect(jobProgressText({ done: 1240, total: 3000, unit: 'items' }, 'de')).toBe('1.240/3.000\u00a0items');
     expect(jobProgressText({ done: 12500, total: null, unit: null }, 'de')).toBe('12.500');
-    expect(jobCount(999, 'de')).toBe('999');
+    expect(formatCount(999, 'de')).toBe('999');
   });
 
   it('R-UI-042 the progress line and its announcement group the counts by the page\'s locale', async () => {

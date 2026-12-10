@@ -273,6 +273,15 @@ export class RepositoryDetail implements HasUnsavedChanges {
     if (state && state !== 'active') return stateBadge(state as MemberState);
     return this.stored()?.disabled ? stateBadge('off') : null;
   });
+  /**
+   * The state of a well-known repository that is off, for the words of **Delete cache** (Q-REPO-505): its state as the admin read says
+   * it, `off` for a reader without that read; null outside the project `upstream`.
+   */
+  protected readonly registryState = computed<MemberState | null>(() => {
+    if (!this.managed()) return null;
+    const state = this.wellKnown()?.state;
+    return state && state !== 'active' ? (state as MemberState) : 'off';
+  });
   /** The account of a well-known repository in words, read-only here. */
   protected readonly accountText = computed(() => {
     const remote = this.stored()?.remote;

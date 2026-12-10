@@ -14,6 +14,7 @@ import { Job, JobProgressUnit, JobState, JobsApi, jobActive } from '../api/jobs-
 import { ApiError } from '../api/problem';
 import { PageVisibility } from '../core/page-visibility';
 import { ErrorNotice } from './error-notice';
+import { formatCount } from './format-count';
 import { asApiError } from './paged-resource';
 
 /** Poll interval of a running job (R-API-015 suggests it through `Retry-After`; the client uses a fixed one). */
@@ -60,17 +61,12 @@ export function jobUnitText(unit: JobProgressUnit, count: number): string {
   return count === 1 ? one() : more();
 }
 
-/** A job's count grouped as the reader's language groups it: "1,240" in English, "1.240" in German. */
-export function jobCount(n: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
-}
-
 /**
  * A job's progress as "1,240/3,000 items" in the reader's `locale`, or "5 items" while the total is not known: the count and its unit
  * stay together, and the unit is in the plural unless the last number is one. A progress without a unit is its numbers alone.
  */
 export function jobProgressText(p: NonNullable<Job['progress']>, locale: string): string {
-  const counted = p.total === null ? jobCount(p.done, locale) : `${jobCount(p.done, locale)}/${jobCount(p.total, locale)}`;
+  const counted = p.total === null ? formatCount(p.done, locale) : `${formatCount(p.done, locale)}/${formatCount(p.total, locale)}`;
   return p.unit ? `${counted}\u00a0${jobUnitText(p.unit, p.total ?? p.done)}` : counted;
 }
 
@@ -245,7 +241,7 @@ export class JobProgress {
     const state = jobStateText(job.state);
     this.announcement.set(
       progress?.total
-        ? $localize`:@@job.announce.progress:${this.label()}:label: ${state}:state:, ${jobCount(progress.done, this.locale)}:done: of ${jobCount(progress.total, this.locale)}:total:`
+        ? $localize`:@@job.announce.progress:${this.label()}:label: ${state}:state:, ${formatCount(progress.done, this.locale)}:done: of ${formatCount(progress.total, this.locale)}:total:`
         : $localize`:@@job.announce.state:${this.label()}:label: ${state}:state:`,
     );
   }

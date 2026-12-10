@@ -259,6 +259,37 @@ describe('The tab Downloads of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-018 the counts of a row and of a bulk are grouped as the language of the build does, in English and in German', async () => {
+    const big = (fake: FakeRemoteDownloadsApi) => {
+      fake.rows = [
+        downloadRow({ id: 'r-big', name: 'fonts', version: '1.0.0', origin: 'bulk', bulk: 'b-big', state: 'running', attempts: 1, files: 12_500, stored: 1_240, present: 0, refused: 1_001, bytes: 0 }),
+      ];
+      fake.bulks = [downloadBulk({ id: 'b-big', subject: 'fonts', versionsFound: 3_000, versionsQueued: 1_240, rows: { running: 1_240 } })];
+    };
+    const lines = async () => {
+      const { root } = await open({ rows: big, url: '/projects/web/repositories/npmjs/downloads?bulk=b-big' });
+      return { row: text(rowOf(root, 'fonts')), bulk: text(root.querySelector<HTMLElement>('[data-testid="download-bulk"]')!) };
+    };
+    const english = await lines();
+    expect(english.row).toContain('Files: 1,240 of 12,500');
+    expect(english.row).toContain('1,001 refused by a gate');
+    expect(english.bulk).toContain('1,240 of 3,000 versions found are queued');
+    expect(english.bulk).toContain('Running 1,240');
+
+    TestBed.resetTestingModule();
+    const built = $localize.locale;
+    $localize.locale = 'de';
+    try {
+      const german = await lines();
+      expect(german.row).toContain('Files: 1.240 of 12.500');
+      expect(german.row).toContain('1.001 refused by a gate');
+      expect(german.bulk).toContain('1.240 of 3.000 versions found are queued');
+      expect(german.bulk).toContain('Running 1.240');
+    } finally {
+      $localize.locale = built;
+    }
+  });
+
   it('R-CUR-018 R-CUR-012 a bulk that failed before its first row stands over the rows with its cause in words, and a holder of manage starts it again', async () => {
     const { root, fixture, fake } = await open({
       manage: true,
