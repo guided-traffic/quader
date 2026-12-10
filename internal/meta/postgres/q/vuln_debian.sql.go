@@ -108,6 +108,48 @@ func (q *Queries) VulnDebMissFacts(ctx context.Context, arg VulnDebMissFactsPara
 	return items, nil
 }
 
+const vulnDebRepositorySuites = `-- name: VulnDebRepositorySuites :many
+SELECT s.repo_id::bigint AS repo_id, s.suite::text AS suite
+  FROM deb_suites s
+ WHERE s.repo_id = ANY($1::bigint[])
+   AND EXISTS (SELECT 1 FROM deb_coordinates c JOIN items i ON i.id = c.item_id AND i.trashed_at IS NULL
+                WHERE c.repo_id = s.repo_id AND c.suite = s.suite)
+UNION
+SELECT r.repo_id::bigint, r.suite::text
+  FROM (SELECT DISTINCT repo_id, substr(dir, 7) AS suite FROM deb_remote_releases
+         WHERE repo_id = ANY($1::bigint[]) AND dir LIKE 'dists/%') r
+ WHERE EXISTS (SELECT 1 FROM deb_remote_coordinates c JOIN items i ON i.id = c.item_id AND i.trashed_at IS NULL
+                WHERE c.repo_id = r.repo_id AND c.suite = r.suite)
+ ORDER BY 1, 2
+`
+
+type VulnDebRepositorySuitesRow struct {
+	RepoID int64
+	Suite  string
+}
+
+// The suites of the Debian repositories that list a live package file (R-VULN-021, Q-VULN-346): a local repository's suites, a remote's the
+// suites of the releases it fetched, each probed through the index of its coordinates, so the cost follows the suites, not the files.
+func (q *Queries) VulnDebRepositorySuites(ctx context.Context, repoIds []int64) ([]VulnDebRepositorySuitesRow, error) {
+	rows, err := q.db.Query(ctx, vulnDebRepositorySuites, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnDebRepositorySuitesRow{}
+	for rows.Next() {
+		var i VulnDebRepositorySuitesRow
+		if err := rows.Scan(&i.RepoID, &i.Suite); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnDebStoredNames = `-- name: VulnDebStoredNames :many
 SELECT b.package::text AS name FROM deb_binaries b WHERE b.source = ANY($1::text[])
 UNION

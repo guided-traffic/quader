@@ -431,3 +431,14 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
 -- name: VulnImageComponentsOf :many
 -- The packages inside the image that findings name, for the findings of an image in a page of the report (R-VULN-012).
 SELECT f.id::text AS id, f.components AS components FROM vuln_finding f WHERE f.id = ANY(sqlc.arg(ids)::text[]::uuid[]) AND f.ecosystem = 'OCI';
+
+-- name: VulnOCIRepositoryImages :many
+-- Whether the repositories of images hold a manifest, and whether one of them is a container image or an index (R-VULN-021, Q-VULN-346): a
+-- repository that holds only other artifacts (charts, signatures) has nothing to scan. One probe per repository and question.
+SELECT r.id::bigint AS repo_id,
+       EXISTS (SELECT 1 FROM oci_manifests m WHERE m.repo_id = r.id)::boolean AS holds,
+       EXISTS (SELECT 1 FROM oci_manifests m WHERE m.repo_id = r.id
+                  AND (m.image OR m.media_type IN ('application/vnd.oci.image.index.v1+json',
+                                                   'application/vnd.docker.distribution.manifest.list.v2+json')))::boolean AS images
+  FROM unnest(sqlc.arg(repo_ids)::bigint[]) AS r(id)
+ ORDER BY 1;

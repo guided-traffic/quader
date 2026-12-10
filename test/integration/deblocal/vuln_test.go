@@ -128,3 +128,49 @@ func TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSu
 		t.Errorf("the report of the blocked version: %+v", r)
 	}
 }
+
+// coverage is the summary's coverage of the repository: how many are counted checked, and the reasons of those not covered with the
+// names each lists.
+func (e *env) coverage() (evaluated int, reasons map[string][]string) {
+	e.t.Helper()
+	a := e.st.Do(e.r, "GET", "/api/v1/vulnerabilities/summary?repository="+project+"/"+repo, e.tokAdmin, nil)
+	var s struct {
+		Coverage struct {
+			Evaluated         int
+			NotCoveredReasons []struct {
+				State        string
+				Repositories []string
+			}
+		}
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &s) != nil {
+		e.t.Fatalf("the summary: %d %s", a.Status, a.Body)
+	}
+	reasons = map[string][]string{}
+	for _, r := range s.Coverage.NotCoveredReasons {
+		reasons[r.State] = r.Repositories
+	}
+	return s.Coverage.Evaluated, reasons
+}
+
+// TestR_VULN_021_ADebianRepositoryWhoseSuitesNameNoReleaseIsNotCovered: the summary counts a Debian repository whose files are listed
+// only in suites that name no release of Debian (stable, an own name) as not covered by no_release and names it, as each of its versions
+// says; a file published into a release's suite beside them makes it checked (R-VULN-021, Q-VULN-346, formats/debian.md Q-DEB-149).
+//
+// Integration, in process against the stack; two package files of about 1 KiB.
+func TestR_VULN_021_ADebianRepositoryWhoseSuitesNameNoReleaseIsNotCovered(t *testing.T) {
+	e := newEnvOpts(t, envOpts{cfg: `{"vulnerabilities":{"matchPublicAdvisories":"always"}}`, seed: func(e *env) {
+		e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, synced_at) VALUES ('osv', 'Debian', 'complete', now())`)
+	}})
+	if evaluated, reasons := e.coverage(); evaluated != 1 || len(reasons) != 0 {
+		t.Fatalf("the empty repository: evaluated %d, reasons %v, want it counted checked", evaluated, reasons)
+	}
+	e.mustUpload(e.tokA, vulnTools+"_1.0-1_amd64.deb", build(t, vulnTools, "1.0-1", nil), 201, []string{"stable", "acme-prod"})
+	if evaluated, reasons := e.coverage(); evaluated != 0 || len(reasons["no_release"]) != 1 || reasons["no_release"][0] != project+"/"+repo {
+		t.Fatalf("own suites only: evaluated %d, reasons %v, want no_release naming %s/%s", evaluated, reasons, project, repo)
+	}
+	e.mustUpload(e.tokA, vulnLib+"_1.0-1_amd64.deb", build(t, vulnLib, "1.0-1", nil), 201, []string{"bookworm"})
+	if evaluated, reasons := e.coverage(); evaluated != 1 || len(reasons) != 0 {
+		t.Fatalf("with a release's suite beside them: evaluated %d, reasons %v, want it checked", evaluated, reasons)
+	}
+}

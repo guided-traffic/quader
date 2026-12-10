@@ -60,3 +60,19 @@ SELECT e.version::text AS version, e.source::text AS source,
    AND e.architecture <> 'source'
    AND (e.version = sqlc.arg(version)::text OR regexp_replace(e.version, '^[0-9]+:', '') = sqlc.arg(version)::text)
  ORDER BY e.dir, e.index_path;
+
+-- name: VulnDebRepositorySuites :many
+-- The suites of the Debian repositories that list a live package file (R-VULN-021, Q-VULN-346): a local repository's suites, a remote's the
+-- suites of the releases it fetched, each probed through the index of its coordinates, so the cost follows the suites, not the files.
+SELECT s.repo_id::bigint AS repo_id, s.suite::text AS suite
+  FROM deb_suites s
+ WHERE s.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+   AND EXISTS (SELECT 1 FROM deb_coordinates c JOIN items i ON i.id = c.item_id AND i.trashed_at IS NULL
+                WHERE c.repo_id = s.repo_id AND c.suite = s.suite)
+UNION
+SELECT r.repo_id::bigint, r.suite::text
+  FROM (SELECT DISTINCT repo_id, substr(dir, 7) AS suite FROM deb_remote_releases
+         WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND dir LIKE 'dists/%') r
+ WHERE EXISTS (SELECT 1 FROM deb_remote_coordinates c JOIN items i ON i.id = c.item_id AND i.trashed_at IS NULL
+                WHERE c.repo_id = r.repo_id AND c.suite = r.suite)
+ ORDER BY 1, 2;

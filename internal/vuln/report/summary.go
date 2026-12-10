@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -40,15 +41,20 @@ type CoverageReason struct {
 // installation holds (Q-VULN-345).
 const reasonNames = 3
 
-// settingReason reports whether the repository's own settings decide the reason, so that its settings page changes it: its scanning
-// switched off, matchPublicAdvisories never, or a remote's upstream that is no public registry under auto (Q-VULN-345). A format
-// without the adapter and the installation's switches are no setting of the repository.
-func settingReason(s vuln.CheckState) bool {
-	return s == vuln.CheckOffRepository || s == vuln.CheckNotMatched || s == vuln.CheckUnknownUpstream
+// namedReason reports whether the repository itself decides the reason, so that the summary names it: its settings (scanning switched
+// off, matchPublicAdvisories never, a remote's upstream that is no public registry under auto, Q-VULN-345) or what it holds (suites that
+// name no release of Debian, only artifacts that are no image, Q-VULN-346). A format without the adapter and the installation's switches
+// are no matter of the repository.
+func namedReason(s vuln.CheckState) bool {
+	switch s {
+	case vuln.CheckOffRepository, vuln.CheckNotMatched, vuln.CheckUnknownUpstream, vuln.CheckNoRelease, vuln.CheckNotAnImage:
+		return true
+	}
+	return false
 }
 
-// notCoveredRank is the place of a state in the order in which coverOf decides why a repository is not covered (what it is, the
-// switches, the scope): the order of a tie between two reasons, a state outside it after those in it.
+// notCoveredRank is the place of a state in the order in which coverOf and heldCover decide why a repository is not covered (what it is,
+// the switches, the scope, what it holds): the order of a tie between two reasons, a state outside it after those in it.
 func notCoveredRank(s vuln.CheckState) int {
 	switch s {
 	case vuln.CheckFormatNotScanned:
@@ -63,8 +69,12 @@ func notCoveredRank(s vuln.CheckState) int {
 		return 4
 	case vuln.CheckUnknownUpstream:
 		return 5
+	case vuln.CheckNoRelease:
+		return 6
+	case vuln.CheckNotAnImage:
+		return 7
 	}
-	return 6
+	return 8
 }
 
 // add counts one repository of the ecosystem by its evaluation state and, for one that is not covered, by the state that says why. It
@@ -93,9 +103,9 @@ func (c *Coverage) add(e vuln.Evaluation, state vuln.CheckState, ecosystem strin
 	return -1
 }
 
-// addNamed counts the repository as add does and, for a reason its own settings decide, keeps its qualified name (Q-VULN-345).
+// addNamed counts the repository as add does and, for a reason the repository decides, keeps its qualified name (Q-VULN-345).
 func (c *Coverage) addNamed(e vuln.Evaluation, state vuln.CheckState, ecosystem, name string) {
-	if i := c.add(e, state, ecosystem); i >= 0 && settingReason(state) {
+	if i := c.add(e, state, ecosystem); i >= 0 && namedReason(state) {
 		c.NotCoveredBy[i].Repositories = append(c.NotCoveredBy[i].Repositories, name)
 	}
 }
@@ -162,20 +172,54 @@ func (s *Service) Summary(ctx context.Context, sc Scope, f store.Filter) (Summar
 	if err != nil {
 		return Summary{}, err
 	}
+	if err := s.addCoverage(ctx, sc, f, data, &out.Coverage); err != nil {
+		return Summary{}, err
+	}
+	for _, eco := range s.ecosystems(data) {
+		d := data[eco]
+		out.Data = append(out.Data, DataAge{Ecosystem: eco, Complete: d.Complete, Stale: d.Stale, SyncedAt: d.SyncedAt})
+	}
+	return out, nil
+}
+
+// addCoverage counts the readable repositories of the filter by their coverage, refined by what each holds (heldCover, Q-VULN-346).
+func (s *Service) addCoverage(ctx context.Context, sc Scope, f store.Filter, data map[string]DataInfo, c *Coverage) error {
+	type cover struct {
+		id    int64
+		r     repository.Repository
+		e     vuln.Evaluation
+		state vuln.CheckState
+	}
+	var covers []cover
+	var deb, oci []int64
 	for _, id := range sc.Readable {
 		r, _ := sc.snap.Repository(id)
 		if f.HasRepos && !slices.Contains(f.Repos, id) {
 			continue
 		}
 		e, state := s.coverage(ctx, r, "", data)
-		out.Coverage.addNamed(e, state, r.VulnerabilityEcosystem(), r.Name.String())
+		covers = append(covers, cover{id, r, e, state})
+		switch {
+		case !matchable(state):
+		case r.Format == debFormat:
+			deb = append(deb, id)
+		case r.VulnerabilityEcosystem() == advisory.EcosystemOCI:
+			oci = append(oci, id)
+		}
 	}
-	out.Coverage.sortReasons()
-	for _, eco := range s.ecosystems(data) {
-		d := data[eco]
-		out.Data = append(out.Data, DataAge{Ecosystem: eco, Complete: d.Complete, Stale: d.Stale, SyncedAt: d.SyncedAt})
+	suites, noImages, err := s.held(ctx, deb, oci)
+	if err != nil {
+		return err
 	}
-	return out, nil
+	for _, cv := range covers {
+		e, state := cv.e, cv.state
+		if matchable(state) {
+			e, state = heldCover(e, state, cv.r.Format, suites[cv.id], noImages[cv.id])
+		}
+		c.addNamed(e, state, cv.r.VulnerabilityEcosystem(), cv.r.Name.String())
+	}
+	c.sortReasons()
+	return nil
 }
 
 // ecosystems lists the ecosystems the installation imports and those that have a source row, sorted.

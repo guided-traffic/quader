@@ -15538,10 +15538,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-226 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+227 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 226 questions</summary>
+<summary>Q-VULN: 227 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15771,6 +15771,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | The summary counts the repositories that are not covered by the state that says why | Decided by the development agent on 2026-12-09 | (a) `coverage.notCoveredReasons`, a list of `{state, count}` with the state of R-VULN-039: one entry per state that has a repository, the most first and a tie in the order above, the counts adding up to `notCovered` | — |
 | [Q-VULN-344](spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own) | An ecosystem the installation does not import is not covered, by a reason of its own | Decided by the development agent on 2026-12-09 | (a) A not-covered state of its own, `ecosystem_not_imported`, decided right after the installation's switch; the gate's `Policy.Covered` is false for it | — |
 | [Q-VULN-345](spec/vulnerability-scanning.md#q-vuln-345--a-reason-of-the-repositorys-own-settings-names-its-first-three-repositories) | A reason of the repository's own settings names its first three repositories | Decided by the development agent on 2026-12-09, revisiting option (c) of [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) as that decision foresaw | (a) `notCoveredReasons[].repositories`: for a reason of the repository's settings the qualified names of the first three of its repositories in byte order, empty for every other reason | — |
+| [Q-VULN-346](spec/vulnerability-scanning.md#q-vuln-346--a-repository-none-of-whose-versions-is-matched-is-counted-not-covered-by-why) | A repository none of whose versions is matched is counted not covered, by why | Decided by the development agent on 2026-12-10 | (b) A repository that holds versions and none of whose versions is matched for what it holds counts not covered by that state, and names itself; one that holds anything matched counts as before | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

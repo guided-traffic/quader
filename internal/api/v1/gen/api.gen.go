@@ -27233,9 +27233,9 @@ type VulnerabilityCheckState string
 type VulnerabilityCoverageReason struct {
 	Count int64 `json:"count"`
 
-	// Repositories For a reason the repository's own settings decide (`off_repository`, `not_matched`, `unknown_upstream`), the qualified names
-	// of the first three of its repositories in byte order; `count` minus their number are the others. Empty for a reason of the
-	// format or the installation (Q-VULN-345).
+	// Repositories For a reason the repository decides, by its own settings (`off_repository`, `not_matched`, `unknown_upstream`, Q-VULN-345) or
+	// by what it holds (`no_release`, `not_an_image`, Q-VULN-346), the qualified names of the first three of its repositories in
+	// byte order; `count` minus their number are the others. Empty for a reason of the format or the installation.
 	Repositories []string `json:"repositories"`
 
 	// State Whether a version is checked for vulnerabilities and, when it is not, why and what comes (R-VULN-039, Q-VULN-274): the one state
@@ -27875,7 +27875,9 @@ type VulnerabilitySummary struct {
 		// without the vulnerability adapter), `off_installation` (the installation's scanning, or for a repository of images its
 		// image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of its ecosystem,
 		// Q-VULN-344), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
-		// `unknown_upstream` (a remote whose upstream is no public registry of its format). One entry per state that has a
+		// `unknown_upstream` (a remote whose upstream is no public registry of its format), and by what it holds, so that none of
+		// its versions is matched (Q-VULN-346): `no_release` (a Debian repository whose suites that list a file name no release of
+		// Debian), `not_an_image` (a repository of images that holds only other artifacts). One entry per state that has a
 		// repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
 		NotCoveredReasons []VulnerabilityCoverageReason `json:"notCoveredReasons"`
 

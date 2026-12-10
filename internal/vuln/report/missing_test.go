@@ -131,6 +131,50 @@ func TestR_VULN_021_AReasonOfTheRepositorysSettingsNamesItsRepositories(t *testi
 	}
 }
 
+// R-VULN-021, Q-VULN-346: a repository none of whose versions the scanning matches is not covered, by the reason each of its versions
+// says: a Debian repository whose suites name no release (no_release), a repository of images that holds only other artifacts
+// (not_an_image); one with a release's suite or an image beside them, one that holds nothing, one of another format and one already
+// not covered stay as they were. The reason names its repositories. Unit, microseconds; no data.
+func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testing.T) {
+	checked, waits := vuln.EvaluationEvaluated, vuln.EvaluationPendingData
+	for _, tc := range []struct {
+		name     string
+		e        vuln.Evaluation
+		state    vuln.CheckState
+		format   string
+		suites   []string
+		noImages bool
+		want     vuln.CheckState
+	}{
+		{"own suites only", checked, vuln.CheckChecked, "deb", []string{"stable", "acme-prod"}, false, vuln.CheckNoRelease},
+		{"own suites while the data is incomplete", waits, vuln.CheckNoAdvisoryData, "deb", []string{"internal"}, false, vuln.CheckNoRelease},
+		{"a release's suite beside its own", checked, vuln.CheckChecked, "deb", []string{"acme-prod", "bookworm-security"}, false, vuln.CheckChecked},
+		{"no suite that lists a file", checked, vuln.CheckChecked, "deb", nil, false, vuln.CheckChecked},
+		{"own suites of a repository not matched", vuln.EvaluationNotCovered, vuln.CheckNotMatched, "deb", []string{"stable"}, false, vuln.CheckNotMatched},
+		{"charts only", checked, vuln.CheckChecked, "oci", nil, true, vuln.CheckNotAnImage},
+		{"charts only while no database is in use", waits, vuln.CheckNoDatabase, "oci", nil, true, vuln.CheckNotAnImage},
+		{"an image among them", checked, vuln.CheckChecked, "oci", nil, false, vuln.CheckChecked},
+		{"npm", checked, vuln.CheckChecked, "npm", nil, false, vuln.CheckChecked},
+	} {
+		e, state := heldCover(tc.e, tc.state, tc.format, tc.suites, tc.noImages)
+		if state != tc.want || (tc.want == vuln.CheckNoRelease || tc.want == vuln.CheckNotAnImage) != (e == vuln.EvaluationNotCovered && tc.e != vuln.EvaluationNotCovered) {
+			t.Errorf("%s: %s %s, want %s", tc.name, e, state, tc.want)
+		}
+	}
+	var c Coverage
+	c.addNamed(vuln.EvaluationNotCovered, vuln.CheckNoRelease, "Debian", "acme/apt")
+	c.addNamed(vuln.EvaluationNotCovered, vuln.CheckNotAnImage, "OCI", "acme/charts")
+	c.addNamed(vuln.EvaluationNotCovered, vuln.CheckNoRelease, "Debian", "acme/apt-test")
+	c.sortReasons()
+	want := []CoverageReason{
+		{State: vuln.CheckNoRelease, Count: 2, Repositories: []string{"acme/apt", "acme/apt-test"}},
+		{State: vuln.CheckNotAnImage, Count: 1, Repositories: []string{"acme/charts"}},
+	}
+	if c.NotCovered != 3 || !reflect.DeepEqual(c.NotCoveredBy, want) {
+		t.Errorf("%d %+v, want 3 %+v", c.NotCovered, c.NotCoveredBy, want)
+	}
+}
+
 // R-VULN-015, R-VULN-020: the version view holds an image as the gate of its pull does, while a platform image's detection has never
 // finished, and names the cause an operator must act on first. Unit, microseconds.
 func TestR_VULN_020_AnImageVersionNamesWhatItsPullIsMissing(t *testing.T) {

@@ -26,7 +26,7 @@ Select **Vulnerabilities** in a project's side bar.
 |---|---|
 | Severity bar | The open findings (needs triage, confirmed, blocked) from **Critical** to **Unknown**; each segment filters the list |
 | **Malicious**, **Needs triage**, **Blocked versions** | Counts that filter the list |
-| **About these counts** | How many repositories are scanned, hold only internal names, wait for data or are not covered, and why; *Advisory data not current* when data is stale |
+| **About these counts** | How many repositories are scanned, hold only internal names, wait for data or are not covered, and why, naming the repositories; *Advisory data not current* when data is stale |
 | Trend | Open findings per day over 30, 90 or 365 days; **Show as table** gives the numbers |
 | List | One row per finding: severity and status, identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
 | **Filter findings**, **Filters** | Search name, identifier and summary; filter by severity, status, repository, format, advisory or alias, fix, block and dates |

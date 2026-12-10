@@ -11,6 +11,7 @@ import {
   VulnerabilitySummary,
 } from '../../api/vulnerabilities-api';
 import { SessionStore } from '../../core/session-store';
+import { repositoryCommands } from '../../core/project-links';
 import { splitRef } from '../../api/refs';
 import { VULN_CONTEXT } from './vuln-context';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -31,10 +32,15 @@ export interface SummaryCount {
   readonly query: Readonly<Record<string, string | readonly string[]>>;
 }
 
-/** A repository a reason names (Q-VULN-345): its qualified name, and the address of its section Vulnerability scanning where the reader may change it. */
+/**
+ * A repository a reason names: its qualified name and where it leads. A reason of its settings (Q-VULN-345) leads to its section
+ * Vulnerability scanning (fragment `vulnerabilities`) where the reader may change it, else nowhere; a reason of what it holds (Q-VULN-346)
+ * leads to the repository.
+ */
 export interface ReasonRepository {
   readonly name: string;
   readonly link: readonly string[] | null;
+  readonly fragment?: string;
 }
 
 /**
@@ -52,6 +58,9 @@ export interface CoverageReason {
 
 /** The reasons of the installation, which the advisory sources' page states (Q-UI-1881): what the configuration imports and switches. */
 const INSTALLATION_REASONS: readonly VulnerabilityCheckState[] = ['off_installation', 'ecosystem_not_imported'];
+
+/** The reasons of what a repository holds (Q-VULN-346): its named repositories link to the repository itself, which shows what it holds. */
+const HELD_REASONS: readonly VulnerabilityCheckState[] = ['no_release', 'not_an_image'];
 
 /** A line of the banner about the advisory data of one ecosystem. */
 export interface DataNotice {
@@ -142,7 +151,7 @@ export interface DataNotice {
                   <span class="vuln-reason-repositories" translate="no"
                     >@for (repo of r.repositories; track repo.name; let last = $last) {
                       @if (repo.link; as link) {
-                        <a [routerLink]="link" fragment="vulnerabilities">{{ repo.name }}</a>
+                        <a [routerLink]="link" [fragment]="repo.fragment">{{ repo.name }}</a>
                       } @else {
                         <span>{{ repo.name }}</span>
                       }
@@ -289,7 +298,8 @@ export class ReportSummary {
   /**
    * Why the repositories of "N not covered" are not covered, in the server's order (the most first, Q-VULN-343): one short line each
    * (Q-UI-1881). A reason the repository's own settings decide names the repositories the summary names (Q-VULN-345), each a link to its
-   * section **Vulnerability scanning** for a reader who may change it, else its name; a reason of the installation leads a holder of
+   * section **Vulnerability scanning** for a reader who may change it, else its name; a reason of what it holds (Q-VULN-346) links each to
+   * the repository, which every reader of the summary may open; a reason of the installation leads a holder of
    * `settings:read` to the advisory sources, and a plain reader reads the sentence alone, since nothing of the admin area is theirs. A
    * format without the adapter is no setting and links nowhere.
    */
@@ -299,7 +309,11 @@ export class ReportSummary {
       return {
         state: r.state,
         text: notCoveredReasonText(r.state, r.count),
-        repositories: names.map((name) => ({ name, link: this.settingsLink(name) })),
+        repositories: names.map((name) =>
+          HELD_REASONS.includes(r.state)
+            ? { name, link: repositoryCommands(name) }
+            : { name, link: this.settingsLink(name), fragment: 'vulnerabilities' },
+        ),
         more: names.length > 0 ? Math.max(0, r.count - names.length) : 0,
         sources: INSTALLATION_REASONS.includes(r.state) && this.canSources(),
       };
@@ -349,6 +363,14 @@ export function notCoveredReasonText(state: VulnerabilityCheckState, count: numb
       return one
         ? $localize`:@@vuln.coverage.reason.unknown-upstream-one:1 has an upstream that is not a known public registry`
         : $localize`:@@vuln.coverage.reason.unknown-upstream:${count}:count: have an upstream that is not a known public registry`;
+    case 'no_release':
+      return one
+        ? $localize`:@@vuln.coverage.reason.no-release-one:1\u00a0publishes only into suites that name no Debian release`
+        : $localize`:@@vuln.coverage.reason.no-release:${count}:count:\u00a0publish only into suites that name no Debian release`;
+    case 'not_an_image':
+      return one
+        ? $localize`:@@vuln.coverage.reason.not-an-image-one:1\u00a0holds no container image, only other artifacts`
+        : $localize`:@@vuln.coverage.reason.not-an-image:${count}:count:\u00a0hold no container image, only other artifacts`;
     default:
       return `${count} · ${checkWord(state)}`;
   }

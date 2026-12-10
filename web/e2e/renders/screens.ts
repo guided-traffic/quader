@@ -4002,7 +4002,7 @@ async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
  * administrator reads the banners with their link to the advisory sources; a reader who cannot act on them finds the same facts in
  * the report's closed section **About these counts**, with the coverage line. The database for images is not imported either, and is
  * named as what it is, never as advisory data, in its banner and in the coverage line's part for the repositories of images waiting
- * for it (Q-VULN-273). Four repositories are not covered, for three reasons, which the line lists under it (Q-UI-1870), the longest
+ * for it (Q-VULN-273). Five repositories are not covered, for four reasons, which the line lists under it (Q-UI-1870), the longest
  * an ecosystem whose advisory data the installation does not import (Q-VULN-344).
  */
 async function* staleAdvisories(page: Page): AsyncGenerator<string> {
@@ -4014,12 +4014,13 @@ async function* staleAdvisories(page: Page): AsyncGenerator<string> {
       pendingDatabase: 1,
       // Why the repositories are not covered (Q-UI-1870): three reasons, the plural and the singular. The repository's own switch names
       // it, a link to its settings for the administrator and plain text for the plain user; the installation's reason links to the
-      // advisory sources for the administrator only (Q-UI-1881).
-      notCovered: 4,
+      // advisory sources for the administrator only (Q-UI-1881); a Debian repository of own suites names itself, a link to it (Q-VULN-346).
+      notCovered: 5,
       notCoveredReasons: [
         { state: 'format_not_scanned', count: 2, repositories: [] },
         { state: 'ecosystem_not_imported', count: 1, repositories: [] },
         { state: 'off_repository', count: 1, repositories: [`${mainProject}/npm-internal`] },
+        { state: 'no_release', count: 1, repositories: [`${mainProject}/apt-internal`] },
       ],
     },
     data: [

@@ -84,3 +84,24 @@ func (a *API) DebHolderSuites(ctx context.Context, holders []Candidate) (map[Can
 	}
 	return out, nil
 }
+
+// DebRepositorySuites returns the suites of the Debian repositories that list a live package file, by repository; a repository that lists
+// none is absent. One statement however many repositories (R-VULN-021, Q-VULN-346).
+func (a *API) DebRepositorySuites(ctx context.Context, repos []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	if len(repos) == 0 {
+		return out, nil
+	}
+	var rows []q.VulnDebRepositorySuitesRow
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnDebRepositorySuites(ctx, repos)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("debian repository suites: %w", err)
+	}
+	for _, r := range rows {
+		out[r.RepoID] = append(out[r.RepoID], r.Suite)
+	}
+	return out, nil
+}

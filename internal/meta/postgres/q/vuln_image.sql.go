@@ -1373,3 +1373,41 @@ func (q *Queries) VulnImageVerdict(ctx context.Context, arg VulnImageVerdictPara
 	)
 	return i, err
 }
+
+const vulnOCIRepositoryImages = `-- name: VulnOCIRepositoryImages :many
+SELECT r.id::bigint AS repo_id,
+       EXISTS (SELECT 1 FROM oci_manifests m WHERE m.repo_id = r.id)::boolean AS holds,
+       EXISTS (SELECT 1 FROM oci_manifests m WHERE m.repo_id = r.id
+                  AND (m.image OR m.media_type IN ('application/vnd.oci.image.index.v1+json',
+                                                   'application/vnd.docker.distribution.manifest.list.v2+json')))::boolean AS images
+  FROM unnest($1::bigint[]) AS r(id)
+ ORDER BY 1
+`
+
+type VulnOCIRepositoryImagesRow struct {
+	RepoID int64
+	Holds  bool
+	Images bool
+}
+
+// Whether the repositories of images hold a manifest, and whether one of them is a container image or an index (R-VULN-021, Q-VULN-346): a
+// repository that holds only other artifacts (charts, signatures) has nothing to scan. One probe per repository and question.
+func (q *Queries) VulnOCIRepositoryImages(ctx context.Context, repoIds []int64) ([]VulnOCIRepositoryImagesRow, error) {
+	rows, err := q.db.Query(ctx, vulnOCIRepositoryImages, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnOCIRepositoryImagesRow{}
+	for rows.Next() {
+		var i VulnOCIRepositoryImagesRow
+		if err := rows.Scan(&i.RepoID, &i.Holds, &i.Images); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
