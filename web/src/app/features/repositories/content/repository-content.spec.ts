@@ -4,7 +4,7 @@ import { RepositoriesApi } from '../../../api/repositories-api';
 import { ApiError } from '../../../api/problem';
 import { VulnerabilitiesApi } from '../../../api/vulnerabilities-api';
 import { FakeClientSetupReads, FakePackagesApi, OCI_PACKAGE, ociFixture, ociImagesFixture } from '../../../api/testing/fakes-packages';
-import { ANSIBLE_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
+import { ANSIBLE_FORMAT, DEB_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeFilesApi } from '../../../api/testing/fakes-catalog';
 import { FakeVulnerabilitiesApi, sampleEndOfLife, sampleGrade } from '../../../api/testing/fakes-vulnerabilities';
 import { FilesApi } from '../../../api/files-api';
@@ -525,6 +525,23 @@ describe('Repository content page', () => {
     await settle(r.fixture);
     expect(text(document.querySelector('quader-npm-upload-dialog .target')!)).toBe('web/npm-local');
     expect(act((await npm(false)).root)).toEqual([]);
+  });
+
+  it('R-DEB-006 R-UI-052 a Debian repository offers Upload package in its toolbar to who may deploy, and opens its dialog', async () => {
+    const deb = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `deb-${cls}`, project: 'web', class: cls, format: 'deb' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, DEB_FORMAT];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];
+    const r = await deb('local');
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload package']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-deb-upload-dialog .target')!)).toBe('web/deb-local');
+    // A reader and a remote repository have none.
+    expect(act((await deb('local', false)).root)).toEqual([]);
+    expect(act((await deb('remote')).root)).toEqual([]);
   });
 
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {

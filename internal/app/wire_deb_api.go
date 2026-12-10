@@ -52,7 +52,7 @@ var _ v1.DebIndexService = debIndex{}
 func stateOf(s rows.Suite) v1.DebSuiteState {
 	return v1.DebSuiteState{
 		Suite: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.BuiltSeq, Generation: s.Generation, ReleaseDate: s.ReleaseDate,
-		State: s.State, Reason: s.Reason, SignedBy: s.SignedBy, MergedDates: s.MergedDates,
+		State: s.State, Reason: s.Reason, SignedBy: s.SignedBy, MergedDates: s.MergedDates, Components: s.Components,
 	}
 }
 

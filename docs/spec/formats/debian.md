@@ -339,6 +339,17 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
 - **No wait.** The answer is sent when the commit is durable and never waits for the index (R-ARCH-012 rule 3, Q-DEB-25). A
   client that must see the package in the index waits with the index state read of R-DEB-014, using `changeSeq` from the
   answer.
+- **Upload package on the screen** ([Q-DEB-152](#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components)).
+  A local Debian repository, or a virtual one with a deployment target, offers **Upload package** where a NuGet repository does, to
+  whoever may deploy there, with the token road of [ansible.md](ansible.md) R-ANS-061 (Q-ANS-140): the management API issues the
+  browser's session a token of five minutes (`createUploadToken`, `publishPath` `…/upload/`), and the browser puts the chosen `.deb` as
+  the raw body to `publishPath` with the file's name and the coordinates appended, served by the role `packages` with every check of
+  this route; the dialog revokes the token once the upload answered. **Suite** and **Component** are fields with the values the
+  upload is sent with: the suites of the index state (R-DEB-014) and the components the chosen suite lists are offered, the most recently
+  published suite and `main` are the values a new dialog holds. The result is the package, its version and architecture and the
+  coordinates the file is listed in, with a link to the version; a refusal is the error notice with every fact of its problem document.
+  *Built:* [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts), `ScreenPublish` of
+  [handlers_upload.go](../../../internal/formats/deb/handlers_upload.go).
 
 Acceptance criteria:
 
@@ -687,7 +698,7 @@ Priority: **P2** · Covers: PKG-DEB-016
 
 | Method and path | Purpose | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | Each suite's state (a virtual repository answers too, Q-DEB-66) | `read` on the repository |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | Each suite's state and the components its published generation lists (a virtual repository answers too, Q-DEB-66; Q-DEB-152) | `read` on the repository |
 | The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 400 `validation_failed` | `read` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | A full build ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016): every suite rebuilt from the rows, suites without files dropped, rows of items that no longer exist removed; for a virtual repository the members read again | as R-REPO-016 |
 
@@ -695,9 +706,9 @@ Priority: **P2** · Covers: PKG-DEB-016
 {
   "suites": [
     {"distribution": "stable", "changeSeq": 42, "publishedSeq": 42, "generation": 17,
-     "releaseDate": "2026-11-08T10:00:00Z", "state": "current", "signedBy": ["3F2A…9C0D"]},
+     "releaseDate": "2026-11-08T10:00:00Z", "state": "current", "signedBy": ["3F2A…9C0D"], "components": ["contrib", "main"]},
     {"distribution": "testing", "changeSeq": 9, "publishedSeq": 8, "generation": 5,
-     "releaseDate": "2026-11-08T09:58:12Z", "state": "pending"}
+     "releaseDate": "2026-11-08T09:58:12Z", "state": "pending", "components": ["main"]}
   ]
 }
 ```
@@ -2010,7 +2021,7 @@ Every entry of the catalog page, with what this phase does (Q-DEB-2). "Built" me
 | PKG-DEB-001 Three classes | Built; the federated class is outside the phase (no federation exists) | R-DEB-001 |
 | PKG-DEB-002 Automatic layout and coordinates | Built; coordinates are rows, not properties, and Quader chooses the pool path | R-DEB-003, R-DEB-008, R-DEB-009, Q-DEB-5 |
 | PKG-DEB-003 Flat layout | Not offered for local and virtual repositories; flat upstreams served by remote pull-through | R-DEB-021, Q-DEB-23 |
-| PKG-DEB-004 Deploy with coordinates | Built as `PUT upload/<file>` with query parameters; the deploy dialog's Debian option stays in FULL.md | R-DEB-006, Q-DEB-3 |
+| PKG-DEB-004 Deploy with coordinates | Built as `PUT upload/<file>` with query parameters, and on the screen as **Upload package** with a distribution and a component | R-DEB-006, Q-DEB-3, Q-DEB-152 |
 | PKG-DEB-005 Several coordinate sets | Built: repeated or comma-separated parameters, the coordinates operation | R-DEB-006, R-DEB-009 |
 | PKG-DEB-006 Architecture-independent packages | Built | R-DEB-009, R-DEB-011, R-DEB-013 |
 | PKG-DEB-007 Source packages | Built for remote repositories (pull-through, and a mirror with `sources: true`); uploads of source packages and a generated `Sources` stay in FULL.md | R-DEB-021, R-DEB-024, Q-DEB-28 |
@@ -4486,6 +4497,34 @@ file entered or left a remote member's cache.
 `TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageListsWhatItsRemoteMemberHolds` (integration; the second has the index
 without a trigger), check 5 of the conformance kit
 ([endpoints.md](../endpoints.md) Q-EP-97).
+
+### Q-DEB-152 · Upload package on the screen offers the repository's own suites and components
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+R-DEB-006, R-DEB-014; the frame is NuGet's ([api-and-ui.md](../api-and-ui.md) Q-UI-1364).
+
+A `.deb` reached a repository only through `curl` with `distribution` and `component` in the address. The dialog needs the two values
+without making a reader learn the archive's layout.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Two fields with values: the suites of the index state and the components the chosen suite lists offered, the most recently published suite and `main` in the fields; a new name may be typed (chosen)** | The plain path is a file and Upload; a repository's own names are one choice away; a new suite needs no other screen | The index state names a suite's components, a field more in its answer |
+| (b) Fields of free text, `stable` and `main` in them | No change of the API | The reader types names the repository already has, and a typo makes a new suite |
+| (c) Choices only from what the repository has | No typos | A new repository has nothing to choose, and a new suite cannot be started on the screen |
+
+**Choice:** (a). The index state names per suite the components its published generation lists (the first segment of its index files,
+those of the cached-only index below `_cached/` left out), so a local repository's are its files' and a virtual one's `deb.components`;
+a suite is offered once a build has published it. An empty repository offers none and holds `stable` and `main`, the names of R-DEB-006's
+example. A read of the index state that fails leaves the two values and no offers: the upload does not need them. Several suites or
+components at once stay with `curl` (the route's comma-separated values), and the server's refusals of a name are the dialog's error notice
+(`deb_invalid_coordinate`). **Applied:** [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts),
+`publish` of [deb-api.ts](../../../web/src/app/api/deb-api.ts), `ScreenPublish` of
+[handlers_upload.go](../../../internal/formats/deb/handlers_upload.go), `DebSuiteStates` of
+[deb_build.sql](../../../internal/meta/postgres/queries/deb_build.sql). Tests: `TestR_DEB_006_AnUploadOnTheScreenGoesToTheUploadRoute`
+(unit), `TestR_DEB_014_ASuiteNamesTheComponentsItsIndexLists` (integration, `deblocal`, about 6 s) and the virtual suite's components in
+`TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut` (`debvirtual`, no time of its own), `deb-upload-dialog.spec.ts`,
+`deb-api.spec.ts` (the address, the type and the token's revocation), the toolbar's case in `repository-content.spec.ts`, the states
+`deb-upload-*` (`make ui-states`).
 
 ## What this does not cover
 

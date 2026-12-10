@@ -1,7 +1,8 @@
 import { Provider } from '@angular/core';
-import { DebApi, DebIndexState, DebSigningKey, DebSigningKeyCreate } from '../deb-api';
+import { DebApi, DebCoordinate, DebIndexState, DebPublished, DebSigningKey, DebSigningKeyCreate } from '../deb-api';
 import { JobReference } from '../jobs-api';
 import { ApiError } from '../problem';
+import { TransferOptions } from '../upload-transfer';
 
 /*
  * The in-memory fake of the Debian operations (R-UI-047 component tier). It follows the state rules of R-DEB-015 and R-DEB-017:
@@ -44,6 +45,7 @@ export class FakeDebApi extends DebApi {
         releaseDate: '2026-11-08T10:00:00Z',
         state: 'current',
         signedBy: [DEB_PRIMARY.fingerprint],
+        components: ['contrib', 'main'],
       },
       {
         distribution: 'testing',
@@ -52,6 +54,7 @@ export class FakeDebApi extends DebApi {
         generation: 5,
         releaseDate: '2026-11-08T09:58:12Z',
         state: 'pending',
+        components: ['main'],
       },
     ],
   };
@@ -60,6 +63,17 @@ export class FakeDebApi extends DebApi {
   calls: string[] = [];
   /** The job a reindex queues; a failure to set instead answers 409 `reindex_running`. */
   reindexJob: JobReference | null = null;
+  /** What the next upload answers: the stored file, or a refusal. `uploads` records each upload's repository, file and coordinates. */
+  published: DebPublished | ApiError = {
+    path: 'pool/h/hello/hello_2.10-3_amd64.deb',
+    package: 'hello',
+    version: '2.10-3',
+    architecture: 'amd64',
+    sha256: '5f1c'.padEnd(64, '0'),
+    coordinates: [{ distribution: 'stable', component: 'main' }],
+    index: [{ distribution: 'stable', changeSeq: 43, publishedSeq: 42 }],
+  };
+  readonly uploads: { readonly ref: string; readonly file: string; readonly at: DebCoordinate }[] = [];
   private serial = 0;
 
   private enter(call: string): void {
@@ -138,6 +152,13 @@ export class FakeDebApi extends DebApi {
   override async indexState(): Promise<DebIndexState> {
     this.enter('indexState');
     return this.index;
+  }
+
+  override async publish(ref: string, file: File, at: DebCoordinate, options: TransferOptions = {}): Promise<DebPublished> {
+    this.uploads.push({ ref, file: file.name, at });
+    options.onProgress?.(file.size, file.size);
+    if (this.published instanceof ApiError) throw this.published;
+    return this.published;
   }
 
   override async reindex(): Promise<JobReference> {

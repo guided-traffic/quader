@@ -90545,5 +90545,185 @@
         <target>Schritte</target>
       </segment>
     </unit>
+    <unit id="deb.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:52,53</note>
+      </notes>
+      <segment>
+        <source>Upload package</source>
+        <target>Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:55,56</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:61</note>
+      </notes>
+      <segment>
+        <source>The package is stored:</source>
+        <target>Das Paket ist gespeichert:</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.listed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:66</note>
+      </notes>
+      <segment>
+        <source>Listed in</source>
+        <target>Gelistet in</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.index">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:67,69</note>
+      </notes>
+      <segment>
+        <source>The index lists it within seconds.</source>
+        <target>Der Index listet es binnen Sekunden.</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:82,84</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:85,86</note>
+      </notes>
+      <segment>
+        <source>Drop the .deb here, or</source>
+        <target>.deb hierher ziehen oder</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:86,88</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:99,100</note>
+      </notes>
+      <segment>
+        <source>Loading the repository&apos;s suites.</source>
+        <target>Die Suiten des Repositorys werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.distribution">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:103,105</note>
+      </notes>
+      <segment>
+        <source>Suite</source>
+        <target>Suite</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.component">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:122,124</note>
+      </notes>
+      <segment>
+        <source>Component</source>
+        <target>Komponente</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:146,148</note>
+      </notes>
+      <segment>
+        <source> The .deb that dpkg-deb or debuild makes. Quader reads the name, the version and the architecture from the package; a new suite or component starts with its first package. </source>
+        <target>Das .deb, das dpkg-deb oder debuild erstellt. Quader liest den Namen, die Version und die Architektur aus dem Paket; eine neue Suite oder Komponente beginnt mit ihrem ersten Paket.</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:158,159</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:159,161</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:162,164</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:164,167</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:174,176</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target>Hochladen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:274</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:360</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="package" disp="r.package"/> <ph id="1" equiv="version" disp="r.version"/> is stored.</source>
+        <target><ph id="0" equiv="package" disp="r.package"/> <ph id="1" equiv="version" disp="r.version"/> ist gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="deb.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:368</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

@@ -135,6 +135,7 @@ import { debDownloadsWalk, downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { runningJob } from './job-units';
+import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
@@ -4443,6 +4444,8 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^PUT \/files\/[^ ]+ answered 409$/, why: 'the refusal the walk shows' }],
     de: true,
   },
+  // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
+  { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
   // sorted by grade and by time): the format after the name, the time under the version (the owner's "Paketliste bei 1024 px:
   // Option e", 2026-12-05). The walk of the chips finds its controls by English words.

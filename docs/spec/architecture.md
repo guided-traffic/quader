@@ -2065,6 +2065,7 @@ type Capabilities struct {
 	ViewEmbedder  ViewEmbedder         // nil for a format whose packages embed no file the screens show (formats/nuget.md R-NUGET-038, ADR-293)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, ADR-293)
 	RawDeployer   RawDeployer          // nil for a format whose repositories take nothing through /files/ (formats/npm.md R-NPM-036, ADR-337)
+	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, formats/debian.md R-DEB-006, ADR-293)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
@@ -2127,9 +2128,9 @@ type ViewEmbedder interface {
 }
 
 // ScreenPublisher is the optional interface of a Format whose packages a person uploads on the screen through the client's own publish
-// route (formats/ansible.md R-ANS-061, formats/nuget.md R-NUGET-006): ScreenPublish names that route and the symbols' route where the
-// format takes a symbol package, each relative to the repository's protocol base path ("" for none); the management API's
-// createUploadToken answers them with the browser's short-lived token (ADR-293).
+// route (formats/ansible.md R-ANS-061, formats/nuget.md R-NUGET-006, formats/debian.md R-DEB-006): ScreenPublish names that route
+// and the symbols' route where the format takes a symbol package, each relative to the repository's protocol base path ("" for none);
+// the management API's createUploadToken answers them with the browser's short-lived token (ADR-293).
 type ScreenPublisher interface {
 	ScreenPublish() (pkg, symbols string)
 }

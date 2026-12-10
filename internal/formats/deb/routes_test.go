@@ -116,6 +116,29 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+// TestR_DEB_006_AnUploadOnTheScreenGoesToTheUploadRoute: the format names its upload route for the screen (Q-DEB-152), so the
+// management API issues an upload token for a Debian repository, and the address the dialog makes of it, the route with the file's name,
+// is the upload route of the local class. Unit, microseconds.
+func TestR_DEB_006_AnUploadOnTheScreenGoesToTheUploadRoute(t *testing.T) {
+	f := allClasses()
+	sp := formats.CapabilitiesOf(f).ScreenPublisher
+	if sp == nil {
+		t.Fatal("the format names no route for an upload on the screen")
+	}
+	pkg, symbols := sp.ScreenPublish()
+	if symbols != "" {
+		t.Errorf("a symbols route %q", symbols)
+	}
+	// The dialog escapes the file's name as encodeURIComponent does: a version's "+" arrives as "%2B".
+	r, p, err := f.Match(http.MethodPut, pkg+"hello_2.10-3%2Bdeb12u1_amd64.deb")
+	if err != nil {
+		t.Fatalf("%s names no route: %v", pkg, err)
+	}
+	if r.Name != routeUpload || p["file"] != "hello_2.10-3+deb12u1_amd64.deb" || !sameClasses(r.Classes, []formats.Class{formats.Local}) {
+		t.Fatalf("%s names %s %v %v", pkg, r.Name, r.Classes, p)
+	}
+}
+
 func sameClasses(a, b []formats.Class) bool {
 	if len(a) != len(b) {
 		return false

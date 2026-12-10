@@ -45,6 +45,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   );
   const suite = (distribution: string, generation: number, members: readonly [string, number][]): Schema<'DebIndexState'>['suites'][number] => ({
     distribution,
+    components: ['main', 'contrib'],
     changeSeq: 0,
     publishedSeq: 0,
     generation,

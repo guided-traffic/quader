@@ -220,6 +220,9 @@ type Suite struct {
 	CheckedAt *time.Time
 	// SignedBy are the fingerprints of the keys that signed the current generation.
 	SignedBy []string
+	// Components are the components the current generation lists, in order (the index state read, Q-DEB-152); none before the first
+	// build.
+	Components []string
 	// DirtySince is the time of the first change no build has published yet (R-DEB-010); nil when there is none.
 	DirtySince *time.Time
 	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's full name

@@ -12362,10 +12362,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-120 questions on [spec/formats/debian.md](spec/formats/debian.md).
+121 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 120 questions</summary>
+<summary>Q-DEB: 121 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12489,6 +12489,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-145](spec/formats/debian.md#q-deb-145--the-contents-are-those-of-one-package-file-chosen-by-its-architecture) | The contents are those of one package file, chosen by its architecture | Decided by the development agent | (b) One answer per file, chosen by `architecture=`, the first by default | — |
 | [Q-DEB-146](spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster) | A failed verification is counted wherever it is met, and its event is claimed once an hour for the cluster | Decided by the development agent under the owner's rule of 2026-12-02 | (a), as the signing failures claim theirs (`SigningClaimFailedReport`, R-SIG-057). | — |
 | [Q-DEB-148](spec/formats/debian.md#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite) | A caller who may not fill a remote member reads a cached-only index, signed like the suite | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format, and D11: nothing cached stops being served) | (a), amended the same day (below): the cached-only index is built for every suite a remote member takes part in. | — |
+| [Q-DEB-152](spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components) | Upload package on the screen offers the repository's own suites and components | Decided by the development agent on 2026-12-10 | (a). | — |
 
 </details>
 

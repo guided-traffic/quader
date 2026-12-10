@@ -52,6 +52,11 @@ func parseCoordinates(q url.Values) ([]rows.Coordinate, error) {
 	return out, nil
 }
 
+// ScreenPublish is the upload route an upload on the screen sends a .deb to (R-DEB-006, Q-DEB-152), relative to the repository's
+// protocol base path: the dialog appends the file's name and the coordinates, `<name>?distribution=…&component=…`. Debian has no
+// symbol package.
+func (f *Format) ScreenPublish() (pkg, symbols string) { return dirUpload + "/", "" }
+
 func values(raw []string, name string) ([]string, error) {
 	var out []string
 	for _, r := range raw {

@@ -5120,6 +5120,9 @@ Priority: **P1** · Covers: UI-013
   repository's packages with **Upload package** ([formats/nuget.md](formats/nuget.md) R-NUGET-006), and an npm repository's with its
   own **Upload package**, a publish of the tarball through `/files/` ([formats/npm.md](formats/npm.md) R-NPM-036,
   [Q-UI-1879](#q-ui-1879--npms-upload-package-reads-the-tarballs-name-and-version-only-to-address-it-and-sends-it-through-files-with-the-upload-token)).
+  toolbar ([Q-UI-1320](#q-ui-1320--upload-collection-stands-in-the-toolbar-of-the-collections-where-upload-files-stands)); NuGet and
+  Debian packages with **Upload package** ([formats/nuget.md](formats/nuget.md) R-NUGET-006, [formats/debian.md](formats/debian.md)
+  R-DEB-006).
 - Fields: target folder (prefilled with the page's folder, relative to the root; missing folders are created), files (a drop zone plus
   a "Choose files" button, so dragging is never required), overwrite (only with `overwrite`).
 - The size limit `ui.deploy.max_upload_bytes` is checked before the upload starts; larger files are

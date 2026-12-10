@@ -220,6 +220,8 @@ type suiteState struct {
 	State        string `json:"state"`
 	Reason       string `json:"reason"`
 	ReleaseDate  string `json:"releaseDate"`
+	// Components are the components the published generation lists (Q-DEB-152).
+	Components []string `json:"components"`
 }
 
 func (e *venv) suite(repo, suite string) (suiteState, bool) {

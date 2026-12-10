@@ -5940,11 +5940,12 @@ export interface paths {
         put?: never;
         /**
          * Issue the short-lived token of an upload from the screen
-         * @description The screens' upload of a package (formats/ansible.md R-ANS-061, formats/nuget.md R-NUGET-006, formats/npm.md R-NPM-036, Q-ANS-140): the management API,
+         * @description The screens' upload of a package (formats/ansible.md R-ANS-061, formats/nuget.md R-NUGET-006, formats/npm.md R-NPM-036,
+         *     formats/debian.md R-DEB-006, Q-ANS-140): the management API,
          *     where the caller's session lives, issues a personal access token of the caller for five minutes whose scope is `read` and
          *     `deploy` on this repository and, for a virtual repository, on its deployment target, and nothing else. The browser sends the
          *     package with it, `Authorization: Bearer <token>`, to the client's own publish route of the repository (`publishPath`: Ansible
-         *     Galaxy's collection publish, NuGet's package publish resource, npm's deploy of a tarball through `/files/`) and, where the format takes a symbol package, to `symbolsPath`
+         *     Galaxy's collection publish, NuGet's package publish resource, npm's deploy of a tarball through `/files/`, Debian's upload route) and, where the format takes a symbol package, to `symbolsPath`
          *     (NuGet's symbol publish resource); the format decides both. The role `packages` serves them with every check of the client's
          *     publish, the shadowing probes of a first version among them (R-ARCH-001: the role `api` asks no upstream). The token is an
          *     ordinary personal access token: it is in the caller's list of tokens until it expires, its creation is the audit event
@@ -23817,7 +23818,7 @@ export interface components {
                 time: string;
             }[];
         };
-        /** @description The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036). */
+        /** @description The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006). */
         UploadToken: {
             /** @description The token's id; the dialog revokes it with `DELETE /api/v1/tokens/{id}` once the publish answered. */
             id: string;
@@ -23829,7 +23830,9 @@ export interface components {
              * @description The client's publish route of the repository, relative to the server: `/api/ansible/{projectKey}/{repoKey}/v3/artifacts/collections/`
              *     (the archive's raw body, `POST`), `/api/nuget/{projectKey}/{repoKey}/v3/package` (the `.nupkg`'s raw body, `PUT`; the answer's
              *     `Quader-Package` and `Quader-Version` name the version), `/files/{projectKey}/{repoKey}/` (npm: the tarball's raw body, `PUT` to
-             *     this address followed by the tarball's canonical path `<name>/-/<basename>-<version>.tgz`, R-NPM-036).
+             *     this address followed by the tarball's canonical path `<name>/-/<basename>-<version>.tgz`, R-NPM-036),
+             *     `/api/deb/{projectKey}/{repoKey}/upload/` (the `.deb`'s raw body, `PUT` to the route with the file's name and the coordinates
+             *     appended, `<name>?distribution=…&component=…`; the answer is the upload answer of R-DEB-006).
              */
             publishPath: string;
             /** @description The client's symbol publish route, `/api/nuget/{projectKey}/{repoKey}/v3/symbolpackage` (the `.snupkg`'s raw body, `PUT`, after the package); null for a format without symbol packages. */
@@ -24034,6 +24037,11 @@ export interface components {
         DebIndexState: {
             suites: {
                 distribution: string;
+                /**
+                 * @description The components the suite's published generation lists, in order (Q-DEB-152): those of its files in a local repository,
+                 *     `deb.components` in a virtual one. Empty before the first build. The upload dialog offers them.
+                 */
+                components: string[];
                 /** Format: int64 */
                 changeSeq: number;
                 /** Format: int64 */

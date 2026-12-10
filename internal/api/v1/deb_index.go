@@ -25,6 +25,8 @@ type DebSuiteState struct {
 	State        string
 	Reason       string
 	SignedBy     []string
+	// Components are the components the published generation lists (Q-DEB-152).
+	Components []string
 	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's full name, as
 	// the member list writes it (repository.MemberRef, H-727).
 	MergedDates map[string]time.Time
@@ -84,6 +86,7 @@ type suiteJSON struct {
 	State        string     `json:"state"`
 	Reason       *string    `json:"reason,omitempty"`
 	SignedBy     *[]string  `json:"signedBy,omitempty"`
+	Components   []string   `json:"components"`
 	// MemberReleases is set for a virtual repository's suite and a caller who may read its configuration only.
 	MemberReleases *[]memberReleaseJSON `json:"memberReleases,omitempty"`
 	// Release is the release the suite's codename names with its end of life (Q-VULN-340).
@@ -109,7 +112,10 @@ func memberReleases(v repository.Repository, dates map[string]time.Time) []membe
 }
 
 func suiteBody(s DebSuiteState) suiteJSON {
-	out := suiteJSON{Distribution: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.PublishedSeq, Generation: s.Generation, ReleaseDate: s.ReleaseDate, State: s.State}
+	out := suiteJSON{
+		Distribution: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.PublishedSeq, Generation: s.Generation, ReleaseDate: s.ReleaseDate, State: s.State,
+		Components: append([]string{}, s.Components...),
+	}
 	if s.State == string(gen.DebIndexStateSuitesStateFailed) && s.Reason != "" {
 		out.Reason = &s.Reason
 	}

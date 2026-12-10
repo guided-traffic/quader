@@ -47,6 +47,15 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 - The index is built by a job a few seconds after the answer. A script waits with `GET …/deb/index?waitFor=<suite>:<changeSeq>`, the number the upload answered ([API](../reference/api.md#deb)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both with the package's ownership; the first upload of a name makes you its owner.
 
+Without `curl`, **Upload package** in the toolbar of a local repository's page, or of a virtual one with a deployment target, takes one `.deb` and runs every check of this upload:
+
+| Field | Holds when the dialog opens | Offers |
+|---|---|---|
+| Suite | the suite published last; `stable` in an empty repository | the repository's suites; type a new name to start a suite |
+| Component | `main` | the components the chosen suite lists |
+
+The dialog shows the stored package, version and architecture with the suites and components it is listed in, and a link to the version; a refused upload shows why. Several suites or components in one upload stay with `curl`.
+
 The suites and components of a stored file, its coordinates, change through the API without a new upload, which moves a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture. APT installs the highest version among all its sources.
 
 ## Remote or virtual: who signs, what is listed

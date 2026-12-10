@@ -1007,7 +1007,7 @@ export function ar(members: readonly (readonly [string, Buffer])[]): Buffer {
 }
 
 /** A `.deb` of one script, as test/debstub/debgen builds it. */
-function deb(name: string, version: string): Buffer {
+export function deb(name: string, version: string): Buffer {
   const script = Buffer.from(`#!/bin/sh\necho '${name} ${version}'\n`);
   const control =
     `Package: ${name}\nVersion: ${version}\nArchitecture: amd64\nMaintainer: Platform engineering <platform@example.invalid>\n` +

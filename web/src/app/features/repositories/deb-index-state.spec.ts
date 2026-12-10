@@ -38,9 +38,9 @@ describe('Debian index state panel', () => {
   it('R-DEB-014 a failed suite names the reason in words, the member codes of a virtual repository included', async () => {
     const { r } = await render({
       suites: [
-        { distribution: 'stable', changeSeq: 3, publishedSeq: 2, generation: 1, state: 'failed', reason: 'no_signing_key' },
-        { distribution: 'testing', changeSeq: 3, publishedSeq: 2, generation: 1, state: 'failed', reason: 'member_unverified: web/deb-remote' },
-        { distribution: 'old', changeSeq: 3, publishedSeq: 2, generation: 1, state: 'failed', reason: 'something_new' },
+        { distribution: 'stable', components: [], changeSeq: 3, publishedSeq: 2, generation: 1, state: 'failed', reason: 'no_signing_key' },
+        { distribution: 'testing', components: [], changeSeq: 3, publishedSeq: 2, generation: 1, state: 'failed', reason: 'member_unverified: web/deb-remote' },
+        { distribution: 'old', components: [], changeSeq: 3, publishedSeq: 2, generation: 1, state: 'failed', reason: 'something_new' },
       ],
     });
     const reasons = [...r.root.querySelectorAll('[data-testid="deb-index-reason"]')].map((e) => text(e));
@@ -56,11 +56,11 @@ describe('Debian index state panel', () => {
     expect(failureReasonText('deb_members_unreadable: m')).toContain('cannot be read with your permissions: m.');
     expect(failureReasonText('plain')).toBe('plain');
     expect(suiteStateText('failed')).toBe('Failed');
-    expect(behindBy({ distribution: 's', changeSeq: 5, publishedSeq: 9, generation: 1, state: 'current' })).toBe(0);
+    expect(behindBy({ distribution: 's', components: [], changeSeq: 5, publishedSeq: 9, generation: 1, state: 'current' })).toBe(0);
   });
 
   it('R-DEB-014 R-VULN-056 a suite names the release its codename names with the verdict in the words of a runtime, a dash for an own name', async () => {
-    const suite = { changeSeq: 1, publishedSeq: 1, generation: 1, state: 'current' as const };
+    const suite = { components: ['main'], changeSeq: 1, publishedSeq: 1, generation: 1, state: 'current' as const };
     const { r } = await render({
       suites: [
         { ...suite, distribution: 'bookworm', release: { product: 'debian', name: 'Debian 12', declared: 'bookworm', state: 'supported', since: null } },

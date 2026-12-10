@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,6 +46,8 @@ type suiteState struct {
 	State        string `json:"state"`
 	Reason       string `json:"reason"`
 	SignedBy     []string
+	// Components are the components the published generation lists (Q-DEB-152).
+	Components []string `json:"components"`
 	// Release is the release the suite's codename names (Q-VULN-340).
 	Release *struct {
 		Product, Name, Declared, State string
@@ -469,5 +472,16 @@ func TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife(t *testing.T) {
 	}
 	if r := got["internal"].Release; r != nil {
 		t.Errorf("internal names a release: %+v", r)
+	}
+}
+
+// TestR_DEB_014_ASuiteNamesTheComponentsItsIndexLists: the index state names, per suite, the components its published generation lists, in
+// order, which the upload dialog offers (Q-DEB-152): `contrib` and `main` for a file uploaded to both. One upload of a few hundred bytes;
+// about 2 s.
+func TestR_DEB_014_ASuiteNamesTheComponentsItsIndexLists(t *testing.T) {
+	e := newEnv(t)
+	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"}, "main", "contrib")
+	if got := e.waitIndex("stable", seqOf(e, a, "stable")).Components; !slices.Equal(got, []string{"contrib", "main"}) {
+		t.Errorf("components of stable: %v", got)
 	}
 }

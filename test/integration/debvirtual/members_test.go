@@ -5,6 +5,7 @@ package debvirtual
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -150,7 +151,12 @@ func TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut(t *testing.T) {
 	if _, ok := find(e.packages(rApt, "stable", e.admin), "quader-hello", ""); !ok {
 		t.Fatal("the stub's quader-hello is not listed before the claim")
 	}
-	gen := mustSuite(t, e, rApt).Generation
+	before := mustSuite(t, e, rApt)
+	gen := before.Generation
+	// The suite names the components it merges, deb.components, and not the directory of its cached-only index (Q-DEB-152, Q-DEB-148).
+	if !slices.Equal(before.Components, []string{"main"}) {
+		t.Errorf("components of the virtual suite: %v", before.Components)
+	}
 	claims := "/api/v1/projects/" + project + "/repositories/" + rLocal + "/claims"
 	a := e.st.Do(e.r, http.MethodPut, claims, e.admin,
 		map[string]any{"claims": []map[string]string{{"pattern": "quader-hello", "scope": "members"}}}, "If-Match", "*")

@@ -134,6 +134,12 @@ file-name check (`deb_filename_conflict`) and the shadowing check run before the
 ([hooks.go](../../internal/formats/deb/hooks.go)) writes the package and version rows, the file's row and its coordinates and the properties in the
 commit's transaction, and raises the suites (below). The same bytes uploaded again answer 200 and add the coordinates of the request.
 
+**Upload package on the screen** (R-DEB-006, [Q-DEB-152](../spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components))
+is `Format.ScreenPublish` (`upload/`, no symbols route), which the management API's `createUploadToken`
+([upload_tokens_api.go](../../internal/api/v1/upload_tokens_api.go)) answers with the session's token. The browser puts the `.deb` to
+`upload/<file>?distribution=&component=` with it, so the upload runs every check above. The dialog offers the suites and the components of
+the index state (`components` below).
+
 **Reading a package** ([inspect.go](../../internal/formats/deb/inspect.go), `readPackage`) goes through three leaves. A violation of the control file's
 grammar is 422 `deb_invalid_control` naming the field; `properties` are the read-only properties of R-DEB-007.
 
@@ -327,7 +333,9 @@ primary and next key, or of a remote's `deb.upstreamKeys` (404 `deb_no_upstream_
 **The index state.** `GET …/deb/index` ([api/v1/deb_index.go](../../internal/api/v1/deb_index.go)) reads the state, with `waitFor` through
 `buildStore.WaitPublished` (a poll every 250 ms, no transaction, at most `deb.index_wait_max`). For a virtual suite `buildStore.Suites` also
 reads the member `Date`s out of `inputs` (`mergedDates`), which the build records by the name the member list writes, and the handler lists
-them in member order (`memberReleases`) for a configuration reader only (H-727).
+them in member order (`memberReleases`) for a configuration reader only (H-727). `components` of a suite are the first path segments of its
+published generation's `files` (`DebSuiteStates` in [deb_build.sql](../../internal/meta/postgres/queries/deb_build.sql)); the pattern leaves out
+`_cached/`, the directory of a virtual suite's cached-only index.
 
 ## The remote class
 
@@ -547,8 +555,8 @@ control fields, the relations parsed and the long description of R-DEB-038, the 
 
 The Angular side (T-17 WP11) is described in [web-ui.md](web-ui.md#the-debian-screens): the tabs **Signing keys** and **Index** of a local or virtual repository, the
 read-only fingerprints of a remote's upstream keys, the list controls of the settings, the client `apt`, the icon and the "Package details" block. It
-talks to the five key operations, `GET …/deb/index` and `POST …/reindex` through the generated types (`web/src/app/api/deb-api.ts`); the decisions are
-Q-DEB-100 to Q-DEB-104 and Q-UI-200 to Q-UI-202. When you add a field to `DebSigningKey`, `DebIndexState` or the `metadata` of the view, change the panel
+talks to the five key operations, `GET …/deb/index`, `POST …/reindex` and the upload route (`publish`, Upload package) through the generated types
+(`web/src/app/api/deb-api.ts`); the decisions are Q-DEB-100 to Q-DEB-104, Q-UI-200 to Q-UI-202 and Q-DEB-152. When you add a field to `DebSigningKey`, `DebIndexState` or the `metadata` of the view, change the panel
 and its fake in the same step; the ids of the setup snippets (`apt.*`) are checked against the UI by `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
 
 ## Tests

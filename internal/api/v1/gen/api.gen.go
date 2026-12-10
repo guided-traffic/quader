@@ -16041,9 +16041,13 @@ type DebCoordinatesRequest struct {
 // DebIndexState defines model for DebIndexState.
 type DebIndexState struct {
 	Suites []struct {
-		ChangeSeq    int64  `json:"changeSeq"`
-		Distribution string `json:"distribution"`
-		Generation   int64  `json:"generation"`
+		ChangeSeq int64 `json:"changeSeq"`
+
+		// Components The components the suite's published generation lists, in order (Q-DEB-152): those of its files in a local repository,
+		// `deb.components` in a virtual one. Empty before the first build. The upload dialog offers them.
+		Components   []string `json:"components"`
+		Distribution string   `json:"distribution"`
+		Generation   int64    `json:"generation"`
 
 		// MemberReleases A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
 		// member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A
@@ -25571,7 +25575,7 @@ type TokenSuggestions struct {
 	More bool `json:"more"`
 }
 
-// UploadToken The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036).
+// UploadToken The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006).
 type UploadToken struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 
@@ -25581,7 +25585,9 @@ type UploadToken struct {
 	// PublishPath The client's publish route of the repository, relative to the server: `/api/ansible/{projectKey}/{repoKey}/v3/artifacts/collections/`
 	// (the archive's raw body, `POST`), `/api/nuget/{projectKey}/{repoKey}/v3/package` (the `.nupkg`'s raw body, `PUT`; the answer's
 	// `Quader-Package` and `Quader-Version` name the version), `/files/{projectKey}/{repoKey}/` (npm: the tarball's raw body, `PUT` to
-	// this address followed by the tarball's canonical path `<name>/-/<basename>-<version>.tgz`, R-NPM-036).
+	// this address followed by the tarball's canonical path `<name>/-/<basename>-<version>.tgz`, R-NPM-036),
+	// `/api/deb/{projectKey}/{repoKey}/upload/` (the `.deb`'s raw body, `PUT` to the route with the file's name and the coordinates
+	// appended, `<name>?distribution=…&component=…`; the answer is the upload answer of R-DEB-006).
 	PublishPath string `json:"publishPath"`
 
 	// SymbolsPath The client's symbol publish route, `/api/nuget/{projectKey}/{repoKey}/v3/symbolpackage` (the `.snupkg`'s raw body, `PUT`, after the package); null for a format without symbol packages.

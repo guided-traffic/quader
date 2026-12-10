@@ -408,6 +408,7 @@ describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
         suites: [
           {
             distribution: 'stable',
+            components: [],
             changeSeq: 0,
             publishedSeq: 0,
             generation: 4,

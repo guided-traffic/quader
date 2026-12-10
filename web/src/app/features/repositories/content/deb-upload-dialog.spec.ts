@@ -1,0 +1,113 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { DebApi, DebSuiteState } from '../../../api/deb-api';
+import { ApiError } from '../../../api/problem';
+import { provideFakeApis } from '../../../api/testing/fakes';
+import { FakeDebApi } from '../../../api/testing/fakes-deb';
+import { DIALOG_DATA, DialogRef } from '../../../shared/ui/dialog';
+import { expectAccessible, settle, text } from '../../../testing/screen';
+import { DebUploadData, DebUploadDialog, latestSuite } from './deb-upload-dialog';
+
+/** Opens the dialog as the repository's page opens it, with the in-memory fakes; `close` records its result. */
+async function open(setup?: (api: FakeDebApi) => void) {
+  TestBed.resetTestingModule();
+  const close = vi.fn();
+  await TestBed.configureTestingModule({
+    imports: [DebUploadDialog],
+    providers: [
+      provideRouter([{ path: '**', children: [] }]),
+      ...provideFakeApis(),
+      { provide: DIALOG_DATA, useValue: { repository: 'web/deb-local' } satisfies DebUploadData },
+      { provide: DialogRef, useValue: { close } },
+    ],
+  }).compileComponents();
+  const api = TestBed.inject(DebApi) as FakeDebApi;
+  setup?.(api);
+  const fixture = TestBed.createComponent(DebUploadDialog);
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const choose = async (name: string): Promise<void> => {
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(1024)], name)], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle(fixture);
+  };
+  const field = (id: string): HTMLInputElement => root.querySelector<HTMLInputElement>(`#deb-upload-${id}`)!;
+  const type = async (id: string, value: string): Promise<void> => {
+    field(id).value = value;
+    field(id).dispatchEvent(new Event('input'));
+    await settle(fixture);
+  };
+  const offered = (id: string): string[] => [...root.querySelectorAll<HTMLOptionElement>(`#deb-upload-${id} option`)].map((o) => o.value);
+  const upload = async (): Promise<void> => {
+    buttonOf(root, 'Upload').click();
+    await settle(fixture);
+  };
+  return { fixture, root, api, close, choose, field, type, offered, upload };
+}
+
+function buttonOf(root: ParentNode, label: string): HTMLButtonElement {
+  const b = [...root.querySelectorAll<HTMLButtonElement>('button')].find((x) => text(x) === label);
+  if (!b) throw new Error(`no button ${label}`);
+  return b;
+}
+
+describe('Upload package of a Debian repository (R-DEB-006)', () => {
+  it('R-DEB-006 holds the suite published last and main, offers the repository own names, and uploads the file there', async () => {
+    const d = await open();
+    expect(d.field('distribution').value).toBe('stable');
+    expect(d.field('component').value).toBe('main');
+    expect(d.offered('distributions')).toEqual(['stable', 'testing']);
+    expect(d.offered('components')).toEqual(['contrib', 'main']);
+    await d.type('distribution', 'testing');
+    expect(d.offered('components')).toEqual(['main']);
+    expect(buttonOf(d.root, 'Upload').disabled).toBe(true);
+    await d.choose('hello_2.10-3_amd64.deb');
+    await d.type('component', 'contrib');
+    await d.upload();
+    expect(d.api.uploads).toEqual([{ ref: 'web/deb-local', file: 'hello_2.10-3_amd64.deb', at: { distribution: 'testing', component: 'contrib' } }]);
+    expect(text(d.root.querySelector('[data-testid="deb-upload-outcome"]')!)).toBe('The package is stored: hello 2.10-3 (amd64)');
+    expect(text(d.root)).toContain('Listed in stable/main.');
+    const link = d.root.querySelector<HTMLAnchorElement>('a.btn-confirm')!;
+    expect(link.getAttribute('href')).toBe('/projects/web/packages/deb/hello@2.10-3');
+    link.click();
+    expect(d.close).toHaveBeenCalledWith(true);
+    await expectAccessible(d.root);
+  });
+
+  it('R-DEB-006 holds stable and main in an empty repository, and in one whose suites could not be read', async () => {
+    const empty = await open((api) => (api.index = { suites: [] }));
+    expect(empty.field('distribution').value).toBe('stable');
+    expect(empty.offered('components')).toEqual(['main']);
+    const failed = await open((api) => (api.failure = new ApiError(503, { code: 'unavailable', status: 503, detail: 'down' }, 'r-0')));
+    expect(failed.field('distribution').value).toBe('stable');
+    expect(failed.offered('distributions')).toEqual([]);
+  });
+
+  it('R-UI-216 a refused upload keeps the file and the fields and says why', async () => {
+    const refusal = new ApiError(409, { code: 'deb_version_exists', status: 409, detail: 'hello 2.10-3 amd64 is stored with other bytes.' }, 'r-1');
+    const d = await open((api) => (api.published = refusal));
+    await d.choose('hello_2.10-3_amd64.deb');
+    await d.upload();
+    expect(text(d.root.querySelector('quader-error-notice')!)).toContain('stored with other bytes');
+    expect(text(d.root)).toContain('hello_2.10-3_amd64.deb');
+    expect(d.field('distribution').value).toBe('stable');
+    expect(buttonOf(d.root, 'Upload').disabled).toBe(false);
+  });
+
+  it('R-DEB-006 the suite a new dialog holds is the one published last, stable without one', () => {
+    const suite = (distribution: string, releaseDate: string | null): DebSuiteState => ({
+      distribution,
+      releaseDate,
+      changeSeq: 1,
+      publishedSeq: 1,
+      generation: 1,
+      state: 'current',
+      components: [],
+    });
+    expect(latestSuite([suite('stable', '2026-11-08T10:00:00Z'), suite('testing', '2026-11-09T10:00:00Z'), suite('new', null)])).toBe('testing');
+    expect(latestSuite([suite('new', null)])).toBe('stable');
+    expect(latestSuite([])).toBe('stable');
+  });
+});
