@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"golang.org/x/tools/go/ast/astutil"
 	"golang.org/x/tools/imports"
@@ -305,9 +306,15 @@ func (s *state) fixImports(o *output) ([]byte, error) {
 	if err := format.Node(&b, fset, file); err != nil {
 		return nil, err
 	}
+	importsMu.Lock()
+	defer importsMu.Unlock()
 	imports.LocalPrefix = s.modPath
 	return imports.Process(o.dest, b.Bytes(), &imports.Options{Comments: true, TabIndent: true, TabWidth: 8, FormatOnly: true})
 }
+
+// importsMu guards imports.LocalPrefix, a package variable of x/tools that Process reads: two runs in one process (the parallel
+// cases of TestFixtures) must not set it under each other.
+var importsMu sync.Mutex
 
 // pkgName is the package name of an import path: the to- and the from-package's own, else what a loaded package named it, else
 // a guess from the path.
