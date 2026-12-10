@@ -290,6 +290,8 @@ func (t *trace) level(a Action, lv Level, result string, sub Subject) {
 // levelSkipped says why a level does not read for the subject.
 func levelSkipped(lv Level, sub Subject) string {
 	switch {
+	case lv == LevelInternal && sub.CI != nil && sub.CI.PublicIssuer:
+		return "The level internal reads for internal subjects only, and the token of a public CI issuer is not one."
 	case lv == LevelInternal && !sub.Internal():
 		return "The level internal reads for internal subjects only, and this subject is not one."
 	case lv == LevelInternal || lv == LevelPublic:

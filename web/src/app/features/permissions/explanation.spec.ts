@@ -96,6 +96,10 @@ describe('The words of an explanation', () => {
     expect(plainTextOf(stepSentence(level, { ...x, subject: { ...x.subject, internal: false } }))).toBe(
       'The level is internal: it admits internal users only, and this subject is external.',
     );
+    // R-AUTHZ-030: a CI token is not internal for another reason than an external flag (Q-AUTHZ-268, Q-AUTHZ-430).
+    expect(plainTextOf(stepSentence(level, { ...x, subject: { ...x.subject, kind: 'ci_mapping', internal: false } }))).toBe(
+      'The level is internal: it admits internal subjects only, and this CI token is not one: its CI is public, or an external user wrote its mapping or started its job.',
+    );
     const ci = explainStep({ check: 'grant', action: 'deploy', result: 'conditional' });
     expect(plainTextOf(stepSentence(ci, x))).toBe('deploy is granted only to a CI job whose claims render to this coordinate:');
     const reserved = explainStep({

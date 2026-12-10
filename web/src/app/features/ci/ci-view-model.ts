@@ -47,7 +47,7 @@ export function pipelineName(p: PipelineLike): string {
 
 /** The second line of a pipeline: the pinned ID where the name is a path, the ref and the environment. Empty when nothing is pinned. */
 export function pipelinePins(p: PipelineLike & { readonly environment?: readonly string[] }): string {
-  // The every-job mapping reads what it names and, as every CI token, every internal repository (R-CI-039, H-1052).
+  // The every-job mapping reads what it names and, as every token of a private issuer, every internal repository (R-CI-039, H-1052).
   if (p.pin.kind === 'every-job') return $localize`:@@ci.view.every-job-internal:and every internal repository`;
   const parts: string[] = [];
   // The pinned ID where the name is the path of its newest exchange; the claim's name is the issuer's word, not the reader's.

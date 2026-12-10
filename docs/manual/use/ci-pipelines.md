@@ -21,8 +21,9 @@ sequenceDiagram
   J->>Q: DELETE /api/v1/tokens/current
 ```
 
-Quader grants the token from verified facts about the job: repository, branch, whether that branch is protected, how the run
-started. No secret is stored in the CI system. The job's side, per CI system, is in [CI jobs](ci-jobs.md).
+Quader grants the token from verified facts about the job: repository, branch, its protection, how the run started. The CI
+system stores no secret. The job's side: [CI jobs](ci-jobs.md). The token also reads **Public** repositories; **Internal** ones
+only from your organization's own CI.
 
 ## Before you start
 
@@ -154,7 +155,7 @@ Every valid job of an instance reads repositories named once, without a mapping 
 | Issuer | Only with **Public issuer** off. On gitlab.com every job would be everyone: give one group read by its `namespace_id` instead |
 | Available to projects | Not needed; withdrawing it leaves every job reading |
 | Other mappings | Unchanged: it is a tier of its own, so a job a publishing mapping matches gets both |
-| `internal` repositories | Read as well, as by every CI token |
+| `internal` repositories | Read as well |
 
 **Stop** ends what issued tokens got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
 the body is a mapping with `"match": {"everyJob": true}`.

@@ -15330,13 +15330,13 @@ type CiViewRepository struct {
 	Actions []string              `json:"actions"`
 	Class   CiViewRepositoryClass `json:"class"`
 
-	// EveryCiToken The artifacts are `internal`: every CI token reads them.
-	EveryCiToken  bool                       `json:"everyCiToken"`
-	Format        string                     `json:"format"`
-	PipelineCount int                        `json:"pipelineCount"`
-	Pipelines     []CiViewPipelineReach      `json:"pipelines"`
-	Repository    string                     `json:"repository"`
-	Visibility    CiViewRepositoryVisibility `json:"visibility"`
+	// EveryPrivateCiToken The artifacts are `internal` and a private issuer is asked about: every token of a private issuer reads them; a public issuer's token does not (R-AUTHZ-030).
+	EveryPrivateCiToken bool                       `json:"everyPrivateCiToken"`
+	Format              string                     `json:"format"`
+	PipelineCount       int                        `json:"pipelineCount"`
+	Pipelines           []CiViewPipelineReach      `json:"pipelines"`
+	Repository          string                     `json:"repository"`
+	Visibility          CiViewRepositoryVisibility `json:"visibility"`
 }
 
 // CiViewRepositoryClass defines model for CiViewRepository.Class.

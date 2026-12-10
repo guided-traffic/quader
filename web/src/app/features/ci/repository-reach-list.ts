@@ -27,8 +27,8 @@ export function pipelineKeyLabel(key: string): string {
 
 /**
  * The tab Repositories of the CI view (R-CI-036, R-UI-279): each repository with the pipelines that reach it and what each may do there,
- * the first ten with a link to all of them in the tab Pipelines; an `internal` repository says that every CI token reads it (H-1052 of
- * the visibility page). The list reads itself again while it is seen (R-UI-213).
+ * the first ten with a link to all of them in the tab Pipelines; an `internal` repository says that every token of a private issuer
+ * reads it (R-AUTHZ-030, H-1052 of the visibility page); a public issuer's does not. The list reads itself again while it is seen (R-UI-213).
  */
 @Component({
   selector: 'quader-ci-repository-reach-list',
@@ -84,19 +84,19 @@ export function pipelineKeyLabel(key: string): string {
                 >{r.pipelineCount, plural, =1 {The pipeline} other {All {{ r.pipelineCount }}&nbsp;pipelines}}</a
               >
             }
-            @if (r.everyCiToken) {
+            @if (r.everyPrivateCiToken) {
               <span class="pipeline-line">
-                <span class="every"><span i18n="@@ci.reach.every-token">Every CI token: read</span><quader-help [text]="everyHelp" [about]="everyName" /></span>
+                <span class="every"><span i18n="@@ci.reach.every-token">Every token of your own CI: read</span><quader-help [text]="everyHelp" [about]="everyName" /></span>
               </span>
             }
-            @if (r.pipelines.length === 0 && !r.everyCiToken) {
+            @if (r.pipelines.length === 0 && !r.everyPrivateCiToken) {
               <quader-no-value />
             }
           </td>
           <td>
             @if (r.actions.length > 0) {
               <span translate="no">{{ actions(r.actions) }}</span>
-            } @else if (r.everyCiToken) {
+            } @else if (r.everyPrivateCiToken) {
               <span translate="no">read</span>
             } @else {
               <quader-no-value />
@@ -150,10 +150,10 @@ export class RepositoryReachList {
 
   protected readonly searchLabel = $localize`:@@ci.reach.search:Filter repositories`;
   protected readonly caption = $localize`:@@ci.reach.caption:Repositories and the pipelines that reach them`;
-  protected readonly noRepository = $localize`:@@ci.reach.empty-none:No pipeline reaches a repository, and none is internal.`;
+  protected readonly noRepository = $localize`:@@ci.reach.empty-none:No pipeline reaches a repository.`;
   protected readonly noMatch = $localize`:@@ci.reach.empty:No repository matches.`;
-  protected readonly everyName = $localize`:@@ci.reach.every-token:Every CI token: read`;
-  protected readonly everyHelp = $localize`:@@ci.reach.every-help:The repository is internal: every CI token of every issuer reads it, whatever its mappings grant. Make it private to keep it from the pipelines a policy does not name.`;
+  protected readonly everyName = $localize`:@@ci.reach.every-token:Every token of your own CI: read`;
+  protected readonly everyHelp = $localize`:@@ci.reach.every-help:The repository is internal: every token of your organization's own CI reads it, whatever its mappings grant; a token of a public CI, such as gitlab.com or github.com, does not. Make it private to keep it from the pipelines a policy does not name.`;
   protected readonly filtered = computed(() => Object.values(this.applied()).some((v) => v !== undefined && v !== '' && v !== false));
   protected readonly columns: readonly TableColumn[] = [
     { id: 'repository', label: $localize`:@@ci.reach.col.repository:Repository` },

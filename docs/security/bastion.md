@@ -60,9 +60,9 @@ whose disagreement with the main installation could serve bytes.
   failed-credential throttle to the real client (R-BAS-017).
 - **With a valid token.** Read what the token may read at the main installation, no more and no less: a request through a Bastion
   is decided as the same request at the main installation's door ([Q-BAS-148](../spec/bastion.md#q-bas-148--a-request-through-a-bastion-is-decided-as-any-other)).
-  For a token of an internal caller - a personal token of a user not flagged external, a service account's technical token, a CI
-  token - that is every `internal` repository besides its grants; a token of a user flagged external reads its grants and what is
-  `public` ([visibility.md](visibility.md#what-a-leaked-credential-reads), H-884, H-1052). The shape of the answer is the decision
+  For a token of an internal caller - a personal token of a user not flagged external, a service account's technical token, a
+  private CI's token - that is every `internal` repository besides its grants; a token of a user flagged external and a public CI's
+  token read their grants and what is `public` ([visibility.md](visibility.md#what-a-leaked-credential-reads), H-884, H-1052). The shape of the answer is the decision
   point's (R-BAS-012), a narrowed reader never receives a shared document (R-BAS-023) except, once the read shapes per package are
   built, the document of a package it reads in full ([below](#read-shapes-per-package)), and a revocation at the main installation
   reaches every Bastion replica within the feed's poll interval and one round trip (R-BAS-026). During an outage of the main
@@ -568,7 +568,7 @@ its Owner chooses the repository.
   the public catalogue's renderer carry the registration on the subject (`Subject.Bastion`), set by the one conversion from the
   recognition, never from request data. An administrator's token, `content:bypass` and a leaked internal or CI token read through a
   Bastion only the repositories distributed there; the leaked internal token of
-  [H-1052](visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for) no longer reads every `internal` repository
+  [H-1052](visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for) no longer reads every `internal` repository
   through it. A repository the Bastion does not distribute answers as one that does not exist (`404`, `401` without a credential), so the
   door tells nothing about it. A virtual repository serves through a Bastion only its members distributed there, so a member added later
   does not leak. A Bastion that distributes nothing public answers anonymous callers itself (its handshake's `anonymousReads` is false).

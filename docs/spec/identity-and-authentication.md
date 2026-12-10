@@ -1753,8 +1753,8 @@ flowchart LR
   identity-provider claim, no SCIM attribute and no installation default writes it. The local administrator is never external: its
   flag answers 409 and no group makes it so. A project Owner can neither set the flag nor turn a group's switch.
 - **Only users.** Service accounts, CI mappings and Bastion registrations carry no status of their own (owner, 2026-11-20): a service
-  account in a marked group stays internal, as its technical token and a CI token are while their issuer is; a Bastion registration is
-  not internal, since it reads nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320).
+  account in a marked group stays internal, as its technical token and a private CI's token are while their issuer is; a public CI's
+  token and a Bastion registration are not internal, the registration since it reads nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320).
 - **The user and its tokens.** The status acts on every credential of the user: its sessions and each personal access token.
 - **What it issued.** The status also acts on every credential the user issued
   ([Q-AUTHZ-430](authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)): a technical token

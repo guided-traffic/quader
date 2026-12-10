@@ -507,7 +507,7 @@ export async function* issuerStates(page: Page): AsyncGenerator<string> {
 
 /**
  * The CI view (R-UI-279): the pipelines as the seed gives them (seedCiView), the first row opened, its menu at the row's end, the full
- * editor as a dialog, the question before its unsaved changes go, an inline grant's actions in a dialog, and the empty states of both lists, answered empty in the browser. Found by
+ * editor as a dialog, the question before its unsaved changes go, an inline grant's actions in a dialog, the repositories, and the empty states of both lists, answered empty in the browser. Found by
  * place and test id, never by a word, for the German pass.
  */
 export async function* ciViewStates(page: Page): AsyncGenerator<string> {
@@ -543,6 +543,11 @@ export async function* ciViewStates(page: Page): AsyncGenerator<string> {
   yield 'actions';
   await page.keyboard.press('Escape');
   await expect(page.locator('quader-ci-inline-actions-dialog')).toHaveCount(0);
+  // The repositories as the seed gives them: the internal ones carry the line that every token of the private issuer reads them.
+  await page.goto('/ui/admin/ci?tab=repositories');
+  await expect(page.locator('main quader-ci-repository-reach-list th[scope="row"]').first()).toBeVisible();
+  await still(page);
+  yield 'repositories';
   for (const [tab, call, state] of [
     ['pipelines', '**/api/v1/ci/view/pipelines*', 'empty'],
     ['repositories', '**/api/v1/ci/view/repositories*', 'repositories-empty'],

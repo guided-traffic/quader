@@ -171,6 +171,12 @@ function levelSentence(s: ExplanationStep, x: PermissionExplanation): ValueText 
   if (s.result === 'info') {
     return valueText((l) => $localize`:@@why.step.level-unlisted:The level is ${l}:level:: it admits the repository's files by their paths, never a listing of it.`, level);
   }
+  if (level === 'internal' && !x.subject.internal && x.subject.kind === 'ci_mapping') {
+    return valueText(
+      (l) => $localize`:@@why.step.level-ci:The level is ${l}:level:: it admits internal subjects only, and this CI token is not one: its CI is public, or an external user wrote its mapping or started its job.`,
+      level,
+    );
+  }
   if (level === 'internal' && !x.subject.internal) {
     return valueText((l) => $localize`:@@why.step.level-external:The level is ${l}:level:: it admits internal users only, and this subject is external.`, level);
   }

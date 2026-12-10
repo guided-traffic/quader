@@ -327,10 +327,10 @@ own grants hold, never which repositories exist ([Q-CI-51](../spec/ci-federation
 ## What a CI token can do
 
 A CI token (`qdr_cit_`) carries the frozen bundle of its exchange in `api_token.ci_context` ([Q-CI-17](../spec/ci-federation.md)):
-its issuer, its GitLab project, the authorization epoch of its exchange and, per contributing mapping, the tier, the project of a
+its issuer and whether the issuer is public, its GitLab project, the authorization epoch of its exchange and, per contributing mapping, the tier, the project of a
 project tier, the IDs of its groups, the rendered inline grants, its mapping's grant version and the end of its own window
 when its mapping's `maxTtlSeconds` is shorter than the token's lifetime. The token validator decodes it with
-`claims.DecodeFrozen` into the token cache entry (version 6 only); a bundle of another version or an inconsistent one is a storage
+`claims.DecodeFrozen` into the token cache entry (version 7 only); a bundle of another version or an inconsistent one is a storage
 fault and the request fails, never an acceptance without it ([H-427](#h-427--replicas-of-two-releases-refuse-each-others-ci-tokens-of-another-bundle-version)). The
 evaluator ([internal/authz/ci.go](../../internal/authz/ci.go)) reads the bundle and the grant index and queries nothing
 ([R-AUTHZ-015](../spec/authorization.md)). A contribution counts until its own window ends, and only while its mapping is enabled with
@@ -346,6 +346,19 @@ that contribution only:
 | claim groups ([R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject)) | the grants of the groups the job's claim named, frozen by ID at the exchange, live | the system tier only; read only under `DerivedReadOnly`; [H-2858](#h-2858--whoever-sets-a-jobs-group-claim-at-the-ci-system-chooses-its-claim-groups) |
 | service accounts (R-CI-024) | the grants of each account, of its groups and on its own repository, live: the stage reads the account with every request, so a disabled one gives nothing at once | the system tier only; read only under `DerivedReadOnly`; no capability or role of the account |
 | the triggering user (R-CI-024) | nothing: it narrows | everything the contribution gives counts only where the user's own decision allows it at use time; a disabled or deleted user allows nothing ([Q-AUTHZ-421](../spec/authorization.md#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for), [H-2859](#h-2859--a-triggering-users-bound-is-the-rights-of-whoever-the-ci-system-names), [H-2860](#h-2860--if_unknown-mapping_only-gives-the-whole-mapping-to-a-job-whose-user-quader-does-not-know)) |
+
+**What it reads by a level.** The token of a private issuer is internal and reads what `internal` and `public` open; the token of a
+public issuer (gitlab.com, github.com) reads only what is `public` and what its mappings grant (`ciInternal` of
+[visibility.go](../../internal/authz/visibility.go), [R-AUTHZ-030](../spec/authorization.md#r-authz-030--internal-subjects-and-external-users)).
+On a public CI the maintainers of a pinned namespace can invite any account of the service, and that account's pipeline would
+otherwise read every `internal` repository. The bundle carries the issuer's setting as the exchange read it under the issuer row's
+lock, and switching an issuer public revokes its tokens
+([Q-CI-112](../spec/ci-federation.md#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)):
+
+| Issuer | `public_issuer` | Reads by the level `internal` | Reads `public` | Its mappings' grants |
+|---|---|---|---|---|
+| a CI anyone can use (gitlab.com, github.com) | `true` | no | yes | yes |
+| the organization's own CI (an internal GitLab) | `false` | yes, through each contribution an internal user wrote (Q-AUTHZ-430) | yes | yes |
 
 The token's scope is the ceiling of the union, as for every token. A CI token never holds `manage` (not even through a policy or a
 group that grants it), never a system role, no capability, no project role, no user identity, no `authenticated` and no
@@ -372,7 +385,7 @@ project that later takes over a released path gains nothing.
 |---|---|---|---|
 | a mapping disabled, deleted, or edited in any way but a pure widening: the tokens whose only live contribution it was | `ci:write`, the project's administrators | `mapping_deleted` | `ci.token.revoked` cause `mapping` |
 | the same, in a token with another live contribution: not revoked, the contribution leaves the bundle, an ended owner passes the token on | the same | none | `ci.token.revoked` cause `contribution` |
-| an issuer disabled, deleted, or removed from `ci.issuers` | `ci:write`, `quader migrate` | `admin` | `ci.token.revoked` cause `issuer` |
+| an issuer disabled, deleted, removed from `ci.issuers`, or switched to `public_issuer: true` (Q-CI-112) | `ci:write`, `quader migrate` | `admin` | `ci.token.revoked` cause `issuer` |
 | an issuer withdrawn from projects ([R-CI-035](../spec/ci-federation.md#r-ci-035--issuers-available-to-projects)): the tokens whose only live contribution was one of its project mappings; the others as a mapping's end | `ci:write`, `quader migrate` | `mapping_deleted` | `ci.token.revoked` cause `availability` (and `contribution`) |
 | `POST /api/v1/ci/issuances/revoke` | `tokens:revoke` | `admin` | `ci.token.revoked` cause `bulk`, with the filter |
 | `DELETE /api/v1/tokens/{id}` | `tokens:revoke` | `admin` | `token.revoked`, `ci.token.revoked` cause `single` |
@@ -497,9 +510,8 @@ with its project.
 
 Component: the frozen bundle (Q-CI-17, Q-CI-47, R-CI-017). Subject: a CI token issued by a replica of one release and used on a
 replica of the release before or after it, during the rolling update between them. Each release reads its own bundle version only
-(version 3 since the groups by ID and the grant version), and treats every other version as a storage fault, so it refuses the token:
-a reader of version 2 would ignore the grant version and keep a narrowed project mapping's share, and this release would read group
-names as IDs. Live during an update that moves the version, dormant afterwards. What makes it real: a job whose exchange and whose
+(version 7 since the issuer's public flag, Q-CI-112), and treats every other version as a storage fault, so it refuses the token: a
+reader of version 6 would read a public issuer's token as internal, as a reader of version 2 would have ignored the grant version. Live during an update that moves the version, dormant afterwards. What makes it real: a job whose exchange and whose
 package requests reach replicas of different releases while the update rolls; it fails and runs again.
 
 ### H-2572 · A write from a CI system that asserts no protection trusts the branch rules at the provider
@@ -526,11 +538,11 @@ and the provider's own checks on who may use the connection or create pods in th
 Component: the `every-job` tier of [R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads)
 ([Q-CI-87](../spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Subject:
 an `every-job` mapping. Every valid job of the issuer reads what the mapping names, and, being an internal subject, every `internal`
-repository ([H-1052](visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
+repository ([H-1052](visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
 Live once such a mapping exists (built by package P7: [mappings_every_job.go](../../internal/ci/mappings_every_job.go)). What makes it real: anyone who may create a project or
 run a pipeline on that instance, today or later, reads through it. What bounds it: the mapping is refused on a public issuer, so it
 exists only where an administrator set `public_issuer: false` under its criterion (R-CI-005), and it grants `read` only; the issuer page
-shows it above the mappings with the sentence that a CI token also reads every `internal` repository, and its create, replace and
+shows it above the mappings with the sentence that a private issuer's token also reads every `internal` repository, and its create, replace and
 delete are audited as any mapping's (`ci.mapping.created`, `.updated`, `.deleted` with the tier `every-job`).
 
 ### H-2575 · A mapping's labels are what its writer says, not what the provider says

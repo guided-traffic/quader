@@ -2171,13 +2171,13 @@ SELECT gen_random_uuid(), ${lit(githubIssuer)}, 'github', 'https://token.actions
  * installation: the pictures do not show the two together. A record of the project from an earlier seed is removed.
  */
 function ciIssuanceSql(): string {
-  const bundle = `jsonb_build_object('version', 4, 'issuer', m.issuer, 'issuerId', m.issuer_id::text, 'repositoryId', ${lit(ciProject.id)},
+  const bundle = `jsonb_build_object('version', 7, 'issuer', m.issuer, 'issuerId', m.issuer_id::text, 'publicIssuer', m.public_issuer, 'repositoryId', ${lit(ciProject.id)},
          'repositoryPath', ${lit(ciProject.path)}, 'mappings', jsonb_build_array('ci:' || m.issuer || '/' || m.name),
          'mappingIds', jsonb_build_array(m.id::text),
          'contributions', jsonb_build_array(jsonb_build_object('ref', 'ci:' || m.issuer || '/' || m.name, 'id', m.id::text,
            'tier', 'system', 'grantVersion', m.grant_version, 'caps', jsonb_build_array('read'),
            'groups', jsonb_build_array((SELECT id::text FROM principal WHERE kind = 'group' AND name = ${lit(group)}), ${lit(deletedGroupId)}))))`;
-  const mapping = `SELECT m.id, m.name, m.principal_id, m.grant_version, i.id AS issuer_id, i.name AS issuer
+  const mapping = `SELECT m.id, m.name, m.principal_id, m.grant_version, i.id AS issuer_id, i.name AS issuer, i.public_issuer
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
  WHERE i.name = ${lit(ciIssuer)} AND m.tier = 'system' AND m.name = ${lit(systemMapping)}`;
   return `
@@ -2536,7 +2536,8 @@ ON CONFLICT (token_id) DO UPDATE SET issued_at = EXCLUDED.issued_at, expires_at 
 /**
  * The mappings of the CI view (R-CI-036, R-UI-279), beside the three of `seedPoliciesAndMappings`: ten pipelines over GitLab, GitHub and
  * Bitbucket, among them a tenant-wide row of each of GitLab and GitHub, writes and reads, a narrowed grant, the note of R-CI-032 on
- * Bitbucket, and the internal repositories npm-internal and assets, which every CI token reads. A second run finds them (409).
+ * Bitbucket, and the internal repositories npm-internal and assets, which every token of a private issuer reads (the seed has one,
+ * `privateIssuer`). A second run finds them (409).
  */
 export async function seedCiView(admin: Api): Promise<void> {
   psql(ciViewIssuerSql());

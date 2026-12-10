@@ -699,8 +699,8 @@
         <note category="location">src/app/core/http/problem-messages-access.ts:18</note>
       </notes>
       <segment>
-        <source>As an external user you issue no technical tokens and write no CI mappings: they read every internal repository. An Owner or an administrator who is not external issues them.</source>
-        <target>Als externer Benutzer stellen Sie keine technischen Token aus und schreiben keine CI-Zuordnungen, denn diese lesen jedes interne Repository. Das tut ein Eigentümer oder ein Administrator, der nicht extern ist.</target>
+        <source>As an external user you issue no technical tokens and write no CI mappings: they can read every internal repository. An Owner or an administrator who is not external issues them.</source>
+        <target>Als externer Benutzer stellen Sie keine technischen Token aus und schreiben keine CI-Zuordnungen, denn diese können jedes interne Repository lesen. Das tut ein Eigentümer oder ein Administrator, der nicht extern ist.</target>
       </segment>
     </unit>
     <unit id="problem.break_glass_immutable">
@@ -10924,8 +10924,8 @@
         <note category="location">src/app/features/ci/ci-common.ts:228</note>
       </notes>
       <segment>
-        <source>As an external user you write no CI mappings: the token a mapping gives reads every internal repository. An Owner or an administrator who is not external writes them.</source>
-        <target>Als externer Benutzer schreiben Sie keine CI-Zuordnungen, denn das Token einer Zuordnung liest jedes interne Repository. Das tut ein Eigentümer oder ein Administrator, der nicht extern ist.</target>
+        <source>As an external user you write no CI mappings: the token a mapping of your organization&apos;s own CI gives reads every internal repository. An Owner or an administrator who is not external writes them.</source>
+        <target>Als externer Benutzer schreiben Sie keine CI-Zuordnungen, denn das Token einer Zuordnung des eigenen CI Ihrer Organisation liest jedes interne Repository. Das tut ein Eigentümer oder ein Administrator, der nicht extern ist.</target>
       </segment>
     </unit>
     <unit id="ci.summary.every-job">
@@ -13542,8 +13542,8 @@
         <note category="location">src/app/features/ci/every-job.ts:200,203</note>
       </notes>
       <segment>
-        <source> Like every CI token, it also reads every repository whose visibility is internal, and a job of a project created later reads the same. </source>
-        <target> Wie jedes CI-Token liest es auch jedes Repository mit der Sichtbarkeit intern, und ein Job eines später angelegten Projekts liest dasselbe.</target>
+        <source> Like every token of your organization&apos;s own CI, it also reads every repository whose visibility is internal, and a job of a project created later reads the same. </source>
+        <target> Wie jedes Token des eigenen CI Ihrer Organisation liest es auch jedes Repository mit der Sichtbarkeit intern, und ein Job eines später angelegten Projekts liest dasselbe.</target>
       </segment>
     </unit>
     <unit id="ci.every-job.edit">
@@ -15068,8 +15068,8 @@
         <note category="location">src/app/features/ci/issuer-form.ts:417</note>
       </notes>
       <segment>
-        <source>On for a CI anyone can use, such as gitlab.com or github.com. Off only for your organization&apos;s own CI, such as an internal GitLab: there a read-only mapping may match by path alone, and then it also grants to a repository that takes over a freed path.</source>
-        <target>Eingeschaltet für ein CI, das jeder nutzen kann, etwa gitlab.com oder github.com. Ausgeschaltet nur für das eigene CI Ihrer Organisation, etwa ein internes GitLab: Dort darf eine reine Lese-Zuordnung allein über den Pfad passen und gilt dann auch für ein Repository, das einen freigewordenen Pfad übernimmt.</target>
+        <source>On for a CI anyone can use, such as gitlab.com or github.com: its jobs read only what is public and what their mappings grant. Off only for your organization&apos;s own CI, such as an internal GitLab: its jobs also read what is internal, and a read-only mapping may match by path alone, so it also grants to a repository that takes over a freed path. Switching it on ends the tokens the issuer gave.</source>
+        <target>Eingeschaltet für ein CI, das jeder nutzen kann, etwa gitlab.com oder github.com: Seine Jobs lesen nur, was öffentlich ist und was ihre Zuordnungen geben. Ausgeschaltet nur für das eigene CI Ihrer Organisation, etwa ein internes GitLab: Seine Jobs lesen auch, was intern ist, und eine reine Lese-Zuordnung darf allein über den Pfad passen und gilt dann auch für ein Repository, das einen freigewordenen Pfad übernimmt. Das Einschalten beendet die Token, die der Aussteller gegeben hat.</target>
       </segment>
     </unit>
     <unit id="ci.form.path-hint">
@@ -17980,8 +17980,8 @@
         <note category="location">src/app/features/ci/repository-reach-list.ts:155</note>
       </notes>
       <segment>
-        <source>Every CI token: read</source>
-        <target>Jedes CI-Token: lesen</target>
+        <source>Every token of your own CI: read</source>
+        <target>Jedes Token Ihres eigenen CI: lesen</target>
       </segment>
     </unit>
     <unit id="ci.reach.search">
@@ -18007,8 +18007,8 @@
         <note category="location">src/app/features/ci/repository-reach-list.ts:153</note>
       </notes>
       <segment>
-        <source>No pipeline reaches a repository, and none is internal.</source>
-        <target>Keine Pipeline erreicht ein Repository, und keines ist intern.</target>
+        <source>No pipeline reaches a repository.</source>
+        <target>Keine Pipeline erreicht ein Repository.</target>
       </segment>
     </unit>
     <unit id="ci.reach.empty">
@@ -18025,8 +18025,8 @@
         <note category="location">src/app/features/ci/repository-reach-list.ts:156</note>
       </notes>
       <segment>
-        <source>The repository is internal: every CI token of every issuer reads it, whatever its mappings grant. Make it private to keep it from the pipelines a policy does not name.</source>
-        <target>Das Repository ist intern: jedes CI-Token jedes Ausstellers liest es, was seine Zuordnungen auch geben. Machen Sie es privat, damit es den Pipelines verborgen bleibt, die keine Richtlinie nennt.</target>
+        <source>The repository is internal: every token of your organization&apos;s own CI reads it, whatever its mappings grant; a token of a public CI, such as gitlab.com or github.com, does not. Make it private to keep it from the pipelines a policy does not name.</source>
+        <target>Das Repository ist intern: Jedes Token des eigenen CI Ihrer Organisation liest es, was seine Zuordnungen auch geben; ein Token eines öffentlichen CI, etwa gitlab.com oder github.com, liest es nicht. Machen Sie es privat, damit es den Pipelines verborgen bleibt, die keine Richtlinie nennt.</target>
       </segment>
     </unit>
     <unit id="ci.reach.col.repository">
@@ -29964,9 +29964,18 @@
         <target>Die Stufe ist <ph id="0" equiv="level" disp="l"/>: Sie lässt die Dateien des Repositorys über ihre Pfade zu, nie eine Auflistung.</target>
       </segment>
     </unit>
+    <unit id="why.step.level-ci">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:176</note>
+      </notes>
+      <segment>
+        <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits internal subjects only, and this CI token is not one: its CI is public, or an external user wrote its mapping or started its job.</source>
+        <target>Die Stufe ist <ph id="0" equiv="level" disp="l"/>: Sie lässt nur interne Subjekte zu, und dieses CI-Token ist keines: Sein CI ist öffentlich, oder ein externer Benutzer hat seine Zuordnung geschrieben oder seinen Job gestartet.</target>
+      </segment>
+    </unit>
     <unit id="why.step.level-external">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:175</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:181</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits internal users only, and this subject is external.</source>
@@ -29975,7 +29984,7 @@
     </unit>
     <unit id="why.step.level-private">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:177</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:183</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits no one beyond the grants.</source>
@@ -29984,7 +29993,7 @@
     </unit>
     <unit id="why.step.level-none">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:178</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:184</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits nothing more for this subject.</source>
@@ -29993,7 +30002,7 @@
     </unit>
     <unit id="why.step.ownership-conditional">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:186</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:192</note>
       </notes>
       <segment>
         <source>Only a job of the project that claims the name publishes it; a token of the job answers for one job.</source>
@@ -30002,7 +30011,7 @@
     </unit>
     <unit id="why.step.ownership-bypass">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:190</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:196</note>
       </notes>
       <segment>
         <source>With <ph id="0" equiv="capability" disp="c"/>, any name is published, whoever owns it.</source>
@@ -30011,7 +30020,7 @@
     </unit>
     <unit id="why.step.ownership-owner">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:193</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:199</note>
       </notes>
       <segment>
         <source>An owner of the name publishes its next version. Its owners:</source>
@@ -30020,7 +30029,7 @@
     </unit>
     <unit id="why.step.ownership-owner-reserved">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:195</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:201</note>
       </notes>
       <segment>
         <source>Under the reservation <ph id="0" equiv="pattern" disp="p"/>, its owners publish a new name.</source>
@@ -30029,7 +30038,7 @@
     </unit>
     <unit id="why.step.ownership-owner-plain">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:196</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:202</note>
       </notes>
       <segment>
         <source>An owner of the name publishes its next version.</source>
@@ -30038,7 +30047,7 @@
     </unit>
     <unit id="why.step.ownership-manage">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:198</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:204</note>
       </notes>
       <segment>
         <source>With <ph id="0" equiv="action" disp="v"/>, a name is published whatever its owners.</source>
@@ -30047,7 +30056,7 @@
     </unit>
     <unit id="why.step.ownership-free">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:200</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:206</note>
       </notes>
       <segment>
         <source>Nobody owns or reserves the name: whoever may deploy publishes it.</source>
@@ -30056,7 +30065,7 @@
     </unit>
     <unit id="why.step.ownership-others-hidden">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:202</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:208</note>
       </notes>
       <segment>
         <source>The name is owned by others.</source>
@@ -30065,7 +30074,7 @@
     </unit>
     <unit id="why.step.ownership-others">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:203</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:209</note>
       </notes>
       <segment>
         <source>The name belongs to other owners:</source>
@@ -30074,7 +30083,7 @@
     </unit>
     <unit id="why.step.ownership-reserved">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:205</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:211</note>
       </notes>
       <segment>
         <source>The name lies under the reservation <ph id="0" equiv="pattern" disp="p"/>, which other owners hold:</source>
@@ -30083,7 +30092,7 @@
     </unit>
     <unit id="why.step.ownership-versions">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:207</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:213</note>
       </notes>
       <segment>
         <source>Nobody owns the name and it holds versions: its next version needs <ph id="0" equiv="action" disp="v"/>.</source>
@@ -30092,7 +30101,7 @@
     </unit>
     <unit id="why.source.via">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:214</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:220</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="source" disp="b"/>, through <ph id="1" equiv="via" disp="v"/></source>
@@ -30101,7 +30110,7 @@
     </unit>
     <unit id="why.source.project-policy">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:221</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:227</note>
       </notes>
       <segment>
         <source>The policy <ph id="0" equiv="policy" disp="n"/> of the project <ph id="1" equiv="project" disp="p"/></source>
@@ -30110,7 +30119,7 @@
     </unit>
     <unit id="why.source.policy">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:222</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:228</note>
       </notes>
       <segment>
         <source>The global policy <ph id="0" equiv="policy" disp="n"/></source>
@@ -30119,7 +30128,7 @@
     </unit>
     <unit id="why.source.role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:224</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:230</note>
       </notes>
       <segment>
         <source>The role <ph id="0" equiv="role" disp="r"/> in the project <ph id="1" equiv="project" disp="p"/></source>
@@ -30128,7 +30137,7 @@
     </unit>
     <unit id="why.source.account">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:226</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:232</note>
       </notes>
       <segment>
         <source>The repository&apos;s own service account <ph id="0" equiv="account" disp="n"/></source>
@@ -30137,7 +30146,7 @@
     </unit>
     <unit id="why.source.system-role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:228</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:234</note>
       </notes>
       <segment>
         <source>The system role <ph id="0" equiv="role" disp="r"/></source>
@@ -30146,7 +30155,7 @@
     </unit>
     <unit id="why.source.capability">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:230</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:236</note>
       </notes>
       <segment>
         <source>The capability <ph id="0" equiv="capability" disp="c"/></source>
@@ -30155,7 +30164,7 @@
     </unit>
     <unit id="why.source.visibility">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:232</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:238</note>
       </notes>
       <segment>
         <source>The visibility level <ph id="0" equiv="level" disp="l"/></source>
@@ -30164,7 +30173,7 @@
     </unit>
     <unit id="why.source.ci-inline-template">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:237</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:243</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="ordinal" disp="n"/> of the CI mapping, rendered from a job&apos;s claims: <ph id="1" equiv="template" disp="t"/></source>
@@ -30173,7 +30182,7 @@
     </unit>
     <unit id="why.source.ci-inline">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:241</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:247</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="ordinal" disp="n"/> of the CI mapping</source>
@@ -30182,7 +30191,7 @@
     </unit>
     <unit id="why.source.ownership">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:243</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:249</note>
       </notes>
       <segment>
         <source>An owner of the name or its reservation</source>
@@ -30191,7 +30200,7 @@
     </unit>
     <unit id="why.text.principals">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:308</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:314</note>
       </notes>
       <segment>
         <source>Principals: <ph id="0" equiv="list" disp="x.subject.principals.join(&apos;, &apos;) || &apos;—&apos;"/></source>
@@ -30200,7 +30209,7 @@
     </unit>
     <unit id="why.text.role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:311</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:317</note>
       </notes>
       <segment>
         <source>Project role: <ph id="0" equiv="role" disp="r.role"/> in <ph id="1" equiv="project" disp="r.project"/> through <ph id="2" equiv="via" disp="r.via.join(&apos;, &apos;)"/></source>
@@ -30209,7 +30218,7 @@
     </unit>
     <unit id="why.text.no-endpoint">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:313</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:319</note>
       </notes>
       <segment>
         <source>Endpoint: none, so no exposure rule was applied.</source>
@@ -30218,7 +30227,7 @@
     </unit>
     <unit id="why.text.endpoint">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:314</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:320</note>
       </notes>
       <segment>
         <source>Endpoint: <ph id="0" equiv="endpoint" disp="x.coordinate.endpoint"/></source>
@@ -30227,7 +30236,7 @@
     </unit>
     <unit id="why.text.decides">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:316</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:322</note>
       </notes>
       <segment>
         <source>decides</source>
@@ -30236,7 +30245,7 @@
     </unit>
     <unit id="why.text.epoch">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:323</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:329</note>
       </notes>
       <segment>
         <source>Answered at epoch <ph id="0" equiv="epoch" disp="x.epoch"/>.</source>
@@ -30245,7 +30254,7 @@
     </unit>
     <unit id="token-table.scope.admin">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:362</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:368</note>
         <note category="location">src/app/shared/access/token-table.ts:17</note>
       </notes>
       <segment>
@@ -30255,7 +30264,7 @@
     </unit>
     <unit id="token-table.scope.inherit">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:363</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:369</note>
         <note category="location">src/app/shared/access/token-table.ts:19</note>
       </notes>
       <segment>
@@ -30265,7 +30274,7 @@
     </unit>
     <unit id="token-table.scope.none">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:364</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:370</note>
         <note category="location">src/app/shared/access/token-table.ts:24</note>
       </notes>
       <segment>
@@ -30275,7 +30284,7 @@
     </unit>
     <unit id="why.scope.grants">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:365</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:371</note>
       </notes>
       <segment>
         <source>Repository grants: <ph id="0" equiv="count" disp="s.grants"/></source>
@@ -30284,7 +30293,7 @@
     </unit>
     <unit id="why.scope.system">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:366</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:372</note>
       </notes>
       <segment>
         <source>system: <ph id="0" equiv="list" disp="s.system.join(&apos;, &apos;)"/></source>
@@ -68216,8 +68225,8 @@
         <note category="location">src/app/features/upstream/upstream-actions.ts:180</note>
       </notes>
       <segment>
-        <source>Each is Internal once it is on: everyone signed in who is not marked external, people and their pipelines and service accounts, can pull through it, directly and through every virtual repository that lists it. Quader contacts each registry when a client asks for something it has not stored.</source>
-        <target>Jede ist nach dem Einschalten Intern: Alle Angemeldeten, die nicht als extern markiert sind, Personen samt ihren Pipelines und Servicekonten, können über sie ziehen, direkt und über jedes virtuelle Repository, das sie aufnimmt. Quader fragt eine Registry, wenn ein Client etwas anfordert, das noch nicht gespeichert ist.</target>
+        <source>Each is Internal once it is on: everyone signed in who is not marked external, people, service accounts and the pipelines of your organization&apos;s own CI, can pull through it, directly and through every virtual repository that lists it. Quader contacts each registry when a client asks for something it has not stored.</source>
+        <target>Jede ist nach dem Einschalten Intern: Alle Angemeldeten, die nicht als extern markiert sind, Personen, Servicekonten und die Pipelines des eigenen CI Ihrer Organisation, können über sie ziehen, direkt und über jedes virtuelle Repository, das sie aufnimmt. Quader fragt eine Registry, wenn ein Client etwas anfordert, das noch nicht gespeichert ist.</target>
       </segment>
     </unit>
     <unit id="wellknown.all-on.confirm">
@@ -80924,8 +80933,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:111</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and CI jobs included, reads new projects; external users do not.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und CI-Jobs, lesen neue Projekte; externe Benutzer nicht.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, reads new projects; external users do not.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, lesen neue Projekte; externe Benutzer nicht.</target>
       </segment>
     </unit>
     <unit id="visibility.new-projects.public">
@@ -80951,8 +80960,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:121</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and CI jobs included, can find the project and read what its repositories make internal; external users cannot.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und CI-Jobs, finden das Projekt und lesen, was seine Repositories intern machen; externe Benutzer nicht.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, can find the project and read what its repositories make internal; external users cannot.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, finden das Projekt und lesen, was seine Repositories intern machen; externe Benutzer nicht.</target>
       </segment>
     </unit>
     <unit id="visibility.project.public">
@@ -80978,8 +80987,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:131</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and CI jobs included, except external users.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und CI-Jobs, außer externen Benutzern.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, außer externen Benutzern.</target>
       </segment>
     </unit>
     <unit id="visibility.artifacts.public">
@@ -81005,8 +81014,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:141</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and CI jobs included, except external users.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und CI-Jobs, außer externen Benutzern.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, außer externen Benutzern.</target>
       </segment>
     </unit>
     <unit id="visibility.wiki.public">
@@ -81032,8 +81041,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:153</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and CI jobs included, except external users, directly and through every virtual repository that lists it.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und CI-Jobs, außer externen Benutzern, direkt und über jedes virtuelle Repository, das sie aufnimmt.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users, directly and through every virtual repository that lists it.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, außer externen Benutzern, direkt und über jedes virtuelle Repository, das sie aufnimmt.</target>
       </segment>
     </unit>
     <unit id="visibility.upstream.public">

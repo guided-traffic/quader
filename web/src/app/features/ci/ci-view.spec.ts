@@ -197,13 +197,13 @@ describe('The every-job row of the CI view (R-UI-279, R-CI-039)', () => {
 });
 
 describe('The CI view by repository (R-UI-279, R-CI-036)', () => {
-  it('R-UI-279 each repository with its pipelines and what they may do; an internal one says every CI token reads it', async () => {
+  it('R-UI-279 each repository with its pipelines and what they may do; an internal one says every token of a private issuer reads it', async () => {
     const { root } = await renderScreen(RepositoryReachList, {
       setup: (g) => {
         twoMappings(g);
         ci(g).viewRepositoryRows = [
           {
-            repository: 'web/docs', format: 'generic', class: 'local', visibility: 'internal', everyCiToken: true, actions: ['read'], pipelineCount: 12,
+            repository: 'web/docs', format: 'generic', class: 'local', visibility: 'internal', everyPrivateCiToken: true, actions: ['read'], pipelineCount: 12,
             pipelines: [{ key: 'gitlab-com|repository|project_id|4712||', issuer: 'gitlab-com', issuerKind: 'gitlab', pin: { kind: 'repository', claim: 'project_id', values: ['4712'] }, ref: [], name: 'acme/docs', mappings: ['web/web-docs-read'], actions: ['read'] }],
           },
         ];
@@ -212,7 +212,7 @@ describe('The CI view by repository (R-UI-279, R-CI-036)', () => {
     const row = root.querySelector('tbody tr') as HTMLElement;
     expect(text(row.querySelector('th')!)).toBe('web/docsgeneric · local');
     expect(text(row)).toContain('acme/docs');
-    expect(text(row)).toContain('Every CI token: read');
+    expect(text(row)).toContain('Every token of your own CI: read');
     const all = [...row.querySelectorAll('a')].find((a) => text(a).startsWith('All 12'))!;
     expect(all.getAttribute('href')).toContain('repository=web%2Fdocs');
     await expectAccessible(root);

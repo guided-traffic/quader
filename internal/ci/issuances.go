@@ -200,7 +200,7 @@ func projectHiddenClaims() []string {
 // says only whether a kept contribution is bound (Derived.TriggeringUserBound).
 func onlyProject(is Issuance, tier string) Issuance {
 	var keep claims.Frozen
-	keep.Version, keep.Issuer, keep.IssuerID = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID
+	keep.Version, keep.Issuer, keep.IssuerID, keep.PublicIssuer = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID, is.Grants.PublicIssuer
 	keep.RepositoryID, keep.RepositoryPath = is.Grants.RepositoryID, is.Grants.RepositoryPath
 	is.MappingIDs, is.MappingNames, is.ClaimGroupsIgnored, is.Derived = nil, nil, nil, IssuanceDerived{}
 	for _, m := range is.Grants.Contributions {

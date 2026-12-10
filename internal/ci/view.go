@@ -164,8 +164,9 @@ type PipelineReach struct {
 // RepositoryReach is one row of the view by repository.
 type RepositoryReach struct {
 	Repository authz.RepositoryFact
-	// EveryCIToken: the artifacts are internal, so every CI token reads them (H-1052 of docs/security/visibility.md).
-	EveryCIToken bool
+	// EveryPrivateCIToken: the artifacts are internal and an issuer the filter keeps is private, so every token of it reads them
+	// (R-AUTHZ-030, H-1052 of docs/security/visibility.md); a public issuer's token does not (Q-AUTHZ-268).
+	EveryPrivateCIToken bool
 	// Pipelines are the first ViewListBound pipelines that reach it; PipelineCount counts them all.
 	Pipelines     []PipelineReach
 	PipelineCount int
@@ -219,7 +220,7 @@ func pipelineLabel(p Pipeline) string {
 
 // Pipelines answers one page of the view by pipeline.
 func (s *ViewService) Pipelines(ctx context.Context, f ViewFilter) (PipelinePage, error) {
-	all, err := s.pipelines(ctx)
+	all, _, err := s.pipelines(ctx)
 	if err != nil {
 		return PipelinePage{}, err
 	}
@@ -254,11 +255,11 @@ func pipelinePage(all []Pipeline, f ViewFilter) PipelinePage {
 
 // Repositories answers one page of the view by repository.
 func (s *ViewService) Repositories(ctx context.Context, f ViewFilter) (RepositoryPage, error) {
-	all, err := s.pipelines(ctx)
+	all, issuers, err := s.pipelines(ctx)
 	if err != nil {
 		return RepositoryPage{}, err
 	}
-	out := s.repositoryRows(all, f)
+	out := s.repositoryRows(all, issuers, f)
 	start := 0
 	if len(f.After) == 1 {
 		start, _ = slices.BinarySearchFunc(out, f.After[0], func(r RepositoryReach, after string) int {
@@ -277,8 +278,9 @@ func (s *ViewService) Repositories(ctx context.Context, f ViewFilter) (Repositor
 }
 
 // repositoryRows turns the pipelines around: each repository they reach with the pipelines and their actions there, and
-// each internal repository, sorted by name and filtered.
-func (s *ViewService) repositoryRows(all []Pipeline, f ViewFilter) []RepositoryReach {
+// each internal repository while a private issuer is in the question, sorted by name and filtered.
+func (s *ViewService) repositoryRows(all []Pipeline, issuers map[string]Issuer, f ViewFilter) []RepositoryReach {
+	private := privateIssuer(issuers, f.Issuer)
 	rows := map[qname.Repo]*RepositoryReach{}
 	pipes := map[qname.Repo][]PipelineReach{}
 	for _, p := range all {
@@ -291,7 +293,7 @@ func (s *ViewService) repositoryRows(all []Pipeline, f ViewFilter) []RepositoryR
 			}
 			row := rows[name]
 			if row == nil {
-				row = &RepositoryReach{Repository: r.fact, EveryCIToken: r.fact.Artifacts == authz.LevelInternal}
+				row = &RepositoryReach{Repository: r.fact, EveryPrivateCIToken: private && r.fact.Artifacts == authz.LevelInternal}
 				rows[name] = row
 			}
 			row.Actions |= r.actions
@@ -301,12 +303,12 @@ func (s *ViewService) repositoryRows(all []Pipeline, f ViewFilter) []RepositoryR
 			})
 		}
 	}
-	// Every CI token reads an internal repository (H-1052), whatever its mappings grant: listed unless the question is about
-	// writes or one pipeline's grants.
-	if !f.WritesOnly && f.Pipeline == "" {
+	// Every token of a private issuer reads an internal repository (H-1052), whatever its mappings grant: listed unless the
+	// question is about writes, one pipeline's grants or public issuers alone, whose tokens read no internal repository.
+	if private && !f.WritesOnly && f.Pipeline == "" {
 		for _, fact := range s.o.Grants.RepositoriesAt(authz.LevelInternal) {
 			if rows[fact.Name] == nil {
-				rows[fact.Name] = &RepositoryReach{Repository: fact, EveryCIToken: true}
+				rows[fact.Name] = &RepositoryReach{Repository: fact, EveryPrivateCIToken: true}
 			}
 		}
 	}
@@ -327,6 +329,17 @@ func (s *ViewService) repositoryRows(all []Pipeline, f ViewFilter) []RepositoryR
 		return strings.Compare(a.Repository.Name.String(), b.Repository.Name.String())
 	})
 	return out
+}
+
+// privateIssuer reports whether an issuer the filter names, or any issuer without one, is private (public_issuer false): its tokens
+// read every internal repository (R-AUTHZ-030, Q-CI-112).
+func privateIssuer(issuers map[string]Issuer, name string) bool {
+	for _, is := range issuers {
+		if !is.PublicIssuer && (name == "" || is.Name == name) {
+			return true
+		}
+	}
+	return false
 }
 
 func mappingNames(ms []ViewMapping) []string {
@@ -417,8 +430,8 @@ func writes(a authz.ActionSet) bool {
 }
 
 // pipelines reads every mapping, groups them into pipelines and resolves their grants: the issuers, the mappings with
-// their policies, groups and suspension, and the newest exchanges, each in one statement.
-func (s *ViewService) pipelines(ctx context.Context) ([]Pipeline, error) {
+// their policies, groups and suspension, and the newest exchanges, each in one statement. The issuers come back by ID.
+func (s *ViewService) pipelines(ctx context.Context) ([]Pipeline, map[string]Issuer, error) {
 	var issuers map[string]Issuer
 	var ms []Mapping
 	var last []q.CiViewLastExchangesRow
@@ -465,9 +478,9 @@ func (s *ViewService) pipelines(ctx context.Context) ([]Pipeline, error) {
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return buildPipelines(issuers, ms, last, s.o.Grants), nil
+	return buildPipelines(issuers, ms, last, s.o.Grants), issuers, nil
 }
 
 // buildPipelines groups the mappings into pipelines and fills their grants from the index, the notes of R-CI-032 from

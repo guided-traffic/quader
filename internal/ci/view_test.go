@@ -80,7 +80,7 @@ var (
 func viewFixture() (map[string]Issuer, []Mapping, []q.CiViewLastExchangesRow, *fakeGrants) {
 	issuers := map[string]Issuer{
 		"i-gl": {ID: "i-gl", Name: "gitlab-internal", Kind: KindGitLab},
-		"i-gh": {ID: "i-gh", Name: "github-acme", Kind: KindGitHub},
+		"i-gh": {ID: "i-gh", Name: "github-acme", Kind: KindGitHub, PublicIssuer: true},
 	}
 	ms := []Mapping{
 		viewMapping("i-gl", "gitlab-internal", TierSystem, "web-main-read", allOf(eq("project_id", "4711"), eq("ref", "main"), eq("ref_protected", "true"))),
@@ -198,11 +198,12 @@ func TestR_CI_036_ThePipelineListSortsFiltersAndPages(t *testing.T) {
 }
 
 // R-CI-036: the view by repository lists each repository a pipeline reaches with the pipelines and their actions there, and
-// the internal repositories every CI token reads, except under writes only.
-func TestR_CI_036_TheRepositoryListNamesThePipelinesAndEveryCIToken(t *testing.T) {
+// the internal repositories every token of a private issuer reads (R-AUTHZ-030), except under writes only. Asked about the public
+// issuer alone, or with every issuer public, it lists no internal repository for every token (Q-AUTHZ-268).
+func TestR_CI_036_TheRepositoryListNamesThePipelinesAndEveryPrivateCIToken(t *testing.T) {
 	issuers, ms, last, g := viewFixture()
 	svc := &ViewService{o: ViewOptions{Grants: g}}
-	rows := svc.repositoryRows(buildPipelines(issuers, ms, last, g), ViewFilter{})
+	rows := svc.repositoryRows(buildPipelines(issuers, ms, last, g), issuers, ViewFilter{})
 	var names []string
 	for _, r := range rows {
 		names = append(names, r.Repository.Name.String())
@@ -210,15 +211,30 @@ func TestR_CI_036_TheRepositoryListNamesThePipelinesAndEveryCIToken(t *testing.T
 	if !slices.Equal(names, []string{"shop/docs", "shop/npm-shared", "web/npm-all", "web/npm-internal"}) {
 		t.Fatalf("repositories = %q", names)
 	}
-	if !rows[0].EveryCIToken || rows[0].PipelineCount != 0 || !rows[1].EveryCIToken || rows[1].PipelineCount != 1 {
+	if !rows[0].EveryPrivateCIToken || rows[0].PipelineCount != 0 || !rows[1].EveryPrivateCIToken || rows[1].PipelineCount != 1 {
 		t.Errorf("the internal rows are %+v and %+v", rows[0], rows[1])
 	}
 	if internal := rows[3]; internal.PipelineCount != 2 || internal.Actions != authz.SetOf(authz.Read, authz.Deploy) {
 		t.Errorf("web/npm-internal = %+v", internal)
 	}
-	writes := svc.repositoryRows(buildPipelines(issuers, ms, last, g), ViewFilter{WritesOnly: true})
+	writes := svc.repositoryRows(buildPipelines(issuers, ms, last, g), issuers, ViewFilter{WritesOnly: true})
 	if len(writes) != 1 || writes[0].Repository.Name != npmInternal.Name || writes[0].PipelineCount != 2 {
 		t.Errorf("writes only = %+v", writes)
+	}
+	for name, f := range map[string]ViewFilter{"the public issuer": {Issuer: "github-acme"}, "every issuer public": {}} {
+		is := issuers
+		if f.Issuer == "" {
+			is = map[string]Issuer{"i-gh": issuers["i-gh"]}
+		}
+		rows := svc.repositoryRows(buildPipelines(issuers, ms, last, g), is, f)
+		if len(rows) == 0 {
+			t.Errorf("%s: no repository", name)
+		}
+		for _, r := range rows {
+			if r.EveryPrivateCIToken || r.PipelineCount == 0 {
+				t.Errorf("%s: %s is listed for every token: %+v", name, r.Repository.Name, r)
+			}
+		}
 	}
 }
 

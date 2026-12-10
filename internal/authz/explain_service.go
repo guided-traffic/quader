@@ -309,7 +309,11 @@ func (o *Ownership) mappingOf(ctx context.Context, sub *Subject, in *asked) erro
 		m.Inline = append(m.Inline, g)
 	}
 	// AuthzEpoch above every index's: the contribution counts whatever the index (ciContributes); the mapping is enabled.
-	sub.CI = &claims.Frozen{Version: claims.FrozenVersion, Mappings: []string{m.Ref}, MappingIDs: []string{row.ID}, Contributions: []claims.FrozenMapping{m}, AuthzEpoch: math.MaxInt64}
+	// The issuer's public_issuer as an exchange would freeze it now (Q-CI-112): a public issuer's token is not internal.
+	sub.CI = &claims.Frozen{
+		Version: claims.FrozenVersion, PublicIssuer: row.PublicIssuer, Mappings: []string{m.Ref}, MappingIDs: []string{row.ID},
+		Contributions: []claims.FrozenMapping{m}, AuthzEpoch: math.MaxInt64,
+	}
 	return nil
 }
 

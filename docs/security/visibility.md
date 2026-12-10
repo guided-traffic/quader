@@ -24,9 +24,10 @@ A level is `private`, `internal` or `public`. A project has one; a repository ha
 (R-AUTHZ-033). A level only adds `read`; grants, project roles and capabilities add what they add, and nothing takes away what
 another source gives (R-AUTHZ-035).
 
-The owner's rule (2026-11-20, [Q-AUTHZ-268](../spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-and-that-users-tokens)):
-`internal` admits every authenticated caller, technical ones included, except an external user and that user's tokens. A user is
-external if its own flag is set or it is a member of a group that marks its members external (owner, 2026-11-29, R-AUTH-044).
+The owner's rule (2026-11-20, [Q-AUTHZ-268](../spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-that-users-tokens-and-the-token-of-a-public-ci)):
+`internal` admits every authenticated caller, technical ones included, except an external user and that user's tokens, and except
+the token of a public CI issuer (owner, 2026-12-10, Q-AUTHZ-268). A user is external if its own flag is set or it is a member of a
+group that marks its members external (owner, 2026-11-29, R-AUTH-044).
 
 | Caller | `private` | `internal` | `public` |
 |---|---|---|---|
@@ -35,7 +36,8 @@ external if its own flag is set or it is a member of a group that marks its memb
 | User through a UI session or a personal token, not external | — | reads, within the token's scope | reads |
 | External user (R-AUTH-044), through its session and every one of its tokens | — | — | reads |
 | Technical token of a service account of the instance, of a project or of a repository | — | reads, within the token's scope | reads |
-| CI token | — | reads, within the token's scope | reads |
+| CI token of a private issuer (`public_issuer: false`, the organization's own CI) | — | reads, within the token's scope | reads |
+| CI token of a public issuer (gitlab.com, github.com) | — | — | reads |
 | Any of these through a Bastion ([Q-BAS-148](../spec/bastion.md#q-bas-148--a-request-through-a-bastion-is-decided-as-any-other)) | as at the main door | as at the main door | as at the main door |
 | Bastion registration | — | — | reads (no route admits it; [Q-AUTHZ-320](../spec/authorization.md#q-authz-320--a-bastion-registration-is-not-internal-a-bastion-reads-for-the-caller-it-forwards-for)) |
 
@@ -57,7 +59,8 @@ write: a write is always a grant's, a role's or a capability's (R-AUTHZ-033 rule
 |---|---|---|---|
 | Personal access token of a user not external | every `internal` and `public` artifact, and every wiki whose level is `internal` or `public`, within the token's scope | the default endpoint; every further endpoint whose `auth.token_types` admit personal tokens and whose binding the token meets; every Bastion | revocation, within `auth.revocation_bound` at the main installation and the feed's poll interval at a Bastion (R-BAS-026); the user becoming external, within the same bounds |
 | Technical token of a service account (instance, project or repository) | the same as a personal token | the same, for the token type `sat` | revocation, the token's expiry, disabling the account; the user who issued it becoming external, within `auth.revocation_bound` |
-| CI token | the same, within the token's stored scope | the same, for the token type `cit` | its lifetime (R-CI-016), revocation; for the contribution of a mapping, the user who last wrote it becoming external, within `auth.revocation_bound` |
+| CI token of a private issuer | the same, within the token's stored scope | the same, for the token type `cit` | its lifetime (R-CI-016), revocation; for the contribution of a mapping, the user who last wrote it becoming external, within `auth.revocation_bound`; the issuer switched public (Q-CI-112) |
+| CI token of a public issuer | `public` only | the same | its lifetime, revocation |
 | Token of an external user | `public` only | every door that accepts it | — |
 | Bastion token | nothing: it is refused by type on every route but the Bastion interface | the interface | revocation, expiry |
 | Session cookie of a user not external | as a personal token, without a scope | every endpoint that accepts the session cookie; never through a Bastion, which forwards no cookie (R-BAS-003) | sign-out, session end |
@@ -67,7 +70,7 @@ a row real.
 
 **An external user issues nothing that reads as internal**
 ([Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A technical token
-and a CI token read every `internal` repository while their issuer is internal, so without this an external Owner would read through
+and a private CI's token read every `internal` repository while their issuer is internal, so without this an external Owner would read through
 its account what it does not read itself. `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external_issue.go)) answers an
 external user, through its session or any of its tokens, before anything is looked up:
 
@@ -119,9 +122,9 @@ and for whoever reads one of its repositories that is switched on (`projectSight
 
 **Switching a registry on opens it to everyone signed in who is not external.** A preset repository is created switched off and
 `internal` (the owner's Q-REPO-388; `wellknown.PresetLevel`), so the one switch of `setUpstreamRepositoryState`, held by
-`repositories:write-config`, makes it readable by every signed-in subject that is not an external user, people's pipelines and
-service accounts included, directly and through every virtual repository that lists it: the technical tokens and CI tokens of every
-project read it ([H-1052](#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
+`repositories:write-config`, makes it readable by every signed-in subject that is not an external user, service accounts and the
+pipelines of the organization's own CI included, directly and through every virtual repository that lists it: the technical tokens and
+private CI tokens of every project read it ([H-1052](#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
 An administrator who wants fewer readers lowers the level before switching on. An installation that restricts `internal` to its
 security administrators (R-AUTHZ-037) gets its registries `private` instead (Q-REPO-393, `levelChoice.productLevel` in
 [visibility.go](../../internal/repository/visibility.go)), so the switch of a repository-admin never opens a level they may not
@@ -133,8 +136,8 @@ nor sees the project because of it (Q-AUTHZ-305, Q-AUTHZ-306, `upstreamServes` i
 lets anyone on the internet pull through the installation ([H-881](#h-881--anyone-can-make-a-public-remote-repository-fetch-from-its-upstream)
 applies to it as to every public remote). Through a team's virtual repository a well-known repository is read by its own level, never
 by the team's grants ([permissions.md](permissions.md#a-well-known-member-read-through-a-teams-virtual-repository)): at `internal` by every
-caller of the table above that reads `internal`, the technical tokens and CI tokens of every project included
-([H-1052](#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for) applies to it), and not
+caller of the table above that reads `internal`, the technical tokens and private CI tokens of every project included
+([H-1052](#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for) applies to it), and not
 by an external user ([authorization.md](../spec/authorization.md) R-AUTHZ-030, Q-AUTHZ-302).
 
 **What a signed-in caller learns about the well-known repositories.** Which preset repositories exist is public: `GET /api/v1/formats`
@@ -306,36 +309,32 @@ until a restore goes back to a point before a level was restricted: the restored
 restricts the level again, Owners may choose it. Nothing opens by the restore itself; what an Owner opens in between stays open
 (H-1001).
 
-### H-1052 · A technical token or a CI token reads every `internal` repository, not only what it was made for
+### H-1052 · A technical token or a private CI's token reads every `internal` repository, not only what it was made for
 
-Component: the internal subject of R-AUTHZ-030 ([Q-AUTHZ-268](../spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-and-that-users-tokens)).
-Subject: the technical tokens of service accounts of every level and CI tokens. Live on every installation with an `internal`
-repository since the owner's decision of 2026-11-20. A service account is created for one purpose - a monitoring check, a project's
-partner, a repository's deployer - and its token is the credential most often stored outside Quader (a CI variable, a partner's
-system); it now reads every `internal` repository of every project, and through every door that accepts its type, a Bastion included.
-A CI mapping makes every job it matches internal:
+Component: the internal subject of R-AUTHZ-030 ([Q-AUTHZ-268](../spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-that-users-tokens-and-the-token-of-a-public-ci)).
+Subject: the technical tokens of service accounts of every level and the CI tokens of a private issuer (`public_issuer: false`).
+Live on every installation with an `internal` repository since the owner's decision of 2026-11-20. A service account is created for
+one purpose - a monitoring check, a project's partner, a repository's deployer - and its token is the credential most often stored
+outside Quader (a CI variable, a partner's system); it reads every `internal` repository of every project, and through every door that
+accepts its type, a Bastion included. A mapping of the organization's own CI makes every job it matches internal; its every-job
+mapping ([R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads)) makes every job of the issuer internal, which
+reads every `internal` repository of every project beyond what the mapping names, a switched-on preset repository of `upstream`
+included (created `internal`, Q-REPO-388). The mapping's own gap is
+[H-2574](ci-federation.md#h-2574--every-job-of-a-private-issuer-reads-including-jobs-of-projects-created-later).
 
-- On a CI issuer with `public_issuer: true` the pinning rule of R-CI-005 bounds which projects match; a mapping pinned to a namespace
-  makes every project of it read everything `internal`.
-- An issuer's every-job mapping ([R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads), live once one
-  exists) makes every job of the issuer an internal subject: beyond the repositories it names, it reads every `internal` repository of
-  every project. The preset repositories of the project `upstream` are created `internal` and switched off
-  (`PresetLevel` of [wellknown.go](../../internal/wellknown/wellknown.go), Q-REPO-388), so once one is switched on
-  a token from any mapping already reads it; the every-job mapping is what gives every job a token at all, and its
-  explicit grant matters for an upstream repository set to `private`. Stated, not changed: it is the owner's definition of `internal`
-  (2026-11-20). The mapping's own gap is
-  [H-2574](ci-federation.md#h-2574--every-job-of-a-private-issuer-reads-including-jobs-of-projects-created-later).
+The token of a public CI issuer (gitlab.com, github.com) is out of this gap since the owner's change of 2026-12-10: it reads only
+what is `public` and what its mappings grant, and an issuer switched public ends its tokens
+([Q-CI-112](../spec/ci-federation.md#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)).
 
 What bounds it: the token's scope (a technical token issued with a scope naming its repositories reads by `internal` only there); the
-endpoint binding of a token and the exposure rules of an endpoint; a CI token's lifetime; revocation; a fork's pipeline gets no CI token at all
-(R-CI-012). Through a Bastion, since W-41's B2,
-what the Bastion distributes ([spec/authorization.md](../spec/authorization.md) R-AUTHZ-043): a leaked token reads there only the
-repositories an administrator allowed and an Owner chose for that Bastion, not every `internal` one; at the main installation's own door
-it still does. A CI job cannot narrow its token
-to an `internal` repository that no grant of its mappings names: the exchange refuses such a scope item (`scope_not_granted`,
-R-CI-007), so a job that wants a narrow token reads by an unnarrowed one or by a grant. What makes it real: a leaked technical or CI
-token on an installation that keeps content `internal` that such a
-caller should not read; that content belongs `private`, granted to the groups of the people who read it.
+endpoint binding of a token and the exposure rules of an endpoint; a CI token's lifetime; revocation; a fork's pipeline gets no CI
+token at all (R-CI-012). Through a Bastion, since W-41's B2, what the Bastion distributes
+([spec/authorization.md](../spec/authorization.md) R-AUTHZ-043): a leaked token reads there only the repositories an administrator
+allowed and an Owner chose for that Bastion, not every `internal` one; at the main installation's own door it still does. A CI job
+cannot narrow its token to an `internal` repository that no grant of its mappings names: the exchange refuses such a scope item
+(`scope_not_granted`, R-CI-007), so a job that wants a narrow token reads by an unnarrowed one or by a grant. What makes it real: a
+leaked technical token or private CI token on an installation that keeps content `internal` that such a caller should not read; that
+content belongs `private`, granted to the groups of the people who read it.
 
 ### H-2460 · A restore to before someone joined a group that marks its members external leaves them internal
 

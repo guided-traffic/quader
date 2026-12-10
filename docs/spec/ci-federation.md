@@ -679,12 +679,15 @@ Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
   transfer, and a freed path can be taken by anyone who may create a group or project there.
   GitLab's own guidance is to prefer `project_id` and `namespace_id` over path claims.
 - `public_issuer: false` is for a CI of the organization itself, an internal GitLab included; a CI anyone can use, such as
-  gitlab.com or github.com, stays `true` ([Q-CI-111](#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself)).
+  gitlab.com or github.com, stays `true` ([Q-CI-111](#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself)). The
+  setting also decides whether the issuer's tokens are internal ([authorization.md](authorization.md) R-AUTHZ-030, the owner's
+  change of Q-AUTHZ-268 on 2026-12-10): the exchange freezes it into the token, and switching it on ends the issuer's tokens
+  ([Q-CI-112](#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)).
 
-  | `public_issuer` | A pin is required for | For |
-  |---|---|---|
-  | `true` (default; always for `https://gitlab.com`) | every mapping (`pin_required`) | a CI anyone can use, such as gitlab.com or github.com |
-  | `false` | a mapping that writes (`unpinned_write`, R-CI-010); a read-only mapping may match by path alone and is saved with the warning `unpinned_condition` (H-30) | a CI of the organization itself, an internal GitLab included |
+  | `public_issuer` | A pin is required for | Its tokens read by a level | For |
+  |---|---|---|---|
+  | `true` (default; always for `https://gitlab.com`) | every mapping (`pin_required`) | `public` only; `internal` only where a mapping grants it | a CI anyone can use, such as gitlab.com or github.com |
+  | `false` | a mapping that writes (`unpinned_write`, R-CI-010); a read-only mapping may match by path alone and is saved with the warning `unpinned_condition` (H-30) | `internal` and `public` | a CI of the organization itself, an internal GitLab included |
 
 - "Every job" of an issuer (R-CI-039) exists only where `public_issuer` is `false`: on a public issuer every job would be every
   account of the CI service. There the broadest mapping is every job of one tenant, a pin on the tenant claim alone
@@ -1776,14 +1779,14 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
 - The token row carries what its use needs: `api_token.ci_context` holds the frozen bundle (the issuer, the project
   identity and, per contributing mapping, its tier and for a project tier its project, the principal IDs of its groups, its
   rendered inline grants, its mapping's grant version and the end of its own window when that is shorter than the
-  token's; the bundle carries its format version, 6 since the fork guard (R-CI-012), and the authorization epoch the exchange read,
-  Q-CI-17), written in the exchange's
+  token's; the bundle carries its format version, 7 since it records whether the issuer is public (Q-CI-112), and the
+  authorization epoch the exchange read, Q-CI-17), written in the exchange's
   transaction. The token cache entry of R-AUTH-023 carries it to the request, so the evaluator reads no row of
   PostgreSQL for it (R-AUTHZ-015, Q-CI-17). The issuance record holds the same bundle for the administrator.
 - Revocation is immediate (INV-8) and happens:
   - when a mapping is disabled, deleted, or edited in any way but a pure widening (below): its contribution ends in
     every unexpired token that carries it, and a token left without a live contribution is revoked (the table below);
-  - when a CI issuer is disabled or deleted (all of its unexpired tokens);
+  - when a CI issuer is disabled or deleted, or its `public_issuer` is switched on (all of its unexpired tokens, Q-CI-112);
   - through the bulk revoke operation (R-CI-020);
   - by an administrator revoking one token by ID (identity-and-authentication.md);
   - by the token itself through `DELETE /api/v1/tokens/current` (R-AUTH-029). The reference
@@ -2620,7 +2623,7 @@ Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
 Built in its server, API and screens on 2026-12-09 (the screens: [api-and-ui.md](api-and-ui.md) R-UI-035, R-UI-036, Q-UI-1862 to
 Q-UI-1864). The save checks the three kinds (below), the exchange resolves
 the triggering user, the claim groups and `DerivedReadOnly` in its transaction and freezes their IDs in the bundle
-(`claims.FrozenVersion` 6, [Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)
+(`claims.FrozenVersion` 7, [Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)
 to [Q-CI-108](#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups)), and every request
 reads the frozen users and accounts as they are now and decides with them
 ([authorization.md](authorization.md) Q-AUTHZ-421 to Q-AUTHZ-424, [identity-and-authentication.md](identity-and-authentication.md)
@@ -3200,7 +3203,9 @@ Befugnisse in welchen Pipelines freigeschaltet sind", [Q-CI-75](#q-ci-75--one-in
   entries and the groups' policies resolved to actions per Quader repository), the notes (R-CI-032, `allow_unprotected_refs`) and the
   last exchange. An `every-job` mapping (R-CI-039) heads its issuer's group.
 - **By repository:** each Quader repository with the pipelines that reach it and their actions; an `internal` repository adds
-  "every CI token: read" (H-1052 of [security/visibility.md](../security/visibility.md)). A virtual repository counts with read
+  "every token of your own CI: read" (`everyPrivateCiToken`) while a private issuer is in the question (H-1052 of
+  [security/visibility.md](../security/visibility.md)): with every issuer public, or filtered to a public one, an `internal`
+  repository no pipeline reaches is not listed, since a public issuer's token does not read it (Q-CI-112). A virtual repository counts with read
   alone (R-AUTHZ-009); `manage` is never a CI token's.
 - The name and the last exchange come from the newest issuance record of a pinned repository ID, one probe of the index
   `ci_issuances_repository` per pin in one statement; a row pinned by path, by tenant or not at all has no last exchange.
@@ -3336,7 +3341,8 @@ instance reads a set of repositories named once, without a grant per repository.
   neither suspends it nor ends what it gave, and an issuer that was never available to projects may have one
   ([Q-CI-92](#q-ci-92--withdrawing-an-issuer-from-projects-leaves-its-every-job-mapping)).
 - The issuer page shows it above the mappings as one state: off, "Only jobs that a mapping matches receive a token."; on, what
-  it reads and that a CI token also reads every `internal` repository; on a public issuer, why it is not offered
+  it reads and that, as every token of a private issuer, it also reads every `internal` repository; on a public issuer, why it is
+  not offered
   ([Q-CI-91](#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)). The gap is H-2574 of
   [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
@@ -4311,8 +4317,11 @@ an index at least as fresh as the bundle holds at another grant version. `Decode
 an earlier shape is kept (H-427).
 
 **Amended 2026-12-09 by [Q-CI-9](#q-ci-9--default-for-cross-project-fork-pipelines) (R-CI-012, R-CI-017):** the bundle is version 6. No
-fork's pipeline gets a token, so the bundle carries no cross-project classification and a contribution no caps; `DecodeFrozen` reads
-version 6 only.
+fork's pipeline gets a token, so the bundle carries no cross-project classification and a contribution no caps.
+
+**Amended 2026-12-10 by [Q-CI-112](#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)
+(R-CI-005, R-CI-017):** the bundle is version 7 and carries `publicIssuer`, the issuer's setting as the exchange read it; the token of
+a public issuer is not internal (R-AUTHZ-030). `DecodeFrozen` reads version 7 only.
 
 ### Q-CI-18 · Where the gate lives that admits CI tokens on a few operations only
 
@@ -6337,6 +6346,35 @@ wrong `true` only asks for a pin.
 
 **Applied in the spec:** R-CI-001 (the setting's row), R-CI-005 (the criterion and its table), H-30. The issuer form's hint says it
 in the owner's terms.
+
+### Q-CI-112 · The bundle records whether the issuer is public, and switching an issuer public ends its tokens
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the owner changed Q-AUTHZ-268 on 2026-12-10: the token of a public CI reads only what is `public` and what its mappings
+grant, a private CI's token stays internal ([authorization.md](authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-that-users-tokens-and-the-token-of-a-public-ci)).
+The evaluator decides a CI token from its frozen bundle and reads no row (R-AUTHZ-015), so it needs the issuer's setting there; the
+setting can change while tokens live.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The bundle carries `publicIssuer` as the exchange read it; switching the issuer public revokes its tokens (chosen) | Version 7 of the bundle; `writeUpdate` revokes as for a disable | The decision reads no row; no token of a CI that is now public reads `internal`, from the commit of the switch on | Running jobs of that issuer fail at their next request and need a new exchange |
+| (b) The bundle carries it, nothing revokes | The tokens issued while private read `internal` until they end | No job breaks | For up to `ci.token.max_ttl` a token of a CI the administrator just called public reads what a public CI's token must not |
+| (c) The evaluator reads the issuer's setting live, from the grant index | A switch reaches every token within the index's bound | No revocation | The grant index carries the issuers too and rebuilds on every issuer write; a bundle no longer says what it reads |
+
+**Choice:** (a). The exchange holds the issuer row `FOR SHARE` and an issuer write holds it `FOR UPDATE`, so a token is either
+exchanged before the switch, and revoked by it, or after it, and frozen as public. Switching public off ends nothing: a token frozen
+as public reads less than one of the private issuer, until it ends.
+
+**Rationale:** a switch to public says that strangers' jobs may hold the issuer's tokens; ending them at the switch is the fail-closed
+answer, and the switch is rare. A bundle that names what its token reads keeps the issuance record exact.
+
+**Applied in the spec:** R-CI-005, R-CI-017 (bundle version 7, the revocation list), R-CI-036 (the view by repository);
+[authorization.md](authorization.md) R-AUTHZ-030. Code: `Frozen.PublicIssuer` of [grants.go](../../internal/ci/claims/grants.go),
+`mint` of [exchange_tx.go](../../internal/ci/exchange_tx.go), `writeUpdate` of [issuers_write.go](../../internal/ci/issuers_write.go),
+`ciInternal` of [visibility.go](../../internal/authz/visibility.go). Tested by
+`TestR_AUTHZ_030_TheTokenOfAPublicCIIssuerReadsOnlyWhatIsPublicAndWhatItsMappingsGrant` (unit) and
+`TestR_AUTHZ_030_AJobOfAPublicCIReadsAnInternalRepositoryOnlyByItsMappingsGrant` (integration, `ci`).
 
 ## What this does not cover
 

@@ -102,7 +102,7 @@ function lines(text: string): string[] {
 /**
  * What every job of an issuer reads (R-UI-035, R-CI-039): the owner's "jeder valide Gitlab-Job auf Instanz XY berechtigt ist unsere
  * Upstream Repos zu lesen, ohne dann jedem Repo dieses Recht erneut einzuräumen". One state above the issuer's mappings: off, "only
- * jobs that a mapping matches"; on, the repositories and policies every job reads and the sentence that a CI token reads every
+ * jobs that a mapping matches"; on, the repositories and policies every job reads and the sentence that a private issuer's token reads every
  * internal repository too. Offered only on an issuer that is not public; on a public one it says why and points to the mappings below,
  * where one pins one group. The editor asks for repositories and policies only: every job reads, nothing more, and needs no condition.
  */
@@ -197,8 +197,8 @@ function lines(text: string): string[] {
           }
         </dl>
         <p class="muted" i18n="@@ci.every-job.internal">
-          Like every CI token, it also reads every repository whose visibility is internal, and a job of a project created later reads
-          the same.
+          Like every token of your organization's own CI, it also reads every repository whose visibility is internal, and a job of a
+          project created later reads the same.
         </p>
         @if (actionError(); as e) {
           <quader-error-notice [error]="e" />

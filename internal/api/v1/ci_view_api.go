@@ -152,14 +152,14 @@ type ciViewReachOut struct {
 }
 
 type ciViewRepositoryOut struct {
-	Repository    string           `json:"repository"`
-	Format        string           `json:"format"`
-	Class         string           `json:"class"`
-	Visibility    string           `json:"visibility"`
-	EveryCIToken  bool             `json:"everyCiToken"`
-	Actions       []string         `json:"actions"`
-	PipelineCount int              `json:"pipelineCount"`
-	Pipelines     []ciViewReachOut `json:"pipelines"`
+	Repository          string           `json:"repository"`
+	Format              string           `json:"format"`
+	Class               string           `json:"class"`
+	Visibility          string           `json:"visibility"`
+	EveryPrivateCIToken bool             `json:"everyPrivateCiToken"`
+	Actions             []string         `json:"actions"`
+	PipelineCount       int              `json:"pipelineCount"`
+	Pipelines           []ciViewReachOut `json:"pipelines"`
 }
 
 func pinOut(p ci.PipelinePin) ciViewPinOut {
@@ -215,7 +215,7 @@ func pipelineOut(p ci.Pipeline) ciViewPipelineOut {
 func repositoryReachOut(r ci.RepositoryReach) ciViewRepositoryOut {
 	f := factOut(r.Repository)
 	out := ciViewRepositoryOut{
-		Repository: f.Repository, Format: f.Format, Class: f.Class, Visibility: f.Visibility, EveryCIToken: r.EveryCIToken,
+		Repository: f.Repository, Format: f.Format, Class: f.Class, Visibility: f.Visibility, EveryPrivateCIToken: r.EveryPrivateCIToken,
 		Actions: orEmpty(r.Actions.Strings()), PipelineCount: r.PipelineCount, Pipelines: make([]ciViewReachOut, 0, len(r.Pipelines)),
 	}
 	for _, p := range r.Pipelines {

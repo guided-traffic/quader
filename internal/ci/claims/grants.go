@@ -329,9 +329,10 @@ type Options struct {
 // grant version of its mapping (FrozenMapping.GrantVersion); version 4 (R-CI-031) names the job's repository of the
 // normalised identity instead of a GitLab project; version 5 (R-CI-024) carries per contribution the triggering user, the
 // service accounts and the claim groups by principal ID and whether those grants are capped to read; version 6 (R-CI-012)
-// drops the cross-project flag and the caps, since a fork's pipeline gets no token. A bundle of any other version is a
-// storage fault, never an acceptance: pre-alpha, no reader of an earlier shape is kept.
-const FrozenVersion = 6
+// drops the cross-project flag and the caps, since a fork's pipeline gets no token; version 7 (Q-CI-112) records whether the
+// issuer is public (Frozen.PublicIssuer). A bundle of any other version is a storage fault, never an acceptance: pre-alpha, no
+// reader of an earlier shape is kept.
+const FrozenVersion = 7
 
 // MaxFrozenClaimGroups is the most claim groups one contribution carries (Q-CI-102): the bundle lives in the token cache
 // entry, so what a claim names is bounded there too.
@@ -353,6 +354,10 @@ type Frozen struct {
 	// Issuer is the CI issuer name and IssuerID its ID; both are immutable.
 	Issuer   string `json:"issuer"`
 	IssuerID string `json:"issuerId"`
+	// PublicIssuer is the issuer's public_issuer at the exchange (R-CI-005, Q-CI-112): the token of a CI anyone can use is not
+	// internal (authorization.md R-AUTHZ-030, Q-AUTHZ-268) and reads only what is public and what its mappings grant. Switching
+	// an issuer public revokes its tokens, so a token never reads as private after its issuer became public.
+	PublicIssuer bool `json:"publicIssuer"`
 	// RepositoryID and RepositoryPath are the repository of the normalised identity (R-CI-031; RepositoryPath is a
 	// display value); with the issuer they give the owner identity of R-CI-015. They are not a quader repository.
 	// RepositoryID is empty for a token that names no repository.

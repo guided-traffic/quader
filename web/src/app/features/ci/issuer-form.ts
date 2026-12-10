@@ -414,7 +414,7 @@ export class IssuerForm {
   protected readonly publicName = $localize`:@@ci.form.public:Public issuer`;
   // The criterion is who can create groups and projects, not who can sign up (R-CI-005, H-30): off, a read-only mapping may match
   // by path alone, and a path freed by a rename or deletion can be taken by anyone who may create a group or project there.
-  protected readonly publicHelp = $localize`:@@ci.form.public-help-own:On for a CI anyone can use, such as gitlab.com or github.com. Off only for your organization's own CI, such as an internal GitLab: there a read-only mapping may match by path alone, and then it also grants to a repository that takes over a freed path.`;
+  protected readonly publicHelp = $localize`:@@ci.form.public-help-own:On for a CI anyone can use, such as gitlab.com or github.com: its jobs read only what is public and what their mappings grant. Off only for your organization's own CI, such as an internal GitLab: its jobs also read what is internal, and a read-only mapping may match by path alone, so it also grants to a repository that takes over a freed path. Switching it on ends the tokens the issuer gave.`;
   protected readonly pathHint = $localize`:@@ci.form.path-hint:One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.`;
   protected readonly loadingProfiles = $localize`:@@ci.form.profiles-loading:Loading the CI systems…`;
   protected readonly kinds = KINDS;

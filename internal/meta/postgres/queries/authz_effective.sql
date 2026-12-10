@@ -43,10 +43,12 @@ SELECT m.principal_id::text AS principal_id, coalesce(m.project_id::text, '')::t
 
 -- name: AuthzExplainCIMapping :many
 -- The CI mapping of a principal, for the explanation of the mapping without a token (R-AUTHZ-024): its tier, the project of a
--- project's tier, whether it is enabled and its stored grants (claims.Spec: the groups by ID, the inline grants, templates
--- unrendered). At most one row: a mapping has one principal of its own (principal_id is unique).
+-- project's tier, whether it is enabled, its stored grants (claims.Spec: the groups by ID, the inline grants, templates
+-- unrendered) and whether its issuer is public (Q-CI-112: a public issuer's token is not internal). At most one row: a mapping has
+-- one principal of its own (principal_id is unique).
 SELECT m.id::text AS id, m.tier, coalesce(m.project_id::text, '')::text AS project_id, coalesce(pr.key, '')::text AS project_key,
-       m.enabled, m.grants
+       m.enabled, m.grants, i.public_issuer
   FROM ci_mappings m
+  JOIN ci_issuers i ON i.id = m.issuer_id
   LEFT JOIN project pr ON pr.id = m.project_id
  WHERE m.principal_id = sqlc.arg(principal_id)::text::uuid;

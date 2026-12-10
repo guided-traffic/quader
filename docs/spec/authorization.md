@@ -38,7 +38,7 @@ claims). It also covers the permission entries of
 |---|---|
 | Principal | Something a grant can name: a user, a group, a service account or a CI identity mapping (R-AUTHZ-002). Principals live in the `principal` table of [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-016). A request without a credential runs as the subject `anonymous` (R-AUTHZ-003), which no grant names. |
 | Visibility level | `private`, `internal` or `public`: who reads besides the members of the project and the principals a grant names. A default of the installation, a level of each project, and two levels of each repository, one for its artifacts and one for its wiki; the only way to open content to every internal subject or to everyone (R-AUTHZ-033, R-AUTHZ-035). |
-| Internal subject | Every authenticated subject - a user through a UI session or a personal access token, a service account's technical token (of the instance, a project or a repository), a CI token - except an external user (its own flag or a group that marks its members external, R-AUTH-044), that user's tokens and the credentials that user issued (R-AUTHZ-030). The anonymous subject is not internal, and neither is a Bastion registration, which reads nothing on its own credential. The channel plays no part: a request through a Bastion is decided as any other. |
+| Internal subject | Every authenticated subject - a user through a UI session or a personal access token, a service account's technical token (of the instance, a project or a repository), the CI token of a private issuer - except an external user (its own flag or a group that marks its members external, R-AUTH-044), that user's tokens and the credentials that user issued (R-AUTHZ-030). The anonymous subject is not internal, and neither is a Bastion registration, which reads nothing on its own credential, nor the token of a public CI issuer. The channel plays no part: a request through a Bastion is decided as any other. |
 | Artifacts, wiki | The two parts of a repository: what package clients resolve, install and download, and the documentation of its packages that Quader serves or shows apart from their files (R-AUTHZ-034). A coordinate names its part (`Part`). |
 | Subject | What authentication hands to authorization for one request: the principal set, the system roles the credential may exercise, whether the credential carries project roles (a UI session or a personal access token, Q-AUTHZ-215), the token scope and, for CI tokens, the frozen inline grants and the job's project identity. |
 | Permission policy | A named, stored object: one resource set, and entries that give actions on that resource set to principals (R-AUTHZ-021). |
@@ -74,7 +74,7 @@ Decisions this page takes:
 | Can a token scope grant rights? | Never; it only narrows. Its repository part uses the policy resource set; its resource types are repository content, system capabilities and, from P1, build records (Q-AUTHZ-9, Q-AUTHZ-10). | R-AUTHZ-013 |
 | How do "all signed-in people" or everyone get read access? | Through a visibility level, never a policy entry: `internal` reads for every internal subject, `public` for every request. The anonymous switch, the principal `authenticated` and `requireAuthentication` are gone (Q-AUTHZ-263, [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated)). | R-AUTHZ-033, R-AUTHZ-035 |
 | How do the installation, a project and a repository combine? | The installation's default is copied when a project or repository is created; a repository is never more open than its project and its wiki never more open than its artifacts; lowering a project lowers its repositories (Q-AUTHZ-264 to Q-AUTHZ-266). | R-AUTHZ-033 |
-| Who is internal? | Every authenticated subject - users, the service accounts of the instance, of a project and of a repository, CI tokens - except an external user (its own flag or a group that marks its members external), through its session, its tokens and the credentials it issued (Q-AUTHZ-430); a request through a Bastion is decided as any other (owner, Q-AUTHZ-268). | R-AUTHZ-030 |
+| Who is internal? | Every authenticated subject - users, the service accounts of the instance, of a project and of a repository, the CI tokens of a private issuer - except an external user (its own flag or a group that marks its members external), through its session, its tokens and the credentials it issued (Q-AUTHZ-430); a public CI's token reads only what is `public` and what its mappings grant; a request through a Bastion is decided as any other (owner, Q-AUTHZ-268). | R-AUTHZ-030 |
 | Can an administrator keep a level to administrators? | Yes: the installation's restricted levels. Whoever does not hold `security-settings:write` cannot choose them for a project or a repository; an object that has one keeps it (Q-AUTHZ-283 to Q-AUTHZ-288). | R-AUTHZ-037, R-AUTHZ-038 |
 | What is the wiki, and what does a caller get who reads the artifacts but not the wiki? | The documentation Quader serves or shows apart from the files; a route that serves only wiki content refuses the read, a document that embeds it leaves the members out (Q-AUTHZ-270, Q-AUTHZ-271). | R-AUTHZ-034 |
 | Who may publish the next version of a package? | Its owners, or a holder of `manage` on it. The grants that allowed the first publish decide the owners. Ownership is enforced by default in new npm and NuGet local repositories (Q-AUTHZ-2). | R-AUTHZ-018 |
@@ -172,7 +172,7 @@ Principal kinds and their reference syntax in this page's API:
 | UI session of user `u` | `user:u` plus every group of `u`; carries the project roles of `u`; internal unless `u` is external (R-AUTHZ-030, R-AUTH-044) |
 | Personal access token (`qdr_pat_`) of `u` | the same, resolved when the token is used; carries the project roles of `u` within its scope |
 | Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal unless the user who issued it is external (R-AUTHZ-030); never a project role. |
-| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and the claim groups and live service accounts of R-CI-024, each contribution bounded by its triggering user where its mapping names one ([Q-AUTHZ-421](#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for)). Internal by [Q-AUTHZ-423](#q-authz-423--a-bound-ci-token-is-internal-only-through-an-internal-user-and-never-narrows-a-public-read). A fork's pipeline gets no CI token at all ([ci-federation.md](ci-federation.md) R-CI-012). |
+| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and the claim groups and live service accounts of R-CI-024, each contribution bounded by its triggering user where its mapping names one ([Q-AUTHZ-421](#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for)). Internal only from a private issuer (Q-AUTHZ-268) and by [Q-AUTHZ-423](#q-authz-423--a-bound-ci-token-is-internal-only-through-an-internal-user-and-never-narrows-a-public-read). A fork's pipeline gets no CI token at all ([ci-federation.md](ci-federation.md) R-CI-012). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
 | A link (`qdr_lnk_`) in the path of `/files/-/<link>/<name>` ([storage.md](storage.md) R-STOR-113) | none: the link subject, which reads its one file by its fixed rule only (R-AUTHZ-044) |
 | No credential | none: the subject `anonymous`, which reads only what a `public` level admits, on an endpoint that admits requests without a credential (R-AUTHZ-003) |
@@ -188,8 +188,8 @@ Principal kinds and their reference syntax in this page's API:
   ([Q-AUTHZ-215](#q-authz-215--a-members-role-acts-through-its-session-and-personal-tokens-within-their-scope-and-service-accounts-are-not-members)).
 - There are no transient users. A CI token never stands for a user account and never picks up
   auto-join groups (R-AUTH-019, R-CI-013), which removes the catalog's widening of CI tokens through default groups (TOK-015,
-  CIOIDC-014). It is internal (R-AUTHZ-030): it reads what a level `internal` opens, as every authenticated subject but an
-  external user does, through each contribution whose mapping no external user wrote (Q-AUTHZ-430).
+  CIOIDC-014). The token of a private issuer is internal (R-AUTHZ-030): it reads what a level `internal` opens, through each
+  contribution whose mapping no external user wrote (Q-AUTHZ-430); the token of a public issuer is not (Q-AUTHZ-268).
 - A disabled or deleted principal's credentials are refused by authentication
   ([identity-and-authentication.md](identity-and-authentication.md)); authorization never sees them.
 - **System subjects** (kind `system`): work of the product itself, never a principal row, a grant, a role, a membership or an owner
@@ -237,7 +237,7 @@ Acceptance criteria:
   personal access token no longer reads `npm-internal`, within the latency bound of R-AUTH-023.
 - Group `everyone` is auto-join and holds `read` on `web/npm-all`, and the artifacts of `web/npm-all` are `private`
   (R-AUTHZ-033). A CI token whose mappings list no groups and name no policy covering `npm-all` gets 404 on `npm-all`. Once
-  its artifacts are `internal`, the same token reads `npm-all` by the level (R-AUTHZ-030).
+  its artifacts are `internal`, the same token reads `npm-all` by the level if its issuer is private (R-AUTHZ-030).
 - `POST /api/v1/permission-policies` with an entry for `authenticated` or for `anonymous` answers 422
   `principal_not_allowed`.
 - User `bob` is deleted, and a new user `bob` (different OIDC `sub`) logs in.
@@ -286,9 +286,10 @@ spezifische Einladung um das Projekt zu sehen. Ist es intern, kann man es als ni
 und lesen. Für Schreiben braucht es wieder eine gesonderte Berechtigung. Ist es public, darf jeder lesen, auch nicht angemeldete
 User, Schreiben ist nicht möglich." Internal is every signed-in caller, technical ones included, except a user who carries the
 external flag and that user's tokens; a private project needs an invitation, an internal one is seen and read by every such
-caller, and writing needs a permission of its own. Who is external is R-AUTH-044 (owner, 2026-11-29): a user whose own flag is
+caller, and writing needs a permission of its own. On 2026-12-10 he took out the token of a public CI: "Der Token einer öffentlichen
+CI liest nur, was `public` ist und was sein Mapping ausdrücklich gewährt. Der Token einer privaten CI bleibt intern." Who is external is R-AUTH-044 (owner, 2026-11-29): a user whose own flag is
 set or who is a member of a group that marks its members external. The level `internal` admits every *internal* subject
-([Q-AUTHZ-268](#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-and-that-users-tokens)):
+([Q-AUTHZ-268](#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-that-users-tokens-and-the-token-of-a-public-ci)):
 
 | Subject (R-AUTHZ-002) | Internal |
 |---|---|
@@ -296,7 +297,8 @@ set or who is a member of a group that marks its members external. The level `in
 | A user through a personal access token | the same: the token carries its user's status, resolved when it is used |
 | The local administrator | yes (it is never external) |
 | A technical token (`qdr_sat_`, R-AUTH-045) of a service account of the instance, of a project or of a repository | yes, unless the user who issued it is external now, or was when it was deleted ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)) |
-| A CI token | through a contribution whose mapping's writer is not external (or no user wrote it) and, if bound, whose triggering user is an active internal user (Q-AUTHZ-423, Q-AUTHZ-430) |
+| A CI token of a private issuer (`public_issuer: false`, [ci-federation.md](ci-federation.md) R-CI-005) | through a contribution whose mapping's writer is not external (or no user wrote it) and, if bound, whose triggering user is an active internal user (Q-AUTHZ-423, Q-AUTHZ-430) |
+| A CI token of a public issuer (gitlab.com, github.com) | no: it reads what is `public` and what its mappings grant (Q-AUTHZ-268, changed 2026-12-10); the bundle carries the issuer's setting as the exchange read it, and switching an issuer public ends its tokens ([ci-federation.md](ci-federation.md) Q-CI-112) |
 | The anonymous subject | no |
 | A Bastion registration (`bastion:<name>`) | no: it reads nothing on its own credential ([Q-AUTHZ-320](#q-authz-320--a-bastion-registration-is-not-internal-a-bastion-reads-for-the-caller-it-forwards-for)) |
 | The certificate subject (R-AUTHZ-002) | no: its fixed rule reads `internal` content only of the repositories that admit certificate readers ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010) |
@@ -307,10 +309,10 @@ set or who is a member of a group that marks its members external. The level `in
   [Q-BAS-148](bastion.md#q-bas-148--a-request-through-a-bastion-is-decided-as-any-other)): internal through a Bastion exactly when
   internal at the door. The subject carries the Bastion only as the ceiling of what it distributes (R-AUTHZ-043,
   [Q-AUTHZ-342](#q-authz-342--a-bastions-distribution-is-a-ceiling-in-the-decision-point-carried-by-the-subject)).
-- **Only a user is external.** Its status is the only thing that keeps an authenticated subject from `internal`; a service
-  account, a CI mapping and a Bastion registration carry none of their own, also a service account in a group that marks its members
-  external (R-AUTH-044). A service account's rights are what it is granted, and it reads
-  what `internal` opens like every signed-in caller; nothing makes one service account external and another internal.
+- **Only a user is external.** Its status keeps an authenticated subject from `internal`, and beside it only a public CI issuer
+  keeps its tokens from it; a service account, a CI mapping and a Bastion registration carry no status of their own, also a
+  service account in a group that marks its members external (R-AUTH-044). A service account's rights are what it is granted, and
+  it reads what `internal` opens like every signed-in caller; nothing makes one service account external and another internal.
 - **A credential reads as its issuer** ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is),
   [Q-AUTHZ-431](#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain)): a technical token records the user who
   issued it, and a CI mapping the user who last wrote it. While that user is external, and for good once it was deleted while
@@ -338,7 +340,8 @@ Acceptance criteria:
 - The artifacts of `web/npm-internal` are `internal`. A user who has just logged in through OIDC, belongs to no group and
   holds no grant runs `npm view @web/button --registry https://quader.example.com/api/npm/web/npm-internal/` with a personal
   access token and succeeds. The same command with a technical token of `sa:web/partner`, which has no grant, succeeds as well,
-  and so does a CI token whose mappings grant nothing on `npm-internal`; `npm publish` with either gets `E403`.
+  and so does the CI token of a private issuer whose mappings grant nothing on `npm-internal`; `npm publish` with either gets
+  `E403`. The token of a public issuer gets `E404` until its mapping grants `npm-internal`.
 - An administrator flags that user external (`PATCH /api/v1/users/alice` with `{"external": true}`). Within
   `auth.revocation_bound` her next `npm view` with the same token gets `E404` on every replica, also with Valkey stopped,
   and `GET /api/v1/repositories` no longer lists `web/npm-internal`. Made a `reader` of `web`, she reads it again.
@@ -3720,8 +3723,8 @@ administered by the installation's administrators, not by a team.
 - **Through a team's virtual repository** a member of `upstream` is decided as every member is, on its own level and on the grants
   that name it (R-AUTHZ-009 rule 2); nothing of the virtual repository's grants or roles reaches it
   ([Q-AUTHZ-302](#q-authz-302--internal-admits-every-signed-in-subject-that-is-not-external-so-a-teams-ci-job-reads-a-well-known-member-by-its-level)). `internal` admits every signed-in subject that is not a user flagged external or
-  that user's token, technical subjects included: a CI token and a service-account token read an `internal` well-known member
-  (R-AUTHZ-030). A service account carries no external flag; the flag is a user's (R-AUTH-044) and reaches that user's own tokens. A user flagged external who holds a role on the team's project reads the virtual
+  that user's token, technical subjects included: a private CI's token and a service-account token read an `internal` well-known
+  member, a public CI's token does not (R-AUTHZ-030). A service account carries no external flag; the flag is a user's (R-AUTH-044) and reaches that user's own tokens. A user flagged external who holds a role on the team's project reads the virtual
   repository's local members and skips an `internal` member of `upstream` silently, as step 4 of R-REPO-019 skips every unreadable
   member. A request through a Bastion is decided as the same request at the main installation's own door (R-AUTHZ-030,
   [bastion.md](bastion.md) Q-BAS-148), within what the Bastion distributes (R-AUTHZ-043), and the exposure of the endpoint decides what
@@ -3773,7 +3776,7 @@ Acceptance criteria (integration area `upstream`, about 2 s):
   `GET /api/v1/projects/upstream`; once `upstream/npmjs` is `active` and `internal`, both list and read it, and the list names
   `upstream` first, before a project with the key `alpha`.
 - Reads through a team's virtual repository, by the member's level (project `web`; `npm-all` virtual over `npm-local` and
-  `upstream/npmjs`; the CI mapping `web-build` grants `read` on `npm-all` only; Erin is a user flagged external with the role `reader`
+  `upstream/npmjs`; the CI mapping `web-build` of a private issuer grants `read` on `npm-all` only; Erin is a user flagged external with the role `reader`
   in `web`; the project service account `sa:web/deployer` holds `read` on `npm-all`; `npm-local` holds `@web/ui`, `upstream/npmjs`
   serves `lodash`):
 
@@ -4154,8 +4157,9 @@ Expected results:
   `security-settings:write`; they decide only later choices and close nothing that is open. Their gaps are on
   [security/visibility.md](../security/visibility.md).
 - **Levels read, nothing more.** A visibility level gives only `read` (R-AUTHZ-033): it never makes anybody a package owner,
-  never covers a write and never reaches a service account or a CI token through `internal`, so a leaked automation token
-  carries only what was granted to it by name, and what is `public`. Only an administrator opens a project; its Owner opens
+  never covers a write. A leaked technical token or a private CI's token reads what is `internal` besides what was granted to
+  it by name (H-1052 of [security/visibility.md](../security/visibility.md)); a public CI's token reads only its grants and what
+  is `public` (R-AUTHZ-030). Only an administrator opens a project; its Owner opens
   repositories within it (R-AUTHZ-033 rule 4). The levels and their gaps are the subject of
   [security/visibility.md](../security/visibility.md).
 - **Administrator power stays out of everyday tokens.** Tokens exercise roles only through
@@ -7212,9 +7216,10 @@ owner asked for that setting on 2026-11-18 (W-11): it is R-AUTHZ-037, beside thi
 **Applied in the spec:** R-AUTHZ-033 (the table, rule 4), R-AUTHZ-026 (the Owner's table); [api-and-ui.md](api-and-ui.md)
 R-API-007, R-API-056, R-API-057.
 
-### Q-AUTHZ-268 · Every authenticated subject is internal, except a user flagged external and that user's tokens
+### Q-AUTHZ-268 · Every authenticated subject is internal, except a user flagged external, that user's tokens and the token of a public CI
 
 Status: **Decided by the owner on 2026-11-20** — option (d), replacing the development agent's choice (a) of 2026-11-11.
+**Changed by the owner on 2026-12-10**: the token of a public CI issuer is not internal.
 
 The owner, on who is internal: "internal sind alle angemeldeten User (auch technische) außer User und seine Tokens die das
 external-flag tragen. Internal ist einfach eine Sichtbarkeit für ein Projekt." On a request through a Bastion, rejecting the rule
@@ -7230,15 +7235,26 @@ Service-Account hat."
 | (c) As (a), but a request through a Bastion is judged by its user | The Bastion is only a channel | Employees read internal content from outside | Leaves service accounts and CI tokens out |
 | (d) Every authenticated subject but a user flagged external and its tokens; the channel plays no part (chosen, owner) | Users, service accounts of every level, CI tokens; through every door, the Bastion included | The owner's definition: `internal` is a visibility of a project, "signed in and not external" | A leaked technical or CI token reads everything `internal`, and through every door that accepts it (H-1052 in [security/visibility.md](../security/visibility.md)) |
 
-**Choice:** (d), the owner's. What was built went because it read `internal` as "the organization's people at their own doors",
-a reading the owner did not share: `internal` is a visibility of a project, not a class of credential, and a technical caller
-signs in as a person does. The Bastion part went with it: the Bastion carries a caller's request, it does not change who the caller
-is ([bastion.md](bastion.md) Q-BAS-148). The external flag stays a flag of a user (R-AUTH-044). The anonymous subject is not
-internal, and a Bastion registration is not internal either (Q-AUTHZ-320).
+**Choice:** (d), the owner's; since 2026-12-10 without the tokens of a public CI issuer. What was built went because it read
+`internal` as "the organization's people at their own doors", a reading the owner did not share: `internal` is a visibility of a
+project, not a class of credential, and a technical caller signs in as a person does. The Bastion part went with it: the Bastion
+carries a caller's request, it does not change who the caller is ([bastion.md](bastion.md) Q-BAS-148). The external flag stays a
+flag of a user (R-AUTH-044). The anonymous subject is not internal, and a Bastion registration is not internal either (Q-AUTHZ-320).
+
+**Changed by the owner on 2026-12-10.** On 2026-12-09 he classified CI systems: "CI-Issuer öffentlich: kommt auf die CI an. Ein
+öffentliche CI ja eine private wie ein internes Gitlab natürlich nicht." Asked "H-1052 (a): Soll der Job-Token einer öffentlichen CI
+(gitlab.com, github.com) noch alles lesen, was `internal` ist? …", he chose "Nein, nur public + Mapping": "Der Token einer
+öffentlichen CI liest nur, was `public` ist und was sein Mapping ausdrücklich gewährt. Der Token einer privaten CI bleibt intern."
+On a public CI the maintainers of a pinned namespace can invite any account of the service, whose pipeline would read every
+`internal` repository; on a private CI the accounts are the organization's. So a CI token is internal only when its issuer's
+`public_issuer` is `false` ([ci-federation.md](ci-federation.md) R-CI-005, Q-CI-111), as the exchange froze it into the token
+([Q-CI-112](ci-federation.md#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)).
+Every other subject reads `internal` as (d) says.
 
 **Applied in the spec:** R-AUTHZ-030, R-AUTHZ-002, R-AUTHZ-035 (the worked rows); [bastion.md](bastion.md) R-BAS-004, R-BAS-008,
-R-BAS-015; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-019, R-AUTH-044; code:
-[visibility.go](../../internal/authz/visibility.go) (`Subject.Internal`).
+R-BAS-015; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-019, R-AUTH-044; the change of 2026-12-10:
+[ci-federation.md](ci-federation.md) R-CI-005, R-CI-017, R-CI-036; code: [visibility.go](../../internal/authz/visibility.go)
+(`Subject.Internal`, `ciInternal`).
 
 ### Q-AUTHZ-269 · A level reads beside the grants; the token scope narrows `internal`, and nothing narrows `public` but the endpoint
 
@@ -7802,7 +7818,7 @@ what an endpoint serves (R-EP-012, R-EP-013); and a service account carries no e
 IMMER ein direkter Zugang zum Projekt. Mit genau den Berechtigungen die der Service-Account hat.": it reads what is `internal` and, in
 its project, exactly what it was given. The external flag stays a user's (R-AUTH-044) and reaches that user's own tokens.
 R-AUTHZ-042, ADR-210, H-1020 and the reason `allow.via_virtual` went with the lift; R-AUTHZ-042 and ADR-210 stay unused. The owner's
-definition itself is R-AUTHZ-030 ([Q-AUTHZ-268](#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-and-that-users-tokens),
+definition itself is R-AUTHZ-030 ([Q-AUTHZ-268](#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-that-users-tokens-and-the-token-of-a-public-ci),
 [bastion.md](bastion.md) Q-BAS-148); a Bastion's own registration is not internal (Q-AUTHZ-320).
 
 **Applied in the spec:** R-AUTHZ-041 (who reads through a virtual repository, the worked rows), R-AUTHZ-009;

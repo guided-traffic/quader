@@ -294,8 +294,8 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	roles := row.Profile().Roles
 	id := roles.Of(v.Claims)
 	f := claims.Frozen{
-		Version: claims.FrozenVersion, Issuer: row.Name, IssuerID: row.ID, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath,
-		AuthzEpoch: clock.AuthzEpoch,
+		Version: claims.FrozenVersion, Issuer: row.Name, IssuerID: row.ID, PublicIssuer: row.PublicIssuer, RepositoryID: id.RepositoryID,
+		RepositoryPath: id.RepositoryPath, AuthzEpoch: clock.AuthzEpoch,
 	}
 	names := make([]string, 0, len(sel.Contributions))
 	for _, c := range sel.Contributions {

@@ -138,7 +138,7 @@ func TestR_CI_036_TheViewListsEveryGrantOnceByPipelineAndByRepository(t *testing
 			t.Errorf("the second page is %v", rows)
 		}
 	})
-	t.Run("R-CI-036 by repository: each reached repository once with its pipelines, and the internal one every CI token reads", func(t *testing.T) {
+	t.Run("R-CI-036 by repository: each reached repository once with its pipelines, and the internal one every token of the private issuer reads", func(t *testing.T) {
 		rs := viewItems(t, e.do(a, "GET", viewRepositories, nil))
 		var got []string
 		for _, r := range rs {
@@ -147,7 +147,7 @@ func TestR_CI_036_TheViewListsEveryGrantOnceByPipelineAndByRepository(t *testing
 				pm := p.(map[string]any)
 				ps = append(ps, pm["name"].(string)+":"+strings.Join(strs(pm["actions"]), ","))
 			}
-			got = append(got, r["repository"].(string)+" "+strings.Join(ps, " ")+" every="+map[bool]string{true: "yes", false: "no"}[r["everyCiToken"] == true])
+			got = append(got, r["repository"].(string)+" "+strings.Join(ps, " ")+" every="+map[bool]string{true: "yes", false: "no"}[r["everyPrivateCiToken"] == true])
 		}
 		want := []string{"data/other-npm 77:read acme/web:read every=no", "data/shared-npm 77:read every=yes", "web/web-npm acme/web:deploy,read every=no"}
 		if !slices.Equal(got, want) {

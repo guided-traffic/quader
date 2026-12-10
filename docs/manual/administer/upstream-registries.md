@@ -59,7 +59,7 @@ The list updates by itself while you look at it.
 | Level | Reads it, directly and through every virtual repository that lists it |
 |---|---|
 | **Private** | Administrators and whom a global policy names (`upstream/npmjs`, `upstream/*`) |
-| **Internal** (default) | Everyone signed in, service accounts and CI jobs included, except external users |
+| **Internal** (default) | Everyone signed in, service accounts and your organization's own CI jobs included, except external users |
 | **Public** | Anyone, without signing in, on your bandwidth and the registry's allowance |
 
 A team's own permissions do not reach a registry. Choosing **Public**, in a row or with **Set visibility of all**, asks first; raising a

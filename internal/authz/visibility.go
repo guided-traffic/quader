@@ -63,11 +63,13 @@ func (p Part) String() string {
 }
 
 // Internal reports R-AUTHZ-030: every authenticated subject - a user (or the break-glass administrator) through a session or
-// a personal token, a service account's technical token (of the instance, a project or a repository), a CI token - except a
-// external user (its own flag or a group that marks its members external, R-AUTH-044), whose tokens carry the status with it. The anonymous subject is not internal, and neither is a Bastion
-// registration, which reads nothing on its own credential (Q-AUTHZ-320). The channel plays no part: a request through a
-// Bastion is decided as any other. A CI token whose every contribution is bound to the triggering user is internal only while one
-// of them is bound to an active internal user (Q-AUTHZ-423): the bound only narrows, so it can turn the status off and never on.
+// a personal token, a service account's technical token (of the instance, a project or a repository), a CI token of a private
+// issuer - except an external user (its own flag or a group that marks its members external, R-AUTH-044), whose tokens carry the
+// status with it. The anonymous subject is not internal, and neither is a Bastion registration, which reads nothing on its own
+// credential (Q-AUTHZ-320), nor the token of a public CI issuer (Q-AUTHZ-268 as changed on 2026-12-10). The channel plays no part:
+// a request through a Bastion is decided as any other. A CI token whose every contribution is bound to the triggering user is
+// internal only while one of them is bound to an active internal user (Q-AUTHZ-423): the bound only narrows, so it can turn the
+// status off and never on.
 func (s Subject) Internal() bool {
 	if s.Anonymous || s.Kind == principal.KindAnonymous || s.External || isSystem(s) || isCertificate(s) || isLink(s) {
 		return false // a system subject, the certificate subject and the link subject are never internal or external (R-AUTHZ-002)
@@ -78,10 +80,14 @@ func (s Subject) Internal() bool {
 	return kindOf(s) != kindBastion
 }
 
-// ciInternal is Internal for a CI token with its bundle (Q-AUTHZ-423): true when a contribution whose writer allows it is unbound, or
-// bound to a user the stage read as an active user who is not external. The bundle holds the contributions that still count: a
-// mapping's end takes its contribution out (Q-CI-70).
+// ciInternal is Internal for a CI token with its bundle (Q-AUTHZ-423): false for the token of a public issuer (anyone can run a job
+// there, Q-AUTHZ-268); otherwise true when a contribution whose writer allows it is unbound, or bound to a user the stage read as an
+// active user who is not external. The bundle holds the contributions that still count: a mapping's end takes its contribution out
+// (Q-CI-70).
 func (s Subject) ciInternal() bool {
+	if s.CI.PublicIssuer {
+		return false
+	}
 	for _, m := range s.CI.Contributions {
 		if !s.writerInternal(m.Writer, m.WriterWasExternal) {
 			continue

@@ -2070,8 +2070,9 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   repositories list it beside local members, it asks first, as adding a remote member does (R-REPO-048 "Configuration changes";
   **Switch all on** once over all it switches on). It leaves the
   levels as they are; a preset repository nobody lowered is `internal` (Q-REPO-388), so this one switch makes it readable by every
-  signed-in subject that is not external, people's pipelines and service accounts included, directly and through every virtual
-  repository that lists it ([H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)). A retired repository is not switched on (409
+  signed-in subject that is not external, service accounts and the pipelines of the organization's own CI included (not a public
+  CI's, R-AUTHZ-030), directly and through every virtual
+  repository that lists it ([H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)). A retired repository is not switched on (409
   `upstream_retired`); a system repository has no state (409 `managed_by_product`).
 - **Switching off** sets `disabled: true` and records `repository.updated` and `repository.disabled`, both with `reason:
   switched_off`; `repository.disabled` carries `listedBy`, the qualified names of the virtual repositories whose member lists or pin
@@ -2327,8 +2328,8 @@ a virtual repository may list repositories of its own project and of `upstream`,
 - **A delete** of the virtual repository removes its member rows; a well-known repository is never deleted, so `detach`
   (R-REPO-013) still concerns the virtual repositories of one project only.
 - **Who reads through it**: each member on its own level and grants ([authorization.md](authorization.md) R-AUTHZ-009, R-AUTHZ-041):
-  an `internal` well-known member is read by the team's CI jobs and service accounts, also through a Bastion, and not by its users
-  flagged external ([Q-AUTHZ-302](authorization.md#q-authz-302--internal-admits-every-signed-in-subject-that-is-not-external-so-a-teams-ci-job-reads-a-well-known-member-by-its-level)). **Which limits apply**:
+  an `internal` well-known member is read by the team's service accounts and its jobs on the organization's own CI, also through a
+  Bastion, and not by its users flagged external nor by its jobs on a public CI ([Q-AUTHZ-302](authorization.md#q-authz-302--internal-admits-every-signed-in-subject-that-is-not-external-so-a-teams-ci-job-reads-a-well-known-member-by-its-level)). **Which limits apply**:
   [usage-and-limits.md](usage-and-limits.md) Q-LIM-62.
 
 Acceptance criteria (unit, `internal/repository`, table tests under 1 s; integration area `upstream`, about 3 s):
@@ -10560,7 +10561,7 @@ create? The reconcile never writes a level afterwards.
 - Switching a preset repository on (R-REPO-068) makes it readable by every signed-in subject that is not external, people's pipelines
   and service accounts included, directly and through every virtual repository that lists it
   ([security/visibility.md](../security/visibility.md),
-  [H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
+  [H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
   The admin page shows the level beside the switch; an administrator who wants fewer readers lowers it first.
 - **Switch all on** (Q-REPO-384) stays as it is: on a fresh installation its registries are `internal` already, and it sets a level only
   where an administrator changed one.

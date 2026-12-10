@@ -15,7 +15,7 @@ export function describeAccessProblem(code: string | null): string | null {
     case 'break_glass_restricted':
       return $localize`:@@problem.break_glass_restricted:The local administrator can neither own nor create tokens.`;
     case 'external_cannot_issue':
-      return $localize`:@@problem.external_cannot_issue:As an external user you issue no technical tokens and write no CI mappings: they read every internal repository. An Owner or an administrator who is not external issues them.`;
+      return $localize`:@@problem.external_cannot_issue:As an external user you issue no technical tokens and write no CI mappings: they can read every internal repository. An Owner or an administrator who is not external issues them.`;
     case 'break_glass_immutable':
       return $localize`:@@problem.break_glass_immutable:The local administrator cannot be changed here.`;
     case 'local_login_disabled':

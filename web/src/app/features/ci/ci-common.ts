@@ -225,7 +225,7 @@ export interface DelegationScope {
 
 /** Why an external user writes no CI mapping, whatever its role (Q-AUTHZ-428): the list's and the editor's sentence (Q-AUTHZ-429). */
 export function ciExternalNote(): string {
-  return $localize`:@@ci.mappings.external:As an external user you write no CI mappings: the token a mapping gives reads every internal repository. An Owner or an administrator who is not external writes them.`;
+  return $localize`:@@ci.mappings.external:As an external user you write no CI mappings: the token a mapping of your organization's own CI gives reads every internal repository. An Owner or an administrator who is not external writes them.`;
 }
 
 /** The router commands of the CI screens, which exist once for the system tier, once under a project (Q-CI-26) and once for a delegate. */

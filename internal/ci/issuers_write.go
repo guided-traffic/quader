@@ -284,7 +284,7 @@ func uniqueFields(fields []errs.FieldError) []errs.FieldError {
 	return out
 }
 
-// writeUpdate updates the locked row, notifies, revokes when the issuer is disabled, suspends its project-tier mappings
+// writeUpdate updates the locked row, notifies, revokes when the issuer is disabled or becomes public, suspends its project-tier mappings
 // when its availability to projects is withdrawn (availabilityChanged) and records the one event of the change. before is
 // the row as it was read under the lock. A change that would unpin a mapping is refused, and a new key location replaces
 // the stored set with the fail-closed placeholder (Q-CI-50).
@@ -293,7 +293,9 @@ func (s *Service) writeUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, ca
 	if err := s.checkPinsTx(ctx, qs, before, next); err != nil {
 		return Issuer{}, err
 	}
-	if before.Enabled && !next.Enabled {
+	// A disable ends every token; so does switching public_issuer on (Q-CI-112): a token exchanged while the issuer was private
+	// carries that in its bundle and would read what is internal, which no job of a public CI reads.
+	if before.Enabled && !next.Enabled || next.PublicIssuer && !before.PublicIssuer {
 		if err := s.revokeTokens(ctx, tx, qs, caller, before); err != nil {
 			return Issuer{}, err
 		}

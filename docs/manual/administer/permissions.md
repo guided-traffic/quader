@@ -101,7 +101,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 | Level | Reads besides members and the principals a policy names |
 |---|---|
 | **Private** | Nobody |
-| **Internal** | Every signed-in person and every token, also of service accounts and CI jobs, but external users |
+| **Internal** | Every signed-in person and every token, but external users and the jobs of a public CI |
 | **Public** | Every request, also without a credential, where the endpoint admits that |
 
 - Never more open than the container: artifacts at most as open as the project, the wiki at most as the artifacts.

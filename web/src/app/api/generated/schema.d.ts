@@ -4008,8 +4008,9 @@ export interface paths {
         /**
          * List the repositories of the CI view
          * @description Each repository a pipeline's grants reach, with the first ten pipelines and their actions there (`pipelineCount`
-         *     counts them all), and each repository whose artifacts are `internal`, which every CI token reads (`everyCiToken`,
-         *     H-1052 of the visibility page); those are left out with `writes=true` or `pipeline` (R-CI-036). A virtual repository
+         *     counts them all), and each repository whose artifacts are `internal`, which every token of a private issuer reads
+         *     (`everyPrivateCiToken`, R-AUTHZ-030, H-1052 of the visibility page); those are left out with `writes=true`, `pipeline` or an
+         *     `issuer` that is public, and when every issuer is public (R-CI-036). A virtual repository
          *     is read only. Sorted by name; a keyset page costs a constant number of statements.
          */
         get: operations["listCiViewRepositories"];
@@ -14569,8 +14570,8 @@ export interface components {
             class: "local" | "remote" | "virtual";
             /** @enum {string} */
             visibility: "private" | "internal" | "public";
-            /** @description The artifacts are `internal`: every CI token reads them. */
-            everyCiToken: boolean;
+            /** @description The artifacts are `internal` and a private issuer is asked about: every token of a private issuer reads them; a public issuer's token does not (R-AUTHZ-030). */
+            everyPrivateCiToken: boolean;
             /** @description What the pipelines hold there together. */
             actions: string[];
             pipelineCount: number;

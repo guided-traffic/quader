@@ -52,7 +52,7 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     expect([...reads.querySelectorAll('li')].map((l) => text(l))).toEqual(['upstream/*', 'mirrors/npm-proxy']);
     expect(text(root)).not.toContain('read:');
     expect(text(root)).not.toContain('**');
-    expect(text(root)).toContain('Like every CI token, it also reads every repository whose visibility is internal');
+    expect(text(root)).toContain("Like every token of your organization's own CI, it also reads every repository whose visibility is internal");
     await expectAccessible(root);
   });
 

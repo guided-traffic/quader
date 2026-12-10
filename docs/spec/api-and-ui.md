@@ -6339,7 +6339,8 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
 - Above the mappings, **Every job of this issuer** ([ci-federation.md](ci-federation.md) R-CI-039, built, package P7): one state.
   Off, "Only jobs that a mapping matches receive a token." and **Let every job read**; on, what every valid job reads in words: the
   repositories one per line (with the packages or paths an API write narrowed them to), the policies and the groups by name, never
-  the grant syntax (owner, 2026-12-04); the sentence that a CI token also reads every `internal` repository, **Edit** and **Stop** (asked first). The
+  the grant syntax (owner, 2026-12-04); the sentence that, as every token of the organization's own CI, it also reads every `internal`
+  repository, **Edit** and **Stop** (asked first). The
   editor takes repositories (one per line, `upstream/*` filled in) and policies, never a condition or an action but read; on a
   public issuer the section says why there is no every job and points to the mappings below, where one pins one group
   ([Q-CI-91](ci-federation.md#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)). The mapping list
@@ -6831,8 +6832,8 @@ public base URL, with its own **Save changes**, reading and writing `/api/v1/set
 
 - **Default project visibility** is a radio group of the three levels, each with its icon and one muted sentence
   ([Q-UI-228](#q-ui-228--a-level-is-chosen-in-a-radio-group-of-three-each-with-its-icon-and-a-sentence)): Private ("Only
-  members and the principals a policy names read new projects."), Internal ("Everyone signed in, service accounts and CI jobs
-  included, reads new projects; external users do not."), Public ("Anyone, also without signing in, reads new projects."). The help line under the group says that a new
+  members and the principals a policy names read new projects."), Internal ("Everyone signed in, service accounts and your
+  organization's own CI jobs included, reads new projects; external users do not."), Public ("Anyone, also without signing in, reads new projects."). The help line under the group says that a new
   project takes the level, that it also bounds new repositories, and that existing projects and repositories keep their levels.
 - **Restricted visibility levels** follow it (R-UI-140).
 - While `publicAvailable` is false, the option Public is shown disabled, muted, with the sentence "The installation's
@@ -10473,7 +10474,8 @@ action that switches all on and one that sets the visibility of all
   repositories in 2 projects list it. They skip it until it is on again; nothing of theirs changes." with **Switch off** (`listedBy`
   and `listedByProjects` of the list's item, [Q-API-363](#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)).
 - **Switch all on** opens a dialog: "Switch on 11 registries? Each is Internal once it is on: everyone signed in who is not marked external,
-  people and their pipelines and service accounts, can pull through it, directly and through every virtual repository that lists it.
+  people, service accounts and the pipelines of your organization's own CI, can pull through it, directly and through every virtual
+  repository that lists it.
   Quader contacts each registry when a client asks for something it has not stored." with the names of the registries it switches on, and **Switch all on**. It never offers Public (owner).
 - **Set visibility of all** opens a dialog with the radio group of the levels (`<quader-visibility-level>`, Q-UI-228) and **Set
   visibility**. **Public** in either place, the dialog or a row's select, asks first with the sentence the owner asked for:
@@ -14035,8 +14037,9 @@ connections** (R-CI-037); `?tab=` names the open one.
   Quader repository, its notes (R-CI-032, `allow_unprotected_refs`) and its last exchange; an `every-job`
   mapping (R-CI-039) heads its issuer's group, with the sentence that it also reads every `internal` repository. A selector of many
   repositories shows its count and a bounded list that links to the whole.
-- **Repositories:** each repository with the pipelines that reach it and their actions; an `internal` one says "every CI token:
-  read".
+- **Repositories:** each repository with the pipelines that reach it and their actions; an `internal` one says "Every token of
+  your own CI: read" while a private issuer is in the question; a public issuer's token reads no `internal` repository by its level
+  (Q-UI-1691).
 - Edits in place: enable, disable, an inline grant's actions, remove a grant or a repository from it, delete; the full mapping editor
   opens as a dialog on the page. An edit in place sends the whole mapping (the save replaces it), with the condition's labels of
   R-CI-038 as stored, so that it changes only what it shows. Filters: issuer, project, repository, writes only, text. The view reads itself again while seen
@@ -36643,11 +36646,15 @@ unfiltered; a link from one tab to the other carries its filter in the address (
 
 Status: **Decided by the development agent** (CI package P3, 2026-12-04).
 
-Context: every CI token reads an `internal` repository whatever its mappings grant (H-1052 of
+Context: every token of a private CI issuer reads an `internal` repository whatever its mappings grant (H-1052 of
 [security/visibility.md](../security/visibility.md)). Options: mark only the internal repositories a pipeline's grant reaches; or
-list every internal one. Chosen: **every internal one**, with **Every CI token: read** and a help sign that says why and what to do,
-because "who may read here from a pipeline" is answered wrongly for an internal repository no mapping names. **Writes only** and a
-pipeline's filter leave them out: neither question is about what every token reads.
+list every internal one. Chosen: **every internal one**, with **Every token of your own CI: read** and a help sign that says why and
+what to do, because "who may read here from a pipeline" is answered wrongly for an internal repository no mapping names. **Writes
+only** and a pipeline's filter leave them out: neither question is about what every token reads.
+**Amended 2026-12-10** by the owner's change of Q-AUTHZ-268 ([authorization.md](authorization.md) R-AUTHZ-030): a public issuer's
+token reads no `internal` repository by its level, so the rows and the label stand only while a private issuer is in the question;
+with every issuer public, or the issuer filter on a public one, an internal repository no pipeline reaches is not listed
+(`everyPrivateCiToken`, [ci-federation.md](ci-federation.md) Q-CI-112).
 **Applied in the spec:** R-UI-279.
 
 ### Q-UI-1696 · The picker is one dialog whose steps open one after another

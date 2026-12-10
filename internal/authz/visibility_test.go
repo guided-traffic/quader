@@ -36,9 +36,9 @@ func TestR_AUTHZ_033_TheLevelOrder(t *testing.T) {
 }
 
 // TestR_AUTHZ_030_WhoReadsByEachLevel: the level internal admits every authenticated subject - a user through a session or a
-// personal token, a service account's technical token of the instance, of a project or of a repository, a CI token - except a
-// user flagged external, through its session and through each of its tokens. The anonymous subject and a Bastion registration
-// are not internal. private admits none of them without a grant, public every one, and no level gives a write. The subject
+// personal token, a service account's technical token of the instance, of a project or of a repository, a CI token of a private
+// issuer - except a user flagged external, through its session and through each of its tokens. The anonymous subject, a Bastion
+// registration and the CI token of a public issuer (Q-AUTHZ-268 as changed on 2026-12-10) are not internal. private admits none of them without a grant, public every one, and no level gives a write. The subject
 // carries no channel: a request through a Bastion is the same subject (TestR_BAS_008_AForwardAndACheckAreDecidedOnTheCallersSubject
 // in internal/api/edge), so this table is its answer as well.
 func TestR_AUTHZ_030_WhoReadsByEachLevel(t *testing.T) {
@@ -48,6 +48,9 @@ func TestR_AUTHZ_030_WhoReadsByEachLevel(t *testing.T) {
 	f := newFixture().repo("npm-private", "local", "npm", "").repo("npm-internal", "local", "npm", "").repo("npm-public", "local", "npm", "")
 	f.levels("npm-private", "private", "private").levels("npm-internal", "internal", "internal").levels("npm-public", "public", "public")
 	e := newTestEngine(t, f, nil)
+
+	publicCI := ciSubject(frozenOf("101", systemTier("gitlab-com/acme", nil)))
+	publicCI.CI.PublicIssuer = true
 
 	type row struct {
 		name     string
@@ -63,7 +66,8 @@ func TestR_AUTHZ_030_WhoReadsByEachLevel(t *testing.T) {
 		{"a technical token of an instance service account", bearer(Subject{Kind: principal.KindServiceAccount, ID: "sa-1", Name: "monitor"}), true},
 		{"a technical token of a project service account", bearer(Subject{Kind: principal.KindServiceAccount, ID: "sa-2", Name: "web/partner"}), true},
 		{"a technical token of a repository service account", bearer(Subject{Kind: principal.KindServiceAccount, ID: "sa-3", Name: "web/npm-other/deployer"}), true},
-		{"a CI token", Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/acme"}, TokenID: "cit-1", AuthMethod: "bearer"}, true},
+		{"a CI token of a private issuer", Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/acme"}, TokenID: "cit-1", AuthMethod: "bearer"}, true},
+		{"a CI token of a public issuer", publicCI, false},
 		{"a Bastion registration", Subject{Kind: principal.KindBastion, ID: "b1", Name: "dmz"}, false},
 		{"the anonymous subject", anonSub, false},
 	}

@@ -160,24 +160,27 @@ func (q *Queries) AuthzEffectivePrincipals(ctx context.Context, ids []string) ([
 
 const authzExplainCIMapping = `-- name: AuthzExplainCIMapping :many
 SELECT m.id::text AS id, m.tier, coalesce(m.project_id::text, '')::text AS project_id, coalesce(pr.key, '')::text AS project_key,
-       m.enabled, m.grants
+       m.enabled, m.grants, i.public_issuer
   FROM ci_mappings m
+  JOIN ci_issuers i ON i.id = m.issuer_id
   LEFT JOIN project pr ON pr.id = m.project_id
  WHERE m.principal_id = $1::text::uuid
 `
 
 type AuthzExplainCIMappingRow struct {
-	ID         string
-	Tier       string
-	ProjectID  string
-	ProjectKey string
-	Enabled    bool
-	Grants     json.RawMessage
+	ID           string
+	Tier         string
+	ProjectID    string
+	ProjectKey   string
+	Enabled      bool
+	Grants       json.RawMessage
+	PublicIssuer bool
 }
 
 // The CI mapping of a principal, for the explanation of the mapping without a token (R-AUTHZ-024): its tier, the project of a
-// project's tier, whether it is enabled and its stored grants (claims.Spec: the groups by ID, the inline grants, templates
-// unrendered). At most one row: a mapping has one principal of its own (principal_id is unique).
+// project's tier, whether it is enabled, its stored grants (claims.Spec: the groups by ID, the inline grants, templates
+// unrendered) and whether its issuer is public (Q-CI-112: a public issuer's token is not internal). At most one row: a mapping has
+// one principal of its own (principal_id is unique).
 func (q *Queries) AuthzExplainCIMapping(ctx context.Context, principalID string) ([]AuthzExplainCIMappingRow, error) {
 	rows, err := q.db.Query(ctx, authzExplainCIMapping, principalID)
 	if err != nil {
@@ -194,6 +197,7 @@ func (q *Queries) AuthzExplainCIMapping(ctx context.Context, principalID string)
 			&i.ProjectKey,
 			&i.Enabled,
 			&i.Grants,
+			&i.PublicIssuer,
 		); err != nil {
 			return nil, err
 		}

@@ -10011,7 +10011,9 @@ wiki level apart from the artifacts, and a user flag `external`.
   rule built until then (a user through a session or a personal token, not flagged external, not through a Bastion) is gone.
   Amended by the owner on 2026-11-29: a user is external if its own flag is set or it is a member of at least one group that
   marks its members external, otherwise internal; the installation setting `newUsersExternal`, which the development agent had
-  added on its own, is gone (Q-AUTH-230).
+  added on its own, is gone (Q-AUTH-230). Amended by the owner on 2026-12-10: the token of a public CI issuer (gitlab.com,
+  github.com) is not internal; it reads what is `public` and what its mappings grant, and a private CI's token stays internal
+  (Q-AUTHZ-268, [spec/ci-federation.md](spec/ci-federation.md) Q-CI-112).
 - The wiki is the documentation Quader serves or shows apart from the files; one coordinate part decides it, asked through
   `formats.Route.Wiki`, `Host.WikiReadable`, `x-quader-part: wiki` and `authz.ReadScope.MayReadWiki`; a caller who reads the
   artifacts but not the wiki gets the refusal of a read on a wiki route and documents without the wiki members (R-AUTHZ-034,
@@ -11476,7 +11478,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-265](spec/authorization.md#q-authz-265--a-repository-is-never-more-open-than-its-project-and-lowering-a-project-lowers-its-repositories) | A repository is never more open than its project, and lowering a project lowers its repositories | Decided by the development agent | (a) Bound by the project; lowering cascades in one transaction | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTHZ-266](spec/authorization.md#q-authz-266--the-wiki-of-a-repository-is-never-more-open-than-its-artifacts) | The wiki of a repository is never more open than its artifacts | Decided by the development agent | (a) Wiki at most artifacts | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTHZ-267](spec/authorization.md#q-authz-267--an-administrator-sets-the-level-of-a-project-its-owner-sets-the-levels-of-its-repositories-within-it) | An administrator sets the level of a project, its Owner sets the levels of its repositories within it | Decided by the development agent | (a) Project by `projects:write`, repositories by the Owner or `repositories:write-config` up to the project, the default by `security-settings:write` | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated), [ADR-204](#adr-204--an-administrator-restricts-visibility-levels-to-administrators) |
-| [Q-AUTHZ-268](spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-and-that-users-tokens) | Every authenticated subject is internal, except a user flagged external and that user's tokens | Decided by the owner on 2026-11-20 | (d), the owner's. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
+| [Q-AUTHZ-268](spec/authorization.md#q-authz-268--every-authenticated-subject-is-internal-except-a-user-flagged-external-that-users-tokens-and-the-token-of-a-public-ci) | Every authenticated subject is internal, except a user flagged external, that user's tokens and the token of a public CI | Decided by the owner on 2026-11-20 | (d), the owner's; since 2026-12-10 without the tokens of a public CI issuer. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTHZ-269](spec/authorization.md#q-authz-269--a-level-reads-beside-the-grants-the-token-scope-narrows-internal-and-nothing-narrows-public-but-the-endpoint) | A level reads beside the grants; the token scope narrows `internal`, and nothing narrows `public` but the endpoint | Decided by the development agent | (a) A read source in the union; the scope narrows `internal`, not `public`; the endpoint first | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTHZ-270](spec/authorization.md#q-authz-270--the-wiki-is-the-documentation-quader-serves-or-shows-apart-from-the-files-never-a-file-inside-an-artifact) | The wiki is the documentation Quader serves or shows apart from the files, never a file inside an artifact | Decided by the development agent | (a), with the table of R-AUTHZ-034 per format: npm the `readme` and `readmeFilename` of the full package document and the README operation; NuGet the README route and the README operation; Ansible Galaxy the README operation and the documentation surfaces of T-19; OCI, Debian and generic none. | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 | [Q-AUTHZ-271](spec/authorization.md#q-authz-271--a-caller-who-reads-the-artifacts-but-not-the-wiki-gets-the-refusal-of-a-read-on-a-wiki-route-and-documents-without-the-wiki-members) | A caller who reads the artifacts but not the wiki gets the refusal of a read on a wiki route, and documents without the wiki members | Decided by the development agent | (a) Route: refusal of a read; document: members absent; UI: tab absent | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
@@ -12101,10 +12103,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-96 questions on [spec/ci-federation.md](spec/ci-federation.md).
+97 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 96 questions</summary>
+<summary>Q-CI: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12204,6 +12206,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-109](spec/ci-federation.md#q-ci-109--a-gitlab-token-without-job_project_id-is-refused) | A GitLab token without `job_project_id` is refused | Decided by the development agent on 2026-12-09 | (a) `job_project_id` is a required claim of the GitLab profile | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) |
 | [Q-CI-110](spec/ci-federation.md#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo) | `pull_request_target` is refused on GitHub and Forgejo | Decided by the development agent on 2026-12-09 | (a) The profile's `forkEvents` refuse it with `fork_pipeline_refused` | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) |
 | [Q-CI-111](spec/ci-federation.md#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself) | A private issuer is a CI of the organization itself | Decided by the owner on 2026-12-09 | (a), the owner's. | — |
+| [Q-CI-112](spec/ci-federation.md#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens) | The bundle records whether the issuer is public, and switching an issuer public ends its tokens | Decided by the development agent on 2026-12-10 | (a) The bundle carries `publicIssuer` as the exchange read it; switching the issuer public revokes its tokens | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
 
 </details>
 

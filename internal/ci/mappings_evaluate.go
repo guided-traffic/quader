@@ -194,7 +194,8 @@ func (s *MappingService) dryRunClaimGroups(ctx context.Context, is Issuer, cs []
 func (s *MappingService) bundleOf(is Issuer, sel Selection, c claims.Claims) claims.Frozen {
 	id := is.Profile().Roles.Of(c)
 	f := claims.Frozen{
-		Version: claims.FrozenVersion, Issuer: is.Name, IssuerID: is.ID, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath,
+		Version: claims.FrozenVersion, Issuer: is.Name, IssuerID: is.ID, PublicIssuer: is.PublicIssuer, RepositoryID: id.RepositoryID,
+		RepositoryPath: id.RepositoryPath,
 	}
 	for _, ct := range sel.Contributions {
 		f.Add(ct.Frozen())

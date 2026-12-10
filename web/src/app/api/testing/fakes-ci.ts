@@ -1168,7 +1168,7 @@ function repositoriesOf(pipelines: readonly CiViewPipeline[]): CiViewRepository[
       }
     }
     for (const [repository, set] of actions) {
-      const row = rows.get(repository) ?? { ...factOf(repository), everyCiToken: false, actions: [], pipelineCount: 0, pipelines: [] };
+      const row = rows.get(repository) ?? { ...factOf(repository), everyPrivateCiToken: false, actions: [], pipelineCount: 0, pipelines: [] };
       const acts = [...set].sort();
       row.pipelines.push({ key: p.key, issuer: p.issuer, issuerKind: p.issuerKind, pin: p.pin, ref: p.ref, name: p.name ?? p.pin.values.join(', '), mappings: p.mappings.map((m) => m.mapping.name), actions: acts });
       rows.set(repository, { ...row, actions: [...new Set([...row.actions, ...acts])].sort(), pipelineCount: row.pipelines.length });

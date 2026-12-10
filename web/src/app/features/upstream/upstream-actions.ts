@@ -177,7 +177,7 @@ export class UpstreamActions {
           ? $localize`:@@wellknown.all-on.title-one:Switch on 1\u00a0registry?`
           : $localize`:@@wellknown.all-on.title:Switch on ${n}:count:\u00a0registries?`,
       lines: [
-        $localize`:@@wellknown.all-on.text:Each is Internal once it is on: everyone signed in who is not marked external, people and their pipelines and service accounts, can pull through it, directly and through every virtual repository that lists it. Quader contacts each registry when a client asks for something it has not stored.`,
+        $localize`:@@wellknown.all-on.text:Each is Internal once it is on: everyone signed in who is not marked external, people, service accounts and the pipelines of your organization's own CI, can pull through it, directly and through every virtual repository that lists it. Quader contacts each registry when a client asks for something it has not stored.`,
       ],
       items: off.map((r) => r.displayName),
       confirmLabel: $localize`:@@wellknown.all-on.confirm:Switch all on`,
