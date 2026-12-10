@@ -430,7 +430,7 @@ Acceptance criteria:
   1.5.7 in the e2e set is its standing check.
 - Creating a repository writes one sealed key; the publisher's signature is kept and not served (integration area `terraformlocal`).
 
-- **Built** (TF-4): the table `tf_signing_keys` (migration `00229_terraform_providers.sql`); the creation hook bound in
+- **Built** (TF-4): the table `tf_signing_keys` (migration `00230_terraform_providers.sql`); the creation hook bound in
   [wire_formats.go](../../../internal/app/wire_formats.go) calls `CreateFirstKey` of
   [internal/formatdata/terraform/keys.go](../../../internal/formatdata/terraform/keys.go) for a local repository only, which generates
   the key with `openpgp.GenerateRSA`, dated an hour before the database's clock so that a replica whose clock lags may sign at once,

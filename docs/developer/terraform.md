@@ -29,8 +29,8 @@ repositories of the plan are not built yet; the status line of each requirement 
   key of `signedBy` (`Store.PublicKey`).
 - **The format's tables are for the screens, the tombstones, the reindex and the key.** `tf_versions`, `tf_files` and `tf_tombstones`
   (migration [00228](../../internal/meta/postgres/migrations/00228_terraform_versions.sql), extended by
-  [00229](../../internal/meta/postgres/migrations/00229_terraform_providers.sql) with `protocols`, `signed_by` and `h1`) are written by
-  the storage hooks in the transaction that writes or removes the item; `tf_signing_keys` (00229) by the creation hook.
+  [00230](../../internal/meta/postgres/migrations/00230_terraform_providers.sql) with `protocols`, `signed_by` and `h1`) are written by
+  the storage hooks in the transaction that writes or removes the item; `tf_signing_keys` (00230) by the creation hook.
 - **Every local repository has a key from its creation.** `bindTerraformCreateHook` of
   [wire_formats.go](../../internal/app/wire_formats.go) registers the creation hook (Q-REPO-273, Q-REPO-520); `CreateFirstKey` of
   [keys.go](../../internal/formatdata/terraform/keys.go) generates an RSA-3072 key dated an hour before the database's clock, seals the

@@ -1,6 +1,6 @@
 // Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003 to R-TF-008, R-TF-011): the
 // statements on tf_versions, tf_files, tf_tombstones and tf_signing_keys (internal/meta/postgres/queries/terraform.sql, migrations 00228
-// and 00229), behind the Store interface that internal/formats/terraform declares, the signing keys of the local repositories (generated
+// and 00230), behind the Store interface that internal/formats/terraform declares, the signing keys of the local repositories (generated
 // at the creation, sealed with the stored-secret key ring, opened only to sign), and the job terraform-reindex that rebuilds the module
 // rows from the stored archives. The format runs no SQL; this package holds it, and the composition root binds one value per replica. It
 // is a domain package: the values that cross it are those of internal/formats/terraform/rows, a leaf.
@@ -21,7 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migrations 00228 and 00229 are data (R-BAK-004, R-TF-008): a restore brings back the rows of the stored versions with
+// The tables of migrations 00228 and 00230 are data (R-BAK-004, R-TF-008): a restore brings back the rows of the stored versions with
 // their items, the tombstones that keep a deleted number from being published again, and the signing keys with their sealed private
 // keys, so that the restored signatures verify with the keys the download answers name; the reindex rebuilds the module rows, never a
 // tombstone or a key.
