@@ -3,8 +3,10 @@
 package chart_test
 
 import (
+	"encoding/xml"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -47,7 +49,7 @@ func TestR_VULN_024_PromtoolRules(t *testing.T) {
 	})
 	t.Run("R-OPS-046 promtool test rules", func(t *testing.T) {
 		t.Parallel()
-		runPromtool(t, dir, promtool, "test", "rules", "rules_test.yaml")
+		runPromtoolGroups(t, promtool, at(pr, "spec"), testFile)
 	})
 
 	t.Run("R-OPS-046 every alert has a test that fires and a test that stays silent", func(t *testing.T) {
@@ -83,6 +85,132 @@ func TestR_VULN_024_PromtoolRules(t *testing.T) {
 			}
 		}
 	})
+}
+
+// promtoolGroup is what runPromtoolGroups reads of a test group of rules_test.yaml.
+type promtoolGroup struct {
+	Name        string `yaml:"name"`
+	InputSeries []struct {
+		Series string `yaml:"series"`
+	} `yaml:"input_series"`
+	AlertRuleTest []struct {
+		Alertname string `yaml:"alertname"`
+	} `yaml:"alert_rule_test"`
+	PromqlExprTest []any `yaml:"promql_expr_test"`
+}
+
+// runPromtoolGroups runs `promtool test rules` once per test group of testFile, the groups as parallel subtests: one promtool
+// runs the groups of a file one after the other, and the chart's took about a minute. Each run gets the file unchanged, selects
+// its group by --run with the whole name, and a rule file of its own (promtoolGroupRules); since a --run that matches nothing
+// passes, the JUnit report of the run must list exactly that group.
+func runPromtoolGroups(t *testing.T, promtool string, spec any, testFile []byte) {
+	t.Helper()
+	var parsed struct {
+		Tests []promtoolGroup `yaml:"tests"`
+	}
+	if err := yaml.Unmarshal(testFile, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Tests) == 0 {
+		t.Fatal("rules_test.yaml has no test group")
+	}
+	seen := map[string]bool{}
+	for _, g := range parsed.Tests {
+		if g.Name == "" || seen[g.Name] {
+			t.Fatalf("test group %q: every group of rules_test.yaml needs a name of its own, by which its run selects it", g.Name)
+		}
+		seen[g.Name] = true
+	}
+	observable := promtoolRulesObservable(spec)
+	for _, g := range parsed.Tests {
+		t.Run(g.Name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			rules, err := yaml.Marshal(promtoolGroupRules(spec, g, observable))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "rules.yaml"), rules, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "rules_test.yaml"), testFile, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			runPromtool(t, dir, promtool, "test", "rules", "--run", "^"+regexp.QuoteMeta(g.Name)+"$", "--junit", "junit.xml", "rules_test.yaml")
+			raw, err := os.ReadFile(filepath.Join(dir, "junit.xml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var junit struct {
+				Cases []struct {
+					Name string `xml:"name,attr"`
+				} `xml:"testsuite>testcase"`
+			}
+			if err := xml.Unmarshal(raw, &junit); err != nil {
+				t.Fatalf("the JUnit report: %v\n%s", err, raw)
+			}
+			if len(junit.Cases) != 1 || junit.Cases[0].Name != g.Name {
+				t.Errorf("promtool ran %v, want the one group %q", junit.Cases, g.Name)
+			}
+		})
+	}
+}
+
+// promtoolRulesObservable reports whether a test group observes only the alerts it names and the rules that read its series. A
+// group observes the alerts it names, and an evaluation error of any rule, which ends it; a rule that reads none of its series
+// evaluates over no data, where it cannot fail and gives the same result in every group. That holds while no rule reads what
+// another writes or selects series by their name: no recording rule, no expression over ALERTS or ALERTS_FOR_STATE or __name__.
+func promtoolRulesObservable(spec any) bool {
+	for _, g := range list(spec, "groups") {
+		for _, r := range list(g, "rules") {
+			if at(r, "record") != nil || strings.Contains(str(r, "expr"), "ALERTS") || strings.Contains(str(r, "expr"), "__name__") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// promtoolGroupRules is the rule file one test group runs against: when the rules are observable (promtoolRulesObservable) and the
+// group has no promql_expr_test, the alerts it names and every rule whose expression reads a metric of its input series; otherwise
+// every rule. promtool evaluates every rule of the file at each step of a group, and a group names one or a few of the chart's
+// alerts: restricted, the groups take about a fifth of the CPU, with the same assertions and the same evaluation errors.
+func promtoolGroupRules(spec any, g promtoolGroup, observable bool) any {
+	if !observable || len(g.PromqlExprTest) > 0 {
+		return spec
+	}
+	named := map[string]bool{}
+	for _, a := range g.AlertRuleTest {
+		named[a.Alertname] = true
+	}
+	var reads []*regexp.Regexp
+	for _, s := range g.InputSeries {
+		metric, _, _ := strings.Cut(s.Series, "{")
+		if metric = strings.TrimSpace(metric); metric == "" { // a series named by __name__ inside the braces
+			return spec
+		}
+		reads = append(reads, regexp.MustCompile(`(^|[^A-Za-z0-9_:])`+regexp.QuoteMeta(metric)+`($|[^A-Za-z0-9_:])`))
+	}
+	var groups []any
+	for _, rg := range list(spec, "groups") {
+		kept := []any{}
+		for _, r := range list(rg, "rules") {
+			keep := named[str(r, "alert")]
+			for _, re := range reads {
+				keep = keep || re.MatchString(str(r, "expr"))
+			}
+			if keep {
+				kept = append(kept, r)
+			}
+		}
+		copied := map[string]any{}
+		for k, v := range rg.(map[string]any) {
+			copied[k] = v
+		}
+		copied["rules"] = kept
+		groups = append(groups, copied)
+	}
+	return map[string]any{"groups": groups}
 }
 
 // TestR_VULN_024_PrometheusRuleValues (R-VULN-024, R-HA-045): the values of metrics.prometheusRule.

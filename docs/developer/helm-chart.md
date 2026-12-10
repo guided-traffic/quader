@@ -795,7 +795,10 @@ alerts' series, it has no exception.
   [prometheusrule_test.go](../../test/chart/prometheusrule_test.go) and a row to R-HA-045.
 
 [tests/rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml) is rendered from `ci/monitoring.yaml` as release `quader` in the
-namespace `default` and run with the pinned promtool (`make chart-test` fetches it, see [The Bastion chart](#the-bastion-chart)).
+namespace `default` and run with the pinned promtool (`make chart-test` fetches it, see [The Bastion chart](#the-bastion-chart)). Each
+test group runs in a promtool of its own, selected by its name, so every group needs a name of its own; its rule file holds the alerts it
+names and the rules that read its input series, the only rules a group can observe while the file has no recording rule and no
+expression reads `ALERTS` or `__name__` (otherwise it gets every rule, `promtoolGroupRules` in [vuln_rules_test.go](../../test/chart/vuln_rules_test.go)).
 
 ## Value sets and tests
 
@@ -822,13 +825,14 @@ with the install command when it differs) and no cluster. The tests run `helm te
 the output; they are named after the requirement they verify (`R-HA-002 …`, `R-HA-061 …`), which
 is where the coverage generator reads the IDs from.
 
-The package runs in 65 s on the development machine (measured 2026-12-10), most of it the promtool rule test, with a limit of 5 minutes in `test.sh`:
+The package runs in 16 to 22 s on the development machine (measured 2026-12-10), with a limit of 5 minutes in `test.sh`:
 
 | What | How it stays fast |
 |---|---|
 | every test and subtest | calls `t.Parallel()` first; `GOMAXPROCS` of them run at a time. A new one does too, and reads no variable another subtest writes |
 | `helm template` of the three charts | runs once per run and arguments (`helmRuns` in [chart_test.go](../../test/chart/chart_test.go), keyed by the digest of each `-f` file); a test gets its own parse of the output |
 | the binary for `quader admin config validate` | built once, started by `TestMain` beside the tests, without optimisation and symbols |
+| the promtool rule tests | one promtool per test group, the groups in parallel, each against the rules it observes (above) |
 
 | Test (subtest prefix) | Asserts |
 |---|---|

@@ -10,8 +10,8 @@ cd "$ROOT"
 mkdir -p .out
 
 status=0
-# The tests run in parallel, GOMAXPROCS at a time (65 s on the development machine on 2026-12-10). Five minutes leave a
-# loaded runner room and end a hung helm or promtool long before the job's 20.
+# The tests run in parallel, GOMAXPROCS at a time (16 to 22 s on the development machine on 2026-12-10).
+# Five minutes leave a loaded runner room and end a hung helm or promtool long before the job's 20.
 go test -tags chart -count=1 -timeout 5m -json ./test/chart/... > .out/test-chart.json || status=$?
 
 # Human-readable result: failures with their output, then the package line.
