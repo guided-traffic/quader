@@ -5084,6 +5084,15 @@ export const screens: readonly Screen[] = [
   { id: 'files-upload-quota', path: `${P}/repositories/assets/files`, kinds: ['power'], walk: quotaUpload, de: true, expected: [{ match: /^PUT \/api\/v1\/projects\/[^/]+\/repositories\/assets\/content\/.+ answered 507$/, why: 'the upload the walk answers with a reached storage quota' }] },
   { id: 'repository-settings-limits', path: `${P}/repositories/npmjs/settings`, kinds: owners, de: ['admin'], walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
   { id: 'project-usage', path: `${P}/usage`, kinds: owners, de: ['admin'], walk: usageWalk },
+  // A project the reader may not see, with no repository it reads there (R-UI-003, Q-UI-1903): "Not found, or no access", never which.
+  // A key nobody holds answers as one the reader may not see does (R-AUTHZ-016), so the state is the same for both.
+  {
+    id: 'project-no-access',
+    path: '/ui/projects/payments-ledger/repositories',
+    kinds: ['plain'],
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/projects\/payments-ledger answered 404$/, why: 'the project the page names is not one the reader sees' }],
+  },
   { id: 'project-usage-repository', path: `${P}/usage?repository=npmjs`, kinds: owners, walk: limitsModes },
   { id: 'project-usage-caller', path: `${P}/usage/user/${kinds.power}`, kinds: owners, de: ['admin'], walk: usageDetailWalk },
   { id: 'repository-settings-restricted', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: restrictedSettings },

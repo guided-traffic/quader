@@ -90330,5 +90330,23 @@
         <target>Bitten Sie einen Eigentümer des Projekts oder einen Administrator um Zugriff. Die Seite zeigt es von selbst, sobald Sie es lesen dürfen.</target>
       </segment>
     </unit>
+    <unit id="no-access.project-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:187</note>
+      </notes>
+      <segment>
+        <source>This project does not exist, or you may not see it.</source>
+        <target>Dieses Projekt existiert nicht, oder Sie dürfen es nicht sehen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.project">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:188</note>
+      </notes>
+      <segment>
+        <source>You may not see this project.</source>
+        <target>Sie dürfen dieses Projekt nicht sehen.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

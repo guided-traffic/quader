@@ -7,7 +7,7 @@ import { FAILURE_WORDS, callText, callsOf } from './failure-report';
 import { TechnicalDetails } from './technical-details';
 
 /** What a refused read was about: the sentence of the state names it. */
-export type NoAccessSubject = 'repository' | 'item' | 'package' | 'version';
+export type NoAccessSubject = 'repository' | 'item' | 'package' | 'version' | 'project';
 
 /** The address of the admin area's explainer, as an entry point links it (R-UI-003). */
 export interface NoAccessExplain {
@@ -24,10 +24,10 @@ export function isNoAccess(error: ApiError | null | undefined): boolean {
 }
 
 /**
- * The no-access state (R-UI-003, Q-UI-1812): what a signed-in reader sees where the page of a repository, a file or folder, a package or a
- * version answers a read with `404` or `403`. A `404` is the same answer for what does not exist and for what the reader may not read
- * (R-AUTHZ-016), so the state says both and never which; only a `403`, whose answer already said that the coordinate exists, says "No
- * access". It names who can help, folds the answer's status, call and request ID under **Technical details**, and reads again by itself
+ * The no-access state (R-UI-003, Q-UI-1812): what a signed-in reader sees where the page of a repository, a file or folder, a package, a
+ * version or a project (Q-UI-1903) answers a read with `404` or `403`. A `404` is the same answer for what does not exist and for what the
+ * reader may not read (R-AUTHZ-016), so the state says both and never which; only a `403`, whose answer already said that the
+ * coordinate exists, says "No access". It names who can help, folds the answer's status, call and request ID under **Technical details**, and reads again by itself
  * once a minute while it is seen (R-UI-213), so the page appears once access is granted. `explain` is the entry into **Explain access**
  * (Q-UI-1813) that the page offers a reader who may explain: the reader's own account on this coordinate; the state itself reads no
  * session, so a view of the Bastion could show it too.
@@ -182,6 +182,10 @@ export class NoAccess {
         return hidden
           ? $localize`:@@no-access.version-hidden:This version does not exist, or you may not read it.`
           : $localize`:@@no-access.version:You may not read this version.`;
+      case 'project':
+        return hidden
+          ? $localize`:@@no-access.project-hidden:This project does not exist, or you may not see it.`
+          : $localize`:@@no-access.project:You may not see this project.`;
       default:
         return hidden
           ? $localize`:@@no-access.repository-hidden:This repository does not exist, or you may not read it.`

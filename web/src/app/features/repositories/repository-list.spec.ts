@@ -12,7 +12,7 @@ import { addressValues, browserStorage, button, expectAccessible, renderScreen, 
 import { RepositoryList } from './repository-list';
 
 /** The list as the router opens it at `url`, its route and query bound to its inputs: a project's list or the list of every project. */
-async function routed(url: string, capabilities?: string[]): Promise<HTMLElement> {
+async function routed(url: string, capabilities?: string[], setup?: (repositories: FakeRepositoriesApi) => void): Promise<HTMLElement> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -28,6 +28,7 @@ async function routed(url: string, capabilities?: string[]): Promise<HTMLElement
     ],
   });
   if (capabilities) (TestBed.inject(SessionApi) as FakeSessionApi).meResult = { capabilities };
+  setup?.(TestBed.inject(RepositoriesApi) as FakeRepositoriesApi);
   await TestBed.inject(SessionStore).load();
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
@@ -199,6 +200,28 @@ describe('Repository list', () => {
     expect(text(across)).toContain('generic-local');
     expect(text(across)).not.toContain('New repository');
     expect([...across.querySelectorAll('a')].some((a) => (a.getAttribute('href') ?? '').startsWith('/admin'))).toBe(false);
+  });
+
+  it('R-UI-003 a project the caller may not see, with no repository it reads there, says not found or no access and never which', async () => {
+    const hidden = await routed('/projects/secret/repositories');
+    const state = hidden.querySelector('[data-testid="no-access"]')!;
+    expect(text(state.querySelector('h1')!)).toBe('Not found, or no access');
+    expect(text(state)).toContain('This project does not exist, or you may not see it.');
+    expect(text(state)).toContain('ask whoever gave you the address, or an administrator');
+    expect(text(state.querySelector('quader-technical-details')!)).toContain('404');
+    expect(hidden.querySelector('quader-data-table')).toBeNull();
+    expect(text(hidden)).not.toContain('New repository');
+    await expectAccessible(hidden);
+    // A repository of the project that the caller reads by a grant is listed: the project's refusal hides nothing it may read (Q-UI-1903).
+    const granted = await routed('/projects/shared/repositories', undefined, (fake) =>
+      fake.repositories.push({ ...fake.repositories[0]!, key: 'npm-shared', project: 'shared', format: 'npm' }),
+    );
+    expect(granted.querySelector('[data-testid="no-access"]')).toBeNull();
+    expect(text(granted)).toContain('npm-shared');
+    // A project the caller sees is not read again, and its list stands.
+    const seen = await routed('/projects/web/repositories');
+    expect(seen.querySelector('[data-testid="no-access"]')).toBeNull();
+    expect(text(seen)).toContain('generic-local');
   });
 
   it('R-UI-020 "Load more" continues the cursor walk', async () => {

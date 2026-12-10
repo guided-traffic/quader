@@ -14512,10 +14512,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-970 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+971 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 970 questions</summary>
+<summary>Q-UI: 971 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15489,6 +15489,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1900](spec/api-and-ui.md#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names) | A stacked cell's link stands on the line's top, so its first line is the name's | Decided by the development agent | (a) A stacked cell's link stands on the line's top (`td[data-label] a:not(.btn) { vertical-align: top }` in `_list-screens.scss`) | — |
 | [Q-UI-1901](spec/api-and-ui.md#q-ui-1901--a-typed-name-in-a-sentence-the-screen-builds-stays-as-typed) | A typed name in a sentence the screen builds stays as typed | Decided by the development agent | (a) The code wraps a typed name with two private-use characters (`typedName`), and `<quader-sentence>` shows each as a `span` marked `translate="no"`, the rest as text | — |
 | [Q-UI-1902](spec/api-and-ui.md#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower) | A token's hint stays on one line, cut with an ellipsis where its line is narrower | Decided by the development agent | (a), in the token lists of [token-table.ts](../web/src/app/shared/access/token-table.ts), [technical-token-table.ts](../web/src/app/features/service-accounts/technical-token-table.ts) and [usage-tables.ts](../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. | — |
+| [Q-UI-1903](spec/api-and-ui.md#q-ui-1903--a-project-the-reader-may-not-see-says-not-found-or-no-access-and-never-which) | A project the reader may not see says not found or no access, and never which | Decided by the development agent | (a) Where the project list does not know the project, the page reads the project (`GET /projects/{key}`); a refusal (`404`, `403`) while the reader lists no repository of it shows the no-access state with the project's sentences | — |
 
 </details>
 

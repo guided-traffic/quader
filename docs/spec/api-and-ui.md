@@ -4453,6 +4453,18 @@ selected tab live in query parameters; a version of a package is an object with 
     the reader's own account, the repository, its path and `read`. A package's and a version's state has none: their pages name a
     project and a package, not the repository the explainer asks about. The package and the version views show the state to a
     signed-in reader only; a Bastion's pages, which share the views, keep their error notice.
+- Route guards only shape navigation; the API decides (R-UI-005). When a screen's first API call
+  answers 403, the screen shows a "no access" state with the missing permission and, for callers
+  with `policies:read`, a link to the explainer.
+- **A project the reader may not see** ([Q-UI-1903](#q-ui-1903--a-project-the-reader-may-not-see-says-not-found-or-no-access-and-never-which)):
+  its page `/projects/{key}/repositories`, where the reader reads no repository of it, shows the no-access state
+  (`<quader-no-access>` of [no-access.ts](../../web/src/app/shared/no-access.ts)) in place of an empty list. The project's own read
+  (`GET /api/v1/projects/{key}`) decides: a `404`, the answer for a project that does not exist and for one the reader may not see
+  (R-AUTHZ-016), says both and never which ("Not found, or no access", "This project does not exist, or you may not see it."), why
+  Quader answers both alike, and to ask whoever gave the address or an administrator; a `403` says "No access" and "You may not see this
+  project."; **Technical details** fold the status, the call and the request ID; the state reads again by itself while it is seen
+  (R-UI-213), so the list appears once access is granted. A reader who reads a repository of the project through a policy, without
+  being its member, sees the list of those repositories.
 - Every route sets a page title ("Packages – Quader") through a `TitleStrategy`.
 
 Acceptance criteria:
@@ -37946,6 +37958,27 @@ built-in profile's unchanged one, which is the UI's own word (`profileNameIn` of
 [usage-budgets.ts](../../web/src/app/features/usage/usage-budgets.ts) and the steps of
 [limit-explain.ts](../../web/src/app/features/usage/limit-explain.ts). **Applied:** R-UI-214. Tests: `sentence.spec.ts`; the usage's
 Vitest cases (`usage.spec.ts`: the names kept in the rule's sentence, the heading and the explanation's steps).
+
+### Q-UI-1903 · A project the reader may not see says not found or no access, and never which
+
+Status: **Decided by the development agent** (2026-12-10), with the no-access state of the repository pages (R-UI-003); it stands until
+the owner objects.
+
+Context: `/projects/{key}/repositories` of a project the reader may not see (an address from a colleague, a bookmark of a membership
+that ended) showed the page of an empty project, "There is no repository yet.", as if the project existed and were empty. The project
+list holds only the projects the reader sees, so the page could not tell a hidden project from an empty one without asking.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Where the project list does not know the project, the page reads the project (`GET /projects/{key}`); a refusal (`404`, `403`) while the reader lists no repository of it shows the no-access state with the project's sentences (chosen) | One read more, only for a project the list does not hold | Says what the API says and nothing more: a `404` never tells a hidden project from a missing one; a reader with a grant on one repository of the project still lists it | The page waits for the list before it decides |
+| (b) The state whenever the project's read refuses | Simpler condition | No list read | Hides the repositories a policy lets the reader read in a project the reader is no member of |
+| (c) The empty list, as before | Nothing to build | — | Says "There is no repository yet." of a project that may not exist |
+
+**Choice:** (a). The state is the shared one of the repository pages, with the subject `project` and its two sentences; it is not a
+second component. A filter that matches nothing keeps the list's own empty state. **Applied:** R-UI-003;
+[repository-list.ts](../../web/src/app/features/repositories/repository-list.ts) (`noAccess`, `readAgainRefused`),
+[no-access.ts](../../web/src/app/shared/no-access.ts). Tests: `repository-list.spec.ts` (`R-UI-003 a project the caller may not see,
+with no repository it reads there, says not found or no access and never which`); the render `project-no-access`.
 
 ## What this does not cover
 

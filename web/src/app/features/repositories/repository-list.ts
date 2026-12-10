@@ -42,6 +42,8 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { ErrorNotice } from '../../shared/error-notice';
+import { NoAccess, isNoAccess } from '../../shared/no-access';
+import { ProjectsApi } from '../../api/projects-api';
 import { JobProgress } from '../../shared/job-progress';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
@@ -110,6 +112,7 @@ export function listAdmits(
     DataTable,
     Disclosure,
     ErrorNotice,
+    NoAccess,
     FilterCategory,
     FilterPanel,
     JobProgress,
@@ -216,6 +219,34 @@ export class RepositoryList {
     return this.session.has('repositories:read-config') || this.session.canWriteRepositories(row.project);
   }
   private readonly projects = inject(ProjectContext);
+  private readonly projectsApi = inject(ProjectsApi);
+  /**
+   * The project of the page, read only where the projects the caller sees do not hold it (R-UI-003, Q-UI-1903): its answer is the
+   * refusal the no-access state shows, with its call and request ID. A project the caller sees is not read again.
+   */
+  private readonly unseenProject = resource({
+    params: () => {
+      const key = this.projectKey();
+      return this.inProject() && key && this.projects.loaded() && !this.projects.failure() && !this.projects.current() ? key : undefined;
+    },
+    loader: ({ params }) => this.projectsApi.get(params),
+  });
+  private readonly unseenFailure = failureOf(this.unseenProject);
+  /**
+   * The no-access state in place of the page (Q-UI-1903): the project refused its read with `404` or `403`, and the list, unfiltered,
+   * holds no repository. A caller who reads some of the project's repositories by a grant, but not the project, sees those.
+   */
+  protected readonly noAccess = computed<ApiError | null>(() => {
+    const f = this.unseenFailure();
+    if (!f || !isNoAccess(f) || this.filtered()) return null;
+    return this.list.loaded() && !this.list.error() && this.list.items().length === 0 ? f : null;
+  });
+  /** The state's read once a minute (R-UI-213): the projects, the project and the list, so access granted shows the page. */
+  protected readAgainRefused(): void {
+    void this.projects.refresh();
+    this.unseenProject.reload();
+    void this.list.reload();
+  }
   protected readonly heading = $localize`:@@repo.list.heading:Repositories`;
   /**
    * The one muted line under the heading in a project (Q-UI-317): its description, and for its plain user (at most a reader, no
