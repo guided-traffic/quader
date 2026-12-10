@@ -64,11 +64,13 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// stage 3 (R-SIG-061 to R-SIG-078, the gate per repository) the P2 entry BEYOND-019. Several object-store connections (R-STOR-050 to
 	// R-STOR-063, stage 1 of the stored content) list the P2 entries STOR-011, STOR-012 and STOR-015. The curation of a remote repository
 	// (remote-curation.md, R-CUR-001 to R-CUR-023) lists the P1 entries SEC-007, SEC-032, SEC-035 and SEC-037 and the P2 entries SEC-029,
-	// RMT-027 and ART-044. The chart view of formats/oci.md (R-OCI-042) lists the P1 entry PKG-OCI-018.
+	// RMT-027 and ART-044. The chart view of formats/oci.md (R-OCI-042) lists the P1 entry PKG-OCI-018. formats/huggingface.md (R-HF-001
+	// to R-HF-017, block L's L1) lists the P2 entries PKG-HF-001 to PKG-HF-004, PKG-HF-006 to PKG-HF-009, PKG-HF-012, PKG-HF-013 and
+	// PKG-HF-018.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 350},
-		prioP2:    {884, 60},
+		prioP2:    {884, 71},
 		prioLater: {374, 2},
 		prioOut:   {72, 0},
 	}
@@ -90,11 +92,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 807 {
-			t.Errorf("listed entries: got %d, want 807", got)
+		if got := m.countSpecified(m.Features); got != 818 {
+			t.Errorf("listed entries: got %d, want 818", got)
 		}
-		if got := m.countOpen(m.Features); got != 1432 {
-			t.Errorf("not listed entries: got %d, want 1432", got)
+		if got := m.countOpen(m.Features); got != 1421 {
+			t.Errorf("not listed entries: got %d, want 1421", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -256,8 +258,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// IAM-039).
 		// 1458 since the repository caps are gone and the generic format answers checksum files (R-REPO-007 and R-STOR-044 removed,
 		// R-GENERIC-019 added, all P1; the owner's O1 of 2026-12-06, Q-STOR-643).
-		if len(m.Reqs) != 1458 || count[prioMVP] != 753 || count[prioP1] != 666 || count[prioP2] != 38 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1458 (753, 666, 38)",
+		// 1477 since Hugging Face models are read through a remote (R-HF-001 to R-HF-017, R-REPO-078 and R-STOR-114, nineteen P2
+		// requirements of block L's L1).
+		if len(m.Reqs) != 1477 || count[prioMVP] != 753 || count[prioP1] != 666 || count[prioP2] != 57 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1477 (753, 666, 57)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

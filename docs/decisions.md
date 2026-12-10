@@ -12921,6 +12921,28 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
+### Q-HF
+
+15 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-HF-1](spec/formats/huggingface.md#q-hf-1--one-format-huggingface-at-apihuggingface-on-the-page-formatshuggingfacemd-with-the-prefix-r-hf) | One format `huggingface` at `/api/huggingface/`, on the page `formats/huggingface.md` with the prefix `R-HF` | Decided by the development agent | (a) `huggingface`, display name "Hugging Face" | — |
+| [Q-HF-2](spec/formats/huggingface.md#q-hf-2--l1-builds-the-class-remote-for-models-local-virtual-datasets-and-xet-are-l3) | L1 builds the class `remote` for models; local, virtual, datasets and Xet are L3 | Decided by the development agent | (a) Remote, models only | — |
+| [Q-HF-3](spec/formats/huggingface.md#q-hf-3--the-repository-url-is-the-clients-endpoint-with-a-path-and-l1-binds-no-host-root) | The repository URL is the client's endpoint, with a path, and L1 binds no host root | Decided by the development agent | (a) `HF_ENDPOINT=<base>/api/huggingface/<project>/<repo>` | — |
+| [Q-HF-4](spec/formats/huggingface.md#q-hf-4--no-xet-every-xet-signal-is-removed-and-files-over-50-gb-stay-out-of-reach) | No Xet: every Xet signal is removed, and files over 50 GB stay out of reach | Decided by the development agent | (a) Remove every signal; plain HTTP for every client | — |
+| [Q-HF-5](spec/formats/huggingface.md#q-hf-5--a-branch-or-tag-resolves-by-a-stored-model-info-for-600-s-everything-a-commit-addresses-is-immutable) | A branch or tag resolves by a stored model info for 600 s; everything a commit addresses is immutable | Decided by the development agent | (a) 600 s for a name, never expiring for a commit | — |
+| [Q-HF-6](spec/formats/huggingface.md#q-hf-6--files-are-stored-by-commit-a-file-unchanged-in-a-new-commit-is-fetched-again-in-l1) | Files are stored by commit; a file unchanged in a new commit is fetched again in L1 | Decided by the development agent | (a), with (b) deferred. | — |
+| [Q-HF-7](spec/formats/huggingface.md#q-hf-7--quader-answers-head-of-resolve-from-the-listing-and-never-forwards-it) | Quader answers `HEAD` of `resolve` from the listing and never forwards it | Decided by the development agent | (a) From the commit's listing | — |
+| [Q-HF-8](spec/formats/huggingface.md#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page) | A commit's listing is fetched whole, stored once and served in one page | Decided by the development agent | (a) All pages merged into one document, served in one page | — |
+| [Q-HF-9](spec/formats/huggingface.md#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1) | Every file is verified: LFS files by SHA-256, git files by their git blob SHA-1 | Decided by the development agent | (a) Always verified | — |
+| [Q-HF-10](spec/formats/huggingface.md#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer) | Errors in the Hub's shape; an upstream refusal the format reads is its own answer | Decided by the development agent | (a) `{"error"}` (the `npm` shape) with `X-Error-Code` and `X-Error-Message`; `RepoNotFound` and `GatedRepo` of the upstream read by the format | — |
+| [Q-HF-11](spec/formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field) | A remote's artifact limit is 50 GB, the client's own limit, as a value in the field | Decided by the development agent | (a) 50,000,000,000 for a new remote of the format | — |
+| [Q-HF-12](spec/formats/huggingface.md#q-hf-12--the-model-info-of-one-revision-and-a-head-of-one-file-are-the-probes) | The model info of one revision and a `HEAD` of one file are the probes | Decided by the development agent | (a), the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja`: what `from_pretrained` reads of a safetensors model at its top level. | — |
+| [Q-HF-13](spec/formats/huggingface.md#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts) | The setup names the endpoint and the token, no timeouts | Decided by the development agent | (a); the guide names `HF_HUB_DOWNLOAD_TIMEOUT` under troubleshooting. | — |
+| [Q-HF-14](spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp) | The e2e clients are `hf` and llama.cpp | Decided by the development agent | (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp | — |
+| [Q-HF-15](spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account) | A gated model is read with the remote's one Hub account | Decided by the development agent | (a) The remote's token; every reader reads what its account accepted | — |
+
 ### Q-IMP
 
 9 questions on [spec/import.md](spec/import.md).
@@ -13718,10 +13740,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-260 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+264 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 260 questions</summary>
+<summary>Q-REPO: 264 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13985,6 +14007,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-503](spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new) | Every writer gives an upstream secret again where it would go somewhere new | Decided by the development agent on 2026-12-09 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` | — |
 | [Q-REPO-504](spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes) | A change of `ansible.authUrl` is a change of where the credential goes | Decided by the development agent on 2026-12-09 | (a) Any difference of the member counts: set, moved (host or path) or removed | — |
 | [Q-REPO-505](spec/repositories-and-proxy.md#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it) | The cache of a disabled remote is deleted on request, by a job, and a remote that serves keeps it | Decided by the development agent on 2026-12-09 | (a) `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache` with `manage`, only for a remote that is disabled; `202` with the job `remote-cache-delete`, which removes every cached file in batches of 500 through the item store as `remote-cache-cleanup` does, the person as the actor of each removal, `repository.cache_deleted` for the request | — |
+| [Q-REPO-510](spec/repositories-and-proxy.md#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for) | A client's request pre-empts a background fetch of the artifact it asks for | Decided by the development agent | (b) The client pre-empts it | — |
+| [Q-REPO-511](spec/repositories-and-proxy.md#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest) | The withheld tail leaves at verification when the address fixes the digest | Decided by the development agent | (b) At verification when a digest of SHA-256 or stronger is fixed by the address | — |
+| [Q-REPO-512](spec/repositories-and-proxy.md#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own) | A format reads an upstream's 401 or 403 as an answer of its own | Decided by the development agent | (b) An optional reader on the remote adapter | — |
+| [Q-REPO-513](spec/repositories-and-proxy.md#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too) | The wait of a rate limit is read from the `t` of the field `RateLimit` too | Decided by the development agent | (b) Read `t` | — |
 
 </details>
 
@@ -14252,10 +14278,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-295 questions on [spec/storage.md](spec/storage.md).
+297 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 295 questions</summary>
+<summary>Q-STOR: 297 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14554,6 +14580,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-645](spec/storage.md#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path) | A link opens only while its creator may deploy to its path | Decided by the development agent on 2026-12-09 | (a) Decided at every request: the creator is an active user whose own decision allows `deploy` on the path | — |
 | [Q-STOR-646](spec/storage.md#q-stor-646--a-link-is-shown-again-to-its-creator-only) | A link is shown again to its creator only | Decided by the development agent on 2026-12-09 | (a) The creator, through a session with a recent sign-in, with the creation's rights now; `POST …/links/{linkId}/reveal` | — |
 | [Q-STOR-647](spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access) | A link whose creator lost access stays and comes back with the access | Decided by the development agent on 2026-12-09 | (a) It stays, shown as `creatorWithoutAccess`, and opens again when the access returns | — |
+| [Q-STOR-700](spec/storage.md#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit) | A remote's fill is bounded by its artifact limit, not by the upload limit | Decided by the development agent | (b) A fill bounded by the remote's limit, an upload by the upload limit | — |
+| [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | — |
 
 </details>
 

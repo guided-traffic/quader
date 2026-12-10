@@ -3,7 +3,8 @@
 Status: built, except R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
 entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031,
-R-REPO-036 (custom upstream headers) and the named proxies of R-REPO-037, all P1.
+R-REPO-036 (custom upstream headers) and the named proxies of R-REPO-037, all P1. Not built either: R-REPO-078 (P2, what a remote of large files needs of the engine; the
+Hugging Face plan's package P-REPO).
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -4364,6 +4365,52 @@ Acceptance criteria:
   `upstream_digest_missing`.
 - The stub changes the `integrity` of an already cached version: the cached tarball keeps being served
   unchanged, `npm ci` fails with `EINTEGRITY`, and a `proxy.upstream_digest_changed` event exists.
+
+### R-REPO-078 · What a remote of large files needs of the engine
+Priority: **P2** · Covers: quader-only
+
+Not built: package P-REPO of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md). Needed by
+[formats/huggingface.md](formats/huggingface.md) R-HF-010 and R-HF-011, whose files run to 50 GB and whose clients read with short
+timeouts; each rule holds for every format.
+
+1. **A client's request takes an artifact from a background fetch**
+   ([Q-REPO-510](#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for)). A client's request that finds
+   the flight of the artifact it asks for led by a background fetch (a pass, a background download, a run of R-REPO-055) whose upstream
+   exchange has not ended raises `mirror_yield` for the repository at once, as a client fetch that waits for a slot does (R-REPO-055),
+   and waits only for that flight's release: the pre-empted flight is released with `failed`, and the client's request leads a fetch of
+   its own and streams it (R-REPO-041). The flight lock names whether its holder is a background fetch. A background fetch past its
+   exchange is not pre-empted; a client then waits for its commit
+   ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
+2. **The withheld tail leaves once the body is verified against a digest its address fixes**
+   ([Q-REPO-511](#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest)). When the artifact's announced
+   digest is SHA-256 or stronger and the format declares it fixed by the request's address (a commit's listing, a by-hash path, a digest
+   in the URL), the leader's client receives the withheld tail (R-REPO-041) once the body is verified and the format's inspection passed,
+   before the commit. A commit that then fails, or that loses to another flight, costs the store its entry and the client nothing: both
+   flights verified the same digest. Without such a digest the tail waits for the commit, as R-REPO-041 says.
+3. **A format reads an upstream's refusal as an answer of its own**
+   ([Q-REPO-512](#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own)). A remote adapter may implement an
+   optional reader of an upstream's 401 or 403 (beside `StoodChallengeReader` of [remote.go](../../internal/formats/remote.go), without
+   needing an `Authenticator`) that names the answer: missing (404 with a negative entry, as `StoodMissing` does) or a refusal of the
+   format's own (status, code and message, which the format's `WriteError` renders). Neither counts against the upstream's circuit, and
+   the refusal is not cached. Without the reader a 401 or 403 stays 502 `upstream_auth_failed` (R-REPO-029, `classifyStatusSniffed` of
+   [classify.go](../../internal/proxy/classify.go)).
+4. **The wait of a rate limit is read from the field `RateLimit` too**
+   ([Q-REPO-513](#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too)). Besides `Retry-After`,
+   `RateLimit-Reset` and `X-RateLimit-Reset` (`RateLimitOf` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go)), the wait is
+   the parameter `t` of the structured field `RateLimit` (`"<policy>";r=<remaining>;t=<seconds>`), as `huggingface.co` sends it
+   ([llm-models.md](../projektplan/llm-models.md) §2.5, [V-live]); `Retry-After` wins where both are present.
+
+Acceptance criteria:
+
+- Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it and receives its first byte from
+  its own fetch within 100 ms of the release; a background fetch whose exchange has ended is not pre-empted.
+- Unit (`internal/proxy`): with the commit held on purpose, the leader's client of a body verified against a SHA-256 its address fixes
+  receives its last byte; with a SHA-1 alone the last 64 KiB wait for the commit.
+- Unit (`internal/proxy`): an adapter's reader turns a 401 into a 404 with a negative entry and a 403 into its own refusal; neither moves
+  the circuit.
+- Unit (`internal/proxy/upstream`): `RateLimit: "resolvers";r=0;t=135` waits 135 s; with `Retry-After: 10` beside it, 10 s.
+- Integration (`proxy`, shard a): with a client-serving replica and a worker, the worker's background download of a stub artifact that
+  arrives at 1 KiB per 100 ms is pre-empted by a client's request on the replica, whose first byte arrives within 2 s.
 
 ### R-REPO-042 · Unexpected content types
 Priority: **MVP** · Covers: RMT-023
@@ -11613,6 +11660,80 @@ operations, [operations-and-observability.md](operations-and-observability.md) (
 (unit, microseconds), `TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest` (integration, `ocilocal`, one replica, bytes of data,
 about 2 s; a holder of `manage` without `delete` refused, a holder of `delete` alone admitted), the cases of `upstream-registry.spec.ts`, `upstream-registries.spec.ts` and `settings-sections.spec.ts` (Vitest).
 
+### Q-REPO-510 · A client's request pre-empts a background fetch of the artifact it asks for
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a client that asks for an artifact a background fetch is transferring joins that flight (R-REPO-055) and receives no byte until
+the flight has committed, or until `proxy.fetch_wait_timeout_seconds` (120 s) let it fetch for itself. A probe of a Hugging Face model
+starts the background download of its files while the client that sent the probe fetches the same files
+([formats/huggingface.md](formats/huggingface.md) R-HF-012); a file of 40 GB takes minutes, and `huggingface_hub` reads with a timeout of
+seconds [NV: 10 s by the catalog].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As today | The client waits for the background fetch's flight | Nothing to build | No byte for up to 120 s, then a second full fetch; the client's timeout fails the attempt first |
+| (b) The client pre-empts it (chosen) | `mirror_yield` at once; the client's request leads and streams | R-REPO-055's signal and pre-emption as they are, extended by one trigger; clients first | The background's partial transfer is discarded; the lock names its holder's kind |
+| (c) Followers read the leader's growing spool | No second transfer | Saves the transfer | Only on the leader's replica: a background download runs on the worker, which serves no client, so the case at hand is not covered |
+| (d) A waiter fetches unstored after a short bound | Every wait ends | Covers client against client too | A second full transfer per waiter; a range passed through unverified, around the malware gate |
+
+**Choice:** (b). The background download finds the file stored by the client's fetch later and costs nothing then (R-REPO-065).
+
+**Applied in the spec:** R-REPO-078 rule 1; H-2927 for what stays.
+
+### Q-REPO-511 · The withheld tail leaves at verification when the address fixes the digest
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: R-REPO-041 withholds the last 64 KiB until the entry has committed, because a duplicate flight on another replica may have
+committed different bytes first ([artifact.go](../../internal/proxy/artifact.go), `artifactBody`: `tee.finish` after `Items.Commit`). A
+commit of 40 GB takes minutes; its client receives no byte meanwhile and gives up with the file complete and verified.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As today | The tail after the commit | No two flights' clients see different bytes | Large artifacts fail at their last 64 KiB on clients with a read timeout |
+| (b) At verification when a digest of SHA-256 or stronger is fixed by the address (chosen) | The format declares it; else as today | Two flights of one address verify one digest, so their bytes cannot differ; the client completes while the store commits | A failed commit leaves the client with bytes the store does not hold, which a next request fetches again |
+| (c) At verification for every verified body | Simplest | — | Without an address-fixed digest two flights may verify different announced digests (a document refreshed between them): R-REPO-026's "no client completes a download whose bytes differ" breaks |
+
+**Choice:** (b).
+
+**Applied in the spec:** R-REPO-078 rule 2.
+
+### Q-REPO-512 · A format reads an upstream's 401 or 403 as an answer of its own
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `classifyStatusSniffed` answers every upstream 401 and 403 with 502 `upstream_auth_failed`, "refused the repository's
+credentials"; only a format with a token handshake reads a stood 401 as missing (`StoodChallengeReader`, Q-OCI-127). The Hub answers a
+gated model 401 or 403 `GatedRepo` [V-code] and, by its client's handling, an anonymous request for a private or unknown model 401
+`RepoNotFound` [NV].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As today | 502 for both | Nothing to build | The client reports a server error for a model it may not read, and retries it |
+| (b) An optional reader on the remote adapter (chosen) | Missing, or the format's own refusal | The format knows its upstream's codes; the engine stays free of formats | One more optional interface |
+| (c) Hub codes in the engine's classification | `X-Error-Code` read in `classify.go` | No interface | The engine learns one upstream's headers |
+
+**Choice:** (b).
+
+**Applied in the spec:** R-REPO-078 rule 3; [formats/huggingface.md](formats/huggingface.md) R-HF-010.
+
+### Q-REPO-513 · The wait of a rate limit is read from the `t` of the field `RateLimit` too
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `RateLimitOf` keeps `RateLimit` and `RateLimit-Policy` for display and reads the wait from `Retry-After`, `RateLimit-Reset` or
+`X-RateLimit-Reset`; the Hub sends the wait as `t` of `RateLimit` [V-live] and may send no `Retry-After` [NV].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As today | No hint: the circuit's open period | — | A limit of the Hub's five-minute window is waited for as long as the circuit says, not as the Hub says |
+| (b) Read `t` (chosen) | One parameter of a structured field | The upstream's own wait; the IETF draft's form, which other registries may take up | — |
+
+**Choice:** (b).
+
+**Applied in the spec:** R-REPO-078 rule 4.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -11770,3 +11891,20 @@ that answers with a Bearer challenge and a repository without a credential is `l
 anonymous login without a scope answers `200` at Docker Hub, `403` at ghcr.io and GitLab and `401` at Quay, R-REPO-064), so a private
 registry that lets no one in without an account and a public one look the same. What makes it real: a repository without an account
 pointed at a registry whose images are private. The first pull answers the registry's refusal (R-OCI-021).
+
+### H-2927 · A client waits without a byte for an artifact another client is fetching, or any fetch is committing
+
+Component: the flights of R-REPO-026. Subject: a client that asks for an artifact while another client's fetch of it runs (a follower on
+the same replica, a waiter on another), or while any fetch of it commits. Live for every format. The client receives nothing until the
+entry has committed, or for `proxy.fetch_wait_timeout_seconds` (120 s), after which it fetches the whole artifact again; a resume after a
+dropped connection is such a request while the first fetch runs on, detached; a drain cancels a fill still running 5 s before its deadline
+(R-STOR-004 step 8). R-REPO-078 closes it for a background fetch only. What makes it real: an artifact whose transfer or commit lasts longer
+than a client's read timeout (a model file of tens of GB, `huggingface_hub`'s seconds); the client's retry after the commit is served from
+the store.
+
+### H-2928 · A range of an artifact that is not stored waits for the whole artifact
+
+Component: the remote request path (R-REPO-025). Subject: a client that resumes with `Range` an artifact the remote has not stored. Live for
+every format. The whole artifact is fetched first, then the range is served: the client receives no byte for the whole transfer and the
+commit. What makes it real: a resume of a large file after a fill failed or was cut; `huggingface_hub` and llama.cpp resume with
+`Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)).

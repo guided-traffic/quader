@@ -20,10 +20,10 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 68.1% (350 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 37.2% (807 of 2,167) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 37.7% (818 of 2,167) | measured from `Covers:` lines |
 | Catalog features | 2,239 on 60 pages | measured from catalog headings |
-| Spec requirements | 1,458 on 25 pages (753 MVP, 666 P1, 38 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 642 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 1,477 on 26 pages (753 MVP, 666 P1, 57 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 647 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 350 | 164 | 68.1% | 70 |
-| **P2** | 884 | 60 | 824 | 6.8% | 13 |
+| **P2** | 884 | 71 | 813 | 8.0% | 13 |
 | **Later** | 374 | 2 | 372 | 0.5% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,239 | 807 | 1,432 | 36.0% | 478 |
+| **Total** | 2,239 | 818 | 1,421 | 36.5% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -97,7 +97,7 @@ Each page name links to that page's section of the checklist.
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 7 | 27 |
 
-Per-format pages (38 pages, 782 features, 192 specified):
+Per-format pages (38 pages, 782 features, 203 specified):
 
 <details>
 <summary>38 format pages</summary>
@@ -128,7 +128,7 @@ Per-format pages (38 pages, 782 features, 192 specified):
 | [Git LFS format](checklist.md#git-lfs-format-pkg-lfs) | 9 | 0 | 0 | 9 | 0 | 0 | 0 | 9 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | 24 | 0 | 4 | 19 | 1 | 0 | 0 | 24 |
 | [Hex package format (Elixir and Erlang)](checklist.md#hex-package-format-elixir-and-erlang-pkg-hex) | 18 | 0 | 0 | 18 | 0 | 0 | 0 | 18 |
-| [Hugging Face models and datasets](checklist.md#hugging-face-models-and-datasets-pkg-hf) | 18 | 0 | 0 | 15 | 3 | 0 | 0 | 18 |
+| [Hugging Face models and datasets](checklist.md#hugging-face-models-and-datasets-pkg-hf) | 18 | 0 | 0 | 15 | 3 | 0 | 11 | 7 |
 | [LuaRocks package format](checklist.md#luarocks-package-format-pkg-lua) | 18 | 0 | 0 | 17 | 1 | 0 | 0 | 18 |
 | [Nix package format](checklist.md#nix-package-format-pkg-nix) | 20 | 0 | 0 | 19 | 1 | 0 | 0 | 20 |
 | [Opkg package format](checklist.md#opkg-package-format-pkg-opkg) | 8 | 0 | 0 | 8 | 0 | 0 | 0 | 8 |

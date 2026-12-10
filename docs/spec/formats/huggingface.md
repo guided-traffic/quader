@@ -1,0 +1,750 @@
+# Hugging Face model repositories
+
+Status: specification, not built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features),
+row L1; the packages are in [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md)). This page specifies phase L1: a remote
+repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets, uploads and Xet are L3 and stay in
+[Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
+
+This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
+`huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
+immutable; how Quader answers `HEAD` of `resolve` itself with the headers the clients read; how files of up to 50 GB are fetched,
+verified and stored; how the Hub's errors, gated models and rate limits reach a client; what a probe downloads; and the tests.
+Mechanisms shared by all formats are owned by other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Remote request path, flights, the withheld tail, bounds, credentials, redirects, presets, probes | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-033, R-REPO-039 to R-REPO-041, R-REPO-062, R-REPO-065, R-REPO-078) |
+| Spool, commit, serving with `Range`, signed links | [storage.md](../storage.md) (R-STOR-004, R-STOR-005, R-STOR-012, R-STOR-070, R-STOR-071, R-STOR-114) |
+| Delivery rules, the upstream catalogue, the download queue | [remote-curation.md](../remote-curation.md) (R-CUR-003, R-CUR-007, R-CUR-011) |
+| Malware verdicts and the download gate | [malware-scanning.md](../malware-scanning.md) (R-MAL-001, R-MAL-008, R-MAL-013) |
+| Format contract, kit, untrusted input | [architecture.md](../architecture.md) (R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+| What one download is | [operations-and-observability.md](../operations-and-observability.md) (R-OPS-049) |
+
+Covers: [formats/huggingface.md](../../features/formats/huggingface.md) (`PKG-HF-*`); [Catalog coverage](#catalog-coverage) lists every
+entry with what L1 builds, what stays for L3 and what is not offered.
+
+External references, normative wherever this page does not say otherwise: [Hub API](https://huggingface.co/docs/hub/api),
+[`huggingface_hub` constants.py](https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/constants.py) and
+[file_download.py](https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/file_download.py),
+[Hub rate limits](https://huggingface.co/docs/hub/rate-limits), [gated models](https://huggingface.co/docs/hub/models-gated),
+[llama.cpp common/download.cpp](https://github.com/ggml-org/llama.cpp/blob/master/common/download.cpp),
+[RFC 9110, section 14](https://www.rfc-editor.org/rfc/rfc9110#section-14) (ranges).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<base>` | Quader's public base URL of the endpoint the request arrived on; `https://quader.example.com` in examples (# example) |
+| `<repo URL>` | `<base>/api/huggingface/<projectKey>/<repoKey>`, without a trailing slash: the value of `HF_ENDPOINT`; route paths below are relative to it |
+| `{org}/{name}` | a model ID: `Qwen/Qwen2.5-0.5B-Instruct` (# example) |
+| `{rev}` | a branch, a tag or a commit, as the client writes it in a URL (`main`, `v1.0`, `refs%2Fpr%2F1`) |
+| `{commit}` | a commit: 40 lower-case hexadecimal characters |
+| `$QUADER_TOKEN` | a Quader token (`qdr_pat_…`, `qdr_sat_…` or `qdr_cit_…`, INV-8) |
+
+Project and repository keys in examples (# example): the project `ml` with `hf` (remote of `https://huggingface.co/`). A client is
+therefore pointed at Quader with `HF_ENDPOINT=https://quader.example.com/api/huggingface/ml/hf`.
+
+Marks: [V] verified in this repository's code, with the file and function; [V-code], [V-doc], [V-live] as the research
+[llm-models.md](../../projektplan/llm-models.md) marks them (sources read 2026-11-27); [V-read] read for this page on 2026-12-10;
+[NV] not verified. A section sign (§2.2) names a section of llm-models.md.
+
+Priorities: every requirement below is **P2** (catalog priority of `PKG-HF-*`), built first among the formats because the owner put block L
+first after the beta features (2026-11-28, [decisions.md](../../projektplan/decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)).
+
+## Client and library behaviour this page relies on
+
+<details>
+<summary>What the clients do, read in their sources, and what is not verified</summary>
+
+| Fact | How it was verified | Where this page uses it |
+|---|---|---|
+| `huggingface_hub` builds every URL below `HF_ENDPOINT`: `{ENDPOINT}/api/models/…` and `{ENDPOINT}/{repo_id}/resolve/{revision}/{filename}`; transformers and diffusers download through it | [V-code] constants.py, transformers `utils/hub.py`, diffusers `hub_utils.py` (llm-models.md §2.2) | R-HF-001, R-HF-003 |
+| The `HEAD` of `resolve` sends `Accept-Encoding: identity` and reads `X-Repo-Commit`, `X-Linked-Etag` else `ETag`, `X-Linked-Size` else `Content-Length`, `Location` and the Xet signals; a missing `X-Repo-Commit` or ETag is a hard error | [V-code] `get_hf_file_metadata` (§2.2) | R-HF-006 |
+| The ETag is the file's identity and the client's cache key: the SHA-256 for LFS and Xet files, the git blob SHA-1 for files in git; the tree names them as `lfs.oid` and `oid` | [V-code] `hf_hub_url`; [V-live] `openai-community/gpt2` (§2.2) | R-HF-005 to R-HF-007 |
+| `snapshot_download` on `main` reads `sha` of the model info (asserted 40 hex) and lists files by `tree/{rev}?recursive=true`, paged by `Link: rel="next"`; v0.25 to v0.36 read `siblings` of `revision/{rev}` | [V-code] `_snapshot_download.py` at main, v0.25.0, v0.36.0 (§2.2) | R-HF-004, R-HF-005 |
+| `paths-info` is a form-encoded `POST` (`paths=…&paths=…`) | [V-code] `get_paths_info`; [V-live] (§2.2) | R-HF-005 |
+| transformers asks for `tree/{rev}/additional_chat_templates`; the Hub answers 404 `EntryNotFound` | [V-code] `list_repo_templates`; [V-live] (§2.2) | R-HF-005 |
+| Downloads read 10 MiB chunks and retry up to five times with `Range: bytes=<n>-`; a `200` to a range restarts; the final size is compared with the expected size; no SHA-256 is checked | [V-code] `http_get` (§2.2) | R-HF-007, R-HF-011 |
+| Plain HTTP refuses a file over 50,000,000,000 bytes (`MAX_HTTP_DOWNLOAD_SIZE`) and asks for `hf_xet` | [V-code] file_download.py, constants.py (§2.2) | R-HF-011, H-2921 |
+| Errors are typed by `X-Error-Code`: `RepoNotFound`, `RevisionNotFound`, `EntryNotFound`, `GatedRepo`, `EgressLimitReached`; a gated model without a token answers 401 `GatedRepo`; a missing file answers 404 `EntryNotFound` with `X-Repo-Commit`, which the client caches as an absence | [V-code] `hf_raise_for_status`; [V-live] (§2.2) | R-HF-010 |
+| With `hf_xet` installed the client uses Xet for a file only when the answer carries `X-Xet-Hash` and `Link rel="xet-auth"` or `X-Xet-Refresh-Route`; `snapshot_download` skips the `HEAD` of a tree entry with `xetHash` and asks `xet-read-token` | [V-code] `parse_xet_file_data_from_response`, `_xet_file_metadata_from_tree_cache` (§2.3) | R-HF-008 |
+| The Hub serves Xet-backed files over plain HTTP: `resolve` redirects to the CDN's bridge, which answers ranges with 206 | [V-doc] legacy-git-lfs; [V-live] (§2.3) | R-HF-006 |
+| The client sends `Authorization: Bearer` from `HF_TOKEN`; the configured endpoint counts as a Hub origin; redirects are followed only to Hub origins and the token is dropped for another host | [V-code] `utils/_headers.py`, `_httpx2_follow_hub_redirects_with_backoff` (§2.5) | R-HF-009 |
+| On a 429 the client sleeps for the `t` of the `RateLimit` field plus one second | [V-code] (§2.5) | R-HF-010 |
+| llama.cpp takes its endpoint from `MODEL_ENDPOINT`, then `HF_ENDPOINT`; reads `api/models/{repo}/refs` for `main`'s `targetCommit`, then `api/models/{repo}/tree/{commit}?recursive=true` (the first page only), then `{repo}/resolve/{commit}/{path}` | [V-code] common.cpp, download.cpp (§2.5, §4) | R-HF-004, R-HF-005, R-HF-013 |
+| llama.cpp's `HEAD` reads `ETag`, `Content-Length` and `Accept-Ranges`, not `X-Linked-Etag`, `X-Linked-Size` or `X-Repo-Commit`; a fresh download sends no `Range`; a resume sends `Range: bytes=<n>-` only when a partial file exists and `Accept-Ranges` is not `none`; a `200` or `416` to it deletes the partial file and fails the attempt, which is retried (three attempts, 2 s and 4 s apart); no size and no hash is checked after the download | [V-read] `common_download_file_single_online` in download.cpp at `master` | R-HF-006, R-HF-011, Q-HF-7 |
+| `huggingface_hub`'s cache keeps blobs by ETag and snapshots by commit (`models--{org}--{name}/blobs/{etag}`, `snapshots/{commit}/…`), so a client that holds a blob sends no `GET` for it | [V-code] constants.py (§2.2) | Q-HF-6 |
+
+Verified in this repository for this page: a route parameter keeps an encoded `/` inside its value ([route.go](../../../internal/formats/route.go),
+`Params`); the probe path of the upstream test is a path, a query would be escaped into it ([probe.go](../../../internal/proxy/upstream/probe.go),
+`probeURL`); the rest of the platform facts are cited where they are used.
+
+Not verified, and to be proven by the package that builds the mechanism (each named in the plan):
+
+- the default read timeouts of `huggingface_hub` (10 s by the catalog page, PKG-HF-008) and the statuses its download retries;
+- whether `huggingface_hub` strips a trailing slash of `HF_ENDPOINT`, and whether llama.cpp adds one to `MODEL_ENDPOINT` (the snippets
+  write the first without and the second with one);
+- llama.cpp's read timeout (set in `common_http_client`, not read) and whether it sends `HF_TOKEN` as a Bearer token;
+- whether the Hub answers 401 or 403 to an account that has not accepted a gated model, and 401 `RepoNotFound` to an anonymous request
+  for a private or unknown model;
+- the Hub's page size of a tree, whether a recursive tree names the directories, and whether `siblings` with `blobs=true` carry `xetHash`;
+- how the Hub answers a one-segment legacy name (`gpt2`) and a case variant of a name (a redirect is expected);
+- whether the Hub sends `Retry-After` with a 429.
+
+</details>
+
+## Requirements
+
+### R-HF-001 · The format `huggingface`, its class and the repository address
+Priority: **P2** · Covers: PKG-HF-001, PKG-HF-002, PKG-HF-012
+
+Quader MUST offer the format `huggingface` with the class `remote` (Q-HF-1, Q-HF-2). Its clients are `huggingface_hub` with everything
+built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) and llama.cpp's `-hf`.
+
+| Fact | Value |
+|---|---|
+| ID, display name, layout | `huggingface`, `Hugging Face`, `huggingface` |
+| Classes | `remote`; `local` and `virtual` are L3 (Q-HF-2) |
+| Protocol base path | `/api/huggingface/{project}/{key}/` |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Hugging Face (`huggingface`, `https://huggingface.co/`, the default), no extra hosts: the CDN a download is redirected to receives no credential (R-REPO-039); the well-known repository `upstream/huggingface` follows (R-REPO-066) |
+| Upstream test | probe path empty: the upstream URL itself (Q-HF-3) |
+| Cache periods of a remote | metadata 600 s, not-found 300 s (Q-HF-5) |
+| Artifact limit of a new remote | `limits.maxArtifactBytes` 50,000,000,000 (Q-HF-11) |
+| Pattern subject, package names | `name`: the model ID `{org}/{name}` (R-HF-002); normalization is the identity |
+| Priority members, pin rules, claims | no: no class `virtual` and no `local` in L1 |
+| Package document | `api/models/{org}/{name}`, the model info |
+| `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9) |
+| `DownloadUnit` | `DownloadUnitVersion`: the files of one commit that one caller fetches at once (R-OPS-049) |
+| Data port | none in L1: the remote's state is its stored documents and files |
+| Settings | the member `huggingface` of the repository document: `downloadFiles` (R-HF-012) |
+| Error shape | `npm` (`{"error": "<message>"}`) with the Hub's headers (R-HF-010) |
+| Signatures | none: `formats.NoSignatures`, the clients check no signature |
+| Bastion, exposure rules, vulnerability matching | none in L1 |
+
+**Address.** The repository URL is the client's endpoint, with its path ([Q-HF-3](#q-hf-3--the-repository-url-is-the-clients-endpoint-with-a-path-and-l1-binds-no-host-root)):
+
+```shell
+export HF_ENDPOINT=https://quader.example.com/api/huggingface/ml/hf      # example
+export HF_TOKEN=$QUADER_TOKEN
+hf download Qwen/Qwen2.5-0.5B-Instruct
+```
+
+No host-root binding is offered in L1: every L1 client takes an endpoint with a path. Raw file access (`/files/<projectKey>/<repoKey>/…`,
+INV-6) reads the stored files and documents at their canonical paths (R-HF-002).
+
+Acceptance criteria:
+
+- `GET <base>/api/v1/formats` lists `huggingface` with the class `remote`, the base path above and the one preset (integration,
+  `huggingfaceremote`).
+- `hf download` of a stub model through the address above writes every file of the model into the client's cache (e2e, R-HF-017).
+
+### R-HF-002 · Names, revisions and canonical paths
+Priority: **P2** · Covers: PKG-HF-004, PKG-HF-009
+
+- **Model ID.** One or two segments joined by `/`, each of `A-Z a-z 0-9 . _ -`, not starting or ending with `.` or `-`, without `--` or
+  `..`, at most 96 characters in all (the client's `validate_repo_id` [NV]). Another string is no name: 404 `RepoNotFound`. A one-segment
+  name is passed to the upstream as written; a redirect the upstream answers is followed (R-REPO-039) [NV]. The first segment `api`,
+  `datasets` and `spaces` is refused as a name, because the routes below take those words.
+- **Revision.** A branch, a tag or a commit, one path segment; an encoded `/` stays inside it (`refs%2Fpr%2F1`) [V: `Params`]. A string of
+  40 hexadecimal characters is a commit, compared in lower case; anything else names a branch or a tag and resolves to a commit by R-HF-004.
+- **File path.** Segments joined by `/`, none empty, `.` or `..`, no control characters, at most 1,024 bytes; another path answers 404
+  `EntryNotFound`.
+- **Canonical paths** (Q-HF-6):
+
+  | What | Stored at | Kind |
+  |---|---|---|
+  | A file of a commit | `models/{org}/{name}/{commit}/{path}` | artifact, immutable |
+  | Model info at a commit | `api/models/{org}/{name}/revision/{commit}` | metadata, immutable |
+  | Model info at a branch or tag, and at the default branch | `api/models/{org}/{name}/revision/{rev}`, `api/models/{org}/{name}` | metadata, 600 s |
+  | The listing of a commit (R-HF-005) | `api/models/{org}/{name}/tree/{commit}` | metadata, immutable |
+  | The refs | `api/models/{org}/{name}/refs` | metadata, 600 s |
+
+- **Coordinates.** The package is the model ID; a version is a commit. A version's screen names the branches and tags that resolve to it
+  in the stored refs (R-HF-014). `models/` leaves room for `datasets/` in L3.
+
+Acceptance criteria (unit): the grammar's table of names, revisions and paths, each refused case with its error code; the canonical path of
+each row above from a request.
+
+### R-HF-003 · The routes
+Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
+
+| Request | Answer | Requirement |
+|---|---|---|
+| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the model info as the upstream wrote it, every `xetHash` member removed; `sha` is the commit R-HF-004 resolved | R-HF-004 |
+| `GET api/models/{org}/{name}/tree/{rev}[/{path}]` with `recursive`, `expand`, `cursor`, `limit` | the entries of the commit's listing under `path`, in one page | R-HF-005 |
+| `POST api/models/{org}/{name}/paths-info/{rev}` (form `paths`, `expand`) | the entries of the listing the form names | R-HF-005 |
+| `GET api/models/{org}/{name}/refs` | the upstream's refs | R-HF-004 |
+| `HEAD {org}/{name}/resolve/{rev}/{path}` | the headers of R-HF-006, from the listing | R-HF-006 |
+| `GET {org}/{name}/resolve/{rev}/{path}` | the file, with `Range` | R-HF-006, R-HF-011 |
+| `GET api/whoami-v2` | `{"type": "user", "name": "<the caller's username>"}`, 401 for an anonymous caller | R-HF-009 |
+| `api/models/{org}/{name}/xet-read-token/…`, `datasets/…`, `api/datasets/…`, `spaces/…`, any other path | 404 `EntryNotFound` | R-HF-008 |
+| A write (`POST …/commit/…`, `…/preupload/…`, `api/repos/create`, an LFS batch) | 405 `method_not_allowed`: a remote is read-only | — |
+
+Request kinds (R-REPO-003): `resolve` is the artifact; model info, tree, paths-info and refs are metadata; `whoami-v2` is other. A
+`POST` of `paths-info` is a metadata read: it is answered from the stored listing and sends no `POST` upstream.
+
+Acceptance criteria (unit, `formattest` example per route; kit check of route matching): every row matches its examples and no other;
+`api/models/a/b/resolve/main/x` is no `resolve` of a model `api/models`, because the name grammar refuses `api` as its first segment.
+
+### R-HF-004 · A revision resolves to a commit
+Priority: **P2** · Covers: PKG-HF-009, PKG-HF-012
+
+- A request that names a branch, a tag or no revision reads the stored model info of that revision (`…/revision/{rev}`, or the model
+  info of the default branch) within its cache period of 600 s, else fetches it from the upstream, and takes its `sha` as the commit
+  ([Q-HF-5](#q-hf-5--a-branch-or-tag-resolves-by-a-stored-model-info-for-600-s-everything-a-commit-addresses-is-immutable)). The model
+  info a client reads and the `X-Repo-Commit` of a `resolve` it sends next come from the same stored document, so they name one commit.
+- A `sha` that is not 40 hexadecimal characters refuses the document: 502 (R-HF-016).
+- A request that names a commit reads the model info at that commit, stored once and kept: it never expires and is never revalidated.
+- **Held.** When the upstream answers 404 for a branch, a tag or the model, while the repository holds files of the commit it last
+  resolved the name to, the stored model info answers and its commit stays resolvable: a remote keeps what it holds
+  ([Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted), kit check 24's `Held` case).
+- **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
+  commit it then names reads by the rule above.
+- **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,
+  a refused commit on every route that names it or resolves to it, in the Hub's shape (R-HF-010); the refs list only the branches and
+  tags whose commits the rules deliver, as every format's documents list only delivered versions ([delivery.go](../../../internal/formats/delivery.go)).
+
+Acceptance criteria (integration, `huggingfaceremote`, stub of R-HF-017):
+
+- `GET api/models/t/tiny` and `HEAD t/tiny/resolve/main/config.json` name the same commit; after the stub moves `main` to a second commit,
+  both name the first until the period ends and the second after it, never one of each.
+- With the stub answering 404 for `t/tiny` after a file of commit C was fetched, `GET api/models/t/tiny/revision/main` answers C.
+
+### R-HF-005 · The listing of a commit: tree and paths-info
+Priority: **P2** · Covers: PKG-HF-006, PKG-HF-018
+
+- **One listing per commit** ([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page)): the first request
+  that needs a commit's entries fetches `api/models/{org}/{name}/tree/{commit}?recursive=true` from the upstream, every page (`Link:
+  rel="next"`), and stores the entries as one document. Each entry keeps `type`, `path`, `oid`, `size` and `lfs` (`oid`, `size`); every
+  other member, `xetHash` among them, is dropped.
+- **Tree.** `tree/{rev}[/{path}]` answers from the listing: with `recursive=true` every entry below `path`, else its direct children
+  (directories as entries of `type: "directory"`, derived from the paths), sorted as the upstream sorted them, in one page without `Link`.
+  `expand=true` is answered with the same entries (the Hub's extra members are not kept). A `path` that is neither a file nor a directory
+  of the listing answers 404 `EntryNotFound` with `X-Repo-Commit`.
+- **Paths-info** answers the entries of the paths the form names; a path the listing lacks is left out, as the Hub does.
+- A listing above the bounds of R-HF-016 is refused: 502.
+
+Acceptance criteria:
+
+- Unit: a recursive and a non-recursive tree of a three-level fixture, a sub-path, `additional_chat_templates` absent (404 `EntryNotFound`
+  with `X-Repo-Commit`), a paged upstream listing merged into one page, `xetHash` gone from every entry.
+- Integration (`huggingfaceremote`): a stub model whose tree spans three upstream pages is served in one page; a second request sends
+  nothing upstream.
+
+### R-HF-006 · `resolve`: the file and its headers
+Priority: **P2** · Covers: PKG-HF-007, PKG-HF-018
+
+- **`HEAD` is answered from the listing** ([Q-HF-7](#q-hf-7--quader-answers-head-of-resolve-from-the-listing-and-never-forwards-it)): Quader
+  resolves the revision (R-HF-004), finds the path in the commit's listing (R-HF-005) and answers `200` without asking the upstream for
+  the file:
+
+  | Header | Value |
+  |---|---|
+  | `X-Repo-Commit` | the commit |
+  | `ETag`, `X-Linked-Etag` | `"<oid>"`: `lfs.oid` (the SHA-256) of an LFS file, else `oid` (the git blob SHA-1); the same value in both, because llama.cpp reads `ETag` [V-read] |
+  | `Content-Length`, `X-Linked-Size` | the size of the listing |
+  | `Accept-Ranges` | `bytes` |
+  | `Content-Type` | `application/octet-stream` |
+
+  No `Location`, no `Link`, no `X-Xet-*` header. A path the listing lacks answers 404 `EntryNotFound` with `X-Repo-Commit`.
+- **`GET`** serves the stored file at `models/{org}/{name}/{commit}/{path}` with `X-Repo-Commit` and the headers of a stored answer
+  (R-STOR-012: `ETag` is the SHA-256, `Range` and `If-Range` honoured). On a miss the remote fetches `{upstream}/{org}/{name}/resolve/{commit}/{path}`,
+  follows the redirect to the CDN without the credential (R-REPO-039) and verifies the body (R-HF-007). Revision and path come from the
+  request, the commit from R-HF-004: the upstream is always asked by commit.
+- The `ETag` of a `GET` of a git file is its SHA-256, not the `oid` the `HEAD` named. `huggingface_hub` keys its cache by the
+  `HEAD`'s value [V-code]; llama.cpp fetches GGUF files, which the Hub keeps in LFS, so for them the two agree [I].
+- **Signed links** are never used: the route declares no `ClientDigest`, because neither client checks a digest (R-STOR-071; R-STOR-070
+  condition 1).
+- **Ranges** of a stored file are served by R-STOR-012. A range of a file not yet stored waits for the whole file (R-REPO-025,
+  [H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)).
+
+Acceptance criteria:
+
+- Unit: the headers of a `HEAD` for an LFS file and a git file; 404 `EntryNotFound` with `X-Repo-Commit`; no `X-Xet-*`, `Link` or
+  `Location`.
+- Integration (`huggingfaceremote`): a `HEAD` sends no request upstream once the listing is stored; a `GET` of `resolve/main/…` fetches
+  `resolve/<commit>/…` from the stub, follows its redirect to a second stub host without `Authorization`, and a `Range: bytes=4-` of the
+  stored file answers 206.
+- e2e: llama.cpp's `-hf` download of a stub GGUF ends with the file in its cache (R-HF-017).
+
+### R-HF-007 · Every file is verified
+Priority: **P2** · Covers: PKG-HF-007
+
+- An LFS file is verified against the SHA-256 of its listing entry, as a strong announced digest (R-REPO-041): a mismatch stores nothing,
+  cuts the leader's client before the withheld tail and answers its followers 502 `upstream_integrity_mismatch`.
+- A git file is verified against its git blob SHA-1 (`SHA-1("blob <size>\0" ‖ content)`) by the format's fill inspection
+  (`InspectFill`), with the same outcome on a mismatch.
+- `integrity.checksumPolicy` `ignore` and `pass-through` are refused on the format (422 `not_applicable`, `ChecksumAlwaysVerified`);
+  `require` holds for every file ([Q-HF-9](#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1)).
+
+Acceptance criteria (unit for the git blob digest; integration, `huggingfaceremote`, for both mismatches: the stub serves one wrong byte,
+the client's connection is cut, nothing is stored, a second request fetches again).
+
+### R-HF-008 · No Xet
+Priority: **P2** · Covers: PKG-HF-018
+
+Quader MUST NOT send any Xet signal: no `X-Xet-*` header, no `Link` with `rel="xet-auth"` or `rel="xet-reconstruction-info"`, no
+`xetHash` member in a document, no answer but 404 to `xet-read-token` ([Q-HF-4](#q-hf-4--no-xet-every-xet-signal-is-removed-and-files-over-50-gb-stay-out-of-reach)).
+A client with `hf_xet` installed then downloads by plain HTTP; no client setting is needed. Upstream Xet headers on a redirect or a
+document never reach a client, because Quader writes its own headers (R-HF-006) and rebuilds the listing (R-HF-005).
+
+Acceptance criteria (integration, `huggingfaceremote`: the stub sends every Xet signal of the research's live capture; no answer of Quader
+carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by HTTP).
+
+### R-HF-009 · Credentials: the client's and the upstream's
+Priority: **P2** · Covers: PKG-HF-003, PKG-HF-013
+
+- **Clients** send a Quader token as `Authorization: Bearer` from `HF_TOKEN`; Quader reads it as every Bearer token (R-AUTH-001). A
+  public repository is read anonymously. `api/whoami-v2` answers the caller's username, so `hf auth login --token` accepts a Quader
+  token [NV: the members the client needs]. The client's token never leaves Quader: Quader answers every route itself and never
+  redirects a client to the upstream or the CDN.
+- **The upstream** is reached anonymously or with one Hub access token per remote: `authMode: bearer` with the token as the password
+  (R-REPO-033), sent to `huggingface.co` only, never to the CDN (no extra host receives it, R-REPO-039). The token gives every reader of
+  the remote what its Hub account may read: its private models and the gated models it accepted
+  ([Q-HF-15](#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account); the catalog's security note of PKG-HF-013).
+
+Acceptance criteria (integration, `huggingfaceremote`: a stub model that answers only to the remote's token is read by a Quader token; the
+stub's CDN host receives no `Authorization`; an anonymous `whoami-v2` answers 401).
+
+### R-HF-010 · Errors in the Hub's shape
+Priority: **P2** · Covers: PKG-HF-018
+
+Every error on a route of the format carries the body `{"error": "<message>"}` and the headers `X-Error-Message: <message>` and, where a
+row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer)):
+
+| Case | Status | `X-Error-Code` |
+|---|---|---|
+| No such model at the upstream, or a model the caller may not read in the Quader repository (R-AUTHZ-016) | 404 | `RepoNotFound` |
+| The upstream answers 401 with `X-Error-Code: RepoNotFound` (an anonymous request for a private or unknown model [NV]) | 404 | `RepoNotFound` |
+| No such revision | 404 | `RevisionNotFound` |
+| No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
+| The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message says that the remote's Hub account must accept the model's conditions on the Hub | `GatedRepo` |
+| The upstream or Quader limits the rate (R-REPO-029) | 429 with `Retry-After` and `RateLimit: "quader";r=0;t=<seconds>`, which the client waits for [V-code] | — |
+| A file above the limit or the spool (R-HF-011) | 502 `upstream_item_too_large` | — |
+| Every other answer of the engine (R-REPO-029) | its status | — |
+
+An upstream refusal that the format reads as an answer of its own is neither counted against the upstream's circuit nor negatively cached
+(R-REPO-078 rule 3). The Quader 401 of a protected repository keeps its `WWW-Authenticate` challenge.
+
+Acceptance criteria (unit, the table from stub answers; integration, `huggingfaceremote`: `huggingface_hub`'s request sequence for a
+gated model, recorded in the test, ends with 403 `GatedRepo`).
+
+### R-HF-011 · Large files
+Priority: **P2** · Covers: PKG-HF-007, PKG-HF-012
+
+- **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 50000000000`, the client's own limit, as the value in the field
+  ([Q-HF-11](#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)). A file the listing declares
+  larger is refused at the `HEAD` and the `GET` with 502 `upstream_item_too_large`, before any byte is fetched.
+- **Spool.** A fill is bounded by the remote's limit and the replica's spool, not by `storage.upload.max_size`; a file the spool can
+  never hold is refused at once, naming the spool's size (R-STOR-114). The administrator's guide says to size the spool of the
+  `packages` replicas and of the `worker` for the largest model file times the fills that run at once.
+- **Streaming.** The leader's client receives the body while it arrives and the withheld tail once the body is verified, not after the
+  commit (R-REPO-078 rule 2); a background download a client asks for at the same time yields to the client (R-REPO-078 rule 1).
+- **Commit.** A file of 50 GB is committed in parts raised to fit the object store's 10,000 (R-STOR-006), within
+  `storage.upload.commit_deadline` (one hour by default) when the object store takes 14 MB/s or more.
+- **Ranges and resumes** follow R-HF-006: a resume of a stored file is a 206; a resume of a file another fetch still transfers waits
+  ([H-2927](../repositories-and-proxy.md#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
+
+Acceptance criteria — "large" is tested by a declared size and a few streamed bytes, never by a large body:
+
+- Integration (`huggingfaceremote`): a listing entry of 49,000,000,000 bytes on a remote with the default limit, on a replica whose spool
+  budget is 64 GiB (a figure of the accounting: 64 KiB are written), is admitted; the stub announces that `Content-Length`, streams 64 KiB
+  and stops: the client's connection is cut, nothing is stored, the budget is free again. On the stack's own spool budget the same entry
+  is refused at once, naming the spool (R-STOR-114); on a remote whose limit is 10 GiB it answers 502 `upstream_item_too_large` at the
+  `HEAD`, without a request for the file.
+- Unit (internal/proxy): the leader's client of a verified body receives its last byte while the commit is held on purpose (R-REPO-078).
+
+### R-HF-012 · Probes and what they download
+Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007
+
+The format's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-probe-starts-the-background-download-of-its-version),
+[Q-HF-12](#q-hf-12--the-model-info-of-one-revision-and-a-head-of-one-file-are-the-probes)):
+
+| Probe | What is downloaded |
+|---|---|
+| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the files of the commit whose paths match `huggingface.downloadFiles` |
+| `HEAD {org}/{name}/resolve/{rev}/{path}` | the file |
+
+The tree and paths-info are no probes: a client reads them to choose among the files. `huggingface.downloadFiles` is a list of patterns
+in the advanced settings of a remote, the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja` (`*` within a path segment,
+`**` across segments; at most 64 patterns of at most 256 characters). The background download's bounds are R-REPO-065's: 1,000 files and
+`limits.maxArtifactBytes` in sum.
+
+Acceptance criteria: unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with `formattest.MemRemote`; the row of
+`TestR_REPO_065_EveryFormatDeclaresItsProbes`.
+
+### R-HF-013 · Client setup and the guide
+Priority: **P2** · Covers: PKG-HF-008
+
+The setup snippets ([Q-HF-13](#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts)), each with the repository URL and the
+caller's token:
+
+| Client | Snippet |
+|---|---|
+| `hf` and `huggingface_hub` (transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) | `export HF_ENDPOINT=<repo URL>` and `export HF_TOKEN=<token>`; `hf download <org>/<name>` |
+| Python | the same variables, then `snapshot_download("<org>/<name>")` or `AutoModel.from_pretrained("<org>/<name>")` |
+| llama.cpp | `MODEL_ENDPOINT=<repo URL>/ HF_TOKEN=<token> llama-cli -hf <org>/<name>` |
+
+The guide (R-API-053) names the clients, the snippets, that desktop apps which ignore `HF_ENDPOINT` cannot use Quader
+([H-2924](#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader)), that files over 50 GB need Xet, which Quader does not offer
+([H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-huggingface_hub)), and, under troubleshooting,
+`HF_HUB_DOWNLOAD_TIMEOUT` for a download that waits behind another client's fetch (H-2927).
+
+Acceptance criteria: kit check 8 (templates and guide); `TestR_API_053_EveryFormatNamesItsClients` names `hf` and `llama.cpp`; the e2e
+clients run the snippets as rendered (R-HF-017).
+
+### R-HF-014 · Screens
+Priority: **P2** · Covers: PKG-HF-001, PKG-HF-012
+
+By the owner's product rules ("simple by default, details on demand", 2026-11-12, [R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
+
+- **Creation.** "New Hugging Face repository" offers the class remote; the preset **Hugging Face** is the one-click upstream with
+  `https://huggingface.co/` in the field, the connection test beside it, and an optional **Hub access token** (for private and gated
+  models). The advanced settings hold `limits.maxArtifactBytes` (a field for eleven digits, `50000000000` in it), `downloadFiles` and the
+  cache periods.
+- **Model page** (the package view): the model ID; its versions are the commits the remote holds, each with the branches and tags that
+  resolve to it now, the date the remote first stored a file of it, and the size held of the commit's declared size; the setup dialog.
+- **Version page**: the commit's files from its listing, each with path, size, whether it is stored and its digest; a file not stored is
+  listed, not linked.
+- The page shows what it loads with the owner's spinner and reads itself again while a background download of the model runs
+  (R-UI-213, R-UI-217).
+
+Acceptance criteria: render tests of the creation form, the model page and the version page in both schemes, wide and narrow, with a
+model of three commits and 20 files (renders, within the budget of 12 pairs, R-HF-017).
+
+### R-HF-015 · Replicas, backups, audit and metrics
+Priority: **P2** · Covers: quader-only
+
+The format adds nothing of its own: its state is items and cache entries, so it runs on n replicas, through a drain and without Valkey
+as every remote does (R-REPO-026); a restore without the remote caches empties it through its purger (R-BAK-008); its fills write the
+populate event of R-AUTHZ-029 and count in the engine's metrics with `format="huggingface"`.
+
+Acceptance criteria: `TestR_BAK_008_TheFormatsRegisterTheirPurgers` (unit).
+
+### R-HF-016 · Limits for untrusted content
+Priority: **P2** · Covers: quader-only
+
+The upstream's documents are untrusted (R-ARCH-028):
+
+| Bound | Default | Where |
+|---|---|---|
+| Model info, refs | 16 MiB | remote fill |
+| A commit's listing: entries / bytes / upstream pages | 100,000 / 64 MiB / 1,000 | R-HF-005 |
+| A path / an `oid` / an `lfs.oid` | 1,024 bytes / 40 hex / 64 hex | R-HF-005 |
+| A size | 0 to 2^53 − 1 | R-HF-005 |
+| A form of `paths-info`: paths | 1,000 | R-HF-005 |
+
+A bound an upstream document crosses answers 502 and stores nothing. The kit's crafted-input corpus adds: a listing with `..` in a path,
+a duplicate path, an `oid` of the wrong length, a negative size, a `sha` that is no commit, and a tree page whose `Link` points to
+another host (refused: pages are fetched only from the upstream's origin).
+
+### R-HF-017 · Test suites
+Priority: **P2** · Covers: quader-only
+
+Each behaviour once, at the cheapest tier that shows it ([Test plan](#test-plan)); payloads of bytes to kilobytes; "large" by a declared
+size and a few streamed bytes. The test upstream `test/hfstub` is built on `test/stubkit` and generates its models in code: three tiny
+models (a safetensors model of four files, a GGUF model, a gated model), a branch that moves, a tree of three pages, every Xet signal,
+a redirect to a second host for LFS files, `additional_chat_templates` absent, and the rate limit of `stubkit`.
+
+## Test plan
+
+| Tier | What | Data | Seconds [I] |
+|---|---|---|---|
+| Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes | JSON fixtures of a few KB | 50 package seconds |
+| Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
+| Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-004 to R-HF-011 against the stack and `hfstub` in process | bytes to KB; one declared size of 49 GB | 80 |
+| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF | four files of KB, one GGUF of KB | leg 12 minutes |
+| Renders | creation form, model page, version page, setup | one model of three commits | 40 tests |
+
+The plan states each package's share and what it adds to every leg.
+
+## Catalog coverage
+
+| Entry | Priority | L1 |
+|---|---|---|
+| PKG-HF-001 | P2 | the class `remote` (R-HF-001); `local` and `virtual` in L3 |
+| PKG-HF-002 | P2 | R-HF-001 |
+| PKG-HF-003 | P2 | R-HF-009 |
+| PKG-HF-004 | P2 | R-HF-002 |
+| PKG-HF-005 | P2 | L3 (uploads need the class `local`; with `hf_xet` installed they need Xet) |
+| PKG-HF-006 | P2 | R-HF-003 to R-HF-005, R-HF-012 |
+| PKG-HF-007 | P2 | R-HF-006, R-HF-007, R-HF-011 |
+| PKG-HF-008 | P2 | R-HF-013, without the catalog's timeouts (Q-HF-13) |
+| PKG-HF-009 | P2 | R-HF-002: storage by commit |
+| PKG-HF-010, PKG-HF-011 | Later | not offered: another product's older layout; Quader has no such content to import |
+| PKG-HF-012 | P2 | R-HF-001, R-HF-004, R-HF-011; any Hub-compatible upstream, not `huggingface.co` alone |
+| PKG-HF-013 | P2 | R-HF-009 |
+| PKG-HF-014 | P2 | L3 (the class `virtual`) |
+| PKG-HF-015 | P2 | L3: Quader sends no Xet signal (R-HF-008) |
+| PKG-HF-016 | P2 | not offered: the catalog's companion tool is another product's |
+| PKG-HF-017 | Later | the malware scanning of the platform; a model check is the owner's question in the plan |
+| PKG-HF-018 | P2 | R-HF-003 (the read endpoints) |
+
+## Changes to other pages
+
+Made in this change: R-REPO-078, Q-REPO-510 to Q-REPO-513, H-2927 and H-2928 ([repositories-and-proxy.md](../repositories-and-proxy.md)),
+R-STOR-114, Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../storage.md)), H-2929 ([malware-scanning.md](../malware-scanning.md)), the
+row and the protocol line of this page in [spec/README.md](../README.md). Made by the packages that build L1 (the plan's checklist): the
+format's row in R-OPS-049's table, in R-REPO-062's preset table and R-REPO-066's list of presets, in R-REPO-065's probe table, in
+R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtifactBytes` beside `DefaultMetadataTTLSeconds` (Q-HF-11).
+
+## Deferred
+
+L3 of block L: the classes `local` (uploads by LFS with `HF_HUB_DISABLE_XET=1`, or Xet) and `virtual`; datasets (`datasets/…`,
+`api/datasets/…`); Xet for downloads over 50 GB. L2: Ollama's view of a Hugging Face remote (`hf.co/{org}/{name}:{quant}`), which needs a
+host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6), the model
+card on the model page, a per-user Hub token for gated models (Q-HF-15).
+
+## Security notes
+
+- The remote's Hub token is a read token of one account; every reader of the remote reads what that account may (R-HF-009, H-2922).
+- No client credential leaves Quader: Quader never redirects a client, and the upstream's token never reaches the CDN (R-HF-009).
+- Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
+  as the upstream sent it over TLS, as every remote's metadata is (R-REPO-041).
+- Weight files in pickle form can carry code that runs when they are loaded; the malware scanning does not check them
+  ([H-2929](../malware-scanning.md#h-2929--model-weight-files-are-not-checked-for-code-they-run-when-loaded)).
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-HF-1 · One format `huggingface` at `/api/huggingface/`, on the page `formats/huggingface.md` with the prefix `R-HF`
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `huggingface`, display name "Hugging Face" (chosen) | `/api/huggingface/<project>/<repo>` | Names the protocol's origin in full; the catalog page's name | A longer URL in `HF_ENDPOINT` |
+| (b) `hf` | `/api/hf/<project>/<repo>` | The ecosystem's own short form (`hf`, `HF_*`, `hf.co`) | Unclear to a reader who does not know the abbreviation; the ID is read in lists and metrics |
+
+**Choice:** (a).
+
+**Rationale:** the ID is read in the format list, the metrics and the URL by people who choose a format, not only by those who know the
+CLI; the URL is pasted once into a variable.
+
+**Applied in the spec:** R-HF-001; [spec/README.md](../README.md).
+
+### Q-HF-2 · L1 builds the class `remote` for models; local, virtual, datasets and Xet are L3
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Remote, models only (chosen) | The read path of block L's row L1 | What FULL.md's L1 names; every L1 client downloads | No push of a team's own models before L3 |
+| (b) Remote and local | Uploads too | Teams keep fine-tuned models | Uploads go through Xet whenever `hf_xet` is installed (§2.3): without Xet every uploader must set `HF_HUB_DISABLE_XET=1` |
+
+**Choice:** (a). Nothing in L1 forecloses (b): commits, listings and ETags come from stored per-commit documents that a local repository
+can write itself.
+
+**Applied in the spec:** R-HF-001, [Deferred](#deferred), [Catalog coverage](#catalog-coverage).
+
+### Q-HF-3 · The repository URL is the client's endpoint, with a path, and L1 binds no host root
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `HF_ENDPOINT=<base>/api/huggingface/<project>/<repo>` (chosen) | The clients build every URL below the endpoint | `huggingface_hub` and llama.cpp take a path [V-code]; every repository on one host | — |
+| (b) A host-root binding (`HF_ENDPOINT=https://hf.quader.example.com`) | A host per repository, routes from `/` | Ollama's `hf.co` view needs it (L2) | The format's root routes (`/{org}/{name}/resolve/…`) are no literal patterns of R-EP-006's bound hosts; a dispatcher change for no L1 client |
+
+**Choice:** (a). The upstream test probes the upstream URL itself (an empty probe path): the probe path cannot carry a query [V: `probeURL`],
+`api/whoami-v2` would report `login_required` for every remote without a token, and a wrong token shows at the first request as
+`upstream_auth_failed`.
+
+**Applied in the spec:** R-HF-001, R-HF-013; [Deferred](#deferred) (L2).
+
+### Q-HF-4 · No Xet: every Xet signal is removed, and files over 50 GB stay out of reach
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Remove every signal; plain HTTP for every client (chosen) | Headers rewritten, `xetHash` dropped, `xet-read-token` 404 | The client falls back by itself [V-code]; no client setting | Files over 50 GB fail in `huggingface_hub` (H-2921) |
+| (b) Pass the Xet signals through | Clients fetch xorbs from the Hub's CAS directly | Files over 50 GB work | Nothing is cached or verified by Quader; the client needs the Hub's network |
+| (c) Implement Xet's read side | `xet-read-token`, reconstructions, xorb ranges at Quader | Every size | A second protocol with its own hashing; L3 by FULL.md |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-005, R-HF-006, R-HF-008.
+
+### Q-HF-5 · A branch or tag resolves by a stored model info for 600 s; everything a commit addresses is immutable
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 600 s for a name, never expiring for a commit (chosen) | The model info of a branch is a metadata document; a commit's documents and files are kept | A moved branch shows within ten minutes; the period of the other formats' indexes (Debian 600 s); commits cost no request again | Up to ten minutes behind the Hub |
+| (b) 7,200 s, the catalog's period | Fewer upstream requests | — | Two hours behind a fix pushed to `main` |
+| (c) Ask the upstream on every request | Always current | — | One API request per client request against the anonymous limit of 500 per five minutes per address (§2.5) |
+
+**Choice:** (a). The model info and the `X-Repo-Commit` come from one stored document, so a client never sees two commits within one
+period; a commit the upstream no longer has stays served while its files are held (Q-REPO-494).
+
+**Applied in the spec:** R-HF-001, R-HF-002, R-HF-004.
+
+### Q-HF-6 · Files are stored by commit; a file unchanged in a new commit is fetched again in L1
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `models/{org}/{name}/{commit}/{path}`; an unchanged file of a new commit is transferred again, stored once by its content address (chosen) | No index of digests | Simple; the blob store keeps one copy (R-STOR-005); a client that holds the blob sends no `GET` [V-code] | A fresh client of a new commit makes the remote transfer its weights once more |
+| (b) The same paths, an unchanged file linked by `SharedContent` from the commit before | No second transfer | Saves the transfer | A data port of (commit, path, oid) for the lookup; built when the cost is measured |
+| (c) Paths by revision name (`…/main/…`) | The catalog's layout | — | A moved branch would replace stored bytes; immutable content becomes mutable |
+
+**Choice:** (a), with (b) deferred.
+
+**Applied in the spec:** R-HF-002, [Deferred](#deferred).
+
+### Q-HF-7 · Quader answers `HEAD` of `resolve` from the listing and never forwards it
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) From the commit's listing (chosen) | Headers built by the format | Answers at once, also for a file not yet stored; `ETag` and `X-Linked-Etag` agree, which llama.cpp needs [V-read]; one listing serves every file | The listing must be fetched first (one paged request per commit) |
+| (b) Forward the upstream's `HEAD` (R-REPO-025's rule for a miss) | The engine copies a few headers | No listing needed | The engine follows the redirect to the CDN, whose `ETag` is the Xet hash [V-live]; `X-Repo-Commit` and `X-Linked-*` are not copied; a resolver request per file |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-006.
+
+### Q-HF-8 · A commit's listing is fetched whole, stored once and served in one page
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) All pages merged into one document, served in one page (chosen) | `tree` and `paths-info` answered from it | llama.cpp reads only the first page and finds its file in a large repository; one document per commit | A repository of many files costs memory once (bounded, R-HF-016) |
+| (b) Pages stored and served as the upstream pages them | `Link` rewritten to Quader | Mirrors the Hub | llama.cpp misses files beyond page one; the cursor is the Hub's |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-005.
+
+### Q-HF-9 · Every file is verified: LFS files by SHA-256, git files by their git blob SHA-1
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Always verified (chosen) | `ChecksumAlwaysVerified`; the git digest in `InspectFill` | The listing of a commit addresses its files; neither client checks a digest [V-code, V-read] | — |
+| (b) By `integrity.checksumPolicy` | `ignore` possible | — | A digest the address names is always verified (R-REPO-041) |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-001, R-HF-007.
+
+### Q-HF-10 · Errors in the Hub's shape; an upstream refusal the format reads is its own answer
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `{"error"}` (the `npm` shape) with `X-Error-Code` and `X-Error-Message`; `RepoNotFound` and `GatedRepo` of the upstream read by the format (chosen) | The client raises its typed errors | `huggingface_hub` raises `RepositoryNotFoundError`, `GatedRepoError`, caches `EntryNotFound` [V-code]; no new shape for a Bastion | Needs R-REPO-078 rule 3 |
+| (b) Problem details | Quader's default | No format code | The client raises a generic HTTP error; an absent optional file is not cached as absent, so every load asks again |
+
+**Choice:** (a). The engine's rate-limit refusal is answered 429 with a `RateLimit` field because that is what the client waits for [V-code].
+
+**Applied in the spec:** R-HF-010.
+
+### Q-HF-11 · A remote's artifact limit is 50 GB, the client's own limit, as a value in the field
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 50,000,000,000 for a new remote of the format (chosen) | A catalog fact `DefaultMaxArtifactBytes` that a create without the member stores, as the cache periods are stored | A 70B model's GGUF of 40 GB works without a setting; the limit no client can exceed anyway | The spool must hold it (R-STOR-114 names the value to raise) |
+| (b) The system value (10 GiB) | Nothing new | — | A 13B model in 16 bits fails on the first use, with an error about a limit the plain user never set |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-001, R-HF-011.
+
+### Q-HF-12 · The model info of one revision and a `HEAD` of one file are the probes
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Model info → the files of `downloadFiles`; `HEAD` of `resolve` → the file (chosen) | A per-repository list, as OCI's platforms (R-REPO-065) | The owner's rule (a request that names one version or file); the list keeps a probe from fetching every quantisation of a GGUF repository | A client that fetches right after its probe meets the background download (R-REPO-078 rule 1 makes it yield) |
+| (b) Every file of the commit | No setting | Simplest | A GGUF repository holds 20 quantisations of 5 to 50 GB each |
+| (c) The tree as a probe too | More triggers | — | A client reads the tree to choose among files, as npm reads a packument |
+
+**Choice:** (a), the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja`: what `from_pretrained` reads of a
+safetensors model at its top level.
+
+**Applied in the spec:** R-HF-012.
+
+### Q-HF-13 · The setup names the endpoint and the token, no timeouts
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `HF_ENDPOINT` (llama.cpp: `MODEL_ENDPOINT`) and `HF_TOKEN` (chosen) | Two lines | Quader answers a `HEAD` at once and streams a fill (R-HF-006, R-REPO-078), so the client's timeouts hold | A wait behind another client's fetch can still exceed them (H-2927) |
+| (b) Also `HF_HUB_ETAG_TIMEOUT=86400`, `HF_HUB_DOWNLOAD_TIMEOUT=86400` (the catalog) | Four lines | Hides the waits | Hides them for good: a hung download waits a day; llama.cpp has no such variable |
+
+**Choice:** (a); the guide names `HF_HUB_DOWNLOAD_TIMEOUT` under troubleshooting.
+
+**Applied in the spec:** R-HF-013.
+
+### Q-HF-14 · The e2e clients are `hf` and llama.cpp
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp (chosen) | Two images | The two request sequences that differ: model info, paged tree, `HEAD`, `GET` with its retries; refs, the first tree page, `ETag` and llama.cpp's own range rule | transformers' own requests (`additional_chat_templates`, the optional files) are tested at the integration tier from its recorded sequence |
+| (b) Also transformers | A third image | The library most users run | It downloads through `huggingface_hub`; its image carries a framework for one more request shape |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-017; the plan's CI cost.
+
+### Q-HF-15 · A gated model is read with the remote's one Hub account
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The plan asks the
+owner, because the Hub grants access per person.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The remote's token; every reader reads what its account accepted (chosen) | As private models (PKG-HF-013) | No new mechanism; the screen says it beside the token field | One person's acceptance serves everybody who reads the remote (H-2922) |
+| (b) A per-user Hub token, stored in Quader, sent for gated models | Faithful to the Hub's rule | Each person accepts for themselves | A new credential per user and a fill per user; a cached file would still be served to the next reader |
+| (c) Refuse gated models | 403 `GatedRepo` always | No shared acceptance | Llama, Gemma and Mistral's gated models are unreachable |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-HF-009, R-HF-010, [Deferred](#deferred).
+
+## What this does not cover
+
+### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
+
+Stage: `resolve` (R-HF-008, R-HF-011). The client refuses a plain-HTTP download over 50,000,000,000 bytes and asks for Xet, which Quader
+does not offer (Q-HF-4). Live once L1 is built. What makes it real: a model file above 50 GB (the Hub allows up to 500 GB a file); most
+GGUF repositories split at 50 GB.
+
+### H-2922 · One Hub account's acceptances serve every reader of a gated model
+
+Stage: the remote's token (R-HF-009, Q-HF-15). The Hub grants a gated model to one account; through a remote with that account's token
+every reader of the remote reads it. Live once L1 is built and a remote carries a token that accepted a gated model. What makes it real: a
+licence that binds each person who downloads.
+
+### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
+
+Stage: R-HF-004, R-HF-006. `huggingface_hub` sends its `GET` to the revision it named in the `HEAD`; when the stored model info of that
+branch expires between the two and the upstream moved the branch, the `GET` serves the new commit's file, whose size the client checks
+against the `HEAD`'s and refuses. Live once L1 is built; the window is the milliseconds between the two requests at the end of a 600 s
+period. What makes it real: a push to `main` while a client downloads it; the client's retry succeeds.
+
+### H-2924 · Desktop apps that ignore `HF_ENDPOINT` cannot use Quader
+
+Stage: client setup (R-HF-013). LM Studio, Jan and GPT4All take no endpoint variable ([llm-models.md](../../projektplan/llm-models.md) §3.2, §5). Live. What makes it real: a team
+that runs those apps; they can sideload a file downloaded through Quader.
+
+### H-2930 · An anonymous remote shares the Hub's limit of one address
+
+Stage: the upstream (R-HF-009, Q-HF-5). Without a token the Hub limits by address: 500 API requests and 3,000 `resolve` requests per five
+minutes (§2.5), for every user of the installation together. Live once L1 is built for a remote without a token. What makes it real: many
+cold models at once; a free account's token doubles the API limit.

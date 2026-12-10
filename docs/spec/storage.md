@@ -1,6 +1,7 @@
 # Storage
 
-Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup) and
+Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup), R-STOR-114
+(the bound of a remote's fill, P2, the Hugging Face plan's package P-STOR) and
 R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
@@ -646,6 +647,36 @@ Acceptance criteria:
 - `kubectl delete pod` of the `web` replica that receives a chunked upload's streamed `PATCH`
   (P1, R-STOR-011): the session's multipart upload still exists afterwards, and the client's
   status request and next `PATCH` through the Service are answered `204` and `202` without a `416`.
+
+### R-STOR-114 · A remote's fill is bounded by its artifact limit and the spool, not by the upload limit
+Priority: **P2** · Covers: quader-only
+
+Not built: package P-STOR of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md). Needed by
+[formats/huggingface.md](formats/huggingface.md) R-HF-011, whose remotes admit files of 50 GB; it holds for every format.
+
+Today [V]: `Store.Ingest` of [store.go](../../internal/blob/store.go) lowers every ingest's bound to `storage.upload.max_size` (10 GiB by
+default), a remote's fill included, so a fill that the remote's `limits.maxArtifactBytes` admits is refused at the spool as too large; and
+`reserve` of [spool.go](../../internal/blob/spool.go) answers a reservation larger than the whole budget `503` with `Retry-After`, a refusal
+that never ends.
+
+- A fill (R-REPO-025, `items.OriginFill`) MUST be bounded by the remote's effective `limits.maxArtifactBytes` (R-REPO-040) alone;
+  `storage.upload.max_size` bounds what a client uploads (R-STOR-004 step 1), not what a remote fetches
+  ([Q-STOR-700](#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit)).
+- An ingest whose declared length is larger than the replica's whole spool budget (`storage.spool.max_bytes`) MUST be refused at once and for
+  good, a fill of unknown length as soon as it crosses the budget: a fill with 502 `upstream_item_too_large`, whose message names the
+  spool's size and the chart's value that sets it (`packages.spool.sizeLimit` for the role `packages`, `worker.spool.sizeLimit` for the
+  worker), an upload with `413` ([Q-STOR-701](#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay)).
+  A reservation that fits the budget but not its free part stays `503` with `Retry-After` (R-STOR-004 step 1).
+- `storage.upload.max_size ≤ storage.spool.max_bytes` stays the start's check (`ValidateFor` of
+  [storage.go](../../internal/config/storage.go)); a fill's bound is checked per request. The administrator's guide says to size the spool
+  of the replicas that fill (`packages`, and the worker for background downloads and mirror passes) for the largest artifact a remote may
+  fetch times the fills that run at once ([H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
+
+Acceptance criteria:
+
+- Unit (`internal/blob`): with `upload.max_size` 1 KiB and a spool budget of 64 KiB, a fill of 8 KiB is admitted and an upload of 8 KiB
+  refused `413`; a fill that declares 128 KiB is refused at once with the refusal that names the spool, not with `503`.
+- Unit (`internal/proxy`): that refusal reaches the client as 502 `upstream_item_too_large`.
 
 ### R-STOR-005 · Blob commit protocol and deduplication
 Priority: **MVP** · Covers: STOR-001, STOR-002, STOR-019
@@ -12796,6 +12827,42 @@ Status: **Decided by the development agent on 2026-12-09** — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278.
 
+### Q-STOR-700 · A remote's fill is bounded by its artifact limit, not by the upload limit
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `Store.Ingest` clamps every ingest to `storage.upload.max_size`, so `limits.maxArtifactBytes` above it has no effect
+(R-STOR-114). A Hugging Face remote admits files of 50 GB ([formats/huggingface.md](formats/huggingface.md) Q-HF-11).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As today | Every ingest bounded by `storage.upload.max_size` (10 GiB) | Nothing to build | A model file of 13 GB is refused as too large though the remote admits it, with a message about an upload limit nobody set for the remote |
+| (b) A fill bounded by the remote's limit, an upload by the upload limit (chosen) | Two bounds for two kinds of ingest | Each limit bounds what it names; the person who sets a remote's limit sees it take effect | — |
+| (c) Raise `storage.upload.max_size` to 50 GiB | One bound | Nothing new | Every upload of every format may then hold 50 GiB of spool; `ValidateFor` demands a spool that large on every serving role |
+
+**Choice:** (b).
+
+**Applied in the spec:** R-STOR-114.
+
+### Q-STOR-701 · An ingest the spool can never hold is refused at once; the chart's spool sizes stay
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `Spool.reserve` answers a reservation above the whole budget `503` with `Retry-After`, which a client retries for ever. The chart
+gives a `packages` replica 18 GiB of budget (`spool.sizeLimit` 20Gi minus `spool.headroom` 2GiB) and a worker 3 GiB
+([values.yaml](../../deploy/helm/quader/values.yaml)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As today | `503` and a retry for ever | — | The refusal never ends and names no cause |
+| (b) Refused at once, naming the spool's size and the chart's value; the chart's defaults stay (chosen) | 502 for a fill, `413` for an upload | The operator reads what to raise; an installation without large remotes reserves no disk for them | The first fill of a large model fails until the operator raised the spool |
+| (c) As (b), and the chart's spools sized for a 50 GB file | 60 GiB of ephemeral disk per `packages` pod and per worker | Large models work on the defaults | Every installation reserves the disk, also one without models; pods no longer schedule on small nodes |
+| (d) A fill without the spool, streamed to a staged multipart upload while it is hashed | No spool sizing | Removes the bound | The verification ends after the upload; the commit protocol (R-STOR-005) and encrypted connections (R-STOR-080) change |
+
+**Choice:** (b); (d) is the way out if the spool's sizing proves a burden.
+
+**Applied in the spec:** R-STOR-114, H-2926.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -12938,3 +13005,11 @@ Component: **Also apply to everything below** of the editor of a folder's proper
 Q-UI-1841). Subject: whoever changes a large folder. Live today: no operation counts a folder's subtree, so the box says what it does but not
 how many items it reaches; a change past `storage.properties.max_recursive_items` is refused whole with `422 property_subtree_too_large`
 and its count, which the dialog shows. Closed when the API answers the count of a subtree.
+
+### H-2926 · A fill holds the whole file in the spool of the replica that fetches it
+
+Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live for every format. A fill is
+spooled whole before it is verified and committed, so the spool of each `packages` replica and of each worker must hold the largest
+artifact a remote may fetch times the fills that run at once (the chart's budgets: 18 GiB and 3 GiB); a larger fill is refused at once
+(R-STOR-114). What makes it real: a Hugging Face remote with its default limit of 50 GB on the chart's defaults
+([formats/huggingface.md](formats/huggingface.md) R-HF-011).

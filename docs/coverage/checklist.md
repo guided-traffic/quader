@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 807 specified, 1,432 open. 1,458 spec requirements:
-816 cover catalog features, 642 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 818 specified, 1,421 open. 1,477 spec requirements:
+830 cover catalog features, 647 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -71,7 +71,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Git LFS format](#git-lfs-format-pkg-lfs) | `PKG-LFS` | 9 | – | 0 | 9 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 0 | 24 |
 | [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 0 | 18 |
-| [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 0 | 18 |
+| [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 11 | 7 |
 | [LuaRocks package format](#luarocks-package-format-pkg-lua) | `PKG-LUA` | 18 | – | 0 | 18 |
 | [Nix package format](#nix-package-format-pkg-nix) | `PKG-NIX` | 20 | – | 0 | 20 |
 | [Opkg package format](#opkg-package-format-pkg-opkg) | `PKG-OPKG` | 8 | – | 0 | 8 |
@@ -2526,31 +2526,31 @@ Catalog page: [formats/hex.md](../features/formats/hex.md) · specified by prior
 
 ## Hugging Face models and datasets (PKG-HF)
 
-Catalog page: [formats/huggingface.md](../features/formats/huggingface.md) · specified by priority: P2 0 of 15 · Later 0 of 3
+Catalog page: [formats/huggingface.md](../features/formats/huggingface.md) · specified by priority: P2 11 of 15 · Later 0 of 3
 
 <details>
-<summary>18 features: 0 specified, 18 open</summary>
+<summary>18 features: 11 specified, 7 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-HF-001 | Hugging Face repositories in all three repository classes | P2 | open | – |
-| PKG-HF-002 | Hub endpoint of a repository | P2 | open | – |
-| PKG-HF-003 | Client authentication | P2 | open | – |
-| PKG-HF-004 | Naming rules for organizations, names and revisions | P2 | open | – |
+| PKG-HF-001 | Hugging Face repositories in all three repository classes | P2 | specified | [R-HF-001](../spec/formats/huggingface.md), [R-HF-014](../spec/formats/huggingface.md) |
+| PKG-HF-002 | Hub endpoint of a repository | P2 | specified | [R-HF-001](../spec/formats/huggingface.md) |
+| PKG-HF-003 | Client authentication | P2 | specified | [R-HF-009](../spec/formats/huggingface.md) |
+| PKG-HF-004 | Naming rules for organizations, names and revisions | P2 | specified | [R-HF-002](../spec/formats/huggingface.md) |
 | PKG-HF-005 | Upload models and datasets | P2 | open | – |
-| PKG-HF-006 | Download whole repositories (snapshot) | P2 | open | – |
-| PKG-HF-007 | Download individual files through ML libraries | P2 | open | – |
-| PKG-HF-008 | Client configuration and timeouts | P2 | open | – |
-| PKG-HF-009 | Revision-based storage layout | P2 | open | – |
+| PKG-HF-006 | Download whole repositories (snapshot) | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-012](../spec/formats/huggingface.md) |
+| PKG-HF-007 | Download individual files through ML libraries | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-007](../spec/formats/huggingface.md), [R-HF-011](../spec/formats/huggingface.md), [R-HF-012](../spec/formats/huggingface.md) |
+| PKG-HF-008 | Client configuration and timeouts | P2 | specified | [R-HF-013](../spec/formats/huggingface.md) |
+| PKG-HF-009 | Revision-based storage layout | P2 | specified | [R-HF-002](../spec/formats/huggingface.md), [R-HF-004](../spec/formats/huggingface.md) |
 | PKG-HF-010 | Legacy revision layout | Later | open | – |
 | PKG-HF-011 | Layout upgrade and restore | Later | open | – |
-| PKG-HF-012 | Proxying the public Hub | P2 | open | – |
-| PKG-HF-013 | Private upstream repositories | P2 | open | – |
+| PKG-HF-012 | Proxying the public Hub | P2 | specified | [R-HF-001](../spec/formats/huggingface.md), [R-HF-004](../spec/formats/huggingface.md), [R-HF-011](../spec/formats/huggingface.md), [R-HF-014](../spec/formats/huggingface.md) |
+| PKG-HF-013 | Private upstream repositories | P2 | specified | [R-HF-009](../spec/formats/huggingface.md) |
 | PKG-HF-014 | Virtual repositories | P2 | open | – |
 | PKG-HF-015 | Xet large-file protocol | P2 | open | – |
 | PKG-HF-016 | Companion CLI download and upload with build metadata | P2 | open | – |
 | PKG-HF-017 | Model scanning and upstream curation | Later | open | – |
-| PKG-HF-018 | Hub API endpoints used by the supported clients | P2 | open | – |
+| PKG-HF-018 | Hub API endpoints used by the supported clients | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-008](../spec/formats/huggingface.md), [R-HF-010](../spec/formats/huggingface.md) |
 
 </details>
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>642 requirements</summary>
+<summary>647 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3356,6 +3356,9 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-DEB-036 | The upstream catalogue and the delivery rules of a Debian remote | P1 | [formats/debian.md](../spec/formats/debian.md) |
 | R-GENERIC-018 | An unlisted repository: a file opens by its address and nothing lists it | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-019 | Checksum files beside a file | P1 | [formats/generic.md](../spec/formats/generic.md) |
+| R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-016 | Limits for untrusted content | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-017 | Test suites | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-NPM-026 | Versions removed upstream | MVP | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-050 | A version a remote cached is described as a published one | P1 | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-051 | The README of a version is read from its tarball when it is not stored | P1 | [formats/npm.md](../spec/formats/npm.md) |
@@ -3480,6 +3483,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-REPO-026 | Collapsing concurrent misses (single-flight and Valkey flight lock) | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-038 | Egress address rules for remote repositories | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-040 | Size and concurrency limits | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
+| R-REPO-078 | What a remote of large files needs of the engine | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-043 | Metadata URL rewriting | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-065 | A probe starts the background download of its version | P1 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-051 | What a mirror discovers, and what bounds it | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
@@ -3560,6 +3564,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-SIG-076 | Configuration, backups, restores and replicas of stage 3 | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-077 | Mirrors, the Bastion, stage 2, metadata documents, and what stage 3 does not do | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-078 | The tests of stage 3 and what they cost | P1 | [signatures.md](../spec/signatures.md) |
+| R-STOR-114 | A remote's fill is bounded by its artifact limit and the spool, not by the upload limit | P2 | [storage.md](../spec/storage.md) |
 | R-STOR-011 | Multi-request upload sessions | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-013 | Download integrity verification | MVP | [storage.md](../spec/storage.md) |
 | R-STOR-071 | The format declares whether its clients check a digest | P1 | [storage.md](../spec/storage.md) |
