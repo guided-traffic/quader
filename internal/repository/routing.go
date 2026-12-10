@@ -543,6 +543,15 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 // its pre-commit step.
 type pendingAutoClaimsKey struct{ rid int64 }
 
+// PendingAutoClaims is the patterns of the auto claims tx decided to create in the repository and writes only in its
+// pre-commit step (Q-ARCH-1118). A reader of the claims in the body of the same transaction counts them as written: the
+// publish's vulnerability evaluation finds the name internal (R-VULN-010). A decision that the step finds overtaken runs the
+// whole transaction again, its reads included.
+func PendingAutoClaims(tx meta.Tx, repoID int64) []string {
+	pending, _ := tx.Value(pendingAutoClaimsKey{repoID}).([]string)
+	return pending
+}
+
 // decideAutoClaim is the decision of an auto claim on the claims of st and, for a member of a virtual repository, on the
 // claims of the other repositories as they are committed now.
 func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm string, st q.AutoClaimStateRow) (AutoClaimResult, error) {

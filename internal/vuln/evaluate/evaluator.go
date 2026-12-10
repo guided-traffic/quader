@@ -132,6 +132,9 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 	}
 	claims := newTxClaims(ev)
 	for i, f := range eco.Formats {
+		if f == row.Format {
+			holders[i] = withPendingAutoClaims(tx, row, holders[i])
+		}
 		if err := claims.prime(f, ver.Name, holders[i]); err != nil {
 			return err
 		}
@@ -360,4 +363,21 @@ func missVerdict(pol vuln.Policy, in missInput, data advisory.DataState) vuln.Bl
 func (s *Service) Covers(format string) bool {
 	e, ok := s.byFmt[format]
 	return ok && s.o.Enabled && s.imported(e.Name)
+}
+
+// withPendingAutoClaims adds to the holders read from the rows the auto claims the transaction decided to create in the
+// repository of the commit and writes only in its pre-commit step (Q-ARCH-1118): the first publish's own claim makes its name
+// internal in the evaluation of the same commit (R-VULN-010). The patterns are matched against the name with the read rows.
+func withPendingAutoClaims(tx meta.Tx, row store.RepoInputs, holders []store.ClaimHolder) []store.ClaimHolder {
+	pending := repository.PendingAutoClaims(tx, row.ID)
+	if len(pending) == 0 {
+		return holders
+	}
+	out := slices.Clip(holders)
+	for _, p := range pending {
+		out = append(out, store.ClaimHolder{
+			RepoID: row.ID, Key: row.Key, Config: row.Config, Pattern: p, Scope: repository.ScopeMembers, Source: repository.SourceAuto,
+		})
+	}
+	return out
 }

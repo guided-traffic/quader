@@ -13,7 +13,8 @@ import (
 // txClaims is the claim index of one writing transaction: the claims of the local repositories of a format that cover a name and
 // the holders' settings, read in the transaction with one statement per format and name, so that the commit's evaluation takes no
 // second pool connection (the replica's index and snapshot load through the pool on a miss). It sees a claim the transaction
-// wrote itself, such as the auto claim of a first publish, and a repository setting committed before the statement. The patterns
+// wrote itself, the auto claim of a first publish that the pre-commit step writes (withPendingAutoClaims), and a repository
+// setting committed before the statement. The patterns
 // are matched by [repository.MatchClaims], the rule is [ClaimRule]'s (R-VULN-010, Q-VULN-70). It is used by one goroutine.
 type txClaims struct {
 	ev      *store.Eval
