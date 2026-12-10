@@ -71,7 +71,6 @@ func TestFailover(t *testing.T) {
 			if blocked {
 				cfg.Sentinel.UsernameFile, cfg.Sentinel.PasswordFile = subscribeDenied(t, v)
 			}
-			t.Cleanup(func() { restoreLayout(t, v) })
 
 			c := newClient(t, cfg)
 			waitAvailable(t, c)
@@ -161,11 +160,14 @@ func TestFailover(t *testing.T) {
 			}
 			eventually(t, "the client to be available", 10*time.Second, c.Available)
 
-			// and back: the client follows the restored layout too
-			restoreLayout(t, v)
-			eventually(t, "the client to follow the restored layout", 15*time.Second, func() bool { return c.Status().Primary == v.Nodes[0] })
-			if err := c.Set(ctx, k, "restored"); err != nil {
-				t.Fatalf("Set after the restore: %v", err)
+			// and back: the client follows a second change, to the primary it started on
+			_, back, _ := failover(ctx, t, v)
+			if back != oldAddr {
+				t.Fatalf("the failover back made %s the primary, want %s", back, oldAddr)
+			}
+			eventually(t, "the client to follow the change back", 15*time.Second, func() bool { return c.Status().Primary == back })
+			if err := c.Set(ctx, k, "back"); err != nil {
+				t.Fatalf("Set after the change back: %v", err)
 			}
 		})
 	}

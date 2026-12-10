@@ -12422,7 +12422,7 @@ It was not kept as a test: the failover took seconds, but returning the stack to
 the Sentinels' view of it, a failover back) took another 31 s, 38 s in all, and the flow it would hold is held in milliseconds by
 `TestR_HA_008_StartDuringASentinelFailoverWaitsForTheNewPrimary` (unit, `internal/cluster`, a stand-in Sentinel that first names a
 primary that never answers). To repeat it: the case `TestFailover` of `test/integration/valkey` shows the helpers (`sentinelPrimary`,
-`waitSentinelReplica`, `restoreLayout`); `QUADER_TEST_VALKEY_CONTAINERS` names the containers in the order of
+`failover` with `testenv.WaitFailoverReady`; the area's TestMain returns the layout with `testenv.RestoreValkeyLayout`); `QUADER_TEST_VALKEY_CONTAINERS` names the containers in the order of
 `QUADER_TEST_VALKEY_NODES`.
 
 **Rationale:** the default follows from the numbers above; the setting exists for the one thing Quader cannot know, the failover

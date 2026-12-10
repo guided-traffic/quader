@@ -262,35 +262,19 @@ func named(list []map[string]string, instance string) []map[string]string {
 	return out
 }
 
-func waitForReplica(ctx context.Context, t *testing.T, v testenv.Valkey, primary string) {
-	t.Helper()
-	admin := adminAt(t, v, primary)
-	deadline := time.Now().Add(90 * time.Second)
-	for time.Now().Before(deadline) {
-		info, err := admin.Do(ctx, admin.B().Info().Section("replication").Build()).ToString()
-		if err == nil && strings.Contains(info, "connected_slaves:1") && strings.Contains(info, "state=online") {
-			return
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	t.Fatalf("%s has no online replica after 90s", primary)
-}
-
-// failover forces a Sentinel failover and returns the old and new primary and
-// the time at which a poll of the Sentinels first saw the new one.
+// failover forces a Sentinel failover through the first Sentinel and returns the old and new primary and the time at which a poll
+// of the Sentinels first saw the new one. That the failover can complete is Sentinel's work and waited for first
+// (testenv.WaitFailoverReady), within bounds read from the Sentinels' settings. A test does not fail back: the primary stays where its
+// failover put it, every test of the area asks for the current one, and TestMain returns the stack to its initial layout.
 func failover(ctx context.Context, t *testing.T, v testenv.Valkey) (oldAddr, newAddr string, announced time.Time) {
 	t.Helper()
-	oldAddr = sentinelPrimary(ctx, t, v)
-	waitForReplica(ctx, t, v, oldAddr)
+	bounds := testenv.SentinelBoundsOf(ctx, t, v)
+	oldAddr = testenv.WaitFailoverReady(ctx, t, v, bounds.Ready)
 	s := sentinelAdmin(t, v, v.Sentinels[0])
-	// The primary seeing its replica online is not enough: Sentinel promotes only a replica its own
-	// last INFO shows linked and healthy, and right after a failover it still holds the demoted
-	// node's stale view and answers NOGOODSLAVE. Wait for that view, then fail over.
-	waitSentinelReplica(ctx, t, s, v.PrimaryName)
 	if err := s.Do(ctx, s.B().SentinelFailover().Master(v.PrimaryName).Build()).Error(); err != nil {
 		t.Fatalf("SENTINEL FAILOVER: %v", err)
 	}
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(bounds.Failover)
 	for time.Now().Before(deadline) {
 		cur := sentinelPrimary(ctx, t, v)
 		if cur != oldAddr {
@@ -298,47 +282,6 @@ func failover(ctx context.Context, t *testing.T, v testenv.Valkey) (oldAddr, new
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatalf("the primary is still %s after 60s", oldAddr)
+	t.Fatalf("the primary is still %s after %s", oldAddr, bounds.Failover)
 	return "", "", time.Time{}
-}
-
-// waitSentinelReplica waits until the Sentinel s lists a replica of name that it would promote:
-// flags exactly "slave" (not down, not disconnected) and master-link-status ok.
-func waitSentinelReplica(ctx context.Context, t *testing.T, s valkey.Client, name string) {
-	t.Helper()
-	deadline := time.Now().Add(60 * time.Second)
-	for time.Now().Before(deadline) {
-		replicas, err := s.Do(ctx, s.B().Arbitrary("SENTINEL", "REPLICAS", name).Build()).ToArray()
-		if err == nil {
-			for _, r := range replicas {
-				m, err := r.AsStrMap()
-				if err == nil && m["flags"] == "slave" && m["master-link-status"] == "ok" {
-					return
-				}
-			}
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	t.Fatalf("Sentinel lists no replica of %s it could promote after 60s", name)
-}
-
-// restoreLayout fails over until the original primary (the first data node)
-// serves again, and waits for the replica to be online.
-func restoreLayout(t *testing.T, v testenv.Valkey) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
-	defer cancel()
-	for i := 0; i < 2; i++ {
-		cur := sentinelPrimary(ctx, t, v)
-		if cur == v.Nodes[0] {
-			waitForReplica(ctx, t, v, cur)
-			return
-		}
-		failover(ctx, t, v)
-	}
-	cur := sentinelPrimary(ctx, t, v)
-	waitForReplica(ctx, t, v, cur)
-	if cur != v.Nodes[0] {
-		t.Errorf("the stack could not be returned to its initial layout: primary is %s, was %s", cur, v.Nodes[0])
-	}
 }

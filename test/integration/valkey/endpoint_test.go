@@ -79,7 +79,6 @@ func TestEndpointFailover(t *testing.T) {
 	v := testenv.ValkeyConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	t.Cleanup(func() { restoreLayout(t, v) })
 
 	proxy := newEndpointProxy(t, sentinelPrimary(ctx, t, v))
 	cfg := stackConfig(t, failoverRefresh)

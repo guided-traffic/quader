@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -34,27 +35,40 @@ type SentinelBounds struct {
 // 45 s.
 func SentinelBoundsOf(ctx context.Context, tb testing.TB, v Valkey) SentinelBounds {
 	tb.Helper()
-	s := sentinelAt(tb, v, v.Sentinels[0])
+	b, err := sentinelBounds(ctx, sentinelAt(tb, v, v.Sentinels[0]), v)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return b
+}
+
+func sentinelBounds(ctx context.Context, s valkey.Client, v Valkey) (SentinelBounds, error) {
 	periods, err := s.Do(ctx, s.B().Arbitrary("SENTINEL", "DEBUG").Build()).AsIntMap()
 	if err != nil {
-		tb.Fatalf("SENTINEL DEBUG on %s: %v", v.Sentinels[0], err)
+		return SentinelBounds{}, fmt.Errorf("SENTINEL DEBUG on %s: %w", v.Sentinels[0], err)
 	}
 	master, err := s.Do(ctx, s.B().Arbitrary("SENTINEL", "MASTER", v.PrimaryName).Build()).AsStrMap()
 	if err != nil {
-		tb.Fatalf("SENTINEL MASTER %s on %s: %v", v.PrimaryName, v.Sentinels[0], err)
-	}
-	ms := func(name string, n int64) time.Duration {
-		if n <= 0 {
-			tb.Fatalf("Sentinel %s reports %s as %d", v.Sentinels[0], name, n)
-		}
-		return time.Duration(n) * time.Millisecond
+		return SentinelBounds{}, fmt.Errorf("SENTINEL MASTER %s on %s: %w", v.PrimaryName, v.Sentinels[0], err)
 	}
 	var timeout int64
 	if _, err := fmt.Sscan(master["failover-timeout"], &timeout); err != nil {
-		tb.Fatalf("SENTINEL MASTER %s: failover-timeout %q: %v", v.PrimaryName, master["failover-timeout"], err)
+		return SentinelBounds{}, fmt.Errorf("SENTINEL MASTER %s: failover-timeout %q: %w", v.PrimaryName, master["failover-timeout"], err)
 	}
-	info, publish, tilt := ms("INFO-PERIOD", periods["INFO-PERIOD"]), ms("PUBLISH-PERIOD", periods["PUBLISH-PERIOD"]), ms("TILT-PERIOD", periods["TILT-PERIOD"])
-	return SentinelBounds{Ready: 2*info + 4*publish + tilt, Failover: ms("failover-timeout", timeout) + tilt}
+	values := map[string]int64{"failover-timeout": timeout}
+	for _, name := range []string{"INFO-PERIOD", "PUBLISH-PERIOD", "TILT-PERIOD"} {
+		values[name] = periods[name]
+	}
+	for name, n := range values {
+		if n <= 0 {
+			return SentinelBounds{}, fmt.Errorf("the Sentinel %s reports %s as %d", v.Sentinels[0], name, n)
+		}
+	}
+	ms := func(name string) time.Duration { return time.Duration(values[name]) * time.Millisecond }
+	return SentinelBounds{
+		Ready:    2*ms("INFO-PERIOD") + 4*ms("PUBLISH-PERIOD") + ms("TILT-PERIOD"),
+		Failover: ms("failover-timeout") + ms("TILT-PERIOD"),
+	}, nil
 }
 
 // WaitFailoverReady waits until a SENTINEL FAILOVER sent to v.Sentinels[0] can complete, and returns the primary. Every Sentinel names
@@ -73,14 +87,22 @@ func WaitFailoverReady(ctx context.Context, tb testing.TB, v Valkey, within time
 	for i, addr := range v.Sentinels {
 		sentinels[i] = sentinelAt(tb, v, addr)
 	}
+	primary, err := waitFailoverReady(ctx, v, sentinels, within)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return primary
+}
+
+func waitFailoverReady(ctx context.Context, v Valkey, sentinels []valkey.Client, within time.Duration) (string, error) {
 	deadline := time.Now().Add(within)
 	for {
 		primary, why := failoverReady(ctx, v, sentinels)
 		if why == "" {
-			return primary
+			return primary, nil
 		}
 		if time.Now().After(deadline) {
-			tb.Fatalf("the stack cannot fail over after %s, the bound of Sentinel's own work: %s", within, why)
+			return "", fmt.Errorf("the stack cannot fail over after %s, the bound of Sentinel's own work: %s", within, why)
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
@@ -125,24 +147,100 @@ func failoverReady(ctx context.Context, v Valkey, sentinels []valkey.Client) (pr
 	return primary, ""
 }
 
-// sentinelAt is a client of one Sentinel of the stack, over TLS with the stack's CA.
+// RestoreValkeyLayout returns the stack's Valkey to its initial layout, the first data node the primary, when a suite's tests left
+// it elsewhere: one failover through the first Sentinel, after WaitFailoverReady's precondition, within SentinelBounds. A test that
+// fails over need not fail back, which costs a second failover; the suite's TestMain calls this after m.Run instead. The layout matters
+// beyond the suite: the stack's health check holds the second node to be a replica (test/integration/compose.yaml), and
+// test/integration/locked.sh skips an instance that fails it. Without the stack's Valkey in the environment there is nothing to do.
+func RestoreValkeyLayout(ctx context.Context) error {
+	v, ok := valkeyFromEnv()
+	if !ok {
+		return nil
+	}
+	sentinels := make([]valkey.Client, len(v.Sentinels))
+	for i, addr := range v.Sentinels {
+		c, err := dialSentinel(v, addr)
+		if err != nil {
+			return err
+		}
+		defer c.Close()
+		sentinels[i] = c
+	}
+	s := sentinels[0]
+	primaryOf := func() (string, error) {
+		addr, err := s.Do(ctx, s.B().SentinelGetMasterAddrByName().Master(v.PrimaryName).Build()).AsStrSlice()
+		if err != nil {
+			return "", fmt.Errorf("the Sentinel %s names no primary: %w", v.Sentinels[0], err)
+		}
+		if len(addr) != 2 {
+			return "", fmt.Errorf("the Sentinel %s names no primary: %q", v.Sentinels[0], addr)
+		}
+		return net.JoinHostPort(addr[0], addr[1]), nil
+	}
+	if cur, err := primaryOf(); err != nil || cur == v.Nodes[0] {
+		return err
+	}
+	bounds, err := sentinelBounds(ctx, s, v)
+	if err != nil {
+		return err
+	}
+	old, err := waitFailoverReady(ctx, v, sentinels, bounds.Ready)
+	if err != nil {
+		return err
+	}
+	if err := s.Do(ctx, s.B().SentinelFailover().Master(v.PrimaryName).Build()).Error(); err != nil {
+		return fmt.Errorf("SENTINEL FAILOVER: %w", err)
+	}
+	for deadline := time.Now().Add(bounds.Failover); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+		if cur, err := primaryOf(); err == nil && cur != old {
+			if cur != v.Nodes[0] {
+				return fmt.Errorf("the failover from %s made %s the primary, not the first data node %s", old, cur, v.Nodes[0])
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("the primary is still %s %s after the failover back to %s", old, bounds.Failover, v.Nodes[0])
+}
+
+// valkeyFromEnv is what RestoreValkeyLayout needs of ValkeyConfig, without a test to fail: false when the stack's Valkey is not in the
+// environment.
+func valkeyFromEnv() (Valkey, bool) {
+	v := Valkey{
+		Sentinels:        split(os.Getenv("QUADER_TEST_VALKEY_SENTINELS")),
+		Nodes:            split(os.Getenv("QUADER_TEST_VALKEY_NODES")),
+		PrimaryName:      os.Getenv("QUADER_TEST_VALKEY_PRIMARY_NAME"),
+		SentinelPassword: os.Getenv("QUADER_TEST_VALKEY_SENTINEL_PASSWORD"),
+		CAFile:           os.Getenv("QUADER_TEST_VALKEY_CA_FILE"),
+	}
+	return v, len(v.Sentinels) > 0 && len(v.Nodes) > 0 && v.PrimaryName != "" && v.CAFile != ""
+}
+
+// sentinelAt is a client of one Sentinel of the stack, over TLS with the stack's CA, closed when the test ends.
 func sentinelAt(tb testing.TB, v Valkey, addr string) valkey.Client {
 	tb.Helper()
+	c, err := dialSentinel(v, addr)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(c.Close)
+	return c
+}
+
+func dialSentinel(v Valkey, addr string) (valkey.Client, error) {
 	pem, err := os.ReadFile(v.CAFile)
 	if err != nil {
-		tb.Fatalf("read CA %s: %v", v.CAFile, err)
+		return nil, fmt.Errorf("read CA %s: %w", v.CAFile, err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(pem) {
-		tb.Fatalf("no certificate in %s", v.CAFile)
+		return nil, errors.New("no certificate in " + v.CAFile)
 	}
 	c, err := valkey.NewClient(valkey.ClientOption{
 		InitAddress: []string{addr}, Password: v.SentinelPassword, TLSConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
 		DisableCache: true, ForceSingleClient: true,
 	})
 	if err != nil {
-		tb.Fatalf("connect to Sentinel %s: %v", addr, err)
+		return nil, fmt.Errorf("connect to Sentinel %s: %w", addr, err)
 	}
-	tb.Cleanup(c.Close)
-	return c
+	return c, nil
 }

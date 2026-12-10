@@ -336,29 +336,47 @@ func openBreaker(ctx context.Context, t *testing.T, v testenv.Valkey, c *client,
 	}
 }
 
-// TestFlightLockFailover forces Sentinel failovers: it belongs to the owner of
-// the failover slot of the stack.
+// TestFlightLockFailover forces a Sentinel failover: it belongs to the owner of
+// the failover slot of the stack. Its two cases share the one failover, each in an
+// installation (keyspace) of its own: what a case asserts after it holds for any
+// failover, and the second case's waiter keeps the time it returned.
 func TestFlightLockFailover(t *testing.T) {
 	v := testenv.ValkeyConfig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+
+	// a lock lost in a failover: the first holder holds it when the primary changes
+	ksLost := randHex(8)
+	a, b, c := newFlightReplica(t, ksLost, flightPoll), newFlightReplica(t, ksLost, flightPoll), newFlightReplica(t, ksLost, flightPoll)
+	fLost := newFlight()
+	lockKey, _ := flightNames(ksLost, fLost)
+	holders := 0
+	hA, ok, err := a.lock.Acquire(ctx, fLost)
+	if err != nil || !ok {
+		t.Fatalf("Acquire = %v, %v", ok, err)
+	}
+	holders++
+
+	// a waiter woken by the re-subscription: its lock is gone and nobody said so before the primary changes
+	ksWoken := randHex(8)
+	holder := newFlightReplica(t, ksWoken, flightPoll)
+	w := newFlightReplica(t, ksWoken, time.Hour) // only a message or the wake-up can end this wait
+	fWoken := newFlight()
+	wokenKey, channel := flightNames(ksWoken, fWoken)
+	primary := holder.Status().Primary
+	if _, ok, _ := holder.lock.Acquire(ctx, fWoken); !ok {
+		t.Fatal("Acquire refused")
+	}
+	res := startWait(ctx, w.lock, fWoken)
+	eventually(t, "the subscription", 10*time.Second, func() bool { return numSub(ctx, t, v, primary, channel) == 1 })
+	time.Sleep(300 * time.Millisecond)
+	loseKey(ctx, t, adminAt(t, v, primary), wokenKey)
+	noResult(t, res, 1500*time.Millisecond, "after the key was lost without a message")
+
+	oldAddr, newAddr, announced := failover(ctx, t, v)
+	t.Logf("primary %s -> %s", oldAddr, newAddr)
 
 	t.Run("R-ARCH-033 a lock lost in a failover costs one duplicate holder, never more, and the first holder never deletes the second's key", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
-		defer cancel()
-		t.Cleanup(func() { restoreLayout(t, v) })
-		ks := randHex(8)
-		a, b, c := newFlightReplica(t, ks, flightPoll), newFlightReplica(t, ks, flightPoll), newFlightReplica(t, ks, flightPoll)
-		f := newFlight()
-		lockKey, _ := flightNames(ks, f)
-
-		holders := 0
-		hA, ok, err := a.lock.Acquire(ctx, f)
-		if err != nil || !ok {
-			t.Fatalf("Acquire = %v, %v", ok, err)
-		}
-		holders++
-
-		oldAddr, newAddr, _ := failover(ctx, t, v)
-		t.Logf("primary %s -> %s", oldAddr, newAddr)
 		for _, r := range []*flightReplica{a, b, c} {
 			eventually(t, "a replica to follow the new primary", 15*time.Second, func() bool { return r.Status().Primary == newAddr })
 		}
@@ -367,7 +385,7 @@ func TestFlightLockFailover(t *testing.T) {
 		admin := adminAt(t, v, newAddr)
 		loseKey(ctx, t, admin, lockKey)
 
-		hB, ok, err := b.lock.Acquire(ctx, f)
+		hB, ok, err := b.lock.Acquire(ctx, fLost)
 		if err != nil {
 			t.Fatalf("second Acquire: %v", err)
 		}
@@ -386,7 +404,7 @@ func TestFlightLockFailover(t *testing.T) {
 			t.Fatalf("quader_flight_lock_lost_total on the first holder = %v, want 1", got)
 		}
 		for end := time.Now().Add(flightTTL + time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
-			if h, ok, err := c.lock.Acquire(ctx, f); err == nil && ok {
+			if h, ok, err := c.lock.Acquire(ctx, fLost); err == nil && ok {
 				holders++
 				_ = h.Release(ctx, kv.OutcomeFailed, "")
 			}
@@ -412,30 +430,6 @@ func TestFlightLockFailover(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-031 R-ARCH-033 the re-subscription after a primary change wakes a waiter, which then finds its lock gone", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
-		defer cancel()
-		t.Cleanup(func() { restoreLayout(t, v) })
-		ks := randHex(8)
-		holder := newFlightReplica(t, ks, flightPoll)
-		w := newFlightReplica(t, ks, time.Hour) // only a message or the wake-up can end this wait
-		f := newFlight()
-		lockKey, channel := flightNames(ks, f)
-		primary := holder.Status().Primary
-		admin := adminAt(t, v, primary)
-
-		if _, ok, _ := holder.lock.Acquire(ctx, f); !ok {
-			t.Fatal("Acquire refused")
-		}
-		res := startWait(ctx, w.lock, f)
-		eventually(t, "the subscription", 10*time.Second, func() bool { return numSub(ctx, t, v, primary, channel) == 1 })
-		time.Sleep(300 * time.Millisecond)
-
-		// the lock is gone and nobody said so
-		loseKey(ctx, t, admin, lockKey)
-		noResult(t, res, 1500*time.Millisecond, "after the key was lost without a message")
-
-		oldAddr, newAddr, announced := failover(ctx, t, v)
-		t.Logf("primary %s -> %s", oldAddr, newAddr)
 		bound := failoverRefresh + 3*time.Second
 		r := awaitResult(t, res, bound+10*time.Second, "after the failover")
 		if r.err != nil || r.o != kv.OutcomeGone {
