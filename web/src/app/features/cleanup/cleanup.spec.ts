@@ -6,7 +6,7 @@ import { FakeCleanupApi, cleanupMark, cleanupRule, cleanupRun, cleanupRunItem } 
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { Notifier } from '../../core/notifier';
 import { Confirm, ConfirmData } from '../../shared/confirm-dialog';
-import { button, renderScreen, sleep, text } from '../../testing/screen';
+import { answerOf, button, renderScreen, text } from '../../testing/screen';
 import { CLEANUP_KEEP_ACT } from '../../views/acts';
 import { CleanupBadge } from '../../views/packages/cleanup-badge';
 import { CleanupKeepAct } from '../packages/cleanup-keep-act';
@@ -52,15 +52,13 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
       inputs: { project: 'web', key: 'npm-internal' },
       setup: (g) => withRepository(g, 'npm-internal', 'npm', 'local'),
     });
-    button(root, 'Create rule').click();
-    await sleep(fixture);
+    await answerOf(fixture, () => button(root, 'Create rule').click());
     expect(text(root.querySelector('quader-error-summary')!)).toContain('Use 3 to 64 letters, digits, hyphens or underscores.');
     expect(cleanup(get).calls).toEqual([]);
     const name = root.querySelector<HTMLInputElement>('input[name="key"]')!;
     name.value = 'stale-builds';
     name.dispatchEvent(new Event('input'));
-    button(root, 'Create rule').click();
-    await sleep(fixture);
+    await answerOf(fixture, () => button(root, 'Create rule').click());
     expect(cleanup(get).calls[0]).toEqual({
       op: 'create',
       key: 'stale-builds',
@@ -88,8 +86,7 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
     const name = root.querySelector<HTMLInputElement>('input[name="key"]')!;
     name.value = 'stale-builds';
     name.dispatchEvent(new Event('input'));
-    root.querySelector<HTMLButtonElement>('[data-testid="cleanup-editor-preview"]')!.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-editor-preview"]')!.click());
     // One read of the engine's preview of an unsaved rule (Q-STOR-554): no rule is created, so no event is written.
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['previewDraft']);
     expect(cleanup(get).stored).toEqual([]);
@@ -111,10 +108,8 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
     const name = root.querySelector<HTMLInputElement>('input[name="key"]')!;
     name.value = 'purge';
     name.dispatchEvent(new Event('input'));
-    root.querySelectorAll<HTMLInputElement>('input[name="action"]')[1]!.click();
-    await sleep(fixture);
-    button(root, 'Create rule').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => root.querySelectorAll<HTMLInputElement>('input[name="action"]')[1]!.click());
+    await answerOf(fixture, () => button(root, 'Create rule').click());
     expect(confirm.asked[0]!.title).toBe('Delete 3\u00a0versions?');
     expect(String(confirm.asked[0]!.lines[0])).toContain('3.0\u00a0MiB, of which 1.0\u00a0MiB are freed');
     // A preview, and nothing stored after the cancel.
@@ -168,16 +163,14 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
       providers: [confirm.provider],
       setup: seeded,
     });
-    root.querySelector<HTMLButtonElement>('[data-testid="cleanup-execute"]')!.click();
-    await sleep(fixture);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-execute"]')!.click());
     expect(confirm.asked[0]!.title).toBe('Delete 2\u00a0versions now?');
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['execute']);
   });
 
   it('R-STOR-041 keeps a scheduled version: the mark goes and the list is read again', async () => {
     const { root, fixture, get } = await renderScreen(CleanupRulePage, { inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' }, setup: seeded });
-    button(root.querySelector('quader-cleanup-marks')!, 'Keep').click();
-    await sleep(fixture);
+    await answerOf(fixture, () => button(root.querySelector('quader-cleanup-marks')!, 'Keep').click());
     expect(cleanup(get).calls).toContainEqual({ op: 'keep', body: '0193f000-0000-7000-8000-0000000000b1' });
     expect(root.querySelectorAll('quader-cleanup-marks tbody tr').length).toBe(1);
   });
@@ -207,8 +200,7 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
         cleanup(g).runList = [cleanupRun({ id: 'r1', status: 'running' }), cleanupRun({ id: 'r2', status: 'queued' }), cleanupRun({ id: 'r3' })];
       },
     });
-    root.querySelector<HTMLButtonElement>('[data-testid="cleanup-disable-all"]')!.click();
-    await sleep(fixture);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-disable-all"]')!.click());
     expect(confirm.asked[0]!.title).toBe('Disable every cleanup rule and stop every run?');
     expect(confirm.asked[0]!.lines).toEqual([
       'Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Every open run stops too: a waiting run at once, a running one before its next batch.',
@@ -229,8 +221,7 @@ describe('The badge Deletion scheduled on every format\'s versions (R-STOR-041)'
       },
     });
     expect(text(root.querySelector('[data-testid="cleanup-badge"]')!)).toMatch(/^auto_deleteDeletion scheduled for 19\.12\.2027 \d\d:30$/);
-    root.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]')!.click();
-    await sleep(fixture);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]')!.click());
     expect(cleanup(get).calls).toEqual([{ op: 'keep', body: 'm1' }]);
   });
 
