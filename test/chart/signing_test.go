@@ -24,9 +24,11 @@ func signingVolume(pod any) any {
 }
 
 func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
+	t.Parallel()
 	pool := []string{"worker.pools[0].name=malware", "worker.pools[0].queues[0]=malware", "worker.pools[0].replicaCount=2"}
 
 	t.Run("with existingSecret the worker and its pools mount the Secret at the path, the configuration names the three files, nothing else mounts it", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), append([]string{"signing.identity.existingSecret=quader-signing"}, pool...)...)
 		workers := 0
 		for _, d := range append(ofKind(docs, "Deployment"), append(ofKind(docs, "Job"), ofKind(docs, "CronJob")...)...) {
@@ -81,6 +83,7 @@ func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
 	})
 
 	t.Run("with certManager the Certificate renders ECDSA 256, rotationPolicy Always, the two usages and the base URL first", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "signing.identity.certManager.issuerRef.name=company-code-signing",
 			"signing.identity.certManager.subject.organizations[0]=Example GmbH", "signing.identity.certManager.uris[0]=https://quader.example.com/signing")
 		c := find(docs, "Certificate", "quader-signing")
@@ -110,6 +113,7 @@ func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
 	})
 
 	t.Run("with both sources the render fails naming both keys; the three files under config are refused", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"signing.identity.existingSecret=s", "signing.identity.certManager.issuerRef.name=i"},
 			"signing.identity.existingSecret", "signing.identity.certManager.issuerRef.name")
 		for _, key := range []string{"cert_file", "key_file", "ca_file"} {
@@ -118,6 +122,7 @@ func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
 	})
 
 	t.Run("the key of the values: RSA 3072 renders, an ECDSA key of 2048 and an RSA key of 256 bits are refused", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "signing.identity.certManager.issuerRef.name=company-code-signing",
 			"signing.identity.certManager.privateKey.algorithm=RSA", "signing.identity.certManager.privateKey.size=3072")
 		c := find(docs, "Certificate", "quader-signing")
@@ -134,6 +139,7 @@ func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
 	})
 
 	t.Run("with neither nothing of it renders", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		if find(docs, "Certificate", "quader-signing") != nil {
 			t.Error("a Certificate without a source")

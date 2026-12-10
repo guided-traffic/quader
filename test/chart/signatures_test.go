@@ -36,7 +36,9 @@ func signaturesOf(t *testing.T, docs []doc, configMap string) map[string]any {
 // and no Deployment mounts it; the defaults render no anchor and no mount; a duplicate key, config.signatures.anchors and a Secret as the
 // source are refused.
 func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
+	t.Parallel()
 	t.Run("the default values render no anchor, no signatures section and no mount", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, cm := range []string{"quader-config", "quader-migrate"} {
 			if s := signaturesOf(t, docs, cm); s != nil {
@@ -52,6 +54,7 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 
 	_, docs := render(t, haIngress())
 	t.Run("both configuration files carry the anchors, the material as the path of its mounted file", func(t *testing.T) {
+		t.Parallel()
 		want := map[string]any{
 			"gitlab-ci-signing": map[string]any{
 				"title": "GitLab CI signing CA", "kind": "ca",
@@ -77,6 +80,7 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 	})
 
 	t.Run("the migration Job mounts the ConfigMap keys read-only, one file per material", func(t *testing.T) {
+		t.Parallel()
 		pod := at(find(docs, "Job", "quader-migrate"), "spec", "template", "spec")
 		var vol any
 		for _, v := range list(pod, "volumes") {
@@ -111,6 +115,7 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 	})
 
 	t.Run("no Deployment mounts the anchors' material", func(t *testing.T) {
+		t.Parallel()
 		for _, d := range ofKind(docs, "Deployment") {
 			for _, v := range list(at(d, "spec", "template", "spec"), "volumes") {
 				if str(v, "name") == "signature-anchors" {
@@ -121,6 +126,7 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 	})
 
 	t.Run("a duplicate key, config.signatures.anchors and a Secret as the source are refused", func(t *testing.T) {
+		t.Parallel()
 		anchor := func(i int, key string) []string {
 			p := "signatures.anchors[" + string(rune('0'+i)) + "]."
 			return []string{p + "key=" + key, p + "title=t", p + "kind=openpgp", p + "openpgp.keys=k"}
@@ -143,6 +149,7 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 // config.signatures.enabled (the default), and not at all when it is false. Their promtool tests are in
 // deploy/helm/quader/tests/rules_test.yaml (TestR_VULN_024_PromtoolRules).
 func TestR_SIG_039_TheAlertsOfTheSignatures(t *testing.T) {
+	t.Parallel()
 	want := map[string]struct{ expr, dur string }{
 		"QuaderSignatureInvalid":        {`sum(increase(quader_signatures_checks_total{ namespace="default",result="invalid" }[1h])) > 0`, ""},
 		"QuaderSignatureBacklog":        {`max(quader_signatures_oldest_pending_seconds{ namespace="default" }) > 3600`, "15m"},

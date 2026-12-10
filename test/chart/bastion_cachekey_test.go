@@ -9,12 +9,14 @@ import "testing"
 // existingSecret is set; the key is chart-managed and refused under config; with the volume backend the fills then go to the
 // pod's tmp volume, which the chart sizes like the bucket backend's.
 func TestR_BAS_061_TheCacheKeyIsMountedAndNamedOnlyWithItsSecret(t *testing.T) {
+	t.Parallel()
 	const keySet = "secrets.cacheKey.existingSecret=quader-bastion-cache-key"
 	pod := func(t *testing.T, docs []doc) any {
 		t.Helper()
 		return at(bstWorkload(t, docs), "spec", "template", "spec")
 	}
 	t.Run("without the Secret nothing is mounted and the cache stays plain", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		if got := at(bstConfig(t, docs), "bastion", "cache", "encryption_key_file"); got != nil {
 			t.Errorf("bastion.cache.encryption_key_file = %v without secrets.cacheKey", got)
@@ -24,6 +26,7 @@ func TestR_BAS_061_TheCacheKeyIsMountedAndNamedOnlyWithItsSecret(t *testing.T) {
 		}
 	})
 	t.Run("with the Secret the key is mounted as a directory and the file is named", func(t *testing.T) {
+		t.Parallel()
 		for name, files := range map[string][]string{"volume": bstRequired(), "bucket": {bastionSet("bucket-valkey")}} {
 			_, docs := bstRender(t, files, keySet, "secrets.cacheKey.key=cache.key")
 			if got := at(bstConfig(t, docs), "bastion", "cache", "encryption_key_file"); got != "/var/run/secrets/quader/cache-key/key" {
@@ -52,6 +55,7 @@ func TestR_BAS_061_TheCacheKeyIsMountedAndNamedOnlyWithItsSecret(t *testing.T) {
 		}
 	})
 	t.Run("the volume backend with the key spools its fills in tmp, sized for them", func(t *testing.T) {
+		t.Parallel()
 		tmp := func(t *testing.T, sets ...string) string {
 			t.Helper()
 			_, docs := bstRender(t, bstRequired(), sets...)
@@ -66,6 +70,7 @@ func TestR_BAS_061_TheCacheKeyIsMountedAndNamedOnlyWithItsSecret(t *testing.T) {
 		bstFails(t, bstRequired(), []string{keySet, "tmp.sizeLimit=1Gi"}, "tmp.sizeLimit", "secrets.cacheKey", "evicted")
 	})
 	t.Run("config.bastion.cache.encryption_key_file is managed by the chart", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"config.bastion.cache.encryption_key_file=/x"}, "config.bastion.cache.encryption_key_file", "managed by the chart")
 	})
 }

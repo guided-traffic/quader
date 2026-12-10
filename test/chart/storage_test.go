@@ -57,7 +57,9 @@ func connectionOf(t *testing.T, docs []doc, i int) map[string]any {
 }
 
 func TestR_HA_072_OneConnection(t *testing.T) {
+	t.Parallel()
 	t.Run("one element with a bucket renders that element with its id, and no pod mounts a Secret of the object store", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		l := list(configOf(t, docs), "storage", "connections")
 		if len(l) != 1 || str(l[0], "id") != "default" || str(l[0], "bucket") != "quader-blobs" || len(l[0].(map[string]any)) != 2 {
@@ -79,6 +81,7 @@ func TestR_HA_072_OneConnection(t *testing.T) {
 	})
 
 	t.Run("static keys: api, packages and worker mount s3-default with the two keys, the element names both files; the backup pod mounts the read login instead", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), staticTarget()...)
 		for _, role := range []string{"api", "packages", "worker"} {
 			pod := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec")
@@ -117,6 +120,7 @@ func TestR_HA_072_OneConnection(t *testing.T) {
 	})
 
 	t.Run("a session token key and other key names are projected under the chart's file names", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "config.storage.connections[0].credentials_source=static", "secrets.storageConnections[0].connectionId=default",
 			"secrets.storageConnections[0].existingSecret=k", "secrets.storageConnections[0].accessKeyIdKey=AK", "secrets.storageConnections[0].secretAccessKeyKey=SK",
 			"secrets.storageConnections[0].sessionTokenKey=ST")
@@ -130,6 +134,7 @@ func TestR_HA_072_OneConnection(t *testing.T) {
 	})
 
 	t.Run("a ca of the entry is mounted as ca.crt in the roles and the backup pod and renders the element's ca_file", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), append(backupSets(), "secrets.storageConnections[0].connectionId=default",
 			"secrets.storageConnections[0].ca.existingSecret=s3-ca", "secrets.storageConnections[0].ca.key=root.pem")...)
 		if got := connectionOf(t, docs, 0)["ca_file"]; got != "/var/run/secrets/quader/s3-default-ca/ca.crt" {
@@ -145,9 +150,11 @@ func TestR_HA_072_OneConnection(t *testing.T) {
 }
 
 func TestR_HA_072_SeveralConnectionsAndAProvisioner(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, connectionsSet())
 
 	t.Run("a provisioner's Secret renders bucket_file, region_file and endpoint_file and leaves the plain keys out", func(t *testing.T) {
+		t.Parallel()
 		c := connectionOf(t, docs, 0)
 		for k, want := range map[string]string{
 			"id": "default", "bucket_file": "/var/run/secrets/quader/s3-default-location/bucket", "region_file": "/var/run/secrets/quader/s3-default-location/region",
@@ -170,6 +177,7 @@ func TestR_HA_072_SeveralConnectionsAndAProvisioner(t *testing.T) {
 	})
 
 	t.Run("the pods that write mount the credentials of both, every pod that reads the location and the CA; the backup pod no runtime key", func(t *testing.T) {
+		t.Parallel()
 		for _, role := range []string{"api", "packages", "worker"} {
 			pod := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec")
 			if got := strings.Join(storageVolumes(pod), ","); got != "secret-s3-default,secret-s3-default-location,secret-s3-secondary,secret-s3-secondary-ca" {
@@ -197,6 +205,7 @@ func TestR_HA_072_SeveralConnectionsAndAProvisioner(t *testing.T) {
 	})
 
 	t.Run("backup.source.connections names the read login of every connection that has one (R-BAK-030)", func(t *testing.T) {
+		t.Parallel()
 		want := []map[string]any{
 			{"connection": "default", "credentials_source": "static", "access_key_id_file": "/var/run/secrets/quader/s3-default-backup/access-key-id", "secret_access_key_file": "/var/run/secrets/quader/s3-default-backup/secret-access-key"},
 			{"connection": "secondary", "credentials_source": "static", "access_key_id_file": "/var/run/secrets/quader/s3-secondary-backup/access-key-id", "secret_access_key_file": "/var/run/secrets/quader/s3-secondary-backup/secret-access-key"},
@@ -212,6 +221,7 @@ func TestR_HA_072_SeveralConnectionsAndAProvisioner(t *testing.T) {
 	})
 
 	t.Run("restore and post-restore Jobs mount the journal reader of every connection with source static, and the file names each", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, connectionsSet(), restoreSets("restore.journalCredentials.source=static", "secrets.storageConnections[0].journalReader.existingSecret=quader-s3-versions",
 			"secrets.storageConnections[1].journalReader.existingSecret=quader-s3-secondary-versions")...)
 		pod := restorePod(d)
@@ -241,6 +251,7 @@ func TestR_HA_072_SeveralConnectionsAndAProvisioner(t *testing.T) {
 
 // TestR_HA_072_Refusals: each refusal of R-HA-072 fails the render and names the value and the connection (R-HA-029).
 func TestR_HA_072_Refusals(t *testing.T) {
+	t.Parallel()
 	entry := func(extra ...string) []string {
 		return append([]string{"secrets.storageConnections[0].connectionId=default"}, extra...)
 	}
@@ -288,10 +299,14 @@ func TestR_HA_072_Refusals(t *testing.T) {
 		{"a typo in an entry (schema)", required(), entry("secrets.storageConnections[0].bucketkey=x"), []string{"bucketkey"}},
 		{"an unknown credentials source (schema)", required(), []string{"config.storage.connections[0].credentials_source=file"}, []string{"credentials_source"}},
 	} {
-		t.Run(c.name, func(t *testing.T) { renderFails(t, c.base, c.sets, c.want...) })
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, c.base, c.sets, c.want...)
+		})
 	}
 
 	t.Run("an element without id is default and takes the entry of default; another endpoint, bucket or a prefix beside it passes", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "config.storage.connections[1].id=archive", "config.storage.connections[1].bucket=quader-blobs", "config.storage.connections[1].prefix=archive")
 		render(t, required(), "config.storage.connections[1].id=archive", "config.storage.connections[1].bucket=quader-blobs", "config.storage.connections[1].endpoint=https://other.example.com")
 		render(t, required(), "config.storage.connections[1].id=archive", "config.storage.connections[1].bucket=quader-archive", "config.storage.connections[1].drain=true")
@@ -302,7 +317,9 @@ func TestR_HA_072_Refusals(t *testing.T) {
 // renders no key, no Secret and no file for the stored content (storage.md R-STOR-075, Q-HA-415). The value set ci/connections.yaml
 // renders its second connection encrypted, so every render test of that set and the binary's validator see one.
 func TestR_HA_072_AnEncryptedConnection(t *testing.T) {
+	t.Parallel()
 	t.Run("R-STOR-075 encrypted true alone and with keyed_names false render the element as given, and no pod mounts more than a plain connection's", func(t *testing.T) {
+		t.Parallel()
 		_, plain := render(t, required())
 		for _, sets := range [][]string{
 			{"config.storage.connections[0].encrypted=true"},
@@ -321,6 +338,7 @@ func TestR_HA_072_AnEncryptedConnection(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-075 the second connection of ci/connections.yaml is encrypted and mounts its credential and CA only", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, connectionsSet())
 		if c := connectionOf(t, docs, 1); c["id"] != "secondary" || c["encrypted"] != true {
 			t.Errorf("element secondary = %v", c)
@@ -331,20 +349,26 @@ func TestR_HA_072_AnEncryptedConnection(t *testing.T) {
 // TestR_HA_072_TheCapacityOfAConnection: capacity passes into the element as given, and the schema refuses a value that is not a size
 // with its unit (storage.md R-STOR-106, Q-HA-505). The bound of 1GiB is the binary's.
 func TestR_HA_072_TheCapacityOfAConnection(t *testing.T) {
+	t.Parallel()
 	t.Run("R-STOR-106 a capacity with its unit renders into the element", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "config.storage.connections[0].capacity=5TiB")
 		if c := connectionOf(t, docs, 0); c["capacity"] != "5TiB" {
 			t.Errorf("element = %v", c)
 		}
 	})
 	for _, set := range []string{"config.storage.connections[0].capacity=5", "config.storage.connections[0].capacity=-1", "config.storage.connections[0].capacity=lots"} {
-		t.Run("R-STOR-106 the schema refuses "+set, func(t *testing.T) { renderFails(t, required(), []string{set}, "capacity") })
+		t.Run("R-STOR-106 the schema refuses "+set, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), []string{set}, "capacity")
+		})
 	}
 }
 
 // TestR_HA_072_MovedValues: the values of the one store of before fail the render and name the keys that took their place, so an
 // upgrade with old values stops at helm and starts no pod.
 func TestR_HA_072_MovedValues(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		set  string
 		want []string
@@ -356,7 +380,10 @@ func TestR_HA_072_MovedValues(t *testing.T) {
 		{"secrets.backupSource.existingSecret=quader-s3-read", []string{"secrets.backupSource is gone", "the field backupSource", "secrets.storageConnections"}},
 		{"secrets.journalReader.existingSecret=quader-journal", []string{"secrets.journalReader is gone", "the field journalReader", "secrets.storageConnections"}},
 	} {
-		t.Run(c.set, func(t *testing.T) { renderFails(t, required(), []string{c.set}, c.want...) })
+		t.Run(c.set, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), []string{c.set}, c.want...)
+		})
 	}
 }
 
@@ -404,6 +431,7 @@ secrets:
 `
 
 func TestR_HA_072_AnInstallationMoves(t *testing.T) {
+	t.Parallel()
 	write := func(t *testing.T, body string) string {
 		t.Helper()
 		p := filepath.Join(t.TempDir(), "values.yaml")
@@ -413,9 +441,11 @@ func TestR_HA_072_AnInstallationMoves(t *testing.T) {
 		return p
 	}
 	t.Run("its values of before fail the render and name the new keys", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, append(required(), write(t, installationBefore)), nil, "config.storage.s3 is gone", "config.storage.connections", "secrets.storageConnections")
 	})
 	t.Run("its values of after render the same store: the bucket and address in the element, the keys and the CA as files", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, append(required(), write(t, installationAfter)))
 		l := list(configOf(t, docs), "storage", "connections")
 		if len(l) != 1 {
@@ -445,6 +475,7 @@ func TestR_HA_072_AnInstallationMoves(t *testing.T) {
 // the keys of storage.md R-STOR-050, so a typo fails at helm; the binary's schema (internal/config/schema.json, generated from the
 // configuration types) is the source, and this test holds the two equal: the same keys, the same enums where both have one.
 func TestR_HA_072_TheElementSchemaIsTheBinarys(t *testing.T) {
+	t.Parallel()
 	element := func(t *testing.T, schema map[string]any, path ...string) map[string]any {
 		t.Helper()
 		node := any(schema)

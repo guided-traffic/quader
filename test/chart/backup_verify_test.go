@@ -16,6 +16,7 @@ func verifyPod(docs []doc) any {
 // verifies the newest backup without a key, as a ServiceAccount of its own, with the replicas' database login and the target's reader,
 // and holds nothing else: no key ring, no age identity, no Valkey, no object-store connection, no port.
 func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required(), append(staticTarget(),
 		"secrets.backupTargetReader.existingSecret=quader-backup-reader",
 		"backup.encryption.recipients[0]=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
@@ -28,6 +29,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	pod := verifyPod(docs)
 
 	t.Run("the command, the schedule, the failure policy and no listener", func(t *testing.T) {
+		t.Parallel()
 		if got := strings.Join(containerArgs(pod), " "); got != "backup verify --latest --trigger schedule" {
 			t.Errorf("args = %q", got)
 		}
@@ -56,6 +58,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	})
 
 	t.Run("a ServiceAccount of its own without a token", func(t *testing.T) {
+		t.Parallel()
 		if str(pod, "serviceAccountName") != "quader-backup-verify" || at(pod, "automountServiceAccountToken") != false {
 			t.Errorf("pod = %v / %v", at(pod, "serviceAccountName"), at(pod, "automountServiceAccountToken"))
 		}
@@ -70,6 +73,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	})
 
 	t.Run("the replicas' login and the target's reader; no key ring, identity, recipients, Valkey or connection", func(t *testing.T) {
+		t.Parallel()
 		v := secretVolumes(pod)
 		for _, want := range []string{"quader-db-app", "quader-backup-reader", "quader-backup-ca"} {
 			if !slices.Contains(mapValues(v), want) {
@@ -101,6 +105,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	})
 
 	t.Run("a NetworkPolicy that admits nothing", func(t *testing.T) {
+		t.Parallel()
 		np := find(docs, "NetworkPolicy", "quader-backup-verify")
 		if np == nil || len(list(np, "spec", "ingress")) != 0 || !selects(at(np, "spec", "podSelector", "matchLabels"), podTemplateLabels(cj)) {
 			t.Errorf("NetworkPolicy = %v", np)
@@ -108,6 +113,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	})
 
 	t.Run("suspended while a restore runs, and with backup.verify.suspend", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), restoreSets("backup.enabled=true")...)
 		if at(find(d, "CronJob", "quader-backup-verify"), "spec", "suspend") != true {
 			t.Error("the verify CronJob runs during a restore")
@@ -119,6 +125,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	})
 
 	t.Run("nothing without the backup, and the schedule in the dialect of quader's parser", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required())
 		if find(d, "CronJob", "quader-backup-verify") != nil || find(d, "ServiceAccount", "quader-backup-verify") != nil || find(d, "NetworkPolicy", "quader-backup-verify") != nil {
 			t.Error("an object of the verification is rendered with the backup off")

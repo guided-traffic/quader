@@ -39,7 +39,9 @@ func trustedCAPods(t *testing.T, sets ...string) map[string]any {
 // TestR_HA_043_TrustedCA (R-HA-043, R-REPO-035, R-HA-065): the chart mounts the CA bundle of a Secret or a ConfigMap at
 // /etc/quader/ca/ in every pod of the release but the scanner's, lists its files in proxy.outbound.tls.ca_files, and keeps PostgreSQL's CA apart from it.
 func TestR_HA_043_TrustedCA(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-043 without a source nothing is mounted and the configuration names no bundle", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for name, pod := range podSpecs(docs) {
 			if volumeNamed(pod, "secret-trusted-ca") != nil {
@@ -52,6 +54,7 @@ func TestR_HA_043_TrustedCA(t *testing.T) {
 	})
 
 	t.Run("R-HA-043 a ConfigMap source (a trust-manager Bundle target) is mounted without subPath in every pod, items only", func(t *testing.T) {
+		t.Parallel()
 		pods := trustedCAPods(t, "trustedCA.existingConfigMap=corp-ca-bundle")
 		if len(pods) < 7 {
 			t.Fatalf("only %d pods checked: %v", len(pods), keysOf(pods))
@@ -79,6 +82,7 @@ func TestR_HA_043_TrustedCA(t *testing.T) {
 	})
 
 	t.Run("R-HA-043 a Secret source is mounted the same way", func(t *testing.T) {
+		t.Parallel()
 		pods := trustedCAPods(t, "trustedCA.existingSecret=corp-ca")
 		for name, pod := range pods {
 			vol := volumeNamed(pod, "secret-trusted-ca")
@@ -89,6 +93,7 @@ func TestR_HA_043_TrustedCA(t *testing.T) {
 	})
 
 	t.Run("R-HA-043 the files of keys go into proxy.outbound.tls.ca_files after those of config, and use_system_roots stays as it is", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "trustedCA.existingConfigMap=corp-ca-bundle",
 			"trustedCA.keys={root.pem,intermediate.pem}", "config.proxy.outbound.tls.ca_files={/etc/mine/extra.pem}")
 		cfg := configOf(t, docs)
@@ -108,6 +113,7 @@ func TestR_HA_043_TrustedCA(t *testing.T) {
 	})
 
 	t.Run("R-HA-043 PostgreSQL trusts its own CA only: the database CA path is the one of secrets.databaseCA and the bundle is not in it", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "trustedCA.existingConfigMap=corp-ca-bundle", "secrets.databaseCA.existingSecret=quader-db-ca")
 		cfg := configOf(t, docs)
 		if got := str(cfg, "database", "ssl_root_cert_file"); got != "/var/run/secrets/quader/database-ca/ca.crt" {
@@ -124,6 +130,7 @@ func TestR_HA_043_TrustedCA(t *testing.T) {
 	})
 
 	t.Run("R-HA-043 R-HA-072 useForObjectStore makes the one file the ca_file of every connection without a ca of its own", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "trustedCA.existingConfigMap=corp-ca-bundle", "trustedCA.useForObjectStore=true", "trustedCA.keys={s3-ca.pem}",
 			"config.storage.connections[1].id=own-ca", "config.storage.connections[1].bucket=b2",
 			"secrets.storageConnections[0].connectionId=own-ca", "secrets.storageConnections[0].ca.existingSecret=b2-ca")
@@ -141,6 +148,7 @@ func TestR_HA_043_TrustedCA(t *testing.T) {
 	})
 
 	t.Run("R-HA-043 the values the bundle cannot serve are refused and name the value", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"trustedCA.existingSecret=a", "trustedCA.existingConfigMap=b"}, "trustedCA.existingSecret", "trustedCA.existingConfigMap")
 		renderFails(t, required(), []string{"trustedCA.existingSecret=a", "trustedCA.keys=null"}, "trustedCA.keys")
 		renderFails(t, required(), []string{"trustedCA.useForObjectStore=true"}, "trustedCA.useForObjectStore", "trustedCA.existingSecret")

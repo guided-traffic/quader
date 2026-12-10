@@ -36,6 +36,7 @@ func podOf(d doc) any {
 }
 
 func TestR_HA_073_TheUpstreamAccountsReachTheFetchingPodsAlone(t *testing.T) {
+	t.Parallel()
 	accounts := []string{
 		"secrets.upstreamAccounts.docker-hub.existingSecret=quader-upstream-docker-hub", "secrets.upstreamAccounts.docker-hub.passwordKey=token",
 		"secrets.upstreamAccounts.npmjs.existingSecret=quader-upstream-npmjs", "secrets.upstreamAccounts.npmjs.authMode=bearer",
@@ -43,6 +44,7 @@ func TestR_HA_073_TheUpstreamAccountsReachTheFetchingPodsAlone(t *testing.T) {
 	pools := []string{filepath.Join(chartDir, "ci", "roles-pools.yaml")}
 
 	t.Run("every Deployment of api, packages and worker mounts one projected volume, optional, with items, 0440, read-only and without subPath", func(t *testing.T) {
+		t.Parallel()
 		out, docs := render(t, pools, accounts...)
 		var mounted []string
 		for _, d := range append(ofKind(docs, "Deployment"), append(ofKind(docs, "Job"), ofKind(docs, "CronJob")...)...) {
@@ -104,6 +106,7 @@ func TestR_HA_073_TheUpstreamAccountsReachTheFetchingPodsAlone(t *testing.T) {
 	})
 
 	t.Run("the configuration file and the migration Job's copy name the paths and the Secrets, never a value", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), accounts...)
 		want := map[string]any{
 			"docker-hub": map[string]any{
@@ -132,6 +135,7 @@ func TestR_HA_073_TheUpstreamAccountsReachTheFetchingPodsAlone(t *testing.T) {
 	})
 
 	t.Run("without an entry nothing of it renders", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, d := range ofKind(docs, "Deployment") {
 			if accountsVolume(podOf(d)) != nil {
@@ -144,6 +148,7 @@ func TestR_HA_073_TheUpstreamAccountsReachTheFetchingPodsAlone(t *testing.T) {
 	})
 
 	t.Run("the three refusals: the key under config, a username key with bearer, a key that is no repository key", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.repositories.upstream_accounts.docker-hub.password_file=/x"},
 			"config.repositories.upstream_accounts is rendered by the chart")
 		renderFails(t, required(), []string{

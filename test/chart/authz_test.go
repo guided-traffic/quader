@@ -14,6 +14,7 @@ import (
 // config is rendered into the file of the migration Job, which applies it (quader
 // migrate, R-AUTHZ-010, Q-AUTHZ-170), and into the file of the replicas unchanged.
 func TestR_AUTHZ_010_DeclaredRoleBindingsReachTheMigrationJob(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{filepath.Join(chartDir, "ci", "ha-ingress.yaml")})
 	bindings := func(t *testing.T, configMap string) any {
 		t.Helper()
@@ -32,6 +33,7 @@ func TestR_AUTHZ_010_DeclaredRoleBindingsReachTheMigrationJob(t *testing.T) {
 		map[string]any{"role": "auditor", "group": "gh-wds18-k8s-main-auditors"},
 	}
 	t.Run("R-AUTHZ-010 the migration Job's file carries the declaration", func(t *testing.T) {
+		t.Parallel()
 		if got := bindings(t, "quader-migrate"); !reflect.DeepEqual(got, want) {
 			t.Fatalf("authz.role_bindings = %#v", got)
 		}
@@ -46,6 +48,7 @@ func TestR_AUTHZ_010_DeclaredRoleBindingsReachTheMigrationJob(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-010 the replicas' file carries the same declaration", func(t *testing.T) {
+		t.Parallel()
 		if got := bindings(t, "quader-config"); !reflect.DeepEqual(got, want) {
 			t.Fatalf("authz.role_bindings = %#v", got)
 		}

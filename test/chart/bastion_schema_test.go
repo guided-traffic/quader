@@ -67,6 +67,7 @@ func schemaNode(root map[string]any, path string) (node map[string]any, found, m
 // the committed role schema without $schema and $id, and chart-managed-keys.yaml lists exactly the managed
 // subtrees of it. A drift means make generate was not run (make generate-check fails the same way in CI).
 func TestR_BAS_046_ConfigIsTheGeneratedRoleSchema(t *testing.T) {
+	t.Parallel()
 	role := roleSchema(t)
 	delete(role, "$schema")
 	delete(role, "$id")
@@ -146,6 +147,7 @@ func TestR_BAS_046_ConfigIsTheGeneratedRoleSchema(t *testing.T) {
 // TestR_BAS_046_ATypoUnderConfigFailsAtHelm (R-BAS-046): the schema refuses an unknown key, a wrong type and an
 // out-of-range value under config on helm template and helm lint, and the error names the key.
 func TestR_BAS_046_ATypoUnderConfigFailsAtHelm(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		set  string
@@ -160,9 +162,11 @@ func TestR_BAS_046_ATypoUnderConfigFailsAtHelm(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name+"/template", func(t *testing.T) {
+			t.Parallel()
 			bstFails(t, bstRequired(), []string{c.set}, c.want...)
 		})
 		t.Run(c.name+"/lint", func(t *testing.T) {
+			t.Parallel()
 			args := []string{"lint", "--strict", bastionDir(), "-f", bstRequired()[0], "--set", c.set}
 			stdout, stderr, err := helm(t, args...)
 			out := stdout + stderr
@@ -177,6 +181,7 @@ func TestR_BAS_046_ATypoUnderConfigFailsAtHelm(t *testing.T) {
 		})
 	}
 	t.Run("a valid key under config renders", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "config.bastion.answers.period=10m")
 		if got := at(bstConfig(t, docs), "bastion", "answers", "period"); got != "10m" {
 			t.Errorf("bastion.answers.period = %v", got)
@@ -187,6 +192,7 @@ func TestR_BAS_046_ATypoUnderConfigFailsAtHelm(t *testing.T) {
 // TestR_BAS_002_ChartManagedKeysAreRefusedUnderConfig (R-BAS-002, R-BAS-046): every path of
 // chart-managed-keys.yaml is refused with a message naming the key, and so is a key below such a path.
 func TestR_BAS_002_ChartManagedKeysAreRefusedUnderConfig(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(bastionDir(), "chart-managed-keys.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -200,6 +206,7 @@ func TestR_BAS_002_ChartManagedKeysAreRefusedUnderConfig(t *testing.T) {
 	}
 	for _, p := range listed {
 		t.Run(p, func(t *testing.T) {
+			t.Parallel()
 			value := "x"
 			if p == "bastion.replicas" {
 				value = "9"
@@ -215,13 +222,16 @@ func TestR_BAS_002_ChartManagedKeysAreRefusedUnderConfig(t *testing.T) {
 		})
 	}
 	t.Run("a key inside a managed subtree", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"config.server.tls.min_version=1.3"}, "config.server.tls", "managed by the chart")
 	})
 	t.Run("the schema alone knows the key and the chart still refuses it", func(t *testing.T) {
+		t.Parallel()
 		// bastion.main.token_file is in the role schema (the binary reads it), so the schema accepts it.
 		bstFails(t, bstRequired(), []string{"config.bastion.main.token_file=/tmp/token"}, "config.bastion.main.token_file")
 	})
 	t.Run("the credential file of the workload identity is the operator's", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")},
 			"config.bastion.cache.bucket.credentials.source=webIdentity",
 			"config.bastion.cache.bucket.credentials.web_identity_token_file=/var/run/secrets/eks.amazonaws.com/serviceaccount/token")
@@ -235,6 +245,7 @@ func TestR_BAS_002_ChartManagedKeysAreRefusedUnderConfig(t *testing.T) {
 // chart, each key of /etc/quader/quader.yaml that the operator did not set is rendered by the chart, so it exists in
 // the role schema and is marked chart-managed there; each key the operator set exists in the schema.
 func TestR_BAS_046_EveryRenderedKeyIsInTheRoleSchemaAndManaged(t *testing.T) {
+	t.Parallel()
 	role := roleSchema(t)
 	defaults := userConfigLeaves(t, filepath.Join(bastionDir(), "values.yaml"))
 	type variant struct {
@@ -259,6 +270,7 @@ func TestR_BAS_046_EveryRenderedKeyIsInTheRoleSchemaAndManaged(t *testing.T) {
 	)
 	for _, v := range variants {
 		t.Run(v.name, func(t *testing.T) {
+			t.Parallel()
 			_, docs := bstRender(t, v.files, v.sets...)
 			rendered := map[string]bool{}
 			var leaves []string
@@ -300,6 +312,7 @@ func TestR_BAS_046_EveryRenderedKeyIsInTheRoleSchemaAndManaged(t *testing.T) {
 		})
 	}
 	t.Run("the keys of the Secret mounts are the managed file keys", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bv})
 		cfg := bstConfig(t, docs)
 		for _, p := range []string{

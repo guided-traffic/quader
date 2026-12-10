@@ -27,6 +27,7 @@ func bastionTokensVolume(pod any) any {
 }
 
 func TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone(t *testing.T) {
+	t.Parallel()
 	declared := []string{
 		"bastions.declared[0].name=partners", "bastions.declared[0].description=Partner access",
 		"bastions.declared[0].egress[0]=10.252.0.0/16", "bastions.declared[0].token.existingSecret=quader-bastion-token",
@@ -35,6 +36,7 @@ func TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone(t *testing.T) {
 	pools := []string{filepath.Join(chartDir, "ci", "roles-pools.yaml")}
 
 	t.Run("only the migration Job mounts one projected volume, optional, with items, 0440, read-only and without subPath", func(t *testing.T) {
+		t.Parallel()
 		out, docs := render(t, pools, declared...)
 		for _, d := range append(ofKind(docs, "Deployment"), append(ofKind(docs, "Job"), ofKind(docs, "CronJob")...)...) {
 			name, pod := str(d, "metadata", "name"), podOf(d)
@@ -78,6 +80,7 @@ func TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone(t *testing.T) {
 	})
 
 	t.Run("the configuration file and the migration Job's copy name the paths and the Secrets, never a value", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), declared...)
 		want := map[string]any{
 			"partners": map[string]any{
@@ -99,6 +102,7 @@ func TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone(t *testing.T) {
 	})
 
 	t.Run("without an entry nothing of it renders", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		if bastionTokensVolume(podOf(find(docs, "Job", "quader-migrate"))) != nil {
 			t.Error("the migration Job mounts the Bastion tokens")
@@ -109,6 +113,7 @@ func TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone(t *testing.T) {
 	})
 
 	t.Run("the refusals: the key under config, a name twice, a name off the rule, an entry without its Secret", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.bastions.declared.partners.token_file=/x"},
 			"config.bastions.declared is rendered by the chart")
 		renderFails(t, required(), []string{

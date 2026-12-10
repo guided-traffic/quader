@@ -87,11 +87,13 @@ func unbuiltValue(path string) bool {
 // unbuilt feature owns it (unbuiltPrefixes), and values.schema.json declares every key of values.yaml, so no
 // documented value fails at helm and no value of the chart is undocumented.
 func TestR_HA_031_ValuesReference(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(chartDir, "values.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Run("every key of values.yaml is in the spec block, and the spec block has no further key but those of features the chart does not render yet", func(t *testing.T) {
+		t.Parallel()
 		got, want := sortedLeaves(t, string(raw)), sortedLeaves(t, specValuesBlock(t))
 		inChart := map[string]bool{}
 		for _, g := range got {
@@ -111,6 +113,7 @@ func TestR_HA_031_ValuesReference(t *testing.T) {
 		}
 	})
 	t.Run("every default of values.yaml equals the spec block's", func(t *testing.T) {
+		t.Parallel()
 		var got, want map[string]any
 		if err := yaml.Unmarshal(raw, &got); err != nil {
 			t.Fatal(err)
@@ -137,6 +140,7 @@ func TestR_HA_031_ValuesReference(t *testing.T) {
 		diff("", got, want)
 	})
 	t.Run("values.schema.json declares every key of values.yaml", func(t *testing.T) {
+		t.Parallel()
 		schema := readJSONFile(t, filepath.Join(chartDir, "values.schema.json"))
 		for _, leaf := range sortedLeaves(t, string(raw)) {
 			if !schemaAllows(schema, strings.Split(leaf, ".")) {

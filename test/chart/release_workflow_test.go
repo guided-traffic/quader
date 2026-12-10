@@ -49,6 +49,7 @@ func loadBuildWorkflow(t *testing.T) buildWorkflow {
 // TestR_HA_047_BuildRunsOnReleasesAndNoCommandTakesEventText: build.yml publishes on release events only, and no command of
 // a job takes the event's text, which a branch or a tag name could turn into a command.
 func TestR_HA_047_BuildRunsOnReleasesAndNoCommandTakesEventText(t *testing.T) {
+	t.Parallel()
 	w := loadBuildWorkflow(t)
 	if _, ok := w.On["release"]; !ok || len(w.On) != 1 {
 		t.Errorf("build.yml runs on %v, want release events only", w.On)
@@ -66,6 +67,7 @@ func TestR_HA_047_BuildRunsOnReleasesAndNoCommandTakesEventText(t *testing.T) {
 // TestR_HA_047_TheTokensHoldWhatTheJobsUse guards the permissions of build.yml (docs/security/data-and-secret-flow.md): the
 // workflow reads by default, the image job writes contents only, the chart job writes contents and pages, and the check reads.
 func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
+	t.Parallel()
 	w := loadBuildWorkflow(t)
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		t.Errorf("the workflow permissions are %v, want only contents: read", w.Permissions)
@@ -103,6 +105,7 @@ func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 // TestR_HA_047_TheImageAttestationUsesThePinnedSyft guards that the SBOM attestation comes from the generator of
 // tools/sbom-generator (the pinned syft, Q-HA-166) and not from BuildKit's bundled scanner.
 func TestR_HA_047_TheImageAttestationUsesThePinnedSyft(t *testing.T) {
+	t.Parallel()
 	w := loadBuildWorkflow(t)
 	found := false
 	for _, s := range w.Jobs["build"].Steps {
@@ -127,6 +130,7 @@ func TestR_HA_047_TheImageAttestationUsesThePinnedSyft(t *testing.T) {
 // of its chart's values.yaml (quader-bastion takes the Bastion's own image, R-BAS-001), and its check of the packages runs before the
 // push to gh-pages.
 func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
+	t.Parallel()
 	w := loadBuildWorkflow(t)
 	for out, want := range map[string]string{
 		"image_digest":   "${{ steps.build.outputs.digest }}",

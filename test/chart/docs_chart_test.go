@@ -53,11 +53,13 @@ func docsArgsOf(t *testing.T, docs []doc) []string {
 }
 
 func TestR_ARCH_039_TheDocsChartRendersTheSite(t *testing.T) {
+	t.Parallel()
 	docs := docsRender(t, []string{docsSet("required-only")})
 	d := find(docs, "Deployment", docsRelease)
 	pod := at(d, "spec", "template", "spec")
 	c := at(pod, "containers", "0")
 	t.Run("two pods on two hosts with a PDB", func(t *testing.T) {
+		t.Parallel()
 		if at(d, "spec", "replicas") != 2 {
 			t.Errorf("replicas %v", at(d, "spec", "replicas"))
 		}
@@ -75,6 +77,7 @@ func TestR_ARCH_039_TheDocsChartRendersTheSite(t *testing.T) {
 		}
 	})
 	t.Run("the image of the release", func(t *testing.T) {
+		t.Parallel()
 		raw, err := os.ReadFile(filepath.Join(docsChartDir(), "Chart.yaml"))
 		if err != nil {
 			t.Fatal(err)
@@ -84,6 +87,7 @@ func TestR_ARCH_039_TheDocsChartRendersTheSite(t *testing.T) {
 		}
 	})
 	t.Run("the restricted Pod Security Standard and nothing writable", func(t *testing.T) {
+		t.Parallel()
 		sc := at(c, "securityContext")
 		if at(sc, "allowPrivilegeEscalation") != false || at(sc, "readOnlyRootFilesystem") != true || at(sc, "runAsNonRoot") != true ||
 			str(sc, "seccompProfile", "type") != "RuntimeDefault" || !slices.Equal(list(sc, "capabilities", "drop"), []any{"ALL"}) {
@@ -99,6 +103,7 @@ func TestR_ARCH_039_TheDocsChartRendersTheSite(t *testing.T) {
 		}
 	})
 	t.Run("TLS from the mounted pair of cert-manager, probes over HTTPS", func(t *testing.T) {
+		t.Parallel()
 		args := docsArgsOf(t, docs)
 		for _, want := range []string{
 			"--tls-cert=/var/run/secrets/quader-docs/tls/tls.crt", "--tls-key=/var/run/secrets/quader-docs/tls/tls.key",
@@ -132,6 +137,7 @@ func TestR_ARCH_039_TheDocsChartRendersTheSite(t *testing.T) {
 		}
 	})
 	t.Run("no legal page without a text", func(t *testing.T) {
+		t.Parallel()
 		if find(docs, "ConfigMap", "quader-docs-legal") != nil {
 			t.Error("a ConfigMap of legal texts without a text")
 		}
@@ -144,6 +150,7 @@ func TestR_ARCH_039_TheDocsChartRendersTheSite(t *testing.T) {
 }
 
 func TestR_ARCH_039_TheDocsNetworkPolicyHasIngressRulesOnly(t *testing.T) {
+	t.Parallel()
 	for _, set := range []string{"required-only", "gateway-legal"} {
 		docs := docsRender(t, []string{docsSet(set)})
 		nps := ofKind(docs, "NetworkPolicy")
@@ -167,6 +174,7 @@ func TestR_ARCH_039_TheDocsNetworkPolicyHasIngressRulesOnly(t *testing.T) {
 }
 
 func TestR_ARCH_039_TheLegalTextsAreAConfigMapOfTheValues(t *testing.T) {
+	t.Parallel()
 	docs := docsRender(t, []string{docsSet("gateway-legal")})
 	cm := find(docs, "ConfigMap", "quader-docs-legal")
 	if cm == nil || !strings.HasPrefix(str(cm, "data", "imprint.md"), "# Impressum\n\nExample Operations GmbH\\\nMusterstraße 1") ||
@@ -204,6 +212,7 @@ func TestR_ARCH_039_TheLegalTextsAreAConfigMapOfTheValues(t *testing.T) {
 }
 
 func TestR_ARCH_039_TheDocsChartRefusesAnOpenOrIncompleteSite(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		sets []string
 		want string
@@ -216,6 +225,7 @@ func TestR_ARCH_039_TheDocsChartRefusesAnOpenOrIncompleteSite(t *testing.T) {
 		"an imprint too long": {[]string{"legal.imprint=" + strings.Repeat("x", 65537)}, "/legal/imprint"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			out, stderr, err := helm(t, docsArgs([]string{docsSet("required-only")}, c.sets)...)
 			if err == nil {
 				t.Fatalf("rendered (%d bytes)", len(out))
@@ -235,6 +245,7 @@ func TestR_ARCH_039_TheDocsChartRefusesAnOpenOrIncompleteSite(t *testing.T) {
 // SBOM generator of the pinned syft, asserts and tags it like the product's, writes its SPDX file, scans it, and packages the chart
 // quader-docs with the others.
 func TestR_ARCH_039_TheReleaseBuildsThePublicDocumentation(t *testing.T) {
+	t.Parallel()
 	w := loadBuildWorkflow(t)
 	var build bool
 	for _, s := range w.Jobs["build"].Steps {

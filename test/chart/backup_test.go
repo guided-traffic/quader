@@ -155,6 +155,7 @@ func intList(v any) []int {
 // TestR_HA_060_BackupCronJob (R-HA-060, R-BAK-012): the CronJob <fullname>-backup and every row of the table of what the
 // commands need from it.
 func TestR_HA_060_BackupCronJob(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required(), backupSets()...)
 	cj := find(docs, "CronJob", "quader-backup")
 	if cj == nil {
@@ -165,6 +166,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	jobSpec := at(cj, "spec", "jobTemplate", "spec")
 
 	t.Run("the fields of the table of R-HA-060", func(t *testing.T) {
+		t.Parallel()
 		for path, want := range map[string]string{
 			"schedule": "0 2 * * *", "timeZone": "Etc/UTC", "concurrencyPolicy": "Forbid",
 		} {
@@ -183,6 +185,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("R-BAK-012 room for retries and no wall-clock limit", func(t *testing.T) {
+		t.Parallel()
 		if got := at(jobSpec, "backoffLimit"); got != 2 {
 			t.Errorf("backoffLimit = %v, want 2", got)
 		}
@@ -197,6 +200,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("R-BAK-012 retries are decided by exit code: a disruption is ignored first, then 2, 3, 4 and 6 fail the Job", func(t *testing.T) {
+		t.Parallel()
 		checkPodFailurePolicy(t, at(jobSpec, "podFailurePolicy"), "backup")
 		if got := str(pod, "restartPolicy"); got != "Never" {
 			t.Errorf("restartPolicy = %q, podFailurePolicy needs Never", got)
@@ -204,6 +208,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("R-BAK-012 clean shutdown, scratch, memory and the autoscaler", func(t *testing.T) {
+		t.Parallel()
 		if got := at(pod, "terminationGracePeriodSeconds"); got != 60 {
 			t.Errorf("terminationGracePeriodSeconds = %v, want 60", got)
 		}
@@ -229,6 +234,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("the command and the pod: the quader image, the shared configuration, the contexts of R-HA-033, no listener and no probe", func(t *testing.T) {
+		t.Parallel()
 		if got := strings.Join(containerArgs(pod), " "); got != "backup create --trigger schedule" {
 			t.Errorf("args = %q", got)
 		}
@@ -265,6 +271,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("a ServiceAccount of its own without a token", func(t *testing.T) {
+		t.Parallel()
 		if got := str(pod, "serviceAccountName"); got != "quader-backup" {
 			t.Errorf("serviceAccountName = %q, want quader-backup", got)
 		}
@@ -292,6 +299,7 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("the values: schedule, time zone, adoption, suspension and the switch", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets("backup.schedule=@hourly", "backup.timeZone=Europe/Berlin", "backup.adoptTarget=true", "backup.suspend=true", "backup.startingDeadlineSeconds=60")...)
 		cj := find(docs, "CronJob", "quader-backup")
 		if str(cj, "spec", "schedule") != "@hourly" || str(cj, "spec", "timeZone") != "Europe/Berlin" || at(cj, "spec", "suspend") != true || at(cj, "spec", "startingDeadlineSeconds") != 60 {
@@ -319,8 +327,10 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 	})
 
 	t.Run("a value set renders the CronJob exactly when it turns the backup on", func(t *testing.T) {
-		on := 0
-		eachSet(t, func(t *testing.T, file string, _ string, docs []doc) {
+		t.Parallel()
+		// Read from the files before the subtests, which run in parallel once this function returns.
+		enabled, on := map[string]bool{}, 0
+		for _, file := range valueSets {
 			raw, err := os.ReadFile(file)
 			if err != nil {
 				t.Fatal(err)
@@ -329,24 +339,28 @@ func TestR_HA_060_BackupCronJob(t *testing.T) {
 			if err := yaml.Unmarshal(raw, &v); err != nil {
 				t.Fatal(err)
 			}
-			want := at(v, "backup", "enabled") == true
-			if want {
+			enabled[file] = at(v, "backup", "enabled") == true
+			if enabled[file] {
 				on++
 			}
-			if got := find(docs, "CronJob", "quader-backup") != nil; got != want {
-				t.Errorf("CronJob rendered = %v, but the set has backup.enabled = %v", got, want)
-			}
-		})
+		}
 		if on == 0 {
 			t.Error("no value set turns the backup on; the CronJob would be checked in none of them")
 		}
+		eachSet(t, func(t *testing.T, file string, _ string, docs []doc) {
+			if got, want := find(docs, "CronJob", "quader-backup") != nil, enabled[file]; got != want {
+				t.Errorf("CronJob rendered = %v, but the set has backup.enabled = %v", got, want)
+			}
+		})
 	})
 }
 
 // TestR_HA_060_BackupOffByDefault (R-HA-060, Q-HA-17, Q-BAK-9): the backup is off by default. An installation with only the
 // required values renders no object of the backup and needs no target bucket; a restore needs the bucket but not the backup.
 func TestR_HA_060_BackupOffByDefault(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-060 the default renders no CronJob, ServiceAccount, NetworkPolicy or configuration of the backup and needs no target bucket", func(t *testing.T) {
+		t.Parallel()
 		var defaults doc
 		raw, err := os.ReadFile(filepath.Join(chartDir, "values.yaml"))
 		if err != nil {
@@ -389,12 +403,14 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 	})
 
 	t.Run("R-HA-060 R-HA-029 the target's static keys are required only while a Job that mounts them is rendered", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "config.backup.target.credentials.source=static")
 		renderFails(t, required(), backupSets("config.backup.target.credentials.source=static"), "config.backup.target.credentials.source", "secrets.backupTarget.existingSecret")
 		renderFails(t, required(), restoreSets("config.backup.target.credentials.source=static"), "config.backup.target.credentials.source", "secrets.backupTarget.existingSecret")
 	})
 
 	t.Run("R-HA-060 a restore needs the target bucket but not the backup: the restore Job is rendered and no CronJob", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), restoreSets()...)
 		if find(docs, "Job", "quader-restore") == nil {
 			t.Error("no Job quader-restore with restore.enabled and the backup off")
@@ -405,6 +421,7 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 	})
 
 	t.Run("R-HA-060 NOTES.txt says that the backup is off and how to turn it on, and says nothing of it while it is on", func(t *testing.T) {
+		t.Parallel()
 		notes := notesOf(t, required())
 		for _, want := range []string{"backup is off", "backup.enabled: true", "config.backup.target.bucket"} {
 			if !strings.Contains(notes, want) {
@@ -417,6 +434,7 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 	})
 
 	t.Run("R-HA-045 the PrometheusRule leaves out the eight alerts of the backup runs and its verification while the backup is off and keeps the platform check and the journal", func(t *testing.T) {
+		t.Parallel()
 		runs := map[string]bool{
 			"QuaderBackupStale": true, "QuaderBackupFailed": true, "QuaderBackupRunningLong": true,
 			"QuaderBackupGlobalHoldLong": true, "QuaderBackupSourceDamage": true, "QuaderBackupVerifyFindings": true,
@@ -480,7 +498,9 @@ func checkPodFailurePolicy(t *testing.T, policy any, container string) {
 
 // TestR_HA_060_RestoreJob (R-HA-060, R-BAK-012, Q-HA-18): the restore Job, no migration Job, a suspended CronJob.
 func TestR_HA_060_RestoreJob(t *testing.T) {
+	t.Parallel()
 	t.Run("nothing is rendered without restore.enabled", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		if find(docs, "Job", "quader-restore") != nil || find(docs, "ServiceAccount", "quader-restore") != nil || find(docs, "NetworkPolicy", "quader-restore") != nil {
 			t.Error("restore objects rendered with restore.enabled: false")
@@ -496,6 +516,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	pod := restorePod(docs)
 
 	t.Run("an ordinary Job and not a hook, with the failure handling of the backup Job", func(t *testing.T) {
+		t.Parallel()
 		if at(job, "metadata", "annotations") != nil && str(job, "metadata", "annotations", "helm.sh/hook") != "" {
 			t.Error("the restore Job is a Helm hook; Helm would wait for it")
 		}
@@ -523,6 +544,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("the command resumes by itself: restore <id>, the journal flag and the extra arguments", func(t *testing.T) {
+		t.Parallel()
 		if got := strings.Join(containerArgs(pod), " "); got != "backup restore "+backupID {
 			t.Errorf("args = %q", got)
 		}
@@ -533,6 +555,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("R-BAK-025 restore.existingBlobs: reuse and restore.deep render their flags; the schema takes refuse and reuse only", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), restoreSets("restore.existingBlobs=reuse", "restore.deep=true")...)
 		if got := strings.Join(containerArgs(restorePod(docs)), " "); got != "backup restore "+backupID+" --existing-blobs reuse --deep" {
 			t.Errorf("args = %q", got)
@@ -545,6 +568,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("a ServiceAccount of its own, neither the backup's nor the replicas'", func(t *testing.T) {
+		t.Parallel()
 		if got := str(pod, "serviceAccountName"); got != "quader-restore" {
 			t.Errorf("serviceAccountName = %q", got)
 		}
@@ -558,6 +582,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("no migration Job: the restore applies the migrations itself", func(t *testing.T) {
+		t.Parallel()
 		for _, c := range [][2]string{{"Job", "quader-migrate"}, {"ConfigMap", "quader-migrate"}, {"ServiceAccount", "quader-migrate"}} {
 			if find(docs, c[0], c[1]) != nil {
 				t.Errorf("%s %s rendered while restore.enabled", c[0], c[1])
@@ -569,6 +594,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("the backup CronJob is suspended whatever backup.suspend says", func(t *testing.T) {
+		t.Parallel()
 		if at(find(docs, "CronJob", "quader-backup"), "spec", "suspend") != true {
 			t.Error("the CronJob is not suspended while restore.enabled")
 		}
@@ -583,6 +609,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("the roles are at zero and keep their Deployments", func(t *testing.T) {
+		t.Parallel()
 		for _, n := range []string{"quader-api", "quader-packages", "quader-worker"} {
 			if got := at(find(docs, "Deployment", n), "spec", "replicas"); got != 0 {
 				t.Errorf("%s replicas = %v, want 0", n, got)
@@ -591,6 +618,7 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("the journal reader (M3): runtime passes no file; default and static pass the file that turns the listing of versions on", func(t *testing.T) {
+		t.Parallel()
 		if hasMount(pod, "/etc/quader/restore") || find(docs, "ConfigMap", "quader-restore") != nil || strings.Contains(strings.Join(containerArgs(pod), " "), "--journal-credentials-file") {
 			t.Error("a credentials file with journalCredentials.source runtime")
 		}
@@ -611,11 +639,13 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 	})
 
 	t.Run("it renders also with highAvailability.enforce set, as the sequence of R-HA-060 sets it to false", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), restoreSets("highAvailability.enforce=false")...)
 		render(t, required(), restoreSets("highAvailability.enforce=true")...)
 	})
 
 	t.Run("the sequence's other rules still hold while it restores: a pool and an endpoint pool at zero", func(t *testing.T) {
+		t.Parallel()
 		render(t, []string{filepath.Join(chartDir, "ci", "roles-pools.yaml")}, restoreSets("packages.autoscaling.enabled=false",
 			"api.pools[0].replicaCount=0", "packages.pools[0].replicaCount=0", "worker.pools[0].replicaCount=0", "worker.pools[1].replicaCount=0",
 			"endpoints.customers.pool.enabled=false")...)
@@ -624,36 +654,45 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 
 // TestR_HA_029_BackupValidation (R-HA-029): the rows of the table that name the backup and the restore.
 func TestR_HA_029_BackupValidation(t *testing.T) {
+	t.Parallel()
 	// required-only.yaml names no target bucket: the backup is off by default (Q-HA-17).
 	t.Run("backup.enabled without config.backup.target.bucket names both", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"backup.enabled=true"}, "config.backup.target.bucket", "backup.enabled")
 	})
 	t.Run("backup.enabled: false, the default, needs no bucket", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		if find(docs, "CronJob", "quader-backup") != nil {
 			t.Error("CronJob rendered with backup.enabled: false")
 		}
 	})
 	t.Run("restore.enabled needs the bucket the backup is read from", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), restoreSets("config.backup.target.bucket="), "config.backup.target.bucket", "restore.enabled")
 	})
 	t.Run("restore.enabled without restore.backupId", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.backup.target.bucket=quader-backups", "restore.enabled=true", "api.replicaCount=0", "packages.replicaCount=0", "worker.replicaCount=0"}, "restore.backupId")
 	})
 	t.Run("restore.enabled with a replica of a role names restore.enabled and the value", func(t *testing.T) {
+		t.Parallel()
 		for _, v := range []string{"api", "packages", "worker"} {
 			sets := restoreSets(v + ".replicaCount=2")
 			renderFails(t, required(), sets, "restore.enabled", v+".replicaCount")
 		}
 	})
 	t.Run("restore.enabled with an autoscaler of a role names restore.enabled and the value", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), restoreSets("packages.autoscaling.enabled=true"), "restore.enabled", "packages.autoscaling.enabled")
 	})
 	t.Run("restore.enabled with a pool that has replicas names the pool", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, []string{filepath.Join(chartDir, "ci", "roles-pools.yaml")}, restoreSets("packages.autoscaling.enabled=false"), "restore.enabled", ".pools[")
 	})
 
 	t.Run("the target must not be a connection's bucket on the same endpoint", func(t *testing.T) {
+		t.Parallel()
 		same := []string{"config.storage.connections[0].bucket=quader-blobs", "config.backup.target.bucket=quader-blobs"}
 		renderFails(t, required(), same, "config.backup.target.bucket", "config.storage.connections[0] (default)", "allow_same_bucket")
 		renderFails(t, required(), append([]string{"config.backup.target.prefix=quader/backups", "config.backup.target.allow_same_bucket=true"}, same...),
@@ -671,17 +710,20 @@ func TestR_HA_029_BackupValidation(t *testing.T) {
 		}, "config.backup.target.bucket", "config.storage.connections[1] (archive)")
 	})
 	t.Run("the endpoints are compared the way the binary compares them: no scheme means https", func(t *testing.T) {
+		t.Parallel()
 		same := []string{"config.storage.connections[0].bucket=quader-blobs", "config.backup.target.bucket=quader-blobs"}
 		renderFails(t, required(), append([]string{"config.storage.connections[0].endpoint=s3.example.com", "config.backup.target.endpoint=https://s3.example.com"}, same...), "config.backup.target.bucket")
 		render(t, required(), append([]string{"config.storage.connections[0].endpoint=s3.example.com", "config.backup.target.endpoint=http://s3.example.com"}, same...)...)
 	})
 
 	t.Run("static credentials of the target need secrets.backupTarget.existingSecret", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), backupSets("config.backup.target.credentials.source=static"), "config.backup.target.credentials.source", "secrets.backupTarget.existingSecret")
 		render(t, required(), backupSets("config.backup.target.credentials.source=static", "secrets.backupTarget.existingSecret=quader-backup-keys")...)
 	})
 
 	t.Run("a key the chart manages is refused inside config", func(t *testing.T) {
+		t.Parallel()
 		for _, k := range []string{
 			"backup.manual_run.namespace", "backup.manual_run.cronjob", "backup.target.ca_file",
 			"backup.target.credentials.access_key_id_file", "backup.target.credentials.secret_access_key_file", "backup.target.credentials.session_token_file",
@@ -695,6 +737,7 @@ func TestR_HA_029_BackupValidation(t *testing.T) {
 	})
 
 	t.Run("the schedule is checked against the dialect of quader's cron parser", func(t *testing.T) {
+		t.Parallel()
 		cases := []struct {
 			expr string
 			ok   bool
@@ -724,6 +767,7 @@ func TestR_HA_029_BackupValidation(t *testing.T) {
 		}
 		for _, c := range cases {
 			t.Run(c.expr, func(t *testing.T) {
+				t.Parallel()
 				// The chart and the parser the tasks of quader use agree: the table is the parser's answer.
 				_, err := jobs.ParseSchedule(c.expr)
 				if (err == nil) != c.ok {
@@ -746,6 +790,7 @@ func TestR_HA_029_BackupValidation(t *testing.T) {
 		}
 	})
 	t.Run("an empty schedule is refused by the schema", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"backup.schedule="}, "/backup/schedule")
 	})
 }
@@ -753,6 +798,7 @@ func TestR_HA_029_BackupValidation(t *testing.T) {
 // TestR_HA_031_BackupValuesSchema (R-HA-031): values.schema.json declares the backup and restore values and refuses what is
 // not one. The comparison of values.yaml with the specification's block is TestR_HA_031_ValuesReference.
 func TestR_HA_031_BackupValuesSchema(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		set  string
@@ -767,9 +813,13 @@ func TestR_HA_031_BackupValuesSchema(t *testing.T) {
 		{"a typo in the CA of the target", "secrets.backupTargetCA.file=x", "file"},
 		{"an unknown credentials source of the target", "config.backup.target.credentials.source=file", "source"},
 	} {
-		t.Run(c.name, func(t *testing.T) { renderFails(t, required(), []string{c.set}, c.want) })
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), []string{c.set}, c.want)
+		})
 	}
 	t.Run("the values of the specification render", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), append(staticTarget(),
 			"backup.schedule=0 */6 * * *", "backup.tmpSizeLimit=512Mi", "backup.resources.limits.memory=2Gi", "restore.resources.limits.memory=4Gi",
 			"backup.nodeSelector.disk=ssd", "backup.priorityClassName=low", "backup.podLabels.team=ops", "backup.podAnnotations.note=x", "backup.extraEnv[0].name=HTTPS_PROXY", "backup.extraEnv[0].value=http://proxy:3128")...)
@@ -791,6 +841,7 @@ func TestR_HA_031_BackupValuesSchema(t *testing.T) {
 // credentials reach the backup and restore pods and no replica; Valkey reaches neither Job; the key ring reaches the
 // replicas and the restore Job; each Job gets the database login of its role.
 func TestR_HA_030_BackupSecrets(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required(), staticTarget()...)
 	backupPod := cronJobPod(docs)
 	_, rdocs := render(t, required(), append(staticTarget(), restoreSets()...)...)
@@ -806,6 +857,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	}
 
 	t.Run("the backup pod: the backup login, the blob store's read credential and the target", func(t *testing.T) {
+		t.Parallel()
 		v := secretVolumes(backupPod)
 		for _, want := range []string{"quader-db-backup", "quader-blob-read", "quader-backup-keys", "quader-backup-ca"} {
 			if !has(v, want) {
@@ -828,6 +880,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the backup pod reads the blob bucket with its own read-only login, never the runtime credential (R-BAK-015)", func(t *testing.T) {
+		t.Parallel()
 		if hasMount(backupPod, "/var/run/secrets/quader/s3-default/") || !hasMount(backupPod, "/var/run/secrets/quader/s3-default-backup") {
 			t.Errorf("mounts = %v", mountPaths(backupPod))
 		}
@@ -859,6 +912,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the backup pod without a login of its own uses the runtime login", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), backupSets()...)
 		if v := secretVolumes(cronJobPod(d)); !has(v, "quader-db-app") {
 			t.Errorf("volumes = %v, want quader-db-app", v)
@@ -866,6 +920,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the restore Job: the migration login, the blob store, the target and the key ring; no Valkey", func(t *testing.T) {
+		t.Parallel()
 		v := secretVolumes(restore)
 		for _, want := range []string{"quader-db-owner", "quader-s3", "quader-backup-keys", "quader-backup-ca", "quader-encryption-keys"} {
 			if !has(v, want) {
@@ -887,6 +942,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("no replica and no migration Job mounts the target's credentials or CA", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), staticTarget()...)
 		for name, pod := range podSpecs(d) {
 			v := secretVolumes(pod)
@@ -903,6 +959,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("no container of a replica carries the target's credentials in its environment, on any value set", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			for name, pod := range podSpecs(docs) {
 				for _, e := range list(pod, "containers", "0", "env") {
@@ -915,6 +972,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the Jobs mount no secret as an environment variable either", func(t *testing.T) {
+		t.Parallel()
 		for _, pod := range []any{backupPod, restore} {
 			for _, e := range list(pod, "containers", "0", "env") {
 				if at(e, "valueFrom", "secretKeyRef") != nil {
@@ -928,6 +986,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the shared configuration names the files of the target, and the replicas have nothing under those paths", func(t *testing.T) {
+		t.Parallel()
 		cfg := configOf(t, docs)
 		creds := at(cfg, "backup", "target", "credentials")
 		if str(creds, "access_key_id_file") != "/var/run/secrets/quader/backup-target/access-key-id" || str(creds, "secret_access_key_file") != "/var/run/secrets/quader/backup-target/secret-access-key" {
@@ -957,6 +1016,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("workload identity renders no credential file and no mount", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), backupSets()...)
 		if cronJobPod(d) == nil {
 			t.Fatal("no CronJob with backup.enabled: true")
@@ -976,6 +1036,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("every Secret is a directory mount without subPath, read-only, so a rotated Secret reaches the pod", func(t *testing.T) {
+		t.Parallel()
 		for _, pod := range []any{backupPod, restore} {
 			for _, m := range list(pod, "containers", "0", "volumeMounts") {
 				if strings.HasPrefix(str(m, "mountPath"), "/var/run/secrets/") && (at(m, "subPath") != nil || at(m, "readOnly") != true) {
@@ -986,6 +1047,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the environment of the Jobs is their own: the global extraEnv does not reach them (R-HA-060)", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), backupSets("extraEnv[0].name=FOR_REPLICAS", "extraEnv[0].value=1", "backup.extraEnv[0].name=FOR_BACKUP", "backup.extraEnv[0].value=1")...)
 		if _, ok := envByName(cronJobPod(d))["FOR_REPLICAS"]; ok {
 			t.Error("the global extraEnv reaches the backup pod")
@@ -999,6 +1061,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("R-BAK-010 the backup pod knows its Job, from the pod's job-name label, and the restore pod does not", func(t *testing.T) {
+		t.Parallel()
 		var field string
 		for _, e := range list(backupPod, "containers", "0", "env") {
 			if str(e, "name") == "QUADER_JOB_NAME" {
@@ -1016,6 +1079,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the pods know their name for the run record", func(t *testing.T) {
+		t.Parallel()
 		for _, pod := range []any{backupPod, restore} {
 			names := envNames(pod)
 			for _, want := range []string{"QUADER_POD_NAME", "QUADER_POD_NAMESPACE", "QUADER_NODE_NAME", "TMPDIR"} {
@@ -1031,6 +1095,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 	})
 
 	t.Run("the global extraVolumes reach no Job, the Jobs' own do (R-HA-060)", func(t *testing.T) {
+		t.Parallel()
 		vol := func(prefix, name string) []string {
 			return []string{
 				prefix + "extraVolumes[0].name=" + name, prefix + "extraVolumes[0].secret.secretName=" + name,
@@ -1079,6 +1144,7 @@ func TestR_HA_030_BackupSecrets(t *testing.T) {
 // TestR_HA_059_NoDisruptionBudgetForTheJobs (R-HA-059, R-HA-060, R-BAK-012): no PodDisruptionBudget selects a backup or restore
 // pod, so a node drain never waits for them. The drain itself is the end-to-end suite's.
 func TestR_HA_059_NoDisruptionBudgetForTheJobs(t *testing.T) {
+	t.Parallel()
 	for _, sets := range [][]string{backupSets(), backupSets(restoreSets()...)} {
 		_, docs := render(t, required(), sets...)
 		pdbs := ofKind(docs, "PodDisruptionBudget")
@@ -1105,6 +1171,7 @@ func TestR_HA_059_NoDisruptionBudgetForTheJobs(t *testing.T) {
 // TestR_HA_042_JobsAdmitNothing (R-HA-042, ADR-154): the pods of the backup and the restore Job get a policy with
 // ingress rules only and no rule: they open no port. No egress rule is rendered anywhere.
 func TestR_HA_042_JobsAdmitNothing(t *testing.T) {
+	t.Parallel()
 	check := func(t *testing.T, docs []doc, name string, d doc) {
 		t.Helper()
 		np := find(docs, "NetworkPolicy", name)
@@ -1134,6 +1201,7 @@ func TestR_HA_042_JobsAdmitNothing(t *testing.T) {
 	check(t, rdocs, "quader-restore", find(rdocs, "Job", "quader-restore"))
 
 	t.Run("none of the other policies admits a Job's pods", func(t *testing.T) {
+		t.Parallel()
 		for _, np := range ofKind(rdocs, "NetworkPolicy") {
 			name := str(np, "metadata", "name")
 			if name == "quader-backup" || name == "quader-restore" {
@@ -1147,12 +1215,14 @@ func TestR_HA_042_JobsAdmitNothing(t *testing.T) {
 		}
 	})
 	t.Run("networkPolicy.enabled false renders none of them", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), "networkPolicy.enabled=false")
 		if n := len(ofKind(d, "NetworkPolicy")); n != 0 {
 			t.Errorf("%d policies", n)
 		}
 	})
 	t.Run("no value set renders an egress rule", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			for _, np := range ofKind(docs, "NetworkPolicy") {
 				if at(np, "spec", "egress") != nil {
@@ -1166,10 +1236,13 @@ func TestR_HA_042_JobsAdmitNothing(t *testing.T) {
 // TestR_BAK_012_ChartObjects (R-BAK-012): the acceptance criterion of the render, and the manual run: the Job created from the
 // CronJob copies its arguments, so the run records the trigger of the schedule, and its pod name starts with the Job's.
 func TestR_BAK_012_ChartObjects(t *testing.T) {
+	t.Parallel()
 	t.Run("backup.enabled without a target bucket fails and names config.backup.target.bucket and backup.enabled", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"backup.enabled=true"}, "config.backup.target.bucket", "backup.enabled")
 	})
 	t.Run("the manual-run command of the UI names an object that exists", func(t *testing.T) {
+		t.Parallel()
 		_, docs := renderRelease(t, "prod", required(), backupSets()...)
 		var cfg doc
 		if err := yaml.Unmarshal([]byte(str(find(docs, "ConfigMap", "prod-quader-config"), "data", "quader.yaml")), &cfg); err != nil {
@@ -1184,12 +1257,14 @@ func TestR_BAK_012_ChartObjects(t *testing.T) {
 		}
 	})
 	t.Run("the CronJob name stays within the 52 characters Kubernetes allows a CronJob for every <fullname> the chart accepts (R-HA-028)", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets("fullnameOverride="+strings.Repeat("a", 35))...)
 		if find(docs, "CronJob", strings.Repeat("a", 35)+"-backup") == nil {
 			t.Error("no CronJob of 42 characters")
 		}
 	})
 	t.Run("the memory limits of both Jobs are at least 512 MiB", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets(restoreSets()...)...)
 		for _, pod := range []any{cronJobPod(docs), restorePod(docs)} {
 			if limit := str(pod, "containers", "0", "resources", "limits", "memory"); memoryBytes(t, limit) < 512<<20 {

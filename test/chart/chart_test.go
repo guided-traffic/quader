@@ -10,6 +10,9 @@ package chart_test
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -62,7 +65,10 @@ func TestMain(m *testing.M) {
 		os.Exit(2)
 	}
 	valueSets = append(sets, filepath.Join(repoRoot, "deploy", "dev", "values-dev.yaml"))
-	os.Exit(m.Run())
+	startQuaderBuild()
+	code := m.Run()
+	stopQuaderBuild()
+	os.Exit(code)
 }
 
 // checkHelmPin fails when the helm on PATH is not the version tools/versions.env pins.
@@ -94,15 +100,66 @@ func checkHelmPin() error {
 	return nil
 }
 
-// helm runs the helm binary in the repository root.
+// helmRuns holds every `helm template` of the repository's three charts for the run: a render is a function of its arguments
+// and the value files they name, and the tests read the same render many times (each value set once per eachSet check,
+// required-only beside most refusals). The key holds the digest of every -f file, so a value file a test writes under a path
+// used before is rendered again; a copy of a chart in a temporary directory (the NOTES.txt probes) is never held.
+var helmRuns sync.Map // key -> *helmRun
+
+type helmRun struct {
+	once           sync.Once
+	stdout, stderr string
+	err            error
+}
+
+// helm runs the helm binary in the repository root, a `helm template` of the repository's charts once per run and arguments.
 func helm(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
+	key, ok := helmKey(args)
+	if !ok {
+		return runHelm(args)
+	}
+	v, _ := helmRuns.LoadOrStore(key, &helmRun{})
+	r := v.(*helmRun)
+	r.once.Do(func() { r.stdout, r.stderr, r.err = runHelm(args) })
+	return r.stdout, r.stderr, r.err
+}
+
+func runHelm(args []string) (stdout, stderr string, err error) {
 	cmd := exec.Command("helm", args...)
 	cmd.Dir = repoRoot
 	var so, se bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &so, &se
 	err = cmd.Run()
 	return so.String(), se.String(), err
+}
+
+// helmKey is the key of helmRuns: the arguments of a `helm template` of the chart quader, quader-bastion or quader-docs and the
+// SHA-256 of each value file; ok is false for another command, a chart elsewhere and a value file that cannot be read.
+func helmKey(args []string) (key string, ok bool) {
+	if len(args) < 3 || args[0] != "template" {
+		return "", false
+	}
+	switch args[2] {
+	case chartDir, bastionDir(), docsChartDir():
+	default:
+		return "", false
+	}
+	var b strings.Builder
+	for i, a := range args {
+		b.WriteString(a)
+		b.WriteByte(0)
+		if a == "-f" && i+1 < len(args) {
+			raw, err := os.ReadFile(args[i+1])
+			if err != nil {
+				return "", false
+			}
+			sum := sha256.Sum256(raw)
+			b.WriteString(hex.EncodeToString(sum[:]))
+			b.WriteByte(0)
+		}
+	}
+	return b.String(), true
 }
 
 // templateArgs builds `helm template` arguments for value files and --set pairs.
@@ -250,6 +307,7 @@ func eachSet(t *testing.T, fn func(t *testing.T, file string, out string, docs [
 	t.Helper()
 	for _, f := range valueSets {
 		t.Run(base(f), func(t *testing.T) {
+			t.Parallel()
 			out, docs := render(t, []string{f})
 			fn(t, f, out, docs)
 		})
@@ -260,9 +318,12 @@ func eachSet(t *testing.T, fn func(t *testing.T, file string, out string, docs [
 func required() []string { return []string{filepath.Join(chartDir, "ci", "required-only.yaml")} }
 
 func TestChart(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-028 helm lint passes for every value set", func(t *testing.T) {
+		t.Parallel()
 		for _, f := range valueSets {
 			t.Run(base(f), func(t *testing.T) {
+				t.Parallel()
 				// helm lint takes no API versions: a set that enables the Gateway API is linted with the HTTPRoute off.
 				args := []string{"lint", "--strict", chartDir, "-f", f, "--set", "gateway.enabled=false"}
 				if out, stderr, err := helm(t, args...); err != nil {
@@ -273,6 +334,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-028 chart is apiVersion v2 with no CRDs, no subcharts and no Secret", func(t *testing.T) {
+		t.Parallel()
 		raw, err := os.ReadFile(filepath.Join(chartDir, "Chart.yaml"))
 		if err != nil {
 			t.Fatal(err)
@@ -305,6 +367,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-028 names follow the fullname rule", func(t *testing.T) {
+		t.Parallel()
 		cases := []struct {
 			release string
 			sets    []string
@@ -317,6 +380,7 @@ func TestChart(t *testing.T) {
 		}
 		for _, c := range cases {
 			t.Run(c.release+"->"+c.prefix, func(t *testing.T) {
+				t.Parallel()
 				_, docs := renderRelease(t, c.release, required(), c.sets...)
 				for _, want := range []struct{ kind, name string }{
 					{"Deployment", c.prefix + "-api"},
@@ -345,6 +409,7 @@ func TestChart(t *testing.T) {
 	// Q-HA-374, Q-HA-500: the longest name built from <fullname> alone is the headless Service malware-scanner-clamav-pods (R-HA-068), so
 	// <fullname> has at most 63 - 1 - 27 = 35 characters, for every release whichever kinds it renders, and <fullname> is never cut.
 	t.Run("R-HA-029 R-HA-069 a fullname too long for the names the chart builds fails the render, naming the name and what fits", func(t *testing.T) {
+		t.Parallel()
 		at := strings.Repeat("a", 35)
 		_, docs := render(t, required(), "fullnameOverride="+at)
 		if find(docs, "Service", at+"-malware-scanner-clamav-pods") == nil {
@@ -364,6 +429,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-028 every object carries the standard labels", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			for _, d := range docs {
 				name := str(d, "kind") + "/" + str(d, "metadata", "name")
@@ -380,6 +446,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-002 R-HA-065 api, packages, worker and scanner Deployments run --role api, --role packages, --role worker and --role scanner, never all", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			// The role Deployments, plus the pools of the value set; every Deployment runs the
 			// role its name says, and that role is api, packages, worker or scanner.
@@ -416,16 +483,19 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-002 api.replicaCount=0 and packages.replicaCount=0 fail and name the key", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"packages.replicaCount=0", "highAvailability.enforce=false"}, "packages.replicaCount")
 		renderFails(t, required(), []string{"api.replicaCount=0", "highAvailability.enforce=false"}, "api.replicaCount")
 	})
 
 	t.Run("R-HA-002 worker.replicaCount=0 fails and names the key", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"worker.replicaCount=0"}, "worker.replicaCount")
 		renderFails(t, required(), []string{"worker.replicaCount=0", "highAvailability.enforce=false"}, "worker.replicaCount")
 	})
 
 	t.Run("R-HA-002 each role Service selects the main pods of its role only, the ops Service every serving pod", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, role := range []string{"api", "packages"} {
 			svc := find(docs, "Service", "quader-"+role)
@@ -459,6 +529,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-002 the pods of every role carry the pool label for their selectors", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, role := range []string{"api", "packages", "worker"} {
 			d := find(docs, "Deployment", "quader-"+role)
@@ -476,6 +547,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-061 no ReadWriteMany, no PVC, no StatefulSet, no volumeClaimTemplates", func(t *testing.T) {
+		t.Parallel()
 		check := func(t *testing.T, out string, docs []doc) {
 			for _, bad := range []string{"ReadWriteMany", "ReadOnlyMany", "volumeClaimTemplates", "kind: StatefulSet", "kind: PersistentVolumeClaim"} {
 				if strings.Contains(out, bad) {
@@ -499,6 +571,7 @@ func TestChart(t *testing.T) {
 		}
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) { check(t, out, docs) })
 		t.Run("generic ephemeral spool", func(t *testing.T) {
+			t.Parallel()
 			out, docs := render(t, required(), "spool.type=ephemeral", "spool.ephemeral.accessModes={ReadWriteOncePod}")
 			check(t, out, docs)
 			vol := list(at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec"), "volumes")
@@ -515,6 +588,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-061 a ReadWriteMany spool fails schema validation", func(t *testing.T) {
+		t.Parallel()
 		for _, mode := range []string{"ReadWriteMany", "ReadOnlyMany"} {
 			renderFails(t, required(), []string{"spool.type=ephemeral", "spool.ephemeral.accessModes={" + mode + "}"},
 				"spool/ephemeral/accessModes")
@@ -522,6 +596,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-061 the only writable volumes are the spool and /tmp", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for name, pod := range podSpecs(docs) {
 			mounts := map[string]bool{}
@@ -555,6 +630,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-029 rows that fail name the offending value", func(t *testing.T) {
+		t.Parallel()
 		const enc = "secrets.encryption.existingSecret"
 		cases := []struct {
 			name string
@@ -598,11 +674,15 @@ func TestChart(t *testing.T) {
 			{"spool size is not a quantity", []string{"spool.sizeLimit=lots"}, []string{"not a byte quantity"}},
 		}
 		for _, c := range cases {
-			t.Run(c.name, func(t *testing.T) { renderFails(t, required(), c.sets, c.want...) })
+			t.Run(c.name, func(t *testing.T) {
+				t.Parallel()
+				renderFails(t, required(), c.sets, c.want...)
+			})
 		}
 	})
 
 	t.Run("R-HA-029 values.schema.json refuses unknown keys and wrong types", func(t *testing.T) {
+		t.Parallel()
 		cases := []struct {
 			name string
 			sets []string
@@ -618,11 +698,15 @@ func TestChart(t *testing.T) {
 			{"unknown valkey mode", []string{"config.valkey.mode=endpoint"}, "mode"},
 		}
 		for _, c := range cases {
-			t.Run(c.name, func(t *testing.T) { renderFails(t, required(), c.sets, c.want) })
+			t.Run(c.name, func(t *testing.T) {
+				t.Parallel()
+				renderFails(t, required(), c.sets, c.want)
+			})
 		}
 	})
 
 	t.Run("R-HA-029 and R-HA-027 without the encryption-key Secret the error prints the creation command", func(t *testing.T) {
+		t.Parallel()
 		out, stderr, err := helm(t, "template", "quader", chartDir, "--namespace", "artifacts",
 			"--set", "config.server.base_url=https://quader.example.com",
 			"--set", "config.database.host=db", "--set", "config.storage.connections[0].bucket=b",
@@ -644,6 +728,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-027 every pod that reads sealed secrets mounts the same key Secret", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			secrets := map[string]string{}
 			for name, pod := range podSpecs(docs) {
@@ -667,6 +752,7 @@ func TestChart(t *testing.T) {
 			}
 		})
 		t.Run("keys are an ordered ring, first is active", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "secrets.encryption.keys={2026-10.key,2026-04.key}")
 			var cfg doc
 			if err := yaml.Unmarshal([]byte(str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")), &cfg); err != nil {
@@ -681,6 +767,7 @@ func TestChart(t *testing.T) {
 			}
 		})
 		t.Run("a change of the key list rolls the pods", func(t *testing.T) {
+			t.Parallel()
 			_, a := render(t, required(), "secrets.encryption.keys={2026-10.key}")
 			_, b := render(t, required(), "secrets.encryption.keys={2026-10.key,2026-04.key}")
 			ca := str(find(a, "Deployment", "quader-packages"), "spec", "template", "metadata", "annotations", "checksum/encryption-keys")
@@ -692,6 +779,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 the configuration file is mounted at /etc/quader/quader.yaml and rolls the pods", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			for _, role := range []string{"api", "packages", "worker"} {
 				pod := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec")
@@ -722,6 +810,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 secrets mount read-only with items, mode 0440, no subPath and never as environment", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			for name, pod := range podSpecs(docs) {
 				secretVols := map[string]bool{}
@@ -767,6 +856,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 only the pods that need a Secret mount it", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{filepath.Join(chartDir, "ci", "ha-ingress.yaml")})
 		mounted := func(name string) map[string]bool {
 			out := map[string]bool{}
@@ -800,6 +890,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 the chart sets the file paths of the Secrets it mounts", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{filepath.Join(chartDir, "ci", "ha-ingress.yaml")})
 		var cfg doc
 		if err := yaml.Unmarshal([]byte(str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")), &cfg); err != nil {
@@ -832,6 +923,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 the chart sets the downward-API and runtime variables and disables service links", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			for name, pod := range podSpecs(docs) {
 				if at(pod, "enableServiceLinks") != false {
@@ -883,6 +975,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-033 pods satisfy the restricted Pod Security Standard", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			specs := podSpecs(docs)
 			if len(specs) < 3 && !strings.Contains(t.Name(), "disabled") {
@@ -946,6 +1039,7 @@ func TestChart(t *testing.T) {
 			}
 		})
 		t.Run("uid and group are 65532", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required())
 			for name, pod := range podSpecs(docs) {
 				for _, k := range []string{"runAsUser", "runAsGroup", "fsGroup"} {
@@ -958,6 +1052,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-034 probes render as specified", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, role := range []string{"api", "packages", "worker"} {
 			c := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec", "containers", "0")
@@ -974,6 +1069,7 @@ func TestChart(t *testing.T) {
 			}
 		}
 		t.Run("a probe can be disabled or replaced", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "probes.startup.enabled=false", "probes.liveness.custom.tcpSocket.port=ops")
 			c := at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec", "containers", "0")
 			if at(c, "startupProbe") != nil {
@@ -986,6 +1082,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-024 probes use the operations port and no preStop hook is rendered", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			if strings.Contains(out, "preStop") {
 				t.Error("a preStop hook is rendered; the drain delay lives in the process (R-HA-011)")
@@ -1019,6 +1116,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-011 the chart sets the grace period per role, passes it to the process and keeps it above the drain delay", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for role, want := range map[string]struct {
 			seconds int
@@ -1039,6 +1137,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-035 the spool is an emptyDir bounded by its size limit and the budget leaves headroom", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "spool.sizeLimit=12Gi", "spool.headroom=2GiB", "worker.spool.sizeLimit=3Gi", "config.storage.upload.max_size=512MiB", "config.vulnerabilities.images.enabled=false")
 		for role, want := range map[string]struct{ limit, max string }{
 			"packages": {"12Gi", "10737418240"},
@@ -1063,12 +1162,14 @@ func TestChart(t *testing.T) {
 			}
 		}
 		t.Run("an explicit storage.spool.max_bytes wins", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "config.storage.spool.max_bytes=1073741824")
 			if envByName(at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec"))["QUADER_STORAGE_SPOOL_MAX_BYTES"] != nil {
 				t.Error("the chart sets QUADER_STORAGE_SPOOL_MAX_BYTES although config.storage.spool.max_bytes is set")
 			}
 		})
 		t.Run("a worker spool smaller than the largest upload renders: workers accept no uploads", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "worker.spool.sizeLimit=5Gi", "config.storage.upload.max_size=10GiB", "config.vulnerabilities.images.enabled=false")
 			pod := at(find(docs, "Deployment", "quader-worker"), "spec", "template", "spec")
 			if got := str(envByName(pod)["QUADER_STORAGE_SPOOL_MAX_BYTES"], "value"); got != "3221225472" {
@@ -1076,11 +1177,13 @@ func TestChart(t *testing.T) {
 			}
 		})
 		t.Run("spool.sizeLimit=5Gi with a 10GiB upload fails", func(t *testing.T) {
+			t.Parallel()
 			renderFails(t, required(), []string{"spool.sizeLimit=5Gi", "config.storage.upload.max_size=10GiB"}, "config.storage.upload.max_size", "spool.sizeLimit")
 		})
 	})
 
 	t.Run("R-HA-036 GOMAXPROCS follows the CPU request unless a CPU limit is set", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		env := envByName(at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec"))
 		if got := str(env["GOMAXPROCS"], "valueFrom", "resourceFieldRef", "resource"); got != "requests.cpu" {
@@ -1103,6 +1206,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-029 a serving pod needs a memory limit that admits at least 64 requests", func(t *testing.T) {
+		t.Parallel()
 		pool := filepath.Join(chartDir, "ci", "endpoints-pool.yaml")
 		noCaches := []string{"config.cache.rendition_bytes=0", "config.proxy.metadata_cache_bytes=0", "config.proxy.merged_metadata_cache_bytes=0", "config.proxy.query_cache_bytes=0"}
 		for _, c := range []struct {
@@ -1128,7 +1232,10 @@ func TestChart(t *testing.T) {
 			if !strings.HasPrefix(c.name, "caches") {
 				sets = append(append([]string{}, c.sets...), noCaches...)
 			}
-			t.Run(c.name, func(t *testing.T) { renderFails(t, c.files, sets, c.want...) })
+			t.Run(c.name, func(t *testing.T) {
+				t.Parallel()
+				renderFails(t, c.files, sets, c.want...)
+			})
 		}
 		// 377Mi is the smallest limit whose 0.2 of the Go limit holds the replica's own 64 MiB (0.2 × 0.85 × 377 MiB = 64.09 MiB, Q-ARCH-1074);
 		// the kernel's share then holds far more than 64 send buffers of the default 256 KiB
@@ -1141,6 +1248,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-032 each Deployment has a disruption budget and spreads over zones and hosts", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, f string, _ string, docs []doc) {
 			for _, role := range []string{"api", "packages", "worker"} {
 				pdb := find(docs, "PodDisruptionBudget", "quader-"+role)
@@ -1197,6 +1305,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-032 defaults are two api, three packages and two worker replicas with a rolling update that never drops capacity", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for role, n := range map[string]int{"api": 2, "packages": 3, "worker": 2} {
 			d := find(docs, "Deployment", "quader-"+role)
@@ -1213,6 +1322,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-037 no Service has session affinity and the Ingress never routes the operations port", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			for _, s := range ofKind(docs, "Service") {
 				if got := str(s, "spec", "sessionAffinity"); got != "None" {
@@ -1238,11 +1348,13 @@ func TestChart(t *testing.T) {
 			}
 		})
 		t.Run("sessionAffinity is not a value", func(t *testing.T) {
+			t.Parallel()
 			renderFails(t, required(), []string{"service.sessionAffinity=ClientIP"}, "sessionAffinity")
 		})
 	})
 
 	t.Run("R-HA-037 ingress.path fails schema validation and names path", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"ingress.enabled=true", "ingress.path=/quader"}, "path")
 		_, docs := render(t, required(), "ingress.enabled=true", "ingress.className=traefik", "ingress.backendTLS.caSecret=quader-tls")
 		ing := ofKind(docs, "Ingress")
@@ -1262,6 +1374,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-032 no state between requests: Services never pin a client to a pod", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			for _, s := range ofKind(docs, "Service") {
 				if at(s, "spec", "sessionAffinityConfig") != nil || str(s, "spec", "sessionAffinity") != "None" {
@@ -1272,6 +1385,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-019 the migration Job is a pre-install and pre-upgrade hook with hook-scoped ConfigMap and ServiceAccount", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		hook := func(d doc) (string, string, string) {
 			return str(d, "metadata", "annotations", "helm.sh/hook"),
@@ -1321,6 +1435,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-019 migrations.mode disabled renders no Job", func(t *testing.T) {
+		t.Parallel()
 		// The backup CronJob is the backup's (R-HA-060), not a migration object, so the check runs with it off.
 		_, docs := render(t, required(), "migrations.mode=disabled", "backup.enabled=false")
 		for _, k := range []string{"Job", "CronJob"} {
@@ -1334,6 +1449,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-056 a primary endpoint passes highAvailability.enforce", func(t *testing.T) {
+		t.Parallel()
 		// A managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel (INV-12).
 		_, docs := render(t, required(), "config.valkey.mode=endpoint", "config.valkey.address=quader-valkey.example.com:6379")
 		var cfg doc
@@ -1346,6 +1462,7 @@ func TestChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-056 the Valkey wiring reaches web and worker only", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		var cfg doc
 		if err := yaml.Unmarshal([]byte(str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")), &cfg); err != nil {
@@ -1376,42 +1493,67 @@ func TestChart(t *testing.T) {
 	})
 }
 
-var (
-	quaderOnce sync.Once
-	quaderBin  string
-	quaderErr  error
-)
+// quaderBuild is the one build of ./cmd/quader for the run; the tests that need the binary run its configuration validator over
+// what the chart renders. TestMain starts it before the tests, so that it runs beside the renders: on a runner whose build cache
+// is cold (CI keeps none) it is the longest single step of the package. Without optimisation, inlining and symbols (-N -l, -s -w)
+// a cold build took 133 instead of 183 CPU seconds and a warm link 3 instead of 8 s (2026-12-10); the validator checks the same
+// rules.
+var quaderBuild struct {
+	done   chan struct{}
+	cancel context.CancelFunc
+	dir    string
+	bin    string
+	err    error
+}
 
-// quader builds the binary once; the tests that need it run its configuration validator over
-// what the chart renders.
-func quader(t *testing.T) string {
-	t.Helper()
-	quaderOnce.Do(func() {
+func startQuaderBuild() {
+	ctx, cancel := context.WithCancel(context.Background())
+	quaderBuild.done, quaderBuild.cancel = make(chan struct{}), cancel
+	go func() {
+		defer close(quaderBuild.done)
 		dir, err := os.MkdirTemp("", "quader-chart-test-")
 		if err != nil {
-			quaderErr = err
+			quaderBuild.err = err
 			return
 		}
-		quaderBin = filepath.Join(dir, "quader")
-		cmd := exec.Command("go", "build", "-o", quaderBin, "./cmd/quader")
+		quaderBuild.dir, quaderBuild.bin = dir, filepath.Join(dir, "quader")
+		cmd := exec.CommandContext(ctx, "go", "build", "-gcflags=all=-N -l", "-ldflags=-s -w", "-o", quaderBuild.bin, "./cmd/quader")
 		cmd.Dir = repoRoot
 		if out, err := cmd.CombinedOutput(); err != nil {
-			quaderErr = errors.New("go build ./cmd/quader: " + err.Error() + "\n" + string(out))
+			quaderBuild.err = errors.New("go build ./cmd/quader: " + err.Error() + "\n" + string(out))
 		}
-	})
-	if quaderErr != nil {
-		t.Fatalf("the quader binary does not build: %v", quaderErr)
+	}()
+}
+
+// stopQuaderBuild ends a build that no test of the run waited for (a -run without one) and removes the binary.
+func stopQuaderBuild() {
+	quaderBuild.cancel()
+	<-quaderBuild.done
+	if quaderBuild.dir != "" {
+		_ = os.RemoveAll(quaderBuild.dir)
 	}
-	return quaderBin
+}
+
+// quader waits for the build and returns the binary.
+func quader(t *testing.T) string {
+	t.Helper()
+	<-quaderBuild.done
+	if quaderBuild.err != nil {
+		t.Fatalf("the quader binary does not build: %v", quaderBuild.err)
+	}
+	return quaderBuild.bin
 }
 
 func TestRenderedConfigurationPassesTheBinary(t *testing.T) {
+	t.Parallel()
 	// R-OPS-028: one file, strict validation of every key and every QUADER_ variable. The chart's
 	// file and the variables it sets must pass the binary's own loader, for every value set.
 	t.Run("R-OPS-028 the rendered file and the chart's variables pass quader admin config validate", func(t *testing.T) {
+		t.Parallel()
 		bin := quader(t)
 		for _, f := range valueSets {
 			t.Run(base(f), func(t *testing.T) {
+				t.Parallel()
 				_, docs := render(t, []string{f})
 				rendered := str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")
 				pods := map[string]any{}
@@ -1423,6 +1565,7 @@ func TestRenderedConfigurationPassesTheBinary(t *testing.T) {
 				}
 				for name, pod := range pods {
 					t.Run(name, func(t *testing.T) {
+						t.Parallel()
 						cfgPath := withObjectStoreFiles(t, rendered, pod)
 						cmd := exec.Command(bin, "admin", "config", "validate", "--config", cfgPath, "--format", "json")
 						cmd.Env = []string{"PATH=" + os.Getenv("PATH")}
@@ -1503,6 +1646,7 @@ func podEnviron(pod any) []string {
 }
 
 func TestShutdownBudgetDerivation(t *testing.T) {
+	t.Parallel()
 	// R-HA-011: the chart passes the grace period; the binary derives
 	// server.shutdown_timeout = grace - health.shutdown_drain_delay - 5 s from it. This runs the
 	// real binary over the rendered file and environment, so neither half can drift.
@@ -1520,6 +1664,7 @@ func TestShutdownBudgetDerivation(t *testing.T) {
 	bin := quader(t)
 	for _, c := range cases {
 		t.Run("R-HA-011 the binary derives server.shutdown_timeout from the rendered grace period: "+c.name, func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), c.sets...)
 			cfgPath := filepath.Join(t.TempDir(), "quader.yaml")
 			if err := os.WriteFile(cfgPath, []byte(str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")), 0o600); err != nil {
@@ -1577,7 +1722,9 @@ func portsOf(rule any) (ports []int, from []any, hasFrom bool) {
 }
 
 func TestNetworkPolicy(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-042 api and packages admit 8080 from anywhere and 8081 only from the monitoring namespace, worker admits 8081 only", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			for _, role := range []string{"api", "packages"} {
 				pol := find(docs, "NetworkPolicy", "quader-"+role)
@@ -1619,6 +1766,7 @@ func TestNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 every policy selects the pods of its component and no others", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, c := range []struct{ policy, kind, workload string }{
 			{"quader-api", "Deployment", "quader-api"},
@@ -1649,6 +1797,7 @@ func TestNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 the migration Job accepts no ingress at all", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		p := find(docs, "NetworkPolicy", "quader-migrate")
 		if p == nil {
@@ -1666,6 +1815,7 @@ func TestNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 http.from, ops.from and probeCIDRs are honoured, and empty ops peers close 8081", func(t *testing.T) {
+		t.Parallel()
 		// os.MkdirTemp: helm -f splits a path at commas, and t.TempDir carries the test name.
 		dir, err := os.MkdirTemp("", "np-")
 		if err != nil {
@@ -1711,6 +1861,7 @@ func TestNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 networkPolicy.enabled=false renders no policy", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "networkPolicy.enabled=false")
 		if n := len(ofKind(docs, "NetworkPolicy")); n != 0 {
 			t.Errorf("%d NetworkPolicy objects rendered with the policy disabled", n)
@@ -1719,7 +1870,9 @@ func TestNetworkPolicy(t *testing.T) {
 }
 
 func TestMigrationJobSecrets(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-030 the migration Job mounts no encryption key ring, the replicas do", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			job := find(docs, "Job", "quader-migrate")
 			if job == nil {
@@ -1750,7 +1903,9 @@ func TestMigrationJobSecrets(t *testing.T) {
 }
 
 func TestTrustedProxiesExample(t *testing.T) {
+	t.Parallel()
 	t.Run("R-ARCH-006 the values example names edge addresses, never a pod CIDR, and the chart ships no trusted proxy by default", func(t *testing.T) {
+		t.Parallel()
 		raw, err := os.ReadFile(filepath.Join(chartDir, "values.yaml"))
 		if err != nil {
 			t.Fatal(err)

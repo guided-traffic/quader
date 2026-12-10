@@ -40,6 +40,7 @@ func rulesAlertCounts(t *testing.T) (all, always int) {
 // TestR_HA_045_TheDocumentsCountTheAlerts holds the numbers of alerts that the naming conventions and the chart's developer page state
 // to the rules the chart ships. It reads three files and renders nothing (milliseconds).
 func TestR_HA_045_TheDocumentsCountTheAlerts(t *testing.T) {
+	t.Parallel()
 	all, always := rulesAlertCounts(t)
 	if all != len(alertSeverities()) {
 		t.Fatalf("_rules.tpl holds %d alerts, alertSeverities %d", all, len(alertSeverities()))
@@ -56,6 +57,7 @@ func TestR_HA_045_TheDocumentsCountTheAlerts(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			raw, err := os.ReadFile(filepath.Join(repoRoot, tc.file))
 			if err != nil {
 				t.Fatal(err)

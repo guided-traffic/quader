@@ -71,7 +71,9 @@ func equalStrings(a, b []string) bool {
 }
 
 func TestRolesDeployments(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-002 R-HA-062 a Deployment, PodDisruptionBudget and NetworkPolicy per role, pool and endpoint pool, named alike", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		want := []string{
 			"quader-api", "quader-api-admin", "quader-api-ep-customers", "quader-malware-scanner-clamav", "quader-malware-updater-freshclam", "quader-packages", "quader-packages-ep-customers",
@@ -108,6 +110,7 @@ func TestRolesDeployments(t *testing.T) {
 	})
 
 	t.Run("R-HA-028 the component label of every pod names its role and the pool label its pool, selectors never overlap", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		wantPool := map[string]string{
 			"quader-api": "", "quader-packages": "", "quader-worker": "",
@@ -149,6 +152,7 @@ func TestRolesDeployments(t *testing.T) {
 	})
 
 	t.Run("R-HA-002 R-HA-062 each Deployment runs the --role of its name; a worker claims queues by environment", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		for _, d := range ofKind(docs, "Deployment") {
 			name := str(d, "metadata", "name")
@@ -183,6 +187,7 @@ func TestRolesDeployments(t *testing.T) {
 	})
 
 	t.Run("R-HA-062 the queue lists travel as JSON lists, which the loader reads as one key", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		for name, want := range map[string]string{"quader-worker-vuln": "QUADER_JOBS_QUEUES", "quader-worker": "QUADER_JOBS_EXCLUDE_QUEUES"} {
 			var l []string
@@ -199,6 +204,7 @@ func TestRolesDeployments(t *testing.T) {
 	})
 
 	t.Run("R-HA-002 a pool inherits the role's values and overrides them key by key", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		if at(find(docs, "Deployment", "quader-worker-vuln"), "spec", "replicas") != 2 {
 			t.Errorf("the vuln pool replicas = %v, want its own 2", at(find(docs, "Deployment", "quader-worker-vuln"), "spec", "replicas"))
@@ -213,6 +219,7 @@ func TestRolesDeployments(t *testing.T) {
 	})
 
 	t.Run("R-HA-016 R-HA-032 the migration Job counts the replicas at their maximum with the surge", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		env := envByName(at(find(docs, "Job", "quader-migrate"), "spec", "template", "spec"))
 		// api 2+1, api pool admin 2+1, packages 8+1 (autoscaler), pool npm 8+1 and the endpoint pools packages 8+1 and api 2+1
@@ -226,6 +233,7 @@ func TestRolesDeployments(t *testing.T) {
 	})
 
 	t.Run("R-HA-016 the notes print the connection budget of the defaults (231)", func(t *testing.T) {
+		t.Parallel()
 		got := notesOf(t, required())
 		if !strings.Contains(got, "max_connections of at least 231") {
 			t.Errorf("notes lack the budget 231:\n%s", got)
@@ -234,7 +242,9 @@ func TestRolesDeployments(t *testing.T) {
 }
 
 func TestRolesServices(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-002 R-HA-062 each Service selects the pods of one Deployment; the ops Service every serving pod", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		want := map[string][]string{
 			"quader-api":                         {"quader-api"},
@@ -270,6 +280,7 @@ func TestRolesServices(t *testing.T) {
 	})
 
 	t.Run("R-HA-002 the role Services and the pool Services open port http 8080, the endpoint Services their port", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		for _, n := range []string{"quader-api", "quader-packages", "quader-api-admin", "quader-packages-npm"} {
 			s := find(docs, "Service", n)
@@ -286,6 +297,7 @@ func TestRolesServices(t *testing.T) {
 	})
 
 	t.Run("R-HA-028 containers open exactly the ports of their role, pool and endpoints", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		want := map[string][]int{
 			"quader-api": {8080, 8081}, "quader-packages": {8080, 8082, 8081}, "quader-api-admin": {8080, 8081}, "quader-packages-npm": {8080, 8081},
@@ -320,7 +332,9 @@ func edgeRules(ing any) map[string]string {
 }
 
 func TestRolesEdge(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-062 a pool with routed false renders without its route; the route follows when the key goes", func(t *testing.T) {
+		t.Parallel()
 		sets := []string{"ingress.enabled=true", "ingress.backendTLS.caSecret=quader-tls", "packages.pools[0].name=npm", "packages.pools[0].paths={/api/npm}"}
 		_, docs := render(t, required(), append(sets, "packages.pools[0].routed=false")...)
 		if find(docs, "Deployment", "quader-packages-npm") == nil {
@@ -336,6 +350,7 @@ func TestRolesEdge(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 an endpoint named cust over both roles and an endpoint named cust-api name different Services", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(),
 			"endpoints.cust.port=8443", "endpoints.cust.baseUrl=https://a.example.com", "endpoints.cust.surface={packages,api}",
 			"endpoints.cust-api.port=8444", "endpoints.cust-api.baseUrl=https://b.example.com", "endpoints.cust-api.surface={packages}")
@@ -362,6 +377,7 @@ func TestRolesEdge(t *testing.T) {
 	})
 
 	t.Run("R-HA-037 each host is split by the six fixed Prefix rules between the role Services", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.caSecret=quader-tls", "ingress.hosts={quader.example.com,quader.internal.example.com}")
 		ing := find(docs, "Ingress", "quader")
 		want := map[string]string{
@@ -391,6 +407,7 @@ func TestRolesEdge(t *testing.T) {
 	})
 
 	t.Run("R-HA-062 the paths of the path pools route to their own Services, before the role's prefixes", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		got := edgeRules(find(docs, "Ingress", "quader"))
 		for p, s := range map[string]string{
@@ -411,6 +428,7 @@ func TestRolesEdge(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 a further endpoint within one role is routed whole, one over both roles by the rows of its families", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		got := edgeRules(find(docs, "Ingress", "quader-ep-customers"))
 		want := map[string]string{
@@ -446,6 +464,7 @@ func TestRolesEdge(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 a surface over both roles opens its port on the main Deployment of each", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com", "endpoints.c.surface={packages,files,api}")
 		for _, n := range []string{"quader-api", "quader-packages"} {
 			if got := containerPorts(at(find(docs, "Deployment", n), "spec", "template", "spec")); !hasInt(got, 8443) {
@@ -465,7 +484,9 @@ func TestRolesEdge(t *testing.T) {
 }
 
 func TestRolesNetworkPolicy(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-042 every policy of every value set is ingress only, every rule names one port and never an egress key", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			for _, np := range ofKind(docs, "NetworkPolicy") {
 				name := str(np, "metadata", "name")
@@ -495,6 +516,7 @@ func TestRolesNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 each policy admits the ports its pods open and no other, a pool's own 8080 and an endpoint pool's none", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, rolesSet())
 		want := map[string][]int{
 			// The main packages pods open the scan listener's 8082, admitted from the scanner's pods only; the scanner's own policy
@@ -543,6 +565,7 @@ func TestRolesNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 the policies of the default render are api, packages, worker, scanner and migrate, and backup with the backup on", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		var got []string
 		for _, np := range ofKind(docs, "NetworkPolicy") {
@@ -561,11 +584,13 @@ func TestRolesNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("R-HA-042 networkPolicy.egress is not a value", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"networkPolicy.egress.enabled=true"}, "egress")
 	})
 }
 
 func TestRolesValidation(t *testing.T) {
+	t.Parallel()
 	pools := func(extra ...string) []string { return extra }
 	for _, tc := range []struct {
 		name string
@@ -598,21 +623,27 @@ func TestRolesValidation(t *testing.T) {
 		{"a default surface without a family of the role packages and no endpoint served by it", pools("endpoints.default.surface={api,ui}"), []string{"endpoints.default.surface", "role packages"}},
 		{"a default surface without a family of the role api and no endpoint served by it", pools("endpoints.default.surface={packages}"), []string{"endpoints.default.surface", "role api"}},
 	} {
-		t.Run("R-HA-029 R-HA-062 "+tc.name, func(t *testing.T) { renderFails(t, required(), tc.sets, tc.want...) })
+		t.Run("R-HA-029 R-HA-062 "+tc.name, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), tc.sets, tc.want...)
+		})
 	}
 
 	t.Run("R-HA-029 a worker pool below two replicas renders without highAvailability.enforce, and an autoscaler counts by its minimum", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "highAvailability.enforce=false", "worker.pools[0].name=a", "worker.pools[0].queues={vuln}", "worker.pools[0].replicaCount=1")
 		render(t, required(), "api.autoscaling.enabled=true", "api.autoscaling.minReplicas=2", "api.replicaCount=1")
 	})
 
 	t.Run("R-HA-062 a default surface that leaves a role to a further endpoint, and a worker pool kept by its autoscaler, render", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "endpoints.default.surface={api,ui}", "endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com", "endpoints.c.surface={packages}")
 		render(t, required(), "worker.pools[0].name=a", "worker.pools[0].queues={vuln}", "worker.pools[0].replicaCount=0",
 			"worker.pools[0].autoscaling.enabled=true", "worker.pools[0].autoscaling.minReplicas=2", "worker.pools[0].autoscaling.targetCPUUtilizationPercentage=70")
 	})
 
 	t.Run("R-HA-029 the UI upload limit is checked against the api spool, the package upload limit against the packages spool", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "config.ui.deploy.max_upload_bytes=1073741824")
 		render(t, required(), "config.storage.upload.max_size=1GiB", "packages.spool.sizeLimit=4Gi", "api.spool.sizeLimit=4Gi")
 		renderFails(t, required(), []string{"packages.spool.sizeLimit=5Gi"}, "config.storage.upload.max_size", "Deployment quader-packages", "packages.spool.sizeLimit")
@@ -623,6 +654,7 @@ func TestRolesValidation(t *testing.T) {
 // order, so a worker pool may claim each queue and pools that claim all of them are refused; the queue contents of the contents reads
 // (Q-ARCH-1079) goes to a pool of its own and out of the main worker's claim. Chart render, three renders, about a second.
 func TestR_HA_062_TheChartKnowsTheQueuesOfTheRelease(t *testing.T) {
+	t.Parallel()
 	queues := config.JobsWorkers{}.Queues()
 	renderFails(t, required(), []string{"worker.pools[0].name=all", "worker.pools[0].queues={" + strings.Join(queues, ",") + "}"},
 		"every queue ("+strings.Join(queues, ", ")+")")

@@ -822,6 +822,14 @@ with the install command when it differs) and no cluster. The tests run `helm te
 the output; they are named after the requirement they verify (`R-HA-002 …`, `R-HA-061 …`), which
 is where the coverage generator reads the IDs from.
 
+The package runs in 65 s on the development machine (measured 2026-12-10), most of it the promtool rule test, with a limit of 5 minutes in `test.sh`:
+
+| What | How it stays fast |
+|---|---|
+| every test and subtest | calls `t.Parallel()` first; `GOMAXPROCS` of them run at a time. A new one does too, and reads no variable another subtest writes |
+| `helm template` of the three charts | runs once per run and arguments (`helmRuns` in [chart_test.go](../../test/chart/chart_test.go), keyed by the digest of each `-f` file); a test gets its own parse of the output |
+| the binary for `quader admin config validate` | built once, started by `TestMain` beside the tests, without optimisation and symbols |
+
 | Test (subtest prefix) | Asserts |
 |---|---|
 | `R-HA-043` (`TestR_HA_043_TrustedCA`) | the bundle of a Secret or a ConfigMap is mounted without `subPath` at `/etc/quader/ca/` in every Deployment and Job, its files follow the operator's `ca_files`, `useForObjectStore` sets the `ca_file` of every connection without a `ca` of its own, PostgreSQL's CA stays apart, the refusals name the value |

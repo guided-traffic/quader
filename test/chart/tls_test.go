@@ -59,7 +59,9 @@ func kindSecrets(pod any) []string {
 const noIssuer = "tls.certManager.issuerRef.name="
 
 func TestTLS(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-063 the default render serves HTTPS: probes, its kind's pair without subPath, config paths, appProtocol", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		// The pods of the links get ca.crt beside their pair, the api pods do not (R-HA-066).
 		items := map[string]string{"api": "tls.crt->tls.crt,tls.key->tls.key", "packages": "tls.crt->tls.crt,tls.key->tls.key,ca.crt->ca.crt", "worker": "tls.crt->tls.crt,tls.key->tls.key,ca.crt->ca.crt"}
@@ -127,6 +129,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 the chart issues a Certificate per kind with its name, the ops name and the usages of the kind", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		certs := ofKind(docs, "Certificate")
 		if len(certs) != 6 {
@@ -181,6 +184,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 without an issuer every kind names a Secret of its own; neither, both or one Secret for two kinds fail", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{noIssuer}, "tls.certManager.issuerRef.name", "tls.existingSecrets", "tls.enabled: false")
 		named := []string{
 			noIssuer, "tls.existingSecrets.api=a", "tls.existingSecrets.packages=p", "tls.existingSecrets.worker=w", "tls.existingSecrets.vuln-scanner-trivy=s",
@@ -203,6 +207,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 tls.enabled=false renders HTTP probes, plain Service ports and no TLS wiring", func(t *testing.T) {
+		t.Parallel()
 		out, docs := render(t, required(), "tls.enabled=false", noIssuer)
 		for _, role := range []string{"api", "packages", "worker"} {
 			pod := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec")
@@ -226,12 +231,14 @@ func TestTLS(t *testing.T) {
 			t.Error("TLS wiring rendered with tls.enabled false")
 		}
 		t.Run("TLS options without tls.enabled fail", func(t *testing.T) {
+			t.Parallel()
 			renderFails(t, required(), []string{"tls.enabled=false", noIssuer, "tls.clientCA.secretName=edge"}, "tls.enabled")
 			render(t, required(), "tls.enabled=false") // the issuer value may stay: without TLS it renders nothing
 		})
 	})
 
 	t.Run("R-HA-030 the migration Job serves no listener and mounts no TLS material; each kind mounts its own pair", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, haIngress())
 		job := at(find(docs, "Job", "quader-migrate"), "spec", "template", "spec")
 		if job == nil {
@@ -264,6 +271,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 a client CA renders client_ca_file and client_auth and keeps the operations listener free of client certificates", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "tls.clientCA.secretName=quader-edge-ca")
 		cfg := configOf(t, docs)
 		if got := str(cfg, "server", "tls", "client_ca_file"); got != "/var/run/secrets/quader/tls-client-ca/ca.crt" {
@@ -291,17 +299,20 @@ func TestTLS(t *testing.T) {
 			t.Error("client CA mount uses subPath")
 		}
 		t.Run("verify_if_given", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "tls.clientCA.secretName=quader-edge-ca", "tls.clientCA.auth=verify_if_given")
 			if got := str(configOf(t, docs), "server", "tls", "client_auth"); got != "verify_if_given" {
 				t.Errorf("client_auth = %q", got)
 			}
 		})
 		t.Run("an unknown mode fails schema validation", func(t *testing.T) {
+			t.Parallel()
 			renderFails(t, required(), []string{"tls.clientCA.secretName=x", "tls.clientCA.auth=maybe"}, "auth")
 		})
 	})
 
 	t.Run("R-HA-063 the values of the one pair are gone", func(t *testing.T) {
+		t.Parallel()
 		for set, key := range map[string]string{
 			"tls.secretName=quader-tls": "'secretName'", "tls.ops.secretName=quader-ops-tls": "'ops'", "tls.certKey=tls.crt": "'certKey'",
 			"vulnScannerTrivy.tls.secretName=s": "'tls'", "tls.backendTLSPolicy.hostname=quader.default.svc": "'hostname'", "ingress.backendTLS.serversTransport=t": "'serversTransport'",
@@ -311,6 +322,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 min version and reload interval reach the config", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "tls.minVersion=1.3", "tls.reloadInterval=30s")
 		cfg := configOf(t, docs)
 		if str(cfg, "server", "tls", "min_version") != "1.3" || str(cfg, "server", "tls", "reload_interval") != "30s" {
@@ -320,6 +332,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 the chart owns server.tls and server.ops_tls while TLS is on", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.server.tls.min_version=1.3"}, "config.server.tls")
 		renderFails(t, required(), []string{"config.server.ops_tls.inherit=false"}, "config.server.ops_tls")
 		// Opted out, the operator may wire their own material (extraVolumes) through config.
@@ -327,6 +340,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 rotating the Secret does not roll the pods, a changed setting does", func(t *testing.T) {
+		t.Parallel()
 		_, a := render(t, required())
 		_, b := render(t, required(), "tls.minVersion=1.3")
 		sum := func(docs []doc) string {
@@ -338,7 +352,9 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 the edge verifies each backend under its kind's name, where the controller reads it", func(t *testing.T) {
+		t.Parallel()
 		t.Run("HAProxy Ingress is the default: secure-backends on the Ingress, the kind's name and CA on each Service", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, haIngress())
 			ann := at(ofKind(docs, "Ingress")[0], "metadata", "annotations")
 			for k, v := range map[string]string{"haproxy-ingress.github.io/secure-backends": "true", "haproxy-ingress.github.io/secure-crt-secret": "quader-edge-client"} {
@@ -361,6 +377,7 @@ func TestTLS(t *testing.T) {
 			}
 		})
 		t.Run("a named CA wins; tls.clientCA needs a client certificate; traefik needs a transport per kind", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.caSecret=corp-ca")
 			if got := str(find(docs, "Service", "quader-packages"), "metadata", "annotations", "haproxy-ingress.github.io/secure-verify-ca-secret"); got != "corp-ca" {
 				t.Errorf("secure-verify-ca-secret = %q, want corp-ca", got)
@@ -369,6 +386,7 @@ func TestTLS(t *testing.T) {
 			renderFails(t, required(), []string{"ingress.enabled=true", "ingress.backendTLS.controller=traefik", "ingress.backendTLS.serversTransports.api=a"}, "ingress.backendTLS.serversTransports.api and .packages")
 		})
 		t.Run("verify=false renders an encrypted but unverified connection", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.verify=false")
 			ann := at(ofKind(docs, "Ingress")[0], "metadata", "annotations")
 			if str(ann, "haproxy-ingress.github.io/secure-backends") != "true" {
@@ -379,6 +397,7 @@ func TestTLS(t *testing.T) {
 			}
 		})
 		t.Run("tls.enabled=false needs no controller", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "tls.enabled=false", noIssuer, "ingress.enabled=true")
 			ing := ofKind(docs, "Ingress")[0]
 			if at(ing, "metadata", "annotations") != nil {
@@ -386,6 +405,7 @@ func TestTLS(t *testing.T) {
 			}
 		})
 		t.Run("ingress-nginx gets an Ingress per kind, each with its kind's name; the first holds the TLS", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.controller=ingress-nginx", "ingress.tls[0].secretName=edge", "ingress.tls[0].hosts[0]=quader.example.com")
 			ings := ofKind(docs, "Ingress")
 			if len(ings) != 2 || str(ings[0], "metadata", "name") != "quader" || str(ings[1], "metadata", "name") != "quader-packages" {
@@ -419,6 +439,7 @@ func TestTLS(t *testing.T) {
 			}
 		})
 		t.Run("traefik sets the scheme and the kind's transport on the Service", func(t *testing.T) {
+			t.Parallel()
 			_, docs := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.controller=traefik",
 				"ingress.backendTLS.serversTransports.api=quader-quader-api@kubernetescrd", "ingress.backendTLS.serversTransports.packages=quader-quader-packages@kubernetescrd")
 			for svc, kind := range map[string]string{"quader-api": "api", "quader-packages": "packages"} {
@@ -433,6 +454,7 @@ func TestTLS(t *testing.T) {
 			}
 		})
 		t.Run("manual renders no vendor setting", func(t *testing.T) {
+			t.Parallel()
 			out, _ := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.controller=manual")
 			if strings.Contains(out, "nginx.ingress") || strings.Contains(out, "traefik.ingress") || strings.Contains(out, "haproxy-ingress") {
 				t.Error("a vendor annotation rendered for manual")
@@ -441,6 +463,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 the BackendTLSPolicy for Gateway API is optional and verifies each Service's kind against a CA ConfigMap", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		if len(ofKind(docs, "BackendTLSPolicy")) != 0 {
 			t.Error("a BackendTLSPolicy rendered by default")
@@ -466,6 +489,7 @@ func TestTLS(t *testing.T) {
 	})
 
 	t.Run("R-HA-063 every value set either issues or names its pairs or opts out explicitly", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
 			cfg := configOf(t, docs)
 			on := at(cfg, "server", "tls") != nil
@@ -485,7 +509,9 @@ func toStr(v any) string {
 }
 
 func TestTLSMountsFollowTheListeners(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-030 R-HA-063 every runtime pod mounts its own kind's pair and no other, also with the scannings off", func(t *testing.T) {
+		t.Parallel()
 		for _, sets := range [][]string{nil, {"config.vulnerabilities.images.enabled=false", "config.malware.enabled=false"}} {
 			_, docs := render(t, required(), sets...)
 			for _, role := range []string{"api", "packages", "worker"} {
@@ -503,6 +529,7 @@ func TestTLSMountsFollowTheListeners(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 an endpoint pool mounts its kind's pair, and its endpoint's own pair beside it", func(t *testing.T) {
+		t.Parallel()
 		pool := []string{"endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com", "endpoints.c.pool.enabled=true"}
 		podOf := func(docs []doc) any {
 			return at(find(docs, "Deployment", "quader-packages-ep-c"), "spec", "template", "spec")
@@ -518,6 +545,7 @@ func TestTLSMountsFollowTheListeners(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 the client CA of :8080 reaches the main web pods only", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "tls.clientCA.secretName=quader-edge-ca", "endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com", "endpoints.c.pool.enabled=true")
 		for name, want := range map[string]bool{"quader-packages": true, "quader-worker": false, "quader-packages-ep-c": false} {
 			if got := secretVolume(at(find(docs, "Deployment", name), "spec", "template", "spec"), "quader-edge-ca") != nil; got != want {

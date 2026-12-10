@@ -40,8 +40,10 @@ func legalValues(t *testing.T) string {
 }
 
 func TestR_UI_225_TheLegalTextsReachTheConfigurationFile(t *testing.T) {
+	t.Parallel()
 	long := "config.ui.legal.privacy.en=" + strings.Repeat("x", 65537)
 	t.Run("R-UI-225 quader renders config.ui.legal as given, empty by default, and a change rolls the pods", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, append(required(), legalValues(t)))
 		cfg := configOf(t, docs)
 		if got := str(cfg, "ui", "legal", "imprint", "de"); got != legalImprint {
@@ -59,9 +61,11 @@ func TestR_UI_225_TheLegalTextsReachTheConfigurationFile(t *testing.T) {
 		}
 	})
 	t.Run("R-UI-225 quader refuses a text above 64 KiB", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{long}, "privacy", "maxLength")
 	})
 	t.Run("R-BAS-100 quader-bastion renders config.ui.legal as given, and a change rolls the pods", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, append(bstRequired(), legalValues(t)))
 		if got := str(bstConfig(t, docs), "ui", "legal", "imprint", "de"); got != legalImprint {
 			t.Errorf("ui.legal.imprint.de = %q", got)
@@ -71,6 +75,7 @@ func TestR_UI_225_TheLegalTextsReachTheConfigurationFile(t *testing.T) {
 		}
 	})
 	t.Run("R-BAS-100 quader-bastion refuses a text above 64 KiB and a key of the main installation's ui section", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{long}, "privacy", "maxLength")
 		bstFails(t, bstRequired(), []string{"config.ui.readme.max_source_bytes=1KiB"}, "readme")
 	})

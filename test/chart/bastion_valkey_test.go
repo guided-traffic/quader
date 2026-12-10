@@ -37,12 +37,15 @@ func bstNotes(t *testing.T, files []string, sets ...string) string {
 // secrets.valkey.existingSecret and names it; with the Secret it renders and mounts the password; without Valkey nothing is required
 // and nothing is mounted.
 func TestR_BAS_034_AValkeyNeedsItsPassword(t *testing.T) {
+	t.Parallel()
 	t.Run("refused without the Secret, in both modes", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, []string{bastionSet("bucket-valkey")}, []string{"secrets.valkey.existingSecret="}, "secrets.valkey.existingSecret", "config.valkey.mode")
 		standalone := []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "highAvailability.enforce=false", "secrets.signingKey.existingSecret=k"}
 		bstFails(t, bstRequired(), standalone, "secrets.valkey.existingSecret")
 	})
 	t.Run("rendered with it, the password mounted", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 		if got := at(bstConfig(t, docs), "valkey", "password_file"); got != "/var/run/secrets/quader/valkey/password" {
 			t.Errorf("valkey.password_file = %v", got)
@@ -52,6 +55,7 @@ func TestR_BAS_034_AValkeyNeedsItsPassword(t *testing.T) {
 		}
 	})
 	t.Run("nothing required without Valkey", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "secrets.valkey.existingSecret=")
 		if at(bstConfig(t, docs), "valkey", "password_file") != nil {
 			t.Error("valkey.password_file is rendered without Valkey")
@@ -63,6 +67,7 @@ func TestR_BAS_034_AValkeyNeedsItsPassword(t *testing.T) {
 // Valkey, critical, on quader_bastion_shared_state{state="refused"}, and QuaderBastionValkeyUnavailable is silenced by it. What
 // the expressions do is tested with promtool (TestR_BAS_041_PromtoolRules).
 func TestR_BAS_041_TheRefusedValkeyAlertIsRenderedWithValkey(t *testing.T) {
+	t.Parallel()
 	rules := func(t *testing.T, files []string, sets ...string) map[string]doc {
 		t.Helper()
 		_, docs := bstRender(t, files, sets...)
@@ -75,6 +80,7 @@ func TestR_BAS_041_TheRefusedValkeyAlertIsRenderedWithValkey(t *testing.T) {
 		return out
 	}
 	t.Run("with Valkey", func(t *testing.T) {
+		t.Parallel()
 		got := rules(t, []string{bastionSet("bucket-valkey")})
 		refused := got["QuaderBastionValkeyRefused"]
 		if refused == nil {
@@ -91,6 +97,7 @@ func TestR_BAS_041_TheRefusedValkeyAlertIsRenderedWithValkey(t *testing.T) {
 		}
 	})
 	t.Run("without Valkey neither Valkey alert", func(t *testing.T) {
+		t.Parallel()
 		got := rules(t, bstRequired(), "metrics.prometheusRule.enabled=true")
 		for _, n := range []string{"QuaderBastionValkeyRefused", "QuaderBastionValkeyUnavailable"} {
 			if got[n] != nil {
@@ -103,6 +110,7 @@ func TestR_BAS_041_TheRefusedValkeyAlertIsRenderedWithValkey(t *testing.T) {
 // TestR_BAS_034_TheNotesSayWhetherTheLimitsAreShared (R-BAS-034): the notes say whether the replicas share their limits, and
 // without Valkey which part of every figure each replica holds.
 func TestR_BAS_034_TheNotesSayWhetherTheLimitsAreShared(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		files []string
@@ -116,6 +124,7 @@ func TestR_BAS_034_TheNotesSayWhetherTheLimitsAreShared(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			if got := bstNotes(t, c.files, c.sets...); !strings.Contains(got, c.want) {
 				t.Errorf("the notes lack %q:\n%s", c.want, got)
 			}

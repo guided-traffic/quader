@@ -41,7 +41,9 @@ func ingressHosts(ing any) []string {
 }
 
 func TestEndpoints(t *testing.T) {
+	t.Parallel()
 	t.Run("R-EP-008 two endpoints render two Services, two Ingresses, two NetworkPolicies and the configuration block", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, endpointsSet())
 
 		// Service per endpoint with its own port, selecting the main packages pods (Q-EP-70).
@@ -169,6 +171,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 the default endpoint's hosts come from the base URLs once a further endpoint exists", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, poolSet(), "config.server.additional_base_urls={https://quader.internal.example.com:8443}")
 		hosts := list(at(configOf(t, docs), "server", "endpoints", "default"), "hosts")
 		if len(hosts) != 2 || hosts[0] != "quader.example.com" || hosts[1] != "quader.internal.example.com" {
@@ -186,6 +189,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 the endpoint's pairs are mounted as directories and rendered as tls.certificates", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, endpointsSet())
 		web := at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec")
 		for secret, path := range map[string]string{
@@ -232,6 +236,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 backend TLS annotations follow the endpoint's controller: the kind's name, or the Service's own with a pair of its own", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, endpointsSet())
 		part := find(docs, "Ingress", "quader-ep-partners")
 		if str(part, "metadata", "annotations", "haproxy-ingress.github.io/secure-backends") != "true" ||
@@ -268,6 +273,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 R-CLAMAV-010 the endpoint of the client certificates passes TLS through per controller and is refused where that cannot work", func(t *testing.T) {
+		t.Parallel()
 		clamav := []string{
 			"endpoints.clamav.port=8444", "endpoints.clamav.baseUrl=https://clamav.quader.example.com", "endpoints.clamav.exposure=all",
 			"endpoints.clamav.auth.clientCertificates=true", "endpoints.clamav.tls.existingSecret=quader-clamav-tls",
@@ -310,11 +316,15 @@ func TestEndpoints(t *testing.T) {
 			{"client certificates without a client CA", with("endpoints.clamav.tls.clientCaSecret="), []string{"endpoints.clamav.tls.clientCaSecret"}},
 			{"client certificates on the default endpoint", []string{"endpoints.default.auth.clientCertificates=true"}, []string{"endpoints.default.auth.clientCertificates"}},
 		} {
-			t.Run(tc.name, func(t *testing.T) { renderFails(t, required(), tc.sets, tc.want...) })
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				renderFails(t, required(), tc.sets, tc.want...)
+			})
 		}
 	})
 
 	t.Run("R-EP-008 an endpoint pool renders its Deployment, disruption budget and a Service that selects only its pods", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, poolSet())
 		d := find(docs, "Deployment", "quader-packages-ep-customers")
 		if d == nil {
@@ -382,6 +392,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 an endpoint pool can switch off what packages has on", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, poolSet(), "highAvailability.enforce=false", "endpoints.customers.pool.podDisruptionBudget.enabled=false", "endpoints.customers.pool.replicaCount=1")
 		if find(docs, "PodDisruptionBudget", "quader-packages-ep-customers") != nil {
 			t.Error("the pool's disruption budget is rendered although the pool turned it off")
@@ -392,6 +403,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 the notes list each endpoint with its Service and hosts and warn about shared pods and open policies", func(t *testing.T) {
+		t.Parallel()
 		// helm template does not print NOTES.txt; the text is the template quader.notes, rendered here through a ConfigMap in a copy of the chart.
 		dir, err := os.MkdirTemp("", "notes-")
 		if err != nil {
@@ -433,6 +445,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 rendering fails and names the value", func(t *testing.T) {
+		t.Parallel()
 		base := func(extra ...string) []string {
 			return append([]string{"endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com"}, extra...)
 		}
@@ -465,12 +478,14 @@ func TestEndpoints(t *testing.T) {
 			{"a global CA does not help an endpoint that sets verify itself under another controller", base("ingress.backendTLS.caSecret=ca", "endpoints.c.ingress.enabled=true", "endpoints.c.ingress.backendTLS.controller=traefik"), []string{"endpoints.c.ingress.backendTLS.serversTransports"}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
 				renderFails(t, required(), tc.sets, tc.want...)
 			})
 		}
 	})
 
 	t.Run("R-EP-008 the schema refuses keys the default endpoint may not set and unknown keys", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"endpoints.default.port=9000"}, "endpoints")
 		renderFails(t, required(), []string{"endpoints.default.baseUrl=https://x.example.com"}, "endpoints")
 		renderFails(t, required(), []string{"endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com", "endpoints.c.surfaces={packages}"}, "endpoints")
@@ -478,6 +493,7 @@ func TestEndpoints(t *testing.T) {
 	})
 
 	t.Run("R-EP-008 a sixteen-endpoint set renders and an endpoint can switch the Service type", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "endpoints.c.port=8443", "endpoints.c.baseUrl=https://p.example.com",
 			"endpoints.c.service.type=LoadBalancer", "endpoints.c.service.loadBalancerSourceRanges={10.0.0.0/8}")
 		svc := find(docs, "Service", "quader-ep-c")

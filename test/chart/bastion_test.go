@@ -140,8 +140,10 @@ func sortedLeaves(t *testing.T, raw string) []string {
 // with two replicas, a PodDisruptionBudget, the Ingress with the edge-limit annotations, a NetworkPolicy and
 // no Secret, no Role, no RoleBinding and no PersistentVolumeClaim; the names are the table of the spec.
 func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
+	t.Parallel()
 	_, docs := bstRender(t, bstRequired())
 	t.Run("a Deployment with two replicas, a PDB, the Ingress with the edge-limit annotations and a NetworkPolicy", func(t *testing.T) {
+		t.Parallel()
 		dep := find(docs, "Deployment", bastionRelease)
 		if dep == nil {
 			t.Fatal("no Deployment quader-bastion")
@@ -160,6 +162,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("no Secret, no Role, no RoleBinding, no PersistentVolumeClaim, in any value set", func(t *testing.T) {
+		t.Parallel()
 		sets, _ := filepath.Glob(filepath.Join(bastionDir(), "ci", "*.yaml"))
 		if len(sets) < 5 {
 			t.Fatalf("found %d value sets under deploy/helm/quader-bastion/ci", len(sets))
@@ -174,6 +177,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("the ServiceAccount mounts no token", func(t *testing.T) {
+		t.Parallel()
 		sa := find(docs, "ServiceAccount", bastionRelease)
 		if sa == nil || at(sa, "automountServiceAccountToken") != false {
 			t.Errorf("ServiceAccount = %v", sa)
@@ -184,6 +188,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("R-BAS-001 ports https and ops, the Bastion's own image at the appVersion, no arguments", func(t *testing.T) {
+		t.Parallel()
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		if args := containerArgs(pod); len(args) != 0 || at(pod, "containers", "0", "command") != nil {
 			t.Errorf("args = %v, command = %v: the image's entrypoint quader-bastion takes no subcommand", args, at(pod, "containers", "0", "command"))
@@ -200,6 +205,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("the names of the table", func(t *testing.T) {
+		t.Parallel()
 		_, all := bstRender(t, []string{bastionSet("bucket-valkey")})
 		for kind, name := range map[string]string{
 			"Deployment": "quader-bastion", "ConfigMap": "quader-bastion-config", "Service": "quader-bastion",
@@ -223,6 +229,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("<fullname> is the release name, or <release>-quader-bastion", func(t *testing.T) {
+		t.Parallel()
 		out, stderr, err := helm(t, bastionArgs("partners", bstRequired(), nil)...)
 		if err != nil {
 			t.Fatalf("%v\n%s", err, stderr)
@@ -241,6 +248,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("the Service has no session affinity", func(t *testing.T) {
+		t.Parallel()
 		for _, n := range []string{"quader-bastion", "quader-bastion-ops"} {
 			svc := find(docs, "Service", n)
 			if svc == nil || str(svc, "spec", "sessionAffinity") != "None" {
@@ -249,6 +257,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		}
 	})
 	t.Run("every validation fails the render and names the values", func(t *testing.T) {
+		t.Parallel()
 		cases := []struct {
 			name string
 			sets []string
@@ -276,7 +285,10 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 			{"a ServiceMonitor in another namespace with TLS", []string{"metrics.serviceMonitor.enabled=true", "metrics.serviceMonitor.namespace=monitoring"}, []string{"metrics.serviceMonitor.namespace"}},
 		}
 		for _, c := range cases {
-			t.Run(c.name, func(t *testing.T) { bstFails(t, bstRequired(), c.sets, c.want...) })
+			t.Run(c.name, func(t *testing.T) {
+				t.Parallel()
+				bstFails(t, bstRequired(), c.sets, c.want...)
+			})
 		}
 	})
 }
@@ -284,6 +296,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 // TestR_BAS_046_ValuesReferenceIsTheSpecBlock (R-BAS-046): helm show values has the key set of the values
 // block of the spec page.
 func TestR_BAS_046_ValuesReferenceIsTheSpecBlock(t *testing.T) {
+	t.Parallel()
 	spec, err := os.ReadFile(filepath.Join(repoRoot, "docs", "spec", "bastion.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -307,6 +320,7 @@ func TestR_BAS_046_ValuesReferenceIsTheSpecBlock(t *testing.T) {
 		t.Fatalf("the values block of docs/spec/bastion.md was not found (state %d, %d lines)", state, len(block))
 	}
 	t.Run("the key set of helm show values equals the spec block", func(t *testing.T) {
+		t.Parallel()
 		out, stderr, err := helm(t, "show", "values", bastionDir())
 		if err != nil {
 			t.Fatalf("%v\n%s", err, stderr)
@@ -336,7 +350,9 @@ func TestR_BAS_046_ValuesReferenceIsTheSpecBlock(t *testing.T) {
 // <fullname>-config with the chart-managed keys; a managed key is refused; the checksum annotation rolls the
 // pods on a config change and not on a token Secret; the token is a mounted file.
 func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
+	t.Parallel()
 	t.Run("the file is mounted at /etc/quader/quader.yaml from <fullname>-config", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		var found bool
@@ -353,6 +369,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		}
 	})
 	t.Run("every value under config is in the file, and the managed keys are rendered", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")}, "secrets.valkey.usernameKey=username", "secrets.valkeySentinel.usernameKey=username")
 		cfg := bstConfig(t, docs)
 		raw, err := os.ReadFile(filepath.Join(bastionDir(), "values.yaml"))
@@ -406,12 +423,14 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		}
 	})
 	t.Run("the volume backend renders the fixed cache directory", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		if got := at(bstConfig(t, docs), "bastion", "cache", "volume", "dir"); got != "/var/cache/quader-bastion" {
 			t.Errorf("bastion.cache.volume.dir = %v", got)
 		}
 	})
 	t.Run("every Secret named by a value is mounted as a directory without subPath", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		secrets := map[string]bool{}
@@ -435,6 +454,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		}
 	})
 	t.Run("no Secret value reaches an environment variable", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		for _, e := range list(pod, "containers", "0", "env") {
@@ -444,6 +464,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		}
 	})
 	t.Run("a chart-managed key under config is refused", func(t *testing.T) {
+		t.Parallel()
 		for _, p := range []string{
 			"bastion.main.token_file", "bastion.main.ca_file", "bastion.signing_key_file", "bastion.cache.volume.dir",
 			"bastion.cache.bucket.ca_file", "bastion.cache.bucket.credentials.access_key_id_file",
@@ -451,6 +472,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 			"valkey.username_file", "valkey.password_file", "valkey.tls.ca_file", "server.tls", "server.ops_tls",
 		} {
 			t.Run(p, func(t *testing.T) {
+				t.Parallel()
 				value := "x"
 				switch p {
 				case "bastion.replicas":
@@ -465,6 +487,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		}
 	})
 	t.Run("the checksum annotation changes with a config value and not with the token Secret", func(t *testing.T) {
+		t.Parallel()
 		base := bstChecksum(t, bstRequired())
 		if changed := bstChecksum(t, bstRequired(), "config.bastion.answers.period=10m"); changed == base {
 			t.Error("checksum/config does not change with config.bastion.answers.period")
@@ -481,6 +504,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 // TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration (R-BAS-025): bastion.replicas is replicaCount, or
 // autoscaling.maxReplicas with autoscaling.
 func TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration(t *testing.T) {
+	t.Parallel()
 	_, docs := bstRender(t, bstRequired(), "replicaCount=3")
 	if got := at(bstConfig(t, docs), "bastion", "replicas"); got != 3 {
 		t.Errorf("bastion.replicas = %v, want replicaCount 3", got)
@@ -504,7 +528,9 @@ func TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration(t *testing.T) {
 // TestR_BAS_030_CacheVolumeKinds (R-BAS-030): the cache volume of the volume backend is a generic ephemeral
 // volume, an emptyDir, or a claim template per pod of a StatefulSet; the bucket backend keeps no volume.
 func TestR_BAS_030_CacheVolumeKinds(t *testing.T) {
+	t.Parallel()
 	t.Run("persistent: a StatefulSet with a claim template, no Deployment", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "cacheVolume.type=persistent", "cacheVolume.size=40Gi", "cacheVolume.storageClassName=fast")
 		if find(docs, "Deployment", bastionRelease) != nil {
 			t.Error("a Deployment is rendered next to the StatefulSet")
@@ -534,6 +560,7 @@ func TestR_BAS_030_CacheVolumeKinds(t *testing.T) {
 		}
 	})
 	t.Run("ephemeral (default): a generic ephemeral volume of the pod", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		v := volumeNamed(pod, "cache")
@@ -542,6 +569,7 @@ func TestR_BAS_030_CacheVolumeKinds(t *testing.T) {
 		}
 	})
 	t.Run("emptyDir", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "cacheVolume.type=emptyDir", "cacheVolume.size=30Gi")
 		v := volumeNamed(at(bstWorkload(t, docs), "spec", "template", "spec"), "cache")
 		if str(v, "emptyDir", "sizeLimit") != "30Gi" {
@@ -549,6 +577,7 @@ func TestR_BAS_030_CacheVolumeKinds(t *testing.T) {
 		}
 	})
 	t.Run("the bucket backend mounts no cache volume", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		if volumeNamed(pod, "cache") != nil {
@@ -564,6 +593,7 @@ func TestR_BAS_030_CacheVolumeKinds(t *testing.T) {
 // blocking with its exempt networks and the slots are members of the Bastion's registration at the main installation; the
 // chart refuses them under config, with no alias.
 func TestR_BAS_093_TheKeysThatMovedIntoTheRegistrationAreRefused(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ set, want string }{
 		{"config.bastion.limits.anonymous.requests_per_second=50", "'limits'"},
 		{"config.bastion.failed_auth.max_failures=20", "'failed_auth'"},
@@ -580,6 +610,7 @@ func TestR_BAS_093_TheKeysThatMovedIntoTheRegistrationAreRefused(t *testing.T) {
 // cacheVolume.type, which a replica reports as whether its public catalogue survives a restart; it is the chart's and refused under
 // config. Render only, milliseconds.
 func TestR_BAS_111_TheChartSaysWhetherTheCacheVolumeOutlivesItsPod(t *testing.T) {
+	t.Parallel()
 	persistent := func(t *testing.T, files []string, sets ...string) any {
 		t.Helper()
 		_, docs := bstRender(t, files, sets...)
@@ -604,6 +635,7 @@ func TestR_BAS_111_TheChartSaysWhetherTheCacheVolumeOutlivesItsPod(t *testing.T)
 // chart-managed bastion.edge_limit, which every handshake reports to the main installation. The chart no longer compares it
 // with a flood figure: those come from the registration, and the card warns.
 func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
+	t.Parallel()
 	edge := func(t *testing.T, files []string, sets ...string) map[string]any {
 		t.Helper()
 		_, docs := bstRender(t, files, sets...)
@@ -612,12 +644,14 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 		return e
 	}
 	t.Run("a figure that was refused below the old authenticated limit renders", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, bstRequired(), "edgeLimit.requestsPerSecond=50")
 		if a[hp+"limit-rps"] != "50" {
 			t.Errorf("annotations = %v", a)
 		}
 	})
 	t.Run("the figure is rendered into the configuration file", func(t *testing.T) {
+		t.Parallel()
 		// The defaults of R-BAS-092's table: 2,500 requests a second and 1,024 in flight.
 		if e := edge(t, bstRequired()); e["enabled"] != true || e["requests_per_second"] != 2500 || e["connections"] != 1024 {
 			t.Errorf("bastion.edge_limit = %v, want enabled with 2500 and 1024", e)
@@ -627,9 +661,11 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 		}
 	})
 	t.Run("bastion.edge_limit is the chart's and refused under config", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"config.bastion.edge_limit.requests_per_second=5"}, "bastion.edge_limit")
 	})
 	t.Run("the limits are annotations, the whitelist is edgeLimit.exemptCIDRs", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, []string{bastionSet("persistent-routed")})
 		if a[hp+"limit-rps"] != "2500" || a[hp+"limit-connections"] != "1024" || a[hp+"limit-whitelist"] != "198.51.100.0/24,203.0.113.7/32" {
 			t.Errorf("annotations = %v", a)
@@ -640,12 +676,14 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 		}
 	})
 	t.Run("the values reach the annotations", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, bstRequired(), "edgeLimit.requestsPerSecond=250", "edgeLimit.connections=80")
 		if a[hp+"limit-rps"] != "250" || a[hp+"limit-connections"] != "80" {
 			t.Errorf("annotations = %v", a)
 		}
 	})
 	t.Run("switched off, no limit annotation is rendered", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, bstRequired(), "edgeLimit.enabled=false", "edgeLimit.requestsPerSecond=1")
 		for k := range a {
 			if strings.HasPrefix(k, hp+"limit-") {
@@ -654,6 +692,7 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 		}
 	})
 	t.Run("a user annotation cannot override a key the chart renders", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{`ingress.annotations.haproxy-ingress\.github\.io/limit-rps=5`}, "ingress.annotations", "limit-rps")
 	})
 }
@@ -661,7 +700,9 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 // TestR_BAS_033_RouteByPath (R-BAS-033): hashing of the path alone (path-only, so HTTP/1.1 and HTTP/2 requests of one
 // path meet, Q-BAS-154) with consistent hashing and stable server IDs, only with the volume backend and an Ingress.
 func TestR_BAS_033_RouteByPath(t *testing.T) {
+	t.Parallel()
 	t.Run("routeByPath renders URI hashing, consistent hashing and server IDs", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, bstRequired(), "cacheVolume.routeByPath=true")
 		want := map[string]string{hp + "balance-algorithm": "uri path-only", hp + "assign-backend-server-id": "true", hp + "config-backend": "hash-type consistent"}
 		for k, v := range want {
@@ -671,6 +712,7 @@ func TestR_BAS_033_RouteByPath(t *testing.T) {
 		}
 	})
 	t.Run("by default no balancing annotation is rendered", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, bstRequired())
 		for _, k := range []string{"balance-algorithm", "assign-backend-server-id", "config-backend"} {
 			if _, ok := a[hp+k]; ok {
@@ -679,10 +721,12 @@ func TestR_BAS_033_RouteByPath(t *testing.T) {
 		}
 	})
 	t.Run("refused with the bucket backend, naming both values", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, []string{bastionSet("bucket-valkey")}, []string{"cacheVolume.routeByPath=true"},
 			"cacheVolume.routeByPath", "config.bastion.cache.backend")
 	})
 	t.Run("refused without the Ingress, naming both values", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"cacheVolume.routeByPath=true", "ingress.enabled=false"}, "cacheVolume.routeByPath", "ingress.enabled")
 	})
 }
@@ -690,6 +734,7 @@ func TestR_BAS_033_RouteByPath(t *testing.T) {
 // TestR_BAS_047_NetworkPolicy (R-BAS-047, ADR-154): ingress rules only, each with its port: https from the ingress controller's
 // namespace, ops from monitoring and the probe CIDRs; no egress rule and no networkPolicy.egress value.
 func TestR_BAS_047_NetworkPolicy(t *testing.T) {
+	t.Parallel()
 	policy := func(t *testing.T, files []string, sets ...string) doc {
 		t.Helper()
 		_, docs := bstRender(t, files, sets...)
@@ -707,6 +752,7 @@ func TestR_BAS_047_NetworkPolicy(t *testing.T) {
 		return out
 	}
 	t.Run("ingress: https from the controller's namespace, ops from monitoring", func(t *testing.T) {
+		t.Parallel()
 		np := policy(t, bstRequired())
 		in := list(np, "spec", "ingress")
 		if len(in) != 2 {
@@ -723,6 +769,7 @@ func TestR_BAS_047_NetworkPolicy(t *testing.T) {
 		}
 	})
 	t.Run("ingress only in every value set: policyTypes [Ingress], no egress key, one port per rule, no empty peer list", func(t *testing.T) {
+		t.Parallel()
 		sets, _ := filepath.Glob(filepath.Join(bastionDir(), "ci", "*.yaml"))
 		if len(sets) < 5 {
 			t.Fatalf("found %d value sets under deploy/helm/quader-bastion/ci", len(sets))
@@ -748,6 +795,7 @@ func TestR_BAS_047_NetworkPolicy(t *testing.T) {
 		}
 	})
 	t.Run("networkPolicy.egress is not a value", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"networkPolicy.egress.enabled=true"}, "egress")
 		raw, err := os.ReadFile(filepath.Join(bastionDir(), "values.yaml"))
 		if err != nil {
@@ -762,6 +810,7 @@ func TestR_BAS_047_NetworkPolicy(t *testing.T) {
 		}
 	})
 	t.Run("probe CIDRs join the ops rule", func(t *testing.T) {
+		t.Parallel()
 		np := policy(t, []string{bastionSet("existing-tls")})
 		in := list(np, "spec", "ingress")
 		var found bool
@@ -773,12 +822,14 @@ func TestR_BAS_047_NetworkPolicy(t *testing.T) {
 		}
 	})
 	t.Run("no peer for the ops port leaves its rule out", func(t *testing.T) {
+		t.Parallel()
 		in := list(policy(t, bstRequired(), "networkPolicy.ingress.ops.from=null"), "spec", "ingress")
 		if len(in) != 1 || ports(in[0])[0] != 8443 {
 			t.Errorf("ingress rules = %v, want the https rule only", in)
 		}
 	})
 	t.Run("networkPolicy.enabled: false renders no policy", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "networkPolicy.enabled=false")
 		if len(ofKind(docs, "NetworkPolicy")) != 0 {
 			t.Error("a NetworkPolicy is rendered")
@@ -789,7 +840,9 @@ func TestR_BAS_047_NetworkPolicy(t *testing.T) {
 // TestR_BAS_043_PodDisruptionBudgetAndSpreading (R-BAS-043): at least two replicas spread across nodes behind
 // a PodDisruptionBudget that evicts one pod at a time; highAvailability.enforce makes the chart refuse less.
 func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
+	t.Parallel()
 	t.Run("the PDB evicts one pod at a time", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		pdb := find(docs, "PodDisruptionBudget", bastionRelease)
 		if at(pdb, "spec", "maxUnavailable") != 1 || str(pdb, "spec", "unhealthyPodEvictionPolicy") != "AlwaysAllow" || at(pdb, "spec", "minAvailable") != nil {
@@ -800,6 +853,7 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 		}
 	})
 	t.Run("host spreading is DoNotSchedule, zone spreading ScheduleAnyway, both honour taints", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
 		got := map[string]string{}
@@ -811,6 +865,7 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 		}
 	})
 	t.Run("a StatefulSet spreads per controller revision", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "cacheVolume.type=persistent")
 		pod := at(find(docs, "StatefulSet", bastionRelease), "spec", "template", "spec")
 		if list(pod, "topologySpreadConstraints", "0", "matchLabelKeys")[0] != "controller-revision-hash" {
@@ -818,6 +873,7 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 		}
 	})
 	t.Run("minAvailable replaces maxUnavailable only when the other is nulled", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"podDisruptionBudget.minAvailable=1"}, "podDisruptionBudget.minAvailable", "podDisruptionBudget.maxUnavailable")
 		_, docs := bstRender(t, bstRequired(), "podDisruptionBudget.minAvailable=1", "podDisruptionBudget.maxUnavailable=null")
 		if at(find(docs, "PodDisruptionBudget", bastionRelease), "spec", "minAvailable") != 1 {
@@ -825,27 +881,33 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 		}
 	})
 	t.Run("highAvailability.enforce refuses one replica", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"replicaCount=1"}, "highAvailability.enforce", "replicaCount")
 		bstFails(t, []string{bastionSet("autoscaling")}, []string{"autoscaling.minReplicas=1"}, "highAvailability.enforce", "autoscaling.minReplicas")
 	})
 	t.Run("highAvailability.enforce refuses a missing PDB", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"podDisruptionBudget.enabled=false"}, "highAvailability.enforce", "podDisruptionBudget.enabled")
 	})
 	t.Run("highAvailability.enforce refuses host spreading that may be violated", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"topologySpread.host.whenUnsatisfiable=ScheduleAnyway"}, "highAvailability.enforce", "topologySpread.host.whenUnsatisfiable")
 		bstFails(t, bstRequired(), []string{"topologySpread.enabled=false"}, "highAvailability.enforce", "topologySpread")
 		bstFails(t, bstRequired(), []string{"topologySpread.nodeTaintsPolicy=Ignore"}, "highAvailability.enforce", "topologySpread.nodeTaintsPolicy")
 	})
 	t.Run("highAvailability.enforce: false allows one replica without a PDB", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "highAvailability.enforce=false", "replicaCount=1", "podDisruptionBudget.enabled=false", "topologySpread.enabled=false")
 		if len(ofKind(docs, "PodDisruptionBudget")) != 0 {
 			t.Error("a PDB is rendered with podDisruptionBudget.enabled: false")
 		}
 	})
 	t.Run("Valkey in standalone mode is development only", func(t *testing.T) {
+		t.Parallel()
 		bstFails(t, bstRequired(), []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "secrets.signingKey.existingSecret=k"}, "highAvailability.enforce", "standalone")
 	})
 	t.Run("Valkey behind a primary endpoint passes highAvailability.enforce and needs its address (R-HA-056)", func(t *testing.T) {
+		t.Parallel()
 		endpoint := []string{"config.valkey.mode=endpoint", "secrets.signingKey.existingSecret=k", "secrets.valkey.existingSecret=v"}
 		bstFails(t, bstRequired(), endpoint, "config.valkey.address", "endpoint")
 		_, docs := bstRender(t, bstRequired(), append(endpoint, "config.valkey.address=v.example.com:6379")...)
@@ -854,6 +916,7 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 		}
 	})
 	t.Run("probes use the ops port, over HTTPS while the listeners run TLS", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		c := at(bstWorkload(t, docs), "spec", "template", "spec", "containers", "0")
 		for _, p := range []string{"startupProbe", "livenessProbe", "readinessProbe"} {
@@ -870,7 +933,9 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 // TestR_BAS_044_TLS (R-BAS-044): the listener's key pair from tls.existingSecret or the cert-manager
 // Certificate, trust bundles, https required for both URLs, the plaintext switch.
 func TestR_BAS_044_TLS(t *testing.T) {
+	t.Parallel()
 	t.Run("the Certificate is rendered for the Service names and mounted", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired())
 		cert := find(docs, "Certificate", "quader-bastion-tls")
 		if cert == nil {
@@ -894,6 +959,7 @@ func TestR_BAS_044_TLS(t *testing.T) {
 		}
 	})
 	t.Run("tls.existingSecret replaces the Certificate", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("existing-tls")})
 		if len(ofKind(docs, "Certificate")) != 0 {
 			t.Error("a Certificate is rendered next to tls.existingSecret")
@@ -904,6 +970,7 @@ func TestR_BAS_044_TLS(t *testing.T) {
 		}
 	})
 	t.Run("the Ingress verifies the pods against the listener's Secret", func(t *testing.T) {
+		t.Parallel()
 		a := bstIngressAnnotations(t, []string{bastionSet("existing-tls")})
 		if a[hp+"secure-backends"] != "true" || a[hp+"secure-verify-ca-secret"] != "quader-bastion-listener" || a[hp+"secure-sni"] != "quader-bastion.default.svc" {
 			t.Errorf("annotations = %v", a)
@@ -918,6 +985,7 @@ func TestR_BAS_044_TLS(t *testing.T) {
 		}
 	})
 	t.Run("trust bundles from a Secret or a ConfigMap give ca_file to the main installation and the bucket", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("existing-tls")})
 		cfg := bstConfig(t, docs)
 		if got := at(cfg, "bastion", "main", "ca_file"); got != "/etc/quader/trusted-ca/ca-bundle.crt" {
@@ -938,12 +1006,14 @@ func TestR_BAS_044_TLS(t *testing.T) {
 		}
 	})
 	t.Run("Valkey takes its own CA, else the trust bundle", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")}, "secrets.valkeyCA.existingSecret=")
 		if got := at(bstConfig(t, docs), "valkey", "tls", "ca_file"); got != "/etc/quader/trusted-ca/ca-bundle.crt" {
 			t.Errorf("valkey.tls.ca_file = %v", got)
 		}
 	})
 	t.Run("tls.enabled: false is the explicit plaintext switch", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("plaintext")})
 		cfg := bstConfig(t, docs)
 		if at(cfg, "server", "tls") != nil {
@@ -961,6 +1031,7 @@ func TestR_BAS_044_TLS(t *testing.T) {
 		}
 	})
 	t.Run("the ServiceMonitor scrapes over https and verifies the pods", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 		ep := at(find(docs, "ServiceMonitor", bastionRelease), "spec", "endpoints", "0")
 		if str(ep, "scheme") != "https" || str(ep, "tlsConfig", "serverName") != "quader-bastion-ops.default.svc" ||
@@ -972,6 +1043,7 @@ func TestR_BAS_044_TLS(t *testing.T) {
 
 // TestR_BAS_040_ServiceMonitor (R-BAS-040): the ops port of <fullname>-ops, the fixed role relabeling first.
 func TestR_BAS_040_ServiceMonitor(t *testing.T) {
+	t.Parallel()
 	_, docs := bstRender(t, bstRequired(), "metrics.serviceMonitor.enabled=true",
 		"metrics.serviceMonitor.relabelings[0].targetLabel=extra", "metrics.serviceMonitor.relabelings[0].replacement=x",
 		"metrics.serviceMonitor.labels.release=kube-prometheus-stack")
@@ -1018,6 +1090,7 @@ func ruleNames(t *testing.T, files []string, sets ...string) []string {
 // the Valkey alerts only with Valkey, the replica alert for the workload kind, extraRules appended. The
 // expressions are tested with promtool in TestR_BAS_041_PromtoolRules.
 func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
+	t.Parallel()
 	all := []string{
 		"QuaderBastionInterfaceMismatch", "QuaderBastionMainUnreachable", "QuaderBastionMainUnreachableSingleReplica",
 		"QuaderBastionGraceExhausted", "QuaderBastionBaseURLMismatch", "QuaderBastionTokenExpiresSoon", "QuaderBastionTokenRefused",
@@ -1027,12 +1100,14 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		"QuaderBastionTLSCertificateExpired", "QuaderBastionReplicasNotReady",
 	}
 	t.Run("every alert is rendered with Valkey", func(t *testing.T) {
+		t.Parallel()
 		got := ruleNames(t, []string{bastionSet("bucket-valkey")})
 		if strings.Join(got, ",") != strings.Join(all, ",") {
 			t.Errorf("alerts = %v, want %v", got, all)
 		}
 	})
 	t.Run("without Valkey the Valkey alerts are not rendered", func(t *testing.T) {
+		t.Parallel()
 		got := ruleNames(t, bstRequired(), "metrics.prometheusRule.enabled=true")
 		if len(got) != len(all)-2 {
 			t.Errorf("alerts = %v", got)
@@ -1044,6 +1119,7 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		}
 	})
 	t.Run("disabledAlerts removes an alert", func(t *testing.T) {
+		t.Parallel()
 		got := ruleNames(t, []string{bastionSet("bucket-valkey")}, "metrics.prometheusRule.disabledAlerts={QuaderBastionCacheCorrupt,QuaderBastionFeedStale}")
 		if len(got) != len(all)-2 {
 			t.Errorf("alerts = %v", got)
@@ -1055,12 +1131,14 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		}
 	})
 	t.Run("extraRules are appended", func(t *testing.T) {
+		t.Parallel()
 		got := ruleNames(t, bstRequired(), "metrics.prometheusRule.enabled=true", "metrics.prometheusRule.extraRules[0].alert=Mine", "metrics.prometheusRule.extraRules[0].expr=vector(1)")
 		if got[len(got)-1] != "Mine" {
 			t.Errorf("alerts = %v", got)
 		}
 	})
 	t.Run("no threshold is a chart value: the thresholds are gauges of the Bastion", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 		exprs := map[string]string{}
 		for _, r := range list(find(docs, "PrometheusRule", bastionRelease), "spec", "groups", "0", "rules") {
@@ -1080,6 +1158,7 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		}
 	})
 	t.Run("the replica alert follows the workload kind", func(t *testing.T) {
+		t.Parallel()
 		_, docs := bstRender(t, bstRequired(), "metrics.prometheusRule.enabled=true", "cacheVolume.type=persistent")
 		var expr string
 		for _, r := range list(find(docs, "PrometheusRule", bastionRelease), "spec", "groups", "0", "rules") {

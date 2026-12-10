@@ -104,7 +104,9 @@ func renderedRules(t *testing.T, sets ...string) []any {
 // TestR_VULN_024_PromtoolRules). The acceptance criteria that need a Prometheus scraping a running profile are the
 // end-to-end suite's: the rule tests prove the expressions against given series, not that a stopped component produces them.
 func TestR_HA_045_PrometheusRule(t *testing.T) {
+	t.Parallel()
 	t.Run("it is rendered when metrics.prometheusRule.enabled is true and carries the configured labels", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{monitoringSet()})
 		pr := find(docs, "PrometheusRule", "quader")
 		if pr == nil {
@@ -125,6 +127,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("it is not rendered when metrics.prometheusRule.enabled is false, whatever else is set", func(t *testing.T) {
+		t.Parallel()
 		out, _ := render(t, []string{monitoringSet()}, "metrics.prometheusRule.enabled=false")
 		if strings.Contains(out, "kind: PrometheusRule") {
 			t.Error("a PrometheusRule is rendered with metrics.prometheusRule.enabled: false")
@@ -136,6 +139,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("the chart renders exactly these alerts with these severities", func(t *testing.T) {
+		t.Parallel()
 		want := alertSeverities()
 		got := renderedRules(t)
 		if len(got) != len(want) {
@@ -157,6 +161,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("every alert has an expression, a summary and a description, and a duration only where the table has one", func(t *testing.T) {
+		t.Parallel()
 		forOf := map[string]string{
 			"QuaderReplicasNotReady": "5m", "QuaderDatabaseUnreachable": "2m", "QuaderObjectStoreUnreachable": "2m",
 			"QuaderObjectStoreUnreachableSingleReplica": "5m", "QuaderObjectStoreConnectionUnreachable": "2m",
@@ -186,6 +191,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("the role regex of QuaderReplicasNotReady follows the full name and covers every role and pool Deployment", func(t *testing.T) {
+		t.Parallel()
 		_, docs := renderRelease(t, "acme", []string{monitoringSet()})
 		pr := find(docs, "PrometheusRule", "acme-quader")
 		if pr == nil {
@@ -211,6 +217,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("every row of the table of R-HA-045 is rendered, with the expression the table gives", func(t *testing.T) {
+		t.Parallel()
 		exprs := map[string]string{}
 		for _, r := range renderedRules(t) {
 			exprs[str(r, "alert")] = str(r, "expr")
@@ -241,6 +248,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("every metric an expression reads is a metric of the catalogue the binary exports or of kube-state-metrics", func(t *testing.T) {
+		t.Parallel()
 		// The families the binary registers, found by name in the Go sources: a rule that reads a name no code registers fails here.
 		var src strings.Builder
 		for _, dir := range []string{"internal"} {
@@ -268,6 +276,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("every label an expression selects on is a label the binary registers on that family", func(t *testing.T) {
+		t.Parallel()
 		// A selector on a label the family does not have matches no series in production, while a rule test fed with that label
 		// passes (QuaderLocalAdministratorSignedIn once selected auth_method on quader_auth_attempts_total, whose label is method).
 		// The families' label lists are read from the Go sources: the []string{…} that follows the family's name in its
@@ -306,6 +315,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("disabledAlerts accepts the names of the table", func(t *testing.T) {
+		t.Parallel()
 		got := renderedRules(t, "metrics.prometheusRule.disabledAlerts={QuaderJobsStuck,QuaderGCStale,QuaderReplicasNotReady}")
 		for _, r := range got {
 			switch str(r, "alert") {
@@ -319,10 +329,12 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 
 	t.Run("a name that is no alert is refused", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, []string{monitoringSet()}, []string{"metrics.prometheusRule.disabledAlerts={QuaderBackupCheckFaild}"}, "disabledAlerts", "QuaderBackupCheckFaild", "QuaderBackupCheckFailed")
 	})
 
 	t.Run("the backup alerts can be disabled one by one", func(t *testing.T) {
+		t.Parallel()
 		got := renderedRules(t, "metrics.prometheusRule.disabledAlerts={QuaderBackupStale,QuaderBackupGlobalHoldLong,QuaderRevocationJournalBacklog}")
 		for _, r := range got {
 			switch str(r, "alert") {

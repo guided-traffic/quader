@@ -17,6 +17,7 @@ var productionDeployments = []string{"quader-api", "quader-packages", "quader-wo
 // TestR_HA_032_ProductionExample (R-HA-032, exit criterion E5.5): the production example values render, for every Deployment, a
 // PodDisruptionBudget, the two topology spread constraints and a HorizontalPodAutoscaler that owns the replica count.
 func TestR_HA_032_ProductionExample(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{productionSet()})
 	for _, name := range productionDeployments {
 		dep := find(docs, "Deployment", name)
@@ -24,6 +25,7 @@ func TestR_HA_032_ProductionExample(t *testing.T) {
 			t.Fatalf("no Deployment %s", name)
 		}
 		t.Run("PodDisruptionBudget of "+name, func(t *testing.T) {
+			t.Parallel()
 			pdb := find(docs, "PodDisruptionBudget", name)
 			if pdb == nil {
 				t.Fatalf("no PodDisruptionBudget %s", name)
@@ -39,6 +41,7 @@ func TestR_HA_032_ProductionExample(t *testing.T) {
 			}
 		})
 		t.Run("topology spreading of "+name, func(t *testing.T) {
+			t.Parallel()
 			keys := map[string]any{}
 			for _, c := range list(dep, "spec", "template", "spec", "topologySpreadConstraints") {
 				keys[str(c, "topologyKey")] = c
@@ -53,6 +56,7 @@ func TestR_HA_032_ProductionExample(t *testing.T) {
 			}
 		})
 		t.Run("HorizontalPodAutoscaler of "+name, func(t *testing.T) {
+			t.Parallel()
 			hpa := find(docs, "HorizontalPodAutoscaler", name)
 			if hpa == nil {
 				t.Fatalf("no HorizontalPodAutoscaler %s", name)
@@ -74,6 +78,7 @@ func TestR_HA_032_ProductionExample(t *testing.T) {
 // TestR_HA_042_ProductionExample (R-HA-042, exit criterion E5.5): the production example renders a NetworkPolicy per Deployment
 // that admits the client port from the named edge namespaces and the operations port from the monitoring namespace, and no egress.
 func TestR_HA_042_ProductionExample(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{productionSet()})
 	for _, name := range productionDeployments {
 		pol := find(docs, "NetworkPolicy", name)
@@ -116,6 +121,7 @@ func TestR_HA_042_ProductionExample(t *testing.T) {
 // TestR_HA_045_ProductionExample (R-HA-045, exit criterion E5.5): the production example renders the ServiceMonitor and the
 // PrometheusRule, with the labels the Prometheus selects on and every alert of the requirement, the backup's among them.
 func TestR_HA_045_ProductionExample(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{productionSet()})
 	sm := find(docs, "ServiceMonitor", "quader")
 	if sm == nil {
@@ -147,6 +153,7 @@ func TestR_HA_045_ProductionExample(t *testing.T) {
 // TestR_HA_038_ProductionExample (R-HA-038, exit criterion E5.5): the production example renders the Ingress and the HTTPRoute
 // side by side, both to the same Services, and a BackendTLSPolicy for every Service the route names.
 func TestR_HA_038_ProductionExample(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{productionSet()})
 	route := find(docs, "HTTPRoute", "quader")
 	if route == nil || find(docs, "Ingress", "quader") == nil {

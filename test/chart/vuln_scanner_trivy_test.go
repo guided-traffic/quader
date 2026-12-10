@@ -60,6 +60,7 @@ func unitAccount(t *testing.T, docs []doc, pod any, unit string) {
 // TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation: commonAnnotations, which may carry a workload identity, never reach the
 // account of a scanner unit, while the chart's own account takes them.
 func TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required(), "commonAnnotations.iam\\.example/role=arn")
 	for _, unit := range []string{"vuln-scanner-trivy", "malware-scanner-clamav", "malware-updater-freshclam"} {
 		sa := find(docs, "ServiceAccount", "quader-"+unit)
@@ -76,6 +77,7 @@ func TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation(t *testing.T) {
 }
 
 func TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required(), "extraEnv[0].name=SHARED", "extraEnv[0].value=x",
 		"extraEnvFrom[0].secretRef.name=quader-db-app", "extraVolumes[0].name=shared", "extraVolumes[0].secret.secretName=quader-valkey",
 		"extraVolumeMounts[0].name=shared", "extraVolumeMounts[0].mountPath=/var/run/secrets/shared")
@@ -158,6 +160,7 @@ func TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation(t *testing.T) {
 }
 
 func TestR_HA_065_TheImageScanningOffRendersNoScanner(t *testing.T) {
+	t.Parallel()
 	// Both scannings off: the malware scanning reads through the scan listener too (R-HA-068), its own off case is in malware_test.go.
 	_, docs := render(t, required(), "config.vulnerabilities.images.enabled=false", "config.malware.enabled=false")
 	for _, d := range docs {
@@ -176,7 +179,9 @@ func TestR_HA_065_TheImageScanningOffRendersNoScanner(t *testing.T) {
 }
 
 func TestR_HA_035_TheSpoolsAreCheckedAgainstWhatTheyHold(t *testing.T) {
+	t.Parallel()
 	t.Run("the scanner's budget holds every slot's largest image plus 64 MiB", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"vulnScannerTrivy.spool.sizeLimit=4Gi"}, "vulnScannerTrivy.spool.sizeLimit", "spool.headroom", "max_image_size")
 		renderFails(t, required(), []string{"config.vulnerabilities.images.scanner.slots=2"}, "vulnScannerTrivy.spool.sizeLimit", "slots")
 		render(t, required(), "config.vulnerabilities.images.scanner.slots=2", "vulnScannerTrivy.spool.sizeLimit=9Gi")
@@ -186,6 +191,7 @@ func TestR_HA_035_TheSpoolsAreCheckedAgainstWhatTheyHold(t *testing.T) {
 		renderFails(t, required(), []string{"config.vulnerabilities.images.max_image_size=6GiB"}, "max_image_size (6GiB)")
 	})
 	t.Run("R-HA-035 the worker of the queue vuln holds nothing of the image scanning, so its spool is not checked for it", func(t *testing.T) {
+		t.Parallel()
 		// ADR-229: the detection runs in the scanner; the worker writes nothing of a scan to its disk. A spool that holds the largest
 		// advisory archive (R-VULN-025) is all the worker of vuln needs.
 		render(t, required(), "worker.spool.sizeLimit=4Gi")
@@ -195,10 +201,12 @@ func TestR_HA_035_TheSpoolsAreCheckedAgainstWhatTheyHold(t *testing.T) {
 		render(t, required(), "config.vulnerabilities.images.max_image_size=6GiB", "vulnScannerTrivy.spool.sizeLimit=9Gi")
 	})
 	t.Run("the scanning of images off, or the scanning off, is not checked", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "worker.spool.sizeLimit=3Gi", "vulnScannerTrivy.spool.sizeLimit=1Gi", "config.vulnerabilities.images.enabled=false")
 		render(t, required(), "worker.spool.sizeLimit=3Gi", "vulnScannerTrivy.spool.sizeLimit=1Gi", "config.vulnerabilities.enabled=false")
 	})
 	t.Run("R-HA-029 the scanner's replicas, and a Secret of its own with named Secrets", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"vulnScannerTrivy.replicaCount=0"}, "vulnScannerTrivy.replicaCount")
 		renderFails(t, required(), []string{
 			"tls.certManager.issuerRef.name=", "tls.existingSecrets.api=a", "tls.existingSecrets.packages=p",
@@ -208,8 +216,10 @@ func TestR_HA_035_TheSpoolsAreCheckedAgainstWhatTheyHold(t *testing.T) {
 }
 
 func TestR_HA_066_TheLinksOfTheImageScanning(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required(), "service.type=LoadBalancer")
 	t.Run("two ClusterIP Services of their own, whatever the client Services are", func(t *testing.T) {
+		t.Parallel()
 		for name, want := range map[string]struct {
 			port      int
 			component string
@@ -228,6 +238,7 @@ func TestR_HA_066_TheLinksOfTheImageScanning(t *testing.T) {
 		}
 	})
 	t.Run("the scan listener on the main packages Deployment only, and the internal CA where a link ends", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "packages.pools[0].name=npm", "packages.pools[0].paths[0]=/api/npm",
 			"worker.pools[0].name=vuln", "worker.pools[0].queues[0]=vuln")
 		for name, pod := range podSpecs(docs) {
@@ -246,6 +257,7 @@ func TestR_HA_066_TheLinksOfTheImageScanning(t *testing.T) {
 		}
 	})
 	t.Run("the chart-managed keys of the links", func(t *testing.T) {
+		t.Parallel()
 		cfg := renderedConfig(t, docs)
 		for path, want := range map[string]string{
 			"vulnerabilities.images.scanner.url":          "https://quader-vuln-scanner-trivy.default.svc:8080",
@@ -272,6 +284,7 @@ func TestR_HA_066_TheLinksOfTheImageScanning(t *testing.T) {
 		renderFails(t, required(), []string{"config.server.scan_clients[0]=x"}, "config.server.scan_clients is managed by the chart")
 	})
 	t.Run("without TLS the links are plain and nothing of TLS mounts", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "tls.enabled=false", "tls.certManager.issuerRef.name=")
 		cfg := renderedConfig(t, docs)
 		if str(cfg, "vulnerabilities", "images", "scanner", "url") != "http://quader-vuln-scanner-trivy.default.svc:8080" || at(cfg, "server", "internal_tls") != nil {
@@ -290,6 +303,7 @@ func TestR_HA_066_TheLinksOfTheImageScanning(t *testing.T) {
 // and trivy-db read-only and requests the copy's room; the database volume follows spool.type at vulnScannerTrivy.database.sizeLimit, which
 // the chart refuses below 4Gi and hands the loader as its budget; global.imagePullSecrets reaches the pod; no other pod carries any of it.
 func TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required())
 	pod := scannerPod(t, docs)
 	byName := map[string]any{}
@@ -450,6 +464,7 @@ func tlsItems(pod any) []string {
 // R-HA-042, ADR-154, Q-HA-320: the scanner admits 8080 from the worker Deployment that claims the queue vuln, the policy of the main
 // packages pods admits 8082 from the scanner's pods (one rule more of it), and no policy of the links has an egress rule.
 func TestR_HA_042_TheLinksAdmitTheirOneSender(t *testing.T) {
+	t.Parallel()
 	from := func(t *testing.T, docs []doc, policy string, port int) map[string]any {
 		t.Helper()
 		p := find(docs, "NetworkPolicy", policy)
@@ -496,6 +511,7 @@ func TestR_HA_042_TheLinksAdmitTheirOneSender(t *testing.T) {
 // Q-VULN-185, Q-HA-347: the dev profile lets the chart issue its pairs, and the manual names a Secret per kind and says which name each
 // kind's pair carries and that the worker and the scanners allow client authentication, which the links check.
 func TestR_HA_066_TheDocumentedPairsAllowTheLinksOfEachKind(t *testing.T) {
+	t.Parallel()
 	read := func(t *testing.T, path string) string {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join(repoRoot, path))

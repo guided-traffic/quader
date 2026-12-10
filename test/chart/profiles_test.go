@@ -71,9 +71,11 @@ func quantity(v any) string {
 // rendered Deployments, autoscalers and database pool carry the numbers of the table in the specification, and the large
 // profile's spool is an ephemeral claim.
 func TestR_HA_050_SizingProfiles(t *testing.T) {
+	t.Parallel()
 	operator := filepath.Join(chartDir, "..", "..", "..", "test", "chart", "testdata", "operator-minimum.yaml")
 	for _, name := range []string{"small", "medium", "large"} {
 		t.Run("R-HA-050 the profile "+name+" renders and carries the numbers of the table", func(t *testing.T) {
+			t.Parallel()
 			profile := filepath.Join(chartDir, "profiles", name+".yaml")
 			row := profileRow(t, name)
 			if len(row) != 12 {
@@ -210,6 +212,7 @@ func TestR_HA_050_SizingProfiles(t *testing.T) {
 	}
 
 	t.Run("R-HA-050 a profile layered before the operator's file leaves the operator's values the last word", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{filepath.Join(chartDir, "profiles", "medium.yaml"), filepath.Join(chartDir, "ci", "required-only.yaml")}, "packages.replicaCount=5", "packages.autoscaling.enabled=false")
 		if got := at(find(docs, "Deployment", "quader-packages"), "spec", "replicas"); got != 5 {
 			t.Errorf("packages replicas = %v, want the operator's 5", got)

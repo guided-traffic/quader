@@ -61,6 +61,7 @@ func runPromtool(t *testing.T, dir, promtool string, args ...string) {
 // `promtool test rules`, with one test per alert that fires on its failure input and one on healthy input in
 // which it stays silent (deploy/helm/quader-bastion/tests/rules_test.yaml).
 func TestR_BAS_041_PromtoolRules(t *testing.T) {
+	t.Parallel()
 	promtool := promtoolPath(t)
 	_, docs := bstRender(t, []string{bastionSet("bucket-valkey")})
 	pr := find(docs, "PrometheusRule", bastionRelease)
@@ -83,10 +84,17 @@ func TestR_BAS_041_PromtoolRules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("promtool check rules", func(t *testing.T) { runPromtool(t, dir, promtool, "check", "rules", "rules.yaml") })
-	t.Run("promtool test rules", func(t *testing.T) { runPromtool(t, dir, promtool, "test", "rules", "rules_test.yaml") })
+	t.Run("promtool check rules", func(t *testing.T) {
+		t.Parallel()
+		runPromtool(t, dir, promtool, "check", "rules", "rules.yaml")
+	})
+	t.Run("promtool test rules", func(t *testing.T) {
+		t.Parallel()
+		runPromtool(t, dir, promtool, "test", "rules", "rules_test.yaml")
+	})
 
 	t.Run("every alert has a test that fires and a test that stays silent", func(t *testing.T) {
+		t.Parallel()
 		var parsed struct {
 			Tests []struct {
 				AlertRuleTest []struct {

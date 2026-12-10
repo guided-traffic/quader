@@ -19,6 +19,7 @@ const haproxyVerifiedAt = "v0.16.3"
 // profile is the one the annotation names were verified against. A new pin in tools/versions.env fails this
 // test until the names are checked against the new version and haproxyVerifiedAt is moved.
 func TestR_BAS_045_HAProxyAnnotationsArePinnedToTheLocalControllerVersion(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "tools", "versions.env"))
 	if err != nil {
 		t.Fatal(err)

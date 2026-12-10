@@ -29,6 +29,7 @@ func composeConf(t *testing.T, name string) []string {
 // TestR_HA_068_TheComposeSetupRunsTheChartsClamdConf: malware-scanner-clamav-clamd of the Compose setup runs deploy/compose/clamd.conf, the
 // chart's clamd.conf with the default values line for line. A change of the chart's clamd.conf fails here until the copy follows.
 func TestR_HA_068_TheComposeSetupRunsTheChartsClamdConf(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required())
 	chart := confLines(str(find(docs, "ConfigMap", "quader-clamd"), "data", "clamd.conf"))
 	if got := composeConf(t, "clamd.conf"); !slices.Equal(got, chart) {
@@ -39,6 +40,7 @@ func TestR_HA_068_TheComposeSetupRunsTheChartsClamdConf(t *testing.T) {
 // TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf: malware-updater-freshclam-freshclam of the Compose setup runs
 // deploy/compose/freshclam.conf, the chart's freshclam.conf with the default values line for line.
 func TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, required())
 	chart := confLines(str(find(docs, "ConfigMap", "quader-malware-updater-freshclam"), "data", "freshclam.conf"))
 	if got := composeConf(t, "freshclam.conf"); !slices.Equal(got, chart) {
@@ -50,6 +52,7 @@ func TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf(t *testing.T) {
 // and digest, so one version of each tool runs here and everywhere else; Quader's is the published image with a release as the default of
 // QUADER_VERSION.
 func TestTheComposeSetupPinsEachImageOnce(t *testing.T) {
+	t.Parallel()
 	pins := map[string]string{}
 	f, err := os.Open(filepath.Join(repoRoot, "tools", "versions.env"))
 	if err != nil {

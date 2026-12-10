@@ -33,7 +33,9 @@ func postRestorePod(docs []doc) any {
 
 // TestR_HA_025_PostRestoreJob (R-HA-025 step 4, R-HA-030, R-HA-042): the hook Job that runs quader admin post-restore.
 func TestR_HA_025_PostRestoreJob(t *testing.T) {
+	t.Parallel()
 	t.Run("nothing is rendered without postRestore.enabled", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for _, c := range [][2]string{{"ServiceAccount", "quader-post-restore"}, {"NetworkPolicy", "quader-post-restore"}, {"ConfigMap", "quader-post-restore"}} {
 			if find(docs, c[0], c[1]) != nil {
@@ -50,6 +52,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	pod := postRestorePod(docs)
 
 	t.Run("a post-install and post-upgrade hook that Helm waits for", func(t *testing.T) {
+		t.Parallel()
 		if got := str(job, "metadata", "annotations", "helm.sh/hook"); got != "post-install,post-upgrade" {
 			t.Errorf("hook = %q", got)
 		}
@@ -63,6 +66,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("the command, with the time of the restore", func(t *testing.T) {
+		t.Parallel()
 		if got := strings.Join(containerArgs(pod), " "); got != "admin post-restore --restored-to "+restoredTo {
 			t.Errorf("args = %q", got)
 		}
@@ -73,6 +77,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("a ServiceAccount of its own, a policy that admits nothing, no disruption budget", func(t *testing.T) {
+		t.Parallel()
 		if str(pod, "serviceAccountName") != "quader-post-restore" || at(pod, "automountServiceAccountToken") != false {
 			t.Errorf("account = %v", str(pod, "serviceAccountName"))
 		}
@@ -101,6 +106,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("the Secrets of its scope: the owner login, the blob store; no Valkey, no key ring, nothing of the target", func(t *testing.T) {
+		t.Parallel()
 		_, d := render(t, required(), postRestoreSets(append(staticTarget(), "secrets.storageConnections[0].journalReader.existingSecret=quader-journal", "postRestore.journalCredentials.source=static")...)...)
 		v := secretVolumes(postRestorePod(d))
 		has := func(s string) bool {
@@ -133,6 +139,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("journal credentials: runtime passes no file, default and static pass the file the chart renders", func(t *testing.T) {
+		t.Parallel()
 		if hasMount(pod, "/etc/quader/post-restore") || find(docs, "ConfigMap", "quader-post-restore") != nil {
 			t.Error("a credentials file with journalCredentials.source runtime")
 		}
@@ -159,6 +166,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("L3: one Job per restore point, annotated with it, and a repeat is announced", func(t *testing.T) {
+		t.Parallel()
 		name := str(job, "metadata", "name")
 		if len(name) != len("quader-post-restore-")+8 || str(job, "metadata", "annotations", "quader/restored-to") != restoredTo {
 			t.Errorf("job %q, annotation %q", name, str(job, "metadata", "annotations", "quader/restored-to"))
@@ -178,6 +186,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("H1: no replica serves the restored database before the clean-up", func(t *testing.T) {
+		t.Parallel()
 		for _, v := range []string{"api", "packages", "worker"} {
 			renderFails(t, required(), append(postRestoreSets(), v+".replicaCount=2"), "postRestore.enabled", v+".replicaCount")
 		}
@@ -189,6 +198,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("validation names the value", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"postRestore.enabled=true", "api.replicaCount=0", "packages.replicaCount=0", "worker.replicaCount=0"}, "postRestore.restoredTo")
 		renderFails(t, required(), []string{"postRestore.enabled=true", "postRestore.restoredTo=yesterday", "api.replicaCount=0", "packages.replicaCount=0", "worker.replicaCount=0"}, "postRestore.restoredTo", "RFC 3339")
 		renderFails(t, required(), postRestoreSets("postRestore.journalCredentials.source=static"), "postRestore.journalCredentials.source", "journalReader", "missing for: default")
@@ -199,6 +209,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 	})
 
 	t.Run("a typo in the values is refused", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"postRestore.restored_to=x"}, "restored_to")
 	})
 }
@@ -214,8 +225,10 @@ func has2(v map[string]string, secret string) bool {
 
 // TestR_HA_025_HoldStopsEveryRole (R-HA-025 step 1, Q-HA-212): postRestore.hold is the supported way to stop every role before a platform restore.
 func TestR_HA_025_HoldStopsEveryRole(t *testing.T) {
+	t.Parallel()
 	hold := []string{"postRestore.hold=true", "api.replicaCount=0", "packages.replicaCount=0", "worker.replicaCount=0"}
 	t.Run("zero replicas are accepted with the hold, even with the enforcement of the minimums on, and no Job is rendered", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), append(hold, "highAvailability.enforce=true", "backup.enabled=true", "config.backup.target.bucket=quader-backups")...)
 		if postRestoreJob(docs) != nil {
 			t.Error("the hold rendered the post-restore Job")
@@ -227,10 +240,12 @@ func TestR_HA_025_HoldStopsEveryRole(t *testing.T) {
 		}
 	})
 	t.Run("a replica that runs is refused, and so is autoscaling", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), append(hold, "packages.replicaCount=2"), []string{"postRestore.hold", "packages.replicaCount"}...)
 		renderFails(t, required(), append(hold, "packages.autoscaling.enabled=true"), []string{"postRestore.hold", "packages.autoscaling.enabled"}...)
 	})
 	t.Run("without the hold the minimums apply", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"api.replicaCount=0"}, "api.replicaCount")
 	})
 }

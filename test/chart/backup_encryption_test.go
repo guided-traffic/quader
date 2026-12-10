@@ -14,8 +14,10 @@ const testRecipient = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqm
 // TestR_BAK_027_ChartKeys: the age recipients reach the backup pod only, from the values, a ConfigMap or a Secret; the age identity
 // reaches the restore Job only, as a Secret, and adds --identity-file; without them nothing changes.
 func TestR_BAK_027_ChartKeys(t *testing.T) {
+	t.Parallel()
 	const recipientsPath = "/etc/quader/backup-recipients"
 	t.Run("without recipients and identity the Jobs mount no key and set no recipients file", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets(restoreSets()...)...)
 		if hasMount(cronJobPod(docs), recipientsPath) || slices.Contains(envNames(cronJobPod(docs)), "QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE") {
 			t.Error("the backup pod mounts recipients nobody set")
@@ -29,6 +31,7 @@ func TestR_BAK_027_ChartKeys(t *testing.T) {
 	})
 
 	t.Run("recipients in the values become a ConfigMap that only the backup pod mounts, its path in the pod's environment", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets("backup.encryption.recipients={"+testRecipient+"}")...)
 		cm := find(docs, "ConfigMap", "quader-backup-recipients")
 		if got := str(cm, "data", "recipients.txt"); strings.TrimSpace(got) != testRecipient {
@@ -55,6 +58,7 @@ func TestR_BAK_027_ChartKeys(t *testing.T) {
 	})
 
 	t.Run("recipients from your ConfigMap or Secret", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets("backup.encryption.existingConfigMap=my-recipients")...)
 		if got := str(volumeNamed(cronJobPod(docs), "backup-recipients"), "configMap", "name"); got != "my-recipients" {
 			t.Errorf("configMap = %q", got)
@@ -69,12 +73,14 @@ func TestR_BAK_027_ChartKeys(t *testing.T) {
 	})
 
 	t.Run("two sources of recipients or a recipient that is no age public key fail the render", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), backupSets("backup.encryption.recipients={"+testRecipient+"}", "backup.encryption.existingSecret=s"),
 			"backup.encryption.recipients and backup.encryption.existingSecret")
 		renderFails(t, required(), backupSets("backup.encryption.recipients={AGE-SECRET-KEY-1XYZ}"), "recipients")
 	})
 
 	t.Run("the identity is a Secret of the restore Job only, and adds --identity-file", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), backupSets(restoreSets("restore.identity.existingSecret=quader-backup-identity", "backup.encryption.existingSecret=r")...)...)
 		pod := restorePod(docs)
 		if got := secretVolumes(pod)["backup-identity"]; got != "quader-backup-identity" {

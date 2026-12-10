@@ -34,7 +34,9 @@ func volumeNamed(pod any, name string) any {
 }
 
 func TestLoginSecrets(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-030 R-AUTH-014 secrets.breakGlass mounts the password into api pods as a directory and renders password_file", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "secrets.breakGlass.existingSecret=quader-break-glass")
 		cfg := configOf(t, docs)
 		if got := str(cfg, "auth", "break_glass", "password_file"); got != "/var/run/secrets/quader/break-glass/password" {
@@ -62,6 +64,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-042 the break-glass Secret is not mounted into worker pods or the migration Job", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "secrets.breakGlass.existingSecret=quader-break-glass")
 		for _, pod := range []any{
 			at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec"),
@@ -75,6 +78,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 R-AUTH-042 every pod of role api mounts the login secrets, its pools and endpoint pools included, and no other pod does", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{filepath.Join(chartDir, "ci", "roles-pools.yaml")}, "secrets.breakGlass.existingSecret=quader-break-glass")
 		api := 0
 		for _, d := range ofKind(docs, "Deployment") {
@@ -94,6 +98,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 R-AUTH-014 without secrets.breakGlass nothing is mounted and the account is off", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		cfg := configOf(t, docs)
 		if at(cfg, "auth", "break_glass", "enabled") != false {
@@ -110,6 +115,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 a different key of the break-glass Secret is projected as password", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "secrets.breakGlass.existingSecret=bg", "secrets.breakGlass.key=hash")
 		vol := secretVolume(at(find(docs, "Deployment", "quader-api"), "spec", "template", "spec"), "bg")
 		items := list(vol, "secret", "items")
@@ -119,10 +125,12 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-029 auth.break_glass.password_file is chart-managed", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.auth.break_glass.password_file=/x"}, "config.auth.break_glass.password_file", "managed")
 	})
 
 	t.Run("R-HA-030 R-AUTH-004 secrets.oidc mounts the client secret into api pods and renders client_secret_file of the provider", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), loginSets("secrets.oidc[0].providerId=corp", "secrets.oidc[0].existingSecret=quader-oidc-corp")...)
 		cfg := configOf(t, docs)
 		if got := str(cfg, "auth", "oidc", "providers", "corp", "client_secret_file"); got != "/var/run/secrets/quader/oidc-corp/client-secret" {
@@ -156,6 +164,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 secrets.oidc takes a key and several providers", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), loginSets(
 			"config.auth.oidc.providers.second.issuer=https://idp2.example.com",
 			"config.auth.oidc.providers.second.client_id=quader",
@@ -175,6 +184,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-029 secrets.oidc is validated: provider ID, Secret, a provider to bind and the managed key", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), loginSets("secrets.oidc[0].providerId=Corp", "secrets.oidc[0].existingSecret=x"), "providerId")
 		renderFails(t, required(), loginSets("secrets.oidc[0].providerId=corp"), "existingSecret")
 		renderFails(t, required(), loginSets("secrets.oidc[0].providerId=other", "secrets.oidc[0].existingSecret=x"), "secrets.oidc[0].providerId", "config.auth.oidc.providers")
@@ -185,6 +195,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 without secrets.oidc no client secret is rendered", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), loginSets("config.auth.oidc.providers.corp.client_auth_method=none")...)
 		if at(configOf(t, docs), "auth", "oidc", "providers", "corp", "client_secret_file") != nil {
 			t.Error("client_secret_file rendered without secrets.oidc")
@@ -192,6 +203,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-HA-030 a provider with a client secret and no entry in secrets.oidc is refused, whatever the global extra mounts hold", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), loginSets(), "config.auth.oidc.providers.corp", "client_secret_basic", "secrets.oidc")
 		renderFails(t, required(), loginSets("config.auth.oidc.providers.corp.client_auth_method=client_secret_post",
 			"extraEnv[0].name=QUADER_CORP", "extraEnv[0].value=x"), "config.auth.oidc.providers.corp", "client_secret_post", "extraEnv")
@@ -199,6 +211,7 @@ func TestLoginSecrets(t *testing.T) {
 	})
 
 	t.Run("R-OPS-028 the rendered login configuration passes the binary", func(t *testing.T) {
+		t.Parallel()
 		bin := quader(t)
 		_, docs := render(t, required(), loginSets("secrets.oidc[0].providerId=corp", "secrets.oidc[0].existingSecret=x", "secrets.breakGlass.existingSecret=bg")...)
 		cfgPath := filepath.Join(t.TempDir(), "quader.yaml")

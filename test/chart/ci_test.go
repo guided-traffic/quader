@@ -15,6 +15,7 @@ import (
 // R-CI-001, Q-CI-16), and into the file of the replicas unchanged.
 // Contract of R-CI-001 (phase 5); the requirement's evidence comes from the tests of its work package.
 func TestDeclaredCIIssuersReachTheMigrationJob(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{filepath.Join(chartDir, "ci", "ha-ingress.yaml")})
 	ciOf := func(t *testing.T, configMap string) map[string]any {
 		t.Helper()
@@ -38,6 +39,7 @@ func TestDeclaredCIIssuersReachTheMigrationJob(t *testing.T) {
 	}}
 	for _, name := range []string{"quader-migrate", "quader-config"} {
 		t.Run("the file of "+name+" carries ci.issuers and the ci keys", func(t *testing.T) { // R-CI-001
+			t.Parallel()
 			ci := ciOf(t, name)
 			if !reflect.DeepEqual(ci["issuers"], wantIssuers) {
 				t.Fatalf("ci.issuers = %#v", ci["issuers"])
@@ -60,7 +62,9 @@ func ciProviderSets(extra ...string) []string {
 // TestR_CI_037_ProviderConnectionSecrets: the app secret of a provider connection is mounted into the api pods only and its path is
 // rendered into the connection's entry; the other keys of the entry and the connection without an app stay as written.
 func TestR_CI_037_ProviderConnectionSecrets(t *testing.T) {
+	t.Parallel()
 	t.Run("secrets.ciProviders mounts the app secret into api pods and renders client_secret_file", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), ciProviderSets("secrets.ciProviders[0].name=gh", "secrets.ciProviders[0].existingSecret=quader-ci-gh")...)
 		providers := list(configOf(t, docs), "ci", "providers")
 		if len(providers) != 2 || str(providers[0], "client_secret_file") != "/var/run/secrets/quader/ci-provider-gh/client-secret" ||
@@ -87,6 +91,7 @@ func TestR_CI_037_ProviderConnectionSecrets(t *testing.T) {
 	})
 
 	t.Run("the secret entries are validated", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), ciProviderSets(), "config.ci.providers entry \"gh\"", "secrets.ciProviders")
 		renderFails(t, required(), ciProviderSets("secrets.ciProviders[0].name=other", "secrets.ciProviders[0].existingSecret=x"), "secrets.ciProviders[0].name", "config.ci.providers")
 		renderFails(t, required(), ciProviderSets("secrets.ciProviders[0].name=gh", "secrets.ciProviders[0].existingSecret=x",

@@ -13,7 +13,9 @@ import (
 // guidedtraffic/quader on Docker Hub; docs/developer/releasing.md) and the one line of values.yaml that the release pipeline
 // rewrites (build.yml, job release-helm-gh, sed on the image tag).
 func TestImageReference(t *testing.T) {
+	t.Parallel()
 	t.Run("the default image is docker.io/guidedtraffic/quader at the chart's appVersion", func(t *testing.T) {
+		t.Parallel()
 		raw, err := os.ReadFile(filepath.Join(chartDir, "Chart.yaml"))
 		if err != nil {
 			t.Fatal(err)
@@ -41,6 +43,7 @@ func TestImageReference(t *testing.T) {
 	})
 
 	t.Run("R-HA-028 the release pipeline's sed finds exactly one image tag line in values.yaml", func(t *testing.T) {
+		t.Parallel()
 		raw, err := os.ReadFile(filepath.Join(chartDir, "values.yaml"))
 		if err != nil {
 			t.Fatal(err)

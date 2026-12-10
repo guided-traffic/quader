@@ -11,7 +11,9 @@ import (
 // kubectl half of the acceptance criteria (nothing left after the uninstall and the documented delete, the database and
 // bucket unchanged, the claims gone within two minutes) needs a cluster; this is what the rendered chart guarantees.
 func TestR_HA_048_UninstallAndDataRemoval(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-048 no value set renders a StatefulSet, a claim or a resource that helm keeps on uninstall", func(t *testing.T) {
+		t.Parallel()
 		eachSet(t, func(t *testing.T, file string, out string, docs []doc) {
 			for _, k := range []string{"StatefulSet", "PersistentVolumeClaim"} {
 				if n := len(ofKind(docs, k)); n != 0 {
@@ -25,6 +27,7 @@ func TestR_HA_048_UninstallAndDataRemoval(t *testing.T) {
 	})
 
 	t.Run("R-HA-048 spool.type emptyDir (the default) has no claim at all", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		for name, pod := range podSpecs(docs) {
 			for _, v := range list(pod, "volumes") {
@@ -36,6 +39,7 @@ func TestR_HA_048_UninstallAndDataRemoval(t *testing.T) {
 	})
 
 	t.Run("R-HA-048 spool.type ephemeral: the claim template carries the release's labels, so the claims are visible while the pods run", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "spool.type=ephemeral")
 		seen := 0
 		for name, pod := range podSpecs(docs) {
@@ -57,6 +61,7 @@ func TestR_HA_048_UninstallAndDataRemoval(t *testing.T) {
 	})
 
 	t.Run("R-HA-048 the migration hook: its Job removes itself, and its ConfigMap and ServiceAccount are found by the labels the notes print", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required())
 		job := find(docs, "Job", "quader-migrate")
 		if job == nil || at(job, "spec", "ttlSecondsAfterFinished") == nil {
@@ -83,6 +88,7 @@ func TestR_HA_048_UninstallAndDataRemoval(t *testing.T) {
 	})
 
 	t.Run("R-HA-048 the notes say that uninstall touches no data and that removing it is manual", func(t *testing.T) {
+		t.Parallel()
 		notes := notesOf(t, required())
 		if !strings.Contains(notes, "Uninstall touches neither the database, nor the buckets, nor Valkey, nor the Secrets") {
 			t.Errorf("notes:\n%s", notes)
@@ -94,11 +100,14 @@ func TestR_HA_048_UninstallAndDataRemoval(t *testing.T) {
 // R-OPS-005 through the chart's Ingress (a request through a real edge proxy) are the end-to-end half; the rules of
 // R-OPS-005 themselves are tested in internal/httpserver.
 func TestR_HA_040_PublicBaseURLInTheChart(t *testing.T) {
+	t.Parallel()
 	t.Run("R-HA-040 config.server.base_url is required", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.server.base_url="}, "config.server.base_url")
 	})
 
 	t.Run("R-HA-040 the Ingress host and the HTTPRoute host name default to the host of the base URL", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{gatewaySet()}, "ingress.enabled=true", "ingress.backendTLS.caSecret=quader-tls",
 			"config.server.base_url=https://packages.example.org")
 		ing := ofKind(docs, "Ingress")
@@ -113,6 +122,7 @@ func TestR_HA_040_PublicBaseURLInTheChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-040 config.server.trusted_proxies reaches the rendered configuration of every role, and nothing else is trusted by default", func(t *testing.T) {
+		t.Parallel()
 		cfg := func(sets ...string) string {
 			_, docs := render(t, required(), sets...)
 			return str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")
@@ -127,6 +137,7 @@ func TestR_HA_040_PublicBaseURLInTheChart(t *testing.T) {
 	})
 
 	t.Run("R-HA-040 the chart asks the edge proxy for no Host or X-Forwarded-Host handling: the URLs come from base_url", func(t *testing.T) {
+		t.Parallel()
 		out, _ := render(t, []string{gatewaySet()}, "ingress.enabled=true", "ingress.backendTLS.caSecret=quader-tls")
 		for _, banned := range []string{"X-Forwarded-Host", "use-forwarded-host", "preserve-host", "upstream-vhost", "x-forwarded-host"} {
 			if strings.Contains(out, banned) {

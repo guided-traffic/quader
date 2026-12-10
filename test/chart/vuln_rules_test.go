@@ -18,6 +18,7 @@ func monitoringSet() string { return filepath.Join(chartDir, "ci", "monitoring.y
 // (deploy/helm/quader/tests/rules_test.yaml). It runs over every alert of the chart, those of R-HA-045 included; the
 // requirement's own checks are in TestR_HA_045_PrometheusRule.
 func TestR_VULN_024_PromtoolRules(t *testing.T) {
+	t.Parallel()
 	promtool := promtoolPath(t)
 	_, docs := render(t, []string{monitoringSet()})
 	pr := find(docs, "PrometheusRule", "quader")
@@ -40,10 +41,17 @@ func TestR_VULN_024_PromtoolRules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("promtool check rules", func(t *testing.T) { runPromtool(t, dir, promtool, "check", "rules", "rules.yaml") })
-	t.Run("R-OPS-046 promtool test rules", func(t *testing.T) { runPromtool(t, dir, promtool, "test", "rules", "rules_test.yaml") })
+	t.Run("promtool check rules", func(t *testing.T) {
+		t.Parallel()
+		runPromtool(t, dir, promtool, "check", "rules", "rules.yaml")
+	})
+	t.Run("R-OPS-046 promtool test rules", func(t *testing.T) {
+		t.Parallel()
+		runPromtool(t, dir, promtool, "test", "rules", "rules_test.yaml")
+	})
 
 	t.Run("R-OPS-046 every alert has a test that fires and a test that stays silent", func(t *testing.T) {
+		t.Parallel()
 		var parsed struct {
 			Tests []struct {
 				AlertRuleTest []struct {
@@ -79,7 +87,9 @@ func TestR_VULN_024_PromtoolRules(t *testing.T) {
 
 // TestR_VULN_024_PrometheusRuleValues (R-VULN-024, R-HA-045): the values of metrics.prometheusRule.
 func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
+	t.Parallel()
 	t.Run("no PrometheusRule by default", func(t *testing.T) {
+		t.Parallel()
 		out, _ := render(t, required())
 		if strings.Contains(out, "kind: PrometheusRule") {
 			t.Error("a PrometheusRule is rendered with metrics.prometheusRule.enabled false")
@@ -87,6 +97,7 @@ func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
 	})
 
 	t.Run("the alerts, with the labels of the values and their severity", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{monitoringSet()})
 		pr := find(docs, "PrometheusRule", "quader")
 		if pr == nil {
@@ -122,6 +133,7 @@ func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
 	})
 
 	t.Run("the stale threshold follows config.vulnerabilities.stale_after", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{monitoringSet()}, "config.vulnerabilities.stale_after=48h")
 		for _, r := range list(find(docs, "PrometheusRule", "quader"), "spec", "groups", "0", "rules") {
 			if str(r, "alert") == "QuaderVulnerabilityDataStale" && !strings.HasSuffix(strings.TrimSpace(str(r, "expr")), "> 172800") {
@@ -131,6 +143,7 @@ func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
 	})
 
 	t.Run("every selector is scoped to the release namespace", func(t *testing.T) {
+		t.Parallel()
 		_, docs := renderRelease(t, "quader", []string{monitoringSet()})
 		for _, r := range list(find(docs, "PrometheusRule", "quader"), "spec", "groups", "0", "rules") {
 			if !strings.Contains(str(r, "expr"), `namespace="default"`) {
@@ -140,6 +153,7 @@ func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
 	})
 
 	t.Run("disabledAlerts removes an alert and extraRules adds one", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, []string{monitoringSet()},
 			"metrics.prometheusRule.disabledAlerts={QuaderVulnerabilitySyncFailing}",
 			"metrics.prometheusRule.extraRules[0].alert=Mine", "metrics.prometheusRule.extraRules[0].expr=vector(1)")
@@ -160,11 +174,13 @@ func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
 	})
 
 	t.Run("a name in disabledAlerts that is no alert fails", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, []string{monitoringSet()}, []string{"metrics.prometheusRule.disabledAlerts={QuaderVulnerabilitySynkFailing}"},
 			"disabledAlerts", "QuaderVulnerabilitySynkFailing", "QuaderVulnerabilitySyncFailing")
 	})
 
 	t.Run("every alert disabled renders no PrometheusRule", func(t *testing.T) {
+		t.Parallel()
 		var all []string
 		for _, a := range alertSeverities() {
 			all = append(all, a.name)
@@ -179,29 +195,37 @@ func TestR_VULN_024_PrometheusRuleValues(t *testing.T) {
 // TestR_VULN_025_SpoolHoldsOneArchive (R-VULN-025): the worker spool budget (spool size minus headroom) must hold
 // config.vulnerabilities.sources.osv.max_archive_size while the OSV source is online or repository.
 func TestR_VULN_025_SpoolHoldsOneArchive(t *testing.T) {
+	t.Parallel()
 	t.Run("the defaults hold: 5Gi worker spool, 2GiB headroom, 1GiB archive", func(t *testing.T) {
+		t.Parallel()
 		render(t, required())
 	})
 	t.Run("an archive larger than the worker budget fails and names the values", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.vulnerabilities.sources.osv.max_archive_size=8GiB"},
 			"config.vulnerabilities.sources.osv.max_archive_size", "worker.spool.sizeLimit")
 	})
 	t.Run("the check holds in mode repository too", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.vulnerabilities.sources.osv.mode=repository", "config.vulnerabilities.sources.osv.max_archive_size=8GiB"},
 			"config.vulnerabilities.sources.osv.max_archive_size")
 	})
 	t.Run("a worker spool that holds the archive plus headroom passes", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "config.vulnerabilities.sources.osv.max_archive_size=8GiB", "worker.spool.sizeLimit=10Gi")
 	})
 	t.Run("the headroom counts", func(t *testing.T) {
+		t.Parallel()
 		renderFails(t, required(), []string{"config.vulnerabilities.sources.osv.max_archive_size=8GiB", "worker.spool.sizeLimit=10Gi", "spool.headroom=3GiB"},
 			"max_archive_size")
 	})
 	t.Run("mode off, or the scanning disabled, is not checked", func(t *testing.T) {
+		t.Parallel()
 		render(t, required(), "config.vulnerabilities.sources.osv.max_archive_size=8GiB", "config.vulnerabilities.sources.osv.mode=off", "config.vulnerabilities.images.enabled=false")
 		render(t, required(), "config.vulnerabilities.sources.osv.max_archive_size=8GiB", "config.vulnerabilities.enabled=false")
 	})
 	t.Run("the worker pods carry a spool limit of the value, not the web's", func(t *testing.T) {
+		t.Parallel()
 		_, docs := render(t, required(), "worker.spool.sizeLimit=6Gi", "config.vulnerabilities.images.enabled=false")
 		env := envByName(at(find(docs, "Deployment", "quader-worker"), "spec", "template", "spec"))
 		if got := str(env["QUADER_STORAGE_SPOOL_MAX_BYTES"], "value"); got != "4294967296" {
@@ -213,6 +237,7 @@ func TestR_VULN_025_SpoolHoldsOneArchive(t *testing.T) {
 // TestR_VULN_025_ConfigurationPassesThrough (R-VULN-025): the vulnerabilities section is rendered into quader.yaml as set,
 // and the binary's validator accepts it (the value set ci/monitoring.yaml is part of TestRenderedConfigurationPassesTheBinary).
 func TestR_VULN_025_ConfigurationPassesThrough(t *testing.T) {
+	t.Parallel()
 	_, docs := render(t, []string{monitoringSet()}, "config.vulnerabilities.enforcement=report")
 	var cfg map[string]any
 	if err := yaml.Unmarshal([]byte(str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")), &cfg); err != nil {
