@@ -157,9 +157,10 @@ Priority: **P1** · Covers: quader-only
 
 Built (TFP-3) for the static token: `resolveToken` in [token.go](../../internal/tfprovider/token.go), the diagnostics in
 [diag.go](../../internal/tfprovider/diag.go), `TestR_TFP_003_TheTokenAndWhereItComesFrom`,
-`TestR_TFP_003_TheTokenGoesToTheEndpointOnly` and the 401 and 403 rows of `TestR_TFP_004_AProblemBecomesTheDiagnostic`. The
-acceptance case of a CI token, `TestR_TFP_003_AProvisioningTokenCreatesAProject`, waits for the provisioning pipeline's server side
-(TFP-1).
+`TestR_TFP_003_TheTokenGoesToTheEndpointOnly` and the 401 and 403 rows of `TestR_TFP_004_AProblemBecomesTheDiagnostic`; for the CI
+token `TestR_TFP_003_AProvisioningTokenCreatesAProject` ([provisioning_test.go](../../test/integration/tfprovider/provisioning_test.go)):
+a job's ID token of the issuer double, exchanged through a provisioning choice, creates a project, the next plan is empty and the
+destroy deletes it.
 
 The provider takes a ready Quader token and does not exchange one itself
 ([Q-TFP-9](#q-tfp-9--the-provider-takes-a-ready-token-and-the-pipeline-exchanges-before-init)). Two kinds of token are the first cut:
@@ -473,6 +474,9 @@ Acceptance criteria:
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 30 measured for the eight tests of TFP-3 to TFP-5 (7 the two of TFP-5), plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 29 measured for the eight tests |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`); drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), 2.7 for the provisioning token's, plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
+| Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 12 measured for TFP-3's |
 
 No end-to-end set on the kind cluster: the provider is a client of the API, and the stack in process shows everything it does. A
 format adds one unit row and nothing to the integration area.

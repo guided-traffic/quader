@@ -132,10 +132,15 @@ A server change that writes another member in its own form adds it to these func
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |
 | Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 30 s for eight tests: 11 s the two repository tests, 7 s the policy and the CI mapping |
 | Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 29 s |
+| Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 29 s for six tests, 13 s of them the two repository tests; 2.7 s for the provisioning token's |
+| Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 31 s |
 
 The area's `proxy` in [env_test.go](../../test/integration/tfprovider/env_test.go) sits between the provider and the replica: it can
 drop a connection after forwarding (a lost answer) and run a change of the "screen" before a request. It disables keep-alive: Go's
 transport resends a request with an `Idempotency-Key` on a reused connection by itself, which would hide what the provider does.
+A CI token comes from `testenv.Pipeline` ([provisioning.go](../../test/integration/testenv/provisioning.go)): the issuer double of
+`test/oidcstub`, an issuer, a provisioning choice of its default job and the exchange with `scope=admin`; the stack needs
+`testenv.PipelineEgress` in its environment.
 
 The binaries: `TERRAFORM_VERSION` and `TOFU_VERSION` of [tools/versions.env](../../tools/versions.env) with a SHA-256 per platform;
 `make terraform` and `make tofu` fetch and check them into `.bin/`. `make versions-check` names a `terraform` or `tofu` on `PATH` of
