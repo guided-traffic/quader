@@ -108,5 +108,31 @@ describe('NuGet reindex panel', () => {
       expect(text(notice(r.root)!)).not.toContain('being read again');
       expect(actionButton(r.root).disabled).toBe(false);
     });
+
+    it('R-NUGET-025 R-UI-213 a closed section reads once, then only while a reindex waits or runs, and reads at once when it opens', async () => {
+      const { r, nuget } = await render();
+      r.fixture.componentRef.setInput('open', false);
+      const emit = vi.spyOn(r.fixture.componentInstance.runningChange, 'emit');
+      await settle(r.fixture);
+      expect(nuget.latestReads).toBe(1);
+      // Nothing runs: a closed section reads nothing more, however long the page is seen.
+      await elapse(r, 10 * LIVE_SLOW_MS);
+      expect(nuget.latestReads).toBe(1);
+      // Opened, it reads at once: a reindex started elsewhere while it was closed shows with its progress.
+      nuget.latest = nugetReindexJob(NUGET_REINDEX_JOB, 'running', 3);
+      r.fixture.componentRef.setInput('open', true);
+      await settle(r.fixture);
+      expect(nuget.latestReads).toBe(2);
+      expect(emit).toHaveBeenLastCalledWith(true);
+      // Closed again while it runs, it follows the job at the fast cadence, and says when it ends.
+      r.fixture.componentRef.setInput('open', false);
+      await settle(r.fixture);
+      nuget.latest = nugetReindexJob(NUGET_REINDEX_JOB, 'succeeded', 12, RESULT);
+      await elapse(r, LIVE_FAST_MS);
+      expect(nuget.latestReads).toBe(3);
+      expect(emit).toHaveBeenLastCalledWith(false);
+      await elapse(r, 10 * LIVE_SLOW_MS);
+      expect(nuget.latestReads).toBe(3);
+    });
   });
 });

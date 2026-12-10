@@ -8037,7 +8037,8 @@ The settings page follows the style guide's settings pages: one column of at mos
 - A closed section that holds an unsaved change says "Unsaved changes" after its title; leaving the page with one asks first.
 - The open sections (Visibility, Upstream, Members) have a heading and no toggle. A closed section whose content is read from
   the server (Signing keys, Indexes, Import tasks, Tombstones) reads it when it is first opened; the mirror's status is
-  read only while the section Mirror is open. The page's header names the repository with the icon of its level, and a disabled
+  read only while the section Mirror is open. **Package metadata** reads the newest reindex as the page opens and, closed, says
+  "Reading the packages again" after its title while one waits or runs ([formats/nuget.md](formats/nuget.md) Q-NUGET-184). The page's header names the repository with the icon of its level, and a disabled
   repository with the badge **Disabled**.
 - The section Mirror shows an unset member of `remote.mirror` with the default of `getRepositoryDefaults` (R-REPO-063) for the
   repository's project and format, and a save leaves a member equal to it unwritten; the client keeps no copy of these defaults.

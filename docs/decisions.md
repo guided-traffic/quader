@@ -13260,10 +13260,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-144 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+145 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 144 questions</summary>
+<summary>Q-NUGET: 145 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13411,6 +13411,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-181](spec/formats/nuget.md#q-nuget-181--a-reindex-and-the-task-describe-bring-a-symbol-package-to-its-indexing-and-the-lag-counts-from-pending_since) | A reindex and the task describe bring a symbol package to its indexing, and the lag counts from pending_since | Decided by the development agent on 2026-12-07 | — | — |
 | [Q-NUGET-182](spec/formats/nuget.md#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push) | The reindex re-parses a local repository's stored packages with the reader of a push | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-183](spec/formats/nuget.md#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself) | The reindex section reads the repository's newest reindex by itself | Decided by the development agent on 2026-12-10 | — | — |
+| [Q-NUGET-184](spec/formats/nuget.md#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs) | A closed Package metadata section says in its heading that a reindex runs | Decided by the development agent on 2026-12-10 | — | — |
 
 </details>
 

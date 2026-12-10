@@ -33,12 +33,13 @@ function job(id: string, state: 'running' | 'succeeded', done: number, result: R
 /**
  * The section **Package metadata** of the local NuGet repository nuget-internal (R-NUGET-025, Q-NUGET-182, Q-NUGET-183): closed as the
  * page opens, open with no reindex, the question of **Read all packages again**, the job's progress in place (37 of 120 packages) and
- * its outcome (120 read, 4 rewritten, 1 left as stored), then a reindex another administrator started (12 of 120), as the section shows
- * it by its own read. The request and `GET …/reindex` are answered in the browser, so no job runs on the profile's worker.
+ * its outcome (120 read, 4 rewritten, 1 left as stored), then a reindex another administrator started (12 of 120): first the closed
+ * section, whose heading says that it runs (Q-NUGET-184), then the section opened, as it shows it by its own read. The request and
+ * `GET …/reindex` are answered in the browser, so no job runs on the profile's worker.
  */
 export async function* nugetReindex(page: Page): AsyncGenerator<string> {
   const reindex = (url: URL): boolean => url.pathname === `/api/v1/projects/${otherProject}/repositories/nuget-internal/reindex`;
-  let latest: ReturnType<typeof job> | null = null;
+  let latest: Schema<'Job'> | null = null;
   await page.route(reindex, (route: Route) => {
     if (route.request().method() === 'POST') {
       latest = job(JOB_ID, 'running', 37, null);
@@ -70,10 +71,13 @@ export async function* nugetReindex(page: Page): AsyncGenerator<string> {
   await expect(page.locator('[data-testid="nuget-reindex-outcome"]')).toBeVisible({ timeout: 10_000 });
   yield 'done';
 
-  // Another administrator starts a reindex. The section reads it by itself while it is seen (every half minute while none runs);
-  // the walk opens the page again rather than wait for that read, and the state is the same.
+  // Another administrator starts a reindex. The section reads it by itself while it is seen (every half minute while none runs and
+  // it is open); the walk opens the page again rather than wait for that read, and the state is the same. Closed, the section's
+  // heading says that it runs.
   latest = job(OTHER_JOB_ID, 'running', 12, null);
   await page.reload();
+  await expect(section.locator('.toggle .note')).toBeVisible();
+  yield 'elsewhere-closed';
   await open();
   await expect(page.locator('[data-testid="nuget-reindex-notice"] progress')).toBeVisible();
   yield 'elsewhere';

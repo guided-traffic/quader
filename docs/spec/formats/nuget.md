@@ -2203,7 +2203,10 @@ repository (R-UI-087), with **Read all packages again** behind a confirmation. T
 while none does ([api-and-ui.md](../api-and-ui.md) R-UI-213): a reindex started in another session, through the API or by another
 administrator shows its progress in place without a reload, and one seen running stays shown with its result when it ends; a request
 that meets a reindex already queued or running follows that one
-([Q-NUGET-183](#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself)). What is not built: the re-parse of a
+([Q-NUGET-183](#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself)). The section reads it once as the page
+opens, also while it is closed; closed, it reads again only while a reindex waits or runs, and its heading then says "Reading the packages
+again"; it reads at once when it is opened
+([Q-NUGET-184](#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs)). What is not built: the re-parse of a
 remote's cached packages and the creation of rows for `.nupkg` items without one
 ([Q-NUGET-182](#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push)).
 
@@ -6503,6 +6506,26 @@ rule and no filter by target.
 [nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts), [job-progress.ts](../../../web/src/app/shared/job-progress.ts)
 (`snapshot`). Tests: `TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays` (the `GET`), the vitest of `nuget-reindex.spec.ts` (the
 live read).
+
+### Q-NUGET-184 · A closed Package metadata section says in its heading that a reindex runs
+
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the owner objects.
+
+Context: no view needs a reload ([api-and-ui.md](../api-and-ui.md) R-UI-213). The section **Package metadata** is closed when the page
+opens, and its panel read the reindex only once it was opened (Q-NUGET-183), so nothing on the settings page said that a reindex runs
+while the section stayed closed.
+
+| Decision | Options | Choice and why |
+|---|---|---|
+| Where the page says it | (a) The closed section's heading, as the disclosure's note after its title: "Reading the packages again" (chosen); (b) a line under the page's header; (c) the section opens by itself while a reindex runs | (a): the place a closed section already says something about its content ("Unsaved changes"), next to what it is about; (b) is one more line on a page of many sections for a state of one of them; (c) moves the page under the reader's eyes |
+| What it reads | (a) Once as the page opens, also while the section is closed; then `live()` only while a reindex waits or runs (every `LIVE_FAST_MS`), every `LIVE_SLOW_MS` while none does only while the section is open, and at once when it opens (chosen); (b) every `LIVE_SLOW_MS` while closed too | (a): a page whose section stays closed and where nothing runs costs one read, as an opened section did before; a reindex started elsewhere after the page opened shows when the section is opened; (b) costs a read every half minute for a state that is rare |
+| While the section is open | (a) No note: the panel shows the reindex with its progress (chosen); (b) the note as well | (a): the same sentence twice, one above the other |
+
+**Applied in the spec:** R-NUGET-025, [api-and-ui.md](../api-and-ui.md) R-UI-087. Code: `open` and `runningChange` of
+[nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts), `nugetReindexNote` of
+[repository-detail.ts](../../../web/src/app/features/repositories/repository-detail.ts). Tests: the case "a closed section reads once" of
+`nuget-reindex.spec.ts` and the case "the closed section Package metadata says that a reindex runs" of `settings-sections.spec.ts`
+(Vitest).
 
 ## What this does not cover
 

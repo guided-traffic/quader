@@ -97,7 +97,7 @@ import { RepositoryPropertySets } from '../property-sets/repository-property-set
 // <<< T-24 delivery
 
 /** The closed sections whose content loads when it is first opened (a list read from the server). */
-type LazySection = 'deb-keys' | 'deb-index' | 'nuget-reindex' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
+type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
 
 /**
  * The settings page of a repository (R-UI-087, Q-UI-351, Q-UI-352): one column of sections, as the style guide's settings pages.
@@ -365,6 +365,13 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const repo = this.stored() ?? this.consumer();
     return repo?.format === 'nuget' && repo.class === 'local';
   });
+  /** Whether the section **Package metadata** is open, and whether its panel read a reindex that waits or runs (Q-NUGET-184). */
+  protected readonly nugetReindexOpen = signal(false);
+  protected readonly nugetReindexRunning = signal(false);
+  /** The closed section's heading says that a reindex waits or runs; the open one shows it with its progress. */
+  protected readonly nugetReindexNote = computed(() =>
+    this.nugetReindexRunning() && !this.nugetReindexOpen() ? $localize`:@@repo.settings.nuget-reindex-running:Reading the packages again` : '',
+  );
   /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026), in the settings or the consumer view as the keys. */
   protected readonly ansibleTombstonesSection = computed(() => {
     const repo = this.stored() ?? this.consumer();

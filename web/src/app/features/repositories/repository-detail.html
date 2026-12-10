@@ -68,18 +68,19 @@
   </quader-disclosure>
 </ng-template>
 
-<!-- The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182): to a holder of `manage`, in the place of Debian's indexes. -->
+<!-- The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182): to a holder of `manage`, in the place of Debian's indexes. The
+     panel reads the newest reindex as the page opens, also while the section is closed, whose heading then says that one runs
+     (Q-NUGET-184). -->
 <ng-template #nugetReindexPanel>
   <quader-disclosure
     i18n-heading="@@repo.settings.nuget-reindex"
     heading="Package metadata"
     i18n-hint="@@repo.settings.nuget-reindex-hint"
     hint="Read the stored packages again after a fix of the package reader."
-    (expandedChange)="open('nuget-reindex', $event)"
+    [note]="nugetReindexNote()"
+    (expandedChange)="nugetReindexOpen.set($event)"
   >
-    @if (isOpened('nuget-reindex')) {
-      <quader-nuget-reindex [key]="ref()" />
-    }
+    <quader-nuget-reindex [key]="ref()" [open]="nugetReindexOpen()" (runningChange)="nugetReindexRunning.set($event)" />
   </quader-disclosure>
 </ng-template>
 

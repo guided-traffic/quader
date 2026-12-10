@@ -9,8 +9,11 @@ import {
   DEB_SETTINGS_SCHEMA,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
+  NUGET_FORMAT,
   OCI_FORMAT,
 } from '../../api/testing/fakes-catalog';
+import { NuGetApi } from '../../api/nuget-api';
+import { FakeNuGetApi, NUGET_REINDEX_JOB, nugetReindexJob } from '../../api/testing/fakes-nuget';
 import {
   button,
   expectAccessible,
@@ -292,6 +295,34 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       await openSection(writer.fixture, writer.root, 'Advanced');
       expect(text(writer.root)).toContain('Enable repository');
       expect(writer.root.querySelector('#cache')).toBeNull();
+    });
+
+    it('R-UI-213 the closed section Package metadata says that a reindex runs, and says nothing once it ended', async () => {
+      const r = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'nuget-local' },
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, NUGET_FORMAT];
+          fake.repositories.push({ key: 'nuget-local', project: 'web', class: 'local', format: 'nuget', description: '' } as unknown as Repository);
+          (get(NuGetApi) as FakeNuGetApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'running', 3);
+        },
+      });
+      const section = () => [...r.root.querySelectorAll<HTMLElement>('quader-disclosure')].find((d) => d.querySelector('quader-nuget-reindex'))!;
+      expect(text(section().querySelector('.toggle .note')!)).toBe('Reading the packages again');
+      await openSection(r.fixture, r.root, 'Package metadata');
+      expect(section().querySelector('.toggle .note')).toBeNull();
+      await expectAccessible(r.root);
+      const ended = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'nuget-local' },
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, NUGET_FORMAT];
+          fake.repositories.push({ key: 'nuget-local', project: 'web', class: 'local', format: 'nuget', description: '' } as unknown as Repository);
+          (get(NuGetApi) as FakeNuGetApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'succeeded', 3);
+        },
+      });
+      expect(ended.root.querySelector('quader-nuget-reindex')).not.toBeNull();
+      expect(ended.root.querySelector('quader-disclosure .toggle .note')).toBeNull();
     });
 
     it('R-UI-087 a caller who may read but not change the configuration sees the fields read-only and no save', async () => {

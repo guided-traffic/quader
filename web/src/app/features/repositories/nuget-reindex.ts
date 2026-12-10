@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { newIdempotencyKey } from '../../api/client';
 import { Job, JobReference, jobActive } from '../../api/jobs-api';
 import { NuGetApi, NuGetReindexResult, reindexResultOf } from '../../api/nuget-api';
@@ -14,9 +14,11 @@ import { Loading } from '../../shared/ui/loading';
 
 /**
  * The reindex of a local NuGet repository (formats/nuget.md R-NUGET-025, Q-NUGET-182, Q-NUGET-183), in its settings for whoever may manage
- * it, in the place of Debian's **Indexes**. It reads the repository's newest reindex (`GET …/reindex`) and reads it again while it is
- * seen (R-UI-213): every few seconds while the job waits or runs, every half minute while none does, so a reindex started in another
- * session, through the API or by another administrator shows in place with its progress. **Read all packages again** asks first, then
+ * it, in the place of Debian's **Indexes**. It reads the repository's newest reindex (`GET …/reindex`) once as the page opens, also while
+ * its section is closed, and reads it again while it is seen (R-UI-213): every few seconds while the job waits or runs, whether the
+ * section is open or not, so its heading can say that one runs (`runningChange`, Q-NUGET-184); every half minute while none does and the
+ * section is open, and at once when it opens, so a reindex started in another session, through the API or by another administrator
+ * shows in place with its progress. A closed section with no reindex reads nothing. **Read all packages again** asks first, then
  * requests `POST …/reindex`; a request that meets a reindex already queued or running follows that one. A job seen running on this page
  * stays shown when it ends, with what it read, rewrote and left as stored.
  */
@@ -102,6 +104,10 @@ export class NuGetReindexPanel {
   readonly key = input.required<string>();
   /** The wait between two reads while a reindex waits or runs. */
   readonly intervalMs = input(LIVE_FAST_MS);
+  /** Whether the section that holds the panel is open: closed, it reads again only while a reindex waits or runs. */
+  readonly open = input(true);
+  /** Whether a reindex waits or runs, for the section's heading (Q-NUGET-184). */
+  readonly runningChange = output<boolean>();
 
   /** The repository's newest reindex as last read; null when none is kept. */
   protected readonly latest = signal<Job | null>(null);
@@ -136,7 +142,7 @@ export class NuGetReindexPanel {
       if (!this.loaded()) return;
       await this.read(this.generation);
     },
-    every: () => (this.running() ? this.intervalMs() : LIVE_SLOW_MS),
+    every: () => (this.running() ? this.intervalMs() : this.open() ? LIVE_SLOW_MS : null),
   });
 
   constructor() {
@@ -144,6 +150,19 @@ export class NuGetReindexPanel {
     effect(() => {
       this.key();
       untracked(() => this.load());
+    });
+    // A section that opens shows the reindex as it is now: one started elsewhere while it was closed was not read.
+    let wasOpen: boolean | null = null;
+    effect(() => {
+      const open = this.open();
+      untracked(() => {
+        if (open && wasOpen === false && this.loaded()) void this.refresh.now();
+        wasOpen = open;
+      });
+    });
+    effect(() => {
+      const running = this.running();
+      untracked(() => this.runningChange.emit(running));
     });
   }
 
