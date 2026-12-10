@@ -4155,7 +4155,8 @@ stored token of a person or a service account. Roles are never bound to mappings
   usage and triage, while its scope holds `admin` and the contribution counts. A choice narrowed to projects is bound at the gate by the
   project of the path.
 - The gate admits it only on operations that declare `x-quader-ci: provisioning`; a list of operations that never declare it (credentials,
-  users, issuers, choices, the authorization and malware settings) is held by a unit test, and a write of a principal a system role is
+  users, issuers, choices, the authorization and malware settings, and the operator's levers: maintenance tasks, the maintenance mode,
+  rescans) is held by a unit test, and a write of a principal a system role is
   bound to answers 403 in the identity services.
 - Every event a CI token causes carries `actor.ci`, the job its bundle recorded; the bundle is at version 8.
 

@@ -125,6 +125,7 @@ func TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard(t *testing.T) {
 			{"a technical token", "POST", "/api/v1/service-accounts/builder/technical-tokens", map[string]any{"name": "t"}},
 			{"a group an administrator role is bound to", "PATCH", "/api/v1/groups/admins/members", map[string]any{"add": []string{"alice"}}},
 			{"the audit", "GET", "/api/v1/audit/events", nil},
+			{"a maintenance task", "POST", "/api/v1/system/tasks/gc/run", nil},
 		} {
 			if got := e.as(m, tok, tc.method, tc.path, tc.body); got.Status != 403 || got.JSON(t)["code"] != "ci_token_restricted" {
 				t.Errorf("%s %s (%s) answered %d %s, want 403 ci_token_restricted", tc.method, tc.path, tc.what, got.Status, got.Body)

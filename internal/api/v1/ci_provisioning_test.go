@@ -46,6 +46,12 @@ var provisioningGuard = map[string]string{
 	"deleteCiProvisioning":                         "writes a provisioning choice, its own included",
 	"updateAuthSettings":                           "changes the authorization settings",
 	"updateMalwareSettings":                        "switches a content check",
+	// The operator's levers (Q-AUTHZ-448): they run or start work on the installation instead of changing its configuration.
+	"runTask":                   "starts a maintenance task: garbage collection, gc-full, secrets-reencrypt, every other one",
+	"putSystemMaintenance":      "puts the installation into maintenance or takes it out",
+	"rescanMalware":             "starts a malware rescan of stored content",
+	"recheckDamagedBlob":        "starts a recheck of a stored blob",
+	"acknowledgeStorageFinding": "settles a storage finding, the operator's triage",
 }
 
 // provisioningExtra are the operations a provisioning token is admitted on whose permission is no capability of the bundle.

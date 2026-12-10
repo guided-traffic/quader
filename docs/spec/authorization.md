@@ -8635,13 +8635,18 @@ declared. What the bundle's capabilities would open is the rest.
 |---|---|---|---|
 | (a) A list of operations that never declare `x-quader-ci: provisioning`, held by a unit test, and a check in the identity services for the principal a system role is bound to (chosen) | | the test names each operation with its reason; the check reads the binding in the write's transaction | two places |
 | (b) The list alone | | one place | a group's members and a service account are written by operations the bundle needs for every other group and account |
+| (c) The operator's levers admitted with `settings:write` | maintenance, tasks and rescans as configuration | no second list | a pipeline that runs by mistake or by a hostile change (H-2982) costs load or an outage: `gc-full`, `secrets-reencrypt`, the installation in maintenance |
 
 **Choice:** (a). The list: the SCIM token and a Bastion's token (`issueScimToken`, `createBastionToken`), a download link's test
 (`testDownloadLink`), a technical token's change (`update…TechnicalToken` of the three levels), the users (`createUser`, `updateUser`,
 `deleteUser`, `disableUser`, `enableUser`, `patchUserGroups`, `removeUserAvatar`, `endUserSessions`, `disconnectUserCiAccount`), the CI
 issuers (`createCiIssuer`, `testCiIssuer`, `replaceCiIssuer`, `deleteCiIssuer`, `refreshCiIssuerKeys`), the provisioning choices
-(`putCiProvisioning`, `deleteCiProvisioning`) and the authorization and malware settings (`updateAuthSettings`,
-`updateMalwareSettings`). A CI token's write of a group or a service account that holds a system role, directly or through a group,
+(`putCiProvisioning`, `deleteCiProvisioning`), the authorization and malware settings (`updateAuthSettings`,
+`updateMalwareSettings`), and the operator's levers, which run or start work on the installation instead of changing its
+configuration: a maintenance task (`runTask`, every task: garbage collection, `gc-full`, `secrets-reencrypt` and the rest), the
+maintenance mode (`putSystemMaintenance`), a malware rescan (`rescanMalware`), a blob's recheck (`recheckDamagedBlob`) and a storage
+finding's acknowledgement (`acknowledgeStorageFinding`). The banner, the time format and the storage, OCI and download-link settings
+are configuration and stay admitted (Q-AUTHZ-445 administers the configuration, not the operation). A CI token's write of a group or a service account that holds a system role, directly or through a group,
 answers 403 `ci_token_restricted` ([auth_services.go](../../internal/api/v1/auth_services.go)).
 
 **Rationale:** what has to stay closed is named, and the test fails the change that declares one of it.
@@ -8767,14 +8772,6 @@ project in their path that declare `x-quader-ci: provisioning` and carry a `proj
 when it differs from the route), and a limit assignment's `projectId` and `projectPath` name a CI system's project, not Quader's. The
 operations that take `project` as a query filter name no project in their path and are refused to a narrowed choice. Dormant; what
 makes it real: an operation added later that takes a second project in its body and is declared for provisioning.
-
-### H-3011 · A provisioning token for all configuration runs the operator's levers
-
-Component: the bundle of Q-AUTHZ-445, its capability `settings:write`. Subject: a provisioning token of a choice for all configuration
-starts maintenance tasks (`runTask`: garbage collection, `gc-full`, `secrets-reencrypt`), puts the installation into maintenance
-(`putSystemMaintenance`), sets the banner, starts a malware rescan and changes the storage and OCI settings. None of it gives a right
-or a credential; a pipeline that does it by mistake or by a hostile change (H-2982) costs load or an outage until an administrator
-undoes it. Live for every choice for all configuration; a narrowed choice reaches none of it (no project in the path).
 
 ### H-2651 · The effective read names a group, not its members
 

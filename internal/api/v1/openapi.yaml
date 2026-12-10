@@ -440,7 +440,6 @@ paths:
         stored changes nothing and writes no event; otherwise it writes `system.maintenance_mode_changed`. All replicas enforce
         the change within `cluster.epoch_poll_interval` plus 1 s, also while Valkey is stopped.
       x-quader-maintenance: allowed
-      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       requestBody:
@@ -1792,7 +1791,6 @@ paths:
         `409` with the code of the precondition (`key_ring_incompatible` for `secrets-reencrypt`) and
         enqueues nothing. The optional body holds the task's parameters, for example
         `{"dryRun": true}` for garbage collection. Starting a run is audited as `system.task_triggered`.
-      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       x-quader-idempotency-key: optional
@@ -1936,7 +1934,6 @@ paths:
         whose circuit is open, that collection claims, or whose store does not answer is left as it is. It writes no object:
         the scrub and the reconciliation repair. The answer is the blob's copies after the reads. A per-resource action, not a
         task (R-API-020).
-      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       parameters:
@@ -2254,7 +2251,6 @@ paths:
         what happens to its copy, never by a click (Q-STOR-530); the overview counts it as acknowledged and no longer as needing an act.
         A second acknowledgement replaces the first. A resolved finding answers `409 finding_resolved`. Audited as
         `storage.finding.acknowledged` in the same transaction (Q-OPS-472). It deletes, drains and repairs nothing.
-      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       parameters:
@@ -20773,7 +20769,6 @@ paths:
         that wait and new content, the requested ones worked by the rest of their pressure; a `too_large` verdict included. A verdict
         stays in force until its rescan; a row that waits already in a due lane is scanned anyway. Answers `202` with the job, which may
         be the job that already waits. `409 malware_not_enabled` while `malware.enabled` is false.
-      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       x-quader-idempotency-key: optional
