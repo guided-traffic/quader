@@ -9,6 +9,7 @@ import { Navigation, areaItems } from '../../core/navigation';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import {
+  answerOf,
   buttonByText,
   expectAccessible,
   filterDrawer,
@@ -16,7 +17,6 @@ import {
   openFilters,
   renderScreen,
   settle,
-  sleep,
   text,
   type,
   typeInto,
@@ -105,8 +105,7 @@ describe('The rows of the mappings (R-UI-163)', () => {
     expect(items.map((i) => text(i))).toEqual(['Edit', 'Test', 'Delete']);
     expect(items[0]!.getAttribute('href')).toBe('/admin/ci/gitlab-com/mappings/team-a-release');
     expect(items[1]!.getAttribute('href')).toBe('/admin/ci/gitlab-com/test?mapping=team-a-release');
-    (items[2] as HTMLButtonElement).click();
-    await sleep(fixture, 50);
+    await answerOf(fixture, () => (items[2] as HTMLButtonElement).click());
     expect(text(document.querySelector('[role="dialog"]')!)).toContain('Delete mapping team-a-release?');
     expect(ci(get).calls.some((c) => c.startsWith('deleteMapping'))).toBe(false);
     await expectAccessible(root);
@@ -149,13 +148,10 @@ describe('The project rows of an issuer\'s mappings (R-UI-035, R-CI-019, R-CI-03
     const items = [...overlay().querySelectorAll('.menu-item')];
     expect(items[0]!.getAttribute('href')).toBe('/projects/web/ci/mappings/release?issuer=gitlab-com');
     expect(items[1]!.getAttribute('href')).toBe('/projects/web/ci/test?issuer=gitlab-com&mapping=release');
-    (items[2] as HTMLButtonElement).click();
-    await sleep(fixture, 50);
+    await answerOf(fixture, () => (items[2] as HTMLButtonElement).click());
     const dialog = document.querySelector('[role="dialog"]')!;
-    type(dialog.querySelector('input')!, 'release');
-    await sleep(fixture, 50);
-    buttonByText(dialog, 'Delete mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => type(dialog.querySelector('input')!, 'release'));
+    await answerOf(fixture, () => buttonByText(dialog, 'Delete mapping').click());
     expect(ci(get).calls).toContain('deleteMapping web gitlab-com/release');
     expect(ci(get).mappings.map((m) => m.tier)).toEqual(['system']);
     await expectAccessible(root);
@@ -219,8 +215,7 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     await settle(fixture);
     expect(root.querySelector('form')).toBeTruthy();
     typeInto(root, 'Description', 'Changed');
-    buttonByText(root, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save changes').click());
     expect(ci(get).calls).toContain('replaceIssuer gitlab-com');
     expect(ci(get).ifMatch).toEqual(['"1"']);
     expect(text(root)).not.toContain('Changed by someone else');
@@ -236,8 +231,7 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     expect(input.checked).toBe(true);
     input.click();
     await settle(fixture);
-    buttonByText(root, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save changes').click());
     expect(ci(get).calls).toContain('replaceIssuer gitlab-com');
     expect(ci(get).issuers.find((i) => i.name === 'gitlab-com')!.availableToProjects).toBe(false);
   });
@@ -249,11 +243,9 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
       i.name === 'gitlab-com' ? { ...i, version: 2, allowedAudiences: ['https://quader.example.com'], singleUseSubjectTokens: true } : i,
     );
     typeInto(root, 'Description', 'mine');
-    buttonByText(root, 'Save changes').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(root, 'Save changes').click());
     expect(document.querySelector('quader-conflict-dialog')).toBeTruthy();
-    (buttonByText(document.body, 'Overwrite') as HTMLButtonElement).click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => (buttonByText(document.body, 'Overwrite') as HTMLButtonElement).click());
     const stored = ci(get).issuers.find((i) => i.name === 'gitlab-com')!;
     expect(stored.description).toBe('mine');
     expect(stored.allowedAudiences).toEqual(['https://quader.example.com']);
@@ -266,13 +258,11 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     await settle(fixture);
     typeInto(root, 'Description', 'drafted');
     ci(get).failure = new ApiError(401, { code: 'reauthentication_required' }, 'r');
-    buttonByText(root, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save changes').click());
     fixture.destroy();
     const again = TestBed.createComponent(IssuerDetail);
     again.componentRef.setInput('issuer', 'gitlab-com');
-    again.componentRef.setInput('tab', 'settings');
-    await sleep(again, 100);
+    await answerOf(again, () => again.componentRef.setInput('tab', 'settings'));
     const root2 = again.nativeElement as HTMLElement;
     expect(root2.querySelector<HTMLInputElement>('input[name="description"]')!.value).toBe('drafted');
     expect(TestBed.inject(Notifier).notices().map((n) => n.text)).toContain('Your entries were restored. Save the issuer again.');
@@ -292,8 +282,7 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     expect(text(facts)).toContain('http_status status=502 host=git.corp.example.com');
     expect(text(root)).toContain('Ignored');
     expect(text(root)).toContain('key_too_small');
-    buttonByText(root, 'Refresh keys').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Refresh keys').click());
     expect(ci(get).calls).toContain('refreshKeys corp-gitlab');
     expect(text(root)).toContain('In use');
     expect(text(root)).not.toContain('HTTP 502 from git.corp.example.com');
@@ -303,8 +292,7 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     const { root, fixture, get } = await renderScreen(IssuerDetail, { inputs: { issuer: 'gitlab-com', tab: 'keys' } });
     await settle(fixture);
     ci(get).discoveryFailures['https://gitlab.example.com'] = 'x';
-    buttonByText(root, 'Refresh keys').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Refresh keys').click());
     expect(text(root)).toContain('did not answer correctly');
   });
 
@@ -317,8 +305,7 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     expect(text(ask)).toContain('Its mapping and its principal are deleted with it.');
     type(ask.querySelector('input') as HTMLInputElement, 'gitlab-com');
     await settle(fixture);
-    buttonByText(ask, 'Delete issuer').click();
-    await sleep(fixture, 200);
+    await answerOf(fixture, () => buttonByText(ask, 'Delete issuer').click());
     expect(ci(get).calls).toContain('deleteIssuer gitlab-com cascade');
   });
 
@@ -335,8 +322,7 @@ describe('Creating a CI issuer (R-UI-035, R-CI-002)', () => {
     });
     typeInto(root, 'Name', 'broken');
     typeInto(root, 'Issuer URL', 'https://gitlab.broken.example.com');
-    buttonByText(root, 'Create issuer').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create issuer').click());
     expect(text(root)).toContain("discovery document or key set could not be fetched");
     expect(ci(get).issuers.some((i) => i.name === 'broken')).toBe(false);
     await expectAccessible(root);
@@ -352,8 +338,7 @@ describe('Creating a CI issuer (R-UI-035, R-CI-002)', () => {
       ci(get).failure = new ApiError(422, { code }, 'r');
       typeInto(root, 'Name', 'x1');
       typeInto(root, 'Issuer URL', 'https://gitlab.example.org');
-      buttonByText(root, 'Create issuer').click();
-      await sleep(fixture, 60);
+      await answerOf(fixture, () => buttonByText(root, 'Create issuer').click());
       expect(text(root), code).toContain(sentence);
     }
   });
@@ -370,8 +355,7 @@ describe('Creating a CI issuer (R-UI-035, R-CI-002)', () => {
     expect(ci(get).calls).toEqual([]);
     typeInto(root, 'Name', 'new-gitlab');
     typeInto(root, 'Issuer URL', 'https://gitlab.new.example.com');
-    buttonByText(root, 'Create issuer').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create issuer').click());
     expect(ci(get).calls).toEqual(['createIssuer new-gitlab']);
     expect(navigate).toHaveBeenCalledWith(['/admin/ci', 'new-gitlab'], { queryParams: { tab: 'keys' } });
   });
@@ -380,8 +364,7 @@ describe('Creating a CI issuer (R-UI-035, R-CI-002)', () => {
     const { root, fixture } = await renderScreen(IssuerCreate);
     typeInto(root, 'Name', 'gitlab-com');
     typeInto(root, 'Issuer URL', 'https://other.example.com');
-    buttonByText(root, 'Create issuer').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create issuer').click());
     expect(text(root)).toContain('already exists');
   });
 });
@@ -401,8 +384,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     expect([...root.querySelectorAll('tbody tr')]).toHaveLength(2);
     await openFilters(fixture, root);
     typeInto(filterDrawer()!, 'Job ID', '555');
-    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     const rows = [...root.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(1);
     expect(text(rows[0]!)).toContain('team-b/other');
@@ -420,8 +402,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
 
   it('R-CI-020 the detail shows the claims snapshot, the grants, the scope and the usage summary', async () => {
     const { root, fixture } = await renderScreen(IssuancesPage);
-    buttonByText(root, 'Details').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Details').click());
     const dialog = overlay().querySelector('quader-ci-issuance-detail') as HTMLElement;
     expect(text(dialog)).toContain('team-a/app');
     expect(text(dialog)).toContain('read deploy:npm-internal');
@@ -442,8 +423,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
       ],
     });
     const { root, fixture } = await renderScreen(IssuancesPage, { setup: (g) => (ci(g).issuances = [record]) });
-    buttonByText(root, 'Details').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Details').click());
     const grants = text(overlay().querySelector('quader-ci-issuance-detail pre')!);
     expect(grants).toContain('"release-managers"');
     expect(grants).toContain('"deleted group"');
@@ -460,18 +440,15 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     await openFilters(fixture, root);
     typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
     typeInto(filterDrawer()!, 'Job ID', '98765');
-    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     const revoke = buttonByText(root, 'Revoke matching tokens') as HTMLButtonElement;
     expect(revoke.disabled).toBe(false);
-    revoke.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => revoke.click());
     const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     // Three records match, two of them are active: the number is the one the request revokes.
     expect(text(ask)).toContain('Revoke 2 tokens?');
     expect(text(ask)).toContain('The 2 active tokens that match');
-    buttonByText(ask, 'Revoke 2 tokens').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(ask, 'Revoke 2 tokens').click());
     expect(ci(get).calls).toContain('revoke {"issuer":"gitlab-com","jobId":"98765"}');
     expect(ci(get).issuances.filter((i) => i.active)).toHaveLength(0);
   });
@@ -481,16 +458,13 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     await openFilters(fixture, root);
     typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
     typeInto(filterDrawer()!, 'Job ID', '98765');
-    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(fixture, 80);
-    buttonByText(root, 'Revoke matching tokens').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    await answerOf(fixture, () => buttonByText(root, 'Revoke matching tokens').click());
     const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(ask)).toContain('Revoke 1 token?');
     expect(text(ask)).toContain('The active token that matches the applied filters stops working');
     expect(text(ask)).not.toContain('tokens');
-    buttonByText(ask, 'Revoke 1 token').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(ask, 'Revoke 1 token').click());
     expect(ci(get).issuances.filter((i) => i.active)).toHaveLength(0);
   });
 
@@ -501,8 +475,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
       typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
       typeInto(filterDrawer()!, 'Job ID', '98765');
       typeInto(filterDrawer()!, label, value);
-      filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-      await sleep(fixture, 80);
+      await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
       expect((buttonByText(root, 'Revoke matching tokens') as HTMLButtonElement).disabled, label).toBe(true);
       expect(text(root.querySelector('#ci-revoke-note')!), label).toContain(label);
       await openFilters(fixture, root);
@@ -511,8 +484,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     await openFilters(fixture, root);
     typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
     typeInto(filterDrawer()!, 'Job ID', '98765');
-    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     expect((buttonByText(root, 'Revoke matching tokens') as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -521,8 +493,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     await openFilters(fixture, root);
     typeInto(filterDrawer()!, 'Issued from', '2026-11-02');
     typeInto(filterDrawer()!, 'Issued until', '2026-11-03');
-    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     const last = ci(get).listFilters.at(-1)!;
     expect(last.from).toBe(new Date(2026, 10, 2).toISOString());
     expect(last.to).toBe(new Date(2026, 10, 4).toISOString());
@@ -533,10 +504,8 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     await openFilters(fixture, root);
     typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
     typeInto(filterDrawer()!, 'Job ID', '98765');
-    filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(fixture, 80);
-    buttonByText(root, 'Revoke matching tokens').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => filterDrawer()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    await answerOf(fixture, () => buttonByText(root, 'Revoke matching tokens').click());
     expect(overlay()?.querySelector('quader-confirm-dialog') ?? null).toBeNull();
     expect(ci(get).calls.filter((c) => c.startsWith('revoke'))).toEqual([]);
   });
@@ -559,7 +528,6 @@ describe('The claim tester route is reachable from the issuer (R-UI-036)', () =>
 describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
   it('R-UI-035 the CI system and its host fill the URL, the defaults stand in the fields and the title names the system', async () => {
     const { root, fixture, get } = await renderScreen(IssuerCreate);
-    await sleep(fixture, 30);
     expect(text(root.querySelector('h1')!)).toBe('New GitLab issuer');
     expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://gitlab.com');
     buttonByText(root, 'GitHub Actions').click();
@@ -578,8 +546,7 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
     await settle(fixture);
     expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc');
     typeInto(root, 'Name', 'bitbucket-acme');
-    buttonByText(root, 'Test connection').click();
-    await sleep(fixture, 60);
+    await answerOf(fixture, () => buttonByText(root, 'Test connection').click());
     expect(text(root.querySelector('[data-testid="ci-test-ok"]')!)).toContain('publishes 1 key');
     expect(ci(get).calls).toEqual(['testIssuer https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc']);
     await expectAccessible(root);
@@ -587,7 +554,6 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
 
   it('R-CI-034 another CI system takes a recipe, which fills the claims of its roles', async () => {
     const { root, fixture } = await renderScreen(IssuerCreate);
-    await sleep(fixture, 30);
     buttonByText(root, 'Other CI system').click();
     await settle(fixture);
     expect(text(root.querySelector('h1')!)).toBe('New issuer of another CI system');
@@ -601,7 +567,6 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
 
   it('R-CI-034 the Entra recipe has no default audience: the field is required and says what goes in it', async () => {
     const { root, fixture } = await renderScreen(IssuerCreate);
-    await sleep(fixture, 30);
     const hint = () => text(root.querySelector('textarea[name="audiences"]')!.closest('.field')!.querySelector('.hint')!);
     expect(hint()).toContain('Empty: the base URL of this server');
     buttonByText(root, 'Other CI system').click();

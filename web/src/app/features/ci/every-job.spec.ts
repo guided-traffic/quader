@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CiApi } from '../../api/ci-api';
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
-import { buttonByText, expectAccessible, renderScreen, settle, sleep, text, type } from '../../testing/screen';
+import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
 import { everyJobInput, everyJobReads } from './every-job';
 import { IssuerDetail } from './issuer-detail';
 
@@ -36,8 +36,7 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     expect(area.value).toBe('upstream/*');
     type(area, 'upstream/*\nmirrors/npm-proxy');
     await settle(fixture);
-    buttonByText(root, 'Save').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save').click());
     const api = ci(get);
     expect(api.calls).toContain('putEveryJob gitlab-com');
     expect(api.ifMatch).toEqual([]);
@@ -70,8 +69,7 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     expect([...root.querySelectorAll('tbody tr th')].map((r) => text(r))).toEqual(['team-a-release']);
     buttonByText(root, 'Edit').click();
     await settle(fixture);
-    buttonByText(root, 'Save').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save').click());
     const api = ci(get);
     expect(api.ifMatch).toEqual(['"3"']);
     expect(api.mappings.find((m) => m.tier === 'every-job')!.grants.groups).toEqual(['ci-readers']);
@@ -80,8 +78,7 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     await settle(fixture);
     const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(ask)).toContain('From then on only jobs that a mapping matches receive a token.');
-    buttonByText(ask, 'Stop').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(ask, 'Stop').click());
     expect(api.calls).toContain('deleteEveryJob gitlab-com');
     expect(root.querySelector('[data-testid="every-job-off"]')).toBeTruthy();
   });

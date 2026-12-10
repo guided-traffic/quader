@@ -10,7 +10,7 @@ import { FakeCiApi, sampleIssuance, sampleMapping } from '../../api/testing/fake
 import { Notifier } from '../../core/notifier';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
-import { storedText, buttonByText, choosePrincipal, expectAccessible, holdCalls, holdPages, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
+import { answerOf, storedText, buttonByText, choosePrincipal, expectAccessible, holdCalls, holdPages, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
 import { ClaimTester, explainRepositoryOf, mappingRef } from './claim-tester';
 import { MappingEditor } from './mapping-editor';
 import { ProjectCi } from './project-ci';
@@ -108,8 +108,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="priority"]')!.value).toBe('110');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await fillMinimalNewMapping(root, fixture, false);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const stored = ci(get).mappings.find((m) => m.name === 'team-b-release')!;
     expect(stored.match).toEqual({ all: [{ claim: 'project_id', in: ['4711'] }] });
     expect(stored.priority).toBe(110);
@@ -188,8 +187,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(text(root)).not.toContain('must require ref_protected = true');
     expect(text(root)).toContain('ref_protected = true');
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(ci(get).mappings.find((m) => m.name === 'team-b-release')?.match).toEqual({
       all: [{ claim: 'project_id', in: ['4711'] }, { claim: 'ref_protected', equals: true }],
     });
@@ -198,8 +196,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
   it('R-CI-011 the server refusal unprotected_write is shown next to the condition in clear words', async () => {
     const { root, fixture } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, true);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const error = root.querySelector('#ci-m-match-error');
     expect(text(error!)).toContain('must require protected refs');
   });
@@ -216,8 +213,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     // With the option the hint of the rule is gone: the choice is made knowingly.
     expect(text(root)).not.toContain('must require ref_protected = true');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const state = (navigate.mock.calls[0]![1] as { state: { warnings: { code: string }[] } }).state;
     expect(state.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['unprotected_refs_allowed', 'write_without_event_condition']));
   });
@@ -225,8 +221,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
   it('R-CI-010 R-UI-214 the warnings of a replace are shown in the screen\'s words, not the server\'s detail', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     typeInto(root, 'Description', 'Changed text');
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     expect(ci(get).calls).toContain('replaceMapping system gitlab-com/team-a-release');
     expect(ci(get).ifMatch).toEqual(['"1"']);
     const warnings = text(root.querySelector('quader-ci-warnings')!);
@@ -247,8 +242,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     const { root, fixture } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, false);
     typeInto(root, 'Priority', '100');
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root)).toContain('Another mapping of this tier has this priority');
   });
 
@@ -262,8 +256,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     );
     buttonByText(root, 'Add inline grant').click();
     await settle(fixture);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root.querySelector('.inline-grant')!)).toContain('This principal cannot hold this action');
   });
 
@@ -282,8 +275,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     );
     buttonByText(root, 'Add inline grant').click();
     await settle(fixture);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const grant = root.querySelector('.inline-grant')!;
     const exclude = [...grant.querySelectorAll('quader-text-field')].find((f) => text(f).startsWith('Exclude'))!;
     expect(text(exclude.querySelector('.field-error')!)).toBe(
@@ -297,8 +289,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, false);
     ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/match/all/0', code: 'condition_invalid' }] }, 'r');
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const leaf = root.querySelector('[data-pointer="/match/all/0"]')!;
     expect(text(leaf)).toContain('The condition is not valid');
   });
@@ -311,8 +302,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
       { code: 'validation_failed', errors: [{ pointer: '/priority', code: 'conflict' }, { pointer: '/match/all/0', code: 'condition_invalid' }] },
       'r',
     );
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const summary = text(root.querySelector('quader-error-summary')!);
     expect(summary).toContain('Priority: ');
     expect(summary).toContain('Condition');
@@ -380,8 +370,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     ci(get).snippets.set('gitlab-com/team-a-release/npm', 'id_tokens:\n  QUADER_ID_TOKEN:\n    aud: https://quader.example.com\nnpm-line');
     ci(get).snippets.set('gitlab-com/team-a-release/nuget', 'id_tokens:\n  QUADER_ID_TOKEN:\nnuget-line');
-    buttonByText(root, 'CI snippet').click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => buttonByText(root, 'CI snippet').click());
     expect(root.querySelector('pre.snippet')!.textContent).toContain('npm-line');
     expect(root.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy the snippet');
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -389,8 +378,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     (root.querySelector('quader-copy-button button') as HTMLButtonElement).click();
     await settle(fixture);
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('npm-line'));
-    type([...root.querySelectorAll('quader-select-field')].find((f) => text(f).includes('Package client'))!.querySelector('select') as HTMLSelectElement, 'nuget');
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => type([...root.querySelectorAll('quader-select-field')].find((f) => text(f).includes('Package client'))!.querySelector('select') as HTMLSelectElement, 'nuget'));
     expect(root.querySelector('pre.snippet')!.textContent).toContain('nuget-line');
     await expectAccessible(root);
   });
@@ -399,8 +387,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     ci(get).mappings = ci(get).mappings.map((m) => ({ ...m, version: 2 }));
     typeInto(root, 'Description', 'mine');
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     expect(document.querySelector('quader-conflict-dialog')).toBeTruthy();
   });
 
@@ -414,11 +401,9 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
       grants: { ...m.grants, inline: [{ ...m.grants.inline![0]!, actions: ['read' as const] }] },
     }));
     typeInto(root, 'Description', 'mine');
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     expect(document.querySelector('quader-conflict-dialog')).toBeTruthy();
-    (buttonByText(document.body, 'Overwrite') as HTMLButtonElement).click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => (buttonByText(document.body, 'Overwrite') as HTMLButtonElement).click());
     const stored = ci(get).mappings[0]!;
     expect(stored.description).toBe('mine');
     expect(stored.grants.inline![0]!.actions).toEqual(['read']);
@@ -435,8 +420,7 @@ describe('The mapping editor keeps a draft across a re-authentication (R-UI-042)
     typeInto(root, 'Description', 'drafted');
     await settle(fixture);
     ci(get).failure = reauth();
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     expect(ci(get).ifMatch).toEqual([]);
     fixture.destroy();
     const again = TestBed.createComponent(MappingEditor);
@@ -501,8 +485,7 @@ describe('The mapping editor of a project (R-CI-019)', () => {
     expect(text(root.querySelector('.quick')!)).toContain('@any');
     type(root.querySelector('textarea[name="include-0"]') as HTMLTextAreaElement, '@web/*');
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(ci(get).calls).toEqual(['createMapping web gitlab-com/web-publish']);
     const stored = ci(get).mappings.find((m) => m.name === 'web-publish')!;
     expect(stored.tier).toBe('project:web');
@@ -517,16 +500,13 @@ describe('The mapping editor of a project (R-CI-019)', () => {
     buttonByText(root, 'Add inline grant').click();
     await settle(fixture);
     type(root.querySelector('textarea[name="repositories-0"]') as HTMLTextAreaElement, 'npm-internal');
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root.querySelector('.inline-grant')!)).toContain('does not belong to this project');
     ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/grants/policies/0', code: 'policy_outside_project' }] }, 'r');
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root)).toContain("can carry only the project's own policies");
     ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/grants/groups', code: 'groups_not_allowed_in_project' }] }, 'r');
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root)).toContain('cannot carry groups');
   });
 
@@ -540,8 +520,7 @@ describe('The mapping editor of a project (R-CI-019)', () => {
         ci(g).snippets.set('gitlab-com/web-x/npm', 'project-npm-line');
       },
     });
-    buttonByText(root, 'CI snippet').click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => buttonByText(root, 'CI snippet').click());
     expect(root.querySelector('pre.snippet')!.textContent).toContain('project-npm-line');
     expect(ci(get).calls).toContain('snippet web gitlab-com/web-x');
   });
@@ -618,8 +597,7 @@ describe("A Maintainer's editor of the project's mappings (R-CI-019)", () => {
       },
       'r',
     );
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const grant = text(root.querySelector('.inline-grant')!);
     expect(grant).toContain('A pattern, @any or a template may reach a repository you do not hold these actions on.');
     expect(grant).toContain('You do not hold this action yourself on every repository of the grant.');
@@ -652,8 +630,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     expect(claimsArea(root).value).not.toContain(SIGNATURE);
     expect(text(root)).toContain('decoded in your browser and discarded');
     expect(text(root)).toContain('Only its claims are used');
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     const sent = ci(get).evaluations;
     expect(sent).toHaveLength(1);
     expect(sent[0]!.project).toBeNull();
@@ -728,8 +705,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     buttonByText(root, 'Form').click();
     await settle(fixture);
     type(valueOf('ref'), 'v2');
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(ci(get).evaluations.at(-1)!.request.claims['ref']).toBe('v2');
     await expectAccessible(root);
   });
@@ -769,8 +745,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     });
     buttonByText(root, 'Insert sample claims').click();
     await settle(fixture);
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     const result = text(root.querySelector('#ci-t-result')!.parentElement!);
     expect(result).toContain('Matched: team-a-release');
     expect(result).toContain('namespace_id in');
@@ -789,8 +764,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     await settle(fixture);
     const claims = JSON.parse(claimsArea(root).value) as Record<string, unknown>;
     type(claimsArea(root), JSON.stringify({ ...claims, ref_protected: 'false' }, null, 2));
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(text(root)).toContain('No mapping matches; the exchange would fail.');
     expect(text(root.querySelector('[data-testid="ci-test-failure"]')!)).toBe('No mapping of the issuer matches these claims.');
     expect(text(root.querySelector('[data-testid="technical-details"]')!)).toContain('no_matching_mapping');
@@ -814,8 +788,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     });
     buttonByText(root, 'Insert sample claims').click();
     await settle(fixture);
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     const warnings = text(root.querySelector('quader-ci-warnings')!);
     expect(warnings).toContain('Warnings of the dry run');
     expect(warnings).not.toContain('Saved');
@@ -826,8 +799,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
   it('R-UI-036 an absent claim is shown as absent', async () => {
     const { root, fixture } = await renderScreen(ClaimTester, { inputs: { issuer: 'gitlab-com' } });
     type(claimsArea(root), '{"iss":"x"}');
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(text(root.querySelector('tr.failed')!)).toContain('(absent)');
   });
 
@@ -835,8 +807,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     const { root, fixture } = await renderScreen(ClaimTester, { inputs: { issuer: 'gitlab-com' } });
     const secretClaim = 'sentinel-project-path-1f3a9';
     type(claimsArea(root), JSON.stringify({ project_path: secretClaim }));
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(storedText()).not.toContain(secretClaim);
     expect(document.cookie).not.toContain(secretClaim);
     fixture.destroy();
@@ -847,8 +818,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
   it('R-UI-036 opened from a mapping the claims start out matching it and its candidate is marked', async () => {
     const { root, fixture } = await renderScreen(ClaimTester, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     expect((JSON.parse(claimsArea(root).value) as Record<string, string>)['namespace_id']).toBe('4711');
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(text(root)).toContain('The mapping you came from');
     expect(text(root)).toContain('Matched: team-a-release');
   });
@@ -886,8 +856,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     type(root.querySelector('quader-select-field select') as HTMLSelectElement, 'gitlab-com');
     await settle(fixture);
     type(claimsArea(root), JSON.stringify({ namespace_id: '4711', ref_protected: 'true' }));
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(ci(get).evaluations[0]!.project).toBe('web');
     const names = [...root.querySelectorAll('.candidate-head strong')].map((n) => text(n));
     expect(names).toEqual(['web-x']);
@@ -1045,8 +1014,7 @@ describe('The claim tester leads into Explain access (R-UI-036, R-UI-028)', () =
         },
       });
       type(r.root.querySelector('#ci-t-claims') as HTMLTextAreaElement, JSON.stringify(claims));
-      buttonByText(r.root, 'Evaluate').click();
-      await sleep(r.fixture, 100);
+      await answerOf(r.fixture, () => buttonByText(r.root, 'Evaluate').click());
       return r;
     };
     const admin = await evaluated();

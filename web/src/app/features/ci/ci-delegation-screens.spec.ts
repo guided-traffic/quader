@@ -7,7 +7,7 @@ import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeCiApi, sampleDelegation, sampleMapping } from '../../api/testing/fakes-ci';
 import { Navigation, areaItems } from '../../core/navigation';
-import { buttonByText, choosePrincipal, expectAccessible, helpSigns, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, expectAccessible, helpSigns, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
 import { ClaimTester } from './claim-tester';
 import { DelegateCi } from './delegate-ci';
 import { DelegationForm } from './delegation-form';
@@ -96,14 +96,12 @@ describe('The Delegations tab of an issuer (R-UI-035, R-CI-023)', () => {
     const items = [...overlay().querySelectorAll('.menu-item')];
     expect(items.map((i) => text(i))).toEqual(['Edit', 'Delete']);
     expect(items[0]!.getAttribute('href')).toBe(`/admin/ci/gitlab-com/delegations/${TEAM_A.id}`);
-    (items[1] as HTMLButtonElement).click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => (items[1] as HTMLButtonElement).click());
     const dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(dialog)).toContain('Delete the delegation to team-a?');
     expect(text(dialog)).toContain('Its mapping is deleted with it, and the tokens issued through it are revoked at once');
     expect(text(dialog)).toContain('portal-publish');
-    buttonByText(dialog, 'Delete delegation').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Delete delegation').click());
     expect(ci(get).calls).toContain(`deleteDelegation gitlab-com ${TEAM_A.id}`);
     expect(ci(get).mappings.map((m) => m.name)).toEqual(['team-a-release']);
     expect([...root.querySelectorAll('tbody tr')]).toHaveLength(1);
@@ -136,8 +134,7 @@ describe('The form of a delegation (R-UI-035, R-CI-023)', () => {
     type(root.querySelector('textarea[name="repositoryIds"]') as HTMLTextAreaElement, '4242\n4243');
     typeInto(root, 'Repositories', 'web/npm-team-*');
     await settle(fixture);
-    buttonByText(root, 'Create delegation').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create delegation').click());
     const created = ci(get).delegations[0]!;
     expect(created.delegate).toBe('group:web-leads');
     expect(created.allowedRepositoryIds).toEqual(['4242', '4243']);
@@ -154,8 +151,7 @@ describe('The form of a delegation (R-UI-035, R-CI-023)', () => {
     const deploy = [...root.querySelectorAll('quader-checkbox')].find((c) => text(c) === 'deploy')!.querySelector('input')!;
     deploy.click();
     await settle(fixture);
-    buttonByText(root, 'Save delegation').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save delegation').click());
     const outside = root.querySelector('[data-testid="ci-delegation-outside"]') as HTMLElement;
     expect(text(outside)).toContain('These mappings of the delegation would fall outside it.');
     const link = outside.querySelector('a')!;
@@ -171,8 +167,7 @@ describe('The form of a delegation (R-UI-035, R-CI-023)', () => {
     ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/allowedActions/0', code: 'action_not_allowed' }] }, 'r');
     typeInto(root, 'Description', 'Changed');
     await settle(fixture);
-    buttonByText(root, 'Save delegation').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save delegation').click());
     expect(text(root.querySelector('quader-error-summary')!)).toContain('Actions');
     expect(root.querySelector('.actions-set .field-error')).toBeTruthy();
   });
@@ -224,8 +219,7 @@ describe("The delegate's CI mappings (R-UI-035, R-CI-023)", () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     typeInto(root, 'Name', 'portal-read');
     await settle(fixture);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(ci(get).calls).toContain(`createMapping delegation:${TEAM_A.id} gitlab-com/portal-read`);
     expect(navigate).toHaveBeenCalledWith(
       ['/ci', 'mappings', 'portal-read'],
@@ -254,8 +248,7 @@ describe("The delegate's CI mappings (R-UI-035, R-CI-023)", () => {
     );
     typeInto(root, 'Description', 'Changed');
     await settle(fixture);
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     const summary = text(root.querySelector('quader-error-summary')!);
     expect(summary).toContain("The condition must pin one of the delegation's IDs at its top, with equals or in: project_id 4242.");
     const grant = root.querySelector('.inline-grant') as HTMLElement;
@@ -275,8 +268,7 @@ describe("The delegate's CI mappings (R-UI-035, R-CI-023)", () => {
       setup: delegate,
     });
     expect(text(root.querySelector('.subject')!)).toContain('Delegation');
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     expect(ci(get).evaluations.at(-1)).toEqual(expect.objectContaining({ issuer: 'gitlab-com', project: null, delegation: TEAM_A.id }));
     expect(text(root)).toContain('portal-publish');
   });
@@ -298,8 +290,7 @@ describe("An issuer's mappings of a delegation (R-UI-035, R-CI-023)", () => {
     expect(root.querySelector<HTMLInputElement>('input[name="description"]')).toBeTruthy();
     typeInto(root, 'Description', 'Changed by an administrator');
     await settle(fixture);
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     expect(ci(get).calls).toContain(`replaceMapping delegation:${TEAM_A.id} gitlab-com/portal-publish`);
     expect(root.querySelector(`a[href="/admin/ci/gitlab-com/test?mapping=portal-publish&delegation=${TEAM_A.id}"]`)).toBeTruthy();
   });

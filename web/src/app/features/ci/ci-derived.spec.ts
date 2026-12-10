@@ -9,7 +9,7 @@ import { FakeCiApi, sampleIssuance, sampleIssuer, sampleMapping } from '../../ap
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { DIALOG_DATA, DialogRef } from '../../shared/ui/dialog';
-import { buttonByText, renderScreen, settle, sleep, text, type } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text, type } from '../../testing/screen';
 import { ClaimTester } from './claim-tester';
 import { derivedNotes, mappingInputOf } from './ci-view-model';
 import { IssuanceDetailData, IssuanceDetailDialog } from './issuance-list';
@@ -64,8 +64,7 @@ describe('The grants that follow the job’s subject in the mapping editor (R-CI
     await settle(fixture);
     type(root.querySelector('textarea[name="repositories-0"]') as HTMLTextAreaElement, 'npm-internal');
     await settle(fixture);
-    buttonByText(root, 'Create mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const stored = ci(get).mappings.find((m) => m.name === 'plain-read')!;
     expect(stored.grants.serviceAccounts).toBeUndefined();
     expect(stored.grants.groupsFromClaim).toBeUndefined();
@@ -137,8 +136,7 @@ describe('The grants that follow the job’s subject in the mapping editor (R-CI
     (root.querySelector('input[name="description"]') as HTMLInputElement).value = 'changed';
     root.querySelector('input[name="description"]')!.dispatchEvent(new Event('input', { bubbles: true }));
     await settle(fixture);
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     const field = select(root, 'loginProvider').closest('quader-select-field')!;
     expect(text(field)).toContain('belongs to another server than the CI system');
     expect(isOpen(root)).toBe(true);
@@ -157,8 +155,7 @@ describe('The grants that follow the job’s subject in the mapping editor (R-CI
     expect(allowed.value).toBe('gitlab-com-*');
     type(allowed, '*');
     await settle(fixture);
-    buttonByText(root, 'Save mapping').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
     expect(text(allowed.closest('quader-text-field')!)).toContain('needs a fixed part');
   });
 });
@@ -170,8 +167,7 @@ describe('The claim tester’s groups of a claim (R-CI-024, R-UI-036)', () => {
       setup: (g) => (ci(g).mappings = [{ ...derivedMapping, match: { all: [{ claim: 'namespace_id', in: ['4711'] }] } }]),
     });
     type(root.querySelector('textarea#ci-t-claims') as HTMLTextAreaElement, JSON.stringify({ namespace_id: '4711', groups_direct: ['web', 'Ops', 'admins'] }));
-    buttonByText(root, 'Evaluate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Evaluate').click());
     // A row's words, without the icons' ligature names.
     const words = (e: Element): string => text(e).replace(/check_circle|cancel/g, '').trim();
     const rows = [...root.querySelectorAll('[data-testid="ci-test-claim-groups"] tbody tr')].map((r) => [words(r.querySelector('th')!), words(r.querySelector('td')!)]);

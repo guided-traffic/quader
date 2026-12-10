@@ -61,22 +61,30 @@ export async function sleep(fixture: ComponentFixture<unknown>, ms = 60): Promis
 }
 
 /**
- * Does `act` on the test's clock and waits for its answer: while the act runs the timers are the test's, only what is due at once
- * runs (the render the act scheduled), and the screen settles. The fakes answer without a timer, so the answer stands when this
- * returns, at no host's load; a fixed pause measured the host instead (`bastions.spec.ts` waited 34 times 100 ms). A timer the act
- * leaves for later (the next live read, a status line's expiry) ends with the test's clock: an answer that needed one fails the
- * look after it, and a test of that timer steps the clock itself (`vi.advanceTimersByTimeAsync`).
+ * Does `act` on the test's clock and waits for its answer: while the act runs the timers are the test's, and only what is due at
+ * once runs, round after round, until no render is pending: the render the act scheduled, and one a later step of the answer
+ * schedules after a promise (a dialog that closes once its question is answered). The fakes answer without a timer, so the answer
+ * stands when this returns, at no host's load; a fixed pause measured the host instead (`bastions.spec.ts` waited 34 times 100 ms).
+ * A timer the act leaves for later (the next live read, a status line's expiry) ends with the test's clock: an answer that needed
+ * one fails the look after it. A test of a debounce passes its pause as `after`: the clock steps that far past the act, at once.
  */
-export async function answerOf(fixture: ComponentFixture<unknown>, act: () => void): Promise<void> {
+export async function answerOf(fixture: ComponentFixture<unknown>, act: () => void, after = 0): Promise<void> {
   if (vi.isFakeTimers()) throw new Error('answerOf runs the act on a clock of its own; this test already runs on a fake one');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   try {
     act();
-    await vi.advanceTimersByTimeAsync(0);
-    await settle(fixture);
+    await vi.advanceTimersByTimeAsync(after);
+    // Not `whenStable` on this clock: a render scheduled after the last step of the clock would keep it waiting for good.
+    for (let round = 0; round < 6 || !fixture.isStable(); round++) {
+      if (round === 200) throw new Error('the answer stays pending: it waits for a timer that is not due at once');
+      await vi.advanceTimersByTimeAsync(0);
+      await turn();
+      fixture.detectChanges();
+    }
   } finally {
     vi.useRealTimers();
   }
+  await settle(fixture);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CiApi } from '../../api/ci-api';
 import { FakeCiApi, sampleMapping } from '../../api/testing/fakes-ci';
-import { buttonByText, expectAccessible, renderScreen, settle, sleep, text } from '../../testing/screen';
+import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { CiView } from './ci-view';
 import { pipelineName, pipelinePins, reachText, withoutGrant, withoutSelector } from './ci-view-model';
 import { PipelineList } from './pipeline-list';
@@ -59,8 +59,7 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     root.querySelector<HTMLButtonElement>('button[aria-label^="Actions for Every project"]')!.click();
     await settle(fixture);
     expect([...overlay().querySelectorAll('.menu-item')].map((i) => text(i))).toEqual(['Edit', 'Disable', 'Delete']);
-    buttonByText(overlay(), 'Disable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Disable').click());
     expect(ci(get).calls).toContain('replaceMapping system gitlab-com/team-a-release');
     expect(ci(get).ifMatch).toEqual(['"1"']);
     expect(ci(get).mappings[0]!.enabled).toBe(false);
@@ -75,8 +74,7 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     ci(get).mappings = ci(get).mappings.map((m) => (m.name === 'team-a-release' ? { ...m, version: 2 } : m));
     root.querySelector<HTMLButtonElement>('button[aria-label^="Actions for Every project"]')!.click();
     await settle(fixture);
-    buttonByText(overlay(), 'Disable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Disable').click());
     expect(root.querySelector('quader-error-notice')).toBeTruthy();
     expect(ci(get).mappings[0]!.enabled).toBe(true);
   });
@@ -87,23 +85,19 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     await settle(fixture);
     root.querySelector<HTMLButtonElement>('button[aria-label="Actions for Inline grant 1 of team-a-release"]')!.click();
     await settle(fixture);
-    buttonByText(overlay(), 'Change actions').click();
-    await sleep(fixture, 80);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Change actions').click());
     const dialog = overlay().querySelector('quader-ci-inline-actions-dialog') as HTMLElement;
     expect(text(dialog)).toContain('Actions of inline grant 1');
     const deploy = [...dialog.querySelectorAll('label')].find((l) => text(l) === 'deploy')!.querySelector('input')!;
     deploy.click();
     await settle(fixture);
-    buttonByText(dialog, 'Save actions').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Save actions').click());
     expect(ci(get).mappings[0]!.grants.inline![0]!.actions).toEqual(['read']);
 
     root.querySelector<HTMLButtonElement>('button[aria-label="Actions for Policy ci-read-internal of team-a-release"]')!.click();
     await settle(fixture);
-    buttonByText(overlay(), 'Remove grant').click();
-    await sleep(fixture, 60);
-    buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Remove').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Remove grant').click());
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Remove').click());
     expect(ci(get).mappings[0]!.grants.policies).toEqual([]);
   });
 
@@ -111,8 +105,7 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     const { root, fixture } = await renderScreen(PipelineList, { setup: twoMappings });
     root.querySelector<HTMLButtonElement>('button[aria-label^="Actions for Every project"]')!.click();
     await settle(fixture);
-    buttonByText(overlay(), 'Edit').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Edit').click());
     const dialog = overlay().querySelector('quader-ci-mapping-editor-dialog') as HTMLElement;
     expect(text(dialog.querySelector('h2')!)).toBe('gitlab-com/team-a-release');
     expect(dialog.querySelector('quader-page-header')).toBeNull();
@@ -124,13 +117,11 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     const openEditor = async (): Promise<HTMLElement> => {
       root.querySelector<HTMLButtonElement>('button[aria-label^="Actions for Every project"]')!.click();
       await settle(fixture);
-      buttonByText(overlay(), 'Edit').click();
-      await sleep(fixture, 150);
+      await answerOf(fixture, () => buttonByText(overlay(), 'Edit').click());
       return overlay().querySelector('quader-ci-mapping-editor-dialog') as HTMLElement;
     };
     const escape = async (): Promise<void> => {
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await sleep(fixture, 100);
+      await answerOf(fixture, () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     };
     // Unchanged: Escape closes at once, no question.
     await openEditor();
@@ -147,14 +138,11 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(ask)).toContain('Discard unsaved changes?');
     expect(text(ask)).toContain('If you close this dialog, they are lost.');
-    buttonByText(ask, 'Cancel').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(ask, 'Cancel').click());
     expect(overlay().querySelector('quader-ci-mapping-editor-dialog')).toBeTruthy();
     expect(dialog.querySelector<HTMLInputElement>('input[name="description"]')!.value).toBe('changed in the dialog');
-    buttonByText(dialog.querySelector('.dialog-actions')!, 'Close').click();
-    await sleep(fixture, 100);
-    buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Discard and close').click();
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => buttonByText(dialog.querySelector('.dialog-actions')!, 'Close').click());
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Discard and close').click());
     expect(overlay().querySelector('quader-ci-mapping-editor-dialog')).toBeNull();
   });
 
@@ -189,8 +177,7 @@ describe('The every-job row of the CI view (R-UI-279, R-CI-039)', () => {
     });
     root.querySelector<HTMLButtonElement>('td.actions button')!.click();
     await settle(fixture);
-    buttonByText(overlay(), 'Disable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Disable').click());
     expect(ci(get).calls).toContain('putEveryJob gitlab-com');
     expect(ci(get).calls.some((c) => c.startsWith('replaceMapping'))).toBe(false);
   });

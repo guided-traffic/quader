@@ -6,7 +6,7 @@ import { FakeCiAccountsApi, sampleAccount } from '../../api/testing/fakes-ci-acc
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { DraftStore } from '../../shared/drafts';
-import { buttonByText, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
 import { IssuerCreate } from './issuer-detail';
 import { MappingEditor } from './mapping-editor';
 import { PICK_DEBOUNCE_MS } from './pick-field';
@@ -37,12 +37,9 @@ const bitbucket = sampleIssuer({
 });
 
 /** Opens a step's list, waits for its page and takes the option of that name. */
-async function choose(fixture: Parameters<typeof settle>[0], step: number, name: string, typed = ''): Promise<void> {
+async function choose(fixture: Parameters<typeof settle>[0], step: number, name: string): Promise<void> {
   const input = fields()[step]!.querySelector('input') as HTMLInputElement;
-  input.dispatchEvent(new Event('focus'));
-  if (typed) type(input, typed);
-  await sleep(fixture, PICK_DEBOUNCE_MS + 20);
-  await settle(fixture);
+  await answerOf(fixture, () => input.dispatchEvent(new Event('focus')));
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name);
   expect(option, `${name} among ${options().join(', ')}`).toBeDefined();
   option!.click();
@@ -63,23 +60,26 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
     await choose(fixture, 0, 'acme');
     // The repositories come in pages of two; Show more reads the next page of the same text.
     const repo = fields()[1]!.querySelector('input') as HTMLInputElement;
-    repo.dispatchEvent(new Event('focus'));
-    await sleep(fixture, PICK_DEBOUNCE_MS + 20);
-    await settle(fixture);
+    await answerOf(fixture, () => repo.dispatchEvent(new Event('focus')));
     expect(options()).toEqual(['acme/app', 'acme/infra']);
     buttonByText(document.body, 'Show more').click();
     await settle(fixture);
     expect(options()).toEqual(['acme/app', 'acme/infra', 'acme/web']);
     (document.querySelector('[role="option"]') as HTMLElement).click();
     await settle(fixture);
-    // Typing waits for the pause and asks once: the keys before it send nothing.
+    // Typing waits for the pause and asks once, on the test's clock: within the pause the keys send nothing.
     const calls = accounts(get).calls.length;
     const branch = fields()[2]!.querySelector('input') as HTMLInputElement;
-    type(branch, 'r');
-    type(branch, 're');
-    type(branch, 'rel');
-    await sleep(fixture, PICK_DEBOUNCE_MS + 20);
-    await settle(fixture);
+    await answerOf(
+      fixture,
+      () => {
+        type(branch, 'r');
+        type(branch, 're');
+      },
+      PICK_DEBOUNCE_MS - 1,
+    );
+    expect(accounts(get).calls.slice(calls)).toEqual([]);
+    await answerOf(fixture, () => type(branch, 'rel'), PICK_DEBOUNCE_MS);
     expect(accounts(get).calls.slice(calls)).toEqual(['branches acme/app rel']);
     expect(text(document.querySelector('[role="option"]')!)).toContain('Protected');
     (document.querySelector('[role="option"]') as HTMLElement).click();
@@ -116,9 +116,7 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
     await settle(fixture);
     expect(overlay().querySelector('[data-testid="ci-unconfirmed-note"]')).not.toBeNull();
     const tenant = fields()[0]!.querySelector('input') as HTMLInputElement;
-    tenant.dispatchEvent(new Event('focus'));
-    await sleep(fixture, PICK_DEBOUNCE_MS + 20);
-    await settle(fixture);
+    await answerOf(fixture, () => tenant.dispatchEvent(new Event('focus')));
     expect(accounts(get).calls.at(-1)).toBe('tenants 00000000-0000-7000-8000-0000000000a1');
     await choose(fixture, 0, 'acme');
     await choose(fixture, 1, 'acme/app');
@@ -157,9 +155,7 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
     buttonByText(root, 'Pick from GitHub…').click();
     await settle(fixture);
     const tenant = fields()[0]!.querySelector('input') as HTMLInputElement;
-    tenant.dispatchEvent(new Event('focus'));
-    await sleep(fixture, PICK_DEBOUNCE_MS + 20);
-    await settle(fixture);
+    await answerOf(fixture, () => tenant.dispatchEvent(new Event('focus')));
     expect(text(overlay())).toContain('Connect the account again to go on.');
     expect(text(overlay())).toContain('req-9');
     expect(overlay().querySelector('[data-testid="picker-reconnect"]')).not.toBeNull();
