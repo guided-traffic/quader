@@ -21,6 +21,7 @@ repositories) before it counts as done.
 | Block | Content | Status |
 |---|---|---|
 | [A · Beta phase](#a--beta-phase) | Beta feedback, upgrade path, import tooling, user documentation | 🟡 |
+| [T · Terraform for provisioning Quader](#t--terraform-for-provisioning-quader-before-block-l) | **Before block L** (owner, 2026-12-10): Quader's Terraform provider and module, and the Terraform/OpenTofu registry they are installed from | 🟡 |
 | [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | 🟡 |
 | [B · Registries after the beta](#b--registries-after-the-beta-p1) | Ansible Galaxy first, then, after block L, generic, PyPI, Helm, OCI/Docker, Go, Maven | 🟡 |
 | [C · Platform features](#c--platform-features-p1) | npm/NuGet completion, retention, search, webhooks, identity breadth, HA breadth, curation | 🟡 |
@@ -39,9 +40,23 @@ repositories) before it counts as done.
 - 🟢 User documentation: getting started, client setup per registry, administration, backup and restore, operations runbook ([docs/manual](../manual/README.md))
 - ⚪ The release that closes the beta phase (cut by Semantic Release)
 
+## T · Terraform for provisioning Quader (before block L)
+
+By the owner's decision of 2026-12-10 ([decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)):
+a CI pipeline provisions a Quader installation's configuration with Terraform or OpenTofu, and gets the provider and the team's
+modules from a Quader repository. Planned, not built, on 2026-12-10.
+
+- 🟡 **T1 · Quader's Terraform provider and module**: the resources a pipeline provisions (projects, repositories, members, CI
+  mappings, tokens and what follows), the API changes they need, release and signing of the provider (its spec page and phase plan
+  in work since 2026-12-10). It overlaps the global feature "configuration as code" of block C.
+- 🟡 **T2 · The Terraform/OpenTofu registry format**: local, remote and virtual repositories for modules and providers by the module
+  and provider registry protocols, the provider network mirror, service discovery on a bound host (R-EP-007), first what a pipeline's
+  `terraform init` needs (its spec page and phase plan in work since 2026-12-10). The state backend stays a separate type of block D.
+
 ## L · Local LLM models (first after the beta features)
 
-By the owner's decision of 2026-11-28 the first topic after the beta features, before every other block below: Quader keeps and
+Block T comes before it (owner, 2026-12-10). By the owner's decision of 2026-11-28 the first topic after the beta features, before
+every other block below: Quader keeps and
 serves the models that local LLM tools load. The research behind each point (the clients read in their sources on 2026-11-27, live
 reads of the public endpoints, what is verified and what is inferred): [llm-models.md](llm-models.md).
 
@@ -235,7 +250,7 @@ all four columns green.
 | Model-serving containers, NVIDIA NIM (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Cargo (Rust) | ⚪ | ⚪ | ⚪ | ⚪ |
 | RubyGems | ⚪ | ⚪ | ⚪ | ⚪ |
-| Terraform / OpenTofu registry (modules, providers) | ⚪ | ⚪ | ⚪ | ⚪ |
+| Terraform / OpenTofu registry (modules, providers): moved to [block T](#t--terraform-for-provisioning-quader-before-block-l) | 🟡 | ⚪ | ⚪ | ⚪ |
 | PHP Composer | ⚪ | ⚪ | ⚪ | ⚪ |
 | Conan (C/C++) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Conda | ⚪ | ⚪ | ⚪ | ⚪ |

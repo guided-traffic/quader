@@ -6,13 +6,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-In work since 2026-12-10 12:25, from `4bfc49464` (one planner): L1's spec page and phase plan (Hugging Face remote, the read path
-without Xet).
+In work since 2026-12-10, from `4c8c1271d` (two planners, 13:05): the spec pages and phase plans of block T, Quader's Terraform
+provider and module, and the Terraform registry format. Since 12:25, from `4bfc49464` (one planner): L1's spec page and phase plan
+(Hugging Face remote, the read path without Xet), kept for after block T.
 
-1. **New formats, in [FULL.md](FULL.md)'s order**: the format readiness plan's gate held on 2026-12-10, every line checked
+1. **Block T, Terraform for provisioning Quader** (the owner, 2026-12-10, [decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)):
+   Quader's Terraform provider and module, and the Terraform/OpenTofu registry they are installed from, before every other new
+   format. In the session of 2026-12-10 analysed and planned only, not built. The provider is where the global feature
+   "configuration as code" (below) is weighed.
+2. **Then new formats in [FULL.md](FULL.md)'s order**: the format readiness plan's gate held on 2026-12-10, every line checked
    (G1: 48500383586, 48514465934, 48528177480; the plan's text is in git history, [rules.md](rules.md#7--pace-nights-and-plan-upkeep)).
-   Block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) comes before every other block
-   ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic remote
+   Block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)), then block B's order (generic remote
    and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡 then 🟢,
    one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`. Hugging Face needs platform work its own phase plans
    first ([llm-models.md](llm-models.md) section 6.6, against the spec of 2026-11-27, not re-checked): model files of tens of GB
@@ -26,9 +30,9 @@ None outside section 1.
 
 ## 3 · Findings of tests and CI
 
-In work since 2026-12-10 12:20, from `4bfc49464` (one builder): the auto claim's two windows that Q-ARCH-1118 widened, a manual
-claims write against a member's open publish (`FOR UPDATE` against its key share, a deadlock read from the code and not measured)
-and a repository added to a virtual repository between the decision and the commit.
+In work since 2026-12-10 12:55, from `4c8c1271d` (one builder): a first publish's package against a membership change that commits
+meanwhile, which may let the package shadow a remote member's without the check of R-REPO-048 (read from the code by the builder of
+the auto claim's windows, not measured).
 
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).

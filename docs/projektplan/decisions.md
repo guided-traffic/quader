@@ -5,6 +5,16 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-10 · Terraform before the LLM registries, planned only in this session
+
+The owner: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform Module/Provider brauchen um damit die
+provisionierung über die Pipeline laufen kann. Dafür müssen wir neben dem Provider/Module an sich aber auch die Registry dafür
+aufbauen. Das werden wir noch vor hugging face u.ä. einschieben. Wir werden uns darum als nächstes kümmern. Also vor den llm
+registries. Das wird aber bitte in dieser Session nur analysiert und geplant. In dieser Session keine Umsetzung von neuen
+Registries oder dem Terraform Part!" Block T of [FULL.md](FULL.md#t--terraform-for-provisioning-quader-before-block-l) comes
+before block L. In the session of 2026-12-10 the Terraform provider, its module, the Terraform registry and every other new
+format are analysed and planned (spec pages and plans), not built.
+
 ## 2026-12-10 · The nightlies are not attended
 
 The owner: "Du musst bitte weiter an den offenen Punkten arbeiten. Wir müssen diese Abschließen. Ignoriere bitte die Nightlies."
