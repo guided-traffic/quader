@@ -88,6 +88,7 @@ function waitingRow(i: number): Schema<'RemoteDownload'> {
     id: `0193a1b2-0000-7000-8000-0000000001${String(i).padStart(2, '0')}`,
     name: 'library/postgres',
     version: `18.${i}`,
+    index: false,
     origin: 'person',
     state: 'waiting',
     outcome: null,

@@ -3,9 +3,10 @@
 Status: specification — built (phase T-17, closed; FULL.md block D row "Debian / APT repositories"): local, remote (modes `pullThrough` and `mirror`) and virtual repositories for
 `apt` and `apt-get` on Debian and Ubuntu; what stays is in [Deferred](#deferred) and in the gaps below.
 [R-DEB-036](#r-deb-036--the-upstream-catalogue-and-the-delivery-rules-of-a-debian-remote), the upstream catalogue and the delivery
-rules of a Debian remote (T-24, [remote-curation.md](../remote-curation.md)), is built except the parse of `Translation-en` (the long
-descriptions the search would match) and **Read the index**
-([Q-CUR-62](../remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait))
+rules of a Debian remote (T-24, [remote-curation.md](../remote-curation.md)), is built, since 2026-12-10 with the long descriptions in
+the search and **Read the index**
+([Q-CUR-269](../remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5),
+[Q-CUR-270](../remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)).
 
 This page specifies how Quader serves APT repositories: the format `deb` for local, remote and virtual repositories in the
 Debian repository format; how a local repository takes `.deb` uploads and lists them in suites and components; how Quader
@@ -2071,12 +2072,12 @@ answers what `apt search` answers.
 
 | Capability | Debian |
 |---|---|
-| Search | `index`: over the indexes the remote holds (R-DEB-023), the words AND-ed, each a case-insensitive substring of the package name, its `Provides`, its short description (`Description` of the `Packages` record) and its long description (`Description-<lang>` of `i18n/Translation-en`, matched by `Description-md5`), or of the name and `Provides` only with **Names only** (`apt-cache search --names-only`); no regular expression (Q-CUR-16). 50 hits a page, by name. A suite whose indexes the remote does not hold is not searched, and the screen says which. The hint under the search field ([Q-CUR-166](../remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)) is `aptIndex` |
+| Search | `index`: over the indexes the remote holds (R-DEB-023), the words AND-ed, each a case-insensitive substring of the package name, its `Provides`, its short description (`Description` of the `Packages` record) and its long description (`Description-en` of `i18n/Translation-en`, matched by `Description-md5`, or the continuation lines of the record's own `Description`, Q-CUR-269), or of the name and `Provides` only with **Names only** (`apt-cache search --names-only`); no regular expression (Q-CUR-16). 50 hits a page, by name. A suite whose indexes the remote does not hold is not searched, and the screen says which. The hint under the search field ([Q-CUR-166](../remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)) is `aptIndex` |
 | Levels | `suite` → `component` → `architecture`: the suites the remote knows (those whose release it stored, and `deb.mirror.suites`; a suite is not listable in the protocol, so a person adds one by its name with **Read the index**), the components and architectures its stored release names. A level that lists nothing reads the suite's `InRelease`, else its `Release` (the stored copy first, otherwise from the upstream without storing): unknown when neither is there or its `Components` or `Architectures` do not name the component or the architecture ([Q-CUR-165](../remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it)) |
-| Read the index | a download ahead of a suite's release (verified against `deb.upstreamKeys`, R-DEB-020), and the `Packages` of the chosen components and architectures and their `Translation-en`, parsed by R-DEB-023: a queue row (R-CUR-011) whose name is the release directory and whose version is empty, started by whoever may populate the repository and charged to that person, as a client's `apt update` would be |
+| Read the index | a download ahead of a suite's release (verified against `deb.upstreamKeys`, R-DEB-020), and the `Packages` of the chosen components and architectures (a suite: those of `deb.mirror`, by default `main` and `amd64`; a component or an architecture: that one) with the architecture `all` and their `Translation-en`, parsed by R-DEB-023 in the run: a queue row (R-CUR-011) whose name is the level as the levels API spells it (`trixie`, `trixie/main`, `trixie/main/amd64`) and whose version is empty, started by whoever may populate the repository or manages it and charged to that person, as a client's `apt update` would be ([Q-CUR-270](../remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)) |
 | Lookup and versions | the rows of the name in the indexes held: version, architecture, `Size`, `SHA256`, section, the source package; versions are compared by dpkg's order. A lookup, a search or a level that found nothing is not kept by the catalogue's cache, since it asked no upstream: the package is found as soon as its index is parsed ([Q-CUR-164](../remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream)) |
 | Sizes | `known`: every index row carries `Size` |
-| Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | none read: a Debian package has no README (R-AUTHZ-034). The lookup answers the short description of the newest version's rows, which the parse keeps; the long description, the homepage and the relations of the index's paragraph are not kept by the parse (Q-CUR-62), so the tab says that they are shown once a version is stored ([Q-CUR-262](../remote-curation.md#q-cur-262--debian-shows-the-short-description-the-parse-keeps-and-no-more), H-2200) |
+| Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | none read: a Debian package has no README (R-AUTHZ-034). The lookup answers the short description of the newest version's rows, which the parse keeps; the long description is kept for the search only (Q-CUR-269), and the homepage and the relations of the index's paragraph are not kept by the parse (Q-CUR-62), so the tab says that they are shown once a version is stored ([Q-CUR-262](../remote-curation.md#q-cur-262--debian-shows-the-short-description-the-parse-keeps-and-no-more), H-2200) |
 | Version canon | the version as the index row has it (`[epoch:]upstream[-revision]`) |
 | One version's download | the `.deb` of that version for each architecture the person chooses, by default those of `deb.mirror.architectures`, else every architecture the indexes list for it |
 
@@ -2085,9 +2086,12 @@ answers what `apt search` answers.
   index of its own, its long descriptions in `deb_remote_descriptions (repo_id, dir, index_path, md5, text)` (a text at most 8 KiB, the rows
   going with their index by the foreign key to `deb_remote_indexes`), so the search reads rows and no file: a row's long description is
   the description of its `(repo_id, dir, description_md5)` (Q-CUR-16; the migration is
-  [00114_remote_curation.sql](../../../internal/meta/postgres/migrations/00114_remote_curation.sql)). As built, the parse keeps the
-  Provides, the short description and the `Description-md5`, and the search matches the name, Provides and the short description; the
-  parse of `Translation-en` and **Read the index** are not built ([Q-CUR-62](../remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)).
+  [00114_remote_curation.sql](../../../internal/meta/postgres/migrations/00114_remote_curation.sql)). A record that carries its long
+  description in its own `Description` (most third-party archives) keeps it there too, under the `Description-md5` apt computes over
+  the field; at most 64 MiB of long descriptions per index are kept. A translation is parsed where a client fetched it (its plain path
+  or a by-hash file of `<component>/i18n/`), where a name question's scope enqueues its components, and by **Read the index**
+  ([Q-CUR-269](../remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5),
+  which records the sizes and the search's times measured on trixie's `main`).
 - **The rules** see a binary package's name (`Package`) and its version; a source package's name is no subject of a rule.
 - **A pool file is decided by its version with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of `1:2.0`).
   A stored file is held to the version its own control data declares, the one dpkg installs: the fill reads it from the spooled file
@@ -2114,7 +2118,13 @@ Acceptance criteria:
 
 - Integration (area `deb`, `TestR_DEB_036_…`, about 3 s, the counting stub archive): the search `ssl lib` finds the stub's package whose
   name holds `ssl` and whose description holds `lib`; `Names only` finds only names; a suite read by **Read the index** is searchable after
-  its row ends `done`.
+  its row ends `done`. As built: `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` and
+  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` (area `debremote`, about 3 s each, the stub's `stable` suite): a word only
+  quader-hello's long description holds is found after the read and not with **Names only**; a level below an architecture answers `422`.
+- Unit (`TestR_DEB_036_ATranslationsLongDescriptionsAreKeptByTheirDescriptionMD5`, `…AnInlineLongDescriptionIsKeyedAsAptKeysIt`,
+  `…TheLongDescriptionsAreBounded`, `…TheEnglishTranslationsAreParsedBesideThePackagesIndexes`,
+  `…ReadTheIndexTakesASuiteAComponentOrAnArchitecture`): hello's paragraph of trixie's `Translation-en` and the same description inline
+  are kept under Debian's own `Description-md5`, each description once and within its bounds; a level's subject reads back to its path.
 - Integration (the same case): the remote's `InRelease` is the stub's byte for byte; a refused `.deb` answers `403`; the virtual
   repository's `Packages` lacks its row after the merge.
 - Unit (`TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares`): a fetched package file is listed under the version its

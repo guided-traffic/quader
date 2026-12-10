@@ -39,6 +39,7 @@ function row(over: Partial<Row>): Row {
     id: '',
     name: '',
     version: '',
+    index: false,
     origin: 'person',
     state: 'waiting',
     outcome: null,
@@ -461,5 +462,34 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   yield 'limited-bulk';
   await p.unroute(listUrl);
   await p.unroute(bulkUrl);
+  await p.unroute(bulksUrl);
+}
+
+/**
+ * The tab Downloads of a Debian remote with the reads of its index (Read the index, formats/debian.md R-DEB-036, Q-CUR-270): a read of
+ * a suite that runs, one of a component that ended, and the download of a version, answered in the browser.
+ */
+export async function* debDownloadsWalk(p: Page): AsyncGenerator<string> {
+  const rows = [
+    row({ id: '0193a1b2-0000-7000-8000-0000000000e1', name: 'bookworm', index: true, state: 'running', attempts: 1, files: 1, startedAt: at(-1) }),
+    row({
+      id: '0193a1b2-0000-7000-8000-0000000000e2', name: 'trixie/main', index: true, state: 'done', outcome: 'completed', attempts: 1, files: 3, stored: 3,
+      bytes: 20_699_584, startedAt: at(-9), finishedAt: at(-8),
+    }),
+    row({
+      id: '0193a1b2-0000-7000-8000-0000000000e3', name: 'libssl3t64', version: '3.5.1-1+deb13u1', index: false, state: 'done', outcome: 'completed', attempts: 1,
+      files: 1, stored: 1, bytes: 2_412_448, startedAt: at(-12), finishedAt: at(-12),
+    }),
+  ];
+  await p.route(listUrl, (route) =>
+    route.request().method() === 'GET'
+      ? answer<'RemoteDownloadPage'>(route, { items: rows, nextCursor: null, counts: { waiting: 0, running: 1, failed: 0, done: 2 }, limit: null })
+      : route.fallback(),
+  );
+  await p.route(bulksUrl, (route) => answer<'RemoteDownloadBulkPage'>(route, { items: [], nextCursor: null }));
+  await p.reload();
+  await expect(p.locator(rowsOfTab)).toHaveCount(3);
+  yield 'index';
+  await p.unroute(listUrl);
   await p.unroute(bulksUrl);
 }

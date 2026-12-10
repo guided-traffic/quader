@@ -44,7 +44,7 @@ func (s mirrorStore) scopeKeys(ctx context.Context, sc rows.MirrorScope) ([]stri
 			if rows.IsSources(ix.Path) && !sc.Sources {
 				continue
 			}
-			if (sc.AnyIndex && !rows.IsSources(ix.Path)) || rows.InScope(ix.Path, sc.Components, sc.Architectures) {
+			if (sc.AnyIndex && !rows.IsSources(ix.Path) && !rows.IsTranslation(ix.Path)) || rows.InScope(ix.Path, sc.Components, sc.Architectures) {
 				keys = append(keys, ix.Dir+"|"+ix.Path)
 			}
 		}

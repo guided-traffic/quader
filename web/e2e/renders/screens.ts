@@ -131,7 +131,7 @@ import {
 } from './bastions';
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
-import { downloadsWalk } from './downloads';
+import { debDownloadsWalk, downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
@@ -4321,7 +4321,8 @@ export const screens: readonly Screen[] = [
   { id: 'loading-states', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: loadingWalk, expected: upstreamExpected, de: ['power'], states: { list: { widths: [1440, 390] }, 'search-busy': { widths: [1440, 390] }, package: { widths: [1440, 390] }, preview: { widths: [1440, 390] }, page: { widths: [1440, 390] } } },
   { id: 'repository-oci-upstream-lookup', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamLookupWalk, expected: upstreamExpected, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
-  { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions },
+  { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
+  { id: 'repository-deb-downloads', path: `${O}/repositories/debian/downloads`, kinds: ['power'], walk: debDownloadsWalk, de: true },
   // An Ansible Galaxy remote's catalogue (R-ANS-047): the hits' tags and signed state, a namespace's downloads at the upstream, an opened
   // collection with its count, tags and signed state (namespaces.ts).
   { id: 'repository-ansible-upstream', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: galaxyUpstream, expected: upstreamExpected, de: true, tables: upstreamVersions },

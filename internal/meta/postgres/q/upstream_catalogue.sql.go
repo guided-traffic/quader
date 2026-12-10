@@ -132,7 +132,9 @@ SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.descr
    AND e.package > $4::text
    AND NOT EXISTS (
          SELECT 1 FROM unnest($5::text[]) AS w(p)
-          WHERE NOT (e.package ~ w.p OR e.provides ~ w.p OR (NOT $6::boolean AND e.description ~ w.p)))
+          WHERE NOT (e.package ~ w.p OR e.provides ~ w.p OR (NOT $6::boolean AND (e.description ~ w.p
+                 OR EXISTS (SELECT 1 FROM deb_remote_descriptions d
+                             WHERE d.repo_id = e.repo_id AND d.dir = e.dir AND d.md5 = e.description_md5 AND d.text ~ w.p)))))
  GROUP BY e.package
  ORDER BY e.package
  LIMIT $7::int
@@ -154,8 +156,9 @@ type CatalogueDebSearchRow struct {
 	Description string
 }
 
-// Every pattern must match the name or the Provides, or with names_only false the short description: patterns are the words in any
-// case (textfold.Pattern, Q-HA-511), each code point a bracket of escapes. One row per name, in byte order after the cursor, with the versions its rows list.
+// Every pattern must match the name or the Provides, or with names_only false the short description or the long description the row's
+// Description-md5 names in its directory (R-DEB-036, Q-CUR-269): patterns are the words in any case (textfold.Pattern, Q-HA-511), each code
+// point a bracket of escapes. One row per name, in byte order after the cursor, with the versions its rows list.
 func (q *Queries) CatalogueDebSearch(ctx context.Context, arg CatalogueDebSearchParams) ([]CatalogueDebSearchRow, error) {
 	rows, err := q.db.Query(ctx, catalogueDebSearch,
 		arg.RepoID,

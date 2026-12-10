@@ -252,7 +252,10 @@
             @if (r.version) {
               &ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="r.version" /></span>
             }
-            @if (r.delivery !== 'delivered') {
+            @if (r.index) {
+              <!-- A read of the upstream's index of the level the name is (Read the index, R-DEB-036, Q-CUR-270). -->
+              <span class="secondary" i18n="@@downloads.index">The upstream's index of this level, read for the search</span>
+            } @else if (r.delivery !== 'delivered') {
               <span class="secondary" i18n="@@downloads.not-delivered">Not delivered here: stored for examination</span>
             }
           </span>

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { appendPage } from '../../../api/pagination';
 import { ApiError } from '../../../api/problem';
+import { RemoteDownload, downloadActive } from '../../../api/remote-downloads-api';
 import { UpstreamCatalogue, UpstreamCatalogueApi, UpstreamHit, UpstreamUnknownLevel } from '../../../api/upstream-catalogue-api';
 import { SessionStore } from '../../../core/session-store';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live, refreshResource } from '../../../core/live-refresh';
@@ -36,6 +37,9 @@ import {
 } from './upstream-words';
 import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
+import { TechnicalDetails } from '../../../shared/technical-details';
+import { ValueTextView } from '../../../shared/value-list';
+import { failureSentence } from '../downloads/download-words';
 
 /** One page of packages the tab lists: a search's hits or a level's packages, with what the answer says about them. */
 interface ListPage {
@@ -55,6 +59,17 @@ interface UpstreamQuery {
   readonly name: string;
   readonly level: readonly string[];
   readonly namesOnly: boolean;
+}
+
+/** A read of the index the tab started (Read the index, Q-CUR-270): the level and its row in the queue. */
+interface IndexRead {
+  readonly path: readonly string[];
+  readonly row: RemoteDownload;
+}
+
+/** A level as a sentence names it: its parts joined by a slash with spaces (`trixie / main`). */
+function levelName(path: readonly string[]): string {
+  return path.join(' / ');
 }
 
 function levelOf(param: string | null): readonly string[] {
@@ -82,8 +97,10 @@ function levelOf(param: string | null): readonly string[] {
     RowDescription,
     RouterLink,
     Switch,
+    TechnicalDetails,
     UpstreamPackageView,
     UpstreamPopularity,
+    ValueTextView,
   ],
   providers: [UpstreamActions],
   templateUrl: './remote-upstream.html',
@@ -231,9 +248,9 @@ export class RemoteUpstream {
     live({
       reload: async () => {
         const repository = this.repository();
-        await Promise.all([refreshResource(this.capsRead, () => this.api.caps(repository)), this.refreshList()]);
+        await Promise.all([refreshResource(this.capsRead, () => this.api.caps(repository)), this.refreshList(), this.followIndexRead()]);
       },
-      every: () => (this.actions.unsettled() > 0 ? LIVE_FAST_MS : LIVE_IDLE_MS),
+      every: () => (this.actions.unsettled() > 0 || this.indexReading() ? LIVE_FAST_MS : LIVE_IDLE_MS),
     });
     // The field shows what the address holds: a search's text, else the name looked up.
     effect(() => {
@@ -409,6 +426,73 @@ export class RemoteUpstream {
       this.navigate(this.levelLink([name]));
       this.levelText.set('');
     }
+  }
+
+  // ---- Read the index (formats/debian.md R-DEB-036, Q-CUR-270) ----
+
+  /**
+   * Offered where the search reads the index Quader holds of the upstream (Debian), to whoever may fill the repository as a client
+   * would or manages it; the server decides again.
+   */
+  protected readonly mayReadIndex = computed(() => this.caps()?.search === 'index' && (this.actions.mayFill() || this.actions.manager()));
+  /** The read of the index started here, followed in place until it ends (R-UI-213). */
+  protected readonly indexRead = signal<IndexRead | null>(null);
+  /** A read waits or runs: the tab reads its row fast, and no second read starts. */
+  protected readonly indexReading = computed(() => {
+    const r = this.indexRead();
+    return !!r && downloadActive(r.row.state);
+  });
+  /** A start of a read is on its way to the server (R-UI-217). */
+  protected readonly indexBusy = computed(() => [...this.actions.busy()].some((k) => k.startsWith('index ')));
+
+  /** **Read the index** of the level shown. */
+  protected async readIndex(path: readonly string[]): Promise<void> {
+    if (this.indexReading()) return;
+    const row = await this.actions.readIndex(path);
+    if (row) this.indexRead.set({ path, row });
+  }
+
+  /** **Read the index** of the suite entered at a root that lists none yet: the read starts, and the tab opens the suite. */
+  protected async readEnteredIndex(): Promise<void> {
+    const name = this.levelText().trim();
+    if (name === '' || this.indexReading()) return;
+    const row = await this.actions.readIndex([name]);
+    if (!row) return;
+    this.indexRead.set({ path: [name], row });
+    this.navigate(this.levelLink([name]));
+    this.levelText.set('');
+  }
+
+  /** The row of a read that waits or runs, read again; when it ends done, the list and the counts are read again. */
+  private async followIndexRead(): Promise<void> {
+    const before = this.indexRead();
+    if (!before || !downloadActive(before.row.state)) return;
+    const row = await this.actions.readRow(before.row.id);
+    if (this.indexRead()?.row.id !== row.id) return;
+    this.indexRead.set({ ...before, row });
+    if (row.state === 'done') this.actions.changed.update((n) => n + 1);
+  }
+
+  protected indexReadingText(r: IndexRead): string {
+    return $localize`:@@upstream.index.reading:Reading the index of ${levelName(r.path)}:level: from the upstream.`;
+  }
+
+  protected indexDoneText(r: IndexRead): string {
+    if (r.row.stored === 0) {
+      return $localize`:@@upstream.index.current:The index of ${levelName(r.path)}:level: is up to date: Quader had read its index already.`;
+    }
+    return $localize`:@@upstream.index.done:The index of ${levelName(r.path)}:level: is read, and the search finds its packages. Index files read anew: ${r.row.stored}:read: of ${r.row.files}:files:.`;
+  }
+
+  protected indexFailedText(r: IndexRead): string {
+    return $localize`:@@upstream.index.failed:Reading the index of ${levelName(r.path)}:level: failed.`;
+  }
+
+  /** Why a read failed, in the screen's language from the failure's code (R-CUR-011); the server's own text is a technical detail. */
+  protected readonly sentence = failureSentence;
+
+  protected indexCancelledText(r: IndexRead): string {
+    return $localize`:@@upstream.index.cancelled:The read of the index of ${levelName(r.path)}:level: was cancelled.`;
   }
 
   /** **Download this sub-section…** at a level that holds packages: the preview first (R-CUR-010). */

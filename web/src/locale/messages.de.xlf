@@ -38626,7 +38626,7 @@
     <unit id="downloads.failure.address">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:36,37</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:379,380</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:382,383</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -38636,7 +38636,7 @@
     <unit id="downloads.failure.query-removed">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:37,39</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:380,382</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:383,385</note>
       </notes>
       <segment>
         <source>(shown without its query, which can carry a credential)</source>
@@ -38646,7 +38646,7 @@
     <unit id="downloads.failure.headers">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:40,41</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:391,392</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:394,395</note>
       </notes>
       <segment>
         <source>Headers of the limit</source>
@@ -38656,7 +38656,7 @@
     <unit id="downloads.failure.excerpt">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:49,50</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:400,401</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:403,404</note>
       </notes>
       <segment>
         <source>The start of the upstream&apos;s answer</source>
@@ -38666,7 +38666,7 @@
     <unit id="downloads.failure.upstream-withheld">
       <notes>
         <note category="location">src/app/features/repositories/downloads/download-limit-notice.html:53,57</note>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:404,407</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:407,410</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is shown to the repository&apos;s Maintainers and Owners.</source>
@@ -39647,9 +39647,18 @@
         <target>Der Upstream hat statt der Datei mit einer Seite geantwortet, meist einer Fehlerseite oder der Anmeldeseite eines Netzes; es wurde nichts gespeichert.</target>
       </segment>
     </unit>
+    <unit id="downloads.why.deb-signature">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:274</note>
+      </notes>
+      <segment>
+        <source>No key of the repository&apos;s upstream keys verifies the upstream&apos;s release, so Quader read none of its indexes. A Maintainer or Owner can check the upstream keys in the repository&apos;s settings.</source>
+        <target>Das Release des Upstreams lässt sich mit keinem Upstream-Schlüssel des Repositorys prüfen; Quader hat keinen seiner Indizes gelesen. Ein Maintainer oder Eigentümer kann die Upstream-Schlüssel in den Einstellungen des Repositorys prüfen.</target>
+      </segment>
+    </unit>
     <unit id="downloads.why.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:284</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:286</note>
       </notes>
       <segment>
         <source>The file is larger than the repository&apos;s limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository&apos;s settings.</source>
@@ -39658,7 +39667,7 @@
     </unit>
     <unit id="downloads.why.download-timeout">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:286</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:288</note>
       </notes>
       <segment>
         <source>The download took longer than its time limit. What it stored stays, and the next attempt goes on from there.</source>
@@ -39667,7 +39676,7 @@
     </unit>
     <unit id="downloads.why.vulnerability-blocked">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:288</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:290</note>
       </notes>
       <segment>
         <source>A vulnerability finding blocks this version in this repository, so it was not fetched.</source>
@@ -39676,7 +39685,7 @@
     </unit>
     <unit id="downloads.why.vulnerability-data">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:290</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:292</note>
       </notes>
       <segment>
         <source>The vulnerability data of this ecosystem is not complete and the repository blocks what it cannot check, so the version was not fetched.</source>
@@ -39685,7 +39694,7 @@
     </unit>
     <unit id="downloads.why.populate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:292</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:294</note>
       </notes>
       <segment>
         <source>Whoever started the download may read the repository but not bring new content into its cache.</source>
@@ -39694,7 +39703,7 @@
     </unit>
     <unit id="downloads.why.offline">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:302</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:304</note>
       </notes>
       <segment>
         <source>The repository is offline and the file is not in its cache, so Quader sent no request.</source>
@@ -39703,7 +39712,7 @@
     </unit>
     <unit id="downloads.why.spool-busy">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:304</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:306</note>
       </notes>
       <segment>
         <source>The space for downloads in progress is full; the next attempt waits for room.</source>
@@ -39712,7 +39721,7 @@
     </unit>
     <unit id="downloads.why.preempted">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:306</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:308</note>
       </notes>
       <segment>
         <source>A client&apos;s fetch took the repository&apos;s place for downloads ahead; the download goes on with its next attempt.</source>
@@ -39721,7 +39730,7 @@
     </unit>
     <unit id="downloads.why.database">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:308</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:310</note>
       </notes>
       <segment>
         <source>The database answered too slowly. A later attempt may succeed.</source>
@@ -39730,7 +39739,7 @@
     </unit>
     <unit id="downloads.why.no-sections">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:318</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:320</note>
       </notes>
       <segment>
         <source>The upstream of this repository lists no sub-sections, so a sub-section cannot be downloaded. Download its packages one by one.</source>
@@ -39739,7 +39748,7 @@
     </unit>
     <unit id="downloads.why.no-catalogue">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:320</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:322</note>
       </notes>
       <segment>
         <source>This server cannot read the upstream&apos;s lists for a bulk download. Start it again; if it fails again, an administrator finds the cause in the server&apos;s log.</source>
@@ -39748,7 +39757,7 @@
     </unit>
     <unit id="downloads.why.bulk-versions">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:322</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:324</note>
       </notes>
       <segment>
         <source>The bulk download queued as many versions as its limit allows and adds no more.</source>
@@ -39757,7 +39766,7 @@
     </unit>
     <unit id="downloads.why.bulk-bytes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:324</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:326</note>
       </notes>
       <segment>
         <source>The announced sizes of the queued versions reach the bulk download&apos;s size limit; it adds no more.</source>
@@ -39766,7 +39775,7 @@
     </unit>
     <unit id="downloads.why.bulk-stored">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:326</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:328</note>
       </notes>
       <segment>
         <source>The versions of the bulk download stored as much as its size limit allows; it adds no more.</source>
@@ -39775,7 +39784,7 @@
     </unit>
     <unit id="downloads.why.bulk-quota">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:328</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:330</note>
       </notes>
       <segment>
         <source>The project holds its storage quota; the bulk download adds no more.</source>
@@ -39784,7 +39793,7 @@
     </unit>
     <unit id="downloads.why.bulk-capacity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:330</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:332</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage reached its warning level; the bulk download adds no more.</source>
@@ -39793,7 +39802,7 @@
     </unit>
     <unit id="downloads.why.class.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:340</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:342</note>
       </notes>
       <segment>
         <source>The upstream does not have this file. Check the package&apos;s name and version.</source>
@@ -39802,7 +39811,7 @@
     </unit>
     <unit id="downloads.why.class.auth">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:342</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:344</note>
       </notes>
       <segment>
         <source>The upstream refused the repository&apos;s credentials. A Maintainer or Owner checks them in the repository&apos;s settings.</source>
@@ -39811,7 +39820,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited-wait">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:345</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:347</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it and asked to wait <ph id="0" equiv="seconds" disp="retryAfter"/> s; the next attempt waits that long.</source>
@@ -39820,7 +39829,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:346</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it; the next attempt waits.</source>
@@ -39829,7 +39838,7 @@
     </unit>
     <unit id="downloads.why.class.upstream-error">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:350</note>
       </notes>
       <segment>
         <source>The upstream answered with an error of its own. A later attempt may succeed.</source>
@@ -39838,7 +39847,7 @@
     </unit>
     <unit id="downloads.why.class.unexpected">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:350</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:352</note>
       </notes>
       <segment>
         <source>The upstream answered in a way Quader does not expect here, so nothing was stored.</source>
@@ -39847,7 +39856,7 @@
     </unit>
     <unit id="downloads.why.class.network">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:352</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:354</note>
       </notes>
       <segment>
         <source>Quader could not reach the upstream. Check the upstream&apos;s address in the repository&apos;s settings; an administrator checks the network and the proxy.</source>
@@ -39856,7 +39865,7 @@
     </unit>
     <unit id="downloads.why.class.tls-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:355</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:357</note>
       </notes>
       <segment>
         <source>This installation does not trust the certificate of <ph id="0" equiv="host" disp="h"/>. An administrator adds the certificate authority that signed it.</source>
@@ -39865,7 +39874,7 @@
     </unit>
     <unit id="downloads.why.class.tls">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
       </notes>
       <segment>
         <source>This installation does not trust the upstream&apos;s certificate. An administrator adds the certificate authority that signed it.</source>
@@ -39874,7 +39883,7 @@
     </unit>
     <unit id="downloads.why.class.egress-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:359</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:361</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to <ph id="0" equiv="host" disp="h"/>. An administrator decides which addresses Quader may reach.</source>
@@ -39883,7 +39892,7 @@
     </unit>
     <unit id="downloads.why.class.egress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:360</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to the upstream&apos;s address. An administrator decides which addresses Quader may reach.</source>
@@ -39892,7 +39901,7 @@
     </unit>
     <unit id="downloads.why.class.integrity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:364</note>
       </notes>
       <segment>
         <source>The file failed its integrity check, so it was not stored.</source>
@@ -39901,7 +39910,7 @@
     </unit>
     <unit id="downloads.why.class.content-refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:364</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
       </notes>
       <segment>
         <source>The file has a structure Quader does not read, so it was not stored.</source>
@@ -39910,7 +39919,7 @@
     </unit>
     <unit id="downloads.why.class.gate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
       </notes>
       <segment>
         <source>A check of this repository refused the file before it was fetched.</source>
@@ -39919,7 +39928,7 @@
     </unit>
     <unit id="downloads.why.class.circuit">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
       </notes>
       <segment>
         <source>The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.</source>
@@ -39928,7 +39937,7 @@
     </unit>
     <unit id="downloads.why.class.bound">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
       </notes>
       <segment>
         <source>The download reached a limit. What it stored stays.</source>
@@ -39937,7 +39946,7 @@
     </unit>
     <unit id="downloads.why.class.storage">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:374</note>
       </notes>
       <segment>
         <source>The file could not be stored. A later attempt may succeed.</source>
@@ -39946,7 +39955,7 @@
     </unit>
     <unit id="downloads.why.class.internal">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:374</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:376</note>
       </notes>
       <segment>
         <source>The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server&apos;s log.</source>
@@ -39955,7 +39964,7 @@
     </unit>
     <unit id="sync.interval.day">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:388</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:390</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every day, the interval of this repository.</source>
@@ -39964,7 +39973,7 @@
     </unit>
     <unit id="sync.interval.days">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:389</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:391</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="days"/> days, the interval of this repository.</source>
@@ -39973,7 +39982,7 @@
     </unit>
     <unit id="sync.interval.hour">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:393</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:395</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every hour, the interval of this repository.</source>
@@ -39982,7 +39991,7 @@
     </unit>
     <unit id="sync.interval.hours">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:394</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:396</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="hours"/> hours, the interval of this repository.</source>
@@ -39991,7 +40000,7 @@
     </unit>
     <unit id="sync.interval.minutes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:396</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:398</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="minutes"/> minutes, the interval of this repository.</source>
@@ -40182,9 +40191,18 @@
         <target>Die Downloads werden geladen.</target>
       </segment>
     </unit>
+    <unit id="downloads.index">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:257,258</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s index of this level, read for the search</source>
+        <target>Der Index dieser Ebene beim Upstream, für die Suche gelesen</target>
+      </segment>
+    </unit>
     <unit id="downloads.not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:256,258</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:259,261</note>
       </notes>
       <segment>
         <source>Not delivered here: stored for examination</source>
@@ -40193,7 +40211,7 @@
     </unit>
     <unit id="downloads.occurrences">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:268</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:271</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.occurrences }}"/> times</source>
@@ -40202,7 +40220,7 @@
     </unit>
     <unit id="downloads.next-attempt">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:319</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:322</note>
       </notes>
       <segment>
         <source>next</source>
@@ -40211,7 +40229,7 @@
     </unit>
     <unit id="downloads.progress.refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:326</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:329</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.refused }}"/> refused by a gate</source>
@@ -40220,7 +40238,7 @@
     </unit>
     <unit id="downloads.failure.title">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:362</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:365</note>
       </notes>
       <segment>
         <source>Failure of attempt <ph id="0" equiv="INTERPOLATION" disp="{{ f.attempt }}"/></source>
@@ -40229,7 +40247,7 @@
     </unit>
     <unit id="downloads.failure.class">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:368,369</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:371,372</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -40238,7 +40256,7 @@
     </unit>
     <unit id="downloads.failure.step">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:370,371</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:373,374</note>
       </notes>
       <segment>
         <source>Step</source>
@@ -40247,7 +40265,7 @@
     </unit>
     <unit id="downloads.failure.code">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:372,373</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:375,376</note>
       </notes>
       <segment>
         <source>Code</source>
@@ -40256,7 +40274,7 @@
     </unit>
     <unit id="downloads.failure.file">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:375,376</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:378,379</note>
       </notes>
       <segment>
         <source>File</source>
@@ -40265,7 +40283,7 @@
     </unit>
     <unit id="downloads.failure.status">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:383,384</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:386,387</note>
       </notes>
       <segment>
         <source>Upstream status</source>
@@ -40274,7 +40292,7 @@
     </unit>
     <unit id="downloads.failure.retry-after">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:387,388</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:390,391</note>
       </notes>
       <segment>
         <source>Retry-After</source>
@@ -40283,7 +40301,7 @@
     </unit>
     <unit id="downloads.failure.seconds">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:388,389</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:391,392</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ f.retryAfter }}"/> s</source>
@@ -40292,8 +40310,8 @@
     </unit>
     <unit id="downloads.fact.started-by">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:409,410</note>
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:412,413</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:415,416</note>
       </notes>
       <segment>
         <source>Started by</source>
@@ -40302,7 +40320,7 @@
     </unit>
     <unit id="downloads.fact.started-by-you">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:411</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:414</note>
       </notes>
       <segment>
         <source>You</source>
@@ -40311,7 +40329,7 @@
     </unit>
     <unit id="downloads.fact.queued">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:415,416</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:418,419</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -40320,7 +40338,7 @@
     </unit>
     <unit id="downloads.fact.started">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:418,419</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:421,422</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -40329,7 +40347,7 @@
     </unit>
     <unit id="downloads.fact.finished">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:422,423</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:425,426</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -40338,7 +40356,7 @@
     </unit>
     <unit id="downloads.fact.files">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:426,427</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:429,430</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -40347,7 +40365,7 @@
     </unit>
     <unit id="downloads.fact.files-value">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:427,428</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:430,431</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.files }}"/> named, <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.stored }}"/> stored, <ph id="2" equiv="INTERPOLATION_2" disp="{{ r.present }}"/> already stored, <ph id="3" equiv="INTERPOLATION_3" disp="{{ r.refused }}"/> refused</source>
@@ -40356,7 +40374,7 @@
     </unit>
     <unit id="downloads.fact.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:430,431</note>
+        <note category="location">src/app/features/repositories/downloads/remote-downloads.html:433,434</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -48432,16 +48450,26 @@
     </unit>
     <unit id="upstream.level.open">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:113,115</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:113,114</note>
       </notes>
       <segment>
         <source>Open</source>
         <target>Öffnen</target>
       </segment>
     </unit>
+    <unit id="upstream.index.read">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:123,125</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:144,146</note>
+      </notes>
+      <segment>
+        <source>Read the index</source>
+        <target>Index lesen</target>
+      </segment>
+    </unit>
     <unit id="upstream.level.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:119,122</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:130,132</note>
       </notes>
       <segment>
         <source>Download this sub-section…</source>
@@ -48450,7 +48478,7 @@
     </unit>
     <unit id="upstream.search.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:124,128</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:184,188</note>
       </notes>
       <segment>
         <source>Clear the search</source>
@@ -48459,7 +48487,7 @@
     </unit>
     <unit id="upstream.cache.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:212,213</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:272,273</note>
         <note category="location">src/app/features/repositories/upstream/upstream-package.html:196,197</note>
       </notes>
       <segment>
@@ -48469,7 +48497,7 @@
     </unit>
     <unit id="upstream.cache.not-stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:214,216</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:274,276</note>
         <note category="location">src/app/features/repositories/upstream/upstream-package.html:198,200</note>
       </notes>
       <segment>
@@ -48479,7 +48507,7 @@
     </unit>
     <unit id="upstream.start.search-image">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:236,238</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:296,298</note>
       </notes>
       <segment>
         <source>Search the upstream, or look an image up by its full name, to see its tags.</source>
@@ -48488,7 +48516,7 @@
     </unit>
     <unit id="upstream.start.lookup-image">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:238,240</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:298,300</note>
       </notes>
       <segment>
         <source>Look an image up by its full name to see its tags.</source>
@@ -48497,7 +48525,7 @@
     </unit>
     <unit id="upstream.start.search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:241,243</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:301,303</note>
       </notes>
       <segment>
         <source>Search the upstream, or look a package up by its exact name, to see its versions.</source>
@@ -48506,7 +48534,7 @@
     </unit>
     <unit id="upstream.start.lookup">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:243,246</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:303,306</note>
       </notes>
       <segment>
         <source>Look a package up by its exact name to see its versions.</source>
@@ -48515,7 +48543,7 @@
     </unit>
     <unit id="upstream.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:248,250</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:308,310</note>
       </notes>
       <segment>
         <source>Reading what the upstream offers.</source>
@@ -48524,7 +48552,7 @@
     </unit>
     <unit id="upstream.results.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:209</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:226</note>
       </notes>
       <segment>
         <source>Packages of the upstream that match the search</source>
@@ -48533,7 +48561,7 @@
     </unit>
     <unit id="upstream.level.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:210</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:227</note>
       </notes>
       <segment>
         <source>Packages of the upstream at this level</source>
@@ -48542,7 +48570,7 @@
     </unit>
     <unit id="upstream.col.latest">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:214</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:231</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -48551,7 +48579,7 @@
     </unit>
     <unit id="upstream.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:215</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:232</note>
       </notes>
       <segment>
         <source>State</source>
@@ -48560,16 +48588,61 @@
     </unit>
     <unit id="upstream.col.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:216</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:233</note>
       </notes>
       <segment>
         <source>Cache</source>
         <target>Cache</target>
       </segment>
     </unit>
+    <unit id="upstream.index.reading">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:477</note>
+      </notes>
+      <segment>
+        <source>Reading the index of <ph id="0" equiv="level" disp="levelName(r.path)"/> from the upstream.</source>
+        <target>Der Index von <ph id="0" equiv="level" disp="levelName(r.path)"/> wird vom Upstream gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.index.current">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:482</note>
+      </notes>
+      <segment>
+        <source>The index of <ph id="0" equiv="level" disp="levelName(r.path)"/> is up to date: Quader had read its index already.</source>
+        <target>Der Index von <ph id="0" equiv="level" disp="levelName(r.path)"/> ist aktuell: Quader hatte ihn bereits gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.index.done">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:484</note>
+      </notes>
+      <segment>
+        <source>The index of <ph id="0" equiv="level" disp="levelName(r.path)"/> is read, and the search finds its packages. Index files read anew: <ph id="1" equiv="read" disp="r.row.stored"/> of <ph id="2" equiv="files" disp="r.row.files"/>.</source>
+        <target>Der Index von <ph id="0" equiv="level" disp="levelName(r.path)"/> ist gelesen, und die Suche findet seine Pakete. Neu gelesene Indexdateien: <ph id="1" equiv="read" disp="r.row.stored"/> von <ph id="2" equiv="files" disp="r.row.files"/>.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.index.failed">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:488</note>
+      </notes>
+      <segment>
+        <source>Reading the index of <ph id="0" equiv="level" disp="levelName(r.path)"/> failed.</source>
+        <target>Das Lesen des Index von <ph id="0" equiv="level" disp="levelName(r.path)"/> ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.index.cancelled">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:495</note>
+      </notes>
+      <segment>
+        <source>The read of the index of <ph id="0" equiv="level" disp="levelName(r.path)"/> was cancelled.</source>
+        <target>Das Lesen des Index von <ph id="0" equiv="level" disp="levelName(r.path)"/> wurde abgebrochen.</target>
+      </segment>
+    </unit>
     <unit id="upstream.preview.title-section">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:418</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:502</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="section" disp="path.join(&apos; / &apos;)"/></source>
@@ -48578,7 +48651,7 @@
     </unit>
     <unit id="upstream.row.open">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:437</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:521</note>
       </notes>
       <segment>
         <source>Versions of <ph id="0" equiv="name" disp="h.name"/></source>
@@ -48587,7 +48660,7 @@
     </unit>
     <unit id="upstream.results.total-window">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:467</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:551</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits; the upstream shows at most the first <ph id="1" equiv="window" disp="groupedCount(window)"/></source>
@@ -48596,7 +48669,7 @@
     </unit>
     <unit id="upstream.results.total-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:469</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:553</note>
       </notes>
       <segment>
         <source>1 hit</source>
@@ -48605,7 +48678,7 @@
     </unit>
     <unit id="upstream.results.total">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:469</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:553</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits</source>
@@ -48614,7 +48687,7 @@
     </unit>
     <unit id="upstream.results.withheld-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:477</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:561</note>
       </notes>
       <segment>
         <source>1 hit is not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -48623,7 +48696,7 @@
     </unit>
     <unit id="upstream.results.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:478</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:562</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> hits are not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -48632,7 +48705,7 @@
     </unit>
     <unit id="upstream.results.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:483</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:567</note>
       </notes>
       <segment>
         <source>Searching the upstream for “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -48641,7 +48714,7 @@
     </unit>
     <unit id="upstream.level.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:484</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:568</note>
       </notes>
       <segment>
         <source>Reading the upstream&apos;s packages at this level.</source>
@@ -48650,7 +48723,7 @@
     </unit>
     <unit id="upstream.results.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:488</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:572</note>
       </notes>
       <segment>
         <source>No package of the upstream matches “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -48659,7 +48732,7 @@
     </unit>
     <unit id="upstream.level.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:496</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:580</note>
       </notes>
       <segment>
         <source>This level lists no package.</source>
@@ -48668,7 +48741,7 @@
     </unit>
     <unit id="upstream.search.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:511</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:595</note>
       </notes>
       <segment>
         <source>Search the upstream</source>
@@ -48677,7 +48750,7 @@
     </unit>
     <unit id="upstream.search.label-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:513</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:597</note>
       </notes>
       <segment>
         <source>Search the index</source>
@@ -48686,7 +48759,7 @@
     </unit>
     <unit id="upstream.lookup.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:515</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:599</note>
       </notes>
       <segment>
         <source>Look up by name</source>
@@ -48947,7 +49020,7 @@
     </unit>
     <unit id="upstream.download.sync-started">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:157</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:173</note>
       </notes>
       <segment>
         <source>Kept in sync: the first run has started, and the tab Downloads lists the sync.</source>
@@ -48956,7 +49029,7 @@
     </unit>
     <unit id="upstream.download.bulk-started">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:163</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:179</note>
       </notes>
       <segment>
         <source>The bulk download has started; Quader reads its versions first, then queues them.</source>
@@ -48965,7 +49038,7 @@
     </unit>
     <unit id="upstream.switch.package-on-title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:221</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:237</note>
       </notes>
       <segment>
         <source>Allow every version of <ph id="0" equiv="name" disp="name"/>?</source>
@@ -48974,7 +49047,7 @@
     </unit>
     <unit id="upstream.switch.package-off-title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:222</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:238</note>
       </notes>
       <segment>
         <source>Block every version of <ph id="0" equiv="name" disp="name"/>?</source>
@@ -48983,7 +49056,7 @@
     </unit>
     <unit id="upstream.switch.reset">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:224</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:240</note>
       </notes>
       <segment>
         <source>Reset them: every version follows the package</source>
@@ -48992,7 +49065,7 @@
     </unit>
     <unit id="upstream.switch.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:226</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:242</note>
       </notes>
       <segment>
         <source>Allow</source>
@@ -49001,7 +49074,7 @@
     </unit>
     <unit id="upstream.switch.block">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:226</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:242</note>
       </notes>
       <segment>
         <source>Block</source>
@@ -49010,7 +49083,7 @@
     </unit>
     <unit id="upstream.range.saved">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:257</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:273</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="data.name"/> is delivered with the versions <ph id="1" equiv="bounds" disp="rangeBoundsText(range)"/>.</source>
@@ -49019,7 +49092,7 @@
     </unit>
     <unit id="upstream.range.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:258</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:274</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="data.name"/> is delivered with every version.</source>
@@ -49028,7 +49101,7 @@
     </unit>
     <unit id="upstream.request.created">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:271</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:287</note>
       </notes>
       <segment>
         <source>Your request for <ph id="0" equiv="subject" disp="subjectText(s)"/> is sent to those who may allow it.</source>
@@ -49037,7 +49110,7 @@
     </unit>
     <unit id="upstream.discard.title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:277</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:293</note>
       </notes>
       <segment>
         <source>Discard <ph id="0" equiv="subject" disp="subjectText(s)"/>?</source>
@@ -49046,7 +49119,7 @@
     </unit>
     <unit id="upstream.discard.text">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:278</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:294</note>
       </notes>
       <segment>
         <source>The files fetched for examination are removed from the cache. A version the rules deliver is never discarded.</source>
@@ -49055,7 +49128,7 @@
     </unit>
     <unit id="upstream.discard.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:279</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:295</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -49064,7 +49137,7 @@
     </unit>
     <unit id="upstream.discard.versions-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:287</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:303</note>
       </notes>
       <segment>
         <source>1 version</source>
@@ -49073,7 +49146,7 @@
     </unit>
     <unit id="upstream.discard.versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:287</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:303</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="out.versions.length"/> versions</source>
@@ -49082,7 +49155,7 @@
     </unit>
     <unit id="upstream.discard.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:288</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:304</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -49091,7 +49164,7 @@
     </unit>
     <unit id="upstream.discard.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:288</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:304</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="out.files"/> files</source>
@@ -49100,7 +49173,7 @@
     </unit>
     <unit id="upstream.discard.done">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:289</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:305</note>
       </notes>
       <segment>
         <source>Discarded: <ph id="0" equiv="versions" disp="versions"/>, <ph id="1" equiv="files" disp="files"/>.</source>
@@ -49109,7 +49182,7 @@
     </unit>
     <unit id="upstream.switch.delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:304</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:320</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="subject"/> is delivered.</source>
@@ -49118,7 +49191,7 @@
     </unit>
     <unit id="upstream.switch.not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:305</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:321</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="subject"/> is not delivered.</source>
@@ -49127,7 +49200,7 @@
     </unit>
     <unit id="upstream.switch.package-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:311</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:327</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is delivered with every version that has no setting of its own, future ones included.</source>
@@ -49136,7 +49209,7 @@
     </unit>
     <unit id="upstream.switch.package-not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:312</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:328</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is not delivered, apart from the versions that have a setting of their own.</source>
@@ -49145,7 +49218,7 @@
     </unit>
     <unit id="upstream.switch.own-one-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:319</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:335</note>
       </notes>
       <segment>
         <source>One version has a setting of its own: it is allowed. It is kept unless you reset it.</source>
@@ -49154,7 +49227,7 @@
     </unit>
     <unit id="upstream.switch.own-one-blocked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:320</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:336</note>
       </notes>
       <segment>
         <source>One version has a setting of its own: it is blocked. It is kept unless you reset it.</source>
@@ -49163,7 +49236,7 @@
     </unit>
     <unit id="upstream.switch.own-many">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:322</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-actions.ts:338</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="own"/> versions have settings of their own: <ph id="1" equiv="allowed" disp="allow"/> allowed, <ph id="2" equiv="blocked" disp="block"/> blocked. They are kept unless you reset them.</source>
@@ -50009,8 +50082,8 @@
         <note category="location">src/app/features/repositories/upstream/upstream-words.ts:134</note>
       </notes>
       <segment>
-        <source>Search for words of a package&apos;s name or short description, for example nginx; Quader searches only the suites whose index it has read.</source>
-        <target>Suchen Sie nach Wörtern aus dem Namen oder der Kurzbeschreibung eines Pakets, z. B. nginx; Quader durchsucht nur die Suites, deren Index es gelesen hat.</target>
+        <source>Search for words of a package&apos;s name or description, for example nginx; Quader searches only the suites whose index it has read.</source>
+        <target>Suchen Sie nach Wörtern aus dem Namen oder der Beschreibung eines Pakets, z. B. nginx; Quader durchsucht nur die Suites, deren Index es gelesen hat.</target>
       </segment>
     </unit>
     <unit id="upstream.hint.no-search">

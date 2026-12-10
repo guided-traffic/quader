@@ -63,6 +63,17 @@ APT checks the signature of every index, so the class decides whom the client tr
 
 A reader who may not fill the remote (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what the remote has cached, signed with the same key, at the next index check after a file is cached. A local repository signs with its own key, as a virtual one does. Point clients at the remote to mirror an archive without a key exchange; at a virtual repository over the remote when builds must keep installing what the upstream removed, or when the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Any suite of the archive works through a remote, also a flat one (`./`). Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
 
+## Search the upstream
+
+The tab **Upstream** of a remote searches the indexes the remote holds, as `apt search` does: every word must occur in the package's
+name, its `Provides`, or its short or long description; **Names only** searches the name and `Provides` alone. A suite is searchable once
+a client ran `apt update` through the remote, or once you chose **Read the index** at the suite, a component or an architecture (or beside
+the **Suite** field, for a suite the tab does not list yet). The read fetches the suite's signed release, verified with the
+**Upstream keys**, and the level's `Packages` with the architecture `all` and its `Translation-en`; a suite reads the components and
+architectures of the mirror settings, by default `main` and `amd64`. It is a row on the tab **Downloads**, charged to you
+([Downloads into a remote's cache](../administer/remote-downloads.md)), and the tab shows its progress in place until it is read.
+A read of trixie's `main` and `amd64` (about 21 MB) took 17 seconds in Quader's measurement.
+
 ## Keys and clocks
 
 Every `Release` is dated a minute behind the database's clock. A client whose clock trails by about a minute or more fails with `not valid yet` or a failed signature check: keep clients on synchronized time.

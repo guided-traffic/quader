@@ -354,7 +354,9 @@ MD5Sum and SHA1 answer 404), a patch below a `*.diff` directory, or content. The
 
 **Rows** ([remote_store.go](../../internal/formatdata/deb/remote_store.go), [deb_remote.sql](../../internal/meta/postgres/queries/deb_remote.sql)):
 `deb_remote_releases` (the stored documents, `verified_by`, `floor_date`, the `absent` record), `deb_remote_files` (the files the current release lists
-and, for `deb.by_hash_keep`, the replaced one's), `deb_remote_indexes` and `deb_remote_entries` (the parse). Writers of one directory take an advisory
+and, for `deb.by_hash_keep`, the replaced one's), `deb_remote_indexes` and `deb_remote_entries` (the parse), and `deb_remote_descriptions` (the long
+descriptions of an index's `Translation-en` and of the records' own `Description`, keyed by `Description-md5`, which the upstream search matches;
+[remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), Q-CUR-269). Writers of one directory take an advisory
 lock of the directory. `RecordRelease` is the single place that decides the floor.
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
@@ -707,10 +709,10 @@ and its CI job `e2e-deb` (WP10), the UI (WP11), the documentation (WP12) and the
 
 Not built, or not proven:
 
-- The upstream catalogue and the delivery rules of a Debian remote (R-DEB-036, a package of T-24,
-  [remote-curation.md](remote-curation.md)): migration [00114](../../internal/meta/postgres/migrations/00114_remote_curation.sql) lays
-  the columns `provides`, `description` and `description_md5` of `deb_remote_entries` and the table `deb_remote_descriptions`; the parse
-  that fills them, the search, **Read the index** and the rules are not built, and nothing writes those columns yet.
+- The long descriptions of `Translation-en` (R-DEB-036,
+  [Q-CUR-269](../spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5))
+  are proven at the unit tier only: the counting stub archive serves no `i18n/Translation-en`, so the integration case
+  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` finds a word of a long description the stub's `Packages` carries inline.
 - The virtual class enqueues its build after a member's publication has committed, not in it (H-726). `member_expired` and the dropping of a member's recorded
   `Date` are integration cases of `debvirtual` besides their unit rules: a member whose stored copy was evicted and whose upstream serves a
   release past its `Valid-Until` fails the build (`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver`; while a verified copy is stored, a

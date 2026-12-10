@@ -15,6 +15,7 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 | **Download for examination** | A version the repository does not deliver: stored and scanned, not served. **Discard** removes it |
 | **Download every version…** of a package | The versions of a range: **From version**, **Up to version** (**included** or **below it**), **Include pre-releases**, **At most this many versions** |
 | **Download this sub-section…** of a level | The packages of a Debian architecture, an npm scope of the public registry, or an image or Galaxy namespace |
+| **Read the index** of a Debian suite, component or architecture | No package: the level's signed release, its `Packages` and its `Translation-en`, so the search finds its packages by name and description. Charged to you, as an `apt update` would be; the tab shows its progress until it is read ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)) |
 
 Both bulk downloads open a preview of versions and bytes, what is stored already and what is not delivered, with bounds you may lower.
 Versions compare in the format's own order; a tag that names no version, such as `latest`, lies outside every range.

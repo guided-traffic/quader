@@ -144,6 +144,20 @@ SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(index_path)::tex
                unnest(sqlc.arg(provides)::text[]) AS pr, unnest(sqlc.arg(descriptions)::text[]) AS d,
                unnest(sqlc.arg(description_md5s)::text[]) AS m) AS e;
 
+-- name: DebRemoteDeleteDescriptions :exec
+-- The long descriptions an index gave (R-DEB-036): replaced with its rows.
+DELETE FROM deb_remote_descriptions
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND index_path = sqlc.arg(path)::text;
+
+-- name: DebRemoteInsertDescriptions :exec
+-- The long descriptions of a parsed index (R-DEB-036, Q-CUR-269): an English translation's, or the continuation lines of a Packages
+-- record's Description, each under the Description-md5 a row of a Packages index names it by. A description an index repeats is kept
+-- once.
+INSERT INTO deb_remote_descriptions (repo_id, dir, index_path, md5, text)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(index_path)::text, d.m, d.t
+  FROM (SELECT unnest(sqlc.arg(md5s)::text[]) AS m, unnest(sqlc.arg(texts)::text[]) AS t) AS d
+ON CONFLICT (repo_id, dir, index_path, md5) DO NOTHING;
+
 -- name: DebRemoteDeleteIndex :exec
 DELETE FROM deb_remote_indexes WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text;
 

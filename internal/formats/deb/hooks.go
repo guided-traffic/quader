@@ -46,7 +46,8 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 // catalogue and a download ahead of a version to name (R-CUR-007, R-CUR-010; found by the leg deb's case of the curation, Q-CUR-162).
 // The SHA-512 of an index is not stored, so the file is not matched by its digest: the directory's Packages is enqueued, and the job
 // reads the index the current release names for it, by its SHA-256, and does nothing for one it parsed already or one the release does
-// not list (Q-DEB-16, Q-DEB-36). A by-hash file of another directory (i18n, source, a Contents file's) has no Packages index.
+// not list (Q-DEB-16, Q-DEB-36). A by-hash file of an i18n directory enqueues its English translation the same way, whose long
+// descriptions the catalogue's search reads (Q-CUR-269); one of another directory (source, a Contents file's) enqueues nothing.
 func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	st, err := storeOf(c.Data)
 	if err != nil {
@@ -57,10 +58,15 @@ func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) err
 		return err
 	}
 	indexDir, _, found := strings.Cut(rel, "/"+DirByHash+"/")
-	if !found || !strings.HasPrefix(path.Base(indexDir), "binary-") {
-		return nil
+	switch {
+	case found && strings.HasPrefix(path.Base(indexDir), "binary-"):
+		return st.EnqueueParse(ctx, tx, c.Repo.ID, dir, indexDir+"/Packages")
+	case found && path.Base(indexDir) == "i18n":
+		// APT fetches Translation-en beside the Packages indexes; the job reads the one the release names and does nothing where it
+		// names none (Q-CUR-269).
+		return st.EnqueueParse(ctx, tx, c.Repo.ID, dir, indexDir+"/"+rows.TranslationName)
 	}
-	return st.EnqueueParse(ctx, tx, c.Repo.ID, dir, indexDir+"/Packages")
+	return nil
 }
 
 // commitFill records the package file a remote repository cached as a version of its package, so that the repository lists what was

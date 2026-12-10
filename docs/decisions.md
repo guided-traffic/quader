@@ -12210,10 +12210,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-137 questions on [spec/remote-curation.md](spec/remote-curation.md).
+140 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 137 questions</summary>
+<summary>Q-CUR: 140 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12354,6 +12354,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-266](spec/remote-curation.md#q-cur-266--the-wiki-check-of-the-readme-is-the-handlers) | The wiki check of the README is the handler's | Decided by the development agent | (a) The handler asks the wiki for the package in the question form before the engine sends anything; refused: `404`, and the package answer's `readme: false` | — |
 | [Q-CUR-267](spec/remote-curation.md#q-cur-267--a-package-the-rules-block-still-shows-its-documentation) | A package the rules block still shows its documentation | Decided by the development agent | (a): delivery rules decide what is delivered, not what is read about. | — |
 | [Q-CUR-268](spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row) | What an upstream wrote into a failure is shown to who manages the repository or started the row | Decided by the owner on 2026-12-02 | (b), the owner's. | — |
+| [Q-CUR-269](spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5) | Debian's long descriptions come from Translation-en and from a Packages record's own lines, under apt's Description-md5 | Decided by the development agent while building the rest of T-24 | (a). apt's md5 (the field's value with `\n ` before each continuation line and a final newline) was checked against 2,000 paragraphs of trixie's `Translation-en`: all equal. | — |
+| [Q-CUR-270](spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run) | Read the index is a row of the download queue, charged to who starts it, parsed in its run | Decided by the development agent while building the rest of T-24 | (a) A row of the queue (origin `person`, its probe `{"index": true}`, its name the level as the levels API spells it, its version empty); its run reads the release and the level's indexes through the row's upstream and parses them in the run | — |
+| [Q-CUR-271](spec/remote-curation.md#q-cur-271--the-gauge-of-open-requests-is-set-by-the-dispatch-task-with-the-queues-gauges) | The gauge of open requests is set by the dispatch task with the queue's gauges | Decided by the development agent while building the rest of T-24 | (a) `quader_remote_delivery_requests_open{repo}` in the queue's metrics, set by `remote-downloads-dispatch` every minute from `DeliveryRequestsOpenCounts`, as `quader_remote_downloads` is | — |
 
 </details>
 

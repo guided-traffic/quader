@@ -383,6 +383,9 @@ type RemoteCaps struct {
 	// VersionProbe names what a download of one version starts from (remote-curation.md R-CUR-011); nil for an adapter that cannot
 	// name it, whose downloads of a version without a probe fail at the step plan. A [Catalogue] implements it.
 	VersionProbe VersionProber
+	// Index reads the index of a level of the upstream that the catalogue searches (formats/debian.md R-DEB-036, Q-CUR-270); nil for a
+	// format whose catalogue holds no index of its upstream.
+	Index IndexReader
 	// Hint reads the answer of the upstream test's probe (R-REPO-024, ADR-329); nil for an adapter that adds nothing to the test.
 	Hint ProbeHinter
 }

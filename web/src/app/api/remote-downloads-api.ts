@@ -117,7 +117,12 @@ export abstract class RemoteDownloadsApi {
   abstract cancelBulk(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownloadBulk>;
   /** `POST …/downloads/preview`: what the download would fetch, with the bounds that hold (R-CUR-010). */
   abstract preview(repository: string, request: RemoteDownloadRequest): Promise<RemoteDownloadPreview>;
-  /** `POST …/downloads`: the row of one version, or the bulk of a package or a sub-section (R-CUR-010). */
+  /** `GET …/downloads/{id}`: one row, as a read of the index follows its own (formats/debian.md R-DEB-036). */
+  abstract row(repository: string, id: string): Promise<RemoteDownload>;
+  /**
+   * `POST …/downloads`: the row of one version, or the bulk of a package or a sub-section (R-CUR-010); `index` with a level's
+   * `section` is the row of a read of the upstream's index of that level (Read the index, Q-CUR-270).
+   */
   abstract start(repository: string, request: RemoteDownloadRequest, idempotencyKey: string): Promise<RemoteDownloadStarted>;
   /** `GET …/download-syncs`: one page of the repository's syncs, newest first, with its interval and pause (R-CUR-027). */
   abstract listSyncs(repository: string, cursor: string | null, limit: number): Promise<RemoteDownloadSyncPage>;
@@ -185,6 +190,10 @@ export class HttpRemoteDownloadsApi extends RemoteDownloadsApi {
 
   async preview(repository: string, request: RemoteDownloadRequest): Promise<RemoteDownloadPreview> {
     return (await this.client.post<RemoteDownloadPreview>(`${base(repository)}/downloads/preview`, request)).body;
+  }
+
+  async row(repository: string, id: string): Promise<RemoteDownload> {
+    return (await this.client.getJson<RemoteDownload>(`${base(repository)}/downloads/${seg(id)}`)).body;
   }
 
   async start(repository: string, request: RemoteDownloadRequest, idempotencyKey: string): Promise<RemoteDownloadStarted> {

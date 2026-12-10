@@ -1,6 +1,7 @@
 package rows_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -62,5 +63,30 @@ func TestInScopeFollowsComponentAndArchitecture(t *testing.T) {
 	}
 	if _, ok := rows.FileOf([]rows.ReleaseFile{{Path: "a"}}, "a"); !ok {
 		t.Error("FileOf does not find a listed path")
+	}
+}
+
+// The English translations a parse reads beside the Packages indexes (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-269): one
+// per component, as its smallest variant, and only for the components a scope names. Unit tier, microseconds, no data.
+func TestR_DEB_036_TheEnglishTranslationsAreParsedBesideThePackagesIndexes(t *testing.T) {
+	f := func(p string, b byte) rows.ReleaseFile { return rows.ReleaseFile{Path: p, SHA256: [32]byte{b}} }
+	files := []rows.ReleaseFile{
+		f("main/binary-amd64/Packages.xz", 1), f("main/source/Sources.xz", 2),
+		f("main/i18n/Translation-en", 3), f("main/i18n/Translation-en.bz2", 4), f("main/i18n/Translation-de.bz2", 5),
+		f("contrib/i18n/Translation-en.xz", 6), f("main/i18n/by-hash/SHA256/aa", 7), f("main/i18n/Index", 8),
+	}
+	var got []string
+	for _, ref := range rows.ParsedIndexes(files) {
+		got = append(got, ref.File)
+	}
+	want := []string{"contrib/i18n/Translation-en.xz", "main/binary-amd64/Packages.xz", "main/i18n/Translation-en.bz2", "main/source/Sources.xz"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("parsed = %q, want %q", got, want)
+	}
+	if s := rows.TranslationsInScope(files, []string{"main"}); len(s) != 1 || s[0].Path != "main/i18n/Translation-en" {
+		t.Fatalf("the translations of main = %+v", s)
+	}
+	if !rows.IsTranslation("main/i18n/Translation-en") || rows.IsTranslation("main/i18n/Translation-de") || rows.IsTranslation("Translation-en") {
+		t.Fatal("IsTranslation names another index")
 	}
 }

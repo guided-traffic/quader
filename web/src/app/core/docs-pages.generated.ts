@@ -117,6 +117,7 @@ export interface DocPages {
     | 'keys-and-clocks'
     | 'not-available'
     | 'remote-or-virtual-who-signs-what-is-listed'
+    | 'search-the-upstream'
     | 'settings'
     | 'upload-and-install';
   'formats/ansible-collections':

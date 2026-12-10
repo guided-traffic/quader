@@ -1942,6 +1942,7 @@ type RemoteCaps struct {
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
+	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
 }
 
 func RemoteCapabilities(id ID) RemoteCaps
@@ -1970,6 +1971,16 @@ type Catalogue interface {
 // answer it with.
 type VersionProber interface {
 	VersionProbe(ctx context.Context, u discover.Upstream, name, version string) (p Probe, ok bool, err error)
+}
+
+// IndexReader is Read the index (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270): a format whose catalogue searches the
+// indexes its remote parsed, not its upstream (Debian), reads the index of a level before any client asked for it. IndexLevel names
+// the level a person picked (its path in the catalogue) as the subject of a row of the download queue, or refuses a level the format
+// reads no index of; ReadIndex is that row's run through the row's upstream: the index files of the level, those parsed anew and their
+// bytes. An addition: the contract's version stays.
+type IndexReader interface {
+	IndexLevel(path []string) (subject string, ok bool)
+	ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error)
 }
 
 // A catalogue whose upstream serves a package's README implements discover.Documented, Readme(ctx, u, name, version), which the

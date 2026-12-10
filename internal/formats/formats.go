@@ -490,6 +490,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
+		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
 	}
 	return c

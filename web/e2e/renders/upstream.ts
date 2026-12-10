@@ -170,6 +170,7 @@ function download(over: Partial<Schema<'RemoteDownload'>>): Schema<'RemoteDownlo
     id: 'dl-1',
     name: '',
     version: '',
+    index: false,
     origin: 'request',
     state: 'running',
     outcome: null,
@@ -688,12 +689,81 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?level=trixie');
   await expect(p.locator(`${tab} [data-testid="upstream-levels"] .level-children li`).first()).toBeVisible();
   yield 'suite';
+  // Read the index of the suite (R-DEB-036, Q-CUR-270): the row followed in place while it runs, its end, and a read that failed.
+  let read = debIndexRow({ state: 'running', attempts: 1, startedAt: at(0) });
+  let started = 0;
+  await p.route(downloadRowUrl, (r) => answer<'RemoteDownload'>(r, { ...read, id: new URL(r.request().url()).pathname.split('/').at(-1)! }));
+  await p.route(downloadsUrl, (r) =>
+    r.request().method() === 'POST'
+      ? answer<'RemoteDownloadStarted'>(r, { download: debIndexRow({ id: `0193a1b2-0000-7000-8000-0000000000e${++started}` }) }, { status: 202 })
+      : r.fallback(),
+  );
+  const status = p.locator(`${tab} [data-testid="upstream-index-read"]`);
+  await p.locator(`${tab} [data-testid="upstream-read-index"]`).click();
+  await expect(status.locator('quader-loading')).toBeVisible();
+  yield 'index-reading';
+  read = debIndexRow({ state: 'done', outcome: 'completed', attempts: 1, files: 3, stored: 3, bytes: 20_699_584, startedAt: at(-1), finishedAt: at(0) });
+  await expect(status.locator('.index-read-line')).toBeVisible({ timeout: 15_000 });
+  yield 'index-read';
+  read = debIndexRow({
+    state: 'failed',
+    attempts: 1,
+    startedAt: at(0),
+    finishedAt: at(0),
+    failure: {
+      class: 'integrity', step: 'verify', code: 'deb_upstream_signature_invalid', file: null, address: null, target: null, status: null, excerpt: null,
+      retryAfter: null, upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/trixie; Quader reads no index of it.',
+      attempt: 1, at: at(0),
+    },
+  });
+  await p.locator(`${tab} [data-testid="upstream-read-index"]`).click();
+  await expect(status.locator('.banner-warning')).toBeVisible({ timeout: 15_000 });
+  yield 'index-failed';
+  // A remote nothing has read yet: its root lists no suite, and a suite is entered by its name to open it or to read its index.
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
+  await open(p, '');
+  await expect(p.locator(`${tab} [data-testid="upstream-read-index-root"]`)).toBeVisible();
+  yield 'unread';
   await open(p, '?q=libssl&namesOnly=true');
   await expect(p.locator(`${tab} tbody tr:not(.expansion)`)).toHaveCount(3);
   await p.locator(`${tab} button[aria-controls="up-libssl3t64"]`).click();
   await expect(p.locator(`${tab} quader-upstream-package tbody tr`).first()).toBeVisible();
   yield 'search';
   await p.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+const downloadsUrl = apiOf('downloads');
+const downloadRowUrl = apiOf('downloads/[0-9a-f-]{36}');
+
+/** A row of the queue that reads the upstream's index of the suite trixie (Read the index, Q-CUR-270), as the API answers it. */
+export function debIndexRow(over: Partial<Schema<'RemoteDownload'>>): Schema<'RemoteDownload'> {
+  return {
+    id: '0193a1b2-0000-7000-8000-0000000000e1',
+    name: 'trixie',
+    version: '',
+    origin: 'person',
+    state: 'waiting',
+    outcome: null,
+    attempts: 0,
+    maxAttempts: 5,
+    nextAttemptAt: null,
+    startedBy: null,
+    bulk: null,
+    request: null,
+    files: 0,
+    stored: 0,
+    present: 0,
+    refused: 0,
+    bytes: 0,
+    occurrences: 1,
+    failure: null,
+    createdAt: at(0),
+    startedAt: null,
+    finishedAt: null,
+    delivery: 'delivered',
+    index: true,
+    ...over,
+  };
 }
 
 /**

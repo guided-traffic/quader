@@ -270,6 +270,8 @@ export function contentSentence(code: string): string | null {
       return $localize`:@@downloads.why.oci-size:The image exceeds a size limit of this installation, so it was not stored.`;
     case 'upstream_content_type_blocked':
       return $localize`:@@downloads.why.content-type:The upstream answered with a page in place of the file, usually an error page or the sign-in page of a network, so nothing was stored.`;
+    case 'deb_upstream_signature_invalid':
+      return $localize`:@@downloads.why.deb-signature:No key of the repository's upstream keys verifies the upstream's release, so Quader read none of its indexes. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     default:
       return null;
   }

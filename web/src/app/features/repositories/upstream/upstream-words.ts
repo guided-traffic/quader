@@ -131,7 +131,7 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
     case 'galaxyNoSearch':
       return $localize`:@@upstream.hint.galaxy-no-search:This Galaxy offers no search; open a namespace or enter a collection's exact name, for example community.general.`;
     case 'aptIndex':
-      return $localize`:@@upstream.hint.apt-index:Search for words of a package's name or short description, for example nginx; Quader searches only the suites whose index it has read.`;
+      return $localize`:@@upstream.hint.apt-index:Search for words of a package's name or description, for example nginx; Quader searches only the suites whose index it has read.`;
     case 'noSearch':
       return $localize`:@@upstream.hint.no-search:This upstream offers no search; enter a package's exact name.`;
     case null:

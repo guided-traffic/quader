@@ -27,9 +27,9 @@ func indexVariants() []string { return []string{"", ".xz", ".gz", ".bz2", ".lzma
 // MirrorSync is the index step of a pass (R-DEB-024, Mirror discovery; Q-DEB-91). For each suite of the scope it asks the pass's
 // upstream for the release document (stored, revalidated once per attempt), checks it against the current keys and its Valid-Until, and
 // keeps the index files the scope names in every variant the release lists, by hash when the release says Acquire-By-Hash and at their
-// plain path otherwise; then it parses the Packages (and Sources) indexes into rows in the pass, where the job of R-DEB-023 would
-// have waited for a client or a queue. A suite the upstream does not have is recorded absent and noted; a release no key verifies or
-// that has expired plans nothing. A rate-limit answer or any other error of the upstream ends the call.
+// plain path otherwise; then it parses the Packages (and Sources) indexes and the English translation (the long descriptions,
+// Q-CUR-269) into rows in the pass, where the job of R-DEB-023 would have waited for a client or a queue. A suite the upstream does not
+// have is recorded absent and noted; a release no key verifies or that has expired plans nothing. A rate-limit answer or any other error of the upstream ends the call.
 func (s *Store) MirrorSync(ctx context.Context, up discover.Upstream, sc rows.MirrorScope) (suites, notes []string, err error) {
 	j := &RemoteJobs{Store: s, Log: s.o.Log}
 	info, ok, err := j.repo(ctx, sc.RepoID)
@@ -136,8 +136,10 @@ func (j *RemoteJobs) mirrorIndexes(ctx context.Context, up discover.Upstream, in
 		if sc.Sources {
 			wants = append(wants, want{comp + "/source/Sources", true})
 		}
+		// The English translation is parsed for the long descriptions the upstream catalogue searches (R-DEB-036, Q-CUR-269).
 		for _, lang := range sc.Translations {
-			wants = append(wants, want{comp + "/i18n/Translation-" + lang, false})
+			base := comp + "/i18n/Translation-" + lang
+			wants = append(wants, want{base, rows.IsTranslation(base)})
 		}
 	}
 	var unlisted []string

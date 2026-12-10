@@ -111,12 +111,72 @@
             <div class="field-action-row">
               <input id="upstream-level" class="text-input field-w-name" type="text" autocomplete="off" spellcheck="false" [value]="levelText()" (input)="levelText.set($any($event.target).value)" />
               <button class="btn btn-default" type="submit" i18n="@@upstream.level.open">Open</button>
+              @if (mayReadIndex()) {
+                <button
+                  class="btn btn-default"
+                  type="button"
+                  data-testid="upstream-read-index-root"
+                  [disabled]="indexReading()"
+                  [quaderBusy]="indexBusy()"
+                  (click)="readEnteredIndex()"
+                  i18n="@@upstream.index.read"
+                >Read the index</button>
+              }
             </div>
           </form>
         }
       }
       @if (level().length > 0 && actions.manager() && (page()?.hits?.length ?? 0) > 0) {
         <button class="btn btn-default" type="button" (click)="downloadSection()" i18n="@@upstream.level.download">Download this sub-section…</button>
+      }
+      <!-- Read the index of the level (formats/debian.md R-DEB-036, Q-CUR-270): where the search reads the index Quader holds, whoever may
+           fill the repository reads the upstream's index of a suite, a component or an architecture before any client did; the run is
+           followed in place until it ends, and the list is read again then (R-UI-213). -->
+      @if (mayReadIndex() && level().length > 0 && level().length <= levelKinds().length) {
+        <button
+          class="btn btn-default"
+          type="button"
+          data-testid="upstream-read-index"
+          [disabled]="indexReading()"
+          [quaderBusy]="indexBusy()"
+          (click)="readIndex(level())"
+          i18n="@@upstream.index.read"
+        >Read the index</button>
+      }
+      @if (indexRead(); as ir) {
+        <div class="index-read" data-testid="upstream-index-read">
+          @switch (ir.row.state) {
+            @case ('done') {
+              <p class="index-read-line" role="status">
+                <span class="material-icons inline ok" aria-hidden="true">check_circle</span>
+                <span>{{ indexDoneText(ir) }}</span>
+              </p>
+            }
+            @case ('failed') {
+              <!-- The screen's sentence from the failure's code; the server's English under Technical details (R-UI-214). -->
+              <div class="banner-warning" role="status">
+                <span class="material-icons inline warn" aria-hidden="true">warning</span>
+                <div>
+                  <p>
+                    {{ indexFailedText(ir) }}
+                    @if (ir.row.failure; as f) {
+                      <quader-value-text [text]="sentence(f)" />
+                    }
+                  </p>
+                  @if (ir.row.failure; as f) {
+                    <quader-technical-details [text]="f.detail" [code]="f.code" />
+                  }
+                </div>
+              </div>
+            }
+            @case ('cancelled') {
+              <p class="index-read-line" role="status">{{ indexCancelledText(ir) }}</p>
+            }
+            @default {
+              <quader-loading>{{ indexReadingText(ir) }}</quader-loading>
+            }
+          }
+        </div>
       }
     </nav>
   } @else if (listing() === 'search') {

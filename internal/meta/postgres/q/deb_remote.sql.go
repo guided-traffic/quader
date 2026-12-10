@@ -361,6 +361,23 @@ func (q *Queries) DebRemoteDeleteAbsent(ctx context.Context, arg DebRemoteDelete
 	return err
 }
 
+const debRemoteDeleteDescriptions = `-- name: DebRemoteDeleteDescriptions :exec
+DELETE FROM deb_remote_descriptions
+ WHERE repo_id = $1::bigint AND dir = $2::text AND index_path = $3::text
+`
+
+type DebRemoteDeleteDescriptionsParams struct {
+	RepoID int64
+	Dir    string
+	Path   string
+}
+
+// The long descriptions an index gave (R-DEB-036): replaced with its rows.
+func (q *Queries) DebRemoteDeleteDescriptions(ctx context.Context, arg DebRemoteDeleteDescriptionsParams) error {
+	_, err := q.db.Exec(ctx, debRemoteDeleteDescriptions, arg.RepoID, arg.Dir, arg.Path)
+	return err
+}
+
 const debRemoteDeleteEntries = `-- name: DebRemoteDeleteEntries :exec
 DELETE FROM deb_remote_entries WHERE repo_id = $1::bigint AND dir = $2::text AND index_path = $3::text
 `
@@ -704,6 +721,35 @@ func (q *Queries) DebRemoteIndexesOfDirs(ctx context.Context, arg DebRemoteIndex
 		return nil, err
 	}
 	return items, nil
+}
+
+const debRemoteInsertDescriptions = `-- name: DebRemoteInsertDescriptions :exec
+INSERT INTO deb_remote_descriptions (repo_id, dir, index_path, md5, text)
+SELECT $1::bigint, $2::text, $3::text, d.m, d.t
+  FROM (SELECT unnest($4::text[]) AS m, unnest($5::text[]) AS t) AS d
+ON CONFLICT (repo_id, dir, index_path, md5) DO NOTHING
+`
+
+type DebRemoteInsertDescriptionsParams struct {
+	RepoID    int64
+	Dir       string
+	IndexPath string
+	Md5s      []string
+	Texts     []string
+}
+
+// The long descriptions of a parsed index (R-DEB-036, Q-CUR-269): an English translation's, or the continuation lines of a Packages
+// record's Description, each under the Description-md5 a row of a Packages index names it by. A description an index repeats is kept
+// once.
+func (q *Queries) DebRemoteInsertDescriptions(ctx context.Context, arg DebRemoteInsertDescriptionsParams) error {
+	_, err := q.db.Exec(ctx, debRemoteInsertDescriptions,
+		arg.RepoID,
+		arg.Dir,
+		arg.IndexPath,
+		arg.Md5s,
+		arg.Texts,
+	)
+	return err
 }
 
 const debRemoteInsertEntries = `-- name: DebRemoteInsertEntries :exec

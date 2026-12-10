@@ -45,6 +45,7 @@ export function downloadRow(over: Partial<RemoteDownload> = {}): RemoteDownload 
     startedAt: null,
     finishedAt: null,
     delivery: 'delivered',
+    index: false,
     ...over,
   };
 }
@@ -277,9 +278,21 @@ export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
       this.rows = [row, ...this.rows];
       return { download: row };
     }
+    if (request.level === 'index') {
+      const row = downloadRow({ id: `row-${this.starts.length}`, name: request.section ?? '', version: '', index: true });
+      this.rows = [row, ...this.rows];
+      return { download: row };
+    }
     const bulk = downloadBulk({ id: `bulk-${this.starts.length}`, level: request.level === 'section' ? 'section' : 'package', subject: request.name ?? request.section ?? '', state: 'expanding' });
     this.bulks = [...this.bulks, bulk];
     return { bulk };
+  }
+
+  override async row(repository: string, id: string): Promise<RemoteDownload> {
+    this.calls.push(`row ${repository} ${id}`);
+    const r = this.rows.find((x) => x.id === id);
+    if (!r) throw new ApiError(404, { code: 'not_found', detail: 'The download does not exist in this repository.' }, 'rid-404');
+    return r;
   }
 
   override async listSyncs(repository: string, cursor: string | null, limit: number): Promise<RemoteDownloadSyncPage> {

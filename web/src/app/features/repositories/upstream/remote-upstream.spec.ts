@@ -898,6 +898,72 @@ describe('The tab Upstream reads itself again (R-UI-213)', () => {
   });
 });
 
+describe('Read the index of a Debian remote (R-DEB-036)', () => {
+  const debCaps = (c: FakeUpstreamCatalogueApi) => {
+    c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
+  };
+
+  it('R-DEB-036 R-UI-213 Read the index of a suite starts one row and follows it in place every 3 s; when it ends, the list is read again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { root, fixture, catalogue, downloads } = await open({ format: 'deb', url: '/projects/web/repositories/npmjs/upstream?level=trixie', fake: debCaps });
+      const start = root.querySelector<HTMLButtonElement>('[data-testid="upstream-read-index"]')!;
+      expect(text(start)).toBe('Read the index');
+      start.click();
+      await settle(fixture);
+      expect(downloads.starts).toEqual([{ level: 'index', section: 'trixie' }]);
+      const status = () => root.querySelector<HTMLElement>('[data-testid="upstream-index-read"]')!;
+      expect(text(status())).toBe('Reading the index of trixie from the upstream.');
+      expect(status().querySelector('quader-loading quader-spinner')).toBeTruthy();
+      expect(start.disabled).toBe(true);
+      const levelReads = () => catalogue.calls.filter((c) => c === 'level trixie').length;
+      const before = levelReads();
+      downloads.rows = downloads.rows.map((r) => ({ ...r, state: 'done', outcome: 'completed', files: 3, stored: 3 }));
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(text(status().querySelector('.index-read-line span:not(.material-icons)')!)).toBe('The index of trixie is read, and the search finds its packages. Index files read anew: 3 of 3.');
+      expect(levelReads()).toBeGreaterThan(before);
+      expect(start.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('R-DEB-036 a suite entered at a root that lists none is read and opened; a failed read says why; a reader without the fill right is offered none', async () => {
+    const { root, fixture, downloads } = await open({ format: 'deb', fake: debCaps });
+    const form = root.querySelector<HTMLFormElement>('form.enter-level')!;
+    const field = form.querySelector<HTMLInputElement>('input')!;
+    field.value = 'bookworm';
+    field.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    form.querySelector<HTMLButtonElement>('[data-testid="upstream-read-index-root"]')!.click();
+    await settle(fixture);
+    expect(downloads.starts).toEqual([{ level: 'index', section: 'bookworm' }]);
+    expect(fixture.componentRef.injector.get(Router).url).toBe('/projects/web/repositories/npmjs/upstream?level=bookworm');
+    const detail = 'No key of deb.upstreamKeys verifies the release of dists/bookworm; Quader reads no index of it.';
+    const code = 'deb_upstream_signature_invalid';
+    downloads.rows = downloads.rows.map((r) => ({ ...r, state: 'failed', failure: { ...(r.failure ?? {}), class: 'integrity', code, detail } as typeof r.failure }));
+    await waitUntil(fixture, () => !!root.querySelector('[data-testid="upstream-index-read"] .banner-warning'), 'the failed read', 6_000);
+    // The screen's sentence comes from the failure's code; the server's English is only a technical detail (R-UI-214).
+    const banner = root.querySelector('[data-testid="upstream-index-read"] .banner-warning')!;
+    expect(text(banner.querySelector('p')!)).toBe(
+      "Reading the index of bookworm failed. No key of the repository's upstream keys verifies the upstream's release, so Quader read none of its indexes. A Maintainer or Owner can check the upstream keys in the repository's settings.",
+    );
+    expect(text(banner.querySelector('[data-testid="technical-details"]')!)).toBe(`${detail} ${code}`);
+    await expectAccessible(root);
+
+    const reader = await open({
+      format: 'deb',
+      url: '/projects/web/repositories/npmjs/upstream?level=trixie',
+      fake: (c) => {
+        debCaps(c);
+        (TestBed.inject(SessionApi) as FakeSessionApi).allow = () => false;
+      },
+    });
+    expect(reader.root.querySelector('[data-testid="upstream-read-index"]')).toBeNull();
+  });
+});
+
 describe('The strip of a remote repository with the tab Upstream', () => {
   async function page(repo: object, options: { tab?: 'content' | 'upstream'; open?: number } = {}) {
     const r = await renderScreen(RepositoryContent, {

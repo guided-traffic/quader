@@ -30,10 +30,72 @@ func IndexBase(p string) (base, suffix string, ok bool) {
 // IsSources reports whether the canonical index path names a Sources index.
 func IsSources(indexPath string) bool { return path.Base(indexPath) == "Sources" }
 
+// TranslationName is the file of the long descriptions the parse reads (R-DEB-036, Q-CUR-269): the English one, which apt reads for every
+// language and which holds every description of a component.
+const TranslationName = "Translation-en"
+
+// TranslationBase cuts the compression suffix off the path of an English translation index, <component>/i18n/Translation-en; ok is false
+// for every other file, a translation into another language among them.
+func TranslationBase(p string) (base, suffix string, ok bool) {
+	for _, s := range parseSuffixes() {
+		b, found := strings.CutSuffix(p, s)
+		if !found {
+			continue
+		}
+		if path.Base(b) == TranslationName && path.Base(path.Dir(b)) == "i18n" {
+			return b, s, true
+		}
+		return "", "", false
+	}
+	return "", "", false
+}
+
+// IsTranslation reports whether the canonical index path names an English translation index.
+func IsTranslation(indexPath string) bool {
+	_, _, ok := TranslationBase(indexPath)
+	return ok
+}
+
+// TranslationOf is the English translation index of a component ("main/i18n/Translation-en").
+func TranslationOf(component string) string { return component + "/i18n/" + TranslationName }
+
+// TranslationsInScope lists the English translation indexes of a release whose component is among those named: the long descriptions
+// of the packages of the Packages indexes InScope names (Q-CUR-269).
+func TranslationsInScope(files []ReleaseFile, components []string) []IndexRef {
+	var out []IndexRef
+	for _, ref := range Translations(files) {
+		if contains(components, path.Dir(path.Dir(ref.Path))) {
+			out = append(out, ref)
+		}
+	}
+	return out
+}
+
+// ParsedIndexes lists every index the parse reads into rows: the Packages and Sources indexes of PreferredIndexes and the English
+// translation of each component, each as the variant the parse prefers, sorted by path.
+func ParsedIndexes(files []ReleaseFile) []IndexRef {
+	out := PreferredIndexes(files, true)
+	out = append(out, preferred(files, TranslationBase)...)
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// Translations lists the English translation indexes a release lists, one per component, each as the variant the parse prefers.
+func Translations(files []ReleaseFile) []IndexRef { return preferred(files, TranslationBase) }
+
 // PreferredIndexes lists the Packages indexes (and, when sources is set, the Sources indexes) a release lists, one per canonical path,
 // each as the variant the parse job prefers (xz, gz, zst, bz2, plain), sorted by path. A file below a *.diff directory is no index of
 // this kind.
 func PreferredIndexes(files []ReleaseFile, sources bool) []IndexRef {
+	return preferred(files, func(p string) (string, string, bool) {
+		base, suffix, ok := IndexBase(p)
+		return base, suffix, ok && (sources || !IsSources(base))
+	})
+}
+
+// preferred lists the files of a release that baseOf names an index of, one per canonical path, each as the variant the parse prefers,
+// sorted by path. A file below a *.diff or by-hash directory is none.
+func preferred(files []ReleaseFile, baseOf func(string) (string, string, bool)) []IndexRef {
 	best := map[string]IndexRef{}
 	rank := map[string]int{}
 	for i, s := range parseSuffixes() {
@@ -43,13 +105,13 @@ func PreferredIndexes(files []ReleaseFile, sources bool) []IndexRef {
 		if strings.Contains(f.Path, ".diff/") || strings.Contains(f.Path, "/by-hash/") {
 			continue
 		}
-		base, suffix, ok := IndexBase(f.Path)
-		if !ok || (IsSources(base) && !sources) {
+		base, suffix, ok := baseOf(f.Path)
+		if !ok {
 			continue
 		}
 		cur, have := best[base]
 		if have {
-			_, curSuffix, _ := IndexBase(cur.File)
+			_, curSuffix, _ := baseOf(cur.File)
 			if rank[curSuffix] <= rank[suffix] {
 				continue
 			}

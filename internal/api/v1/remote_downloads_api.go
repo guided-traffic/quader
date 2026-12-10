@@ -105,6 +105,38 @@ func downloadPopulate(ctx context.Context, acc *edge.Access, key qname.Repo, nam
 	return acc.MayPopulateAct(ctx, c).Allowed()
 }
 
+// levelIndex is the level of a start that reads the upstream's index of a level of the catalogue (Read the index, formats/debian.md
+// R-DEB-036, Q-CUR-270): one row whose name is the level and whose version is empty.
+const levelIndex = "index"
+
+// indexPopulate is the person's populate right on the repository's documents (R-DEB-036): read and the action of cacheFillAction, asked
+// as downloadPopulate asks it, for metadata of no package.
+func indexPopulate(ctx context.Context, acc *edge.Access, key qname.Repo) bool {
+	c := authz.Coordinate{Repository: key, Class: repository.Remote, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}
+	return acc.MayPopulateAct(ctx, c).Allowed()
+}
+
+// indexSubject is the subject of a read of the index of a level: the format's name of the level, or 400 where the format holds no
+// index of its upstream (catalogue_not_offered) or reads none of that level.
+func indexSubject(format, section string) (string, error) {
+	ir := formats.RemoteCapabilities(formats.ID(format)).Index
+	if ir == nil {
+		return "", errs.E(errs.Invalid, errs.CodeCatalogueNotOffered,
+			"Quader holds no index of this upstream to read: its catalogue asks the upstream itself.")
+	}
+	l, err := parseLevelParam(section)
+	if err != nil {
+		return "", err
+	}
+	subject, ok := ir.IndexLevel(l.Path)
+	if !ok {
+		detail := "The level " + strconv.Quote(section) + " has no index Quader reads: name a suite, its component or an architecture of it."
+		return "", errs.E(errs.Invalid, errs.CodeValidation, detail,
+			errs.WithFields(errs.FieldError{Pointer: "/section", Code: errs.CodeValidation, Detail: detail}))
+	}
+	return subject, nil
+}
+
 // downloadRemote loads the repository: 400 not_applicable for a local or virtual one.
 func (s *Server) downloadRemote(ctx context.Context, key qname.Repo) (downloadTarget, error) {
 	svc, err := s.repositoryService()
@@ -254,8 +286,16 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 		if in.Section == "" {
 			return in, b, nil, field("/section", "A download of a sub-section names the section.")
 		}
+	case levelIndex:
+		if in.Section == "" {
+			return in, b, nil, field("/section", "A read of the index names the level whose index it reads.")
+		}
+		if in.Name != "" || in.Version != "" || in.MaxVersions != nil || in.MaxBytes != nil || in.IncludePrereleases != nil ||
+			in.FromVersion != nil || in.ToVersion != nil || in.ToInclusive != nil {
+			return in, b, nil, field("/level", "A read of the index takes the level as its section and nothing else.")
+		}
 	default:
-		return in, b, nil, field("/level", "The level is version, package or section.")
+		return in, b, nil, field("/level", "The level is version, package, section or index.")
 	}
 	if in.MaxVersions != nil {
 		if *in.MaxVersions < 1 || *in.MaxVersions > b.MaxVersions {
@@ -376,6 +416,15 @@ func downloadRange(format string, b *downloadBounds) error {
 // one version they do not deliver, a package and a section, the holders of manage and the administrator. charged reports a version a
 // person starts by the populate right, which is charged to the person.
 func (s *Server) mayStart(ctx context.Context, acc *edge.Access, t downloadTarget, in downloadRequest) (charged bool, err error) {
+	if in.Level == levelIndex {
+		// Read the index (R-DEB-036): whoever may populate the repository, charged as a client's apt update would be; the documents it
+		// stores are no version the rules decide (R-CUR-003).
+		if indexPopulate(ctx, acc, t.Key) || downloadManager(ctx, acc, t.Key) {
+			return true, nil
+		}
+		return false, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted,
+			"You may not fill the cache of "+strconv.Quote(t.Key.String())+": reading the upstream's index needs the right to populate it.")
+	}
 	if in.Level == string(queue.LevelVersion) && s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), in.Name, in.Version).Delivered {
 		if downloadPopulate(ctx, acc, t.Key, in.Name, in.Version) {
 			return true, nil
@@ -407,6 +456,10 @@ func (s *Server) PreviewRemoteDownload(w http.ResponseWriter, r *http.Request, p
 	}
 	if err == nil {
 		err = downloadRange(t.Format, &b)
+	}
+	if err == nil && in.Level == levelIndex {
+		err = errs.E(errs.Invalid, errs.CodeValidation, "A read of the index has nothing to preview: it reads the level's index and stores no version.",
+			errs.WithFields(errs.FieldError{Pointer: "/level", Code: errs.CodeValidation, Detail: "version, package or section"}))
 	}
 	var out map[string]any
 	if err == nil {
@@ -450,6 +503,9 @@ func (s *Server) StartRemoteDownload(w http.ResponseWriter, r *http.Request, pro
 	if err == nil && in.Level == string(queue.LevelSection) {
 		err = s.sectionOffered(ctx, t, in.Section)
 	}
+	if err == nil && in.Level == levelIndex {
+		in.Section, err = indexSubject(t.Format, in.Section)
+	}
 	var ticket []byte
 	if err == nil && charged {
 		ticket, err = s.downloadCharge(r, ctx, t)
@@ -486,11 +542,17 @@ func (s *Server) startDownload(ctx context.Context, r *http.Request, tx meta.Tx,
 ) (Outcome, error) {
 	details := map[string]any{"level": in.Level, "subject": in.Name, "bounds": b}
 	var out Outcome
-	if in.Level == string(queue.LevelVersion) {
-		details["version"] = in.Version
-		row, err := svc.Add(ctx, tx, queue.NewRow{
+	if in.Level == string(queue.LevelVersion) || in.Level == levelIndex {
+		nr := queue.NewRow{
 			RepoID: t.ID, Name: in.Name, Version: in.Version, Origin: remotecuration.OriginPerson, StartedBy: callerID(ctx), Ticket: ticket,
-		})
+		}
+		if in.Level == levelIndex {
+			nr.Name, nr.Probe = in.Section, &queue.Probe{Index: true}
+			details["subject"] = in.Section
+		} else {
+			details["version"] = in.Version
+		}
+		row, err := svc.Add(ctx, tx, nr)
 		if err != nil {
 			return Outcome{}, s.downloadError(ctx, acc, t, err)
 		}
@@ -573,6 +635,12 @@ func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadT
 		"files": r.Files, "stored": r.Stored, "present": r.Present, "refused": r.Refused, "bytes": r.Bytes, "occurrences": r.Occurrences,
 		"failure":   failureFor(ctx, acc, t, r.Failure, r.StartedBy),
 		"createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
+	}
+	out["index"] = r.Probe != nil && r.Probe.Index
+	if r.Probe != nil && r.Probe.Index {
+		// The documents a read of the index stores are no version the rules decide (R-CUR-003): they are served.
+		out["delivery"] = "delivered"
+		return out
 	}
 	d := s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), r.Name, r.Version)
 	switch {

@@ -5922,6 +5922,7 @@ func (e RemoteDownloadPreviewNote) Valid() bool {
 
 // Defines values for RemoteDownloadRequestLevel.
 const (
+	DownloadLevelIndex   RemoteDownloadRequestLevel = "index"
 	DownloadLevelPackage RemoteDownloadRequestLevel = "package"
 	DownloadLevelSection RemoteDownloadRequestLevel = "section"
 	DownloadLevelVersion RemoteDownloadRequestLevel = "version"
@@ -5930,6 +5931,8 @@ const (
 // Valid indicates whether the value is a known member of the RemoteDownloadRequestLevel enum.
 func (e RemoteDownloadRequestLevel) Valid() bool {
 	switch e {
+	case DownloadLevelIndex:
+		return true
 	case DownloadLevelPackage:
 		return true
 	case DownloadLevelSection:
@@ -21614,12 +21617,19 @@ type RemoteDownload struct {
 	FinishedAt *time.Time             `json:"finishedAt"`
 	Id         openapi_types.UUID     `json:"id"`
 
+	// Index Whether the row reads the upstream's index of the level `name` names (Read the index, formats/debian.md R-DEB-036,
+	// Q-CUR-270) instead of a version's files. Its `files` count the level's index files, `stored` those parsed anew, `present`
+	// those the remote already held parsed; its `delivery` is `delivered`, since no rule decides an index.
+	Index bool `json:"index"`
+
 	// Malware The malware state of the version the row names, once the repository holds it (R-MAL-039); absent for a row of no version or
 	// of a version not stored, and while the scanning is off.
-	Malware       *MalwareSummary `json:"malware,omitempty"`
-	MaxAttempts   int             `json:"maxAttempts"`
-	Name          string          `json:"name"`
-	NextAttemptAt *time.Time      `json:"nextAttemptAt"`
+	Malware     *MalwareSummary `json:"malware,omitempty"`
+	MaxAttempts int             `json:"maxAttempts"`
+
+	// Name The package; for a read of the index (`index` true) the level whose index it reads, as the levels API spells it.
+	Name          string     `json:"name"`
+	NextAttemptAt *time.Time `json:"nextAttemptAt"`
 
 	// Occurrences A client's failures of the same file, aggregated (origin client).
 	Occurrences int                  `json:"occurrences"`
@@ -21635,7 +21645,7 @@ type RemoteDownload struct {
 	State     RemoteDownloadState    `json:"state"`
 	Stored    int                    `json:"stored"`
 
-	// Version The version; empty for a file of no version (an OCI blob).
+	// Version The version; empty for a file of no version (an OCI blob) and for a read of the index.
 	Version string `json:"version"`
 }
 
@@ -21840,6 +21850,12 @@ type RemoteDownloadPreviewNote string
 // then below it), each optional; a bound need not be a version the upstream has, but one the format does not rank answers
 // `422 invalid_version` at its pointer, and a range that holds no version `422` at `/toVersion`. The range is applied first, then
 // `includePrereleases`, then `maxVersions` and `maxBytes`.
+//
+// `index` with `section` reads the upstream's index of that level of the catalogue (Read the index, formats/debian.md
+// R-DEB-036, Q-CUR-270): one row whose `name` is the level, charged to the caller and allowed to whoever may populate the
+// repository; it takes no other member. Only a format whose catalogue searches the indexes it parsed offers it (Debian); any
+// other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`. Preview answers `422`
+// at `/level` for it.
 type RemoteDownloadRequest struct {
 	// FromVersion The lowest version of a package's bulk, included (Q-CUR-190); absent for no lower bound.
 	FromVersion        *string                    `json:"fromVersion,omitempty"`

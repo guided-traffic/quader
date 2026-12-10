@@ -60,6 +60,9 @@ type Probe struct {
 	Files    []string `json:"files"`
 	Document string   `json:"document,omitempty"`
 	Digest   string   `json:"digest,omitempty"`
+	// Index says that the row reads the upstream's index of the level its name is (Read the index, formats/debian.md R-DEB-036,
+	// Q-CUR-270): its version is empty, and its run is the format's formats.IndexReader, not a version's files.
+	Index bool `json:"index,omitempty"`
 }
 
 // Bulk is a bulk download (remote_download_bulks, R-CUR-010): every version of a package, or a sub-section, expanded into rows.

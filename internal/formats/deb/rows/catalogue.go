@@ -33,3 +33,21 @@ type CatalogueHit struct {
 	Versions    []string
 	Description string
 }
+
+// IndexRead is what **Read the index** reads of a remote (R-DEB-036, Q-CUR-270): the release of a directory, verified as a client's
+// apt update verifies it, and the Packages indexes of the components and architectures named (the architecture all with every one), with
+// the English translation of each component.
+type IndexRead struct {
+	RepoID int64
+	// Dir is the release directory ("dists/trixie").
+	Dir string
+	// Components and Architectures are the scope of the Packages indexes read.
+	Components, Architectures []string
+}
+
+// IndexReadResult is what a read of the index did: the indexes of the scope the release lists, how many of them it parsed anew (the
+// others were parsed at the hash the release names already), and the bytes of the index files it fetched to parse them.
+type IndexReadResult struct {
+	Indexes, Parsed int
+	Bytes           int64
+}

@@ -278,7 +278,8 @@ func classOf(ee *errs.Error, step remotecuration.FailureStep) (remotecuration.Fa
 		return remotecuration.ClassTLS, at(remotecuration.StepTLS)
 	case errs.CodeEgressDenied:
 		return remotecuration.ClassEgressDenied, at(remotecuration.StepConnect)
-	case errs.CodeUpstreamIntegrityMismatch, errs.CodeUpstreamDigestMissing, errs.CodeOCIDigestInvalid, errs.CodeOCISizeInvalid:
+	case errs.CodeUpstreamIntegrityMismatch, errs.CodeUpstreamDigestMissing, errs.CodeOCIDigestInvalid, errs.CodeOCISizeInvalid,
+		errs.CodeDebUpstreamSignatureInvalid:
 		return remotecuration.ClassIntegrity, at(remotecuration.StepVerify)
 	case errs.CodeUpstreamContentTypeBlocked, errs.CodeContentRefused:
 		return remotecuration.ClassContentRefused, at(remotecuration.StepVerify)

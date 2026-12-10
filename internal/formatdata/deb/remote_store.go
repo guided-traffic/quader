@@ -171,7 +171,7 @@ func (s remoteStore) enqueueChanged(ctx context.Context, tx meta.Tx, qs *q.Queri
 		return 0, err
 	}
 	n := 0
-	for _, ref := range rows.PreferredIndexes(in.Files, true) {
+	for _, ref := range rows.ParsedIndexes(in.Files) {
 		i := slices.IndexFunc(parsed, func(p q.DebRemoteIndexRowsRow) bool { return p.Path == ref.Path })
 		if i < 0 || sum32(parsed[i].Sha256) == ref.SHA256 {
 			continue

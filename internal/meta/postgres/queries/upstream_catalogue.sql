@@ -42,8 +42,9 @@ SELECT dir, path FROM deb_remote_indexes
  ORDER BY dir, path;
 
 -- name: CatalogueDebSearch :many
--- Every pattern must match the name or the Provides, or with names_only false the short description: patterns are the words in any
--- case (textfold.Pattern, Q-HA-511), each code point a bracket of escapes. One row per name, in byte order after the cursor, with the versions its rows list.
+-- Every pattern must match the name or the Provides, or with names_only false the short description or the long description the row's
+-- Description-md5 names in its directory (R-DEB-036, Q-CUR-269): patterns are the words in any case (textfold.Pattern, Q-HA-511), each code
+-- point a bracket of escapes. One row per name, in byte order after the cursor, with the versions its rows list.
 SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.description)::text AS description
   FROM deb_remote_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.architecture <> 'source'
@@ -52,7 +53,9 @@ SELECT e.package, array_agg(DISTINCT e.version)::text[] AS versions, max(e.descr
    AND e.package > sqlc.arg(after)::text
    AND NOT EXISTS (
          SELECT 1 FROM unnest(sqlc.arg(patterns)::text[]) AS w(p)
-          WHERE NOT (e.package ~ w.p OR e.provides ~ w.p OR (NOT sqlc.arg(names_only)::boolean AND e.description ~ w.p)))
+          WHERE NOT (e.package ~ w.p OR e.provides ~ w.p OR (NOT sqlc.arg(names_only)::boolean AND (e.description ~ w.p
+                 OR EXISTS (SELECT 1 FROM deb_remote_descriptions d
+                             WHERE d.repo_id = e.repo_id AND d.dir = e.dir AND d.md5 = e.description_md5 AND d.text ~ w.p)))))
  GROUP BY e.package
  ORDER BY e.package
  LIMIT sqlc.arg(lim)::int;

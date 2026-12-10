@@ -93,6 +93,9 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	// the content names are its total.
 	hold = m.holdUnit(queueUnit(row.ID, jobID))
 	defer hold.Release()
+	if row.Probe != nil && row.Probe.Index {
+		return m.readIndex(ctx, row, repo, u, res, fail)
+	}
 	// A manifest the format reads to find the content is stored as it is read (an OCI index's platforms): counted as stored here,
 	// and as present when the loop below reaches it.
 	read := mirror.WithStoredTally(ctx, func(fr mirror.FillResult) { res.Bytes += fr.Bytes })
@@ -169,6 +172,25 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 			return fail(err, p.Document.Path)
 		}
 	}
+	return res, nil
+}
+
+// readIndex is the run of a row that reads the upstream's index of a level (Read the index, formats/debian.md R-DEB-036, Q-CUR-270): the
+// format's IndexReader reads and parses the index files through the row's upstream, so the person who started it is charged for them
+// as a client's apt update would be. The row counts the level's index files, those parsed anew as stored, the others as present.
+func (m *MirrorHost) readIndex(ctx context.Context, row queue.Row, repo repository.Repository, u *backgroundUpstream, res queue.Result,
+	fail func(error, string) (queue.Result, error),
+) (queue.Result, error) {
+	ir := formats.RemoteCapabilities(formats.ID(repo.Format)).Index
+	if ir == nil {
+		return fail(errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+repo.Format+" holds no index of its upstream to read."), "")
+	}
+	files, parsed, bytes, err := ir.ReadIndex(ctx, u, row.Name)
+	if err != nil {
+		return fail(mapBackground(err), "")
+	}
+	res.Outcome = remotecuration.OutcomeCompleted
+	res.Files, res.Stored, res.Present, res.Bytes = files, parsed, files-parsed, bytes
 	return res, nil
 }
 

@@ -12,7 +12,9 @@ settings' section **Delivery** (package R5b, [Q-CUR-150](#q-cur-150--the-strip-h
 and the end-to-end case of each format, the journey of the tab Upstream and the manual's page (package R6,
 [Q-CUR-160](#q-cur-160--an-oci-referrers-tag-is-no-version-it-follows-its-subject) to
 [Q-CUR-163](#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view));
-the gauge `quader_remote_delivery_requests_open` and **Read the index** (Q-CUR-62) are not. The owner asked for it on 2026-11-23 (task T-24),
+since 2026-12-10 also Debian's long descriptions in the search, **Read the index** and the gauge `quader_remote_delivery_requests_open`
+([Q-CUR-269](#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)
+to [Q-CUR-271](#q-cur-271--the-gauge-of-open-requests-is-set-by-the-dispatch-task-with-the-queues-gauges)). The owner asked for it on 2026-11-23 (task T-24),
 at 12:38:
 
 > In Repositories, die Remote sind, fehlt mir dafür ein Reiter um das Remote zu durchsuchen. Manche Varianten von
@@ -715,7 +717,10 @@ Priority: **P1** · Covers: RMT-027
 
   The preview of a version or a package is one catalogue call (`Package`); of a section the level's count where the upstream tells it
   (Debian's index rows, a Galaxy namespace's count, a Docker Hub namespace's count), else `null`; a section of an upstream that lists no
-  levels answers `400 catalogue_not_offered`. A package's bulk is expanded through the catalogue's `Package`, a section's through its
+  levels answers `400 catalogue_not_offered`. Where the format's catalogue searches the indexes its remote parsed (Debian), `POST downloads`
+  also takes `{"level": "index", "section": <level>}`, **Read the index** of the level: one row whose name is the level and whose version
+  is empty, which reads the level's indexes and parses them, charged to the caller; preview answers `422` for it
+  ([Q-CUR-270](#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)). A package's bulk is expanded through the catalogue's `Package`, a section's through its
   `Children` and `Package`, on the hosts the tab Upstream's catalogue reaches (a preset's catalogue hosts among them,
   [Q-CUR-167](#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more)), with the bulk's bounds ([Q-CUR-65](#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound),
   which replaces the mirror plan's expansion of [Q-CUR-80](#q-cur-80--a-download-of-one-version-runs-before-the-catalogue-the-call-that-names-its-files-is-a-contract-interface-of-its-own)).
@@ -1627,7 +1632,7 @@ Priority: **P1** · Covers: SEC-032
 | `quader_remote_download_syncs` | `repo`, `state` | syncs by state, `active` or `paused` (gauge, read by the dispatch task every minute) |
 | `quader_remote_catalogue_requests_total` | `repo`, `call`, `outcome` | catalogue calls (`caps`, `search`, `levels`, `package`, `readme` of R-CUR-028) by outcome (`ok`, `cached`, `budget`, `upstream_error`, `not_offered`, `too_large`, `shape`, `withheld`) |
 | `quader_remote_catalogue_seconds` | `call` | duration of a catalogue call (histogram) |
-| `quader_remote_delivery_requests_open` | `repo` | open request entries (gauge; specified, not built) |
+| `quader_remote_delivery_requests_open` | `repo` | open request entries (gauge, read by the dispatch task every minute; Q-CUR-271) |
 
 The label `repo` is capped as R-OPS-007 caps it.
 
@@ -3080,7 +3085,8 @@ The levels: the breadcrumb of the level (from **Upstream**) and its children as 
 reached by following them; a root that lists nothing (an npm scope, a Docker Hub namespace, Q-CUR-63) offers a field named by the kind of
 the level to enter one by its name, and then no empty list. A level that lists packages offers **Download this sub-section…** to those who
 decide. A sub-section's rule is not offered at a level: a level's name is a name pattern in some formats only (a Debian suite is not), so
-sub-section rules are written in the rule list (Q-CUR-153). **Read the index** waits for Q-CUR-62.
+sub-section rules are written in the rule list (Q-CUR-153). Where the search reads the index Quader holds (Debian), **Read the index** stands
+at a level and beside the field of a root that lists nothing (Q-CUR-270).
 
 **Choice:** (a). **Rationale:** the development agent would revisit (b) if a format's lookup takes more than a name.
 
@@ -4261,6 +4267,103 @@ address. **Applied in the spec:** R-CUR-011, R-CUR-012, R-CUR-018. Code: `failur
 [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `refusedSentence` in
 [failure.go](../../internal/proxy/failure.go).
 
+### Q-CUR-269 · Debian's long descriptions come from Translation-en and from a Packages record's own lines, under apt's Description-md5
+
+Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
+
+Context: R-DEB-036 searched the long descriptions of `i18n/Translation-en`; the task of T-24 named the continuation lines of a `Packages`
+record's `Description`. Both places exist: Debian's and Ubuntu's archives write the short description and a `Description-md5` into
+`Packages` and the long description into `Translation-en` only (trixie's `main/binary-amd64/Packages`: 68,829 records, none with an
+inline long description); most third-party archives (download.docker.com, the stub of the tests) write it inline and have no translation.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Both, in one table: `Translation-en` is parsed as an index of its own into `deb_remote_descriptions`; a `Packages` record's inline long description is kept there too, under the `Description-md5` apt computes over the field as written; the search joins by `(repo_id, dir, md5)` (chosen) | One join whichever place the archive uses | Every archive's long descriptions are found; no migration (the table is 00114's) | Two writers of one table |
+| (b) `Translation-en` only | As R-DEB-036 was written | One writer | A third-party archive's long descriptions are never found |
+| (c) Inline lines only | As the task was written | No new index | Debian's and Ubuntu's are never found |
+
+**Choice:** (a). apt's md5 (the field's value with `\n ` before each continuation line and a final newline) was checked against
+2,000 paragraphs of trixie's `Translation-en`: all equal. A record that names a `Description-md5` keeps it.
+
+**Bounds.** One description is cut at 8 KiB (the column's check; trixie has 15 of 69,287 above, the longest 94 KB); one index keeps at
+most 64 MiB of them: beyond, the rest is not kept, the parse logs a warning, and the rows of the index are parsed as before. Repeated
+descriptions (one per binary of a source) are kept once. Only the English translation is read.
+
+**When a translation is read.** Where a client fetched it (its plain path, or a by-hash file of `<component>/i18n/`, as `Packages` is),
+where the scope of a name question enqueues the parse of its components, at a release that changes it, and by **Read the index**
+(Q-CUR-270). A release that names another hash for a parsed translation parses it again, as it does a `Packages` index (Q-DEB-36).
+
+**Measured** on 2026-12-10 (a temporary integration test against the local stack, PostgreSQL in Docker on a laptop; not committed):
+trixie's `main` for `amd64` and `all` with its `Translation-en`, 20.7 MB compressed (9.68 + 4.53 + 6.49 MB), read by **Read the index**
+in 17.1 s.
+
+| | Rows | Text | On disk with indexes |
+|---|---|---|---|
+| `deb_remote_entries` | 102,524 | | 83 MB |
+| `deb_remote_descriptions` | 65,912 (of 69,287 paragraphs) | 23.5 MB | 45 MB (+54 % of the entries) |
+
+| Search through the API (best of three) | With the long descriptions | Without |
+|---|---|---|
+| A word no package has (every row read) | 0.55 s | 0.37 s |
+| Words with hits (`library`, `python3`, `fortran`, `web server nginx`) | 0.17 to 0.70 s | 0.05 to 0.70 s |
+
+The bound of a catalogue call, `proxy.catalogue.timeout` (20 s), holds with a margin of more than thirty times.
+
+**Applied in the spec:** R-DEB-036, R-CUR-007 (Q-CUR-62's status). Code: `longDescription`, `translationEntry` in
+[remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), `replaceRows` in
+[remote_parse.go](../../internal/formatdata/deb/remote_parse.go), `CatalogueDebSearch` in
+[upstream_catalogue.sql](../../internal/meta/postgres/queries/upstream_catalogue.sql).
+
+### Q-CUR-270 · Read the index is a row of the download queue, charged to who starts it, parsed in its run
+
+Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
+
+Context: Debian's catalogue searches only what the remote parsed (Q-CUR-16), so a suite no client fetched finds nothing. R-DEB-036
+names **Read the index**, "a download ahead of the index documents" whose row names the release directory with an empty version.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A row of the queue (origin `person`, its probe `{"index": true}`, its name the level as the levels API spells it, its version empty); its run reads the release and the level's indexes through the row's upstream and parses them in the run (chosen) | `POST downloads` with `{"level": "index", "section": "<suite>[/<component>[/<architecture>]]"}` | Charged as a client's `apt update` would be (R-LIM-037), retried as every row, visible in the tab Downloads and the top bar; the search finds the level's packages when the row ends `done` | A row that names no package |
+| (b) Enqueue the remote's parse jobs | No new run | Small | Not charged to the person; nothing to follow; a release no client fetched is never fetched |
+| (c) Read it in the request | Simple | The answer is the end | trixie's `main` takes 17 s (Q-CUR-269); no retry |
+
+**Choice:** (a). Who may populate the repository (read and `cacheFillAction`, without the session cookie's refusal, as a download of one
+version asks it) or manage it may start it; the start is always charged. A suite reads the components and architectures of
+`deb.mirror` (by default `main` and `amd64`), with the architecture `all` and each component's `Translation-en`; a component the mirror's
+architectures; an architecture itself. The row's name is the level's path, each part URL-escaped, not the release directory as R-DEB-036
+had it: the screen and the levels API name the level, and the format maps it to its directory. Its counts: `files` the level's index
+files, `stored` those parsed anew, `present` those parsed at that hash already, `bytes` the compressed bytes parsed; `delivery` is
+`delivered`, as no rule decides an index (R-CUR-003). A level of more than three parts, or one whose parts break the archive's naming,
+answers `422` at `/section`; a format whose catalogue asks its upstream itself `400 catalogue_not_offered`; preview answers `422`. The
+format contract gains the optional `formats.IndexReader` (`RemoteCaps.Index`): an addition, so its version stays (R-ARCH-008).
+
+The tab Upstream offers **Read the index** at a suite, a component and an architecture, and beside **Open** where the root lists no suite
+yet (which opens the suite as it starts); the row is followed in place every 3 s until it ends (R-UI-213), then the list and the counts
+are read again; a failure says there the sentence of its code that the tab Downloads says (a release no upstream key verifies, `deb_upstream_signature_invalid`, has its own, class `integrity`), with the server's text under **Technical details** (R-UI-214). The tab Downloads names such a row "The upstream's index of this level, read for the
+search".
+
+**Applied in the spec:** R-DEB-036, R-CUR-010, R-CUR-018, the API (`RemoteDownloadRequest`, `RemoteDownload.index`). Code:
+[read_index.go](../../internal/formats/deb/read_index.go), [remote_read_index.go](../../internal/formatdata/deb/remote_read_index.go),
+`readIndex` in [background_download.go](../../internal/formathost/background_download.go), `indexSubject` in
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `readIndex` in
+[remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts).
+
+### Q-CUR-271 · The gauge of open requests is set by the dispatch task with the queue's gauges
+
+Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `quader_remote_delivery_requests_open{repo}` in the queue's metrics, set by `remote-downloads-dispatch` every minute from `DeliveryRequestsOpenCounts`, as `quader_remote_downloads` is (chosen) | One read more per minute | One place sets the queue's gauges; the leader's dispatch sets it once for the installation | Up to a minute late |
+| (b) A database gauge of the metrics registry's own evaluation | Another source | Read at every scrape | A second mechanism for one family of the queue |
+| (c) Count at each ask and answer in the process | No read | Immediate | Wrong across replicas and after a restart |
+
+**Choice:** (a). A repository without open entries has no series; a repository that leaves the snapshot loses its series (R-OPS-007).
+
+**Applied in the spec:** R-CUR-019 (the metrics), [operations-and-observability.md](operations-and-observability.md) (the metrics and the
+task). Code: `requestsOpen` in [metrics.go](../../internal/remotecuration/queue/metrics.go), `OpenRequests` in
+[sync_pg.go](../../internal/remotecuration/queue/sync_pg.go).
+
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 
 Status: **Decided by the owner on 2026-11-25 (working paper W-28, d1 = b)**, the development agent's favourite of three.
@@ -4915,7 +5018,10 @@ can open it. The development agent would revisit (b) when R5b's screen needs the
 ### Q-CUR-62 · Debian searches the name, Provides and the short description; the long descriptions and "Read the index" wait
 
 Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
-owner objects.
+owner objects. **Since built** (2026-12-10, the rest of T-24): the long descriptions are searched, from `Translation-en` and from a
+`Packages` record's own lines ([Q-CUR-269](#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)),
+and **Read the index** is a row of the queue ([Q-CUR-270](#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run));
+the choice below described the catalogue of R3 until then.
 
 Context: R-DEB-036 searches the long descriptions of `i18n/Translation-en` too, parsed as an index of their own, and offers **Read the
 index**, a queue row that downloads a suite's release and indexes. Both change what the remote's parse and its queue run walk: every place

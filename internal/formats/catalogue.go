@@ -31,6 +31,20 @@ type VersionProber interface {
 	VersionProbe(ctx context.Context, u discover.Upstream, name, version string) (p Probe, ok bool, err error)
 }
 
+// IndexReader is an optional interface of a [RemoteAdapter] whose catalogue searches an index Quader holds of the upstream (Debian:
+// formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270): **Read the index** of a level the catalogue lists, the run of a queue row
+// that names the level and no version. [CapabilitiesOf] finds it as [RemoteCaps.Index]; a format without it has no index to read.
+type IndexReader interface {
+	// IndexLevel checks a level's path for a read of its index and names the queue row's subject; ok is false for a path the format
+	// reads no index of (a level too deep, a name its rule refuses).
+	IndexLevel(path []string) (subject string, ok bool)
+	// ReadIndex reads the index of the level a row's subject names through u, the run's upstream, whose fetches are the row's: the
+	// documents the upstream's index holds are stored as a client's request would store them and read into what the catalogue
+	// searches, so the row ends when the search finds them. files is how many index files the level has, parsed the number read anew,
+	// bytes what their files weigh.
+	ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error)
+}
+
 // CatalogueDeclaration is what a format with the class remote declares of its upstream catalogue (R-CUR-007), as it declares its
 // probes: the calls its remote adapter answers and, for each it does not, one sentence why. The lookup by exact name (Package and
 // VersionProbe) is the floor every such format declares; Register refuses a format with the class remote that declares no catalogue,

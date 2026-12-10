@@ -233,10 +233,14 @@ func (j *RemoteJobs) fetchScope(ctx context.Context, up discover.Upstream, info 
 		if err != nil {
 			return err
 		}
+		var refs []rows.IndexRef
 		for _, ref := range rows.PreferredIndexes(files, false) {
-			if !rows.InScope(ref.Path, a.Components, a.Architectures) {
-				continue
+			if rows.InScope(ref.Path, a.Components, a.Architectures) {
+				refs = append(refs, ref)
 			}
+		}
+		// The scope's components' English translations: the long descriptions the catalogue's search reads (Q-CUR-269).
+		for _, ref := range append(refs, rows.TranslationsInScope(files, a.Components)...) {
 			if slices.ContainsFunc(parsed, func(p q.DebRemoteIndexRowsRow) bool { return p.Path == ref.Path && sum32(p.Sha256) == ref.SHA256 }) {
 				continue
 			}
@@ -324,7 +328,8 @@ func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info 
 	if err != nil {
 		return false, err
 	}
-	i := slices.IndexFunc(rows.PreferredIndexes(files, true), func(r rows.IndexRef) bool { return r.Path == a.Path })
+	indexes := rows.ParsedIndexes(files)
+	i := slices.IndexFunc(indexes, func(r rows.IndexRef) bool { return r.Path == a.Path })
 	if i < 0 {
 		// The release does not list the index any more: its rows go.
 		if err := j.dropIndex(ctx, a); err != nil {
@@ -332,7 +337,7 @@ func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info 
 		}
 		return true, nil
 	}
-	ref := rows.PreferredIndexes(files, true)[i]
+	ref := indexes[i]
 	var have []byte
 	if err := j.Store.remoteStore.read(ctx, nil, func(qs *q.Queries) error {
 		var err error
@@ -417,10 +422,10 @@ func (b *batch) add(pkg, version, arch, p string, sum [32]byte, size int64) {
 	b.addFacts(pkg, version, arch, p, sum, size, entryFacts{})
 }
 
-// entryFacts are what the upstream catalogue searches of a binary row (R-DEB-036): its Provides, its short description and its
-// Description-md5.
+// entryFacts are what the upstream catalogue searches of a binary row (R-DEB-036): its Provides, its short description, its
+// Description-md5, and the long description its record carries inline, if any (Q-CUR-269).
 type entryFacts struct {
-	provides, description, md5 string
+	provides, description, md5, long string
 }
 
 func (b *batch) addFacts(pkg, version, arch, p string, sum [32]byte, size int64, f entryFacts) {
@@ -450,6 +455,9 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 		if err := qs.DebRemoteDeleteEntries(ctx, q.DebRemoteDeleteEntriesParams{RepoID: a.RepoID, Dir: a.Dir, Path: a.Path}); err != nil {
 			return err
 		}
+		if err := qs.DebRemoteDeleteDescriptions(ctx, q.DebRemoteDeleteDescriptionsParams{RepoID: a.RepoID, Dir: a.Dir, Path: a.Path}); err != nil {
+			return err
+		}
 		// The index row first: the entries reference it.
 		if err := qs.DebRemoteUpsertIndex(ctx, q.DebRemoteUpsertIndexParams{
 			RepoID: a.RepoID, Dir: a.Dir, Path: a.Path, Sha256: ref.SHA256[:], Entries: 0, Skipped: 0,
@@ -471,7 +479,18 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 			return err
 		}
 		var b batch
-		sources := rows.IsSources(a.Path)
+		// The long descriptions of the index (R-DEB-036, Q-CUR-269): an English translation's, or those a Packages record carries inline.
+		var d descriptions
+		flushDescriptions := func() error {
+			if d.pending() == 0 {
+				return nil
+			}
+			md5s, texts := d.taken()
+			return qs.DebRemoteInsertDescriptions(ctx, q.DebRemoteInsertDescriptionsParams{
+				RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path, Md5s: md5s, Texts: texts,
+			})
+		}
+		sources, translation := rows.IsSources(a.Path), rows.IsTranslation(a.Path)
 		limit := maxIndexParagraphs
 		if j.MaxParagraphs > 0 {
 			limit = j.MaxParagraphs
@@ -492,10 +511,15 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 				return errTooMany
 			}
 			n := 0
-			if sources {
+			switch {
+			case translation:
+				if translationEntry(p, &d) {
+					n = 1
+				}
+			case sources:
 				n = sourceEntries(p, &b)
-			} else {
-				n = binaryEntry(p, &b)
+			default:
+				n = binaryEntryWith(p, &b, &d)
 			}
 			if n == 0 {
 				skipped++
@@ -506,13 +530,25 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 					return err
 				}
 			}
+			if d.pending() >= insertBatch {
+				if err := flushDescriptions(); err != nil {
+					return err
+				}
+			}
 		}
 		if err := flush(&b); err != nil {
 			return err
 		}
+		if err := flushDescriptions(); err != nil {
+			return err
+		}
+		if d.full {
+			j.log().Warn("an index holds more long descriptions than the parse keeps; the rest are not searched",
+				"repository_id", a.RepoID, "dir", a.Dir, "index", a.Path, "bound_bytes", maxDescriptionsBytes)
+		}
 		// The files the remote cached before this parse get the record a fill writes when the rows exist (R-DEB-025, Q-DEB-13); the lock
 		// waits for the fills that run now, whose files the record then reads, and a later fill reads these rows.
-		if !sources {
+		if !sources && !translation {
 			if err := qs.DebLockCoordinates(ctx, a.RepoID); err != nil {
 				return err
 			}
@@ -570,7 +606,10 @@ func cleanFilename(f string) (string, bool) {
 
 // binaryEntry reads a paragraph of a Packages index: one entry for its Filename, none when a required field is missing or breaks its
 // rule (the paragraph is then skipped and counted, R-DEB-023).
-func binaryEntry(p control.Paragraph, b *batch) int {
+func binaryEntry(p control.Paragraph, b *batch) int { return binaryEntryWith(p, b, nil) }
+
+// binaryEntryWith is binaryEntry that also keeps the long description a record carries inline in d; nil keeps none.
+func binaryEntryWith(p control.Paragraph, b *batch, d *descriptions) int {
 	pkg, version, arch := p.Value("Package"), p.Value("Version"), p.Value("Architecture")
 	file, ok := cleanFilename(p.Value("Filename"))
 	size, serr := strconv.ParseInt(strings.TrimSpace(p.Value("Size")), 10, 64)
@@ -579,7 +618,11 @@ func binaryEntry(p control.Paragraph, b *batch) int {
 		!packageRE.MatchString(pkg) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
 		return 0
 	}
-	b.addFacts(pkg, version, arch, file, sum32(sum), size, factsOf(p))
+	f := factsOf(p)
+	b.addFacts(pkg, version, arch, file, sum32(sum), size, f)
+	if d != nil && f.long != "" {
+		d.add(f.md5, f.long)
+	}
 	return 1
 }
 
@@ -587,14 +630,19 @@ func binaryEntry(p control.Paragraph, b *batch) int {
 var md5RE = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // factsOf reads the catalogue's facts of a binary paragraph: the Provides as written (at most 8 KiB), the first line of the Description cut
-// at 1,000 characters, and the Description-md5 that names its long description in a Translation file (Q-CUR-16).
+// at 1,000 characters, the Description-md5 that names its long description in a Translation file (Q-CUR-16), and the long description
+// the Description carries inline (Q-CUR-269), which a record without a Description-md5 is then named by as apt names it.
 func factsOf(p control.Paragraph) entryFacts {
 	f := entryFacts{provides: strings.TrimSpace(p.Value("Provides"))}
 	if len(f.provides) > 8192 {
 		f.provides = ""
 	}
-	short, _, _ := strings.Cut(p.Value("Description"), "\n")
+	value := p.Value("Description")
+	short, _, _ := strings.Cut(value, "\n")
 	f.description = cutRunes(strings.TrimSpace(short), 1000)
+	if sum, long, inline := longDescription(value); inline {
+		f.md5, f.long = sum, long
+	}
 	if m := strings.ToLower(strings.TrimSpace(p.Value("Description-md5"))); md5RE.MatchString(m) {
 		f.md5 = m
 	}

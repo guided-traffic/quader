@@ -25202,9 +25202,16 @@ export interface components {
         RemoteDownload: {
             /** Format: uuid */
             id: string;
+            /** @description The package; for a read of the index (`index` true) the level whose index it reads, as the levels API spells it. */
             name: string;
-            /** @description The version; empty for a file of no version (an OCI blob). */
+            /** @description The version; empty for a file of no version (an OCI blob) and for a read of the index. */
             version: string;
+            /**
+             * @description Whether the row reads the upstream's index of the level `name` names (Read the index, formats/debian.md R-DEB-036,
+             *     Q-CUR-270) instead of a version's files. Its `files` count the level's index files, `stored` those parsed anew, `present`
+             *     those the remote already held parsed; its `delivery` is `delivered`, since no rule decides an index.
+             */
+            index: boolean;
             /** @enum {string} */
             origin: "person" | "request" | "allow" | "bulk" | "sync" | "probe" | "client";
             /** @enum {string} */
@@ -25271,10 +25278,16 @@ export interface components {
          *     then below it), each optional; a bound need not be a version the upstream has, but one the format does not rank answers
          *     `422 invalid_version` at its pointer, and a range that holds no version `422` at `/toVersion`. The range is applied first, then
          *     `includePrereleases`, then `maxVersions` and `maxBytes`.
+         *
+         *     `index` with `section` reads the upstream's index of that level of the catalogue (Read the index, formats/debian.md
+         *     R-DEB-036, Q-CUR-270): one row whose `name` is the level, charged to the caller and allowed to whoever may populate the
+         *     repository; it takes no other member. Only a format whose catalogue searches the indexes it parsed offers it (Debian); any
+         *     other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`. Preview answers `422`
+         *     at `/level` for it.
          */
         RemoteDownloadRequest: {
             /** @enum {string} */
-            level: "version" | "package" | "section";
+            level: "version" | "package" | "section" | "index";
             name?: string;
             version?: string;
             section?: string;

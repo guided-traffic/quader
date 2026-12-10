@@ -153,8 +153,11 @@ and the Debian search (`TestR_DEB_036_…`, about 3 s). What a leg gains: the un
 **As built** (2026-11-24, [Q-CUR-60](../spec/remote-curation.md#q-cur-60--the-catalogues-upstream-is-lent-by-the-mirror-host-which-the-roles-of-the-management-api-now-build)
 to [Q-CUR-65](../spec/remote-curation.md#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound); what is
 not built is [Q-CUR-61](../spec/remote-curation.md#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views)'s
-verdicts in the row and [Q-CUR-62](../spec/remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)'s
-Debian long descriptions and **Read the index**):
+verdicts in the row. Debian's long descriptions and **Read the index**, which
+[Q-CUR-62](../spec/remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)
+left, are built since 2026-12-10:
+[Q-CUR-269](../spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)
+and [Q-CUR-270](../spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)):
 
 | File or directory | What |
 |---|---|
@@ -164,6 +167,8 @@ Debian long descriptions and **Read the index**):
 | [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go) | `MirrorHost.CatalogueUpstream`, the lent upstream: the stored copy by the cache view (the rules refuse nothing there, `catalogueFlow`), else `Peruse`; `Artifact` refused; the preset's catalogue hosts as hosts without a credential; a document read once per call; the circuit, a pre-emption and the offline mode as the API's answers |
 | [background_download.go](../../internal/formathost/background_download.go) | the bulk's planner over the catalogue: `Versions` pages `Package`, `Packages` pages `Children` of the section's level, on an upstream that reaches the hosts the tab's catalogue reaches (`catalogueHosts`: a preset's catalogue hosts without a credential), while a row's run keeps the format's mirror hosts (Q-CUR-167) |
 | `catalogue.go` of [npm](../../internal/formats/npm/catalogue.go), [nuget](../../internal/formats/nuget/catalogue.go), [oci](../../internal/formats/oci/catalogue.go), [deb](../../internal/formats/deb/catalogue.go), [ansible](../../internal/formats/ansible/catalogue.go) | each format's `formats.Catalogue`; OCI's capabilities by preset (Docker Hub's Hub API with its fallback, Quay's API, GitLab's project API, ghcr.io's tags list only, a registry's `_catalog`), its presets' `CatalogueHosts` in [format.go](../../internal/formats/oci/format.go); Debian's over the data port's `CatalogueStore` |
+| [remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go) | Q-CUR-269: the long descriptions of `Translation-en` and of a `Packages` record's own lines, keyed by apt's `Description-md5`, each cut at 8 KiB and an index's at 64 MiB; `deb_remote_descriptions` holds them and `CatalogueDebSearch` matches them unless the search is by names only |
+| [read_index.go](../../internal/formats/deb/read_index.go), [remote_read_index.go](../../internal/formatdata/deb/remote_read_index.go) | Q-CUR-270: Debian's `formats.IndexReader` (the level a person reads, the read itself over the remote's mirror port); the queue runs it as a row with `Probe.Index` (`readIndex` of [background_download.go](../../internal/formathost/background_download.go)), the API starts it as the level `index` of a download ([remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)), the tab Upstream offers it at a level and follows the row in place (`readIndex`, `followIndexRead` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts)) |
 | [catalogue_store.go](../../internal/formatdata/deb/catalogue_store.go), [remote_parse.go](../../internal/formatdata/deb/remote_parse.go) | the Debian rows the catalogue reads; the parse keeps `provides`, the short description and `description_md5` |
 | [oci/catalogue.go](../../internal/formats/oci/catalogue.go) `Package` | an image's tags newest first by the tag order on every upstream (`newestTagFirst`, Q-CUR-180): Docker Hub's and Quay's APIs read whole up to `wholeTagPages` (5) pages of 100 and sorted, an image with more from the distribution tags list; attachment tags dropped (Q-OCI-268); the bulk's planner takes them in this order, so the newest run first |
 | [upstream_catalogue.sql](../../internal/meta/postgres/queries/upstream_catalogue.sql) | the stored versions of a page: the version rows, and an OCI remote's listed tags with the view `oci_remote_tags`'s rules written per entry (Q-CUR-156); Debian's directories, indexes, search and rows |
@@ -202,8 +207,12 @@ Tests and what they cost (each run once):
 | `TestR_CUR_028_TheStubServesAVersionsReadme` (`test/nugetstub`) | unit | milliseconds | none |
 | the lookup's short description in `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` (area `debremote`) | integration | one lookup more, milliseconds | unchanged |
 | `upstream-docs.spec.ts` | Vitest | about 1 s | canned answers |
+| `TestR_DEB_036_ATranslationsLongDescriptionsAreKeptByTheirDescriptionMD5`, `…AnInlineLongDescriptionIsKeyedAsAptKeysIt`, `…TheLongDescriptionsAreBounded` (`internal/formatdata/deb`) | unit | milliseconds | a `Translation-en` and a `Packages` of a few hundred bytes each; the bound's 8 KiB description built in memory |
+| `TestR_DEB_036_TheEnglishTranslationsAreParsedBesideThePackagesIndexes` (`internal/formats/deb/rows`), `TestR_DEB_036_ReadTheIndexTakesASuiteAComponentOrAnArchitecture` (`internal/formats/deb`) | unit | microseconds | none |
+| `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` (area `debremote`): a word of a long description is found only after the read, not by names only | integration | about 3 s | the stub's suite `stable`, a few KB |
+| "Read the index of a Debian remote (R-DEB-036, Q-CUR-270)" (`remote-upstream.spec.ts`, two cases) | Vitest | milliseconds | canned answers |
 
-What a leg gains: the unit job well under a second; the integration shards about 6.6 s (npm 2.7 s and the sub-section, debremote 1.5 s,
+What a leg gains: the unit job well under a second; the integration shards about 9.6 s (npm 2.7 s and the sub-section, debremote 4.5 s with Read the index (Q-CUR-270),
 ociremote 2.3 s). A new format adds its `catalogue.go`, a kit fixture of a few kilobytes and no integration case of its own unless its catalogue
 reads rows of its own (as Debian's).
 
@@ -279,8 +288,9 @@ examination row, the origin, request and charge of a bulk, and why an entry's ex
 | [delivery_requests_api.go](../../internal/api/v1/delivery_requests_api.go), `api/openapi.yaml` (`# >>> T-24 requests`) | the list, the ask, allow, decline, withdraw and the discard, and who may call them (R-CUR-005) |
 | [wire_delivery_requests.go](../../internal/app/wire_delivery_requests.go) | both services, built at their first use in every role; the task `remote-examination-cleanup` (queue `maintenance`, mutating; it left `tasksNotBuilt`); the API's services |
 
-Not built here: the gauge `quader_remote_delivery_requests_open` (R-CUR-019); the catalogue's lookup of an ask, which R3 wires into
-`requests.Options.Lookup`; the screens (R5b).
+Not built here: the catalogue's lookup of an ask, which R3 wires into `requests.Options.Lookup`; the screens (R5b). The gauge
+`quader_remote_delivery_requests_open` (R-CUR-019) is the queue's: `Metrics.requestsOpen`, set by `Dispatch` from
+`Maintenance.OpenRequests` (`DeliveryRequestsOpenCounts`, [sync_pg.go](../../internal/remotecuration/queue/sync_pg.go), Q-CUR-271).
 
 Tests and what they cost (each run once):
 

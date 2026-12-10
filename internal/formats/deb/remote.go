@@ -344,7 +344,8 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 }
 
 // indexFilled checks a fetched plain index against the stored release (R-DEB-021): it must be the file the release lists for the path,
-// or the fill stores nothing and answers 502 deb_index_mismatch. A Packages index enqueues its parse (R-DEB-023).
+// or the fill stores nothing and answers 502 deb_index_mismatch. A Packages index enqueues its parse (R-DEB-023), and so does the English
+// translation, whose long descriptions the catalogue's search reads (Q-CUR-269).
 func indexFilled(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	st, err := storeOf(ev.Data)
 	if err != nil {
@@ -364,6 +365,9 @@ func indexFilled(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (form
 	}
 	if base, _, isIndex := rows.IndexBase(rel); isIndex && !rows.IsSources(base) {
 		return formats.FillByFetchTime, st.EnqueueParse(ctx, tx, ev.Repo.ID, dir, base)
+	}
+	if base, _, ok := rows.TranslationBase(rel); ok {
+		return formats.FillByFetchTime, st.EnqueueParse(ctx, tx, ev.Repo.ID, dir, base) // the long descriptions (Q-CUR-269)
 	}
 	return formats.FillByFetchTime, nil
 }

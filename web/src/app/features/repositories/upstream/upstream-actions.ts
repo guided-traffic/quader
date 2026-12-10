@@ -5,7 +5,7 @@ import { newIdempotencyKey } from '../../../api/client';
 import { DeliveryRequestsApi } from '../../../api/delivery-requests-api';
 import { DeliveryRuleCounts, DeliveryRulesApi, DeliverySwitchResult } from '../../../api/delivery-rules-api';
 import { DeliveryDecision } from '../../../api/upstream-catalogue-api';
-import { RemoteDownloadRequest, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
+import { RemoteDownload, RemoteDownloadRequest, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { Confirm } from '../../../shared/confirm-dialog';
@@ -139,6 +139,22 @@ export class UpstreamActions {
         : $localize`:@@upstream.download.queued-examination:${subjectText(s)}:subject: waits for its download for examination; it is not delivered.`,
       this.showDownloads(),
     );
+  }
+
+  /**
+   * **Read the index** of a level (formats/debian.md R-DEB-036, Q-CUR-270): one row of the queue, charged to the caller, that reads the
+   * upstream's index of the level so that the search finds its packages. The row is returned, so the tab follows it in place; null
+   * when refused (said through the failure's toast).
+   */
+  async readIndex(path: readonly string[]): Promise<RemoteDownload | null> {
+    const section = path.map((p) => encodeURIComponent(p)).join('/');
+    const out = await this.run(`index ${section}`, () => this.downloads.start(this.repository(), { level: 'index', section }, newIdempotencyKey()));
+    return out?.download ?? null;
+  }
+
+  /** The row of a read of the index again, as the tab follows it (R-UI-213). */
+  readRow(id: string): Promise<RemoteDownload> {
+    return this.downloads.row(this.repository(), id);
   }
 
   /** **Download every version…** of a package, or **Download this sub-section…**: the preview first, then the bulk (R-CUR-010). */

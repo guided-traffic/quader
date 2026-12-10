@@ -260,6 +260,8 @@ formats.Host: method WikiReadable(context.Context, *Request, Target) bool
 formats.Host: method Write(context.Context, *Request, func(Tx, PackageWriter) error) error
 formats.ID: alias catalog.ID
 formats.ImageScanned: method ImageEcosystem() string
+formats.IndexReader: method IndexLevel([]string) (string, bool)
+formats.IndexReader: method ReadIndex(context.Context, discover.Upstream, string) (int, int, int64, error)
 formats.IngestOptions: field Expect Digests
 formats.IngestOptions: field Length int64
 formats.IngestOptions: field MaxSize int64
@@ -454,6 +456,7 @@ formats.RemoteCaps: field Fill FillInspector
 formats.RemoteCaps: field FillStreams FillStreamer
 formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Hint ProbeHinter
+formats.RemoteCaps: field Index IndexReader
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field Revalidate Revalidator
