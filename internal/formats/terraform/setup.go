@@ -8,6 +8,8 @@ import (
 
 // credentialsBlock is the configure snippet of both clients (R-TF-009): the credentials block of the CLI configuration file for the host
 // of the repository's address, which a host bound to the repository answers on. A repository that answers anonymously needs none.
+//
+//nolint:gosec // a template that names the variable ${QUADER_TOKEN}, not a credential
 const credentialsBlock = `{{if .RequiresAuth}}credentials "{{hostname .RegistryURL}}" {
   token = "${QUADER_TOKEN}"
 }

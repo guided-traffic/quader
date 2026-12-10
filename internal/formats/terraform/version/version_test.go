@@ -40,8 +40,10 @@ func TestR_TF_003_TheVersionGrammar(t *testing.T) {
 
 // TestR_TF_003_VersionsOrderByPrecedence: the key orders by the precedence of semantic versioning; a string that is no version first.
 func TestR_TF_003_VersionsOrderByPrecedence(t *testing.T) {
-	want := []string{"not-a-version", "0.9.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
-		"1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.2.0", "1.10.0", "2.0.0"}
+	want := []string{
+		"not-a-version", "0.9.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
+		"1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.2.0", "1.10.0", "2.0.0",
+	}
 	got := slices.Clone(want)
 	slices.Reverse(got)
 	slices.SortFunc(got, Compare)

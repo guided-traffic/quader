@@ -109,7 +109,7 @@ func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits) ([]string, e
 	var out []string
 	for {
 		e, err := t.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return out, nil
 		}
 		if err != nil {

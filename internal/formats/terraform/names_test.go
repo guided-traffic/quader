@@ -20,9 +20,24 @@ func TestR_TF_003_TheModuleAddressGrammar(t *testing.T) {
 		part string
 		ok   bool
 	}{
-		{"acme", true}, {"Acme", true}, {"a", true}, {"9", true}, {"terraform-aws-modules", true}, {"a_b", true}, {long, true},
-		{long + "a", false}, {"", false}, {"-acme", false}, {"acme-", false}, {"_acme", false}, {"acme_", false}, {"ac.me", false},
-		{"ac me", false}, {"äcme", false}, {"ac/me", false}, {"ac%2Fme", false},
+		{"acme", true},
+		{"Acme", true},
+		{"a", true},
+		{"9", true},
+		{"terraform-aws-modules", true},
+		{"a_b", true},
+		{long, true},
+		{long + "a", false},
+		{"", false},
+		{"-acme", false},
+		{"acme-", false},
+		{"_acme", false},
+		{"acme_", false},
+		{"ac.me", false},
+		{"ac me", false},
+		{"äcme", false},
+		{"ac/me", false},
+		{"ac%2Fme", false},
 	} {
 		if got := ValidModulePart(c.part); got != c.ok || got != registryModulePart.MatchString(c.part) {
 			t.Errorf("ValidModulePart(%q) = %v, want %v (terraform-registry-address: %v)", c.part, got, c.ok, registryModulePart.MatchString(c.part))
