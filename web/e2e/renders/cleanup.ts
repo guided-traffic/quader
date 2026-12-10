@@ -170,12 +170,15 @@ export async function* editorWalk(page: Page): AsyncGenerator<string> {
   yield 'once-delete';
 }
 
-/** A version list with the badge Deletion scheduled, then its tooltip on hover. */
+/**
+ * A version list with the badge Deletion scheduled, then its tooltip. Focused as the keyboard focuses it: the pictures' settling moves
+ * the pointer away, which closes a hover's bubble.
+ */
 export async function* badgeTip(page: Page): AsyncGenerator<string> {
   yield '';
   const badge = page.locator('main [data-testid="cleanup-badge"]').first();
   await expect(badge).toBeVisible();
-  await badge.hover();
+  await badge.focus();
   await expect(page.locator('quader-tooltip').first()).toBeVisible();
   yield 'badge-tip';
 }

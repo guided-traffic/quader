@@ -11,8 +11,14 @@ import { isHeld } from './routes';
  * The first navigation loads the screen's code, which is no call of the API: on a busy runner 400 ms passed without a call between the
  * session's read and the screen's, and the run measured and pictured the first paint as the screen at 1,024 px (CI run 46312267845,
  * `loading-place` on the boot spinner, no tab pictured).
+ *
+ * The pointer leaves the screen first, so that what leaving starts ends inside the waits: a tooltip under the pointer hides 100 ms
+ * after it left. Moved last, the light picture raced that timer and was taken with the bubble open, at the window's first height (the
+ * renders grow no window while an overlay is open), and the dark one without it (`audit-search`, state `month`, after a click on a
+ * time range). A state that pictures a bubble focuses its element or pins the bubble.
  */
 export async function settle(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
   await page.waitForLoadState('load');
   const pending = openCalls(page);
   const deadline = Date.now() + 15_000;
@@ -42,5 +48,4 @@ export async function settle(page: Page): Promise<void> {
     );
   });
   if (process.env['UI_RENDERS_DEBUG']) console.log(`settle: network ${t0 - deadline + 15_000} ms, animations ${Date.now() - t0} ms`);
-  await page.mouse.move(0, 0);
 }
