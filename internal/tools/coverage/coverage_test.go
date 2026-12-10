@@ -265,8 +265,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// R-CI-041, fourteen P1 requirements; the owner, 2026-12-10).
 		// 1513 since the Terraform registry is specified (R-TF-001 to R-TF-021 and the download grant R-EP-021, 22 P2 requirements,
 		// not built; the owner's decision of 2026-12-10).
-		if len(m.Reqs) != 1513 || count[prioMVP] != 753 || count[prioP1] != 680 || count[prioP2] != 79 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1513 (753, 680, 79)",
+		// 1514 since what a pipeline writes is marked as the pipeline's (R-TFP-013, P1; the owner, 2026-12-10).
+		if len(m.Reqs) != 1514 || count[prioMVP] != 753 || count[prioP1] != 681 || count[prioP2] != 79 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1514 (753, 681, 79)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

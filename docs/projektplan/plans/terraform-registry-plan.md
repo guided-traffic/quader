@@ -1,8 +1,8 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
 > **State (2026-12-10):** planned, nothing built. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
-> TF-9) completes the format. Open: the owner's two questions at the end (where the pipeline's state lives; whether phase B also goes
-> before Hugging Face). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
+> TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
+> Quader ([below](#8--the-owners-answers)). Built after the session of 2026-12-10, which plans only. The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
 
 For the orchestrator. The owner's decision of 2026-12-10: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform
@@ -193,33 +193,11 @@ or OpenTofu release binary on a small base image each; their size is not measure
 - Gaps opened by the format, on its page: H-2961 (grant URLs), H-2962 (deploy permission runs code in pipelines), H-2963 (module
   locations outside GitHub), H-2964 (provider binaries unscanned), H-2965 (remote modules unverified).
 
-## 8 · Questions to the owner
+## 8 · The owner's answers
 
-Only what rules.md, decisions.md and CLAUDE.md do not answer; everything else is decided as `Q-TF-*` on the spec page. One at a time.
+Both of 2026-12-10:
 
-### Question 1 · Where does the provisioning pipeline keep its Terraform state?
-
-The catalog lists a state backend in Quader (PKG-TF-003, PKG-TF-018 to PKG-TF-022). The pipeline cannot run `apply` without a state,
-and the brief forbids planning one silently.
-
-| Option | What it means | Cost | For | Against |
-|---|---|---|---|---|
-| (a) The CI system's own state (GitLab-managed Terraform state through the `http` backend) | The project that runs the pipeline holds it | nothing in Quader | No infrastructure; locking included | Only for a pipeline on GitLab; GitHub Actions has none (not verified this session) |
-| (b) **The `s3` backend on a bucket of the installation's object store, `use_lockfile = true`** (recommended) | A bucket next to Quader's, not inside Quader | a bucket and a key; nothing in Quader | Both clients support it [V: their s3 backend pages]; independent of Quader, so a broken Quader can still be repaired by the pipeline | Whether the Ceph object gateway honours `If-None-Match` for the lock file is not verified; fallback (c) |
-| (c) The `kubernetes` backend (a Secret per state, a Lease as lock) | State in the cluster | nothing in Quader | Runners in the cluster reach it | Secrets have a size limit; not verified this session |
-| (d) The `pg` backend on a PostgreSQL database | A database of its own | a database | Locking by advisory locks | Another database to run; not verified this session |
-| (e) Build Quader's state backend (catalog entries above) | A repository type with locking, encryption, history | 6 to 10 builder-days [I] and a new protocol | Everything in one product | Circular for this pipeline: a Quader that fails holds the state needed to repair it |
-
-**Recommendation: (b)**, because it needs nothing from Quader and keeps the pipeline able to repair the installation it provisions; (c)
-if the gateway refuses the conditional write. Quader's own state backend stays in FULL.md for a later phase.
-
-### Question 2 · Does phase B also go before Hugging Face?
-
-"Das werden wir noch vor hugging face u.ä. einschieben" names the registry; the pipeline needs only phase A.
-
-| Option | What it means | Cost | For | Against |
-|---|---|---|---|---|
-| (a) **Phase A before Hugging Face, phase B after it in FULL.md's order** (recommended) | The pipeline runs about 8 working days after the start [I]; Hugging Face starts then | Hugging Face waits about 8 days | The pipeline as early as possible; Hugging Face, whose planning already runs, is delayed least | A Terraform repository without remotes until phase B |
-| (b) Phases A and B before Hugging Face | The format complete in one go | Hugging Face waits about 16 days [I] | One format finished before the next starts | Eight more days before Hugging Face for remotes no one has asked for yet |
-
-**Recommendation: (a)**, because the owner's reason for the format is the pipeline, and phase A serves it whole.
+1. The provisioning pipeline keeps its state in an `s3` bucket of the installation's object store with `use_lockfile = true`; the
+   `kubernetes` backend if the Ceph object gateway refuses the conditional write
+   ([Q-TF-19](../../spec/formats/terraform.md#q-tf-19--the-provisioning-pipeline-keeps-its-state-in-an-s3-bucket-beside-quader)).
+2. "Phase A und B vor HF": phase B (TF-6 to TF-9) also goes before Hugging Face.

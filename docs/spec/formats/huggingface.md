@@ -477,7 +477,7 @@ The plan states each package's share and what it adds to every leg.
 | PKG-HF-014 | P2 | L3 (the class `virtual`) |
 | PKG-HF-015 | P2 | L3: Quader sends no Xet signal (R-HF-008) |
 | PKG-HF-016 | P2 | not offered: the catalog's companion tool is another product's |
-| PKG-HF-017 | Later | the malware scanning of the platform; a model check is the owner's question in the plan |
+| PKG-HF-017 | P2 | a model check of Quader's own whose verdict counts under the switch (Q-HF-16) |
 | PKG-HF-018 | P2 | R-HF-003 (the read endpoints) |
 
 ## Changes to other pages
@@ -493,11 +493,12 @@ R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtif
 L3 of block L: the classes `local` (uploads by LFS with `HF_HUB_DISABLE_XET=1`, or Xet) and `virtual`; datasets (`datasets/…`,
 `api/datasets/…`); Xet for downloads over 50 GB. L2: Ollama's view of a Hugging Face remote (`hf.co/{org}/{name}:{quant}`), which needs a
 host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6), the model
-card on the model page, a per-user Hub token for gated models (Q-HF-15).
+card on the model page.
 
 ## Security notes
 
-- The remote's Hub token is a read token of one account; every reader of the remote reads what that account may (R-HF-009, H-2922).
+- The remote's Hub token is a read token of one account; every reader of the remote reads what that account may, a gated model that
+  account accepted included: once a file is stored, Quader's permissions alone decide who reads it (R-HF-009, Q-HF-15).
 - No client credential leaves Quader: Quader never redirects a client, and the upstream's token never reaches the CDN (R-HF-009).
 - Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
   as the upstream sent it over TLS, as every remote's metadata is (R-REPO-041).
@@ -704,18 +705,38 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-HF-15 · A gated model is read with the remote's one Hub account
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The plan asks the
-owner, because the Hub grants access per person.
+Status: **Decided by the owner on 2026-12-10**: "Genau das ist nämlich was ich überschreiben will, ich habe einen Hugging Face Account,
+darum lasse ich ein Modell freischalten und dann können wir das herunterladen. Und dann kann es bei uns jeder leseberechtigte Lesen.
+Einschränkungen die Remotes auferlegen Hebeln wir konsequent aus, sobald die Daten bei uns liegen gelten unsere Freigaben." The rule
+holds for every remote (`CLAUDE.md`, "Product").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The remote's token; every reader reads what its account accepted (chosen) | As private models (PKG-HF-013) | No new mechanism; the screen says it beside the token field | One person's acceptance serves everybody who reads the remote (H-2922) |
-| (b) A per-user Hub token, stored in Quader, sent for gated models | Faithful to the Hub's rule | Each person accepts for themselves | A new credential per user and a fill per user; a cached file would still be served to the next reader |
+| (a) The remote's token; every reader reads what its account accepted (chosen) | As private models (PKG-HF-013) | No new mechanism; the screen says beside the token field whose acceptance every reader uses | One person's acceptance serves everybody who may read the remote, which is the point |
+| (b) A per-user Hub token, stored in Quader, sent for gated models | Each person accepts for themselves | Faithful to the Hub's rule | Carries the upstream's restriction past the store, which the owner's rule ends |
 | (c) Refuse gated models | 403 `GatedRepo` always | No shared acceptance | Llama, Gemma and Mistral's gated models are unreachable |
 
 **Choice:** (a).
 
 **Applied in the spec:** R-HF-009, R-HF-010, [Deferred](#deferred).
+
+### Q-HF-16 · A model file is checked by a check of Quader's own, whose verdict counts
+
+Status: **Decided by the owner on 2026-12-10** (the plan's question 1, his choice of the recommended option).
+
+ClamAV does not open a weight file above `malware.scanner.max_file_size` (1 GiB) and does not scan one above `malware.max_size` (4 GiB),
+so under **Only checked artifacts can be downloaded** a remote of models does not work; and it does not read the one way a weight file
+carries code, a pickle that imports functions it calls on load ([H-2929](../malware-scanning.md#h-2929--model-weight-files-are-not-checked-for-code-they-run-when-loaded)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) ClamAV alone | Large files released by hand under the switch | Nothing to build | The switch and model remotes exclude each other; pickles served unread |
+| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible; a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need; ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
+| (c) The format's weight files exempt from the switch | Served whatever the switch says | No work | Opens the gap the switch exists to close |
+
+**Choice:** (b), package HF-6 of [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md).
+
+**Applied in the spec:** PKG-HF-017 above; H-2929 closes when it is built.
 
 ## What this does not cover
 
@@ -724,12 +745,6 @@ owner, because the Hub grants access per person.
 Stage: `resolve` (R-HF-008, R-HF-011). The client refuses a plain-HTTP download over 50,000,000,000 bytes and asks for Xet, which Quader
 does not offer (Q-HF-4). Live once L1 is built. What makes it real: a model file above 50 GB (the Hub allows up to 500 GB a file); most
 GGUF repositories split at 50 GB.
-
-### H-2922 · One Hub account's acceptances serve every reader of a gated model
-
-Stage: the remote's token (R-HF-009, Q-HF-15). The Hub grants a gated model to one account; through a remote with that account's token
-every reader of the remote reads it. Live once L1 is built and a remote carries a token that accepted a gated model. What makes it real: a
-licence that binds each person who downloads.
 
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 

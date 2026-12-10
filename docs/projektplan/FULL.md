@@ -44,14 +44,16 @@ repositories) before it counts as done.
 
 By the owner's decision of 2026-12-10 ([decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)):
 a CI pipeline provisions a Quader installation's configuration with Terraform or OpenTofu, and gets the provider and the team's
-modules from a Quader repository. Planned, not built, on 2026-12-10.
+modules from a Quader repository. Specified and planned on 2026-12-10, not built.
 
-- 🟡 **T1 · Quader's Terraform provider and module**: the resources a pipeline provisions (projects, repositories, members, CI
-  mappings, tokens and what follows), the API changes they need, release and signing of the provider (its spec page and phase plan
-  in work since 2026-12-10). It overlaps the global feature "configuration as code" of block C.
-- 🟡 **T2 · The Terraform/OpenTofu registry format**: local, remote and virtual repositories for modules and providers by the module
-  and provider registry protocols, the provider network mirror, service discovery on a bound host (R-EP-007), first what a pipeline's
-  `terraform init` needs (its spec page and phase plan in work since 2026-12-10). The state backend stays a separate type of block D.
+- 🟡 **T1 · Quader's Terraform provider and module** ([terraform-provider.md](../spec/terraform-provider.md),
+  [plan](plans/terraform-provider-plan.md)): projects, repositories, members, policies and CI mappings first; signed in with a token or
+  as the pipeline an administrator chooses in the admin area (R-CI-040); published only to the installation's own Terraform repository
+  while Quader is on major version 0; the Helm values lead and lock, Terraform covers more, marks what it writes and locks nothing.
+- 🟡 **T2 · The Terraform/OpenTofu registry format** ([formats/terraform.md](../spec/formats/terraform.md),
+  [plan](plans/terraform-registry-plan.md)): phase A (local modules and providers, discovery on a bound host, the signing key, the
+  download grant, the clients) and phase B (remotes of registry.terraform.io and registry.opentofu.org, virtual repositories, key
+  rotation), both before block L. The pipeline's state lives in an `s3` bucket beside Quader; a state backend in Quader stays in block D.
 
 ## L · Local LLM models (first after the beta features)
 
@@ -69,7 +71,7 @@ OCI has the same SHA-256 and is stored once.
 
 In the order of reach per unit of work:
 
-- 🟡 **L1 · Hugging Face, remote, the read path without Xet** (its spec page and phase plan in work since 2026-12-10). The origin of almost every weight local tools use; Ollama's `hf.co`
+- 🟡 **L1 · Hugging Face, remote, the read path without Xet** ([formats/huggingface.md](../spec/formats/huggingface.md), [plan](plans/huggingface-plan.md), specified 2026-12-10; built after block T). The origin of almost every weight local tools use; Ollama's `hf.co`
   path ends in its `resolve` URLs too. One format: the Hub HTTP API (model info, tree, refs, `resolve` with the Hub's headers), which
   carries GGUF, safetensors, MLX and ONNX alike. One variable (`HF_ENDPOINT`, `MODEL_ENDPOINT` for llama.cpp) points transformers,
   diffusers, vLLM, SGLang, mlx_lm, llama.cpp, LocalAI, RamaLama and NIM at Quader. The plain read path serves every file up to 50 GB

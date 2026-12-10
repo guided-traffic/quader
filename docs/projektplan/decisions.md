@@ -15,6 +15,27 @@ Registries oder dem Terraform Part!" Block T of [FULL.md](FULL.md#t--terraform-f
 before block L. In the session of 2026-12-10 the Terraform provider, its module, the Terraform registry and every other new
 format are analysed and planned (spec pages and plans), not built.
 
+His further words of the same day, each applied on the page it decides:
+
+- Provisioning with a CI token: "Bedenke bitte dass wir für die Provisionierung von Quader zwar Token Auth unterstützen, aber es soll
+  auch wieder möglich sein, die Provisionierung Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt
+  werden." The provider signs in with a token or as the pipeline an administrator chooses in the admin area
+  ([terraform-provider.md](../spec/terraform-provider.md), R-CI-040).
+- Where the provider is published (Q-TFP-10): "Vielleicht später ein Release im public repo. Erstmal nur intern in unsere Quader
+  Instanz. Solange wir hier noch mit v0 aufbauen, kümmern wir uns noch nicht um Terraform public."
+- Helm values against Terraform (Q-TFP-11): "Helm ist weiter führend. Was in Helm definiert ist kann nicht geändert werden. Die
+  Abdeckung die uns Helm aber im Moment liefert ist nicht so umfangreich wie es Terraform einmal tun wird. Einstellungen die in
+  Terraform durchgeführt werden bekommen nicht die sperre wie sie die Helm Values durchführen. Helm Values über alles." Then: "Wir
+  können auch gerne diskutieren ob terraform values geschützt sein sollten oder ggf. Nur manche. Da will ich mich nicht hart festlegen
+  wenn du das anders siehst." Of the options put to him he chose a marker without a lock (R-TFP-013), and for a restriction of a
+  marked object in the screen a notice in its confirmation, not a hold (Q-TFP-12, the gap H-2995).
+- The pipeline's state (Q-TF-19): an `s3` backend in a bucket of its own beside Quader, not in Quader.
+- The registry's phases: "Phase A und B vor HF".
+- Hugging Face: a model file is checked by a check of Quader's own whose verdict counts (Q-HF-16), and a remote reads with one
+  account's token, gated models that account accepted included (Q-HF-15): "Einschränkungen die Remotes auferlegen Hebeln wir
+  konsequent aus, sobald die Daten bei uns liegen gelten unsere Freigaben." The rule stands in [CLAUDE.md](../../CLAUDE.md) under
+  "Product".
+
 ## 2026-12-10 · The nightlies are not attended
 
 The owner: "Du musst bitte weiter an den offenen Punkten arbeiten. Wir müssen diese Abschließen. Ignoriere bitte die Nightlies."

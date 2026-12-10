@@ -72,6 +72,11 @@ repository type, but allow detailed settings."
 - **Remote repositories:** the connection can be tested before the repository is saved, where the upstream is entered.
   The well-known public upstreams of the format are offered as one-click choices; for OCI (Docker) these are Docker Hub, Quay,
   GitHub (ghcr.io) and GitLab.
+- **A remote's restrictions end where the data is stored** (owner, 2026-12-10: "Einschränkungen die Remotes auferlegen Hebeln wir
+  konsequent aus, sobald die Daten bei uns liegen gelten unsere Freigaben."): what an upstream allows decides only what the remote may
+  fetch with the account it is configured with; once an artifact is stored in Quader, Quader's members, visibility and permissions
+  alone decide who reads it, a gated model the account accepted included
+  ([Q-HF-15](docs/spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account)).
 - **A default is a value in the field**, editable, not a hint beside an empty field.
 - **A field is as wide as its expected input.** A number of seconds needs no room for billions.
 - **A title names the thing:** "New Ansible repository", "New OCI repository", "New NuGet repository", not "New repository".

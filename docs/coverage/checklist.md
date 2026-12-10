@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 833 specified, 1,406 open. 1,513 spec requirements:
-849 cover catalog features, 664 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 833 specified, 1,406 open. 1,514 spec requirements:
+849 cover catalog features, 665 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>664 requirements</summary>
+<summary>665 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3614,6 +3614,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-TFP-010 | Data sources | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
 | R-TFP-011 | The module `quader-project` | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
 | R-TFP-012 | The snippet of a provisioning pipeline | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-013 | An object a pipeline writes is marked as the pipeline's | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
 | R-VULN-014 | History and retention | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-054 | A write of findings is announced to what renders public state | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-038 | The grade of a version | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |

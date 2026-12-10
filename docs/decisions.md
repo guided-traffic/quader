@@ -12933,7 +12933,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-15 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+16 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+
+<details>
+<summary>Q-HF: 16 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12951,7 +12954,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-12](spec/formats/huggingface.md#q-hf-12--the-model-info-of-one-revision-and-a-head-of-one-file-are-the-probes) | The model info of one revision and a `HEAD` of one file are the probes | Decided by the development agent | (a), the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja`: what `from_pretrained` reads of a safetensors model at its top level. | — |
 | [Q-HF-13](spec/formats/huggingface.md#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts) | The setup names the endpoint and the token, no timeouts | Decided by the development agent | (a); the guide names `HF_HUB_DOWNLOAD_TIMEOUT` under troubleshooting. | — |
 | [Q-HF-14](spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp) | The e2e clients are `hf` and llama.cpp | Decided by the development agent | (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp | — |
-| [Q-HF-15](spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account) | A gated model is read with the remote's one Hub account | Decided by the development agent | (a) The remote's token; every reader reads what its account accepted | — |
+| [Q-HF-15](spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account) | A gated model is read with the remote's one Hub account | Decided by the owner on 2026-12-10 | (a) The remote's token; every reader reads what its account accepted | — |
+| [Q-HF-16](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts) | A model file is checked by a check of Quader's own, whose verdict counts | Decided by the owner on 2026-12-10 | (b), package HF-6 of [huggingface-plan.md](projektplan/plans/huggingface-plan.md). | — |
+
+</details>
 
 ### Q-IMP
 
@@ -14597,10 +14603,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-18 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+19 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 18 questions</summary>
+<summary>Q-TF: 19 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14622,12 +14628,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-16](spec/formats/terraform.md#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed) | No runtime is declared while the HCL is not parsed | Decided by the development agent | (a) The format's row of R-VULN-038 names no runtime, with the reason | — |
 | [Q-TF-17](spec/formats/terraform.md#q-tf-17--no-vulnerability-ecosystem-for-the-format) | No vulnerability ecosystem for the format | Decided by the development agent | (a) The format is not matched; its versions are `not_covered` | — |
 | [Q-TF-18](spec/formats/terraform.md#q-tf-18--what-of-the-catalog-is-not-offered) | What of the catalog is not offered | Decided by the development agent | (a) No companion CLI (PKG-TF-023), no switch for the module source override (PKG-TF-006), no registry type (PKG-TF-001), no three-URL remote (PKG-TF-011) | — |
+| [Q-TF-19](spec/formats/terraform.md#q-tf-19--the-provisioning-pipeline-keeps-its-state-in-an-s3-bucket-beside-quader) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader | Decided by the owner on 2026-12-10 | (b) The `s3` backend on a bucket of the installation's object store, `use_lockfile = true` | — |
 
 </details>
 
 ### Q-TFP
 
-9 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+12 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14640,6 +14647,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-7](spec/terraform-provider.md#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger) | A secret is a write-only argument with a version trigger | Decided by the development agent on 2026-12-10 | (a), with `secret_ref` beside it. | — |
 | [Q-TFP-8](spec/terraform-provider.md#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential) | No resource of the first cut issues a credential | Decided by the development agent on 2026-12-10 | (a) None in the first cut; later an ephemeral `quader_technical_token` for a static token | — |
 | [Q-TFP-9](spec/terraform-provider.md#q-tfp-9--the-provider-takes-a-ready-token-and-the-pipeline-exchanges-before-init) | The provider takes a ready token and the pipeline exchanges before init | Decided by the development agent on 2026-12-10 | (a) A ready token; the exchange is a step of the pipeline | — |
+| [Q-TFP-10](spec/terraform-provider.md#q-tfp-10--the-provider-is-published-only-to-the-owners-installation-while-quader-is-on-major-version-0) | The provider is published only to the owner's installation while Quader is on major version 0 | Decided by the owner on 2026-12-10 | (a) Only the installation's own Terraform repository | — |
+| [Q-TFP-11](spec/terraform-provider.md#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing) | The Helm values lead and lock; Terraform covers more, marks what it writes and locks nothing | Decided by the owner on 2026-12-10 | values first. | — |
+| [Q-TFP-12](spec/terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold) | A restriction of a marked object in the screen gets a notice, not a hold | Decided by the owner on 2026-12-10 | (b) A notice in the screen | — |
 
 ### Q-UI
 

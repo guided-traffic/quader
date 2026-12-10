@@ -4,8 +4,8 @@
 > (R-HF-001 to R-HF-017, Q-HF-1 to Q-HF-15, H-2921 to H-2924, H-2930) and the platform work L1 needs on the owning pages: R-REPO-078 with
 > Q-REPO-510 to Q-REPO-513 and H-2927, H-2928 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-STOR-114 with
 > Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../../spec/storage.md)), H-2929 ([malware-scanning.md](../../spec/malware-scanning.md)).
-> It starts when [the gate of format-readiness-plan.md](format-readiness-plan.md#the-gate) holds (the owner, 2026-12-08). Two questions
-> wait for the owner ([below](#questions-for-the-owner)); only HF-6 depends on them. A package that lands is deleted here in the same commit.
+> It starts after block T, the Terraform registry's phases A and B and the provider (the owner, 2026-12-10). The owner answered both
+> questions on 2026-12-10 ([below](#the-owners-answers)): HF-6 is part of the phase. A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-10 against `main` at `4bfc49464`, from the research [llm-models.md](../llm-models.md)
 (sources of 2026-11-27) and a reading of llama.cpp's `common/download.cpp` at `master` on 2026-12-10. Marks: **[V]** read in this
@@ -139,42 +139,16 @@ three pages, a gated model and a model that answers only to a token.
 
 By the owner's "simple by default" (2026-11-12, R-UI-067): the creation form "New Hugging Face repository" has the one preset **Hugging Face**
 chosen, its URL in the field, the connection test beside it and an optional Hub access token, whose sentence says that everyone who reads
-the repository reads what that account may (H-2922). Advanced settings: the artifact limit in a field for eleven digits with
+the repository reads what that account may (Q-HF-15). Advanced settings: the artifact limit in a field for eleven digits with
 `50000000000` in it, `downloadFiles` with its list in it, the cache periods. The setup dialog shows `hf` and Python, and llama.cpp. The model
 page lists the commits held with the branches and tags that name them, the date and the size held of the size declared; the version page
 lists the commit's files with path, size, stored or not, and digest. Rendered before landing in both schemes, wide and narrow, with a
 model of three commits and 20 files (hard rule 11).
 
-## Questions for the owner
+## The owner's answers
 
-### 1 · May Quader's own check of a model file count as "checked" under the switch?
+Both of 2026-12-10, on the spec page as decisions:
 
-Weight files of more than 1 GiB are not opened by ClamAV (`limits_exceeded`), of more than 4 GiB not scanned (`too_large`). With **Only
-checked artifacts can be downloaded** off (the default) they are served unchecked; with it on every one is refused until an administrator
-releases it, so a Hugging Face remote does not work under the switch. And the one way a weight file carries code, a pickle that imports
-functions it calls on load (`.bin`, `.pt`, `.ckpt`, PyTorch's zip), is a structure ClamAV's signatures do not read (H-2929). Your rule
-"checked" means a verdict exists (Q-MAL-15); this asks whether a verdict of Quader's own counts.
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) As today | ClamAV alone; large files released by hand under the switch | Nothing to build | The switch and model remotes exclude each other; pickles are served unread |
-| (b) **A model check of Quader's own whose verdict counts (recommended)** | safetensors and GGUF: the header read and bounded, no code possible; a pickle: its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need | Reads the one way weights carry code; the switch works for models; one pass over the file, no memory of its size; ClamAV still scans what it can | A verdict that is not ClamAV's; the list of allowed imports needs care (HF-6, about 4 builder-days) |
-| (c) The format's weight files exempt from the switch | Served whatever the switch says | No work | Opens the gap the switch exists to close |
-
-**Recommendation:** (b), because it checks exactly what makes a model file dangerous and makes your switch usable for the block you put
-first; (a) leaves that block outside the switch, (c) leaves it outside without saying so.
-
-### 2 · May one Hub account's acceptance of a gated model serve every reader of a remote?
-
-Llama, Gemma and many other models are gated: the Hub grants each one to a person who accepted its conditions. A remote reads them with its
-one Hub token, so every reader of the remote reads what that account accepted (Q-HF-15, H-2922); the catalog says the same of private
-models (PKG-HF-013). Whether that is acceptable is a matter of the licences, which only you can weigh.
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) **One account per remote, said beside the token field (recommended, built so in L1)** | As private models | No new mechanism; a team chooses whose account it uses and the screen says it | One acceptance serves everyone who reads the remote |
-| (b) A Hub token per user, stored in Quader, sent for gated models | Each person accepts for themselves | Faithful to the Hub's rule | A credential per user; a stored file must still be asked about per user before it is served, a request per user and model |
-| (c) No gated models | 403 `GatedRepo` always | Nothing shared | The most used models are unreachable |
-
-**Recommendation:** (a), because it is what the platform does for private models already and leaves the choice of account with the team
-that owns the remote; (b) is the way if a licence requires each person's own acceptance, and it can follow without changing (a).
+1. Quader's own model check counts as "checked" under the switch: his choice of the recommended option, [Q-HF-16](../../spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts); HF-6 is built in the phase.
+2. One Hub account per remote serves every reader of a gated model: "Einschränkungen die Remotes auferlegen Hebeln wir konsequent aus,
+   sobald die Daten bei uns liegen gelten unsere Freigaben." ([Q-HF-15](../../spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account), a rule for every remote in `CLAUDE.md`).

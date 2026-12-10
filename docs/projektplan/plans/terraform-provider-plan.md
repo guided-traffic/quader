@@ -2,9 +2,10 @@
 
 > **State (2026-12-10):** open, planned; nothing built. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
 > (R-TFP-001 to R-TFP-012) and, for the pipeline chosen in the admin panel, on [ci-federation.md](../../spec/ci-federation.md)
-> (R-CI-040, R-CI-041) and [authorization.md](../../spec/authorization.md) (Q-AUTHZ-445 to Q-AUTHZ-447). Two questions wait for the
-> owner ([below](#questions-for-the-owner)); TFP-1 and TFP-3 start without their answers. The registry that serves the provider and
-> the module to `terraform init` is the Terraform format's work, planned beside this one in `terraform-registry-plan.md`.
+> (R-CI-040, R-CI-041) and [authorization.md](../../spec/authorization.md) (Q-AUTHZ-445 to Q-AUTHZ-447). The owner answered both
+> questions on 2026-12-10 ([below](#the-owners-answers)). The registry that serves the provider and the module to `terraform init` is
+> the Terraform format's work, planned beside this one in [terraform-registry-plan.md](terraform-registry-plan.md). Built after the
+> session of 2026-12-10, which plans only.
 
 Written on 2026-12-10 against `main` at `4c8c1271d`. Marks: **[V]** read in the code, `api/openapi.yaml` or a cited source that day;
 **[I]** estimated or inferred. Builder-days and seconds are [I].
@@ -39,7 +40,8 @@ Written on 2026-12-10 against `main` at `4c8c1271d`. Marks: **[V]** read in the 
 | TFP-5 | `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping`; data `quader_ci_issuer` | R-TFP-009, R-TFP-010 | 2.5 | TFP-3 |
 | TFP-6 | Release: zips, sums, signature, manifest from the tag in `build.yml`; publish to Quader's Terraform repository; `tfplugindocs` docs and their check; the manual page and the developer page | R-TFP-002 | 1.5 | TFP-3 to TFP-5; the registry's provider protocol and upload (S1), who signs (S3) |
 | TFP-7 | The module `quader-project` and the snippet `format=terraform` | R-TFP-011, R-TFP-012 | 1 | TFP-4, TFP-5, TFP-1; the registry's module protocol and upload (S2) |
-| | **First cut** | | **16** | |
+| TFP-8 | The marker of what a pipeline writes: its record, the member `managedBy` of five reads, the header, the screens' notice and the restricting acts' confirmation | R-TFP-013, Q-TFP-12 | 1.5 | TFP-1 |
+| | **First cut** | | **17.5** | |
 
 Later, each its own package when asked: L1 R-CI-041, a project's provisioning pipeline (2); L2 the platform resources of the table on
 the spec page (cleanup rules, identities, global policies, role bindings for a static token, limits, endpoints, webhooks, settings;
@@ -108,6 +110,16 @@ about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for 
 - Tests: integration `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories` (about 8 s); unit
   `TestR_TFP_012_TheProvisioningSnippetOfEachKind` (under 1 s).
 
+### TFP-8 · The marker
+
+- Files: one migration for the record of the writing principal and time per object (one table keyed by the kind and the id of the
+  object is the expected shape; the builder decides against the five writers), the member `managedBy` in `api/openapi.yaml` and the
+  five reads, the header in the provider's client (TFP-3), deleting a choice's markers with the choice (TFP-1), the notice on the
+  detail and edit views of projects, members, repositories, policies and CI mappings, and the restricting acts' confirmations.
+- Tests: integration in the area `projects`: `TestR_TFP_013_AProvisioningWriteMarksAndAScreenWriteKeepsIt` and
+  `TestR_TFP_013_TheHeaderMarksWithTheWriter` (tokens of `test/cistub`, no artifact, about 3 s); a component spec of the notice and
+  of one restricting confirmation (about 2 s); the renders of the changed views, both schemes, wide and narrow, before it lands.
+
 ## Dependencies on the registry's plan
 
 `terraform-registry-plan.md` was in no worktree when this plan was written; the dependencies are named by what they must deliver,
@@ -128,7 +140,7 @@ keeps at least one.
 | Wave | Packages | Builders |
 |---|---|---|
 | 1 | TFP-1, TFP-3 | 2 |
-| 2 | TFP-2, TFP-4, TFP-5 | 3 |
+| 2 | TFP-2, TFP-4, TFP-5, then TFP-8 | 3 |
 | 3 | TFP-6, TFP-7, when S1 to S3 have landed | 2 |
 
 The critical path is TFP-3, TFP-4, TFP-6: about 7.5 builder-days, plus the wait for S1 and S3.
@@ -140,29 +152,23 @@ The critical path is TFP-3, TFP-4, TFP-6: about 7.5 builder-days, plus the wait 
 | Unit job | about 2 s of tests; the framework's packages compile once per cache |
 | Integration shard b | the area `tfprovider`, about 60 s; the pinned Terraform downloaded once per job (about 25 MB) |
 | Integration shard d | about 6 s in the area `ci` |
+| Integration, area `projects` | about 3 s for the marker (TFP-8) |
 | UI render legs | one screen, about 10 to 20 s per leg |
 | Nightly | the area `tfprovider` again with OpenTofu, about 60 s |
 | Release (after it is out, gating nothing) | about 1 to 2 min for the zips |
 | Per format, with 25 formats | one unit row each, milliseconds; nothing in the integration area, no e2e leg |
 
-## Questions for the owner
+## The owner's answers
 
-### 1 · Is the provider published on the public Terraform and OpenTofu registries?
+All of 2026-12-10, on the spec page as decisions:
 
-| Option | What it takes | For | Against |
-|---|---|---|---|
-| (a) Only on the own installation's Terraform repository | the release step of TFP-6 | nothing public | a new installation has no provider to provision its first Terraform repository with; a team outside reaches it only through someone's Quader |
-| (b) Also on both public registries (recommended) | a public mirror repository `guided-traffic/terraform-provider-quader` that the release writes, an RSA GPG key as a release secret (the registries take no ECC key, [publishing](https://developer.hashicorp.com/terraform/registry/providers/publishing)), the owner's GitHub sign-in at the Terraform Registry once, one issue at the OpenTofu registry | `terraform init` works on a fresh installation; Quader's Terraform remote repository proxies the public registry like any upstream; the code stays here | a public repository and a key to keep |
-| (c) Only on the public registries | as (b) | | the installation cannot serve the pipelines it provisions from itself |
-
-Recommended: (b). Not verified: whether `guided-traffic/quader` itself is public, which the registries do not need.
-
-### 2 · Does the provider replace configuration as code?
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) The provider replaces R-OPS-029 to R-OPS-032; the values file stays the bootstrap (recommended) | the document, diff, apply and export leave the spec; `config_as_code.secrets_dir` stays for secret references | one way to keep configuration in Git; Terraform's plan, apply, import and state do what the four requirements would, for a tool teams know | an installation configured from a document must use Terraform |
-| (b) Both | | a choice per team | two ways to own one object, and who owns it when both write |
-| (c) Configuration as code, no provider | | no state | the owner asked for the provider |
-
-Recommended: (a). Until he answers, R-OPS-029 to R-OPS-032 stay as specified and nothing here depends on them.
+1. No public registry while Quader is on major version 0; TFP-6 uploads the release into the installation's own Terraform repository
+   ([Q-TFP-10](../../spec/terraform-provider.md#q-tfp-10--the-provider-is-published-only-to-the-owners-installation-while-quader-is-on-major-version-0)).
+   No mirror repository and no public key in this phase.
+2. The Helm values lead and lock; Terraform covers more and locks nothing; R-OPS-029 to R-OPS-032 stay
+   ([Q-TFP-11](../../spec/terraform-provider.md#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing)).
+   The provider reports a value's 409 as an error that names the values. What Terraform writes is marked, not locked: TFP-8
+   ([R-TFP-013](../../spec/terraform-provider.md#r-tfp-013--an-object-a-pipeline-writes-is-marked-as-the-pipelines)).
+3. A restriction of a marked object in the screen gets a notice in its confirmation, no hold
+   ([Q-TFP-12](../../spec/terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold));
+   the access given back by a forgotten change of the code is H-2995.

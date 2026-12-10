@@ -256,6 +256,12 @@ quoted string, and a last line `areas: …` for `run.sh`. On the change that put
 line says how many, and the landing decides. It does not see a format's own routes, a key a test builds from parts, or an error code;
 for those the search of the test tree for the changed field or code stays the rule.
 
+A change of *when* a transaction writes a row (from its body into a pre-commit step, or a hook's order) changes no answer, and
+`apiareas` names nothing for it. It also runs the areas of every reader of that row in the same transaction: such a reader sees the row
+before the change and no longer after it. 1e2436435 moved the automatic name claim into the commit step; its gate ran the claim's
+areas and missed the vulnerability evaluation that reads the claims in the publish's body, and `TestR_VULN_001` failed in shard d of
+Test and Release 48535761976. Search the tree for the readers of the table before choosing the areas.
+
 ### The unit run's time
 
 `make test` runs every package under the race detector with the coverage of the whole module (`-coverpkg=./...`), eight

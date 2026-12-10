@@ -6,23 +6,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-In work since 2026-12-10, from `4c8c1271d` (two planners, 13:05): the spec pages and phase plans of block T, Quader's Terraform
-provider and module, and the Terraform registry format. Since 12:25, from `4bfc49464` (one planner): L1's spec page and phase plan
-(Hugging Face remote, the read path without Xet), kept for after block T.
+The session of 2026-12-10 analyses and plans the new formats only, it builds none of them
+([decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)).
 
-1. **Block T, Terraform for provisioning Quader** (the owner, 2026-12-10, [decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)):
-   Quader's Terraform provider and module, and the Terraform/OpenTofu registry they are installed from, before every other new
-   format. In the session of 2026-12-10 analysed and planned only, not built. The provider is where the global feature
-   "configuration as code" (below) is weighed.
-2. **Then new formats in [FULL.md](FULL.md)'s order**: the format readiness plan's gate held on 2026-12-10, every line checked
-   (G1: 48500383586, 48514465934, 48528177480; the plan's text is in git history, [rules.md](rules.md#7--pace-nights-and-plan-upkeep)).
-   Block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)), then block B's order (generic remote
-   and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡 then 🟢,
-   one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`. Hugging Face needs platform work its own phase plans
-   first ([llm-models.md](llm-models.md) section 6.6, against the spec of 2026-11-27, not re-checked): model files of tens of GB
-   against `storage.upload.max_size` (10 GiB) and the spool (50 GiB per replica); weights above 1 GiB that the malware scan cannot
-   split (`unscannable`), where the meaningful check is a scan of pickle imports; signed links that expire during a long download;
-   range and resume for every client.
+1. **Block T, Terraform for provisioning Quader**: specified and planned on 2026-12-10, not built. The registry format
+   ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's provider and module
+   ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; the owner's answers of 2026-12-10 are
+   on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
+2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
+   Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
+   from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## 2 · Open work
 
@@ -30,10 +23,11 @@ None outside section 1.
 
 ## 3 · Findings of tests and CI
 
-In work since 2026-12-10 12:55, from `4c8c1271d` (one builder): a first publish's package against a membership change that commits
-meanwhile, which may let the package shadow a remote member's without the check of R-REPO-048 (read from the code by the builder of
-the auto claim's windows, not measured).
-
+- **A first publish against a virtual repository's other configuration changes** ([H-2920](../security/repository-model.md#h-2920--a-configuration-change-other-than-a-member-list-can-meet-a-first-publish-unseen)): the
+  membership is confirmed at commit since 2026-12-10; widened patterns or pin rules of a virtual repository, a remote member switched
+  on, or a covering claim removed can still meet a first publish unseen (derived, not measured). The builder's recommendation: add the
+  virtual repositories' `config_version` to the check's basis, after checking that every writer of it notifies `repo_config`.
+  In work since 2026-12-10 13:50, from `02781605f` (one builder).
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).
 - **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
