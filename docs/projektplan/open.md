@@ -19,7 +19,13 @@ The session of 2026-12-10 analyses and plans the new formats only, it builds non
 
 ## 2 · Open work
 
-None outside section 1.
+- **In work (a builder, 2026-12-10): a cached version can lose its dependency rows.** `TestR_NPM_050` failed a second time (shard a
+  of 48575665362, after 48244136331): the task describe's fill read the npm manifest before the description job committed it, then
+  deleted the job's committed rows and kept the read mark (`internal/packages/dependents/fill.go`, `Put`). The fix makes the mark
+  row the lock both writers take.
+- **In work (a builder, 2026-12-10): what the first publish's race fix (403d7d67e) left unchecked.** A repository's delete whose claim
+  decided a name asks nothing (R-REPO-048 "Configuration changes" names neither it nor its reason); the race against the well-known
+  switch-on and the pin rules is untested; the lock order of **Switch all on** against the publish's commit step is unread.
 
 ## 3 · Findings of tests and CI
 
@@ -35,8 +41,7 @@ None outside section 1.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
   failed, its name not recorded; `npm ci` "Cannot find native binding" in the image job (not in 31 runs since); `e2e (bastion)`
   could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry);
-  `TestR_NPM_050` in shard a of 48244136331 (`test/integration/npm/remote_describe_test.go:129`), probably the read mark racing
-  the dependency rows; in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
+  in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
   1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
   kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked); in layout part 2 of
   48280380299 the render `cli-login` as plain at 1024 px (`/ui/cli-login/expired-or-never-started`): the click on **Approve** timed out,
