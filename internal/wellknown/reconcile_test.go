@@ -173,8 +173,9 @@ func TestR_REPO_067_ThePlanOfTheReconcile(t *testing.T) {
 		if got := stepsOf(plan(t, decls, gone)); !slices.Equal(got, []string{"create scanner-trivy"}) {
 			t.Fatalf("steps = %v", got)
 		}
+		// The rows the plan writes are locked before its first write, in the order of a first publish's pre-commit step (Q-ARCH-1118).
 		rec := &recordingStore{stored: withOld}
-		if _, err := wellknown.Reconcile(context.Background(), rec, decls); err != nil || !slices.Equal(rec.calls, []string{"remove scanner-clamav"}) {
+		if _, err := wellknown.Reconcile(context.Background(), rec, decls); err != nil || !slices.Equal(rec.calls, []string{"lock scanner-clamav", "remove scanner-clamav"}) {
 			t.Fatalf("err %v, calls %v", err, rec.calls)
 		}
 	})
@@ -241,6 +242,13 @@ type recordingStore struct {
 }
 
 func (r *recordingStore) Stored(context.Context) ([]wellknown.Stored, error) { return r.stored, nil }
+
+func (r *recordingStore) Lock(_ context.Context, keys []string) error {
+	if len(keys) > 0 {
+		r.calls = append(r.calls, "lock "+strings.Join(keys, ","))
+	}
+	return nil
+}
 
 func (r *recordingStore) Create(_ context.Context, d wellknown.Declaration) error {
 	r.calls = append(r.calls, "create "+d.Key)

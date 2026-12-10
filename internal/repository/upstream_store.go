@@ -199,6 +199,11 @@ func (u *upstreamStore) Write(ctx context.Context, decl wellknown.Declaration, w
 	return qs.SetUpstreamAccountRemoved(ctx, st.Repository.NumericID())
 }
 
+// Lock implements wellknown.Store: the rows the plan writes, in id order (lockUpstreamRows).
+func (u *upstreamStore) Lock(ctx context.Context, keys []string) error {
+	return lockUpstreamRows(ctx, u.tx, keys)
+}
+
 // SetOverridden implements wellknown.Store; the flag is no fact of the snapshot, so no change is noted.
 func (u *upstreamStore) SetOverridden(ctx context.Context, key string, overridden bool) error {
 	id, err := u.id(ctx, key)

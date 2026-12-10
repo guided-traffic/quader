@@ -38,6 +38,18 @@ SELECT r.*
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text
    FOR UPDATE OF r;
 
+-- name: LockRepositoriesForWrite :exec
+-- The rows of the repositories of a project that one transaction writes several of (a bulk operation of the project upstream, the
+-- reconcile), FOR UPDATE in id order before the first write: the pre-commit step of a first publish takes remote members FOR KEY
+-- SHARE in id order (HoldRemoteMembersForPublish), so the two never wait for each other in a cycle (Q-ARCH-1118). The caller holds
+-- the project FOR SHARE first, as every update does (lockForUpdate). Each write locks its row again, which it then holds already.
+SELECT r.id
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[])
+ ORDER BY r.id
+   FOR UPDATE OF r;
+
 -- name: GetRepositoryByID :many
 SELECT *
   FROM repositories

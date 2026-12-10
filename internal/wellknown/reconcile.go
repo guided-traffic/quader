@@ -67,6 +67,9 @@ type Write struct {
 type Store interface {
 	// Stored lists the repositories of the project upstream.
 	Stored(ctx context.Context) ([]Stored, error)
+	// Lock takes the stored repositories of keys for writing, in the one order every transaction that writes several repositories
+	// keeps, before the plan's first write (Q-ARCH-1118).
+	Lock(ctx context.Context, keys []string) error
 	// Create creates a missing repository with its row (step 1) and records repository.created.
 	Create(ctx context.Context, d Declaration) error
 	// Write writes the product's members of d that w names in one update (step 2) and records repository.updated with
@@ -130,6 +133,15 @@ func Reconcile(ctx context.Context, s Store, decls []Declaration) (Result, error
 	steps, err := Plan(decls, stored)
 	if err != nil {
 		return Result{}, err
+	}
+	var held []string
+	for _, st := range steps {
+		if st.Op != OpCreate && !slices.Contains(held, st.Key) {
+			held = append(held, st.Key)
+		}
+	}
+	if err := s.Lock(ctx, held); err != nil {
+		return Result{}, fmt.Errorf("wellknown: lock: %w", err)
 	}
 	for _, st := range steps {
 		if err := apply(ctx, s, st); err != nil {

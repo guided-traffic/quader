@@ -324,6 +324,29 @@ func (q *Queries) ListRepositories(ctx context.Context) ([]Repository, error) {
 	return items, nil
 }
 
+const lockRepositoriesForWrite = `-- name: LockRepositoriesForWrite :exec
+SELECT r.id
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = ANY($2::text[])
+ ORDER BY r.id
+   FOR UPDATE OF r
+`
+
+type LockRepositoriesForWriteParams struct {
+	Project string
+	Keys    []string
+}
+
+// The rows of the repositories of a project that one transaction writes several of (a bulk operation of the project upstream, the
+// reconcile), FOR UPDATE in id order before the first write: the pre-commit step of a first publish takes remote members FOR KEY
+// SHARE in id order (HoldRemoteMembersForPublish), so the two never wait for each other in a cycle (Q-ARCH-1118). The caller holds
+// the project FOR SHARE first, as every update does (lockForUpdate). Each write locks its row again, which it then holds already.
+func (q *Queries) LockRepositoriesForWrite(ctx context.Context, arg LockRepositoriesForWriteParams) error {
+	_, err := q.db.Exec(ctx, lockRepositoriesForWrite, arg.Project, arg.Keys)
+	return err
+}
+
 const lockRepositoryByName = `-- name: LockRepositoryByName :many
 SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
   FROM repositories r

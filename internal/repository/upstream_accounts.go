@@ -181,6 +181,16 @@ func (s *Service) ApplyUpstreamAccounts(ctx context.Context, tx meta.Tx, c Calle
 				"Admin area › Upstream registries, such as docker-hub (R-REPO-077)", k, k)
 		}
 	}
+	// The rows it may write, the declared and those whose declaration is gone, in one order before the first write.
+	written := slices.Clone(keys)
+	for _, row := range rows {
+		if _, still := declared[row.Key]; !still && facts[row.ID].AccountConfiguredAt.Valid {
+			written = append(written, row.Key)
+		}
+	}
+	if err := lockUpstreamRows(ctx, tx, written); err != nil {
+		return res, err
+	}
 	for _, k := range keys {
 		row := byKey[k]
 		f := facts[row.ID]

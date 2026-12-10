@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // heldPublish is a first publish of a name whose transaction stays open: its body writes the package with one live version
@@ -429,4 +431,92 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		a.claimed("cfg-mw-pkg")
 		asked(t, meets(t, "cfg-mw-local", "cfg-mw-pkg", claims("cfg-mw-owner")), "cfg-mw-pkg")
 	})
+
+	// The pre-commit step of a first publish takes the remote members FOR KEY SHARE in id order. A bulk operation over the presets
+	// that took them FOR UPDATE in key order could hold one the step wants while waiting for one the step holds, a cycle PostgreSQL
+	// breaks only after its deadlock timeout by aborting one side. Held at the preset of the lower id, the bulk holds no other row
+	// of the pair, whose key comes first.
+	t.Run("R-REPO-048 the bulk operations of the project upstream take their rows in the order of a first publish's pre-commit step", func(t *testing.T) {
+		a.preset("cfg-lock-b")
+		a.preset("cfg-lock-a")
+		id := func(key string) int64 {
+			return e.scalar(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, wellknown.ProjectKey, key)
+		}
+		low, high := id("cfg-lock-b"), id("cfg-lock-a")
+		for name, bulk := range map[string]func() error{
+			"Switch all on": a.switchAllOn,
+			"Set the level of all": func() error {
+				return a.db.InTx(ctx, func(tx meta.Tx) error {
+					_, _, err := a.svc.SetAllUpstreamVisibilityTx(ctx, tx, caller, "private")
+					return err
+				})
+			},
+		} {
+			release := a.holdRow(low, "FOR KEY SHARE") // as the step of a publish whose basis holds that member
+			answer := make(chan error, 1)
+			go func() { answer <- bulk() }()
+			waitFor(t, name+" waiting for the held row", 10*time.Second, func() bool {
+				return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+			})
+			taken := a.db.InTx(ctx, func(tx meta.Tx) error {
+				ptx, _ := postgres.Unwrap(tx)
+				_, err := ptx.Exec(ctx, `SELECT id FROM repositories WHERE id = $1 FOR UPDATE NOWAIT`, high)
+				return err
+			})
+			release()
+			<-answer // what the bulk answers is the other subtests'; the order of its locks is this one's
+			if taken != nil {
+				t.Fatalf("%s holds the preset of the higher id while it waits for the one of the lower id: %v", name, taken)
+			}
+		}
+	})
+}
+
+// preset declares a preset repository of the format pkgfmt in the project upstream, switched off, as the reconcile does.
+func (r *replica) preset(key string) {
+	r.t.Helper()
+	decl := wellknown.Declaration{
+		Key: key, Format: "pkgfmt", Class: catalog.Remote, Kind: wellknown.KindPreset, DisplayName: key,
+		URL: "https://" + key + ".example.test/", Level: wellknown.PresetLevel,
+	}
+	if err := r.db.InTx(context.Background(), func(tx meta.Tx) error {
+		return r.svc.UpstreamStore(tx).Create(context.Background(), decl)
+	}); err != nil {
+		r.t.Fatalf("preset %s: %v", key, err)
+	}
+}
+
+// switchAllOn runs Switch all on without a confirmation, under the shadowing check as the API runs it.
+func (r *replica) switchAllOn() error {
+	return r.svc.WithShadowing(context.Background(), caller, func(c repository.Caller) error {
+		return r.db.InTx(context.Background(), func(tx meta.Tx) error {
+			_, _, err := r.svc.SwitchOnAllUpstreamTx(context.Background(), tx, c)
+			return err
+		})
+	})
+}
+
+// holdRow takes the row of a repository in a transaction of its own with the lock mode given and holds it until release is called.
+func (r *replica) holdRow(id int64, mode string) (release func()) {
+	r.t.Helper()
+	held, done, end := make(chan error, 1), make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = r.db.InTx(context.Background(), func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			_, err := ptx.Exec(context.Background(), `SELECT id FROM repositories WHERE id = $1 `+mode, id)
+			held <- err
+			if err == nil {
+				<-end
+			}
+			return err
+		})
+	}()
+	if err := <-held; err != nil {
+		r.t.Fatalf("hold row %d %s: %v", id, mode, err)
+	}
+	var once sync.Once
+	release = func() { once.Do(func() { close(end); <-done }) }
+	r.t.Cleanup(release)
+	return release
 }

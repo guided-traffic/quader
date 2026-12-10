@@ -187,7 +187,7 @@ after the row (`committedExposure.confirms`):
 | each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | `lockMembers`: `FOR SHARE` on every member |
 | its `config_version` | the same statement | the same: every update of a virtual repository locks its members |
 | the repository's `config_version` | `HoldRepositoryForPublish` or `BumpClaimsVersion` | its update takes the row `FOR UPDATE` |
-| each remote member's `config_version` | `HoldRemoteMembersForPublish`, `FOR KEY SHARE` | its update (patterns, switch) takes the row `FOR UPDATE` |
+| each remote member's `config_version` | `HoldRemoteMembersForPublish`, `FOR KEY SHARE` in id order | its update (patterns, switch) takes the row `FOR UPDATE`; a write of several (**Switch all on**) takes them in id order first (`lockUpstreamRows`) |
 | the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` takes first |
 
 With no virtual repository with a remote member listing the repository nothing past the memberships is read. What does not hold

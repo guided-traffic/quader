@@ -583,6 +583,9 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 	if err != nil {
 		return nil, "", err
 	}
+	if err := lockUpstreamRows(ctx, tx, keys); err != nil {
+		return nil, "", err
+	}
 	c.product.bulkID = newBulkID()
 	out := make([]UpstreamItem, 0, len(keys))
 	err = s.shadowSwitchOn(ctx, tx, c, keys, func() error {
@@ -599,6 +602,24 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 		return nil, "", err
 	}
 	return out, c.product.bulkID, nil
+}
+
+// lockUpstreamRows takes the rows of the repositories of the project upstream that keys name, FOR UPDATE in id order after the
+// project FOR SHARE, before a transaction writes several of them (a bulk operation, the reconcile): the pre-commit step of a first
+// publish takes the remote members FOR KEY SHARE in id order (HoldRemoteMembersForPublish), and writes that took them in key order
+// could hold one the step waits for while waiting for one it holds (Q-ARCH-1118). Each write takes its row again, held by then.
+func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
+	if len(keys) < 2 {
+		return nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	if _, err := qs.RepositoryProjectShare(ctx, wellknown.ProjectKey); err != nil {
+		return err
+	}
+	return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: wellknown.ProjectKey, Keys: keys})
 }
 
 // upstreamPresets lists the keys of the preset repositories whose facts keep, in key order.
@@ -661,6 +682,9 @@ func (s *Service) setUpstreamVisibilityTx(ctx context.Context, tx meta.Tx, c Cal
 func (s *Service) SetAllUpstreamVisibilityTx(ctx context.Context, tx meta.Tx, c Caller, level string) ([]UpstreamItem, string, error) {
 	keys, err := s.upstreamPresets(ctx, tx, func(f *UpstreamFacts) bool { return !f.Retired() })
 	if err != nil {
+		return nil, "", err
+	}
+	if err := lockUpstreamRows(ctx, tx, keys); err != nil {
 		return nil, "", err
 	}
 	c.product.bulkID = newBulkID()

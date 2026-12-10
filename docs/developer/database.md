@@ -557,7 +557,12 @@ Rules that hold for them:
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
   A first publish whose auto claim writes nothing takes its repository's row there too, `FOR NO KEY UPDATE` without a write
   (`HoldRepositoryForPublish`), and confirms after it what its shadowing check read (`confirmExposure`): the remote members' rows
-  `FOR KEY SHARE` (`HoldRemoteMembersForPublish`), and the configuration lock `(4, 5)` first when it confirms another repository's claim.
+  `FOR KEY SHARE` in id order (`HoldRemoteMembersForPublish`), and the configuration lock `(4, 5)` first when it confirms another
+  repository's claim.
+- **Several repository rows, id order.** A transaction that writes several repositories of the project `upstream` (**Switch all on**,
+  the level of all, the reconcile and the accounts of `quader migrate`) takes their rows `FOR UPDATE` in id order before its first write
+  (`LockRepositoriesForWrite`, `lockUpstreamRows`), the order of the step's key share: in key order it could hold a member the step
+  waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side.
 
 A package that finds that it needs another column or constraint asks for a follow-up expand step (`00017`) and never
 edits a migration of another work package. Query files by owner: `proxy.sql`, `invalidation.sql`, `remote_settings.sql`,
