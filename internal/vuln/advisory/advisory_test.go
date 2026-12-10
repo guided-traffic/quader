@@ -53,7 +53,7 @@ func TestKindValid(t *testing.T) {
 	}
 }
 
-// R-VULN-003: the source is taken from the identifier prefix.
+// R-VULN-003: the source is taken from the identifier prefix, and Debian's records from their ecosystem.
 func TestR_VULN_003_SourceOf(t *testing.T) {
 	cases := []struct {
 		id, name, license, url string
@@ -68,6 +68,15 @@ func TestR_VULN_003_SourceOf(t *testing.T) {
 		if got.Name != c.name || got.License != c.license || got.URL != c.url {
 			t.Errorf("SourceOf(%q) = %+v, want %s / %s / %s", c.id, got, c.name, c.license, c.url)
 		}
+	}
+	for _, id := range []string{"DSA-5800-1", "DEBIAN-CVE-2024-3094", "CVE-2004-2462"} {
+		if got := SourceIn("Debian", id); got.Name != "Debian Security Tracker via osv.dev" || got.License != "CC-BY 4.0" ||
+			got.URL != "https://osv.dev/vulnerability/"+id {
+			t.Errorf("SourceIn(Debian, %q) = %+v", id, got)
+		}
+	}
+	if got := SourceIn("npm", "CVE-2026-0001"); got != SourceOf("CVE-2026-0001") {
+		t.Errorf("SourceIn(npm) = %+v, want the prefix's source", got)
 	}
 	if k := KEVSource(); k.Name != "CISA KEV" || k.License != "CC0 1.0" {
 		t.Errorf("KEVSource = %+v", k)

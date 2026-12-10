@@ -17,8 +17,8 @@ type Source struct {
 	URL string
 }
 
-// Attribution of the identifier prefixes (R-VULN-003). The license of a record of another prefix is not stated:
-// osv.dev states none for its aggregate.
+// Attribution of the identifier prefixes and of Debian's ecosystem (R-VULN-003). The license of a record of another prefix is not
+// stated: osv.dev states none for its aggregate.
 const (
 	sourceGHSAName    = "GitHub Advisory Database"
 	sourceGHSALicense = "CC-BY 4.0"
@@ -27,6 +27,11 @@ const (
 	sourceOSVName     = "osv.dev"
 	osvRecordBase     = "https://osv.dev/vulnerability/"
 	ghsaRecordBase    = "https://github.com/advisories/"
+	// Debian's records are those osv.dev converts from Debian's Security Tracker and publishes under CC-BY 4.0 (osv.dev's
+	// vulnfeeds/DATA_LICENSE.md, read 2026-12-10), whatever their prefix (DSA-, DLA-, DTSA-, DEBIAN-CVE-, CVE-).
+	ecosystemDebian     = "Debian"
+	sourceDebianName    = "Debian Security Tracker via osv.dev"
+	sourceDebianLicense = "CC-BY 4.0"
 )
 
 // SourceOf names the source of a record by its identifier prefix (R-VULN-003): GHSA- is the GitHub Advisory
@@ -48,10 +53,14 @@ func ImageSource(id string) Source {
 	return Source{Name: "Trivy vulnerability database", License: "Apache-2.0", URL: "https://avd.aquasec.com/nvd/" + url.PathEscape(strings.ToLower(id))}
 }
 
-// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, any other by SourceOf.
+// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, Debian's by the source osv.dev converts it
+// from and the license it publishes it under, any other by SourceOf.
 func SourceIn(ecosystem, id string) Source {
-	if ecosystem == EcosystemOCI {
+	switch ecosystem {
+	case EcosystemOCI:
 		return ImageSource(id)
+	case ecosystemDebian:
+		return Source{Name: sourceDebianName, License: sourceDebianLicense, URL: osvRecordBase + url.PathEscape(id)}
 	}
 	return SourceOf(id)
 }

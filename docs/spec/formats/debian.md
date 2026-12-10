@@ -4572,6 +4572,12 @@ version.
 (`local.autoClaim`, R-REPO-023) holds them as internal names and is not matched unless it sets `matchPublicAdvisories: always`; a remote is
 matched when its upstream's host is in `public_upstreams` (`deb.debian.org`, `security.debian.org` by default).
 
+**OSV's qualifiers, verified 2026-12-10.** Records of OSV's Debian export name `Debian:3.0`, `3.1`, `4.0`, `5.0`, `6.0` and `7` to `14`,
+and a purl's `distro` names the same release as the table (`Debian:12` is `bookworm`); osv.dev's converter numbers a release by Debian's
+distro-info-data, which gives duke `15`, and leaves out `sid`, which has no number. The records are CC-BY 4.0
+([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-003). Test: `TestR_VULN_009_DebianTheReleasesOfOSVsRecordsAreKeyed` (unit,
+twelve records as osv.dev serves them).
+
 **Cost** (derived from the code, not measured): an evaluation of a Debian repository's versions adds one statement per batch (the files'
 source fields and suites); an advisory change adds one statement (the stored names of its source packages, over the index
 `deb_binaries_source` of migration 00227); a grade adds one statement per answer that holds a Debian version (its suites, for `no_release`).

@@ -1,6 +1,11 @@
 package deb
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,5 +103,64 @@ func TestR_VULN_009_DebianARangeIsEvaluatedOnTheSourceVersionInDpkgOrder(t *test
 		if res.Affected != c.affected || res.Unevaluable != 0 {
 			t.Errorf("%s: %s under %s: %+v, want affected %v", c.name, keys[0].Version, keys[0].Name, res, c.affected)
 		}
+	}
+}
+
+// R-VULN-009, Q-DEB-149: the records of OSV's Debian export as osv.dev publishes them (testdata/osv, one record of each release from
+// woody to forky, fetched from https://osv-vulnerabilities.storage.googleapis.com/Debian/<id>.json on 2026-12-10, CC-BY 4.0) name their
+// releases by the numbers the adapter knows: every entry is keyed, and where the record's purl names the release by its codename the key
+// names the same one. Debian 15 (duke) has no record yet; OSV's converter numbers a release by Debian's distro-info-data, which gives duke 15,
+// and leaves out sid, which has no number.
+func TestR_VULN_009_DebianTheReleasesOfOSVsRecordsAreKeyed(t *testing.T) {
+	f := &Format{}
+	files, err := filepath.Glob(filepath.Join("testdata", "osv", "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the records: %v, %d files", err, len(files))
+	}
+	distro := regexp.MustCompile(`[?&]distro=([a-z]+)(?:&|$)`)
+	var seen []string
+	for _, file := range files {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rec struct {
+			Affected []struct {
+				Package struct{ Ecosystem, Name, Purl string } `json:"package"`
+			} `json:"affected"`
+		}
+		if err := json.Unmarshal(b, &rec); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		for _, a := range rec.Affected {
+			base, qualifier, ok := strings.Cut(a.Package.Ecosystem, ":")
+			if !ok || base != advisorykey.Ecosystem {
+				t.Fatalf("%s: ecosystem %q is no release of Debian", file, a.Package.Ecosystem)
+			}
+			key, ok := f.AdvisoryQualifiedName(qualifier, a.Package.Name)
+			if !ok {
+				t.Errorf("%s: %s %s is not keyed", file, a.Package.Ecosystem, a.Package.Name)
+				continue
+			}
+			code, _, _ := advisorykey.SplitKey(key)
+			if m := distro.FindStringSubmatch(a.Package.Purl); m != nil && m[1] != code {
+				t.Errorf("%s: %s is keyed %q, its purl names %q", file, a.Package.Ecosystem, code, m[1])
+			}
+			if !slices.Contains(seen, qualifier) {
+				seen = append(seen, qualifier)
+			}
+		}
+	}
+	want := []string{"3.0", "3.1", "4.0", "5.0", "6.0", "7", "8", "9", "10", "11", "12", "13", "14"}
+	slices.Sort(seen)
+	slices.Sort(want)
+	if !slices.Equal(seen, want) {
+		t.Errorf("the records name %v, want every release from 3.0 to 14 once", seen)
+	}
+	if code, ok := advisorykey.ReleaseOf("15"); !ok || code != "duke" {
+		t.Errorf("ReleaseOf(15) = %q, %v; distro-info-data names duke 15", code, ok)
+	}
+	if _, ok := advisorykey.ReleaseOf("sid"); ok {
+		t.Error("sid is keyed; OSV gives it no number")
 	}
 }
