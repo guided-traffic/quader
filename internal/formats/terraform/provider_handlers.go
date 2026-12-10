@@ -1,0 +1,206 @@
+package terraform
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+)
+
+// providerAttributes are the attributes of a provider's generic version row (R-TF-006): what the version list and the download answer
+// read, so that neither reads a row of the format but the signing key.
+type providerAttributes struct {
+	Kind      string                 `json:"kind"`
+	Protocols []string               `json:"protocols"`
+	Platforms []providerPlatformAttr `json:"platforms"`
+	// SignedBy is the fingerprint of the key that signed the version's SHA256SUMS.
+	SignedBy string `json:"signedBy"`
+}
+
+// providerPlatformAttr is one platform of a version: its zip's stored name, SHA-256 (hex) and h1: hash.
+type providerPlatformAttr struct {
+	OS     string `json:"os"`
+	Arch   string `json:"arch"`
+	File   string `json:"file"`
+	SHA256 string `json:"sha256"`
+	H1     string `json:"h1"`
+}
+
+// providerOf is the provider the parameters of a protocol route name; the route's matcher checked the grammars.
+func providerOf(p formats.Params) Provider {
+	return Provider{Namespace: p.Get(paramNamespace), Type: p.Get(paramType)}
+}
+
+// docOf is the protocol's view of a stored version.
+func (a providerAttributes) docOf(ver string) providerVersionDoc {
+	d := providerVersionDoc{Version: ver, Protocols: a.Protocols, Platforms: make([]providerPlatformDoc, 0, len(a.Platforms))}
+	for _, p := range a.Platforms {
+		sum, _ := hex.DecodeString(p.SHA256)
+		d.Platforms = append(d.Platforms, providerPlatformDoc{OS: p.OS, Arch: p.Arch, File: p.File, SHA256: sum})
+	}
+	return d
+}
+
+func providerAttributesOf(raw json.RawMessage) (providerAttributes, bool) {
+	var a providerAttributes
+	if json.Unmarshal(raw, &a) != nil || a.Kind != "provider" || a.SignedBy == "" {
+		return providerAttributes{}, false
+	}
+	return a, true
+}
+
+// providerVersions is GET v1/providers/<ns>/<type>/versions (R-TF-007): the stored versions, newest first by precedence, each with its
+// protocols and platforms; 404 when the repository holds none.
+func (f Format) providerVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	pr := providerOf(rq.Params)
+	pkg := pr.Package()
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Path: ProviderVersionsPath(pkg), Actions: readAction()}); err != nil {
+		return err
+	}
+	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
+	if err != nil {
+		return err
+	}
+	docs := make([]providerVersionDoc, 0, len(live))
+	for _, v := range live {
+		if a, ok := providerAttributesOf(v.Attributes); ok {
+			docs = append(docs, a.docOf(v.Version))
+		}
+	}
+	if len(docs) == 0 {
+		return notFound("The repository holds no version of the provider " + pr.Display() + ".")
+	}
+	slices.SortFunc(docs, func(a, b providerVersionDoc) int { return version.Compare(b.Version, a.Version) })
+	body, err := renderProviderVersions(docs)
+	if err != nil {
+		return err
+	}
+	return writeDocument(rq, w, http.StatusOK, body)
+}
+
+// providerDownload is GET v1/providers/<ns>/<type>/<version>/download/<os>/<arch> (R-TF-007): the platform's zip, the three absolute
+// URLs with the request token's grant, and the key that made the version's stored signature.
+func (f Format) providerDownload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	pr := providerOf(rq.Params)
+	pkg, ver := pr.Package(), rq.Params.Get(paramVersion)
+	osName, arch := rq.Params.Get(paramOS), rq.Params.Get(paramArch)
+	target := formats.Target{Package: pkg, Version: ver, Path: ProviderDownloadPath(pkg, ver, osName, arch), Actions: readAction()}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	a, found, err := storedProvider(ctx, rq, pkg, ver)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return notFound("The repository holds no version " + ver + " of the provider " + pr.Display() + ".")
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	armored, found, err := st.PublicKey(ctx, rq.RepoRef().ID, a.SignedBy)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errs.E(errs.Internal, errs.CodeInternal, "terraform: the key that signed "+pr.Display()+" "+ver+" is not stored")
+	}
+	rel := pr.Release(ver)
+	// The clients fetch the three files without their credential, so each URL carries the grant of the request's token (R-EP-021).
+	urls := map[string]string{}
+	files := []string{rel.SumsName(), rel.SumsSigName()}
+	for _, p := range a.Platforms {
+		if p.OS == osName && p.Arch == arch {
+			files = append(files, p.File)
+		}
+	}
+	for _, file := range files {
+		u, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ProviderFilePath(pkg, ver, file)))
+		if err != nil {
+			return err
+		}
+		urls[file] = u
+	}
+	key := providerSigningKey{KeyID: keyIDOf(a.SignedBy), ASCIIArmor: armored}
+	body, err := renderProviderDownload(a.docOf(ver), rel, osName, arch, func(file string) string { return urls[file] }, key)
+	if err != nil {
+		return err
+	}
+	return writeDocument(rq, w, http.StatusOK, body)
+}
+
+// keyIDOf is the 64-bit key ID of a v4 fingerprint: its last 16 hexadecimal digits (RFC 4880 12.2).
+func keyIDOf(fingerprint string) string {
+	if len(fingerprint) != 40 {
+		return ""
+	}
+	return strings.ToUpper(fingerprint[24:])
+}
+
+// storedProvider is the attributes of a live provider version; found is false for a version the repository does not hold.
+func storedProvider(ctx context.Context, rq *formats.Request, pkg, ver string) (providerAttributes, bool, error) {
+	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
+	if err != nil {
+		return providerAttributes{}, false, err
+	}
+	for _, v := range live {
+		if v.Version == ver {
+			a, ok := providerAttributesOf(v.Attributes)
+			return a, ok, nil
+		}
+	}
+	return providerAttributes{}, false, nil
+}
+
+// serveProviderFile is GET and HEAD of a version's zip, SHA256SUMS or SHA256SUMS.sig (R-TF-007): the stored file with the streaming, range
+// and conditional rules of the core. SHA256SUMS is the one Quader rendered from its digests and signed; the publisher's upload is not
+// served here (R-TF-008).
+func (f Format) serveProviderFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	pr := providerOf(rq.Params)
+	pkg, ver, file := pr.Package(), rq.Params.Get(paramVersion), rq.Params.Get(paramFile)
+	path := ProviderFilePath(pkg, ver, file)
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: path, Actions: readAction()}); err != nil {
+		return err
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
+	if err != nil {
+		return err
+	}
+	if !found || it.Folder {
+		return notFound("The repository holds no " + file + " of " + pr.Display() + " " + ver + ".")
+	}
+	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeMayRevalidate)
+}
+
+// signingKey is GET signing-key.asc (R-TF-008): the armored public key of the repository's primary key (and, once rotation exists,
+// its next key), a read of the repository. A repository without a key answers 404.
+func (f Format) signingKey(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: SigningKeyPath, Actions: readAction()}); err != nil {
+		return err
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	keys, err := st.Keys(ctx, rq.RepoRef().ID)
+	if err != nil {
+		return err
+	}
+	var body []byte
+	for _, k := range keys {
+		if k.State != "retired" {
+			body = append(body, k.PublicKey...)
+		}
+	}
+	if len(body) == 0 {
+		return notFound("The repository has no signing key.")
+	}
+	return writeTyped(rq, w, http.StatusOK, "application/pgp-keys", body)
+}

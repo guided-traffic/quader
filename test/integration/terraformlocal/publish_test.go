@@ -49,7 +49,7 @@ func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
 	}
 	e.mustPublish("1.1.0", zip)
 
-	discovery := `{"modules.v1":"` + base + `v1/modules/"}`
+	discovery := `{"modules.v1":"` + base + `v1/modules/","providers.v1":"` + base + `v1/providers/"}`
 	if a := e.get(e.tokC, ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != discovery {
 		t.Errorf("the discovery document by path: %d %s", a.Status, a.Body)
 	}

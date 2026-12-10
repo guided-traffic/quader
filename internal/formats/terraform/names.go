@@ -75,8 +75,9 @@ func SplitPackage(name string) (Module, bool) {
 // without a check of the grammar.
 const patternChars = `*?[]{},!\`
 
-// names is the package-name rule of the format (R-TF-003, R-AUTHZ-005): a module is "<ns>/<name>/<system>", compared in lower case. A
-// pattern is folded to lower case as well, which leaves its pattern characters as they are, so that it matches the folded names.
+// names is the package-name rule of the format (R-TF-003, R-AUTHZ-005): a module is "<ns>/<name>/<system>", a provider "<ns>/<type>",
+// both compared in lower case. A pattern is folded to lower case as well, which leaves its pattern characters as they are, so that it
+// matches the folded names.
 type names struct{}
 
 func (names) Normalize(s string) (string, bool) {
@@ -84,6 +85,14 @@ func (names) Normalize(s string) (string, bool) {
 		return strings.ToLower(s), true
 	}
 	p := strings.Split(s, "/")
+	if len(p) == 2 {
+		// A provider is "<ns>/<type>", both compared case-folded (R-TF-003).
+		pr, ok := ParseProvider(p[0], p[1])
+		if !ok {
+			return "", false
+		}
+		return pr.Package(), true
+	}
 	if len(p) != 3 {
 		return "", false
 	}

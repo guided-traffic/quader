@@ -1,12 +1,16 @@
 // Package terraform is the format of the Terraform and OpenTofu registries (formats/terraform.md): a local repository takes module
-// archives through PUT upload/modules/<ns>/<name>/<system>/<version> and answers the module registry protocol below
-// /api/terraform/{project}/{key}/v1/modules/ and the service discovery document .well-known/terraform.json (R-TF-001 to R-TF-005).
+// archives through PUT upload/modules/<ns>/<name>/<system>/<version> and provider releases through PUT
+// upload/providers/<ns>/<type>/<version>, and answers the module and provider registry protocols below
+// /api/terraform/{project}/{key}/v1/, the service discovery document .well-known/terraform.json and the repository's public signing keys
+// at signing-key.asc (R-TF-001 to R-TF-008).
 //
-// A package is a module, "<ns>/<name>/<system>" in lower case; a version is a semantic version 2.0.0 without build metadata. A version is
-// one archive, stored byte for byte at modules/<ns>/<name>/<system>/<version>/archive.<zip|tar.gz>; the side tables tf_versions, tf_files
-// and tf_tombstones keep its row, its file and the number of a deleted version through the data port (internal/formatdata/terraform).
-// The version list is rendered from the generic version rows; the download answer is 204 with X-Terraform-Get naming the archive
-// (Q-TF-5). The HCL is not parsed (Q-TF-16).
+// A package is a module, "<ns>/<name>/<system>", or a provider, "<ns>/<type>", in lower case; a version is a semantic version 2.0.0
+// without build metadata. A module version is one archive, stored byte for byte at modules/<ns>/<name>/<system>/<version>/archive.<zip|tar.gz>;
+// the download answer is 204 with X-Terraform-Get naming it (Q-TF-5). A provider version is its zips, the SHA256SUMS Quader renders from
+// its own digests and the signature the repository's key makes over it, stored at providers/<ns>/<type>/<version>/, with the publisher's
+// own files kept below publisher/ and never served (Q-TF-8). The side tables tf_versions, tf_files, tf_tombstones and tf_signing_keys keep
+// the rows, the files, the number of a deleted version and the key through the data port (internal/formatdata/terraform). The version
+// lists and the download answers are rendered from the generic version rows. The HCL is not parsed (Q-TF-16).
 package terraform
 
 import (
@@ -39,6 +43,12 @@ const (
 	RouteModuleDownload = "terraform.module.download"
 	RouteModuleArchive  = "terraform.module.archive"
 	RouteModuleUpload   = "terraform.module.upload"
+
+	RouteProviderVersions = "terraform.provider.versions"
+	RouteProviderDownload = "terraform.provider.download"
+	RouteProviderFile     = "terraform.provider.file"
+	RouteProviderUpload   = "terraform.provider.upload"
+	RouteSigningKey       = "terraform.signing_key.get"
 )
 
 // The route parameters.
@@ -48,6 +58,10 @@ const (
 	paramSystem    = "system"
 	paramVersion   = "version"
 	paramArchive   = "archive"
+	paramType      = "type"
+	paramOS        = "os"
+	paramArch      = "arch"
+	paramFile      = "file"
 )
 
 // DiscoveryPath is the path of the service discovery document below the repository (R-TF-002); a host bound to the repository serves
@@ -125,7 +139,102 @@ func (f Format) Routes() []formats.Route {
 			Examples: []string{"upload/modules/acme/network/aws/1.2.0", "upload/modules/acme/network/aws/v1.3.0"},
 			Action:   formats.ActionDeploy, Kind: formats.Upload, Handler: f.upload, Match: matchUpload,
 		},
+		{
+			Name: RouteProviderVersions, Method: http.MethodGet, Template: "/v1/providers/{namespace}/{type}/versions",
+			Examples: []string{"v1/providers/acme/inventory/versions", "v1/providers/Acme/Inventory/versions"},
+			Action:   formats.ActionRead, Kind: formats.Metadata, Handler: f.providerVersions, Match: matchProviderVersions,
+		},
+		{
+			Name: RouteProviderDownload, Method: http.MethodGet, Template: "/v1/providers/{namespace}/{type}/{version}/download/{os}/{arch}",
+			Examples: []string{"v1/providers/acme/inventory/0.3.0/download/linux/amd64"},
+			Action:   formats.ActionRead, Kind: formats.Volatile, Handler: f.providerDownload, Match: matchProviderDownload,
+		},
+		{
+			Name: RouteProviderFile, Method: http.MethodGet, Template: "/v1/providers/{namespace}/{type}/{version}/{file}",
+			Examples: []string{
+				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_linux_amd64.zip",
+				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS",
+				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS.sig",
+			},
+			Action: formats.ActionRead, Kind: formats.Download, Handler: f.serveProviderFile, Match: matchProviderFile,
+			// The clients fetch the three URLs of the download answer without a credential (R-TF-007, endpoints.md R-EP-021).
+			DownloadGrant: true,
+		},
+		{
+			Name: RouteProviderUpload, Method: http.MethodPut, Template: "/upload/providers/{namespace}/{type}/{version}",
+			Examples: []string{"upload/providers/acme/inventory/0.3.0", "upload/providers/acme/inventory/v0.4.0"},
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Handler: f.providerUpload, Match: matchProviderUpload,
+		},
+		{
+			Name: RouteSigningKey, Method: http.MethodGet, Template: "/" + SigningKeyPath, Examples: []string{SigningKeyPath},
+			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.signingKey,
+		},
 	}
+}
+
+// providerParams reads v1/providers/<ns>/<type>/<rest…> with the grammars of R-TF-003: the parameters and the segments after the type.
+func providerParams(escaped string) (formats.Params, []string, bool) {
+	rest, ok := strings.CutPrefix(escaped, protocolV1+dirProviders+"/")
+	if !ok {
+		return nil, nil, false
+	}
+	seg := strings.Split(rest, "/")
+	if len(seg) < 3 {
+		return nil, nil, false
+	}
+	if _, ok := ParseProvider(seg[0], seg[1]); !ok {
+		return nil, nil, false
+	}
+	return formats.Params{paramNamespace: seg[0], paramType: seg[1]}, seg[2:], true
+}
+
+func matchProviderVersions(escaped string) (formats.Params, bool) {
+	p, rest, ok := providerParams(escaped)
+	return p, ok && len(rest) == 1 && rest[0] == fileVersions
+}
+
+func matchProviderDownload(escaped string) (formats.Params, bool) {
+	p, rest, ok := providerParams(escaped)
+	if !ok || len(rest) != 4 || !version.Valid(rest[0]) || rest[1] != fileDownload ||
+		!providerPlatformWord.MatchString(rest[2]) || !providerPlatformWord.MatchString(rest[3]) {
+		return nil, false
+	}
+	p[paramVersion], p[paramOS], p[paramArch] = rest[0], rest[2], rest[3]
+	return p, true
+}
+
+// matchProviderFile takes a zip, SHA256SUMS and its signature of a version, spelled as the stored names are; the publisher's files
+// below publisher/ are no route's.
+func matchProviderFile(escaped string) (formats.Params, bool) {
+	p, rest, ok := providerParams(escaped)
+	if !ok || len(rest) != 2 || !version.Valid(rest[0]) {
+		return nil, false
+	}
+	pr := Provider{Namespace: p.Get(paramNamespace), Type: p.Get(paramType)}
+	s, ok := ParseProviderPath(ProviderFilePath(pr.Package(), rest[0], rest[1]))
+	if !ok || s.File == "" || s.Publisher {
+		return nil, false
+	}
+	p[paramVersion], p[paramFile] = rest[0], rest[1]
+	return p, true
+}
+
+// matchProviderUpload takes any three plain segments after upload/providers/: the handler checks them and answers 422 with the rule.
+func matchProviderUpload(escaped string) (formats.Params, bool) {
+	rest, ok := strings.CutPrefix(escaped, "upload/"+dirProviders+"/")
+	if !ok {
+		return nil, false
+	}
+	seg := strings.Split(rest, "/")
+	if len(seg) != 3 {
+		return nil, false
+	}
+	for _, s := range seg {
+		if !plainSegment(s) {
+			return nil, false
+		}
+	}
+	return formats.Params{paramNamespace: seg[0], paramType: seg[1], paramVersion: seg[2]}, true
 }
 
 // Match resolves a request to one of the routes.
@@ -231,10 +340,23 @@ func (Format) Classify(p formats.Path) formats.PathInfo {
 			return formats.PathInfo{Kind: formats.PathMetadata, Package: s.Package}
 		}
 	}
-	if p.Path == "" || p.Path == DiscoveryPath {
+	if s, ok := ParseProviderPath(p.Path); ok && !p.Folder {
+		switch {
+		case s.File != "":
+			return formats.PathInfo{Kind: formats.Content, Package: s.Package, Version: s.Version}
+		case s.Document == fileDownload:
+			return formats.PathInfo{Kind: formats.PathVolatile, Package: s.Package, Version: s.Version}
+		default:
+			return formats.PathInfo{Kind: formats.PathMetadata, Package: s.Package}
+		}
+	}
+	if p.Path == "" || p.Path == DiscoveryPath || p.Path == SigningKeyPath {
 		return formats.PathInfo{Kind: formats.PathComputed}
 	}
 	pkg, ver := folderOf(p.Path)
+	if pkg == "" {
+		pkg, ver = providerFolderOf(p.Path)
+	}
 	return formats.PathInfo{Kind: formats.PathMetadata, Package: pkg, Version: ver}
 }
 
@@ -256,18 +378,23 @@ func folderOf(p string) (pkg, ver string) {
 	return m.Package(), ver
 }
 
-// PackageDocumentPath is the version list of a module (R-REPO-029): the document a client reads first.
+// PackageDocumentPath is the version list of a module or a provider (R-REPO-029): the document a client reads first.
 func (Format) PackageDocumentPath(name string) (formats.Path, bool) {
-	if _, ok := SplitPackage(name); !ok {
-		return formats.Path{}, false
+	if _, ok := SplitPackage(name); ok {
+		return formats.Path{Path: VersionsDocumentPath(name)}, true
 	}
-	return formats.Path{Path: VersionsDocumentPath(name)}, true
+	if _, ok := SplitProvider(name); ok {
+		return formats.Path{Path: ProviderVersionsPath(name)}, true
+	}
+	return formats.Path{}, false
 }
 
 // PackageDocumentRewrite implements formats.DocumentRewriter: PackageDocumentPath as the rule a statement of the database applies.
 func (Format) PackageDocumentRewrite() []catalog.Rewrite {
 	return []catalog.Rewrite{
 		{Pattern: `(?s)^([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z]{1,64})$`, Replacement: dirModules + `/\1/\2/\3/` + fileVersions},
+		// A provider: the grammar's "no --" is left to the names, which never store one; the pattern only tells the two kinds apart.
+		{Pattern: `(?s)^([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z][0-9a-z-]{0,62}[0-9a-z]|[0-9a-z])$`, Replacement: dirProviders + `/\1/\2/` + fileVersions},
 	}
 }
 

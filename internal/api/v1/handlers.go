@@ -327,6 +327,8 @@ type Options struct {
 	// >>> T-17 deb
 	// DebKeys is the data port's signing-key group behind the Debian key operations (deb_keys.go); nil answers them with 503.
 	DebKeys DebKeyStore
+	// TerraformKeys is the data port's read of the Terraform signing keys (terraform_keys.go); nil answers it with 503.
+	TerraformKeys TerraformKeyStore
 	// Ansible is the data port's management group behind the Ansible Galaxy operations (ansible_stub.go); nil answers them with 503.
 	Ansible AnsibleStore
 	// AnsibleHost returns the Host of the management operations a format decides, through which a signature posted to a virtual

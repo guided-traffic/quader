@@ -469,6 +469,12 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates` | `putDebCoordinates` | authenticated; `deploy` for an added coordinate and `delete` for a removed one, with ownership, decided in the handler |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index` | `getDebIndexState` | action `read` on `path.projectKey`/`path.repoKey`; `waitFor` |
 
+**terraform** (the signing key of a local repository, [formats/terraform.md](../spec/formats/terraform.md) R-TF-008)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `listTerraformSigningKeys` | action `read` on `path.projectKey`/`path.repoKey` |
+
 **ansible**
 
 | Method and path | Operation | Permission |

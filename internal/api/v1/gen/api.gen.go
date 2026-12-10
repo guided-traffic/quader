@@ -8329,6 +8329,42 @@ func (e TechnicalTokenCreatedState) Valid() bool {
 	}
 }
 
+// Defines values for TerraformSigningKeyAlgorithm.
+const (
+	Rsa TerraformSigningKeyAlgorithm = "rsa"
+)
+
+// Valid indicates whether the value is a known member of the TerraformSigningKeyAlgorithm enum.
+func (e TerraformSigningKeyAlgorithm) Valid() bool {
+	switch e {
+	case Rsa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TerraformSigningKeyState.
+const (
+	TerraformSigningKeyStateNext    TerraformSigningKeyState = "next"
+	TerraformSigningKeyStatePrimary TerraformSigningKeyState = "primary"
+	TerraformSigningKeyStateRetired TerraformSigningKeyState = "retired"
+)
+
+// Valid indicates whether the value is a known member of the TerraformSigningKeyState enum.
+func (e TerraformSigningKeyState) Valid() bool {
+	switch e {
+	case TerraformSigningKeyStateNext:
+		return true
+	case TerraformSigningKeyStatePrimary:
+		return true
+	case TerraformSigningKeyStateRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeFormat.
 const (
 	TimeFormatDmy        TimeFormat = "dmy"
@@ -25510,6 +25546,37 @@ type TechnicalTokenSecret struct {
 	Scope TokenScope `json:"scope"`
 }
 
+// TerraformSigningKey A signing key of a local Terraform repository (R-TF-008). The private key is never part of an answer.
+type TerraformSigningKey struct {
+	Algorithm TerraformSigningKeyAlgorithm `json:"algorithm"`
+	Bits      int                          `json:"bits"`
+	CreatedAt time.Time                    `json:"createdAt"`
+
+	// Fingerprint The v4 fingerprint, upper-case hexadecimal.
+	Fingerprint string `json:"fingerprint"`
+
+	// KeyCreatedAt The key's own creation time, one hour before the transaction that created the repository.
+	KeyCreatedAt time.Time `json:"keyCreatedAt"`
+
+	// KeyId The 64-bit key ID a download answer names (`key_id`), the fingerprint's last 16 digits.
+	KeyId string `json:"keyId"`
+
+	// PublicKey The ASCII-armored public key, as `signing-key.asc` serves it.
+	PublicKey string                   `json:"publicKey"`
+	State     TerraformSigningKeyState `json:"state"`
+}
+
+// TerraformSigningKeyAlgorithm defines model for TerraformSigningKey.Algorithm.
+type TerraformSigningKeyAlgorithm string
+
+// TerraformSigningKeyState defines model for TerraformSigningKey.State.
+type TerraformSigningKeyState string
+
+// TerraformSigningKeyList defines model for TerraformSigningKeyList.
+type TerraformSigningKeyList struct {
+	Keys []TerraformSigningKey `json:"keys"`
+}
+
 // TimeFormat The form of a time in the UI (R-UI-250): `dmy-weekday` `26.11.2026 21:39:22 (Thu.)`, `dmy` `26.11.2026 21:39:22`, `iso`
 // `2026-11-26 21:39:22`, `dmy-slash` `26/11/2026 21:39:22`, `mdy` `11/26/2026 9:39:22 PM`, `locale` the form of the reader's
 // language.
@@ -34235,6 +34302,9 @@ type ServerInterface interface {
 	// GetRepositoryStorageQuota Read a repository's storage quota and figures
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota)
 	GetRepositoryStorageQuota(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
+	// ListTerraformSigningKeys List the signing keys of a Terraform repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys)
+	ListTerraformSigningKeys(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
 	// CreateUploadToken Issue the short-lived token of an upload from the screen
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens)
 	CreateUploadToken(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
@@ -52457,6 +52527,41 @@ func (siw *ServerInterfaceWrapper) GetRepositoryStorageQuota(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ListTerraformSigningKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListTerraformSigningKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTerraformSigningKeys(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateUploadToken operation middleware
 func (siw *ServerInterfaceWrapper) CreateUploadToken(w http.ResponseWriter, r *http.Request) {
 
@@ -62413,6 +62518,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/verifications", wrapper.ListBackupVerifications)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/summary", wrapper.GetBackupSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/{runId}", wrapper.GetBackupRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys", wrapper.ListTerraformSigningKeys)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.ListDebSigningKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.CreateDebSigningKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote", wrapper.PromoteDebSigningKey)

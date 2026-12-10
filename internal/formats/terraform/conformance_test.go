@@ -13,18 +13,22 @@ import (
 // canonicalOf maps a route example to the canonical path it stands for: the module routes below v1/ to the layout's paths with the
 // address in lower case, the discovery document to itself; an upload addresses no path before its archive is read.
 func canonicalOf(example string) (string, bool) {
-	if example == DiscoveryPath {
-		return DiscoveryPath, true
+	if example == DiscoveryPath || example == SigningKeyPath {
+		return example, true
 	}
 	rest, ok := strings.CutPrefix(example, protocolV1)
 	if !ok {
 		return "", false
 	}
 	seg := strings.Split(rest, "/")
-	if len(seg) < 4 {
+	last := 3
+	if seg[0] == dirProviders {
+		last = 2
+	}
+	if len(seg) <= last {
 		return rest, true
 	}
-	for i := 1; i <= 3; i++ {
+	for i := 1; i <= last; i++ {
 		seg[i] = strings.ToLower(seg[i])
 	}
 	return strings.Join(seg, "/"), true
@@ -57,10 +61,49 @@ func conformance() formattest.Fixture {
 	}
 	versions := []string{"1.0.0", "1.1.0", "2.0.0-rc.1", "2.0.0"}
 	const archive = "modules/acme/network/aws/1.0.0/archive.tar.gz"
+	const (
+		pv        = "providers/acme/inventory/0.3.0/"
+		zip       = pv + "terraform-provider-inventory_0.3.0_linux_amd64.zip"
+		sums      = pv + "terraform-provider-inventory_0.3.0_SHA256SUMS"
+		pubSums   = pv + "publisher/terraform-provider-inventory_0.3.0_SHA256SUMS"
+		pubSig    = pv + "publisher/terraform-provider-inventory_0.3.0_SHA256SUMS.sig"
+		pubManif  = pv + "publisher/terraform-provider-inventory_0.3.0_manifest.json"
+		inventory = "acme/inventory"
+	)
+	provider := func(publisher bool, vs ...string) func(h *formattest.Host) error {
+		return func(h *formattest.Host) error {
+			for _, v := range vs {
+				if err := publishProvider(v, publisher)(h); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	removeProvider := func(ctx context.Context, h *formattest.Host) error {
+		rq, err := h.NewRequest(ctx, http.MethodGet, "v1/providers/acme/inventory/versions", nil)
+		if err != nil {
+			return err
+		}
+		return h.Remove(ctx, rq, "delete", zip)
+	}
 	return formattest.Fixture{
-		Host:    hostOptions,
-		Rejects: []string{"v1/modules/acme/network/aws/1.0.0/archive.tgz", "v1/modules/acme/net%2Fwork/aws/versions", "v1/modules/acme/network/AWS/versions", "v1/modules/-acme/network/aws/versions", "v1/modules/acme/network/aws/1.0.0+b/download", "upload/modules/acme/../aws/1.0.0", "v1/providers/acme/inventory/versions"},
+		Host: hostOptions,
+		Rejects: []string{
+			"v1/modules/acme/network/aws/1.0.0/archive.tgz", "v1/modules/acme/net%2Fwork/aws/versions", "v1/modules/acme/network/AWS/versions",
+			"v1/modules/-acme/network/aws/versions", "v1/modules/acme/network/aws/1.0.0+b/download", "upload/modules/acme/../aws/1.0.0",
+			"v1/providers/acme/inv--entory/versions", "v1/providers/acme/inventory/0.3.0/download/Linux/amd64",
+			"v1/providers/acme/inventory/0.3.0/publisher/terraform-provider-inventory_0.3.0_SHA256SUMS",
+			"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.4.0_SHA256SUMS", "upload/providers/acme/../0.3.0",
+		},
 		Paths: []formattest.PathCase{
+			{Path: zip, Want: formats.PathInfo{Kind: formats.Content, Package: inventory, Version: "0.3.0"}},
+			{Path: sums, Want: formats.PathInfo{Kind: formats.Content, Package: inventory, Version: "0.3.0"}},
+			{Path: pubSig, Want: formats.PathInfo{Kind: formats.Content, Package: inventory, Version: "0.3.0"}},
+			{Path: "providers/acme/inventory/versions", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: inventory}},
+			{Path: pv + "download/linux/amd64", Want: formats.PathInfo{Kind: formats.PathVolatile, Package: inventory, Version: "0.3.0"}},
+			{Path: pv + "other.zip", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: inventory, Version: "0.3.0"}},
+			{Path: SigningKeyPath, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: archive, Want: formats.PathInfo{Kind: formats.Content, Package: "acme/network/aws", Version: "1.0.0"}},
 			{Path: "modules/acme/network/aws/1.0.0/archive.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/network/aws", Version: "1.0.0"}},
 			{Path: "modules/acme/network/aws/versions", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme/network/aws"}},
@@ -75,6 +118,7 @@ func conformance() formattest.Fixture {
 		Names: []formattest.NameCase{
 			{Spellings: []string{"acme/network/aws", "Acme/Network/aws", "ACME/NETWORK/aws"}},
 			{Spellings: []string{"hashicorp/consul/aws"}},
+			{Spellings: []string{"acme/inventory", "Acme/Inventory", "ACME/INVENTORY"}},
 		},
 		// The module beside every content case's own, for check 21 (R-BAS-086): one no case reads.
 		OtherPackage: &formattest.OtherPackage{Name: "acme/storage/aws", Seed: publishAs("acme", "storage", "aws", "3.0.0", "module.zip")},
@@ -90,6 +134,15 @@ func conformance() formattest.Fixture {
 			{Name: "archive", Path: "v1/modules/acme/network/aws/1.0.0/archive.tar.gz", Seed: seed("1.0.0")},
 			{Name: "archive of the other type", Path: "v1/modules/acme/network/aws/1.0.0/archive.zip", Seed: seed("1.0.0"), Status: http.StatusNotFound},
 			{Name: "archive of an unknown version", Path: "v1/modules/acme/network/aws/9.9.9/archive.tar.gz", Status: http.StatusNotFound},
+			{Name: "provider versions", Path: "v1/providers/acme/inventory/versions", Seed: provider(false, "0.3.0")},
+			{Name: "provider versions of an unknown provider", Path: "v1/providers/acme/nope/versions", Status: http.StatusNotFound},
+			{Name: "provider download", Path: "v1/providers/acme/inventory/0.3.0/download/linux/amd64", Seed: provider(false, "0.3.0")},
+			{Name: "provider download of a platform the version lacks", Path: "v1/providers/acme/inventory/0.3.0/download/windows/amd64", Seed: provider(false, "0.3.0"), Status: http.StatusNotFound},
+			{Name: "provider zip", Path: "v1/" + zip, Seed: provider(false, "0.3.0")},
+			{Name: "provider SHA256SUMS", Path: "v1/" + sums, Seed: provider(true, "0.3.0")},
+			{Name: "provider SHA256SUMS.sig", Path: "v1/" + sums + ".sig", Seed: provider(true, "0.3.0")},
+			{Name: "provider zip of an unknown version", Path: "v1/providers/acme/inventory/9.9.9/terraform-provider-inventory_9.9.9_linux_amd64.zip", Status: http.StatusNotFound},
+			{Name: "signing key", Path: SigningKeyPath},
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first publish (OnCommit)", Package: "acme/network/aws", Do: do(publishModule("1.0.0", "module.tar.gz"))},
@@ -107,6 +160,24 @@ func conformance() formattest.Fixture {
 					return h.Restore(ctx, nil, ArchivePath("acme/network/aws", "1.0.0", ArchiveTarGz))
 				},
 			},
+			{Name: "a provider publish (OnCommit)", Package: inventory, Do: do(provider(true, "0.3.0"))},
+			{Name: "the deletion of a provider version (OnItemsRemoved)", Package: inventory, Seed: provider(false, "0.3.0"), Do: removeProvider},
+		},
+		Signatures: []formattest.SignatureCase{{
+			Kind: kindPublisherSums, Path: pubSig, Commit: provider(true, "0.3.0"),
+			Want: []formats.SignatureCandidate{{
+				Object: formats.SignatureLocator{Blob: publisherSigBlob()}, Part: 0, SubjectPath: pubSums, Role: formats.SignatureRolePublisher, SchemeHint: formats.SignatureSchemeOpenPGP,
+				Source: formats.SignatureSourceRelease, Location: pubSig,
+			}},
+		}},
+		GateCases: []formattest.GateCase{
+			{Name: "a module archive", Seed: seed("1.0.0"), Path: archive, Want: formats.GateArtifact, Attested: true},
+			{Name: "a provider zip without the publisher's signature", Seed: provider(false, "0.3.0"), Path: zip, Want: formats.GateArtifact, Attested: true},
+			{Name: "a provider zip covered by the publisher's SHA256SUMS", Seed: provider(true, "0.3.0"), Path: zip, Want: formats.GateArtifact, Covering: []string{pubSums}, Attested: true},
+			{Name: "the publisher's SHA256SUMS", Seed: provider(true, "0.3.0"), Path: pubSums, Want: formats.GateArtifact},
+			{Name: "the publisher's signature", Seed: provider(true, "0.3.0"), Path: pubSig, Want: formats.GateSignatureFile},
+			{Name: "the publisher's manifest", Seed: provider(true, "0.3.0"), Path: pubManif, Want: formats.GateNone},
+			{Name: "Quader's SHA256SUMS", Seed: provider(true, "0.3.0"), Path: sums, Want: formats.GateNone},
 		},
 		NoRevision: map[string]string{},
 		View: &formattest.ViewFixture{

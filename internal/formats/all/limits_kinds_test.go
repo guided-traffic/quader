@@ -112,11 +112,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 		},
 		// The download answer changes with every request's grant (R-TF-005): volatile; the archive is the one byte stream.
 		"terraform": {
-			"terraform.discovery.get":   formats.Computed,
-			"terraform.module.versions": formats.Metadata,
-			"terraform.module.download": formats.Volatile,
-			"terraform.module.archive":  formats.Download,
-			"terraform.module.upload":   formats.Upload,
+			"terraform.discovery.get":     formats.Computed,
+			"terraform.module.versions":   formats.Metadata,
+			"terraform.module.download":   formats.Volatile,
+			"terraform.module.archive":    formats.Download,
+			"terraform.module.upload":     formats.Upload,
+			"terraform.provider.versions": formats.Metadata,
+			"terraform.provider.download": formats.Volatile,
+			"terraform.provider.file":     formats.Download,
+			"terraform.provider.upload":   formats.Upload,
+			"terraform.signing_key.get":   formats.Computed,
 		},
 	}
 	seen := map[formats.ID]bool{}

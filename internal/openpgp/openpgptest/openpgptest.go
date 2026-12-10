@@ -36,6 +36,12 @@ func RSAKey(t testing.TB) *openpgp.Key {
 	return k
 }
 
+// RSASecret and RSAPublic are the fixture's armored keys for a test double that has no testing.TB (a data port's in-memory twin).
+func RSASecret() ([]byte, error) { return fixtures.ReadFile("testdata/rsa-3072.asc") }
+
+// RSAPublic is the fixture's armored public key.
+func RSAPublic() ([]byte, error) { return fixtures.ReadFile("testdata/rsa-3072.pub.asc") }
+
 func read(t testing.TB, name string) []byte {
 	t.Helper()
 	b, err := fixtures.ReadFile(name)

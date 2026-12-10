@@ -262,6 +262,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'technicaltoken.created',
   'technicaltoken.deleted',
   'technicaltoken.updated',
+  'terraform.signing_key.created',
   'token.created',
   'token.expiring',
   'token.rejected',

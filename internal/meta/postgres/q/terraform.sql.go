@@ -12,6 +12,47 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const listSealedTerraformKeysAfter = `-- name: ListSealedTerraformKeysAfter :many
+SELECT k.id::text AS id, k.private_key::text AS private_key
+  FROM tf_signing_keys k
+ WHERE k.private_key IS NOT NULL AND k.id::text > $1::text
+ ORDER BY k.id::text
+ LIMIT $2::bigint
+   FOR UPDATE
+`
+
+type ListSealedTerraformKeysAfterParams struct {
+	AfterID string
+	Batch   int64
+}
+
+type ListSealedTerraformKeysAfterRow struct {
+	ID         string
+	PrivateKey string
+}
+
+// The sealed private keys after an id, in id order: the walk of secrets-reencrypt over tf_signing_keys.private_key (R-ARCH-021). The
+// rows of a batch are locked, so a concurrent change of a key waits.
+func (q *Queries) ListSealedTerraformKeysAfter(ctx context.Context, arg ListSealedTerraformKeysAfterParams) ([]ListSealedTerraformKeysAfterRow, error) {
+	rows, err := q.db.Query(ctx, listSealedTerraformKeysAfter, arg.AfterID, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSealedTerraformKeysAfterRow{}
+	for rows.Next() {
+		var i ListSealedTerraformKeysAfterRow
+		if err := rows.Scan(&i.ID, &i.PrivateKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformArchivesAfter = `-- name: TerraformArchivesAfter :many
 SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000')::text AS created_by, i.created_at
@@ -115,6 +156,166 @@ func (q *Queries) TerraformDeleteVersion(ctx context.Context, arg TerraformDelet
 	return err
 }
 
+const terraformInsertKey = `-- name: TerraformInsertKey :exec
+INSERT INTO tf_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, state, public_key, private_key, created_by)
+VALUES ($1::text::uuid, $2::bigint, $3::text, $4::smallint,
+        $5::int, $6::text::timestamptz, $7::text, $8::text,
+        $9::text, NULLIF($10::text, '')::uuid)
+`
+
+type TerraformInsertKeyParams struct {
+	ID          string
+	RepoID      int64
+	Fingerprint string
+	Algorithm   int16
+	Bits        int32
+	KeyCreated  string
+	State       string
+	PublicKey   string
+	PrivateKey  string
+	CreatedBy   string
+}
+
+// A generated key (R-TF-008); private_key is the sealed secret.
+func (q *Queries) TerraformInsertKey(ctx context.Context, arg TerraformInsertKeyParams) error {
+	_, err := q.db.Exec(ctx, terraformInsertKey,
+		arg.ID,
+		arg.RepoID,
+		arg.Fingerprint,
+		arg.Algorithm,
+		arg.Bits,
+		arg.KeyCreated,
+		arg.State,
+		arg.PublicKey,
+		arg.PrivateKey,
+		arg.CreatedBy,
+	)
+	return err
+}
+
+const terraformKeys = `-- name: TerraformKeys :many
+SELECT k.fingerprint, k.algorithm::int AS algorithm, k.bits, to_char(k.key_created AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')::text AS key_created,
+       k.state, k.public_key, to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at
+  FROM tf_signing_keys k
+ WHERE k.repo_id = $1::bigint
+ ORDER BY (k.state = 'primary') DESC, k.key_created DESC, k.fingerprint
+`
+
+type TerraformKeysRow struct {
+	Fingerprint string
+	Algorithm   int32
+	Bits        int32
+	KeyCreated  string
+	State       string
+	PublicKey   string
+	CreatedAt   string
+}
+
+// The keys of a repository without their private part, the primary first (the management read, R-TF-008).
+func (q *Queries) TerraformKeys(ctx context.Context, repoID int64) ([]TerraformKeysRow, error) {
+	rows, err := q.db.Query(ctx, terraformKeys, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformKeysRow{}
+	for rows.Next() {
+		var i TerraformKeysRow
+		if err := rows.Scan(
+			&i.Fingerprint,
+			&i.Algorithm,
+			&i.Bits,
+			&i.KeyCreated,
+			&i.State,
+			&i.PublicKey,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformNowText = `-- name: TerraformNowText :one
+SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')::text AS now
+`
+
+// The transaction's time, to the second as RFC 3339 text: a generated key is created one hour before it.
+func (q *Queries) TerraformNowText(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, terraformNowText)
+	var now string
+	err := row.Scan(&now)
+	return now, err
+}
+
+const terraformPrimaryKeySecret = `-- name: TerraformPrimaryKeySecret :many
+SELECT k.id::text AS id, k.fingerprint, COALESCE(k.private_key, '')::text AS private_key
+  FROM tf_signing_keys k
+ WHERE k.repo_id = $1::bigint AND k.state = 'primary'
+`
+
+type TerraformPrimaryKeySecretRow struct {
+	ID          string
+	Fingerprint string
+	PrivateKey  string
+}
+
+// The sealed primary key of a repository with its row id, the AAD it was sealed under: the publish signs with it. No row without one.
+func (q *Queries) TerraformPrimaryKeySecret(ctx context.Context, repoID int64) ([]TerraformPrimaryKeySecretRow, error) {
+	rows, err := q.db.Query(ctx, terraformPrimaryKeySecret, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformPrimaryKeySecretRow{}
+	for rows.Next() {
+		var i TerraformPrimaryKeySecretRow
+		if err := rows.Scan(&i.ID, &i.Fingerprint, &i.PrivateKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformPublicKey = `-- name: TerraformPublicKey :many
+SELECT k.public_key FROM tf_signing_keys k
+ WHERE k.repo_id = $1::bigint AND k.fingerprint = $2::text
+`
+
+type TerraformPublicKeyParams struct {
+	RepoID      int64
+	Fingerprint string
+}
+
+// The armored public key of one key of a repository, by fingerprint: the key that made a version's signature. No row for an unknown one.
+func (q *Queries) TerraformPublicKey(ctx context.Context, arg TerraformPublicKeyParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, terraformPublicKey, arg.RepoID, arg.Fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var public_key string
+		if err := rows.Scan(&public_key); err != nil {
+			return nil, err
+		}
+		items = append(items, public_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformPutFile = `-- name: TerraformPutFile :execrows
 INSERT INTO tf_files AS f (repo_id, name, version, file, item_id, sha256, size)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bigint,
@@ -143,6 +344,83 @@ func (q *Queries) TerraformPutFile(ctx context.Context, arg TerraformPutFilePara
 		arg.ItemID,
 		arg.Sha256,
 		arg.Size,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformPutProviderFile = `-- name: TerraformPutProviderFile :execrows
+INSERT INTO tf_files AS f (repo_id, name, version, file, item_id, sha256, size, h1)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bigint,
+        $6::bytea, $7::bigint, NULLIF($8::text, ''))
+ON CONFLICT (repo_id, name, version, file) DO UPDATE SET item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+                                                        h1 = EXCLUDED.h1
+ WHERE (f.item_id, f.sha256, f.size, f.h1) IS DISTINCT FROM (EXCLUDED.item_id, EXCLUDED.sha256, EXCLUDED.size, EXCLUDED.h1)
+`
+
+type TerraformPutProviderFileParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	File    string
+	ItemID  int64
+	Sha256  []byte
+	Size    int64
+	H1      string
+}
+
+// The row of a stored file of a provider version, with the h1: hash of a zip, empty for any other file.
+func (q *Queries) TerraformPutProviderFile(ctx context.Context, arg TerraformPutProviderFileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformPutProviderFile,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.File,
+		arg.ItemID,
+		arg.Sha256,
+		arg.Size,
+		arg.H1,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformPutProviderVersion = `-- name: TerraformPutProviderVersion :execrows
+INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by)
+VALUES ($1::bigint, $2::text, $3::text, 'provider', $4::bytea,
+        $5::text, $6, $7::text[], $8::text)
+ON CONFLICT (repo_id, name, version) DO UPDATE SET sort_key = EXCLUDED.sort_key, protocols = EXCLUDED.protocols,
+                                                   signed_by = EXCLUDED.signed_by
+ WHERE (v.sort_key, v.protocols, v.signed_by) IS DISTINCT FROM (EXCLUDED.sort_key, EXCLUDED.protocols, EXCLUDED.signed_by)
+`
+
+type TerraformPutProviderVersionParams struct {
+	RepoID      int64
+	Name        string
+	Version     string
+	SortKey     []byte
+	PublishedBy string
+	PublishedAt time.Time
+	Protocols   []string
+	SignedBy    string
+}
+
+// The row of a provider version with its protocols and the key that signed its SHA256SUMS (R-TF-006, R-TF-008); each file of the
+// publish writes it again with the same values, which changes nothing.
+func (q *Queries) TerraformPutProviderVersion(ctx context.Context, arg TerraformPutProviderVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformPutProviderVersion,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.SortKey,
+		arg.PublishedBy,
+		arg.PublishedAt,
+		arg.Protocols,
+		arg.SignedBy,
 	)
 	if err != nil {
 		return 0, err
@@ -206,6 +484,40 @@ func (q *Queries) TerraformReindexRepository(ctx context.Context, repoID int64) 
 			return nil, err
 		}
 		items = append(items, class)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformRepoRef = `-- name: TerraformRepoRef :many
+SELECT r.id, p.key::text AS project, (p.key || '/' || r.key)::text AS ref
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE r.id = $1::bigint
+`
+
+type TerraformRepoRefRow struct {
+	ID      int64
+	Project string
+	Ref     string
+}
+
+// The repository a key belongs to: its reference "<project>/<key>" and its project. No row for an unknown id.
+func (q *Queries) TerraformRepoRef(ctx context.Context, repoID int64) ([]TerraformRepoRefRow, error) {
+	rows, err := q.db.Query(ctx, terraformRepoRef, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformRepoRefRow{}
+	for rows.Next() {
+		var i TerraformRepoRefRow
+		if err := rows.Scan(&i.ID, &i.Project, &i.Ref); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -359,4 +671,18 @@ func (q *Queries) TerraformViewRows(ctx context.Context, ids []int64) ([]Terrafo
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateSealedTerraformKey = `-- name: UpdateSealedTerraformKey :exec
+UPDATE tf_signing_keys SET private_key = $1::text WHERE id = $2::text::uuid
+`
+
+type UpdateSealedTerraformKeyParams struct {
+	Sealed string
+	ID     string
+}
+
+func (q *Queries) UpdateSealedTerraformKey(ctx context.Context, arg UpdateSealedTerraformKeyParams) error {
+	_, err := q.db.Exec(ctx, updateSealedTerraformKey, arg.Sealed, arg.ID)
+	return err
 }

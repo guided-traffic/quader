@@ -64,7 +64,7 @@ func TestR_TF_002_TheDiscoveryDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"modules.v1":"/api/terraform/it/tf-local/v1/modules/"}`
+	const want = `{"modules.v1":"/api/terraform/it/tf-local/v1/modules/","providers.v1":"/api/terraform/it/tf-local/v1/providers/"}`
 	if r.Code != http.StatusOK || r.Body.String() != want || r.Header().Get("Content-Type") != "application/json" ||
 		r.Header().Get("Cache-Control") != "no-cache" || r.Header().Get("ETag") == "" {
 		t.Fatalf("%d %q %v", r.Code, r.Body.String(), r.Header())
@@ -129,7 +129,7 @@ func (g grantOf) URL(_ *formats.Request, raw string) (string, error) {
 // only the archive route takes a grant, and a refusal of the grants is the answer's (R-TF-005, endpoints.md R-EP-021).
 func TestR_TF_005_TheDownloadAnswerCarriesTheGrant(t *testing.T) {
 	for _, r := range (Format{}).Routes() {
-		if r.DownloadGrant != (r.Name == RouteModuleArchive) {
+		if r.DownloadGrant != (r.Name == RouteModuleArchive || r.Name == RouteProviderFile) {
 			t.Errorf("%s: DownloadGrant %v", r.Name, r.DownloadGrant)
 		}
 	}

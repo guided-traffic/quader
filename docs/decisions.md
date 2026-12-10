@@ -14237,10 +14237,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-229 questions on [spec/signatures.md](spec/signatures.md).
+230 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 229 questions</summary>
+<summary>Q-SIG: 230 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14473,6 +14473,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-431](spec/signatures.md#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away) | A refresh narrows the anchors of the public root only where it takes something away | Decided by the development agent on 2026-12-10 | (b) Compare the documents entry by entry: an entry of the previous trusted root (a log, a CA, a CT log, a timestamp authority) or npm key not in the new one unchanged, another member changed, or a document that does not read narrows; added entries narrow nothing | — |
 | [Q-SIG-432](spec/signatures.md#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job) | A row older than a change of material waits for the trust job | Decided by the development agent on 2026-12-10 | (b) Pending: a decision that only an anchor in force with changed material could pass waits (R-SIG-067) and answers `503` with `Retry-After`; another anchor of the row still passes, a removed or switched-off one refuses at once | — |
 | [Q-SIG-433](spec/signatures.md#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away) | An upgrade records the release's snapshot and narrows what it takes away | Decided by the development agent on 2026-12-10 | (a) `quader migrate` records the release's documents in `signature_trust_roots` under the release's TUF version when it is newer than every stored one, and compares them with the stored ones through `narrow.go` | — |
+| [Q-SIG-440](spec/signatures.md#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not) | Terraform: the publisher's SHA256SUMS signature is detected, Quader's own is not | Decided by the development agent on 2026-12-10 | (a) The publisher's signature is detected with the uploaded `SHA256SUMS` as its subject; a zip is an artifact covered by that `SHA256SUMS`; Quader's own signature is not detected | — |
 
 </details>
 

@@ -569,6 +569,7 @@ export interface DocPages {
     | 'signatures'
     | 'storage'
     | 'system'
+    | 'terraform'
     | 'tokens'
     | 'upstream'
     | 'users'

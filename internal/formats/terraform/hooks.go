@@ -3,7 +3,9 @@ package terraform
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -16,88 +18,194 @@ const nobody = "00000000-0000-0000-0000-000000000000"
 
 var _ formats.ItemsRestorer = Format{}
 
-// OnCommit runs in the transaction that wrote an item (R-TF-004). The archive a publish commits creates the package row if absent, checks
-// the number and its tombstone under the package row lock, claims the name, and stores the generic version with the archive's type and
-// the format's rows. Anything else that reaches a local repository is refused: a module enters only through the upload route.
+// OnCommit runs in the transaction that wrote an item (R-TF-004, R-TF-006). The archive of a module publish, and the lead zip of a
+// provider publish, create the package row if absent, check the number and its tombstone under the package row lock, claim the name,
+// and store the generic version with its attributes and the format's rows; every further file of a provider publish is linked to that
+// version. Anything else that reaches a local repository is refused: a version enters only through an upload route.
 func (f Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
-	p, ok := c.Payload.(*publish)
-	if !ok {
-		return errs.E(errs.Conflict, errs.CodeConflict, uploadOnly)
-	}
 	st, err := portOf(c.Data)
 	if err != nil {
 		return err
 	}
+	switch p := c.Payload.(type) {
+	case *publish:
+		return f.commitModule(ctx, tx, st, c, p)
+	case *providerPublish:
+		return f.commitProvider(ctx, tx, st, c, p)
+	case *providerCompanion:
+		return commitProviderFile(ctx, tx, st, c, p)
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict, uploadOnly)
+}
+
+// commitModule stores the version of a module's archive.
+func (f Format) commitModule(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, p *publish) error {
 	pkgName := p.module.Package()
-	// The package row lock first: the number and tombstone checks below read after it, so a publish racing a deletion of the same number
-	// sees the version or its tombstone, never neither.
-	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, pkgName, p.module.Display())
-	if err != nil {
-		return err
-	}
-	live, err := c.Packages.Versions(ctx, pkg)
-	if err != nil {
-		return err
-	}
-	if dead, err := st.Tombstoned(ctx, tx, c.Repo.ID, pkgName, p.version); err != nil {
-		return err
-	} else if dead {
-		return versionDeleted(p.module.Display(), p.version)
-	}
-	for _, v := range live {
-		if v.Version == p.version {
-			// The path of the archive was free and the number is stored: another publish took the number meanwhile.
-			return versionExists(p.module.Display(), p.version)
-		}
-	}
-	target := formats.Target{Package: pkgName, Version: p.version, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
-	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
-		return err
-	}
-	attrs, err := json.Marshal(versionAttributes{Archive: p.archive})
-	if err != nil {
-		return err
-	}
-	if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: p.version, DisplayVersion: p.version, LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
-	}); err != nil {
-		return err
-	}
-	_, at, err := c.Packages.BumpRevision(ctx, pkg)
+	_, at, err := insertVersion(ctx, tx, st, c, pkgName, p.module.Display(), p.version, versionAttributes{Archive: p.archive})
 	if err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, properties(p.module, p.archive)); err != nil {
 		return err
 	}
-	by := c.Actor
-	if by == "" {
-		by = nobody
-	}
-	var sum [32]byte
-	copy(sum[:], c.Digests.SHA256)
-	return st.PutVersion(ctx, tx, rows.Version{
+	sum := sum32(c.Digests.SHA256)
+	if err := st.PutVersion(ctx, tx, rows.Version{
 		RepoID: c.Repo.ID, Name: pkgName, Version: p.version, Kind: rows.KindModule, SortKey: version.Key(p.version),
-		PublishedBy: by, PublishedAt: at,
+		PublishedBy: publisherOf(c), PublishedAt: at,
 		Files: []rows.File{{Name: archiveFile(p.archive), ItemID: c.Item.ID, SHA256: sum, Size: c.Size}},
+	}); err != nil {
+		return err
+	}
+	return st.RecordPublished(ctx, tx, rows.Published{
+		RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor,
+		Files: []rows.PublishedFile{{Path: c.Path.Path, SHA256: sum, Size: c.Size}},
 	})
+}
+
+// insertVersion stores the generic version of a publish's lead under the package row lock (R-TF-003): the lock first, so that the
+// number and tombstone checks read after it and a publish racing a deletion of the same number sees the version or its tombstone, never
+// neither; then the claim of the name, the version with its attributes, and the package's new revision.
+func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, pkgName, display, ver string, attributes any) (formats.VersionID, time.Time, error) {
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, pkgName, display)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	if dead, err := st.Tombstoned(ctx, tx, c.Repo.ID, pkgName, ver); err != nil {
+		return 0, time.Time{}, err
+	} else if dead {
+		return 0, time.Time{}, versionDeleted(display, ver)
+	}
+	for _, v := range live {
+		if v.Version == ver {
+			// The path of the lead was free and the number is stored: another publish took the number meanwhile.
+			return 0, time.Time{}, versionExists(display, ver)
+		}
+	}
+	target := formats.Target{Package: pkgName, Version: ver, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
+		return 0, time.Time{}, err
+	}
+	attrs, err := json.Marshal(attributes)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: ver, DisplayVersion: ver, LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
+	})
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	_, at, err := c.Packages.BumpRevision(ctx, pkg)
+	return id, at, err
+}
+
+// commitProvider stores the version of a provider publish with its lead zip (R-TF-006): the generic version with the protocols,
+// platforms and signing key as its attributes, the format's rows, and package.published naming every file of the publish. The
+// companions' OnCommit link their items to the version afterwards, in the same transaction.
+func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, p *providerPublish) error {
+	pkgName := p.provider.Package()
+	attrs := providerAttributes{Kind: "provider", Protocols: p.protocols, Platforms: p.platforms, SignedBy: p.signedBy}
+	id, at, err := insertVersion(ctx, tx, st, c, pkgName, p.provider.Display(), p.version, attrs)
+	if err != nil {
+		return err
+	}
+	p.versionID, p.at = id, at
+	if c.Inspection != nil {
+		if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
+			return err
+		}
+	}
+	if err := st.PutVersion(ctx, tx, p.row(c, at, rows.File{Name: p.lead, ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size, H1: p.leadH1})); err != nil {
+		return err
+	}
+	files := make([]rows.PublishedFile, 0, len(p.files))
+	for _, f := range p.files {
+		files = append(files, rows.PublishedFile{Path: f.path, SHA256: f.sum, Size: f.size})
+	}
+	return st.RecordPublished(ctx, tx, rows.Published{RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor, Files: files})
+}
+
+// commitProviderFile links a further file of a provider publish to the version its lead stored and writes its row.
+func commitProviderFile(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, p *providerCompanion) error {
+	if p.pub.versionID == 0 {
+		return errs.E(errs.Internal, errs.CodeInternal, "terraform: a file of a provider publish committed before its lead")
+	}
+	if err := c.Packages.LinkItem(ctx, c.Item, p.pub.versionID, false); err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, p.properties); err != nil {
+		return err
+	}
+	return st.PutVersion(ctx, tx, p.pub.row(c, p.pub.at, rows.File{Name: p.file, ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size, H1: p.h1}))
+}
+
+// row is the format's row of the version with one of its files.
+func (p *providerPublish) row(c formats.CommitEvent, at time.Time, f rows.File) rows.Version {
+	return rows.Version{
+		RepoID: c.Repo.ID, Name: p.provider.Package(), Version: p.version, Kind: rows.KindProvider, SortKey: version.Key(p.version),
+		PublishedBy: publisherOf(c), PublishedAt: at, Protocols: p.protocols, SignedBy: p.signedBy, Files: []rows.File{f},
+	}
+}
+
+// publisherOf is the principal a row records: the commit's actor, or nobody.
+func publisherOf(c formats.CommitEvent) string {
+	if c.Actor == "" {
+		return nobody
+	}
+	return c.Actor
+}
+
+func sum32(b []byte) [32]byte {
+	var d [32]byte
+	copy(d[:], b)
+	return d
 }
 
 // removedVersion is an archive of a version among the items of a removal or a restore.
 type removedVersion struct {
-	version string
-	item    formats.RemovedItem
+	version, kind string
+	// item is the version's lead among the items: a module's archive, a provider's first zip (else any file of the version), whose
+	// digest the tombstone records.
+	item formats.RemovedItem
+	lead bool
+	// versions are the generic versions the items belonged to.
+	versions []formats.VersionID
 }
 
-// archivesOf sorts the items of an event by module: the archive at its canonical path is a version; any other item is not the format's.
+// archivesOf sorts the items of an event by package and version: a module's archive at its canonical path, and any file of a provider
+// version (a zip, a SHA256SUMS, a signature, a file of the publisher), is its version; any other item is not the format's. The files
+// of a provider version are sealed together (R-TF-006), so the removal of any of them is the removal of the version.
 func archivesOf(items []formats.RemovedItem) map[string][]removedVersion {
 	out := map[string][]removedVersion{}
+	idx := map[string]int{}
 	for _, it := range items {
-		s, ok := ParsePath(it.Item.Path)
-		if !ok || s.Archive == "" {
+		var pkg, ver, kind string
+		var lead bool
+		if s, ok := ParsePath(it.Item.Path); ok && s.Archive != "" {
+			pkg, ver, kind, lead = s.Package, s.Version, rows.KindModule, true
+		} else if p, ok := ParseProviderPath(it.Item.Path); ok && p.File != "" {
+			pkg, ver, kind, lead = p.Package, p.Version, rows.KindProvider, p.Kind == providerFileZip
+		} else {
 			continue
 		}
-		out[s.Package] = append(out[s.Package], removedVersion{version: s.Version, item: it})
+		k := pkg + "\x00" + ver
+		i, seen := idx[k]
+		if !seen {
+			i = len(out[pkg])
+			idx[k] = i
+			out[pkg] = append(out[pkg], removedVersion{version: ver, kind: kind, item: it, lead: lead})
+		}
+		r := &out[pkg][i]
+		if lead && !r.lead {
+			r.item, r.lead = it, true
+		}
+		if it.Version != 0 && !slices.Contains(r.versions, it.Version) {
+			r.versions = append(r.versions, it.Version)
+		}
 	}
 	return out
 }
@@ -112,10 +220,10 @@ func sortedKeys(m map[string][]removedVersion) []string {
 }
 
 // OnItemsRemoved runs in the transaction that removed files of a repository (R-TF-011): the deletion of a version through the management
-// API, a raw delete through /files/, a move out of the repository and the purge of the trash. The removal of a version's archive is the
-// removal of the version: its generic version goes to the trash with it (or away, unless it is trashed), its number is tombstoned, and the
-// revision of the module is raised so that the version list stops naming it. The format's row stays while the archive is in the trash,
-// so that a restore brings the version back as it was.
+// API, a raw delete through /files/, a move out of the repository and the purge of the trash. The removal of a module's archive, or of
+// any file of a provider version, is the removal of the version: its generic version goes to the trash with it (or away, unless it is
+// trashed), its number is tombstoned, and the revision of the package is raised so that the version list stops naming it. The format's
+// row stays while the files are in the trash, so that a restore brings the version back as it was.
 func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -139,14 +247,12 @@ func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.Ite
 			return err
 		}
 		for _, r := range groups[name] {
-			if r.item.Version != 0 {
-				if err := e.Packages.TrashOrDeleteVersion(ctx, r.item.Version, purge); err != nil {
+			for _, id := range r.versions {
+				if err := e.Packages.TrashOrDeleteVersion(ctx, id, purge); err != nil {
 					return err
 				}
 			}
-			var sum [32]byte
-			copy(sum[:], r.item.SHA256)
-			t := rows.Tombstone{Name: name, Version: r.version, Kind: rows.KindModule, SHA256: sum, DeletedBy: by}
+			t := rows.Tombstone{Name: name, Version: r.version, Kind: r.kind, SHA256: sum32(r.item.SHA256), DeletedBy: by}
 			if err := st.RemoveVersion(ctx, tx, e.Repo.ID, t, purge); err != nil {
 				return err
 			}

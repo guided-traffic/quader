@@ -13,6 +13,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
 // memStore is the in-memory twin of the data port for the kit and the unit tests: the rows by repository, name and version.
@@ -35,7 +37,15 @@ func memKey(repoID int64, name, ver string) string {
 func (m *memStore) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.versions[memKey(v.RepoID, v.Name, v.Version)] = v
+	k := memKey(v.RepoID, v.Name, v.Version)
+	// Each file of a provider publish writes the version's row with its own file, as the statements do: the files add up.
+	if old, ok := m.versions[k]; ok {
+		files := slices.DeleteFunc(slices.Clone(old.Files), func(f rows.File) bool {
+			return slices.ContainsFunc(v.Files, func(n rows.File) bool { return n.Name == f.Name })
+		})
+		v.Files = append(files, v.Files...)
+	}
+	m.versions[k] = v
 	return nil
 }
 
@@ -102,6 +112,43 @@ func (m *memStore) Stored(_ context.Context, repoID int64, name string, limit in
 	}
 	return out, nil
 }
+
+// memKeyFingerprint is the fingerprint of the twin's signing key: the RSA 3072 test fixture of internal/openpgp/openpgptest, the same
+// for every repository.
+const memKeyFingerprint = openpgptest.RSAFingerprint
+
+// memSigningKey parses the fixture once; a test that signs reads it through the twin.
+var memSigningKey = sync.OnceValues(func() (*openpgp.Key, error) {
+	b, err := openpgptest.RSASecret()
+	if err != nil {
+		return nil, err
+	}
+	return openpgp.ParseSecret(b, nil, openpgptest.RSACreated.Add(time.Hour), openpgp.Limits{})
+})
+
+func (m *memStore) Sign(_ context.Context, _ int64, data []byte) (rows.Signature, error) {
+	k, err := memSigningKey()
+	if err != nil {
+		return rows.Signature{}, err
+	}
+	sig, err := openpgp.DetachSignBinary(data, []*openpgp.Key{k}, openpgptest.RSACreated.Add(2*time.Hour))
+	return rows.Signature{Signature: sig, Fingerprint: memKeyFingerprint}, err
+}
+
+func (m *memStore) PublicKey(_ context.Context, _ int64, fingerprint string) (string, bool, error) {
+	if fingerprint != memKeyFingerprint {
+		return "", false, nil
+	}
+	b, err := openpgptest.RSAPublic()
+	return string(b), err == nil, err
+}
+
+func (m *memStore) Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error) {
+	pub, _, err := m.PublicKey(ctx, repoID, memKeyFingerprint)
+	return []rows.SigningKey{{Fingerprint: memKeyFingerprint, Algorithm: 1, Bits: 3072, KeyCreated: openpgptest.RSACreated, State: rows.KeyPrimary, PublicKey: pub}}, err
+}
+
+func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }
 
 // hostOptions is a fresh host over the twin.
 func hostOptions() formattest.HostOptions { return formattest.HostOptions{Data: newMem()} }

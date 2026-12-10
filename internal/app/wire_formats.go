@@ -312,7 +312,12 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: clamav data port: %w", err)
 	}
-	tfOpts := terraformdata.Options{DB: db}
+	// The signing keys of the local repositories are sealed with the key ring (formats/terraform.md R-TF-008); their creation and a
+	// publish are recorded in the transaction of the change.
+	tfOpts := terraformdata.Options{
+		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	}
 	// The reindex queue: the restore's refusing queue has no Running and enqueues no job.
 	if jq, ok := queue.(terraformdata.Jobs); ok {
 		tfOpts.Jobs = jq
@@ -321,6 +326,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: terraform data port: %w", err)
 	}
+	bindTerraformCreateHook(terraform)
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform,
@@ -594,6 +600,43 @@ func bindDebCreateHook(s *debdata.Store) {
 			return st.EnqueueVirtualBuilds(ctx, tx, repo.ID, global)
 		})
 	})
+}
+
+// terraformHook is the Terraform creation hook (formats/terraform.md R-TF-008, Q-REPO-520), registered once like debHook and following
+// the store of the replica composed last.
+var terraformHook struct {
+	once  sync.Once
+	store atomic.Pointer[terraformdata.Store]
+}
+
+// bindTerraformCreateHook gives every new local Terraform repository its signing key in the transaction that creates it. A remote and a
+// virtual repository hold none (R-TF-016, R-TF-020).
+func bindTerraformCreateHook(s *terraformdata.Store) {
+	terraformHook.store.Store(s)
+	terraformHook.once.Do(func() {
+		repository.RegisterCreateHook(string(terraformformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, class string) error {
+			if class != string(repository.Local) {
+				return nil
+			}
+			st := terraformHook.store.Load()
+			if st == nil {
+				return fmt.Errorf("formats: the Terraform data port is not composed")
+			}
+			return st.CreateFirstKey(ctx, tx, repo.ID, repo.Name.String())
+		})
+	})
+}
+
+// terraformKeyStore is the Terraform data port's key read for the management API, nil on a replica without the port.
+func (a *App) terraformKeyStore() v1.TerraformKeyStore {
+	fp := part[formatPortsArea](a.parts)
+	if fp.bindings == nil {
+		return nil
+	}
+	if s, ok := fp.bindings.Get(terraformformat.ID).(v1.TerraformKeyStore); ok {
+		return s
+	}
+	return nil
 }
 
 // debKeyStore is the Debian data port's key group for the management API, nil on a replica without the port.

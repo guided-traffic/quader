@@ -1,8 +1,9 @@
-// Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003, R-TF-004, R-TF-011): the
-// statements on tf_versions, tf_files and tf_tombstones (internal/meta/postgres/queries/terraform.sql, migration 00228), behind the Store
-// interface that internal/formats/terraform declares, and the job terraform-reindex that rebuilds the rows from the stored archives. The
-// format runs no SQL; this package holds it, and the composition root binds one value per replica. It is a domain package: the values
-// that cross it are those of internal/formats/terraform/rows, a leaf.
+// Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003 to R-TF-008, R-TF-011): the
+// statements on tf_versions, tf_files, tf_tombstones and tf_signing_keys (internal/meta/postgres/queries/terraform.sql, migrations 00228
+// and 00229), behind the Store interface that internal/formats/terraform declares, the signing keys of the local repositories (generated
+// at the creation, sealed with the stored-secret key ring, opened only to sign), and the job terraform-reindex that rebuilds the module
+// rows from the stored archives. The format runs no SQL; this package holds it, and the composition root binds one value per replica. It
+// is a domain package: the values that cross it are those of internal/formats/terraform/rows, a leaf.
 package terraform
 
 import (
@@ -10,18 +11,22 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migration 00228 are data (R-BAK-004): a restore brings back the rows of the stored versions with their items and the
-// tombstones that keep a deleted number from being published again; the reindex rebuilds the version rows, never a tombstone.
+// The tables of migrations 00228 and 00229 are data (R-BAK-004, R-TF-008): a restore brings back the rows of the stored versions with
+// their items, the tombstones that keep a deleted number from being published again, and the signing keys with their sealed private
+// keys, so that the restored signatures verify with the keys the download answers name; the reindex rebuilds the module rows, never a
+// tombstone or a key.
 func init() {
-	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones"} {
+	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys"} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }
@@ -32,6 +37,13 @@ type Options struct {
 	DB meta.Runner
 	// Jobs enqueues the reindex; nil on a replica that enqueues none (a restore), whose reindex answers 501.
 	Jobs Jobs
+	// Ring seals and opens the private signing keys (R-ARCH-021); without it no key is created and nothing is signed.
+	Ring *secrets.KeyRing
+	// Recorder records the events of a key's creation and of a publish in their transactions; nil records none.
+	Recorder audit.Recorder
+	// Source describes the request of an event; Actor its principal.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
 }
 
 // Store implements the data port of the format.
@@ -82,6 +94,9 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 
 // putVersion writes the rows of a version and reports whether it wrote any: a row it found as it is stays untouched.
 func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error) {
+	if v.Kind == rows.KindProvider {
+		return putProviderVersion(ctx, qs, v)
+	}
 	n, err := qs.TerraformPutVersion(ctx, q.TerraformPutVersionParams{
 		RepoID: v.RepoID, Name: v.Name, Version: v.Version, Kind: v.Kind, SortKey: v.SortKey, PublishedBy: v.PublishedBy, PublishedAt: v.PublishedAt,
 	})
@@ -91,6 +106,32 @@ func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error
 	for _, f := range v.Files {
 		m, err := qs.TerraformPutFile(ctx, q.TerraformPutFileParams{
 			RepoID: v.RepoID, Name: v.Name, Version: v.Version, File: f.Name, ItemID: f.ItemID, Sha256: f.SHA256[:], Size: f.Size,
+		})
+		if err != nil {
+			return false, err
+		}
+		n += m
+	}
+	return n > 0, nil
+}
+
+// putProviderVersion writes the row of a provider version with its protocols and signing key, and the rows of the files it names: each
+// file of a publish writes the version's row again with the same values and its own file (R-TF-006).
+func putProviderVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error) {
+	protocols := v.Protocols
+	if protocols == nil {
+		protocols = []string{}
+	}
+	n, err := qs.TerraformPutProviderVersion(ctx, q.TerraformPutProviderVersionParams{
+		RepoID: v.RepoID, Name: v.Name, Version: v.Version, SortKey: v.SortKey, PublishedBy: v.PublishedBy, PublishedAt: v.PublishedAt,
+		Protocols: protocols, SignedBy: v.SignedBy,
+	})
+	if err != nil {
+		return false, err
+	}
+	for _, f := range v.Files {
+		m, err := qs.TerraformPutProviderFile(ctx, q.TerraformPutProviderFileParams{
+			RepoID: v.RepoID, Name: v.Name, Version: v.Version, File: f.Name, ItemID: f.ItemID, Sha256: f.SHA256[:], Size: f.Size, H1: f.H1,
 		})
 		if err != nil {
 			return false, err

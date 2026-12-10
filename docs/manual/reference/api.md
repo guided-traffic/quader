@@ -622,6 +622,19 @@ The Debian (APT) format's management operations - signing keys, coordinates of p
 
 </details>
 
+## `terraform`
+
+The Terraform format's management operations - the signing key of a local repository.
+
+<details>
+<summary>1 operation</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| List the signing keys of a Terraform repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `read` on the repository |
+
+</details>
+
 ## `ansible`
 
 The Ansible Galaxy format's management operations - the token of the screens' publish, import tasks and tombstones (F0).

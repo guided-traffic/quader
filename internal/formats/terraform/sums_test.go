@@ -64,8 +64,8 @@ func TestR_TF_006_AnUploadedSHA256SUMSMustDescribeTheUploadedFiles(t *testing.T)
 				return
 			}
 			e, ok := errs.As(err)
-			if !ok || e.Kind != errs.Unprocessable || e.Code != "checksums_mismatch" || !strings.Contains(e.Detail, tc.fault) {
-				t.Errorf("checkUploadedSums = %v, want 422 checksums_mismatch naming %q", err, tc.fault)
+			if !ok || e.Kind != errs.Unprocessable || e.Code != CodeChecksumsMismatch || !strings.Contains(e.Detail, tc.fault) {
+				t.Errorf("checkUploadedSums = %v, want 422 terraform_checksums_mismatch naming %q", err, tc.fault)
 			}
 		})
 	}

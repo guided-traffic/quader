@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the side tables tf_versions, tf_files and tf_tombstones, implemented by
+// Store is the format's data port (Q-ARCH-193): the side tables tf_versions, tf_files, tf_tombstones and tf_signing_keys, implemented by
 // internal/formatdata/terraform and bound by the composition root. The hooks write through it in the item's transaction; the publish
 // and the package view read through it.
 type Store interface {
@@ -26,6 +26,16 @@ type Store interface {
 	ViewRows(ctx context.Context, keys []rows.VersionKey) ([]rows.ViewRow, error)
 	// Stored lists at most limit versions of a package a repository serves, newest first by the time they were published.
 	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+
+	// Sign makes the binary detached signature of data (a rendered SHA256SUMS) with the repository's primary key (R-TF-008). The private
+	// key is opened for this call alone and never leaves the data port.
+	Sign(ctx context.Context, repoID int64, data []byte) (rows.Signature, error)
+	// PublicKey is the armored public key of one key of the repository; found is false for a fingerprint it does not hold.
+	PublicKey(ctx context.Context, repoID int64, fingerprint string) (armored string, found bool, err error)
+	// Keys are the repository's keys without their private part, the primary first.
+	Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error)
+	// RecordPublished records package.published of a publish in tx (R-TF-004, R-TF-006).
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 }
 
 // portOf asserts the data port a hook or a handler was handed.

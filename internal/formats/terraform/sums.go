@@ -10,9 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// codeChecksumsMismatch is the 422 of an uploaded SHA256SUMS that does not describe the uploaded files (R-TF-006).
-const codeChecksumsMismatch = "checksums_mismatch"
-
 // renderSHA256SUMS renders a provider version's SHA256SUMS from Quader's own digests (R-TF-007, storage.md Q-STOR-640): one line
 // "<hex>  <file>" per zip, sorted by file name, each ended by LF, as the release tooling of the public registries writes it. sums maps a
 // zip's file name to its SHA-256.
@@ -33,7 +30,7 @@ func renderSHA256SUMS(sums map[string][]byte) []byte {
 // file and carries that file's SHA-256, no file is named twice, and every zip has its line, so that the publisher's signature over it
 // covers every platform Quader serves. digests maps each uploaded file (the zips and the manifest) to its SHA-256; zips lists the zips.
 // A line is "<hex>  <file>" or "<hex> *<file>" (the binary mark of sha256sum), hex in either case, ended by LF or CRLF. Anything
-// else answers 422 checksums_mismatch naming the first fault.
+// else answers 422 terraform_checksums_mismatch naming the first fault.
 func checkUploadedSums(uploaded []byte, digests map[string][]byte, zips []string) error {
 	listed := map[string]bool{}
 	text := strings.TrimSuffix(string(uploaded), "\n")
@@ -73,5 +70,5 @@ func sumsLine(line string) (sum []byte, file string, err error) {
 }
 
 func sumsMismatch(detail string) error {
-	return errs.E(errs.Unprocessable, codeChecksumsMismatch, detail)
+	return errs.E(errs.Unprocessable, CodeChecksumsMismatch, detail)
 }

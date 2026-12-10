@@ -150,7 +150,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Ansible Galaxy | detached OpenPGP signatures of `MANIFEST.json`, which names `FILES.json`, which names every file | the collection archive | `registry` (a signing service of the server), `publisher` (an uploaded signature) | `signatures[]` of the version document | R-SIG-031 |
 | generic | a file beside the file: `<file>.asc` and `<file>.sig` (OpenPGP, or a raw signature of `cosign sign-blob`), `<file>.sigstore.json` (Sigstore bundle), `<file>.jws.sig` and `<file>.cose.sig` (Notation blob signatures) | the file of the same directory | `publisher` | the sibling file, downloaded as a file | R-SIG-032 |
 | ClamAV definitions | none in the store: a container's RSA signature in its header and its detached `<db>-<version>.cvd.sign` are ClamAV's file format; the import checks the header's signature before it stores a container, and the version shows it as its verification ([formats/clamav.md](formats/clamav.md) R-CLAMAV-003, [malware-scanning.md](malware-scanning.md) R-MAL-033) | — | none | the container and its `.cvd.sign` through the definitions' endpoint; `freshclam` and `clamd` check them | [Q-SIG-96](#q-sig-96--the-clamav-definitions-declare-no-signature-their-containers-signature-is-the-imports) |
-| Terraform | none for a module: the module registry protocol carries no signature, and Terraform and OpenTofu record no hash of a module; the providers' `SHA256SUMS` and its OpenPGP signature come with them ([formats/terraform.md](formats/terraform.md) R-TF-004) | — | none | — | [formats/terraform.md](formats/terraform.md) R-TF-004 |
+| Terraform | the publisher's OpenPGP signature of a provider version's `SHA256SUMS`, uploaded with the version and kept below `publisher/` of its folder; none for a module, whose protocol carries no signature and of which Terraform and OpenTofu record no hash. The `SHA256SUMS` a client gets is Quader's, signed with the repository's key, which Quader does not check ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)); a remote's upstream signature (role `registry`) joins with R-TF-016 | the uploaded `SHA256SUMS`, which names the SHA-256 of every zip | `publisher` | not served by the protocol; the API shows it with the version | [formats/terraform.md](formats/terraform.md) R-TF-006, R-TF-008 |
 
 - A scheme Quader does not read (Docker Content Trust, whose signatures live on a separate server; Red Hat's simple signing on a lookaside
   server; minisign; an `.sbom` of a format Quader does not parse) is detected where it lives in Quader and shown as **Scheme not
@@ -1918,7 +1918,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | Ansible Galaxy | none in stage 2 ([Q-SIG-68](#q-sig-68--ansible-galaxy-quader-does-not-sign-local-collections-in-stage-2)) | every collection archive (and a role archive, which a client fetches the same way) | the API and a download |
 | generic | none: no scheme of a registry exists for a file | every file but one that R-SIG-032 reads as a signature of its sibling | the API and a download |
 | `clamav` (a system format) | none | none | — |
-| Terraform | none for a module | every module archive | the API and a download |
+| Terraform | the `SHA256SUMS` of a local repository's provider versions, signed with the repository's OpenPGP key at the publish ([formats/terraform.md](formats/terraform.md) R-TF-008); Terraform and OpenTofu check it at every install; none for a module | every module archive and every provider zip | the API and a download |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
   R-REPO-075) get no attestation: they hold what the product fetches for its own tools, `clamd` checks the publisher's signature of each
@@ -3076,7 +3076,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Ansible Galaxy | a collection archive; a role archive | — | — | — |
 | generic | every file | — | `<file>.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig` beside `<file>` | — |
 | `clamav` (a system format) | — | — | — | every item |
-| Terraform | — (a module declares no signature; [H-3006](../security/terraform.md#h-3006--the-signature-gate-of-a-terraform-repository-passes-every-module)) | — | — | every item |
+| Terraform | a module archive; a provider zip (the publisher's `SHA256SUMS` of its version below `publisher/`); the publisher's `SHA256SUMS` itself ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)) | — | the publisher's `SHA256SUMS.sig` | the manifest; Quader's `SHA256SUMS` and signature are generated and never asked |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag
@@ -7108,6 +7108,34 @@ nothing. The shipped anchor `npmjs` also narrows at an upgrade through `ApplyShi
 **Applied in the spec:** R-SIG-017, R-SIG-066. Code: [roots.go](../../internal/signatures/store/roots.go) `ApplyRelease`,
 `releaseStepOf`, [settings.go](../../internal/signatures/store/settings.go) `settingsOf`,
 [migrate_signatures.go](../../internal/app/migrate_signatures.go). Closes H-2919 (2026-12-10).
+
+### Q-SIG-440 · Terraform: the publisher's SHA256SUMS signature is detected, Quader's own is not
+
+Status: **Decided by the development agent on 2026-12-10** (package TF-4); it stands until the owner objects.
+
+Context: a local Terraform repository signs every provider version's `SHA256SUMS` with its own key, and the clients verify that signature
+(formats/terraform.md R-TF-008, Q-TF-8). A publisher may upload its own `SHA256SUMS` and signature with the version; they are kept and
+never served by the protocol. Subject: the rows of R-SIG-002 and R-SIG-063 for Terraform, and every Terraform repository whose owner sets
+`onlyVerified` (R-SIG-061).
+
+```
+upload: zips + publisher/SHA256SUMS + publisher/SHA256SUMS.sig
+              │                 │ subject             │ detected: role publisher, source release
+              ▼                 ▼                     ▼
+gate:   zip = artifact, Covering = blob of publisher/SHA256SUMS ── passes when the publisher's signature passes
+served: SHA256SUMS, SHA256SUMS.sig rendered and signed by Quader (generated, never judged)
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The publisher's signature is detected with the uploaded `SHA256SUMS` as its subject; a zip is an artifact covered by that `SHA256SUMS`; Quader's own signature is not detected (chosen) | Detect on `publisher/…SHA256SUMS.sig`; `Gate` names the covering blob | The gate passes a provider exactly when its publisher's signature passes against a trusted key; the upload already proved that the `SHA256SUMS` names every zip's SHA-256 (Q-TF-28) | A provider uploaded without the publisher's files never passes `onlyVerified` |
+| (b) Detect Quader's own signature as role `registry` | A row for every provider version | Every provider would show a signature | It proves only that the bytes came through Quader, so every provider would pass the gate; Debian's rule is the same (Q-SIG-31) |
+| (c) No signature declared, every item `GateNone` | The format of TF-3 | Nothing to build | The gate of a repository with `onlyVerified` passes everything (H-3006) |
+
+**Choice:** (a). **Rationale:** the gate is worth something only where a key other than Quader's speaks for the bytes, and the covering digest
+reuses the check the upload makes anyway. A module archive becomes an artifact the gate judges, and no signature can pass one, so
+`onlyVerified` refuses modules: what the owner asked for, stated on the setting. **Applied in the spec:** R-SIG-002, R-SIG-044,
+R-SIG-063. Code: [signatures.go](../../internal/formats/terraform/signatures.go). Closes H-3006 (2026-12-10).
 
 ## What this does not cover
 

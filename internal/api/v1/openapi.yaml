@@ -126,6 +126,8 @@ tags:
     description: Repository configuration (create, read, update, list, delete) and the format catalog.
   - name: deb
     description: The Debian (APT) format's management operations - signing keys, coordinates of package files and the index state (T-17).
+  - name: terraform
+    description: The Terraform format's management operations - the signing key of a local repository.
   - name: ansible
     description: The Ansible Galaxy format's management operations - the token of the screens' publish, import tasks and tombstones (F0).
   # <<< M1 repository
@@ -23868,6 +23870,45 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   # <<< M5 backup
+  # The signing key of a local Terraform repository (formats/terraform.md R-TF-008): generated with the repository, read by its panel.
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+    get:
+      operationId: listTerraformSigningKeys
+      tags: [terraform]
+      summary: List the signing keys of a Terraform repository
+      description: |
+        The keys a local Terraform repository signs the SHA256SUMS of its provider versions with (R-TF-008): fingerprint, 64-bit key
+        ID, algorithm, size, the key's own creation time, state and armored public key, the primary key first. A private key is never
+        part of an answer. Needs `read` on the repository. A remote or virtual repository, which holds no key, answers
+        `400 not_applicable`.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerraformSigningKeyList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   # >>> T-17 deb
   #
   # The management operations of the Debian (APT) format (R-DEB-009, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032) and the reindex
@@ -48197,6 +48238,46 @@ components:
         retiredAt:
           type: [string, "null"]
           format: date-time
+    TerraformSigningKey:
+      type: object
+      description: A signing key of a local Terraform repository (R-TF-008). The private key is never part of an answer.
+      required: [fingerprint, keyId, algorithm, bits, keyCreatedAt, state, publicKey, createdAt]
+      properties:
+        fingerprint:
+          type: string
+          pattern: "^[0-9A-F]{40}$"
+          description: The v4 fingerprint, upper-case hexadecimal.
+        keyId:
+          type: string
+          pattern: "^[0-9A-F]{16}$"
+          description: The 64-bit key ID a download answer names (`key_id`), the fingerprint's last 16 digits.
+        algorithm:
+          type: string
+          enum: [rsa]
+        bits:
+          type: integer
+        keyCreatedAt:
+          type: string
+          format: date-time
+          description: The key's own creation time, one hour before the transaction that created the repository.
+        state:
+          type: string
+          enum: [primary, next, retired]
+        publicKey:
+          type: string
+          description: The ASCII-armored public key, as `signing-key.asc` serves it.
+        createdAt:
+          type: string
+          format: date-time
+    TerraformSigningKeyList:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/TerraformSigningKey"
     DebSigningKeyList:
       type: object
       required: [keys]

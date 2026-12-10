@@ -2375,6 +2375,21 @@ type TfFile struct {
 	ItemID  int64
 	Sha256  []byte
 	Size    int64
+	H1      pgtype.Text
+}
+
+type TfSigningKey struct {
+	ID          pgtype.UUID
+	RepoID      int64
+	Fingerprint string
+	Algorithm   int16
+	Bits        int32
+	KeyCreated  pgtype.Timestamptz
+	State       string
+	PublicKey   string
+	PrivateKey  pgtype.Text
+	CreatedAt   pgtype.Timestamptz
+	CreatedBy   pgtype.UUID
 }
 
 type TfTombstone struct {
@@ -2395,6 +2410,8 @@ type TfVersion struct {
 	SortKey     []byte
 	PublishedBy string
 	PublishedAt time.Time
+	Protocols   []string
+	SignedBy    pgtype.Text
 }
 
 type UiAsset struct {

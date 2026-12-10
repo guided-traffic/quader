@@ -119,6 +119,8 @@ type providerParts struct {
 	Protocols []string
 	// Manifest, Sums and Sig are the uploaded bytes, nil when the file was not sent.
 	Manifest, Sums, Sig []byte
+	// ManifestName is the manifest's file name as the request spelled it, which an uploaded SHA256SUMS names it by.
+	ManifestName string
 }
 
 // readProviderParts reads the multipart/form-data body of a provider publish: one part per file, the part's file name naming it
@@ -186,6 +188,7 @@ func (p *providerParts) take(f providerFile, r io.Reader, zip func(providerFile,
 		p.Zips = append(p.Zips, f)
 		return zip(f, r)
 	case providerFileManifest:
+		p.ManifestName = f.Name
 		if p.Manifest, err = untrusted.ReadAll(r, maxProviderManifestBytes); err != nil {
 			return err
 		}

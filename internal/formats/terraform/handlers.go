@@ -17,10 +17,11 @@ import (
 )
 
 // discoveryDocument is the service discovery document of R-TF-002: the service URLs are paths below the repository's address, which
-// the client resolves against the discovery URL, so that every later request stays on the host the client asked. providers.v1 joins
-// with the provider protocol (R-TF-007); login.v1 is not announced.
+// the client resolves against the discovery URL, so that every later request stays on the host the client asked: modules.v1 for the
+// module protocol (R-TF-005), providers.v1 for the provider protocol (R-TF-007). login.v1 is not announced.
 type discoveryDocument struct {
-	Modules string `json:"modules.v1"`
+	Modules   string `json:"modules.v1"`
+	Providers string `json:"providers.v1"`
 }
 
 // discovery is GET .well-known/terraform.json (R-TF-002): a read of the repository, decided like every read of it.
@@ -29,7 +30,7 @@ func (f Format) discovery(ctx context.Context, rq *formats.Request, w http.Respo
 		return err
 	}
 	base := repositoryPath(rq.Host.Links(rq).Repository())
-	body, err := json.Marshal(discoveryDocument{Modules: base + protocolV1 + dirModules + "/"})
+	body, err := json.Marshal(discoveryDocument{Modules: base + protocolV1 + dirModules + "/", Providers: base + protocolV1 + dirProviders + "/"})
 	if err != nil {
 		return err
 	}
@@ -174,11 +175,16 @@ func (f Format) archive(ctx context.Context, rq *formats.Request, w http.Respons
 // writeDocument answers a JSON document of the protocol with its validator (R-TF-002, R-TF-005): the ETag is the SHA-256 of the body,
 // a matching If-None-Match answers 304, and Cache-Control no-cache makes a client ask again every time.
 func writeDocument(rq *formats.Request, w http.ResponseWriter, status int, body []byte) error {
+	return writeTyped(rq, w, status, "application/json", body)
+}
+
+// writeTyped is writeDocument with another media type: the armored keys of signing-key.asc.
+func writeTyped(rq *formats.Request, w http.ResponseWriter, status int, contentType string, body []byte) error {
 	sum := sha256.Sum256(body)
 	etag := `"` + hex.EncodeToString(sum[:]) + `"`
 	h := w.Header()
 	h.Set("ETag", etag)
-	h.Set("Content-Type", "application/json")
+	h.Set("Content-Type", contentType)
 	h.Set("Cache-Control", "no-cache")
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		w.WriteHeader(http.StatusNotModified)
