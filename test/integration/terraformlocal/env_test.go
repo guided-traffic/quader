@@ -2,9 +2,9 @@
 
 // Package terraformlocal tests what only the integration stack shows of the local class of the Terraform format: the publish of a module
 // through the generic upload path, the module registry documents read by path, the delete that leaves a tombstone and the job
-// terraform-reindex, service discovery on a host bound to the repository and the download grant of X-Terraform-Get (formats/terraform.md
-// R-TF-002 to R-TF-005, R-TF-011). The grammars, the archive rules and the byte-exact documents
-// are the unit tests' and the kit's.
+// terraform-reindex, service discovery on a host bound to the repository and the download grant of X-Terraform-Get, and the provider
+// publish with the repository's signing key and the grants of a provider's download answer (formats/terraform.md R-TF-002 to R-TF-008,
+// R-TF-011). The grammars, the archive and zip rules and the byte-exact documents are the unit tests' and the kit's.
 package terraformlocal
 
 import (
@@ -46,7 +46,19 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "terraformlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	return newEnvWith(t, envOptions{})
+}
+
+// envOptions adds to the installation of newEnv: env is more of the replica's environment, seed runs on the stack before the replica
+// starts.
+type envOptions struct {
+	env  []string
+	seed func(st *testenv.Stack)
+}
+
+func newEnvWith(t *testing.T, o envOptions) *env {
+	t.Helper()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "terraformlocal", Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, o.env...)})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "terraform", "")
@@ -59,6 +71,9 @@ func newEnv(t *testing.T) *env {
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
+	if o.seed != nil {
+		o.seed(st)
+	}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: `{"tf":{"listen":"127.0.0.1:0","base_url":"http://` +
 		boundHost + `","surface":["packages"],"exposure":"all","auth":{"token_types":["pat","sat"],"bound_tokens_only":false},` +
 		`"host_roots":{"` + boundHost + `":"` + project + `/` + repo + `"}}}`})
