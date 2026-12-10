@@ -287,11 +287,11 @@ Priority: **MVP** · Covers: DIST-024
   [Q-BAS-14](#q-bas-14--no-web-interface-at-the-bastion)): the path families `/api/<format>/…` (every path below `/api/`
   except `/api/v1/…`) and `/files/…` of INV-6, and the registry root `/v2/…` at the host root of the Bastion's base URL, mirrored
   from the main installation (R-BAS-018), for every format (owner, 2026-11-22, [R-BAS-050](#r-bas-050--every-formats-read-paths-at-the-bastions-host),
-  [R-BAS-051](#r-bas-051--the-registry-root-at-a-bastion)); on a host the main installation binds to one repository, also the
-  bound-host prefixes its format declares ([R-BAS-057](#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)).
+  [R-BAS-051](#r-bas-051--the-registry-root-at-a-bastion)); on a host the main installation binds to a repository of the registry root's
+  format, `/v2/` as that repository ([R-BAS-057](#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)).
   *Superseded in place on 2026-11-22: `/v2/…` was in the list below and answered `404`.* Every other path answers `404`
-  from the Bastion itself (R-BAS-029): `/`, `/ui/…`, `/auth/…`, `/api/v1/…`, `/-/…`, `/.well-known/…` (except a bound-host prefix of
-  R-BAS-057). The main
+  from the Bastion itself (R-BAS-029): `/`, `/ui/…`, `/auth/…`, `/api/v1/…`, `/-/…`, `/.well-known/…` (a format's declared bound path
+  included, [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). The main
   installation's router decodes every segment before it compares it, so `/api/%761/users` is `/api/v1/users` there: a path
   whose family, format, project or key segment contains a percent-encoding, and a path with a `.` or `..` segment, answer `404`
   from the Bastion as well ([Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)).
@@ -1258,7 +1258,7 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
 2. **Block list** (R-BAS-037): a blocked address answers `429 address_blocked`.
 3. **Path family.** `/api/v1/…` and every path outside `/api/<format>/<projectKey>/<repoKey>/…`,
    `/files/<projectKey>/<repoKey>/…` and the registry root (`/v2/<projectKey>/<repoKey>/…` and its three core routes, R-BAS-051;
-   on a bound host the bound-host prefixes, R-BAS-057) answer `404 not_found` (R-BAS-003; below `/v2/` in the
+   on a bound host every path below `/v2/` as the bound repository, R-BAS-057) answer `404 not_found` (R-BAS-003; below `/v2/` in the
    distribution's shape, Q-BAS-169); `/files/-/…` is the link route, whose link in the path is the credential (R-BAS-139): a protocol path needs four segments before its rest, a raw path three, a registry path three. `<projectKey>/<repoKey>` is the addressed repository's qualified name for the Bastion's
    bookkeeping (answer keys, the check, cache entries) until the main installation's `Quader-Bastion-Repository` confirms it; a
    project segment that does not match `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` or a key that does not match
@@ -3564,8 +3564,9 @@ Priority: **MVP** · Covers: DIST-024
 - A Bastion serves the read paths of every format of the main installation, exactly as the main installation's default endpoint
   serves them: `/api/<format>/<projectKey>/<repoKey>/…` of every format with routes below its prefix (npm, NuGet, Debian, Ansible
   Galaxy, the ClamAV definitions, and every format to come), `/files/<projectKey>/<repoKey>/…`, and the registry root `/v2/…` at the
-  host root of the Bastion's `server.base_url` (R-BAS-051). On a host the main installation binds to one repository, the Bastion whose
-  base URL is that host serves the bound-host prefixes of the bound repository's format (R-BAS-057).
+  host root of the Bastion's `server.base_url` (R-BAS-051). On a host the main installation binds to a repository of the registry root's format, the
+  Bastion whose base URL is that host serves `/v2/` as that repository (R-BAS-057); a format's declared bound paths it does not serve
+  yet ([H-3000](#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)).
 - **What stays.** The Bastion is read-only (R-BAS-014), has no web interface (R-BAS-003), keeps its own cache and reaches the main
   installation's object store only by a link handed for one blob (R-BAS-030, R-BAS-070), and its code holds no knowledge of a format: what is particular to a format reaches it as the
   main installation's marking of a response (R-BAS-013) or as the format's facts in the handshake (R-BAS-057). The registry root is a path
@@ -3944,8 +3945,9 @@ Priority: **MVP** · Covers: quader-only
 - `replayHeaders`, `rateLimitedStatus` and `retryAfterMaxSeconds` are `catalog.Facts.Bastion` of the format (R-BAS-058;
   `rateLimitedStatus` is `Bastion.RateLimited()`, 429 where nothing is declared; `retryAfterMaxSeconds` is `Bastion.RetryAfterMax` in
   seconds, 0 where the format tells its clients the true wait, R-BAS-091); `registryRoot` is `catalog.Facts.RegistryRoot`; `boundPrefixes` are the
-  literal bound-host patterns of the format (endpoints.md R-EP-006), `catalog.Facts.BoundPrefixes()`, derived from the registry root
-  ([Q-BAS-183](#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared)). The interface's types are
+  literal bound-host patterns of the format (endpoints.md R-EP-006), `catalog.Facts.BoundPrefixes()`: `/v2/` derived for the registry
+  root, then the paths the format declares in `catalog.Facts.BoundPaths`
+  ([Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). The interface's types are
   `iface.HandshakeFormats` and `iface.HandshakeFormat` ([wire.go](../../internal/bastion/iface/wire.go)). The
   Bastion keeps the table until the next handshake; a format the table does not name gets the defaults (no replay headers, `429`,
   the true wait).
@@ -3954,10 +3956,11 @@ Priority: **MVP** · Covers: quader-only
   The Bastion knows the format of a request from its family: the format segment of `/api/<format>/`, the format whose entry says
   `registryRoot` for `/v2/`, none for `/files/`.
 - **Bound hosts** ([Q-BAS-178](#q-bas-178--a-host-the-main-installation-binds-is-served-by-a-bastion-whose-base-url-is-that-host)).
-  `boundRepository` is the qualified name the default endpoint's `host_roots` binds the Bastion's host to (R-EP-006), absent when it
-  binds none. A Bastion with a bound repository classifies a path that matches a bound-host prefix of that repository's format as that
-  repository (`/v2/library/alpine/manifests/3` is `web/docker-hub`, image `library/alpine`); every path below `/v2/` but the core routes
-  is that repository, as the main installation's dispatcher reads it (R-OCI-029,
+  `boundRepository` is the qualified name the default endpoint's `host_roots` binds the Bastion's host to (R-EP-006), when that is a
+  repository of the registry root's format, and absent otherwise
+  ([Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding)). A Bastion with a bound repository
+  classifies every path below `/v2/` but the core routes as that repository (`/v2/library/alpine/manifests/3` is `web/docker-hub`, image
+  `library/alpine`), as the main installation's dispatcher reads it (R-OCI-029,
   [Q-BAS-195](#q-bas-195--on-a-bound-host-every-path-below-v2-but-the-core-routes-is-the-bound-repository-as-the-main-installation-reads-it)), so a Docker Engine with
   `registry-mirrors: ["https://mirror-bastion.example.com"]` *(example)* pulls through it (R-OCI-029). A Docker Engine mirror through
   Bastions is one release of the chart per bound host. A binding changed at the main installation reaches the Bastion at its next
@@ -4045,7 +4048,8 @@ The contract a format keeps so that every Bastion serves it without a decision o
   list) carry a strong `ETag` of the body (the tags list: of the body and its `Link`) and answer `If-None-Match` with `304`
   (`writeTagged` of npm, `tagsReply` of OCI), so a Bastion revalidates them; the main installation still renders to hash.
   Register refuses a declaration that breaks the rules above (`catalog.BastionFacts`); `catalog.Facts.BoundPrefixes()` is `/v2/` for the
-  registry root ([Q-BAS-183](#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared)).
+  registry root and the declared `BoundPaths` of every other format
+  ([Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)).
 
 Acceptance criteria:
 
@@ -8744,7 +8748,7 @@ Acceptance criteria:
 
 | Item | Note |
 |---|---|
-| Host-root bindings at the Bastion | *Superseded on 2026-11-22.* The registry root `/v2/` is served at the Bastion's own host root (R-BAS-051), and a host the main installation binds to one repository is served by a Bastion whose base URL is that host (R-BAS-057, Q-BAS-178). Terraform's discovery joins with its format, through the same bound-host prefixes. |
+| Host-root bindings at the Bastion | *Superseded on 2026-11-22.* The registry root `/v2/` is served at the Bastion's own host root (R-BAS-051), and a host the main installation binds to one repository is served by a Bastion whose base URL is that host (R-BAS-057, Q-BAS-178). A format's declared bound paths (Terraform's discovery) reach the Bastion in the format table and are not served ([H-3000](#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)). |
 | Several base URLs per Bastion | One `server.base_url` per Bastion; a second host is a second release of the chart. |
 | A Bastion in front of a Bastion | Not supported: a Bastion's upstream is a main installation, which alone has the interface. |
 | An address binding of the Bastion token | The main installation accepts the token from any address (H-386); a list of allowed client addresses on the registration is not specified. |
@@ -12411,7 +12415,9 @@ names compare without regard to case.
 
 ### Q-BAS-183 · The bound-host prefixes are derived from the registry root, not declared
 
-Status: **Decided by the builder** — selected from the options below; the owner reviews it.
+Status: **Superseded on 2026-12-10 by [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)**,
+which its revisit condition named: the Terraform format declares a bound path of its own. The text below is the record. Was: decided by
+the builder.
 
 Its entry in the decision log: [ADR-238](../decisions.md#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table).
 
@@ -12426,6 +12432,32 @@ the code: the dispatcher reads the registry root's binding from `catalog.Facts.R
 | (c) The handshake derives the list itself | No contract change | Smallest | The knowledge outside the catalog, where the next format's author does not look |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-057; code: `Facts.BoundPrefixes` in [bastion.go](../../internal/formats/catalog/bastion.go).
+
+### Q-BAS-562 · A format declares its bound paths, and a Bastion serves none of them yet
+
+Status: **Decided by the development agent** on 2026-12-10, building package TF-1 of the Terraform registry — selected from the options
+below; it stands until the owner objects. Its entry in the decision log:
+[ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host). It revisits
+Q-BAS-183 and Q-BAS-188.
+
+Context: a format now declares the paths it serves on a bound host (`catalog.Facts.BoundPaths`, endpoints.md Q-EP-101), and the main
+installation reads a binding per format. The handshake names one `boundRepository` without its format, and the Bastion classified a path
+that matched any format's bound-host prefix outside `/v2/` as that repository: with Terraform's declaration and a host bound to an OCI
+repository, `/.well-known/terraform.json` would have been keyed and forwarded as the OCI repository's.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself (chosen) | Facts only; the Bastion's classification outside `/v2/` is removed | No interface change; the Bastion never keys a request by a repository the main installation does not serve it from | `terraform init` through a Bastion's host fails discovery ([H-3000](#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)) |
+| (b) The handshake names the bound repository's format (`boundFormat`, Q-BAS-188 (c)), and the Bastion serves the declared paths of that format | The Bastion forwards and caches the discovery document | Terraform through a Bastion | An interface version and a read flow for a document no test of the Bastion has seen; the format itself is not built |
+| (c) Leave the Bastion as it was | — | No change | The misclassification above |
+
+**Choice:** (a). **Rationale:** the format table is data the Bastion keeps, so the facts travel now and cost nothing; serving them needs
+the format, its kit and a case of the Bastion's own, which come with the Terraform format's Bastion support. The development agent
+would revisit with that support, then with (b).
+
+**Applied in the spec:** R-BAS-003, R-BAS-018, R-BAS-050, R-BAS-057; code: `Facts.BoundPrefixes` in
+[bound.go](../../internal/formats/catalog/bound.go), `bastionBoundRepository` in [wire_bastion.go](../../internal/app/wire_bastion.go),
+`classify` in [family.go](../../internal/bastion/engine/family.go); `TestR_BAS_057_ADeclaredBoundPathIsNotServed`.
 
 ### Q-BAS-184 · Kit check 19 judges what a Bastion keeps, and a route is exempt from two duties only, with a reason
 
@@ -12535,7 +12567,9 @@ the registry root, as no binding (`Dispatcher.BoundRepository` in [registry_targ
 | (c) The binding and its format in the handshake | A member `boundFormat` | Ready for a second format | An interface change (version 5) that nothing needs before a second format with bound prefixes |
 
 **Choice:** (a). **Rationale:** one reading of the binding for the Bastion and the main installation. The builder would revisit (c)
-with the first format other than the registry root that declares bound-host prefixes (Terraform's discovery).
+with the first format other than the registry root that declares bound-host prefixes (Terraform's discovery). *Revisited on 2026-12-10
+by [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet), which keeps (a) until a Bastion
+serves a declared bound path.*
 
 **Applied in the spec:** R-BAS-057; code: [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `bastionBoundRepository`
 in [wire_bastion.go](../../internal/app/wire_bastion.go), `TestR_BAS_057_TheHandshakeCarriesTheFormatTable`.
@@ -18590,6 +18624,18 @@ on the new binding, so nothing is read that the caller may not read; a `full` an
 the old repository's bytes to a caller who reads it in full until the next handshake. What makes it real: an administrator who moves a
 bound host to another repository while clients pull through the Bastion. What closes it: a `settings` feed entry for a change of
 `host_roots`, which is configuration and journals nothing today.
+
+### H-3000 · A Bastion does not serve a format's declared bound paths
+
+Stage: R-BAS-057, a request on a Bastion's host for a path a format declares in `catalog.Facts.BoundPaths` (endpoints.md R-EP-006).
+Subject: Terraform's discovery document `/.well-known/terraform.json` once the format exists (formats/terraform.md R-TF-002).
+
+Dormant until the Terraform format is built and a Bastion's host is meant to serve a Terraform registry. The Bastion answers the path
+`404 not_found` itself, and the handshake names no binding of a repository of a format other than the registry root's
+([Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)), so `terraform init` and `tofu init`
+against a Bastion's host fail at discovery; the main installation's hosts serve them. Nothing is served that the caller may not read.
+What closes it: the binding's format in the handshake and the Bastion's classification of a declared path as the bound repository, with
+a case of the Bastion's tests.
 
 ### H-1290 · A miss passed through during an outage of the object store is marked as counted
 

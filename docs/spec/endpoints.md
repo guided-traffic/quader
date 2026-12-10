@@ -478,7 +478,15 @@ This section is normative for every format page.
 ### R-EP-006 · Host-root binding: the reserved mechanism
 Priority: **MVP** · Covers: quader-only
 
-The MVP builds the mechanism; no MVP format uses it (Q-EP-6). R-EP-007 lists its first consumers.
+Status: **Built** (the binding in the MVP; the declared bound paths, the dispatch per format and their route-table check in package TF-1
+of the Terraform registry). R-EP-007 lists its consumers; Terraform's discovery document is its format's (package TF-3).
+
+```mermaid
+flowchart LR
+    R["GET /.well-known/x.json<br/>on host h"] --> B{"host_roots[h]<br/>a repository of the<br/>format that declares the path?"}
+    B -- yes --> F["the format's route of that template,<br/>repository fixed: coarse check,<br/>lifecycle, handler"]
+    B -- "no: unbound, missing,<br/>another format" --> N["404 problem"]
+```
 
 - **Configuration.** `host_roots` maps exact hosts of the endpoint's host set to repositories, each
   named by its qualified name `<projectKey>/<repoKey>` (an instance context of
@@ -494,20 +502,20 @@ The MVP builds the mechanism; no MVP format uses it (Q-EP-6). R-EP-007 lists its
   is no longer bound until the value names its new address.
 - **Request context.** Middleware step 5 places the binding of the effective host in the request
   context (`endpoint.RootRepository(ctx)`), next to the response base URL.
-- **Dispatch.** A format that needs host roots declares literal bound-host patterns relative to the
-  host root (`/v2/`, `/.well-known/terraform.json`). The core registers them on every endpoint with
-  `packages` in its surface. A request on a bound host whose path matches one of them goes to the
-  bound repository's format with the repository fixed, and authorization and exposure run on that
-  repository exactly as for `/api/<format>/<projectKey>/<repoKey>/`. A pattern serves only the format that declares it: on a host
-  bound to a repository of another format, and on an unbound host, the same path keeps its unbound meaning
-  (`/v2/<projectKey>/<repoKey>/…`, Q-HA-4) or answers `404`
+- **Dispatch.** A format that needs host roots has literal bound-host patterns relative to the host root: `/v2/` is derived for the
+  registry root, and a path below `/.well-known/` is declared (`catalog.Facts.BoundPaths`, `/.well-known/terraform.json`). The core
+  registers them on every endpoint with `packages` in its surface. A request on a bound host whose path matches one of them goes to the
+  bound repository's format with the repository fixed, and authorization, exposure and the download limits run on that repository
+  exactly as for `/api/<format>/<projectKey>/<repoKey>/`; a declared path reaches the format's GET route whose template is the path,
+  which also answers by path ([Q-EP-102](#q-ep-102--a-declared-bound-path-is-a-route-of-its-format-and-every-other-binding-answers-404)).
+  A pattern serves only the format that declares it: on a host bound to a repository of another format, and on an unbound host, the
+  same path keeps its unbound meaning (`/v2/<projectKey>/<repoKey>/…`, Q-HA-4) or answers the `404` problem
   ([Q-EP-101](#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format)).
 - **Reserved prefix.** INV-6 reserves `/.well-known/` at the host root for discovery documents that
   clients fetch there ([RFC 8615](https://www.rfc-editor.org/rfc/rfc8615)), the first being
-  Terraform's on a bound host. No other route may use it, and until a format registers one, every
-  path below it answers the `404` problem. The route-table test of R-ARCH-005 fails on any other
-  pattern under `/.well-known/`, as it does under `/v2/`.
-- In the MVP, a request on a bound host is routed exactly like one on an unbound host.
+  Terraform's on a bound host. Only the declared bound paths use it, and every other path below it answers the `404` problem. The
+  route-table check of R-ARCH-005 admits there exactly the paths the dispatcher mounted (`Dispatcher.BoundPaths`) and fails any other
+  pattern, as it does under `/v2/`.
 
 Acceptance criteria:
 
@@ -519,6 +527,14 @@ Acceptance criteria:
   `web/docker-*` (a pattern), each stop startup and name the key.
 - The route-table test fails on a fixture plug-in that registers `GET /.well-known/x`, on every
   endpoint, and passes once the fixture is removed.
+- A test format that declares `/.well-known/x.json`: bound to its repository the path reaches the format's route with the repository
+  fixed and the coarse check on it (an anonymous caller of a repository that is not public gets `401`); bound to a repository of
+  another format, to a missing one, or unbound it answers the `404` problem; `/v2/` on its bound host keeps path mode; the route-table
+  check passes the declared path and fails an undeclared one below `/.well-known/`
+  (`TestR_EP_006_ABoundPathReachesTheBoundRepositoryOfItsFormatOnly`, `TestR_EP_006_TheRouteTableAdmitsTheDeclaredBoundPathsAndNoOther`,
+  unit, `internal/api/dispatch`). `Register` refuses a bound path outside `/.well-known/`, twice, of two formats or of the registry
+  root's format (`TestR_EP_006_RegisterHoldsTheBoundPathsToTheirRules`), and one no GET route has as its template
+  (`TestR_EP_006_ADeclaredBoundPathIsTheTemplateOfAGetRoute`).
 
 ### R-EP-007 · Single-repository hosts for Docker Engine mirrors and Terraform discovery
 Priority: **P1** · Covers: HA-027, PKG-DOCKER-007
@@ -2866,10 +2882,40 @@ root and nothing for the others), and the dispatcher's `BoundRepository` reads a
 
 **Choice:** (a).
 
-**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3. Code to change (package TF-1):
-`BoundPrefixes` of [bastion.go](../../internal/formats/catalog/bastion.go), `BoundRepository` of
-[registry_target.go](../../internal/api/dispatch/registry_target.go), the call of `httpserver.CheckRouter` in
+**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3; [bastion.md](bastion.md) Q-BAS-562.
+Built in package TF-1 ([ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host)):
+`catalog.Facts.BoundPaths` and `BoundPrefixes` of [bound.go](../../internal/formats/catalog/bound.go), `BoundRepository(r, f)` and the
+bound paths of [dispatch/bound.go](../../internal/api/dispatch/bound.go), the call of `httpserver.CheckRouter` in
 [app.go](../../internal/app/app.go).
+
+### Q-EP-102 · A declared bound path is a route of its format, and every other binding answers 404
+
+Status: **Decided by the development agent** on 2026-12-10, building package TF-1 — selected from the options below; it stands until
+the owner objects. Its entry in the decision log:
+[ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host).
+
+Context: Q-EP-101 decides that a format declares its bound-host paths. Open were how the format serves one (its routes are matched below
+`/api/<format>/<projectKey>/<repoKey>/`), what a declared path answers where the binding does not hold, which paths may be declared, and
+whether the request counts for the download limits.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The format's GET route whose template is the declared path serves it, with the path as the rest; `formats.Validate` refuses a declared path without such a route; the path answers the `404` problem wherever the binding does not hold for the format; only literal paths below `/.well-known/`, each of one format; the path is a protocol path of R-LIM-005, charged to the bound repository (chosen) | One route for the bound host and the path address; no new contract method | The request runs `serveRoute` like every route (the Bastion's marking, coarse check, read-only mode, lifecycle, limits); a declaration nothing serves cannot start | The document also answers by path, `/api/<format>/<projectKey>/<repoKey>/.well-known/…`, which no client asks for |
+| (b) A method of the format for its bound paths | `ServeBound(path)` | No route below the repository | A second request path beside `serveRoute`; every check of a route reimplemented or skipped |
+| (c) The rest is empty for a bound path | The dispatcher strips the declared path | No `.well-known` segment in a route | The empty rest is the repository's root, which a format may already serve |
+
+**Choice:** (a). A failed lookup of the binding is answered in the format's shape; the refusals of the chain before the dispatcher
+(a credential refused, a limit) are problem details, as on every path below `/.well-known/`.
+
+**Rationale:** one request path for every route keeps every gate on the bound host without a list of what to call; a literal path below
+the reserved prefix can collide with nothing of the UI, the API or another format, and the catalog refuses a second format's claim to it.
+The development agent would revisit the reserved prefix when a client fixes a path at the host root outside `/.well-known/`.
+
+**Applied in the spec:** R-EP-006; [usage-and-limits.md](usage-and-limits.md) R-LIM-005; [formats/terraform.md](formats/terraform.md)
+R-TF-002. Code: `checkBoundPaths` of [catalog/bound.go](../../internal/formats/catalog/bound.go) and of
+[formats.go](../../internal/formats/formats.go), `boundHandler` of [dispatch/bound.go](../../internal/api/dispatch/bound.go),
+`httplimit.ProtocolPath`, `limitsRepo` of [wire_limits.go](../../internal/app/wire_limits.go), the doors of
+[wire_doors.go](../../internal/app/wire_doors.go).
 
 ## What this does not cover
 

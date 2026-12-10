@@ -69,7 +69,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 
 | Package | Responsibility |
 |---|---|
-| [internal/formats/catalog](../../internal/formats/catalog/) | The facts of every format, the name rule, the exposure facts and the compiled settings schema with `Entry.ValidateSettings` (a leaf layer); `Register` fills it. [bastion.go](../../internal/formats/catalog/bastion.go): `BastionFacts`, the core's `RepresentationHeaders` and `PerRequestHeaders`, `Facts.BoundPrefixes` and the rules `Register` applies to them ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)) |
+| [internal/formats/catalog](../../internal/formats/catalog/) | The facts of every format, the name rule, the exposure facts and the compiled settings schema with `Entry.ValidateSettings` (a leaf layer); `Register` fills it. [bastion.go](../../internal/formats/catalog/bastion.go): `BastionFacts`, the core's `RepresentationHeaders` and `PerRequestHeaders` and the rules `Register` applies to them ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)); [bound.go](../../internal/formats/catalog/bound.go): `Facts.BoundPrefixes`, `WellKnownPrefix` and the rules of `Facts.BoundPaths` ([A path at the root of a bound host](#a-path-at-the-root-of-a-bound-host)) |
 | [internal/formats/untrusted](../../internal/formats/untrusted/) | `Limits`, `DefaultLimits`, `Tighten`, and the bounded readers of R-ARCH-028 (see [Untrusted content](#untrusted-content)) |
 | [internal/formats/formattest](../../internal/formats/formattest/) | The conformance kit: the in-memory `Host`, the checks (1 to 13, 15 and 17 to 20), the fuzz helpers (see [Conformance kit](#conformance-kit)); `crafted/` generates the hostile inputs, `testformat/` is the kit's own format with one named defect per check |
 | [internal/formats/generic](../../internal/formats/generic/) | The generic format: no routes, `Classify`, a paths-only exposure adapter, the curl setup templates ([setup.go](../../internal/formats/generic/setup.go)) and the guide of curl ([guide.go](../../internal/formats/generic/guide.go), [guide/](../../internal/formats/generic/guide/)) |
@@ -77,7 +77,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [internal/httpserver/content](../../internal/httpserver/content/content.go) | The content-header wrapper (`File`, `Index`, `Document`); `caller.ContentWriterFor` is the request-aware call |
 | [internal/packages](../../internal/packages/) | The generic package rows: `Store` (reads), `Writer` (writes, raises `rev_seq` once per package per transaction), `RestoredAt`; statements in [packages.sql](../../internal/meta/postgres/queries/packages.sql) |
 | [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, renditions, per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
-| [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix) |
+| [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix), [bound.go](../../internal/api/dispatch/bound.go) (`BoundRepository(r, f)`, the bound paths) |
 | [internal/app/wire_formats.go](../../internal/app/wire_formats.go) | The wiring: hooks and files seam at step 8, Host and dispatcher at step 9, the data-port bindings, the catalog freeze |
 | [internal/files/formats.go](../../internal/files/formats.go) | `files.Formats`, the seam the generic layer asks a format through: `Classify` for the coordinate of every decision and the patterns (R-EP-014), `ServeCheck` in `Stat` and `ServeFactsKey`, the rows the check decides on, which the lookup of `Stat` reads with the item (R-ARCH-027), `RawDeploy` in `Deploy`, `CheckRemoval` in the transaction of a delete |
 
@@ -154,6 +154,8 @@ for `Lookup` and `List`. It panics on:
   path other than `/api/<id>/{project}/{key}/` (the format that declares `catalog.Facts.RegistryRoot` has `/v2/{project}/{key}/` instead, and the catalog refuses a second one); a route of a class the format does not support;
 - a format that is system only (`catalog.Facts.SystemOnly`, ADR-225: its one repository is the product's, [clamav.md](clamav.md)) and has
   a route of the kind `Upload`; the catalog refuses one with the class `remote` or `virtual`;
+- a bound path (`catalog.Facts.BoundPaths`) that is not literal below `/.well-known/`, is declared twice or by a second format, is declared
+  by the registry root's format, or is not the template of a GET route of the format ([below](#a-path-at-the-root-of-a-bound-host));
 - every rule of the catalog (class set, layout, pattern subject, name rule, exposure).
 
 `formats.Validate(f)` runs the contract checks without registering. The exposure facts of the catalog come from `Format.Exposure()`: no adapter
@@ -376,8 +378,8 @@ duties join the four above, and kit check 19 holds them with the first:
 | A text a handler writes on a read route that names a repository the caller did not address (a member of a virtual repository), a page of the web interface or an identifier of the installation carries the same sentence without it in `errs.WithForwardDetail`, and such an extension member is added with `errs.WithInstallationExtension`; a 5xx text that names only what the caller asked for vouches for itself with `errs.WithForwardDetail` | a caller of a Bastion reads the forward text, and every other 5xx the neutral text of its status; R-BAS-029's table of what a forward relays lists the places. No check finds a missing forward text of a 4xx (H-2323): the replays' scan of `test/integration/bastion` meets only what its replays reach |
 
 The facts reach every Bastion in the handshake's format table ([R-BAS-057](../spec/bastion.md#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)),
-with `catalog.Facts.BoundPrefixes()`, which is `/v2/` for the format that declares the registry root
-([Q-BAS-183](../spec/bastion.md#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared)). A route whose answers
+with `catalog.Facts.BoundPrefixes()`: `/v2/` for the format that declares the registry root, then the declared `BoundPaths`, which a
+Bastion does not serve yet ([Q-BAS-562](../spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). A route whose answers
 cannot meet the content-address or the conditional duty is listed in the fixture's `NoBastion` with the reason. A document rendered per
 caller meets the conditional duty with an `ETag` of its body and `304` to `If-None-Match`, as npm's `writeTagged`
 ([publish.go](../../internal/formats/npm/publish.go)) and OCI's `tagsReply` ([handlers_tags.go](../../internal/formats/oci/handlers_tags.go)) do.
@@ -405,6 +407,22 @@ case's answer may belong to it, and at least one case must be compared. Generic 
 and the ClamAV definitions passed it as they were, with no handler changed; their second packages are `underscore`, `newtonsoft.json`, the image
 `other` (the same blobs under another name), `libxml2-utils`, `community.general` and the database `bytecode`. The build plan is
 [bastion-package-shapes.md](bastion-package-shapes.md).
+
+## A path at the root of a bound host
+
+A client that reads a document at the root of a host (Terraform's `/.well-known/terraform.json`) reaches a repository through a host that
+`host_roots` binds to it ([endpoints.md](../spec/endpoints.md) R-EP-006,
+[Q-EP-102](../spec/endpoints.md#q-ep-102--a-declared-bound-path-is-a-route-of-its-format-and-every-other-binding-answers-404)). The format
+does two things and writes no dispatcher code:
+
+| The format | The core |
+|---|---|
+| lists the path in `catalog.Facts.BoundPaths`, literal and below `/.well-known/` | mounts it on every endpoint that serves packages, and the route-table check admits it there (`Dispatcher.BoundPaths`, the `CheckRouter` call of [app.go](../../internal/app/app.go)) |
+| has a GET route whose template is that path (`Template: "/.well-known/terraform.json"`) | serves the path on a host bound to one of the format's repositories through that route, with the repository fixed (`rq.Endpoint.Bound`), and answers the `404` problem on any other host; the route also answers by path below `/api/<id>/{project}/{key}/` |
+
+`Dispatcher.BoundRepository(r, f)` ([bound.go](../../internal/api/dispatch/bound.go)) is the one reading of a binding for a format; it
+is false for a repository of another format, so a binding leaves `/v2/` and every other format's routes as they are. A Bastion answers a
+declared path `404` until it serves them ([H-3000](../spec/bastion.md#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)).
 
 ## What a signed link needs of a format
 
@@ -805,6 +823,8 @@ and writes its row there.
    fails otherwise), and its value `true` in `LINKED_DEPENDENCIES` of
    [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
+   A format whose client reads a document at the root of its registry's host lists that path in `Facts.BoundPaths` with a GET route of
+   that template ([A path at the root of a bound host](#a-path-at-the-root-of-a-bound-host)).
    Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
    **Held:** the refusals of `Register` and the tests named above, each ranging over the registry (`TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`
    wants the cases of every format with a canon); the schema `<Format>Settings` by

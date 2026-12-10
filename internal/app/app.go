@@ -705,9 +705,9 @@ func (a *App) startClient() error {
 			}
 		}
 		// Below /v2/ the route table admits only what was mounted through the enforcement point of the registry tokens'
-		// grants (Q-OCI-56): a handler mounted around it cannot start. Below /.well-known/ it admits the discovery documents
-		// formats register for a bound host (R-EP-006); no format registers one yet.
-		if v := httpserver.CheckRouter(router, rt.registry.Patterns(), rt.registry.UncleanedPrefixes(), nil); len(v) > 0 {
+		// grants (Q-OCI-56): a handler mounted around it cannot start. Below /.well-known/ it admits only the bound paths the
+		// formats declare, which the dispatcher mounted (R-EP-006, Q-EP-102).
+		if v := httpserver.CheckRouter(router, rt.registry.Patterns(), rt.registry.UncleanedPrefixes(), a.boundPaths()); len(v) > 0 {
 			return fmt.Errorf("route table of endpoint %s: %s", rt.cfg.Name, v[0])
 		}
 		if v := httpserver.CheckSurface(router.Patterns(), rt.ep); len(v) > 0 {

@@ -495,6 +495,15 @@ func (a *App) registerFormats(r *httpserver.Router) error {
 	return nil
 }
 
+// boundPaths are the bound paths the formats declare and the dispatcher mounts below /.well-known/ (R-EP-006, Q-EP-102): the
+// host-root patterns the route-table check admits there; none on a replica without a format host.
+func (a *App) boundPaths() []string {
+	if disp := part[formatHostArea](a.parts).disp; disp != nil {
+		return disp.BoundPaths()
+	}
+	return nil
+}
+
 // debHook is the Debian creation hook (R-DEB-015, Q-REPO-273). The registry of hooks is process-wide and refuses a second
 // registration, while a process may compose several replicas (the integration tests do): the hook is registered once and follows the
 // store of the replica composed last, which writes to the same database wherever the replicas share one.

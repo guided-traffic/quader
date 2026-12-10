@@ -82,6 +82,8 @@ type Dispatcher struct {
 	keyed map[string]bool
 	// tokened holds the IDs of the formats with a route that declares the Token scheme ([Dispatcher.TokenSchemeRoute]).
 	tokened map[string]bool
+	// bound maps each bound path a format declares to that format ([Dispatcher.BoundPaths], bound.go).
+	bound map[string]formats.Format
 }
 
 // New creates the dispatcher over the formats that have routes below /api/<id>/. The format that declares the registry root has
@@ -99,8 +101,11 @@ func New(o Options) (*Dispatcher, error) {
 	if o.Formats == nil {
 		o.Formats = formats.List
 	}
-	d := &Dispatcher{o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}}
+	d := &Dispatcher{o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, bound: map[string]formats.Format{}}
 	for _, f := range o.Formats() {
+		for _, p := range f.Descriptor().BoundPaths {
+			d.bound[p] = challenged{f}
+		}
 		routes := f.Routes()
 		if len(routes) == 0 || f.Descriptor().RegistryRoot {
 			continue
@@ -180,12 +185,16 @@ func (d *Dispatcher) Prefixes() []string {
 // ServeMux would redirect (a//b, a/../b), which reach the dispatcher and answer 400
 // invalid_path. No method is in the pattern: the format's Match answers 405 with
 // Allow in its own shape. Each prefix also gets the error shape of its format.
+// Every bound path a format declares is mounted as it is (R-EP-006, bound.go).
 func (d *Dispatcher) Register(r *httpserver.Router) {
 	for _, id := range d.Prefixes() {
 		r.Handle("/api/"+id+"/{projectKey}/{repoKey}", d)
 		r.Handle("/api/"+id+"/{projectKey}/{repoKey}/{rest...}", d)
 		r.HandleUncleaned("/api/"+id+"/", d)
 		registerShape(r, id, d.formats[id])
+	}
+	for _, p := range d.BoundPaths() {
+		r.Handle(p, boundHandler{d: d, path: p, f: d.bound[p]})
 	}
 }
 

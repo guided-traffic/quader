@@ -28,8 +28,8 @@ func routesOf(router *httpserver.Router, register func()) []string {
 // write, each for its reason. extra are the routes of Options.Extra, which only tests and the drain fixture pass.
 func (a *App) doors(owned, extra []string) httpserver.Doors {
 	d := httpserver.Doors{
-		Prefixes: []string{"/api/v1/", "/files/", httpserver.ReservedOCIPrefix + "/"},
-		Families: []string{"/files/"},
+		Prefixes: []string{"/api/v1/", "/files/", httpserver.ReservedOCIPrefix + "/", httpserver.ReservedWellKnownPrefix + "/"},
+		Families: []string{"/files/", httpserver.ReservedWellKnownPrefix + "/"},
 		Owned:    owned,
 		Exempt: append([]string{
 			// A sign-in and a sign-out write only the caller's session, which reading needs in the read-only mode too; the challenge of a

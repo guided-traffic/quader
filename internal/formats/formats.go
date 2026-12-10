@@ -641,7 +641,7 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", id)
 		}
 	}
-	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit} {
+	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths} {
 		if err := check(f, d); err != nil {
 			return err
 		}
@@ -688,6 +688,19 @@ func checkView(f Format, d Descriptor) error {
 	}
 	if d.VersionFetch == FetchUndeclared || d.VersionFetch > FetchDocument {
 		return fmt.Errorf("%q has a package view and declares no VersionFetch", d.ID)
+	}
+	return nil
+}
+
+// checkBoundPaths holds each bound path a format declares (catalog.Facts.BoundPaths, endpoints.md R-EP-006, Q-EP-102) to a GET
+// route of the format whose template is the path: the dispatcher serves the path on a bound host through that route, with the
+// path as its rest, so a declared path no route serves, or one a route with wildcards would take, is refused.
+func checkBoundPaths(f Format, d Descriptor) error {
+	for _, p := range d.BoundPaths {
+		r, _, err := f.Match(http.MethodGet, strings.TrimPrefix(p, "/"))
+		if err != nil || r == nil || r.Template != p {
+			return fmt.Errorf("%q declares the bound path %q and has no GET route whose template is that path (Q-EP-102)", d.ID, p)
+		}
 	}
 	return nil
 }

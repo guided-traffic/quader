@@ -280,8 +280,9 @@ Priority: **MVP** · Covers: BEYOND-030
 - **A request** is every HTTP request on a protocol path that reaches stage 7 of R-ARCH-005: every method, `HEAD` and a request
   answered `304` included, a request the handler refuses included. The protocol paths are `/api/<format>/…` (every path below
   `/api/` that is not `/api/v1/`), `/files/…`, everything below `/v2/` (the version check `/v2/`, `/v2/_catalog` and `/v2/_token`
-  included), and the malware scanner's blob route `/scan/v1/blobs/…` of the scan listener, whose reads are system work (Q-LIM-80). F-155
-  of the project plan is closed by this: the registry's paths are counted like every other protocol path.
+  included), everything below `/.well-known/`, where a format's bound paths are (charged to the bound repository,
+  [endpoints.md](endpoints.md) R-EP-006, Q-EP-102), and the malware scanner's blob route `/scan/v1/blobs/…` of the scan listener, whose
+  reads are system work (Q-LIM-80). The registry's paths are counted like every other protocol path.
 - **A download through the UI** is a `GET` or `HEAD` of the content route
   `/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` ([api-and-ui.md](api-and-ui.md) R-API-025, Q-UI-106), the
   `/files/` transfer of that repository on the role `api`: it is charged as the same repository's `/files/` download, to the session's

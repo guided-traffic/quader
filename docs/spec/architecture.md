@@ -3111,6 +3111,11 @@ type UploadSession struct {
 // BodyRoute{Method, Template} with Matches, the format's read routes of a writing method as patterns below the repository. The catalog
 // refuses an unknown shape and a body route that is no writing method or no pattern of whole segments; kit check 19 requires the shape's
 // declaration and holds ReadWithBody to the format's routes. It is an addition: ContractVersion stayed 15.
+// Facts also gains BoundPaths (ADR-339, endpoints.md R-EP-006, Q-EP-101, Q-EP-102): the literal paths below catalog.WellKnownPrefix
+// ("/.well-known/") the format serves on a host bound to one of its repositories, each through its GET route whose template is the path.
+// Facts.BoundPrefixes() is "/v2/" for RegistryRoot followed by them (bastion.md Q-BAS-562). The catalog refuses a path of another shape,
+// a path twice, one another format declares and BoundPaths on the format of RegistryRoot; formats.Validate refuses a path no GET route
+// has as its template. It is an addition: ContractVersion stays 21.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)

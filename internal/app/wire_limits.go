@@ -21,6 +21,8 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -181,8 +183,9 @@ func (c ciIssuerNames) IssuerName(ctx context.Context, id string) (string, bool,
 
 // limitsRepo is the repository a protocol request names for the download limits (R-LIM-005): the one its address names, and
 // on a host whose root is bound to a repository of the registry format (R-EP-006, R-EP-007) that repository for every path below
-// /v2/ but the version check, the catalog and the token service, as the dispatcher's match of /v2/ reads it
-// (dispatch.Dispatcher.BoundRepository). The format host's area is read when a request asks, after every area was wired.
+// /v2/ but the version check, the catalog and the token service, as the dispatcher's match of /v2/ reads it, and for a bound path
+// of a format on a host bound to a repository of that format, that repository (dispatch.Dispatcher.BoundRepository, Q-EP-102).
+// The format host's area is read when a request asks, after every area was wired.
 func (a *App) limitsRepo(r *http.Request) qname.Repo {
 	p := r.URL.Path
 	if strings.HasPrefix(p, registrytoken.BlobPathPrefix) {
@@ -192,12 +195,19 @@ func (a *App) limitsRepo(r *http.Request) qname.Repo {
 		}
 		return qname.Repo{}
 	}
-	if strings.HasPrefix(p, "/v2/") && p != "/v2/" && p != "/v2/_catalog" && p != httplimit.TokenPath {
-		if disp := part[formatHostArea](a.parts).disp; disp != nil {
-			if bound, ok, err := disp.BoundRepository(r); err == nil && ok {
-				return bound
-			}
-		}
+	disp := part[formatHostArea](a.parts).disp
+	if disp == nil {
+		return httplimit.Repo(r)
+	}
+	var f formats.Format
+	switch {
+	case strings.HasPrefix(p, "/v2/") && p != "/v2/" && p != "/v2/_catalog" && p != httplimit.TokenPath:
+		f = disp.RegistryFormat()
+	case strings.HasPrefix(p, catalog.WellKnownPrefix):
+		f = disp.BoundPathFormat(p)
+	}
+	if bound, ok, err := disp.BoundRepository(r, f); err == nil && ok {
+		return bound
 	}
 	return httplimit.Repo(r)
 }

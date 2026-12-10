@@ -99,3 +99,18 @@ func TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFig
 		})
 	}
 }
+
+// TestR_LIM_005_TheProtocolPaths: the paths the download limits charge, the formats' bound paths below /.well-known/ among them
+// (endpoints.md R-EP-006, Q-EP-102), and the paths they leave to the classes of the management API.
+func TestR_LIM_005_TheProtocolPaths(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/api/npm/web/npm-all/lodash": true, "/files/web/raw/a.txt": true, "/v2/": true, "/v2": true, "/v2/web/oci/app/manifests/1": true,
+		"/.well-known/terraform.json": true, "/scan/v1/blobs/sha256:ab": true,
+		"/api/v1/system/ping": false, "/api/v1": false, "/ui/": false, "/auth/oidc/corp/start": false, "/.well-known": false,
+		"/": false,
+	} {
+		if got := httplimit.ProtocolPath(p); got != want {
+			t.Errorf("ProtocolPath(%q) = %v, want %v", p, got, want)
+		}
+	}
+}

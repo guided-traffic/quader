@@ -266,7 +266,7 @@ func TestABoundHostFixesTheRepositoryAndTheWholePathIsTheImage(t *testing.T) {
 			if !ok || got.Bound || got.Repo != ociLocal || got.Image != "app" {
 				t.Errorf("%s: target %+v %v", name, got, ok)
 			}
-			if _, isBound, err := r.d.BoundRepository(httptestRequest("GET", "/v2/", bound)); isBound || err != nil {
+			if _, isBound, err := r.d.BoundRepository(httptestRequest("GET", "/v2/", bound), r.d.RegistryFormat()); isBound || err != nil {
 				t.Errorf("%s: BoundRepository bound %v, error %v", name, isBound, err)
 			}
 		}
@@ -277,7 +277,7 @@ func TestABoundHostFixesTheRepositoryAndTheWholePathIsTheImage(t *testing.T) {
 		if _, ok := r.d.RegistryTarget(httptestRequest("GET", "/v2/library/alpine/manifests/3", ociHub)); ok {
 			t.Fatal("a failed lookup matched")
 		}
-		if _, _, err := r.d.BoundRepository(httptestRequest("GET", "/v2/", ociHub)); err == nil {
+		if _, _, err := r.d.BoundRepository(httptestRequest("GET", "/v2/", ociHub), r.d.RegistryFormat()); err == nil {
 			t.Fatal("BoundRepository hid the failed lookup")
 		}
 		if rec := r.do("GET", "/v2/library/alpine/manifests/3", ociHub); rec.Code != http.StatusServiceUnavailable {

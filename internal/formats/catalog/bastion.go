@@ -190,18 +190,6 @@ func neverReplayed() []string {
 // (Quader-Resolved-From). No format declares one.
 const reservedHeaderPrefix = "Quader-"
 
-// BoundPrefixes are the literal bound-host patterns of the format (endpoints.md R-EP-006): the paths relative to the root of a
-// host that the main installation's host_roots binds to one repository, which a request on such a host reaches with the
-// repository fixed. The format that declares [Facts.RegistryRoot] has "/v2/" (formats/oci.md R-OCI-029); every other format of
-// today has none. They are derived, not declared (Q-BAS-183): the dispatcher reads the registry root's binding from
-// RegistryRoot, and a format to come with a bound host of its own (Terraform's discovery) adds its declaration then.
-func (f Facts) BoundPrefixes() []string {
-	if f.RegistryRoot {
-		return []string{"/v2/"}
-	}
-	return nil
-}
-
 // checkBastion applies the rules of [BastionFacts] to a format's facts.
 func checkBastion(f Facts) error {
 	if f.Bastion.ErrorShape != "" && !slices.Contains(ErrorShapes(), f.Bastion.ErrorShape) {

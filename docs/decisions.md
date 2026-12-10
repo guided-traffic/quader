@@ -4037,6 +4037,40 @@ decoder receives a `match.Adapter`, never the format's capabilities, and the sca
 
 **Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-009; [formats/debian.md](spec/formats/debian.md) Q-DEB-149.
 
+### ADR-339 · The format contract gains the bound paths a format serves at the root of a bound host
+
+**Status:** Decided by the development agent on 2026-12-10, building package TF-1 of the Terraform registry
+([Q-EP-101](spec/endpoints.md#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format),
+[Q-EP-102](spec/endpoints.md#q-ep-102--a-declared-bound-path-is-a-route-of-its-format-and-every-other-binding-answers-404),
+[Q-BAS-562](spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). An addition:
+`ContractVersion` stays 21.
+
+**Context.** Terraform and OpenTofu read `/.well-known/terraform.json` at the root of the registry's host, so a Terraform repository is
+reached through a host that `host_roots` binds to it (R-EP-006, R-EP-007). Only the registry root had a bound-host path, derived
+(`/v2/`), and the dispatcher read a binding for that format alone.
+
+**Decision.**
+- `catalog.Facts.BoundPaths []string` lists the literal paths below `catalog.WellKnownPrefix` a format serves on a host bound to one of
+  its repositories; `Facts.BoundPrefixes()` is `/v2/` for the registry root followed by them. The catalog refuses a path of another
+  shape, twice, of two formats, or on the registry root's format; `formats.Validate` refuses one that no GET route has as its template.
+- The dispatcher reads a binding per format, `Dispatcher.BoundRepository(r, f)`, mounts every declared path (`Dispatcher.BoundPaths`)
+  and serves it through the declaring format's route with the bound repository fixed; elsewhere the path answers the `404` problem. The
+  application hands the declared paths to the route-table check, and `/.well-known/` becomes a door of the read-only mode, a family only
+  the dispatcher serves, and a protocol path of the download limits.
+- The Bastion receives the paths in the format table and serves none of them; the handshake keeps naming a binding of the registry
+  root's format only (H-3000 in bastion.md).
+- `internal/formats/testdata/contract.txt` records the field and the constant in the same change.
+
+**Consequences.** A format with a discovery document at the host root declares one path and one route; no dispatcher code changes for
+it. A host bound to a repository of one format keeps `/v2/` and every path-based route of the others, so the main host can be bound
+(formats/terraform.md Q-TF-3).
+
+**Alternatives considered.** A special case for Terraform in the dispatcher (Q-EP-101 (b)); a method of the format that serves its bound
+paths outside the route table (Q-EP-102 (b)); the binding's format in the Bastion's handshake now (Q-BAS-562 (b)).
+
+**Spec:** [endpoints.md](spec/endpoints.md) R-EP-006; [architecture.md](spec/architecture.md) R-ARCH-008;
+[usage-and-limits.md](spec/usage-and-limits.md) R-LIM-005; [bastion.md](spec/bastion.md) R-BAS-057; [formats/terraform.md](spec/formats/terraform.md) R-TF-002.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -11630,10 +11664,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-466 questions on [spec/bastion.md](spec/bastion.md).
+467 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 466 questions</summary>
+<summary>Q-BAS: 467 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11801,7 +11835,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-180](spec/bastion.md#q-bas-180--the-tests-of-the-feature-each-behaviour-once-at-the-cheapest-tier-and-one-client-case-in-the-formats-own-set) | The tests of the feature: each behaviour once at the cheapest tier, and one client case in the format's own set | Decided by the planner in the owner's absence | (a) Unit and kit for every behaviour, one integration replay per format with Bastion behaviour of its own, one e2e case in the set `oci`, real clients measured once before landing | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
 | [Q-BAS-181](spec/bastion.md#q-bas-181--the-cores-representation-and-per-request-headers-are-two-lists-of-the-catalog-and-the-content-headers-of-r-arch-007-are-representation-headers) | The core's representation and per-request headers are two lists of the catalog, and the content headers of R-ARCH-007 are representation headers | Decided by the builder | (a) Two functions of the leaf `catalog`: `RepresentationHeaders` (the ten of `keepHeader` and `X-Content-Type-Options`, `Content-Security-Policy`, `Cross-Origin-Resource-Policy`) and `PerRequestHeaders` (`Content-Length`, `Content-Range`, `Accept-Ranges`, `Date`, `Age`, `X-Request-Id`, `X-Quader-Replica`, `Cache-Status`, `Retry-After`, `Quader-Resolved-From`) | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
 | [Q-BAS-182](spec/bastion.md#q-bas-182--header-names-are-declared-in-nethttps-canonical-form) | Header names are declared in net/http's canonical form | Decided by the builder | (a); the example of R-BAS-057 follows it. | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
-| [Q-BAS-183](spec/bastion.md#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared) | The bound-host prefixes are derived from the registry root, not declared | Decided by the builder | (a) `catalog.Facts.BoundPrefixes()` is `/v2/` for the format that declares the registry root and empty for every other | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
+| [Q-BAS-183](spec/bastion.md#q-bas-183--the-bound-host-prefixes-are-derived-from-the-registry-root-not-declared) | The bound-host prefixes are derived from the registry root, not declared | Superseded on 2026-12-10 by [Q-BAS-562](spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet) | (a) `catalog.Facts.BoundPrefixes()` is `/v2/` for the format that declares the registry root and empty for every other | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
 | [Q-BAS-184](spec/bastion.md#q-bas-184--kit-check-19-judges-what-a-bastion-keeps-and-a-route-is-exempt-from-two-duties-only-with-a-reason) | Kit check 19 judges what a Bastion keeps, and a route is exempt from two duties only, with a reason | Decided by the builder | (a) The header duty judges the `200`, `206` and `304` of `Download`, `Metadata` and `Computed` routes; a `Download` answer needs `Content-Length` and a content address equal to its body's SHA-256; a served document needs an `ETag` and `304` to it; `Fixture.NoBastion` exempts a route from these two duties with a reason, never from the header duty, and refuses a stale entry; the five routes are listed with H-1249 | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
 | [Q-BAS-185](spec/bastion.md#q-bas-185--a-registry-tokens-form-is-checked-as-the-token-service-decodes-it-and-the-anonymous-principal-is-its-claim-a) | A registry token's form is checked as the token service decodes it, and the anonymous principal is its claim a | Decided by the builder | (a) Both parts decode as base64url without padding and with strict trailing bits, as the token service's `Verify` decodes them; the MAC's length is not checked; the anonymous principal is `a` true in the claims of payload version 1, unknown members ignored | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
 | [Q-BAS-186](spec/bastion.md#q-bas-186--a-counted-download-is-noted-at-the-status-line-of-the-serve-that-counts-it) | A counted download is noted at the status line of the serve that counts it | Decided by the builder | (a) The writer of a counting serve notes the count when it writes the status line of a download it counts once complete: a `GET` answered `200`, or `206` from byte 0 (`bastionmain.CountingWriter`, at the item store's serve, the remote engine's artifact answer and `/files/`) | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
@@ -12103,6 +12137,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-555](spec/bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes) | A caller in several groups is charged at a Bastion the figures the main installation computes | Decided by the development agent under the owner's rule | (a) The answer names the rules that give the caller's figures, per figure the one with the most generous value (the lowest ID where several tie); the Bastion combines their figures from the handshake's table | — |
 | [Q-BAS-560](spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on) | The anonymous caller's 401 is learned by one check, and the Bastion answers the challenge from then on | Decided by the development agent under the Bastion principles and the owner's D11 | (a) The `401` of a request sent without a credential is followed by one check of the anonymous subject, whose `none` is kept | — |
 | [Q-BAS-561](spec/bastion.md#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports) | A Bastion reports its cache hits per content once a minute, and the cleanup condition waits for its reports | Decided by the development agent on 2026-12-05 under the owner's rules | (a) A count per repository and content at each replica, cut every minute into reports with an ID on the reporting batch; the intake stamps the items that hold the content; the condition waits while a registration's reports are overdue or lost one | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
+| [Q-BAS-562](spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet) | A format declares its bound paths, and a Bastion serves none of them yet | Decided by the development agent on 2026-12-10, building package TF-1 of the Terraform registry | (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
 
 </details>
 
@@ -12542,10 +12577,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-57 questions on [spec/endpoints.md](spec/endpoints.md).
+58 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 57 questions</summary>
+<summary>Q-EP: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12605,7 +12640,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-96](spec/endpoints.md#q-ep-96--an-endpoints-ingress-passes-tls-through-by-one-key-that-the-chart-renders-per-controller) | An endpoint's Ingress passes TLS through by one key that the chart renders per controller | Decided by the development agent | (a); (c) stays possible with the keys there are. | [ADR-225](#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format) |
 | [Q-EP-97](spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted) | The conformance kit holds every format's merge to `Restricted` | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format) | (a) Check 5 derives a restricted case from every merge case of the fixture: for each remote part that supplies a version, once with nothing cached and once with one of its versions cached | — |
 | [Q-EP-100](spec/endpoints.md#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token) | A URL a client fetches without its credential carries a grant bound to the token | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use | — |
-| [Q-EP-101](spec/endpoints.md#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format) | A format declares its bound-host paths, and a binding serves only its repository's format | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check | — |
+| [Q-EP-101](spec/endpoints.md#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format) | A format declares its bound-host paths, and a binding serves only its repository's format | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
+| [Q-EP-102](spec/endpoints.md#q-ep-102--a-declared-bound-path-is-a-route-of-its-format-and-every-other-binding-answers-404) | A declared bound path is a route of its format, and every other binding answers 404 | Decided by the development agent on 2026-12-10, building package TF-1 | (a) The format's GET route whose template is the declared path serves it, with the path as the rest; `formats.Validate` refuses a declared path without such a route; the path answers the `404` problem wherever the binding does not hold for the format; only literal paths below `/.well-known/`, each of one format; the path is a protocol path of R-LIM-005, charged to the bound repository | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
 
 </details>
 
@@ -14613,7 +14649,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 |---|---|---|---|---|
 | [Q-TF-1](spec/formats/terraform.md#q-tf-1--one-format-for-both-clients-and-one-repository-for-modules-and-providers) | One format for both clients, and one repository for modules and providers | Decided by the development agent | (a) One format `terraform`; a repository holds modules and providers | — |
 | [Q-TF-2](spec/formats/terraform.md#q-tf-2--a-registry-is-a-bound-host-never-a-namespace-that-carries-the-repository) | A registry is a bound host, never a namespace that carries the repository | Decided by the development agent | (a) One host per registry through `host_roots` | — |
-| [Q-TF-3](spec/formats/terraform.md#q-tf-3--the-main-host-may-be-bound-so-the-first-registry-needs-no-new-name-or-certificate) | The main host may be bound, so the first registry needs no new name or certificate | Decided by the development agent | (a); a further registry takes (b). | — |
+| [Q-TF-3](spec/formats/terraform.md#q-tf-3--the-main-host-may-be-bound-so-the-first-registry-needs-no-new-name-or-certificate) | The main host may be bound, so the first registry needs no new name or certificate | Decided by the development agent | (a); a further registry takes (b). | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
 | [Q-TF-4](spec/formats/terraform.md#q-tf-4--terraform-15-and-later-and-opentofu-16-and-later-three-clients-tested) | Terraform 1.5 and later and OpenTofu 1.6 and later, three clients tested | Decided by the development agent | (a) Supported: Terraform 1.5+, OpenTofu 1.6+; tested: Terraform 1.5.7, newest Terraform, newest OpenTofu | — |
 | [Q-TF-5](spec/formats/terraform.md#q-tf-5--a-module-download-answers-204-with-x-terraform-get) | A module download answers 204 with X-Terraform-Get | Decided by the development agent | (a) `204` with the header | — |
 | [Q-TF-6](spec/formats/terraform.md#q-tf-6--a-module-is-one-archive-with-a-configuration-file-at-its-root) | A module is one archive with a configuration file at its root | Decided by the development agent | (a) `PUT upload/modules/<ns>/<name>/<system>/<version>`, zip or tar.gz by its first bytes, a configuration file at the root required, a deleted version tombstoned | — |

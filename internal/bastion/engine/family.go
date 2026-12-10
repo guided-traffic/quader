@@ -19,11 +19,9 @@ const (
 	// familyFiles is /files/<projectKey>/<repoKey>/….
 	familyFiles
 	// familyRegistry is the registry root /v2/… at the host root of server.base_url (R-BAS-051, Q-BAS-165): its core
-	// routes, /v2/<projectKey>/<repoKey>/…, and on a bound host every other path below /v2/ (R-BAS-057).
+	// routes, /v2/<projectKey>/<repoKey>/…, and on a bound host every other path below /v2/ (R-BAS-057). A format's declared
+	// bound path below /.well-known/ is no family of a Bastion: it answers 404 (Q-BAS-562, H-3000).
 	familyRegistry
-	// familyBound is a bound-host prefix of a format outside /v2/ on a host the main installation binds to one
-	// repository (R-BAS-057). No format of today declares one.
-	familyBound
 	// familyLink is the link route /files/-/<link>/<name> (R-BAS-139, storage.md R-STOR-113): the link in the path is the
 	// request's one credential and names neither project nor repository, which the main installation's marking names.
 	familyLink
@@ -75,11 +73,6 @@ func (e *engine) classify(p string) (pathClass, bool) {
 		// Every path below /files/-/ is the link route, a malformed one too: the main installation answers it with the route's one
 		// refusal, and so does the Bastion (R-BAS-139).
 		return pathClass{fam: familyLink, format: string(qname.FamilyFiles), facts: iface.HandshakeFormats(nil).Lookup(string(qname.FamilyFiles))}, true
-	}
-	if st.BoundRepository != "" {
-		if f, ok := boundFormat(st.Formats, p); ok {
-			return pathClass{fam: familyBound, format: f.ID, repo: st.BoundRepository, facts: f}, true
-		}
 	}
 	format, repo, ok := classifyPath(p)
 	if !ok {
@@ -136,18 +129,6 @@ func hasBoundPrefix(f iface.HandshakeFormat, p string) bool {
 		}
 	}
 	return false
-}
-
-// boundFormat returns the format whose bound-host prefix outside the registry root the path matches (R-BAS-057).
-func boundFormat(table iface.HandshakeFormats, p string) (iface.HandshakeFormat, bool) {
-	for _, f := range table {
-		for _, b := range f.BoundPrefixes {
-			if b != registryPrefix && !strings.HasPrefix(b, registryPrefix) && strings.HasPrefix(p, b) && !dotSegments(p) {
-				return f, true
-			}
-		}
-	}
-	return iface.HandshakeFormat{}, false
 }
 
 // dotSegments reports whether an escaped path has a "." or ".." segment.

@@ -797,3 +797,27 @@ func TestR_ARCH_008_RegisterReadsTheHandshakeAndTheRevalidation(t *testing.T) {
 		t.Errorf("capabilities = %+v, want none", c)
 	}
 }
+
+// TestR_EP_006_ADeclaredBoundPathIsTheTemplateOfAGetRoute: the dispatcher serves a bound path through the format's GET route
+// whose template is the path (Q-EP-102), so Validate refuses a declared path without one, and one only a route with wildcards
+// would take.
+func TestR_EP_006_ADeclaredBoundPathIsTheTemplateOfAGetRoute(t *testing.T) {
+	withRoutes := func(id string, routes ...Route) fake {
+		d := valid(id)
+		d.ProtocolBasePath = "/api/" + id + "/{project}/{key}/"
+		d.BoundPaths = []string{"/.well-known/x.json"}
+		return fake{d: d, routes: routes}
+	}
+	for name, f := range map[string]fake{
+		"no route":                  withRoutes("bound-none", route("doc.get", http.MethodGet, "/{name}/doc", "a/doc")),
+		"a route with wildcards":    withRoutes("bound-wild", route("any.get", http.MethodGet, "/{a}/{b}", "a/b")),
+		"a route of another method": withRoutes("bound-put", Route{Name: "x.put", Method: http.MethodPut, Template: "/.well-known/x.json", Examples: []string{".well-known/x.json"}, Action: ActionDeploy, Kind: Upload, Handler: noop}),
+	} {
+		if err := Validate(f); err == nil || !strings.Contains(err.Error(), "no GET route whose template is that path") {
+			t.Errorf("%s: Validate = %v", name, err)
+		}
+	}
+	if err := Validate(withRoutes("bound-ok", route("x.get", http.MethodGet, "/.well-known/x.json", ".well-known/x.json"))); err != nil {
+		t.Fatalf("a GET route whose template is the path: %v", err)
+	}
+}

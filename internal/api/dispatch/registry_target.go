@@ -7,7 +7,6 @@ import (
 	"github.com/guided-traffic/quader/internal/api/registry/route"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -53,34 +52,6 @@ func errNotAnAddress() error {
 	return errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested name.")
 }
 
-// BoundRepository returns the repository the host root of the request is bound to for the registry (R-OCI-029, R-EP-006),
-// false when the host is unbound and when the binding names a repository that does not exist or is not of the format that
-// declares the registry root: such a binding behaves as no binding. A repository that is being deleted or is disabled stays
-// bound (the request then answers its 404 like any request on it). The error is a failed lookup. It is the one reading of the
-// binding: the match of /v2/ and the token service's scope parser (registry.TokenOptions.Bound) both call it, so a token's
-// scopes and the address of the request that uses it name the same repository.
-func (d *Dispatcher) BoundRepository(r *http.Request) (qname.Repo, bool, error) {
-	root := httpserver.InfoFrom(r.Context()).RootRepository
-	if root.IsZero() {
-		return qname.Repo{}, false, nil
-	}
-	f := registryFormat(d.o.Formats())
-	if f == nil {
-		return qname.Repo{}, false, nil
-	}
-	repo, err := d.o.Repos.ByName(r.Context(), root)
-	if err != nil {
-		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
-			return qname.Repo{}, false, nil
-		}
-		return qname.Repo{}, false, err
-	}
-	if repo.Format != string(f.Descriptor().ID) {
-		return qname.Repo{}, false, nil
-	}
-	return root, true, nil
-}
-
 // registryMatch is the dispatcher's one match below /v2/. The core routes (/v2/, /v2/_catalog, /v2/_token) resolve to their
 // names whatever the method; a repository route is the registry-root format's Match on the path after the repository segment,
 // with the image name from the route's PackageParam. The repository is the one the path names - the base repository of a
@@ -112,7 +83,7 @@ func (d *Dispatcher) matchRegistry(r *http.Request) (matched, error) {
 		return matched{}, errNotAnAddress()
 	}
 	m := matched{format: f}
-	root, bound, err := d.BoundRepository(r)
+	root, bound, err := d.BoundRepository(r, f)
 	if err != nil {
 		return matched{}, err
 	}

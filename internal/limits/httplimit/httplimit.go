@@ -19,11 +19,13 @@ import (
 )
 
 // ProtocolPath reports whether a path is a protocol path (R-LIM-005): every path below /api/ that is not /api/v1/, /files/
-// and everything below /v2/ (the version check /v2/ and /v2 themselves included), and the malware scanner's blob route of the scan
-// listener, whose reads the usage store records under the subject system (Q-LIM-80).
+// and everything below /v2/ (the version check /v2/ and /v2 themselves included), everything below /.well-known/, where the
+// formats' bound paths are (endpoints.md R-EP-006, Q-EP-102), and the malware scanner's blob route of the scan listener, whose
+// reads the usage store records under the subject system (Q-LIM-80).
 func ProtocolPath(p string) bool {
 	switch {
-	case p == "/v2" || strings.HasPrefix(p, "/v2/"), strings.HasPrefix(p, "/files/"), strings.HasPrefix(p, registrytoken.BlobPathPrefix):
+	case p == "/v2" || strings.HasPrefix(p, "/v2/"), strings.HasPrefix(p, "/files/"), strings.HasPrefix(p, registrytoken.BlobPathPrefix),
+		strings.HasPrefix(p, httpserver.ReservedWellKnownPrefix+"/"):
 		return true
 	case p == "/api/v1" || strings.HasPrefix(p, "/api/v1/"):
 		return false

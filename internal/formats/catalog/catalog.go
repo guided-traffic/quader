@@ -95,6 +95,14 @@ type Facts struct {
 	// "/v2/{project}/{key}/" and the three repository-less routes below "/v2/" belong to the core (R-OCI-001, R-OCI-003,
 	// Q-OCI-4). At most one registered format declares it; the catalog refuses a second.
 	RegistryRoot bool
+	// BoundPaths are the literal paths, from the root of a host, that the format serves on a host host_roots binds to one of its
+	// repositories (endpoints.md R-EP-006, Q-EP-101): Terraform's discovery document "/.well-known/terraform.json". A request for
+	// one on such a host reaches the format's route whose template is the path, with the bound repository fixed; on an unbound
+	// host and on a host bound to a repository of another format it answers 404 (Q-EP-102). Each lies below [WellKnownPrefix]
+	// and is declared by one format; Register refuses a path of another shape, a path twice or one another format declares, and
+	// bound paths on the format of the registry root, whose "/v2/" is derived; formats.Validate refuses a path that no GET route
+	// of the format has as its template. [Facts.BoundPrefixes] lists them after "/v2/".
+	BoundPaths []string
 	// UpstreamPresets are the well-known public registries of the format's ecosystem, in the format's order (R-REPO-062):
 	// the one-click choices of a remote repository's upstream, and each a repository of the built-in project upstream keyed
 	// by its id (R-REPO-066). Exactly one is the Default, the upstream an omitted url takes (R-REPO-024); a create whose url
@@ -511,7 +519,15 @@ func (r *Registry) Register(e Entry) {
 			}
 		}
 	}
+	for _, p := range e.BoundPaths {
+		for id, other := range r.by {
+			if slices.Contains(other.BoundPaths, p) {
+				panic(fmt.Sprintf("catalog: %q declares the bound path %q, which %q already declares: a path serves one format (Q-EP-102)", e.ID, p, id))
+			}
+		}
+	}
 	e.Classes = append([]Class(nil), e.Classes...)
+	e.BoundPaths = slices.Clone(e.BoundPaths)
 	e.UpstreamPresets = clonePresets(e.UpstreamPresets)
 	e.Bastion.ReplayHeaders = slices.Clone(e.Bastion.ReplayHeaders)
 	e.Bastion.ReadWithBody = slices.Clone(e.Bastion.ReadWithBody)
@@ -604,6 +620,9 @@ func check(e Entry) error {
 		return err
 	}
 	if err := checkBastion(e.Facts); err != nil {
+		return err
+	}
+	if err := checkBoundPaths(e.Facts); err != nil {
 		return err
 	}
 	seen := map[Class]bool{}

@@ -58,7 +58,7 @@ server:
       base_url: https://packages.example.com   # example; required; an origin
       hosts: []                        # default: only the host of base_url; example [pkgs.example.org]
       wildcard_host: ""                # default: none; example "*.registry.example.com"
-      host_roots: {}                   # default; example {pkgs.example.org: web/docker-hub}: host to <projectKey>/<repoKey>; the OCI registry's bound host (R-OCI-029, BoundRepository in internal/api/dispatch)
+      host_roots: {}                   # default; example {pkgs.example.org: web/docker-hub}: host to <projectKey>/<repoKey>; read per format (BoundRepository in internal/api/dispatch)
       trusted_proxies: []              # default: server.trusted_proxies
       pool: ""                         # default: served by the main web Deployment; example ep-customers
       max_in_flight: 1024              # default, per replica and endpoint
@@ -148,9 +148,10 @@ to `server.base_url`). Forwarded hosts are not read on an endpoint that does not
 scheme and port of `base_url` on that host. `RequestInfo.BaseURL` carries it; no handler reads a host itself.
 
 **Host-root binding** (R-EP-006): `RequestInfo.RootRepository` (`httpserver.RootRepository(ctx)`) is `host_roots[host]`, a
-qualified name `<projectKey>/<repoKey>` (Q-EP-76); a wildcard host binds nothing, and `wildcard_root` is an unknown key. Nothing reads it yet. A format that needs host roots declares
-literal bound-host patterns; the route-table rule reserves `/v2/` and `/.well-known/` on every endpoint, so until a
-format registers them every path below answers the `404` problem on a bound and an unbound host alike.
+qualified name `<projectKey>/<repoKey>` (Q-EP-76); a wildcard host binds nothing, and `wildcard_root` is an unknown key. The
+dispatcher reads it per format, `Dispatcher.BoundRepository(r, f)` ([bound.go](../../internal/api/dispatch/bound.go)): `/v2/` for the
+registry root's format, a declared bound path below `/.well-known/` for its format; for a repository of another format, a missing one or
+an unbound host the path keeps its unbound meaning or answers the `404` problem (Q-EP-102).
 
 ## Credentials per endpoint (R-EP-010, R-EP-011)
 
@@ -392,10 +393,10 @@ missing file). Once the files area is merged, the same assertions run against it
 `quader.endpoint` and `quader.endpointsConfig` (and `values.schema.json`), and regenerate the schema with `go generate
 ./internal/config/...`.
 
-**A format that needs a host root.** Register its literal discovery-document patterns below `/.well-known/` and pass them
-as the host-root list of `CheckRouter` (its fourth parameter; the second and third are the registry's patterns and uncleaned
-prefixes below `/v2/`, which only `registry.Enforcer.Mount` produces, and each list exempts only below its own prefix), read
-`httpserver.RootRepository(ctx)`, and fix the repository from it before authorization.
+**A format that needs a host root.** Declare the path in `catalog.Facts.BoundPaths` and give the format a GET route of that template
+([formats.md](formats.md#a-path-at-the-root-of-a-bound-host)); the dispatcher mounts it, reads the binding for the format and hands the
+path to `CheckRouter` as its host-root list (the fourth parameter; the second and third are the registry's patterns and uncleaned
+prefixes below `/v2/`, which only `registry.Enforcer.Mount` produces, and each list exempts only below its own prefix).
 
 **A content route (files, a format).** Take the subject with `edge.SubjectFrom(r)` and decide with it, so the endpoint's
 ceiling applies without the route naming it; never build or edit a `Subject` (the architecture test refuses it). Take the

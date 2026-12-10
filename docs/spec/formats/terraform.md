@@ -147,7 +147,9 @@ Acceptance criteria:
 ### R-TF-002 · Service discovery on a bound host
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-007
 
-Status: **Not built** (packages TF-1 and TF-3).
+Status: **Built in part**: the dispatch of a bound path (package TF-1, [endpoints.md](../endpoints.md) R-EP-006,
+`TestR_EP_006_ABoundPathReachesTheBoundRepositoryOfItsFormatOnly` with a test format); **not built**: the format, its declaration of
+`/.well-known/terraform.json` in `catalog.Facts.BoundPaths` and the document (package TF-3).
 
 - On a host that `host_roots` binds to a Terraform repository R ([endpoints.md](../endpoints.md) R-EP-006, R-EP-007),
   `GET /.well-known/terraform.json` answers `200`, `Content-Type: application/json`, `Cache-Control: no-cache`:

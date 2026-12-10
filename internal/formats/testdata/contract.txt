@@ -977,6 +977,7 @@ catalog.Exposure: field Tags bool
 catalog.Exposure: field Versioning Versioning
 catalog.Exposure: field Versions bool
 catalog.Facts: field Bastion BastionFacts
+catalog.Facts: field BoundPaths []string
 catalog.Facts: field ChecksumAlwaysVerified bool
 catalog.Facts: field ChecksumRequireUnsupported bool
 catalog.Facts: field ChecksumSidecars bool
@@ -1089,6 +1090,7 @@ catalog.ShapeText: value ErrorShape = "text"
 catalog.SubjectName: value PatternSubject = "name"
 catalog.SubjectPath: value PatternSubject = "path"
 catalog.Virtual: value Class = "virtual"
+catalog.WellKnownPrefix: value = "/.well-known/"
 advisory.Advisory: field Affected []Affected
 advisory.Advisory: field Aliases []string
 advisory.Advisory: field CVSS CVSS

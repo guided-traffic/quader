@@ -18,8 +18,9 @@ const ReservedOCIPrefix = "/v2"
 
 // ReservedWellKnownPrefix is the host-root path for discovery documents that
 // clients fetch there (RFC 8615): Terraform's first, on a bound host (R-EP-006).
-// No other route may use it, and until a format registers one every path below
-// it answers 404 through the catch-all.
+// Only the bound paths formats declare use it (catalog.Facts.BoundPaths, which
+// the dispatcher mounts and the application hands to [CheckRouter]); every other
+// path below it answers 404 through the catch-all.
 const ReservedWellKnownPrefix = "/.well-known"
 
 // PatternPath returns the path part of a ServeMux pattern: it drops the optional
@@ -63,8 +64,8 @@ func LiteralPatternPath(pattern string) string {
 //   - no pattern other than the catch-all and GET /{$} has a wildcard as its
 //     first path segment, because /{seg}/… matches below /v2/ too.
 //
-// R-EP-006 adds the same rule for /.well-known/: only the host-root patterns a
-// format registers for its discovery documents (hostRootPatterns) may lie below it.
+// R-EP-006 adds the same rule for /.well-known/: only the bound paths the formats
+// declare (hostRootPatterns, dispatch.Dispatcher.BoundPaths) may lie below it.
 // Each list exempts only below its own prefix: a registry pattern outside /v2/ or a
 // host-root pattern outside /.well-known/ is checked like any other.
 //

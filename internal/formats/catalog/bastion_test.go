@@ -109,15 +109,3 @@ func TestR_BAS_058_TheCoresHeaderListsAreCanonicalAndApart(t *testing.T) {
 		}
 	}
 }
-
-// TestR_EP_006_TheRegistryRootHasTheBoundPrefixV2: the format that declares the registry root has the bound-host prefix /v2/
-// and every other format none (Q-BAS-183); the handshake's format table carries it (R-BAS-057).
-func TestR_EP_006_TheRegistryRootHasTheBoundPrefixV2(t *testing.T) {
-	root := Facts{ID: "oci", RegistryRoot: true, ProtocolBasePath: RegistryRootBasePath}
-	if got := root.BoundPrefixes(); !slices.Equal(got, []string{"/v2/"}) {
-		t.Errorf("BoundPrefixes of the registry root = %q", got)
-	}
-	if got := (Facts{ID: "npm"}).BoundPrefixes(); len(got) != 0 {
-		t.Errorf("BoundPrefixes of npm = %q, want none", got)
-	}
-}

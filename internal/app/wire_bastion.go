@@ -497,14 +497,16 @@ func (a *App) bastionCheckStage(rt *endpointRuntime) func(*http.Request) (caller
 	})
 }
 
-// bastionBoundRepository is the dispatcher's reading of the binding of a request's host root (R-EP-006, R-OCI-029), which
-// the handshake names as the Bastion's bound repository (R-BAS-057); nil on a replica without a format host.
+// bastionBoundRepository is the dispatcher's reading of the binding of a request's host root for the format of the registry
+// root (R-EP-006, R-OCI-029), which the handshake names as the Bastion's bound repository (R-BAS-057); nil on a replica without a
+// format host. A binding to a repository of a format with declared bound paths is not named: a Bastion serves no declared bound
+// path yet (bastion.md Q-BAS-562, H-3000).
 func (a *App) bastionBoundRepository() func(*http.Request) (qname.Repo, bool, error) {
 	disp := part[formatHostArea](a.parts).disp
 	if disp == nil {
 		return nil
 	}
-	return disp.BoundRepository
+	return func(r *http.Request) (qname.Repo, bool, error) { return disp.BoundRepository(r, disp.RegistryFormat()) }
 }
 
 // <<< package 2

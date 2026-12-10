@@ -13,6 +13,7 @@ import (
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The registry root of an endpoint (R-OCI-001, R-OCI-003, Q-OCI-100): one enforcement point of the registry tokens' grants, the
@@ -42,6 +43,8 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 	if f == nil {
 		return nil
 	}
+	// The binding of the host root as the match of /v2/ reads it: for a repository of the registry root's format (R-OCI-029).
+	bound := func(r *http.Request) (qname.Repo, bool, error) { return disp.BoundRepository(r, f) }
 	au := a.authStage()
 	stage, ok := au.stage.(*auth.Stage)
 	if !ok || au.registry == nil {
@@ -64,7 +67,7 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 	token, err := registry.NewToken(registry.TokenOptions{
 		Authenticate: a.registryTokenAuth(rt, stage), Signer: au.registry, Decider: decider, Repos: repos,
 		Format: string(f.Descriptor().ID), ValidName: ociformat.ValidName, Documents: registry.NewDocuments(f), Metrics: metrics, Audit: a.auditRecorder(),
-		WriteError: f.WriteError, Bound: disp.BoundRepository, Log: a.log.With("component", "registry-token"),
+		WriteError: f.WriteError, Bound: bound, Log: a.log.With("component", "registry-token"),
 		IsAdministrator: func(r *http.Request, p caller.Principal) bool {
 			return a.isAdministrator(part[authzArea](a.parts))(r.WithContext(caller.WithPrincipal(r.Context(), p)))
 		},
@@ -77,7 +80,7 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 		return fmt.Errorf("registry root: the data port of %s offers no page of image names for the catalog", f.Descriptor().ID)
 	}
 	catalog, err := registry.NewCatalog(registry.CatalogOptions{
-		Repos: repos, Decider: decider, Store: store, Format: string(f.Descriptor().ID), Documents: registry.NewDocuments(f), Bound: disp.BoundRepository, WriteError: f.WriteError,
+		Repos: repos, Decider: decider, Store: store, Format: string(f.Descriptor().ID), Documents: registry.NewDocuments(f), Bound: bound, WriteError: f.WriteError,
 	})
 	if err != nil {
 		return err

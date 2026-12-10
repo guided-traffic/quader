@@ -379,8 +379,8 @@ func (e *engine) stepBlocked(q *rq) bool {
 	return e.admit(q, e.d.Guard.Blocked(q.ctx(), q.addr))
 }
 
-// readPath is step 3: only /api/<format>/<projectKey>/<repoKey>/…, /files/<projectKey>/<repoKey>/…, the registry root
-// /v2/… and a bound host's prefixes are served (R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057). A path that is not served is
+// readPath is step 3: only /api/<format>/<projectKey>/<repoKey>/…, /files/<projectKey>/<repoKey>/… and the registry root
+// /v2/…, on a bound host as the bound repository, are served (R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057, Q-BAS-562). A path that is not served is
 // answered 404 by stepRefusal, after the request limit; below /v2/ NAME_UNKNOWN in the distribution's shape. The credential
 // of the request is read once the family is known, because a registry token is a credential below /v2/ only (R-BAS-052); it is
 // read for a path that is not served too, because its syntax chooses the class of the limit that counts the request (Q-BAS-529).
