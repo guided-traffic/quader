@@ -60,7 +60,7 @@ func (s *Service) Delete(ctx context.Context, c Caller, req DeleteRequest) (item
 	}
 	if repo.Class == repository.Virtual {
 		return items.DeleteResult{}, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A virtual repository holds no items; delete them in a member repository.", errs.WithAllow("GET", "HEAD"))
+			"A virtual repository holds no items; delete them in a member repository.", errs.WithAllow(repository.FilesMethods(repo.Class)...))
 	}
 	it, found, err := s.items.Live(ctx, items.RepoOf(repo), req.Path)
 	if err != nil {

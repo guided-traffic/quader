@@ -621,3 +621,24 @@ func TestR_AUTHZ_034_ARouteThatServesOnlyWikiContentIsDecidedWithThePartWiki(t *
 func (bare) Signatures() formats.SignatureAdapter {
 	return formats.NoSignatures("a format of this test", "a format of this test")
 }
+
+// TestR_NPM_036_ADeployThroughFilesIntoARemoteNamesWhatFilesServesThere: a PUT through /files/ into a remote repository of a format that
+// publishes the file itself is refused with 405 like every deploy into a remote, and its Allow names what /files/ serves on a remote
+// repository (storage.md R-STOR-007), not the methods of the format's protocol routes whose templates the files path happens to match.
+func TestR_NPM_036_ADeployThroughFilesIntoARemoteNamesWhatFilesServesThere(t *testing.T) {
+	r := newRig(t)
+	remote := r.repos.byKey[qr("remote")]
+	route := rawDeployRoute("probe")
+	rq := &formats.Request{Repo: &remote, Route: &route, Escaped: "left-pad"}
+	_, err := r.d.redirectClass(context.Background(), filesShaped{probe{}}, rq)
+	e, ok := errs.As(err)
+	if !ok || e.Kind != errs.MethodNotAllowed || strings.Join(e.Allow, ", ") != "GET, HEAD, DELETE" {
+		t.Fatalf("a deploy through /files/ into a remote: %v, Allow %v", err, e.Allow)
+	}
+	// The same path on the format's own routes names the protocol's methods.
+	if _, err := r.d.redirectClass(context.Background(), probe{}, rq); err == nil {
+		t.Fatal("the protocol route of a remote: no refusal")
+	} else if e, _ := errs.As(err); strings.Join(e.Allow, ", ") != "GET, HEAD" {
+		t.Fatalf("the protocol's Allow: %v", e.Allow)
+	}
+}

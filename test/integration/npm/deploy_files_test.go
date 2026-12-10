@@ -13,10 +13,18 @@ import (
 // is a publish of the version its package.json names (R-NPM-036, Q-NPM-96). It answers as the files API answers (201, the item's
 // description and Location), the package document then lists the version under latest with the tarball's integrity, and the tarball
 // the document addresses is the deployed bytes. A deploy at another path answers 400 npm_deploy_path naming the canonical path and stores
-// nothing; one of other bytes for the stored version is npm's 409. The behaviour the files path shares with every deploy (decisions,
-// spooling, limits) is tested once in the files area; this is what npm does differently. A few kilobytes, one replica.
+// nothing; one of other bytes for the stored version is npm's 409. A deploy into a virtual repository goes through the dispatcher every
+// write uses to its deployment target. The behaviour the files path shares with every deploy (decisions, spooling, limits) is tested once
+// in the files area; this is what npm does differently. A few kilobytes, one replica.
 func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *testing.T) {
 	e := newEnv(t)
+	// npm-deploy-all: a virtual repository whose member and deployment target is npm-local, readable and writable by alice.
+	e.st.Repository("npm-deploy-all", "virtual", "npm", `{}`)
+	e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = 'npm-deploy-all' AND m.key = 'npm-local'`)
+	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
+		SELECT v.id, t.id FROM repositories v, repositories t WHERE v.key = 'npm-deploy-all' AND t.key = 'npm-local'`)
+	e.st.Policy("npm-deploy-all-writers", []string{"read", "deploy"}, []string{"npm-deploy-all"}, e.alice)
 	a := e.replica("web-a")
 	p := pkg{Name: "@acme/ui", Version: "1.3.0", Deps: map[string]string{"left-pad": "^1.0.0"}}
 	tgz := tarballOf(t, p)
@@ -82,6 +90,23 @@ func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *te
 		got := e.st.Do(a, "GET", u.EscapedPath(), e.tokC, nil)
 		if got.Status != 200 || !bytes.Equal(got.Body, tgz) {
 			t.Fatalf("the tarball at %s: %d, %d bytes, want the %d deployed", u.EscapedPath(), got.Status, len(got.Body), len(tgz))
+		}
+	})
+
+	t.Run("R-NPM-036 a deploy into a virtual repository publishes into its deployment target", func(t *testing.T) {
+		kit := pkg{Name: "@acme/kit", Version: "1.0.0"}
+		ans := e.st.Do(a, "PUT", "/files/it/npm-deploy-all/@acme/kit/-/kit-1.0.0.tgz", e.tokA, tarballOf(t, kit))
+		if ans.Status != 201 {
+			t.Fatalf("deploy through npm-deploy-all: %d %s", ans.Status, ans.Body)
+		}
+		var item struct {
+			Repository, Path string
+		}
+		if err := json.Unmarshal(ans.Body, &item); err != nil || item.Repository != "it/npm-local" || item.Path != "@acme/kit/-/kit-1.0.0.tgz" {
+			t.Fatalf("the answer names no item of the deployment target: %s", ans.Body)
+		}
+		if n := e.versions("npm-local", kit.Name); n != 1 {
+			t.Fatalf("%d versions of %s in npm-local after the deploy through its virtual repository", n, kit.Name)
 		}
 	})
 

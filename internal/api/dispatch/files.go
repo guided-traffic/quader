@@ -16,10 +16,11 @@ import (
 // on this replica (none, or one of a format without the capability): the files handler then deploys or refuses as for every other
 // repository. Otherwise the request is decided and prepared as a request of the format's own routes on formats.RawDeployRoute (the
 // Bastion's marking, the coarse check of deploy, the read-only mode, the lifecycle, a virtual repository's deployment target and a
-// remote repository's 405), and every refusal is a problem body as on the rest of /files/ (R-API-009). answer writes, in the shape of
-// the files API, what the format stored in the repository the request wrote to (the addressed one, or a virtual repository's
-// deployment target). declared are the digests the client announced in Repr-Digest; refused, when set, is the answer of a deploy the
-// files handler refuses once it is decided (a property in a matrix parameter, which only the files service reads).
+// remote repository's 405 with the methods /files/ serves there), and every refusal is a problem body as on the rest of /files/
+// (R-API-009). answer writes, in the shape of the files API, what the format stored in the repository the request wrote to (the
+// addressed one, or a virtual repository's deployment target). declared are the digests the client announced in Repr-Digest; refused,
+// when set, is the answer of a deploy the files handler refuses once it is decided (a property in a matrix parameter, which only the
+// files service reads).
 func (d *Dispatcher) ServeDeploy(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned,
 	declared formats.Digests, refused error, answer func(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error,
 ) bool {
@@ -65,3 +66,7 @@ type filesShaped struct{ formats.Format }
 func (filesShaped) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	httpserver.Problem(w, r, err)
 }
+
+// allowOn is what /files/ serves on a repository of the class (storage.md R-STOR-007): a remote repository's 405 names its reads and
+// the delete of a cached file, not the format's protocol routes, whose paths are not those of /files/.
+func (filesShaped) allowOn(c formats.Class) []string { return repository.FilesMethods(c) }

@@ -410,8 +410,16 @@ func (d *Dispatcher) redirectClass(ctx context.Context, f formats.Format, rq *fo
 		errs.WithExtension("repositoryClass", string(rq.Repo.Class)))
 }
 
+// allower is a format whose refusal of a class names methods of its own: a deploy through /files/ names what /files/ serves there.
+type allower interface {
+	allowOn(c formats.Class) []string
+}
+
 // allowFor lists the methods the path has a route for in the repository's class.
 func (d *Dispatcher) allowFor(f formats.Format, rq *formats.Request) []string {
+	if a, ok := f.(allower); ok {
+		return a.allowOn(rq.Repo.Class)
+	}
 	var allow []string
 	for _, r := range f.Routes() {
 		if !r.ServesClass(rq.Repo.Class) {

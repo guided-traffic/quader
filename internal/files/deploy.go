@@ -84,7 +84,7 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 	}
 	if repo.Class != repository.Local {
 		return DeployResult{}, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A "+string(repo.Class)+" repository does not accept deploys.", errs.WithAllow("GET", "HEAD"))
+			"A "+string(repo.Class)+" repository does not accept deploys.", errs.WithAllow(repository.FilesMethods(repo.Class)...))
 	}
 	// Before the body is read, so a refused upload spools nothing and sends no
 	// 100 Continue; a folder is refused as a file is, because an empty folder at a

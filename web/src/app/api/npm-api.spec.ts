@@ -1,3 +1,4 @@
+import { HttpHeaders } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from './client';
@@ -35,12 +36,15 @@ async function tgz(...entries: Uint8Array[]): Promise<Blob> {
 
 const issued = { id: '9c1e0000-0000-4000-8000-000000000036', token: 'qdr_pat_x', expiresAt: '2026-12-10T10:05:00Z', publishPath: '/files/web/npm-local/' };
 
+/** The transfer's answer of a deploy: its status, the server's npm-notice when it sent one, the item it stored. */
+const stored = (body: unknown, notice?: string, status = 201) => ({ status, headers: new HttpHeaders(notice ? { 'npm-notice': notice } : {}), body });
+
 function api(send: (...args: unknown[]) => Promise<unknown>) {
   const post = vi.fn(async () => ({ body: issued }));
   const del = vi.fn(async () => ({ status: 204, body: null }));
   const put = vi.fn(send);
   TestBed.resetTestingModule();
-  TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: { post, delete: del } }, { provide: UploadTransfer, useValue: { send: put } }] });
+  TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: { post, delete: del } }, { provide: UploadTransfer, useValue: { sendForAnswer: put } }] });
   return { api: TestBed.runInInjectionContext(() => new HttpNpmApi()), post, del, put };
 }
 
@@ -60,8 +64,8 @@ describe("The screens' upload of an npm package (R-NPM-036)", () => {
 
   it('R-NPM-036 puts the tarball at its path under the files address with the upload token, goes once more where the server says it belongs, and revokes the token', async () => {
     const file = await tgz(entry('package/package.json', '{"name":"@acme/ui","version":"1.3.0"}'));
-    const t = api(async () => ({ path: '@acme/ui/-/ui-1.3.0.tgz' }));
-    await expect(t.api.publish('web/npm-local', file)).resolves.toEqual({ name: '@acme/ui', version: '1.3.0' });
+    const t = api(async () => stored({ path: '@acme/ui/-/ui-1.3.0.tgz' }));
+    await expect(t.api.publish('web/npm-local', file)).resolves.toEqual({ name: '@acme/ui', version: '1.3.0', notice: null });
     expect(t.post).toHaveBeenCalledWith('/api/v1/projects/web/repositories/npm-local/upload-tokens');
     const headers = { 'Content-Type': 'application/octet-stream', Authorization: 'Bearer qdr_pat_x' };
     expect(t.put.mock.calls.map((c) => [c[0], c[1], c[2], c[3]])).toEqual([['PUT', '/files/web/npm-local/%40acme/ui/-/ui-1.3.0.tgz', file, headers]]);
@@ -72,9 +76,9 @@ describe("The screens' upload of an npm package (R-NPM-036)", () => {
     let n = 0;
     const r = api(async () => {
       if (n++ === 0) throw elsewhere;
-      return {};
+      return stored({});
     });
-    await expect(r.api.publish('web/npm-local', new Blob(['unread']))).resolves.toEqual({ name: 'left-pad', version: '1.0.1' });
+    await expect(r.api.publish('web/npm-local', new Blob(['unread']))).resolves.toEqual({ name: 'left-pad', version: '1.0.1', notice: null });
     expect(r.put.mock.calls.map((c) => c[1])).toEqual(['/files/web/npm-local/package.tgz', '/files/web/npm-local/left-pad/-/left-pad-1.0.1.tgz']);
 
     // Any other refusal is the answer, after one upload, and the token is revoked.
@@ -85,5 +89,18 @@ describe("The screens' upload of an npm package (R-NPM-036)", () => {
     await expect(x.api.publish('web/npm-local', file)).rejects.toBe(exists);
     expect(x.put).toHaveBeenCalledOnce();
     expect(x.del).toHaveBeenCalledOnce();
+  });
+
+  it("R-NPM-036 the server's npm-notice is the result's notice: latest kept back by the latest guard, or the acknowledged retry", async () => {
+    const file = await tgz(entry('package/package.json', '{"name":"@acme/ui","version":"1.3.0"}'));
+    const kept = api(async () => stored({ path: '@acme/ui/-/ui-1.3.0.tgz' }, 'latest stays at 2.0.0; move it with npm dist-tag add'));
+    await expect(kept.api.publish('web/npm-local', file)).resolves.toEqual({
+      name: '@acme/ui',
+      version: '1.3.0',
+      notice: 'latest stays at 2.0.0; move it with npm dist-tag add',
+    });
+    const retry = '@acme/ui@1.3.0 was already published by you at 2026-12-10T09:00:00Z; nothing changed';
+    const again = api(async () => stored({ path: '@acme/ui/-/ui-1.3.0.tgz' }, retry, 200));
+    expect((await again.api.publish('web/npm-local', file)).notice).toBe(retry);
   });
 });

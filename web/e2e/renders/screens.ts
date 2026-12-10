@@ -563,8 +563,8 @@ async function* nugetUpload(page: Page): AsyncGenerator<string> {
 
 /**
  * Upload package on a local npm repository (R-NPM-036, Q-UI-1879): the page with the act in the toolbar of its packages, the dialog with a
- * seeded version's tarball chosen, the result of its publish (the walk answers the deploy, so the seed's repository stays as it is), and
- * the server's real refusal of other bytes for that stored version (R-NPM-008), through the upload token and the deploy under /files/.
+ * seeded version's tarball chosen, the result of its publish with the latest guard's npm-notice (the walk answers the deploy, so the
+ * seed's repository stays as it is), and the server's real refusal of other bytes for that stored version (R-NPM-008), through the upload token and the deploy under /files/.
  */
 async function* npmUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -577,13 +577,15 @@ async function* npmUpload(page: Page): AsyncGenerator<string> {
   const file = `${seeded.name.split('/').pop()}-${seeded.version}.tgz`;
   await dialog.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/gzip', buffer: npmTarball(seeded) });
   yield 'upload';
+  // The latest guard's npm-notice (R-NPM-016), as the server words it (publish.go latestKeptNotice): a higher version holds latest.
+  const latestKept = `latest stays at ${Number(seeded.version.split('.')[0]) + 1}.0.0; move it with npm dist-tag add`;
   const deploy = `**/files/${mainProject}/npm-internal/**`;
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
       ? answer<'Item'>(
           r,
           uploadedItem(new URL(`/api/v1/projects/${mainProject}/repositories/npm-internal/content/${seeded.name}/-/${file}`, r.request().url())),
-          { status: 201 },
+          { status: 201, headers: { 'npm-notice': latestKept } },
         )
       : r.fallback(),
   );

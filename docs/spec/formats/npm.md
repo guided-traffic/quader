@@ -2028,8 +2028,9 @@ Priority: **P1** · Covers: PKG-NPM-017, PKG-NPM-018, ART-006
 - `<path>` MUST equal the canonical path derived from the tarball; otherwise 400 `npm_deploy_path` naming the canonical path (member
   `canonicalPath`). This is PKG-NPM-018's path enforcement, always on. A path that names a version of a package is decided as a publish
   of that package before the body is read (`deploy` on the package document and the ownership question of R-AUTHZ-018).
-- Any other file type, and a folder, in an npm repository answers 400 `npm_deploy_path` before the body is read. Virtual repositories
-  route to the deployment target; remote repositories answer 405. Permission as publish.
+- Any other file type, and a folder, in an npm repository answers 400 `npm_deploy_path` before the body is read. A virtual repository
+  hands the deploy to its deployment target, where it is that repository's publish (without one, 405 `no_deploy_target`). A remote
+  repository answers 405 with `Allow: GET, HEAD, DELETE`, the methods `/files/` serves there (R-STOR-007). Permission as publish.
 - The latest guard applies as for `npm publish`: the deploy is a publish (Q-NPM-60), and its `201` carries the guard's `npm-notice`.
   A deploy of the same bytes by the same principal within `npm.publish.retry_window`, under the same tag, is the acknowledged retry of
   R-NPM-007 step 4 and answers `200` with its `npm-notice`; any other deploy of a stored version answers 409 `npm_version_exists`.
@@ -2046,7 +2047,10 @@ Acceptance criteria:
   install @acme/ui@1.3.0` installs it; uploading the same file to `…/npm-local/misc/ui.tgz` answers
   400 naming `@acme/ui/-/ui-1.3.0.tgz`.
 - A user with `deploy` on `web/npm-local` sees **Upload package** in the toolbar of its packages, drops `ui-1.3.0.tgz` there, and reads
-  "The package is published: @acme/ui 1.3.0" with **Open version**; a reader sees no such act.
+  "The package is published: @acme/ui 1.3.0" with **Open version**; a reader sees no such act. When the latest guard kept `latest` where
+  it was, or the upload was the acknowledged retry, the result also reads "The server notes:" with the answer's `npm-notice`.
+- `PUT …/files/web/npm-all/@acme/ui/-/ui-1.3.0.tgz` into a virtual repository whose deployment target is `npm-local` answers 201 with the
+  item of `web/npm-local`; the same `PUT` into a remote repository answers 405 with `Allow: GET, HEAD, DELETE`.
 
 ### R-NPM-037 · Search
 Priority: **P1** · Covers: PKG-NPM-048, SRCH-050

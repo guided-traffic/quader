@@ -9,6 +9,13 @@ import { seg } from './query';
 import { repositoryUrl } from './repositories-api';
 import { Schema } from './types';
 
+/** A transfer's answer: its status, its headers and its JSON body (null for an empty one). */
+export interface TransferAnswer<T> {
+  readonly status: number;
+  readonly headers: HttpHeaders;
+  readonly body: T | null;
+}
+
 /** How a transfer is followed and stopped. */
 export interface TransferOptions {
   readonly onProgress?: (loaded: number, total: number) => void;
@@ -30,6 +37,14 @@ export class UploadTransfer {
   private xhr: HttpClient | null = null;
 
   send<T>(method: 'PUT' | 'POST', url: string, body: Blob, headers: Record<string, string>, options: TransferOptions = {}): Promise<T> {
+    return this.sendForAnswer<T>(method, url, body, headers, options).then((answer) => answer.body as T);
+  }
+
+  /**
+   * `send` with the whole answer: its status, its headers and its JSON body. A deploy that is a format's publish names in a header what
+   * its client would print (npm's `npm-notice`, R-NPM-036).
+   */
+  sendForAnswer<T>(method: 'PUT' | 'POST', url: string, body: Blob, headers: Record<string, string>, options: TransferOptions = {}): Promise<TransferAnswer<T>> {
     this.xhr ??= createEnvironmentInjector(
       [provideHttpClient(withXhr(), withXsrfConfiguration({ cookieName: CSRF_COOKIE, headerName: CSRF_HEADER }))],
       this.injector,
@@ -42,7 +57,10 @@ export class UploadTransfer {
           if (event.type === HttpEventType.UploadProgress && event.total) options.onProgress?.(event.loaded, event.total);
         }),
         filter((event) => event.type === HttpEventType.Response),
-        map((event) => (event as { body: T | null }).body as T),
+        map((event) => {
+          const r = event as { status: number; headers: HttpHeaders; body: T | null };
+          return { status: r.status, headers: r.headers, body: r.body };
+        }),
         takeUntil(abort$),
         catchError((err: unknown) => from(this.toApiError(method, url, err)).pipe(switchMap((e) => throwError(() => e)))),
       );

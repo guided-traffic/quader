@@ -25,6 +25,19 @@ const (
 	Virtual = catalog.Virtual
 )
 
+// FilesMethods are the methods /files/ serves on a path of a repository of the class (storage.md R-STOR-007), which a 405 of
+// /files/ names in Allow: every one on a local repository; reads, and deletes of cached files, on a remote one, which takes no deploy;
+// reads on a virtual one, which holds no items.
+func FilesMethods(c Class) []string {
+	switch c {
+	case Remote:
+		return []string{"GET", "HEAD", "DELETE"}
+	case Virtual:
+		return []string{"GET", "HEAD"}
+	}
+	return []string{"GET", "HEAD", "PUT", "DELETE"}
+}
+
 // FormatGeneric is the format of the generic local repository that M1 proves
 // raw transfer on (Q-ROAD-1). Other formats arrive with M2.
 const FormatGeneric = "generic"

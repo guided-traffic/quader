@@ -58,6 +58,17 @@ describe('Upload package of an npm repository (R-NPM-036)', () => {
     expect(link.getAttribute('href')).toBe('/projects/web/packages/npm/@acme/ui-kit@4.3.0');
     link.click();
     expect(d.close).toHaveBeenCalledWith(true);
+    expect(d.root.querySelector('[data-testid="npm-upload-notice"]')).toBeNull();
+    await expectAccessible(d.root);
+  });
+
+  it("R-NPM-036 the result shows the server's npm-notice: latest kept back by the latest guard", async () => {
+    const notice = 'latest stays at 5.0.0; move it with npm dist-tag add';
+    const d = await open((api) => (api.published = { name: '@acme/ui-kit', version: '4.3.0', notice }));
+    await d.choose('acme-ui-kit-4.3.0.tgz');
+    await d.upload();
+    expect(text(d.root.querySelector('[data-testid="npm-upload-notice"]')!)).toBe(`The server notes: ${notice}`);
+    expect(text(d.root.querySelector('[role="status"]')!)).toBe(`@acme/ui-kit 4.3.0 is published. ${notice}`);
     await expectAccessible(d.root);
   });
 

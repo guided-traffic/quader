@@ -5,7 +5,7 @@ import { TransferOptions } from '../upload-transfer';
 
 /** The screens' upload of an npm package (R-NPM-036): `published` is what the next upload answers; `calls` records each upload. */
 export class FakeNpmApi extends NpmApi {
-  published: NpmPublished | ApiError = { name: '@acme/ui-kit', version: '4.3.0' };
+  published: NpmPublished | ApiError = { name: '@acme/ui-kit', version: '4.3.0', notice: null };
   readonly calls: { readonly ref: string; readonly tarball: number }[] = [];
 
   override async publish(ref: string, tarball: Blob, options: TransferOptions = {}): Promise<NpmPublished> {

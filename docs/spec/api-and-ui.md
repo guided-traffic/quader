@@ -32903,7 +32903,8 @@ in the role `api`, which asks no upstream, so it cannot run the publish's shadow
 | (d) A field for the dist-tag | `?distTag=` | Prereleases under `next` from the screen | A field for an expert in the plain path; `npm dist-tag add` and the version's page set a tag afterwards |
 
 **Choice:** (a). The tag is `latest`, with the latest guard of R-NPM-016 as for every publish; the dialog has no tag field (the product
-rule "simple by default"). A file the browser cannot read goes to a stand-in path, `package.tgz`, so the server's reason (no gzip, no
+rule "simple by default"). The answer's `npm-notice` (the guard kept `latest` back, or the upload was the acknowledged retry) stands in
+the dialog's result after "The server notes:" and in its announcement, so the user learns there why `latest` did not move. A file the browser cannot read goes to a stand-in path, `package.tgz`, so the server's reason (no gzip, no
 `package.json`) is the one the notice shows. **Applied in the spec:** [formats/npm.md](formats/npm.md) R-NPM-036, R-UI-012.
 Code: [npm-upload-dialog.ts](../../web/src/app/features/repositories/content/npm-upload-dialog.ts),
 [npm-api.ts](../../web/src/app/api/npm-api.ts), [npm-tarball.ts](../../web/src/app/api/npm-tarball.ts), `uploadCollection` of

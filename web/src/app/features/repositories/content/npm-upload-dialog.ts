@@ -22,7 +22,8 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
  * Upload package of an npm repository (formats/npm.md R-NPM-036, api-and-ui.md Q-UI-1879): one `.tgz`, chosen with a button or dropped,
  * and the result of its publish. The screen reads the name and the version of the tarball's package.json only to address the upload; the
  * server reads them again and runs every check of `npm publish` (`npm-api.ts`). While the bytes go the button spins and a bar shows them;
- * the publish has no import task, so its answer is the result: the version it stored, with a link to its page. A refusal is the error
+ * the publish has no import task, so its answer is the result: the version it stored, with a link to its page, and the server's
+ * `npm-notice` where it sent one (the latest guard kept `latest`, or the upload was the acknowledged retry). A refusal is the error
  * notice with every fact of the answer (R-UI-216), and the file stays chosen. The frame is NuGet's (`nuget-upload-dialog.ts`): the same
  * token road, field, drop area, bar and acts.
  */
@@ -43,6 +44,12 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
             >{{ r.name }} {{ r.version }}</span
           >
         </p>
+        <!-- What npm would print as "npm notice": latest kept where it was, or the acknowledged retry of the caller's own upload. -->
+        @if (r.notice) {
+          <p class="hint" data-testid="npm-upload-notice">
+            <ng-container i18n="@@npm.upload.notice">The server notes:</ng-container>&ngsp;<span translate="no">{{ r.notice }}</span>
+          </p>
+        }
       } @else {
         <div
           class="drop"
@@ -239,7 +246,8 @@ export class NpmUploadDialog {
       this.result.set(r);
       this.phase.set('done');
       this.published = true;
-      this.announcement.set($localize`:@@npm.upload.announce.completed:${r.name}:name: ${r.version}:version: is published.`);
+      const done = $localize`:@@npm.upload.announce.completed:${r.name}:name: ${r.version}:version: is published.`;
+      this.announcement.set(r.notice ? `${done} ${r.notice}` : done);
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {
         this.phase.set('choose');
