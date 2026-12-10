@@ -196,15 +196,16 @@ right, which reads unsigned images so that it can sign them, audited and counted
 | A holder of `repositories:write-config` or `vulnerabilities:triage` | switch it off, accept more anchors | `repository.updated` with `block: lifted`; a narrowing is journaled, so a restore keeps the gate closed |
 | A holder of `vulnerabilities:triage` with `read` on the repository or `content:metadata-read` | release one artifact in one repository, also before the gate is switched on and while it is pending (R-SIG-070, Q-SIG-196, Q-SIG-197); the release passes it in that repository's gate alone, whatever its signatures say later, until it is withdrawn; a block of its signer lists it for withdrawal ([H-1223](#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)) | `signature.release.granted` with the reason and the gate's reason at the grant; an Owner gets 403; without `read` the repository answers 404; the withdrawal is journaled, so a restore keeps it withdrawn, and reaches the Bastions as `content` of the repository |
 | A project's Owner, while project anchors are allowed | add an anchor that passes the project's gates that accept any anchor | a gate with chosen anchors does not take it, and adding it to the list is a weakening (H-1195) |
-| An administrator (`security-settings:write`) | remove, switch off or change the material of an anchor, block a signer: the gate refuses at once; add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
+| An administrator (`security-settings:write`) | remove or switch off an anchor, block a signer: the gate refuses at once; change an anchor's material: what only it passed waits for the recomputation (503); add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
 | The operator | `signatures.enabled: false` switches every gate off ([H-1198](#h-1198--switching-the-signature-checks-off-lifts-every-repositorys-gate)) | the repository's section says so |
 
 **What it does when it cannot decide: it refuses.** A signature not checked yet, a trust row not written yet, a remote whose signatures were
 not fetched yet make the request wait up to 25 s from its arrival while that work goes first, then answer `503` with `Retry-After`; nothing is
 served without a decision (R-SIG-067). A trust row older than a narrowing is narrowed at the gate by subtraction from the replica's snapshot,
 so the minutes of the recomputation never serve what a removed anchor or a block refuses (R-SIG-066,
-[H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)); a widening waits for the recomputation and refuses until
-then. A remote's fill is held until its stored item is judged, and a body the remote engine would pass on unstored during an outage of the
+[H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)); an anchor whose material changed, also by a refresh of the
+public root that took a log, an authority or a key away (Q-SIG-431), makes what only it passed wait for the recomputation (Q-SIG-432); a
+widening waits for the recomputation and refuses until then. A remote's fill is held until its stored item is judged, and a body the remote engine would pass on unstored during an outage of the
 object store is answered pending (Q-SIG-140). PostgreSQL down fails the download; the object store takes no part.
 
 ## What this does not cover
@@ -311,6 +312,16 @@ false` or whose refresh fails. Live there. The release's snapshot ages: a key th
 known or still trusted until the next release, and a compromised key the project withdrew stays trusted in the installation. What shows it:
 `quader_signatures_trust_root_age_seconds` and `QuaderSignatureTrustRootStale` (14 days), the admin page's section **Public Sigstore root**.
 What makes it real: a withdrawal by the Sigstore project in an installation that follows no release for weeks.
+
+### H-2919 · An upgrade whose embedded public root is narrower narrows nothing
+
+Component: the shipped anchor `sigstore-public` (R-SIG-017, R-SIG-066). Subject: installations whose public root in use is the release's
+snapshot: `signatures.trust_root.refresh: false`, a refresh that keeps failing, or a release built after the last stored refresh. Live
+there, dormant elsewhere. `quader migrate` compares the shipped anchors' material, and `sigstore-public`'s material names the public root
+without holding it, so an upgrade whose embedded root lost a log neither raises the anchor epoch nor narrows the anchor: the gate passes
+on rows of the previous root until something else makes the trust job run. A refresh compares the documents (Q-SIG-431); the release's
+previous snapshot is stored nowhere to compare against. What makes it real: Sigstore withdrawing a compromised log key, an installation
+without internet, and an upgrade to a release built after the withdrawal.
 
 ### H-1171 · A verified signature says who signed, not that the content is safe
 

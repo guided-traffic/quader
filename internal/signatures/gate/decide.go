@@ -134,21 +134,33 @@ func judgeRow(snap *Snapshot, chosen map[int64]bool, r Row) (Outcome, Reason) {
 		return Pending, ""
 	}
 	state, anchors := snap.Subtract(r)
-	switch state {
-	case TrustBlocked:
+	if state == TrustBlocked {
 		return Refused, ReasonBlocked
-	case TrustUntrusted:
+	}
+	if accepts(chosen, anchors) {
+		return Pass, ""
+	}
+	if accepts(chosen, snap.Narrowed(r)) {
+		// An anchor the setting accepts changed its material after the row: the trust job's row decides (Q-SIG-432).
+		return Pending, ""
+	}
+	if state == TrustUntrusted {
 		return Refused, ReasonUntrusted
 	}
+	return Refused, ReasonNotChosen
+}
+
+// accepts reports whether one of the anchors passes the setting: any anchor when chosen is nil, else one of the chosen.
+func accepts(chosen map[int64]bool, anchors []int64) bool {
 	if chosen == nil {
-		return Pass, ""
+		return len(anchors) > 0
 	}
 	for _, id := range anchors {
 		if chosen[id] {
-			return Pass, ""
+			return true
 		}
 	}
-	return Refused, ReasonNotChosen
+	return false
 }
 
 type fetchStatus uint8

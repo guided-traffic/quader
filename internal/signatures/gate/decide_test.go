@@ -167,3 +167,45 @@ func TestR_SIG_061_ChosenAnchorsResolveInTheScope(t *testing.T) {
 		t.Errorf("another project's anchor resolved: %v", got)
 	}
 }
+
+// TestR_SIG_066_ARowOlderThanAChangeOfMaterialWaits: an anchor in force whose material changed after the row (a refresh of the public
+// root that took a log away, an administrator's edit) neither passes nor refuses the row: a decision only it could pass waits for the
+// trust job's row (Pending, the 503 after the wait of R-SIG-067), and the recomputed row decides; another anchor of the row that counts
+// passes at once, an anchor switched off refuses at once, and an anchor the setting does not accept changes nothing (Q-SIG-432). Unit,
+// milliseconds, a snapshot built by the test.
+func TestR_SIG_066_ARowOlderThanAChangeOfMaterialWaits(t *testing.T) {
+	narrowedAt := func(epoch int64, ids ...int64) *Snapshot {
+		s := snapshotOf()
+		for _, id := range ids {
+			a := s.Anchors[id]
+			a.NarrowedEpoch = epoch
+			s.Anchors[id] = a
+		}
+		return s
+	}
+	recomputed := valid(blobA, TrustPublic, 1)
+	recomputed.TrustEpoch = 11
+	off := narrowedAt(11, 1)
+	a1 := off.Anchors[1]
+	a1.Enabled = false
+	off.Anchors[1] = a1
+	for _, c := range []struct {
+		name   string
+		snap   *Snapshot
+		chosen map[int64]bool
+		row    Row
+		want   Judgement
+	}{
+		{"the public root narrowed after the row", narrowedAt(11, 1), nil, valid(blobA, TrustPublic, 1), Judgement{Outcome: Pending}},
+		{"the same under a setting that chose it", narrowedAt(11, 1), map[int64]bool{1: true}, valid(blobA, TrustPublic, 1), Judgement{Outcome: Pending}},
+		{"another anchor of the row still counts", narrowedAt(11, 1), nil, valid(blobA, TrustInternal, 1, 3), Judgement{Outcome: Pass}},
+		{"a setting that accepts only another anchor", narrowedAt(11, 1), map[int64]bool{3: true}, valid(blobA, TrustPublic, 1), Judgement{Outcome: Refused, Reason: ReasonUntrusted}},
+		{"the narrowed anchor switched off", off, nil, valid(blobA, TrustPublic, 1), Judgement{Outcome: Refused, Reason: ReasonUntrusted}},
+		{"narrowed before the row", narrowedAt(9, 1), nil, valid(blobA, TrustPublic, 1), Judgement{Outcome: Pass}},
+		{"the row the trust job wrote after the change", narrowedAt(11, 1), nil, recomputed, Judgement{Outcome: Pass}},
+	} {
+		if got := Judge(c.snap, c.chosen, [][32]byte{blobA}, []Row{c.row}, nil, false); got.Outcome != c.want.Outcome || got.Reason != c.want.Reason {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}

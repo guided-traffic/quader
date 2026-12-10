@@ -830,7 +830,8 @@ together with their preset; no general list of public code-signing CAs; every sh
   `signature_trust_roots` when the TUF snapshot's version is newer than the stored one and the release's (the snapshot's, not the targets'
   version: npm's keys sit in the delegated role `registry.npmjs.org`, whose change leaves `targets.json` alone,
   [Q-SIG-120](#q-sig-120--the-shipped-anchors-titles-presets-and-the-version-a-refresh-compares)); a stored document raises the anchor
-  epoch (R-SIG-012), makes the `invalid` verdicts the previous root or keys may have decided due again (R-SIG-016,
+  epoch (R-SIG-012), narrows for the gate the anchors whose document lost or changed an entry (R-SIG-066,
+  [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away)), makes the `invalid` verdicts the previous root or keys may have decided due again (R-SIG-016,
   [Q-SIG-430](#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again)) and records `signature.trust_root.updated`. A failure keeps the previous document and records
   `signature.trust_root.failed` (at most once a day).
 - **Without internet** (`signatures.trust_root.refresh: false`): the release's snapshot holds, and it ages with the release
@@ -3263,15 +3264,24 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 
 - **Two columns join stage 1's tables:** `signature_anchors.narrowed_epoch bigint NOT NULL DEFAULT 0`, set to the raised `anchor_epoch` by a
   write that narrows the anchor (it is switched off; material is removed or replaced; a CA anchor's subject restriction or use is added or
-  changed; a Sigstore identity's issuer, pattern or trust root changes); and `signature_blocks.anchor_epoch bigint NOT NULL DEFAULT 0`, the
+  changed; a Sigstore identity's issuer, pattern or trust root changes; a stored refresh of the public root or npm's keys takes an entry
+  away, [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away)); and `signature_blocks.anchor_epoch bigint NOT NULL DEFAULT 0`, the
   anchor epoch the block's creation raised. Neither is a revision a client holds, so neither carries a name the rule of revision columns
   claims ([architecture.md](architecture.md) R-ARCH-009; [Q-SIG-144](#q-sig-144--the-blocks-epoch-is-named-anchor_epoch)).
 - **An anchor of a row's `anchor_ids` counts** only while it is in force in the snapshot (it exists, it is switched on, and a project anchor
   only while the switch is on) and its `narrowed_epoch` is not above the row's `anchor_epoch`. A block whose `anchor_epoch` is above the row's and that
   matches one of the signature's `key_ids`, or its issuer and identity, makes the row `blocked`. What remains decides the state: no anchor,
   `untrusted`; shipped anchors only, `public`; else `internal`.
-- An anchor that a write narrowed counts for no older row, also where it still knows the signer: until the recomputation reaches those rows
-  their artifacts are refused (fail closed). The impact of R-SIG-071 says so before the write.
+- An anchor that a write narrowed counts for no older row, also where it still knows the signer. Switched off or removed, it refuses at
+  once; still in force with changed material, it may still know the signer, so a decision only it could pass is pending until the trust
+  job wrote the row: the download waits and answers `503` with `Retry-After` (R-SIG-067), never serves
+  ([Q-SIG-432](#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job)). The impact of R-SIG-071 counts both before the write.
+
+  | Change after the row | The gate until the trust job wrote the row |
+  |---|---|
+  | anchor removed, switched off, block added | refuses at once (`untrusted`, `blocked`) |
+  | material changed (an edit, a release, a refresh that took an entry away) | pending, unless another anchor of the row passes |
+  | anchor added or switched on, block lifted, a refresh that only adds | the old row decides (a widening waits) |
 - **A widening waits for the recomputation:** an anchor added or switched on, a block lifted, the switch turned on reach the gate when the
   trust job has written the rows (R-SIG-012).
 - The gate's statement reads of each trust row `state`, `anchor_ids` and `anchor_epoch`, and of its signature `key_ids`, the issuer and the identity
@@ -3282,14 +3292,24 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 Built (package 1): the two columns (migration 00102); `UpdateAnchor` sets `narrowed_epoch` for a switch off or any change of material,
 and `quader migrate` for a shipped or declared anchor whose material changed
 ([Q-SIG-135](#q-sig-135--any-change-of-an-anchors-material-narrows-it-for-the-gate)); `CreateBlock` sets the block's `anchor_epoch`; the
-replica's snapshot (`signatureGateComponent`, change area `signature_anchors`, a minute as safety period) and `Snapshot.Subtract`.
+replica's snapshot (`signatureGateComponent`, change area `signature_anchors`, a minute as safety period) and `Snapshot.Subtract`. Built
+2026-12-10: `StoreTrustRoot` sets it on every Sigstore anchor of the public root and on `npmjs` when the refresh took an entry from their
+document (`markRefreshNarrowed`, `shipped.TrustedRootNarrows`, `NPMKeysNarrow`), and `judgeRow` waits on a row older than a change of
+material (`Snapshot.Narrowed`).
 
 Acceptance criteria:
 
 - Unit (`internal/signatures/gate`, milliseconds, a snapshot built by the test): a row whose only anchor was removed reads `untrusted`; one
   with the removed anchor and another reads by the other; a block created after the row makes it `blocked`, one created before it changes
   nothing (the row holds it); an anchor whose material was replaced after the row counts for nothing; an anchor added after the row is not in
-  it.
+  it. `TestR_SIG_066_ARowOlderThanAChangeOfMaterialWaits`: a decision only such an anchor could pass is pending, another anchor of the row
+  passes, the anchor switched off refuses, the recomputed row passes.
+- Unit (`internal/signatures/shipped`, `TestR_SIG_066_ARefreshNarrowsOnlyWhereItTakesSomethingAway`, milliseconds, the release's two
+  documents): the same documents, another order or an added entry narrow nothing; a removed or changed entry, another media type, a new
+  member and a document that does not read narrow.
+- Integration (area `signatures`, `TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway`, under a second): a refresh of the same
+  documents narrows nothing; one without a log narrows `sigstore-public` and an installation's Sigstore identity of the public root, not
+  `npmjs` or a public key; one without an npm key narrows `npmjs` alone.
 - Integration (area `signatures`, `TestR_SIG_066_…`, about 2 s, the trust job held by the test): with the gate on `files-internal`, a block of
   the release key's fingerprint through replica A refuses its signed file on the next request through replica B, before a trust row changed.
 - Unit (`internal/signatures/job`, `TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce`, milliseconds): a raw `cosign sign-blob`
@@ -3304,8 +3324,9 @@ Priority: **P1** · Covers: BEYOND-019
 line and waits a bounded time.
 
 - **Pending** is a decision of R-SIG-062 where nothing passes and one of these holds: a counting signature of the view has the integrity state
-  `pending`; a `valid` one has no trust row of the scope yet; a remote of the view has not completed its fetch of the subject's signatures
-  (R-SIG-026) since it stored the item.
+  `pending`; a `valid` one has no trust row of the scope yet, or a row older than a change of material of an anchor the setting accepts
+  (R-SIG-066, [Q-SIG-432](#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job)); a remote of the view has not completed
+  its fetch of the subject's signatures (R-SIG-026) since it stored the item.
 - **The state of the fetch** is stage 1's table `signature_fetches` (migration 00096, built with R-SIG-026,
   [Q-SIG-106](#q-sig-106--one-table-of-fetch-state-for-both-stages-keyed-by-target-with-the-subject-beside-it)); the gate reads it and adds
   no table of its own:
@@ -5796,8 +5817,10 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) A switch off and any change of the material set `narrowed_epoch`, also for a shipped or declared anchor whose material `quader migrate` replaced (chosen) | | No cryptography on the download path; a replaced key or a changed restriction never serves on an old row (fail closed); matches the impact's upper bound of R-SIG-071 | An edit that only adds a key refuses until the trust job ran |
 | (b) Only the narrowings the journal knows (a fingerprint removed, switched off) | | Fewer refusals | A changed subject restriction or Sigstore pattern would serve on an old row |
 
-**Choice:** (a). A refresh of the public Sigstore root by the task is no change of an anchor's material and narrows nothing. **Applied in the
-spec:** R-SIG-066.
+**Choice:** (a). A refresh of the public Sigstore root by the task narrows only where it takes an entry away
+([Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away)), and a row older than a change
+of material waits instead of being refused ([Q-SIG-432](#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job)). **Applied
+in the spec:** R-SIG-066.
 
 ### Q-SIG-136 · One decision, one wait lives in the gate's package
 
@@ -6999,6 +7022,47 @@ public root and npm's keys are the material of the shipped anchors `sigstore-pub
 **Choice:** (a). A `valid` verdict whose log the previous root did not know and the new one knows is judged by the trust step with the
 new root: a log entry that does not verify leaves its row `untrusted`, never `public` (`sigstore.Judge`). **Applied in the spec:**
 R-SIG-016, R-SIG-017. Code: [roots.go](../../internal/signatures/store/roots.go) `StoreTrustRoot`.
+
+### Q-SIG-431 · A refresh narrows the anchors of the public root only where it takes something away
+
+Status: **Decided by the development agent on 2026-12-10**; it stands until the owner objects.
+
+Context: a stored refresh made the invalid verdicts due again (Q-SIG-430) but set no `narrowed_epoch`, although Q-SIG-135 counts any change of
+an anchor's material as a narrowing. The rows of `sigstore-public`, of `npmjs` and of every Sigstore identity with the trust root `public` were
+computed under the previous documents; until the trust job reaches them, the gate passed what a log or a key the refresh withdrew had
+verified. A refresh stores whenever the TUF snapshot's version rises, which a re-signing of the snapshot does with both targets unchanged.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every stored refresh narrows those anchors | `markNarrowed` at each refresh | One rule with Q-SIG-135; no comparison | Every re-signed snapshot makes every gated download of a publicly signed artifact wait for the recomputation, for nothing |
+| (b) Compare the documents entry by entry: an entry of the previous trusted root (a log, a CA, a CT log, a timestamp authority) or npm key not in the new one unchanged, another member changed, or a document that does not read narrows; added entries narrow nothing (chosen) | `shipped.TrustedRootNarrows`, `NPMKeysNarrow`, in `StoreTrustRoot`'s transaction | Fails closed exactly where the root withdrew or altered trust (a log given an end, a key replaced); an unchanged or wider root costs nothing | A comparison to keep beside the format of `trusted_root.json`; a member the format adds later narrows until it is known |
+| (c) Narrow nothing, as before | | Nothing to build | Fails open for the minutes of the recomputation after Sigstore withdraws a compromised log key |
+
+**Choice:** (b). **Rationale:** what a refresh removes or alters is the only part that can refuse an old row; the gate cannot tell without
+cryptography which signers it still knows, so it treats the anchor as narrowed (Q-SIG-432 decides what the client sees meanwhile). Additions
+are a widening and reach the gate with the trust job's rows (R-SIG-066). Unknown members and unreadable documents narrow, so the comparison
+fails closed. A trusted root narrows every Sigstore anchor of the public root (any scope), npm's keys `npmjs` alone. **Applied in the
+spec:** R-SIG-066, R-SIG-017, Q-SIG-135. Code: [roots.go](../../internal/signatures/store/roots.go) `markRefreshNarrowed`,
+[narrow.go](../../internal/signatures/shipped/narrow.go). The release's own snapshot changing at an upgrade is not compared
+([H-2919](../security/artifact-signatures.md#h-2919--an-upgrade-whose-embedded-public-root-is-narrower-narrows-nothing)).
+
+### Q-SIG-432 · A row older than a change of material waits for the trust job
+
+Status: **Decided by the development agent on 2026-12-10**; it stands until the owner objects.
+
+Context: R-SIG-066 counted an anchor narrowed after a row for nothing, so a gated download refused at once with `untrusted` (403) until the
+trust job wrote the row. For an anchor removed or switched off that is the final answer; for one whose material changed (an administrator's
+edit, a release, a refresh under Q-SIG-431) the new row often passes again, and the 403 told the client a signer was untrusted that is not.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Refuse `untrusted` at once, as before | | No wait on the download path | A wrong reason in the client's log and the refusals table; a client that gives up on 403 fails a build the recomputation would have passed |
+| (b) Pending: a decision that only an anchor in force with changed material could pass waits (R-SIG-067) and answers `503` with `Retry-After`; another anchor of the row still passes, a removed or switched-off one refuses at once (chosen) | `Snapshot.Narrowed`, `judgeRow` | The answer says what is true (not judged yet); the wait ends with the trust step's signal of every waiting download (Q-SIG-139); never serves | A download waits up to 25 s for each such artifact while the job runs |
+| (c) Serve on the old row until the job wrote the new one | | No wait | Fails open: a withdrawn key serves |
+
+**Choice:** (b). Pending never serves, so it fails closed like (a); it only gives the honest answer and lets the waiting work finish.
+**Applied in the spec:** R-SIG-066, R-SIG-067. Code: [snapshot.go](../../internal/signatures/gate/snapshot.go) `Narrowed`,
+[decide.go](../../internal/signatures/gate/decide.go) `judgeRow`.
 
 ## What this does not cover
 

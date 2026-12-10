@@ -123,3 +123,20 @@ func (s *Snapshot) Subtract(r Row) (state string, anchors []int64) {
 	}
 	return TrustPublic, anchors
 }
+
+// Narrowed returns the anchors of a trust row that are in force and whose material changed after the row was computed (R-SIG-066,
+// Q-SIG-432): Subtract counts none of them, and none of them is known to refuse the signer either, since the gate cannot tell without
+// cryptography whether the changed material still knows it. A decision that only such an anchor could pass waits for the trust job's new
+// row. A stored blocked row has none; an anchor switched off or removed is not in force and refuses for good.
+func (s *Snapshot) Narrowed(r Row) []int64 {
+	if s == nil || r.TrustState == TrustBlocked {
+		return nil
+	}
+	var out []int64
+	for _, id := range r.TrustAnchors {
+		if a, ok := s.Anchors[id]; ok && s.inForce(a) && a.NarrowedEpoch > r.TrustEpoch {
+			out = append(out, id)
+		}
+	}
+	return out
+}

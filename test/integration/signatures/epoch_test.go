@@ -187,6 +187,80 @@ func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testi
 	}
 }
 
+// TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway: a stored refresh records its epoch as the narrowing of the anchors whose
+// material it took something from, so that the gate waits for the trust job's rows instead of passing on rows of the previous root
+// (R-SIG-066, R-SIG-017, Q-SIG-431): a refresh of the same documents under a newer TUF version narrows nothing; one whose trusted root lost a
+// log narrows sigstore-public and an administrator's Sigstore identity of the public root, and neither npmjs nor a public key; one whose npm
+// keys lost a key narrows npmjs alone. Integration in process, under a second, the release's two documents (about 10 KiB).
+func TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	ctx := context.Background()
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error { return e.s.ApplyShipped(ctx, tx, shipped.Anchors()) }); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+		Scope: anchors.ScopeInstallation, Key: "gitlab-release", Title: "GitLab release", Kind: anchors.KindSigstore,
+		Material: json.RawMessage(`{"sigstore":{"issuer":"https://gitlab.example","identity":"release@example.com","trustRoot":"public"}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+		Scope: anchors.ScopeInstallation, Key: "release-key", Title: "Release key", Kind: anchors.KindPublicKey, Material: publicKeyMaterial(t),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	narrowed := func() string {
+		return e.st.Text(`SELECT string_agg(a.key || '=' || (a.narrowed_epoch = s.anchor_epoch)::text, ',' ORDER BY a.key)
+			FROM signature_anchors a, signature_settings s
+			WHERE a.id = ANY($1::bigint[]) OR (a.scope = 'shipped' AND a.key IN ('sigstore-public', 'npmjs'))`, []int64{identity.ID, key.ID})
+	}
+	drop := func(doc []byte, list string) []byte {
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(doc, &m); err != nil {
+			t.Fatal(err)
+		}
+		var l []json.RawMessage
+		if err := json.Unmarshal(m[list], &l); err != nil || len(l) < 2 {
+			t.Fatalf("%s: %d entries, %v", list, len(l), err)
+		}
+		m[list], _ = json.Marshal(l[1:])
+		out, _ := json.Marshal(m)
+		return out
+	}
+	rel := shipped.Release()
+	steps := []struct {
+		name string
+		r    shipped.Refreshed
+		want string
+	}{
+		{
+			"the same documents",
+			shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 1},
+			"gitlab-release=false,npmjs=false,release-key=false,sigstore-public=false",
+		},
+		{
+			"a log taken away",
+			shipped.Refreshed{TrustedRoot: drop(rel.TrustedRoot, "tlogs"), NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 2},
+			"gitlab-release=true,npmjs=false,release-key=false,sigstore-public=true",
+		},
+		{
+			"an npm key taken away",
+			shipped.Refreshed{TrustedRoot: drop(rel.TrustedRoot, "tlogs"), NPMKeys: drop(rel.NPMKeys, "keys"), TUFVersion: rel.TUFVersion + 3},
+			"gitlab-release=false,npmjs=true,release-key=false,sigstore-public=false",
+		},
+	}
+	for _, s := range steps {
+		if stored, err := e.s.StoreTrustRoot(ctx, s.r); err != nil || !stored {
+			t.Fatalf("%s: stored %v, %v", s.name, stored, err)
+		}
+		if got := narrowed(); got != s.want {
+			t.Errorf("%s: narrowed at the refresh's epoch %q, want %q", s.name, got, s.want)
+		}
+	}
+}
+
 // TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun: a batch of the trust step that judged a signature blocked writes its row
 // while the block's removal has deleted the block and not committed (a lock on the settings row holds the removal before it raises the
 // epoch). The batch waits for the removal, writes no reference to the block that went, is rolled back because the epoch moved and
