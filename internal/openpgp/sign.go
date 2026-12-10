@@ -103,6 +103,28 @@ func ClearSign(text []byte, keys []*Key, at time.Time) ([]byte, error) {
 // DetachSign signs data with every key (signature type 0x00, SHA-512, made at at) and returns the signatures as one armored
 // block, the Release.gpg of a suite. The time rule is that of ClearSign.
 func DetachSign(data []byte, keys []*Key, at time.Time) ([]byte, error) {
+	sigs, err := detachSignatures(data, keys, at)
+	if err != nil {
+		return nil, err
+	}
+	return armorEncode(typeSignature, func(w io.Writer) error { return serializeAll(w, sigs) })
+}
+
+// DetachSignBinary is DetachSign without the armor: the signature packets as they are, the SHA256SUMS.sig of a Terraform provider
+// version, which the clients read only in this form (R-TF-007).
+func DetachSignBinary(data []byte, keys []*Key, at time.Time) ([]byte, error) {
+	sigs, err := detachSignatures(data, keys, at)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := serializeAll(&buf, sigs); err != nil {
+		return nil, fmt.Errorf("openpgp: detached signature: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+func detachSignatures(data []byte, keys []*Key, at time.Time) ([]*packet.Signature, error) {
 	at = at.UTC().Truncate(time.Second)
 	privs, err := checkSigningTime(keys, at)
 	if err != nil {
@@ -117,12 +139,14 @@ func DetachSign(data []byte, keys []*Key, at time.Time) ([]byte, error) {
 		}
 		sigs = append(sigs, sig)
 	}
-	return armorEncode(typeSignature, func(w io.Writer) error {
-		for _, s := range sigs {
-			if err := s.Serialize(w); err != nil {
-				return err
-			}
+	return sigs, nil
+}
+
+func serializeAll(w io.Writer, sigs []*packet.Signature) error {
+	for _, s := range sigs {
+		if err := s.Serialize(w); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }

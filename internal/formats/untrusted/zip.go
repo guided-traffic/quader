@@ -278,6 +278,64 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 	return data, nil
 }
 
+// StreamEntry copies one entry to dst and keeps none of it: a digest of a large member, such as the executable of a Terraform provider
+// (formats/terraform.md R-TF-006). max is the bound for this entry, Limits.StreamBytes when it is not positive. The bounds of the
+// declaration are CheckEntry's and are checked before a byte is inflated; the bytes do not count against Limits.UncompressedBytes,
+// which bounds what is read into memory, because the archive's declared total was held to Limits.StreamBytes when it was opened. The
+// inflater is cut at the declared size, and a stream that disagrees with its declaration is Refused. It returns the bytes copied.
+func (z *ZipReader) StreamEntry(e ZipEntry, max int64, dst io.Writer) (int64, error) {
+	if max <= 0 {
+		max = z.l.StreamBytes
+	}
+	e, max, err := z.declared(e, max)
+	if err != nil {
+		return 0, err
+	}
+	if err := checkSize(e, max); err != nil {
+		return 0, err
+	}
+	if err := z.checkRatio(e); err != nil {
+		return 0, err
+	}
+	if err := z.ctx.Err(); err != nil {
+		return 0, err
+	}
+	rc, err := z.zr.File[e.index].Open()
+	if err != nil {
+		return 0, z.src.failure(Refused("the entry cannot be opened", errs.WithCause(err)))
+	}
+	defer rc.Close()
+	w := &writeErr{w: dst}
+	n, err := io.Copy(w, io.LimitReader(WithContext(z.ctx, rc), e.Size+1))
+	if w.err != nil {
+		return n, w.err
+	}
+	if err != nil {
+		if cerr := z.ctx.Err(); cerr != nil {
+			return n, cerr
+		}
+		return n, z.src.failure(Refused(fmt.Sprintf("entry %q is damaged", shorten(e.Name)), errs.WithCause(err)))
+	}
+	if n != e.Size {
+		return n, Refused(fmt.Sprintf("entry %q is not as large as its header says", shorten(e.Name)))
+	}
+	return n, nil
+}
+
+// writeErr keeps the error of the destination, so that StreamEntry tells it from a damaged entry.
+type writeErr struct {
+	w   io.Writer
+	err error
+}
+
+func (w *writeErr) Write(p []byte) (int, error) {
+	n, err := w.w.Write(p)
+	if err != nil && w.err == nil {
+		w.err = err
+	}
+	return n, err
+}
+
 // cdRecord is what the scan of the central directory keeps of one entry.
 type cdRecord struct {
 	name  string

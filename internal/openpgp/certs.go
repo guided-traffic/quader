@@ -2,6 +2,7 @@ package openpgp
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"time"
 
@@ -125,6 +126,15 @@ func signingKeys(e *pgp.Entity) []signerKey {
 		}
 	}
 	return out
+}
+
+// KeyID is the 64-bit key ID of the primary key in 16 upper-case hexadecimal digits (the last 16 of a version 4 fingerprint): the
+// key_id of a Terraform provider's download answer (R-TF-007). It is "" for the zero Certificate.
+func (c Certificate) KeyID() string {
+	if c.entity == nil {
+		return ""
+	}
+	return fmt.Sprintf("%016X", c.entity.PrimaryKey.KeyId)
 }
 
 // ArmorCertificates writes the certificates as one ASCII-armored public key block, the signing-key.asc of a repository. A

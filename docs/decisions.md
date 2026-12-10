@@ -14787,10 +14787,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-19 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+20 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 19 questions</summary>
+<summary>Q-TF: 20 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14813,6 +14813,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-17](spec/formats/terraform.md#q-tf-17--no-vulnerability-ecosystem-for-the-format) | No vulnerability ecosystem for the format | Decided by the development agent | (a) The format is not matched; its versions are `not_covered` | — |
 | [Q-TF-18](spec/formats/terraform.md#q-tf-18--what-of-the-catalog-is-not-offered) | What of the catalog is not offered | Decided by the development agent | (a) No companion CLI (PKG-TF-023), no switch for the module source override (PKG-TF-006), no registry type (PKG-TF-001), no three-URL remote (PKG-TF-011) | — |
 | [Q-TF-19](spec/formats/terraform.md#q-tf-19--the-provisioning-pipeline-keeps-its-state-in-an-s3-bucket-beside-quader) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader | Decided by the owner on 2026-12-10 | (b) The `s3` backend on a bucket of the installation's object store, `use_lockfile = true` | — |
+| [Q-TF-28](spec/formats/terraform.md#q-tf-28--an-uploaded-sha256sums-names-every-uploaded-zip) | An uploaded SHA256SUMS names every uploaded zip | Decided by the development agent | (a) Every line names an uploaded file with its SHA-256, and every uploaded zip has a line | — |
 
 </details>
 

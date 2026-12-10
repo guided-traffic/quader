@@ -17,13 +17,23 @@ import (
 // the key's BoundSince equals its creation time (Q-DEB-40). The caller passes the PostgreSQL time minus one hour (Q-DEB-30).
 // The secret key is returned unprotected: the caller seals it. Generate never makes algorithm 27.
 func Generate(uid string, created time.Time) (secretArmored, publicArmored []byte, fp string, err error) {
+	return generate(uid, &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA, Curve: packet.Curve25519}, created)
+}
+
+// GeneratedRSABits is the modulus size of a key GenerateRSA makes (Q-TF-9).
+const GeneratedRSABits = 3072
+
+// GenerateRSA makes the key Generate makes with RSA of GeneratedRSABits bits instead of EdDSALegacy: the signing key of a
+// Terraform repository (R-TF-008), which Terraform up to 1.5 must read, and whose OpenPGP library knows no EdDSA (Q-TF-9).
+// It takes about a second.
+func GenerateRSA(uid string, created time.Time) (secretArmored, publicArmored []byte, fp string, err error) {
+	return generate(uid, &packet.Config{Algorithm: packet.PubKeyAlgoRSA, RSABits: GeneratedRSABits}, created)
+}
+
+func generate(uid string, cfg *packet.Config, created time.Time) (secretArmored, publicArmored []byte, fp string, err error) {
 	created = created.UTC().Truncate(time.Second)
-	cfg := &packet.Config{
-		Algorithm:   packet.PubKeyAlgoEdDSA,
-		Curve:       packet.Curve25519,
-		DefaultHash: crypto.SHA512,
-		Time:        func() time.Time { return created },
-	}
+	cfg.DefaultHash = crypto.SHA512
+	cfg.Time = func() time.Time { return created }
 	e, err := pgp.NewEntity(uid, "", "", cfg)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("openpgp: generate key: %w", err)

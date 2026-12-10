@@ -87,14 +87,16 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | Signature check: Terraform tries every key the registry returned (`findSigningKey`, `ErrUnknownIssuer` moves on); HashiCorp's key makes a provider "official", a partner trust signature "partner", anything else "community"; every line of `SHA256SUMS` is recorded as a `zh:` hash in `.terraform.lock.hcl` | `internal/getproviders/package_authentication.go` (`main`) | Q-TF-8 |
 | OpenTofu skips the GPG check only for registry.opentofu.org when it returns no keys (unless `OPENTOFU_ENFORCE_GPG_VALIDATION=true`); for every other host the check is enforced; its download answer may add `packages` and `use_registry_credentials` | `package_authentication.go` (OpenTofu `main`); the OpenTofu provider protocol | R-TF-007 |
 | OpenPGP library: Terraform 1.6.0 and later use `github.com/ProtonMail/go-crypto`; 1.0.0 and 1.5.0 use `golang.org/x/crypto/openpgp`, which reads RSA, ElGamal, DSA, ECDH and ECDSA keys and no EdDSA (algorithm 22) | `go.mod` of the tags; `openpgp/packet/packet.go`, `public_key.go` of x/crypto v0.1.0 | Q-TF-9 |
+| x/crypto v0.23.0's `openpgp` (the library of Terraform up to 1.5, unchanged since its deprecation) reads a key of `openpgp.GenerateRSA` with `ReadArmoredKeyRing` and verifies a signature of `openpgp.DetachSignBinary` over a `SHA256SUMS` with `CheckDetachedSignature`, and refuses it over altered bytes | a one-off program of 2026-12-10, from the module cache, without the network | Q-TF-9, R-TF-008 |
+| The `h1:` of a provider zip is `dirhash.Hash1` over the unpacked regular files: a zip with a directory entry got `h1:dg9x…` from Terraform, the hash of its three files, not the hash of its four entries | Terraform 1.15.8, `providers lock -fs-mirror` and `init` with a `filesystem_mirror`, both without a registry ([fixture](../../../internal/formats/terraform/testdata/provider/README.md)) | R-TF-006 |
 | "The Terraform Registry API accepts both RSA and DSA keys, but not the default ECC type"; the release layout `terraform-provider-{NAME}_{VERSION}_{OS}_{ARCH}.zip`, `_manifest.json` with `metadata.protocol_versions` (default `["5.0"]`), `_SHA256SUMS`, `_SHA256SUMS.sig` (binary); a published version is never replaced | the publishing page | R-TF-006, Q-TF-9 |
 | Network mirror: `:hostname/:namespace/:type/index.json` answers `{"versions":{"<v>":{}}}`, `:hostname/:namespace/:type/:version.json` answers `{"archives":{"<os>_<arch>":{"url","hashes"}}}` with optional `hashes`; enabled only in the CLI configuration's `provider_installation`; credentials of the mirror's host (with its port) go with the JSON requests and never with the archives; Terraform `main` takes `h1:` and `zh:` hashes alike (`providerreqs.PreferredHashes`) | the mirror protocol (both projects); source | R-TF-015 |
 | Address grammar: provider type of letters, digits and `-`, no `--`; provider namespace may also hold `_`, not first or last (new in v0.5.0); module namespace and name `^[0-9A-Za-z](?:[0-9A-Za-z-_]{0,62}[0-9A-Za-z])?$`, not lower-cased; module system `^[0-9a-z]{1,64}$` | terraform-registry-address v0.5.0 | R-TF-003, Q-TF-2 |
 | `TF_TOKEN_<host>` (Terraform 1.2.0 and later, every OpenTofu): dots as `_`, hyphens as `__`, Unicode as punycode; the variable's name has no form for a port | the CLI configuration pages; `collectCredentialsFromEnv` of both clients (`main`) | R-TF-009, Q-TF-10 |
 | OSV's list of ecosystems (49 entries on 2026-12-10) names no Terraform or OpenTofu ecosystem; endoflife.date has `terraform` and `opentofu` products | `curl` of `ecosystems.txt` and `/api/v1/products/<p>` | Q-TF-16, Q-TF-17 |
 
-Not verified: that Terraform 1.5.7 accepts a signature with SHA-512 and the subpackets ProtonMail go-crypto writes (only the e2e set
-can prove it: x/crypto v0.59.0, the repository's pin, no longer holds `openpgp`, R-TF-008); that `terraform init` never runs the provider's
+Not verified: that the Terraform 1.5.7 binary accepts Quader's signature (its library does, above; the e2e set proves the binary, R-TF-008);
+that `terraform init` never runs the provider's
 executable (the e2e set's tiny provider proves it); the name of the executable inside a provider zip that each client accepts beyond the
 prefix `terraform-provider-<type>`; the current text of registry.terraform.io's terms (its page is a script application; Q-TF-13 rests
 on secondary quotes of 2023); which client log level prints a grant-bearing URL (H-2961).
@@ -303,12 +305,15 @@ Status: **Not built** (package TF-4).
 | `terraform-provider-<type>_<version>_SHA256SUMS.sig` | no, and only with the file above | the publisher's signature, kept (R-TF-008) |
 
 - `<version>` in the file names is the path's version without a leading `v`; another file name answers `422`.
-- Each zip is untrusted input (`untrusted.NewZip`): it holds a regular file whose name starts with `terraform-provider-<type>`, no link,
-  no traversal, within the format's limits for provider archives (one large executable; the limits are fixed by TF-4 from the largest
-  provider of registry.terraform.io, measured once). Quader stores each zip as an item and its SHA-256 (`zh:`) and its `h1:` hash (the
-  hash of its unpacked files as Terraform computes it).
-- An uploaded `SHA256SUMS`: every line names an uploaded file and carries that file's SHA-256, or the request answers `422`
-  `checksums_mismatch` (the rule of [storage.md](../storage.md) Q-STOR-640: Quader answers checksums from its own digests).
+- Each zip is untrusted input (`untrusted.NewZip`): a regular file at its root whose name starts with `terraform-provider-<type>` (the
+  executable Terraform looks for), no link, no absolute name, no `..`, no file below a file; at most 64 entries and 2 GiB unpacked, each
+  entry streamed through SHA-256 and never held in memory. The largest provider of registry.terraform.io, measured on 2026-12-10, is
+  hashicorp/aws 6.75.0: a linux_amd64 zip of 177,758,111 bytes holding 2 entries and an executable of 814,387,360 bytes. Quader stores
+  each zip as an item and its SHA-256 (`zh:`) and its `h1:` hash: golang.org/x/mod's `dirhash.Hash1` over the unpacked regular files,
+  directories left out, as Terraform records it.
+- An uploaded `SHA256SUMS`: every line names an uploaded file and carries that file's SHA-256, no file twice, and every uploaded zip has
+  its line, or the request answers `422` `checksums_mismatch` (the rule of [storage.md](../storage.md) Q-STOR-640: Quader answers
+  checksums from its own digests; [Q-TF-28](#q-tf-28--an-uploaded-sha256sums-names-every-uploaded-zip)).
 - The request seals the version: in its transaction Quader renders `SHA256SUMS` from its digests and signs it (R-TF-008). There is no
   later upload of a platform to a sealed version.
 - Action `deploy`; `201` with the protocols and, per platform, the file, `zh:` and `h1:`.
@@ -372,7 +377,7 @@ Status: **Not built** (package TF-4; rotation TF-9, R-TF-021).
 - Stored in `tf_signing_keys`: the private key sealed with the stored-secret key (R-ARCH-021), the armored public key, fingerprint,
   creation time, state `primary` (rotation adds `next` and `retired`). Every replica holds the key ring, so the publish signs on the replica
   that takes it.
-- The publish (R-TF-006) signs the rendered `SHA256SUMS` with the primary key (`openpgp.DetachSign`: binary, SHA-512) and stores the
+- The publish (R-TF-006) signs the rendered `SHA256SUMS` with the primary key (`openpgp.DetachSignBinary`: unarmored, SHA-512) and stores the
   signature and the signing key's fingerprint with the version
   ([Q-TF-8](#q-tf-8--quader-signs-sha256sums-with-the-repositorys-key-the-publishers-signature-is-kept-not-served)).
 - An uploaded publisher signature is never served at the protocol's URL. It is kept with the uploaded `SHA256SUMS` as a signature of the
@@ -388,8 +393,8 @@ Acceptance criteria:
   `internal/formatdata/terraform`).
 - A signature over a fixture `SHA256SUMS` verifies with `openpgp.VerifyDetached` (ProtonMail go-crypto, the library of Terraform 1.6
   and later and of OpenTofu) (unit, milliseconds; the key is a test fixture, not generated per run). x/crypto's `openpgp`, the library of
-  Terraform up to 1.5, is no longer in the x/crypto release the repository pins (v0.59.0), so Terraform 1.5.7 in the e2e set is its only
-  check.
+  Terraform up to 1.5, is no longer in the x/crypto release the repository pins (v0.59.0): it was checked once (above), and Terraform
+  1.5.7 in the e2e set is its standing check.
 - Creating a repository writes one sealed key; the publisher's signature is kept and not served (integration area `terraformlocal`).
 
 ### R-TF-009 · Client authentication
@@ -1073,6 +1078,22 @@ Status: **Decided by the owner on 2026-12-10** (the plan's question 1, his choic
 block with the bucket as a placeholder.
 
 **Applied in the spec:** [Deferred](#deferred), the catalog coverage of PKG-TF-003, R-TFP-012.
+
+### Q-TF-28 · An uploaded SHA256SUMS names every uploaded zip
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Every line names an uploaded file with its SHA-256, and every uploaded zip has a line (chosen) | The publisher's file describes exactly the platforms Quader serves | One loop | The publisher's signature, shown with the version, covers every zip of it | A release uploaded with fewer platforms than it built needs its `SHA256SUMS` cut to them, and its signature made again |
+| (b) Only the lines are checked | A zip may be missing from the publisher's file | None | Fewer refusals | A version whose publisher signature covers only some of its zips looks signed by the publisher |
+
+**Choice:** (a).
+
+**Rationale:** the publisher's signature is judged by the signature layer and can be required by a gate (H-2962); it may only be read as
+covering the version when it covers each of its zips.
+
+**Applied in the spec:** R-TF-006.
 
 ## What this does not cover
 

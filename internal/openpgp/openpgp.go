@@ -1,12 +1,13 @@
 // Package openpgp is quader's only door to the OpenPGP module (Q-ARCH-383, Q-DEB-24). It signs the Release documents of local
-// and virtual Debian repositories with keys quader generates or imports, and it verifies the signatures of the documents a remote
+// and virtual Debian repositories and the SHA256SUMS of Terraform provider versions with keys quader generates or imports, and it verifies the signatures of the documents a remote
 // repository's upstream signs. Besides it, only the verifier of OpenPGP signatures on artifacts (internal/signatures/scheme/openpgp and its
 // test helper, signatures.md R-SIG-006) imports the module, for the packet-level check of a stored digest this package does not offer.
 //
 // The package is a leaf: it reads no clock (every function takes the time it decides against), writes no log line and has no
 // state. Every input is untrusted and bounded by Limits (R-DEB-034).
 //
-// Keys are version 4 and use public-key algorithm 22 (EdDSALegacy) over Ed25519, or RSA of at least 3072 bits when imported;
+// Keys are version 4 and use public-key algorithm 22 (EdDSALegacy) over Ed25519, RSA of 3072 bits for a Terraform repository
+// (GenerateRSA, Q-TF-9), or RSA of at least 3072 bits when imported;
 // algorithm 27 and version 6 keys are refused because the verifiers of Debian 12 and of Ubuntu 22.04 and 24.04 cannot read them
 // (Q-DEB-10). A generated key's binding self-signature carries the key's creation time, and a signature is never made earlier
 // than one second after the later of the key's creation and its earliest binding self-signature (Q-DEB-40).
