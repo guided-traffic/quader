@@ -1,6 +1,6 @@
 # Plan: Quader's Terraform provider and module
 
-> **State (2026-12-10):** TFP-3 landed (the provider core, projects and members); TFP-1 is reworked before its landing; TFP-4 is building. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
+> **State (2026-12-11):** TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen), TFP-3 (the provider core, projects and members), TFP-4 (repositories) and TFP-5 (policies and CI mappings) landed; TFP-8 is building, TFP-3's provisioning case with it; TFP-6 and TFP-7 start now that TF-4 has landed. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
 > (R-TFP-001 to R-TFP-012) and, for the pipeline chosen in the admin panel, on [ci-federation.md](../../spec/ci-federation.md)
 > (R-CI-040, R-CI-041) and [authorization.md](../../spec/authorization.md) (Q-AUTHZ-445 to Q-AUTHZ-447). The owner answered both
 > questions on 2026-12-10 ([below](#the-owners-answers)). The registry that serves the provider and the module to `terraform init` is
@@ -32,11 +32,7 @@ Written on 2026-12-10 against `main` at `4c8c1271d`. Marks: **[V]** read in the 
 
 | Id | Content | Requirements | Builder-days [I] | Depends on |
 |---|---|---|---|---|
-| TFP-1 | The server side of a provisioning pipeline: tier, routes, scope item, bundle, gate, guard, audit actor; the six missing idempotency keys | R-CI-040, R-CI-007, R-CI-013, R-API-002, R-API-014, Q-AUTHZ-445 to Q-AUTHZ-447 | 3 | none |
-| TFP-2 | The screen **Provisioning pipelines** | R-CI-040, R-UI-035 | 2 | TFP-1 |
-| TFP-3 | The rest: `TestR_TFP_003_AProvisioningTokenCreatesAProject`, once TFP-1 has landed | R-TFP-003 | 0.1 | TFP-1 |
-| TFP-4 | `quader_repository` and the generator of its format blocks; write-only password; data `quader_repository`, `quader_repository_defaults` | R-TFP-007, R-TFP-008, R-TFP-010 | 3 | TFP-3 |
-| TFP-5 | `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping`; data `quader_ci_issuer` | R-TFP-009, R-TFP-010 | 2.5 | TFP-3 |
+| TFP-3 | The rest: `TestR_TFP_003_AProvisioningTokenCreatesAProject`, written with TFP-8 | R-TFP-003 | 0.1 | none |
 | TFP-6 | Release: zips, sums, signature, manifest from the tag in `build.yml`; publish to Quader's Terraform repository; `tfplugindocs` docs and their check; the manual page and the developer page | R-TFP-002 | 1.5 | TFP-3 to TFP-5; the registry's provider protocol and upload (S1), who signs (S3) |
 | TFP-7 | The module `quader-project` and the snippet `format=terraform` | R-TFP-011, R-TFP-012 | 1 | TFP-4, TFP-5, TFP-1; the registry's module protocol and upload (S2) |
 | TFP-8 | The marker of what a pipeline writes: its record, the member `managedBy` of five reads, the header, the screens' notice and the restricting acts' confirmation | R-TFP-013, Q-TFP-12 | 1.5 | TFP-1 |
@@ -46,43 +42,6 @@ Later, each its own package when asked: L1 R-CI-041, a project's provisioning pi
 the spec page (cleanup rules, identities, global policies, role bindings for a static token, limits, endpoints, webhooks, settings;
 about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for plan-time checks by the server (a requirement first).
 
-### TFP-1 · The server side
-
-- Files: `internal/ci/mappings_provisioning.go` (new, the tier after [mappings_every_job.go](../../../internal/ci/mappings_every_job.go)),
-  `internal/ci/claims/check.go` (the tier's save rules), [exchange_scope.go](../../../internal/ci/exchange_scope.go) (`admin`),
-  [select.go](../../../internal/ci/select.go) and [exchange_tx.go](../../../internal/ci/exchange_tx.go) (the contribution only with
-  `admin`), `internal/authz/provisioning.go` (new, the bundle within its projects),
-  [authorize.go](../../../internal/api/v1/authorize.go) (`ciGate`), `internal/api/v1/ci_provisioning_api.go` (new),
-  `api/openapi.yaml` (routes, `CiProvisioning`, `x-quader-ci: provisioning` on the admitted operations),
-  [event.go](../../../internal/audit/event.go) (`Actor.CI`), a migration for the tier's check; `Idempotency.Do` in
-  `ci_project_api.go`, `ci_mappings_api.go`, `cleanup_api.go`, `limits_api.go`, `properties_api.go` and the CI issuers' create.
-- Tests: unit `TestR_CI_040_TheGateAdmitsAProvisioningTokenOnDeclaredOperationsOnly` and
-  `TestR_CI_040_NoGuardedOperationDeclaresProvisioning` (tables over the document, under 1 s), `TestR_CI_040_TheSaveRulesOfAChoice`
-  and `TestR_CI_040_TheBundleHoldsWithinItsProjects` (under 1 s); integration area `ci`:
-  `TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard`, `TestR_CI_040_DeletingTheChoiceEndsItsTokens`,
-  `TestR_CI_040_TheAuditNamesTheJob` (tokens of `test/cistub`, no artifact, about 6 s together); `TestR_API_014_EveryCreateTakesAnIdempotencyKey`
-  (unit over the document, under 1 s).
-
-### TFP-2 · The screen
-
-- Files: `web/src/app/features/ci/provisioning-list.ts` and its dialog (new, after [every-job.ts](../../../web/src/app/features/ci/every-job.ts)
-  and [pipeline-picker.ts](../../../web/src/app/features/ci/pipeline-picker.ts)), the route in `ci.routes.ts`, the translation files.
-- Tests: a component spec (about 2 s); the renders of both schemes, wide and narrow, before it lands (hard rule 11), one screen more in
-  the render legs (about 10 to 20 s per leg).
-
-### TFP-4 · Repositories
-
-- Files: `internal/tfprovider/repository*.go`, a generator (beside the generated client of `internal/tfprovider/gen/`) reading `Repository`'s members from
-  `api/openapi.yaml`, its `go generate` check.
-- Tests: unit `TestR_TFP_007_EveryFormatBlockMapsBothWays` (one row per format, milliseconds),
-  `TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust`; integration `TestR_TFP_007_LocalRemoteAndVirtual` (a stub upstream,
-  no artifact), `TestR_TFP_008_ThePasswordIsInNoStateAndNoPlan`; about 20 s.
-
-### TFP-5 · Policies and CI mappings
-
-- Files: `internal/tfprovider/policy.go`, `ci_mapping.go`, `ci_issuer_data.go`.
-- Tests: unit `TestR_TFP_009_MatchIsComparedNormalized`; integration `TestR_TFP_009_AProjectCiMappingFromAPick`; about 10 s.
-
 ### TFP-6 · Release and documentation
 
 - Files: `hack/release/terraform-provider.sh` (zips, sums, manifest, signature), a job in `.github/workflows/build.yml` on
@@ -90,6 +49,9 @@ about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for 
   `docs/manual/administer/`, `docs/developer/terraform-provider.md`.
 - Tests: the docs' generate check (about 3 s in the lint job); the release job builds five zips (about 1 to 2 min, after the release,
   gating nothing).
+- The generated docs take the attribute descriptions from `api/openapi.yaml`, so TFP-6 first corrects the 204 text of
+  `deleteRepository` ("for a repository without content"): a virtual repository answers 204, a local or remote one 202 with a job,
+  and the provider follows the code (the builder of TFP-4, 2026-12-10). The provider's page names H-3022.
 
 ### TFP-7 · Module and snippet
 
@@ -97,6 +59,9 @@ about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for 
   [mappings_snippet.go](../../../internal/ci/mappings_snippet.go) and `mappings_snippet_providers.go`.
 - Tests: integration `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories` (about 8 s); unit
   `TestR_TFP_012_TheProvisioningSnippetOfEachKind` (under 1 s).
+- Settles two points the builder of TFP-5 left (2026-12-11): H-3029 (a principal deleted and created again under the same name gets
+  back what the code grants) for what the module writes, and whether a CI mapping's `enabled` stays computed (a mapping disabled in
+  the screen shows as drift only when the code sets `enabled`) or defaults to `true`.
 
 ### TFP-8 · The marker
 

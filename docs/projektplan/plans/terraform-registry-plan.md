@@ -1,6 +1,6 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-10):** TF-1, TF-2 and TF-3 landed (the bound-host paths, the download grant, the format with local modules); TF-4 and TF-5 are building. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-11):** TF-1 to TF-4 landed (the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key) and TF-5's leg with the module surface (setup, guide, CI snippet, the e2e set `terraform`); TF-5's provider part is building. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
 > Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
@@ -42,7 +42,6 @@ may provision, and its other rights, is the provider plan's design.
 
 | ID | Content | Requirements | Builder-days [I] | Depends on | Needed by the provider's first pipeline |
 |---|---|---|---:|---|---|
-| TF-4 | Local providers: multipart publish, zip validation, `h1:`, the RSA generator, `tf_signing_keys`, signing at publish, provider protocol, the signature layer's row | R-TF-006 to R-TF-008 | 4 | TF-3 | yes |
 | TF-5 | Client surface: setup templates and guide, the bound host in the setup data, the CI snippet `format=terraform`, screens, the e2e set and leg with three client images | R-TF-009 (snippets), R-TF-012 to R-TF-014 | 3 | TF-3; its provider cases TF-4 | the e2e proof and the snippets yes; the screens no |
 | TF-6 | Remote providers: network mirror, fill and verification, presets, catalogue, probes, held versions, purger, `test/terraformstub` | R-TF-015, R-TF-016, R-TF-018, R-TF-019 (providers) | 5 | TF-4 | no |
 | TF-7 | Remote modules: protocol through a remote, GitHub location to cached archive | R-TF-017, R-TF-019 (modules) | 3 | TF-6 (the stub) | no |
@@ -54,19 +53,13 @@ registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" pa
 
 ## 3 · Each package
 
-### TF-4 · Local providers and the signing key
-
-- Files: `internal/openpgp/secret.go` (an RSA 3072 generator beside `Generate`, which makes EdDSALegacy only), the provider routes and
-  publish in `internal/formats/terraform/`, multipart as in `internal/formats/nuget/handlers_publish.go`, `h1:` hashing, the key table
-  and its creation hook in `internal/formatdata/terraform/` (sealed as the Debian keys of `internal/formatdata/deb/keys_store.go`), the
-  signing-key read in the management API, signatures.md R-SIG-002 and R-SIG-063 (Q-SIG-440 reserved), repositories-and-proxy.md R-REPO-009
-  (Q-REPO-520 reserved), backup-and-restore.md R-BAK-004.
-- Tests: unit (RSA key, signature read back by `openpgp.VerifyDetached`, `SHA256SUMS` rendering, multipart and zip validation, `h1:`
-  against a vector Terraform's hash function computed once), about 30 package seconds with a fixture key (generating RSA 3072 per test
-  would cost about a second each [I]); integration `terraformlocal`: publish, the key row sealed, the publisher's signature kept and not
-  served, about 25 s; data: two zips of a few hundred bytes.
-
 ### TF-5 · Client surface and the e2e leg
+
+Landed: the leg `e2e (terraform)` with three client images, the setup page and guide of the bound host, the CI snippet
+`format=terraform`, the module cases. Still TF-5's (phase 3): the key panel, the provider version screen with its platforms, the
+provider cases of the e2e set with a tampered `SHA256SUMS.sig`; the bound host named on the repository's page (R-TF-013: a
+`boundHost` member of the repository's read); the address field of the setup page showing the bound host; the guide's heading naming
+OpenTofu when it is chosen; one case of what each client prints when a download limit refuses it (R-LIM-039).
 
 - Files: setup templates and guide in `internal/formats/terraform/guide/`, the bound host and the `TF_TOKEN` name in
   `internal/formats/setup.go` (`SetupData` gains the host; a template function makes the variable name),
@@ -94,15 +87,17 @@ registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" pa
 - TF-7: the module protocol through a remote, the GitHub location translation (Q-TF-12); unit tables, one e2e case.
 - TF-8: the virtual class, merge, the mirror's dispatch by host, uploads to the deploy target; integration area `terraformvirtual`
   (shard d), about 20 to 40 s.
-- TF-9: the `next` key, the re-sign job, promotion; one integration test in `terraformlocal`, about 10 s.
+- TF-9: the `next` key, the re-sign job, promotion; one integration test in `terraformlocal`, about 10 s. The provider reindex
+  (R-TF-011, partly built: `terraform-reindex` reads module archives only) comes with it, because re-signing needs the rotation's key
+  logic (the builder of TF-4, 2026-12-11).
 
 ## 4 · Order and parallelism (at most four builders)
 
 | Days [I] | Builder 1 | Builder 2 | Builder 3 |
 |---|---|---|---|
 | 0 to 2 | TF-1 (landed) | TF-2 (landed) | TF-3 (landed) |
-| 2 to 4 | TF-4 (key and generator first; lands after TF-3) | TF-5 (client images, e2e set, snippets) | TF-3 to its landing |
-| 4 to 8 | TF-4 | TF-5 (provider cases once TF-4 lands) | — |
+| 2 to 4 | TF-4 (landed) | TF-5 (client images, e2e set, snippets) | — |
+| 4 to 8 | — | TF-5 (provider cases, TF-4 landed) | — |
 | 8 to 13 | TF-6 | TF-9 | TF-7 (after TF-6's stub) |
 | 13 to 16 | TF-8 | — | — |
 

@@ -10,18 +10,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the registry format ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's
    provider and module ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; TFP-6 and TFP-7
    wait for TF-4 and TF-3. The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
-   - **Landed:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules), TFP-3 (the provider core,
-     projects and members; its provisioning case after TFP-1).
-   - **In work:** TF-4 (local providers and the signing key), TF-5 (client surface and the e2e leg), TFP-1 (the server side of a
-     provisioning pipeline, reworked for H-3011 before it lands), TFP-4 (repositories in the provider).
-   - **Next, as a slot frees:** TFP-2, TFP-5, TFP-8; TFP-6 and TFP-7 after TF-4; phase B after TF-5.
+   - **Landed:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules), TF-4 (local providers and the
+     signing key), TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen **Provisioning pipelines**), TFP-3 (the
+     provider core, projects and members), TFP-4 (repositories in the provider), TFP-5 (policies and CI mappings in the provider),
+     TF-5's leg and module surface.
+   - **In work:** TF-5's provider part (the key panel, the provider screens, the provider cases of the e2e set), TFP-6 (release and
+     documentation), TFP-7 (module and snippet), TFP-8 (the marker of what a pipeline writes, with TFP-3's provisioning case).
+   - **Next, as a slot frees:** phase B (TF-6, TF-9, TF-7, TF-8) after TF-5.
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## 2 · Open work
 
-None outside section 1.
+- **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI identity's pages are taken by a page
+  (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
 
 ## 3 · Findings of tests and CI
 
@@ -39,6 +42,9 @@ None outside section 1.
 - **The grant's path is not checked against a client that escapes again**: the grant's MAC covers the escaped path as sent; whether
   Terraform or OpenTofu escape a path again before they fetch it is for TF-5's e2e set to show, with one name that needs escaping per
   client (the builder of TF-2, 2026-12-10).
+- **The fingerprint of the docs shot `cleanup-tab` changes with the hour it is taken**: retaken at 01:10 after a fresh seed, its
+  scheduled and run times read one `<time>` where the committed one (taken at 10:46) reads two, though the picture shows
+  "Today 01:10"; the committed one passed in CI at 23:5x UTC. Cause not found; the committed shot was kept (the lander, 2026-12-11).
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
@@ -142,6 +148,9 @@ What no test shows; each needs a person, a real system or a decision to build a 
 - A restore across releases and across PostgreSQL majors
   ([H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill));
   a restore of a backup taken before migrations 00172, 00175 and 00176; case folding on PostgreSQL 16 and 17 and at large scale.
+- The CI snippets of a Terraform repository in a real GitLab, GitHub or Bitbucket job (the tests parse the YAML and prove the CI
+  token's read through the grant in integration); whether Bitbucket honours the entrypoint of the `hashicorp/terraform` image, which
+  GitLab's snippet clears.
 - Stores: MinIO's and Ceph's "store full" codes against the products (only a fake answered them); the capacity guard against a store
   that fills ([H-2422](../security/object-store-connections.md#h-2422--a-connections-capacity-is-the-operators-statement)); a
   managed Valkey ([H-2641](../spec/ha-and-helm.md#h-2641--no-test-runs-against-a-managed-valkey)).
