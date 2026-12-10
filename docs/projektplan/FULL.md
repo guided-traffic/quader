@@ -269,10 +269,11 @@ all four columns green.
   indexes built by a job as signed snapshots served by hash; a signing key per repository with co-signing rotation, imported keys and a
   restore that withholds keys instead of reviving or erasing them; remotes that pass upstream releases through, verify them against
   `deb.upstreamKeys` and never store an older one; the mirror of named suites, components and architectures; virtual repositories that
-  merge verified member releases and re-sign; the screens, the setup and the guides; clients Debian 13 and 12, Ubuntu 24.04 and 22.04.
+  merge verified member releases and re-sign; vulnerability matching by the source package in the release of a suite's codename
+  (Q-DEB-149); the screens with **Upload package**, the setup and the guides; clients Debian 13 and 12, Ubuntu 24.04 and 22.04.
   Evidence: [deb.md](../developer/deb.md#what-is-built-and-what-is-not). Stays: local source packages, snapshots, debug-symbol and
   installer packages, `dput`, translations and `Contents` for local and virtual repositories, mirrors of flat archives, `Valid-Until` on
-  Quader's own releases, keys in a key service, Debian vulnerability matching, copy and move, exposure rules and nested virtual
+  Quader's own releases, keys in a key service, copy and move, exposure rules and nested virtual
   repositories (debian.md, Deferred; a Bastion serves the format since 2026-11-22, by the owner's decision that a
   Bastion serves every format); the nightly set `deb-long`, the Debian pass beside clients and under a drain in the e2e sets, a build
   trigger on a change of claims (H-725) and the metric `quader_deb_remote_parse_total`.

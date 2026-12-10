@@ -5,20 +5,16 @@
 > sections 8 to 22, a new format no longer adds its download-ahead, ownership, rule and refusal cases), step 4 (48324172976 ran the
 > journeys in the format legs, green), step 5 (5.1: every format's leg calls one workflow `e2e-leg.yml` and the test upstreams share
 > `test/stubkit`, Q-ARCH-1097, Q-ARCH-1098; 5.2: every step of the format checklist is derived, held by a test that names the file, or
-> unheld with its reason, Q-ARCH-1099), step 6 (6.2: R-CI-024 landed whole; 6.1: W99-S landed alone on 2026-12-10, applied anew by its tool on that day's main,
+> unheld with its reason, Q-ARCH-1099), step 6 (6.2: R-CI-024 landed whole; 6.1: W99-S landed alone on 2026-12-10, applied anew by its tool on that day's main (its move commit builds only together with the next, by design),
 > H-473 closed, H-2585, the Bastion's `internal/config`, open on [bastion.md](../../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)) and step 7 (the last of it H-2892: an ecosystem the installation
 > does not import, and image scanning that is off, are not covered in the report and at the gate alike, Q-VULN-344). Open: step 1's
-> proof, three green pushes in a row and two green nightlies in a row. The count started again with the push that carries the claim
+> proof, three green pushes in a row; the nightlies do not count (the owner, 2026-12-10: "Ignoriere bitte die Nightlies.",
+> [decisions.md](../decisions.md#2026-12-10--the-nightlies-are-not-attended-the-charts-stay-on-github-pages-a-public-ci-reads-what-is-public)). The count started again with the push that carries the claim
 > tester's render mock (48408451589, v0.240.0, was red in UI layout part 3: the mock lacked `claimGroups`, which R-CI-024 made part of
 > every answer, a cause in the repository); 48421914305 (v0.241.0) is its first green push, 48451818771 (`de8625c42`, v0.242.0) was red
 > in UI layout parts 1 to 3 (three docs shots stale after text changes, a cause in the repository), so the count starts again with
-> the push that brings the fresh shots (48480220496, `e585e83d2`). The nightly 48331244665 (`5df1cd1ed`) was
-> red in two legs: `e2e (drain-load-e)` (R-HA-059: p99 7.0 s from the first eviction, more than twice the warm-up's 556 ms) ran
-> beside four kind legs of Test and Release, the host's CPU pressure at 86.9 % at 19:32:30 inside the drain window, a cause outside
-> the repository ([e2e.md](../../developer/e2e.md#reading-a-stall)); `e2e (npm-ha)` (R-HA-057: degraded cleared 16.1 s after Valkey
-> returned, bound 15 s) had no kind leg beside it in the fault window, a cause in the repository: the readiness check now runs when
-> the Valkey client recovers, and the test reads both ends from the processes' own lines (R-HA-057, landed 2026-12-10); the next
-> nightly shows it. New formats start only
+> the push that brings the fresh shots: 48480220496 (`e585e83d2`, v0.243.0) is green, its UI layout part 3 on a rerun after the
+> runner lost its network (a cause outside the repository), 1 of 3. New formats start only
 > when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die
 > vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that
 > lands is deleted here in the same commit, as in [open.md](../open.md).
@@ -74,8 +70,8 @@ least 1 s (`d426b18f8`, Q-HA-542); `tools/neighbours` prints the host's pressure
 `TestR_LIM_028` waits on the job its 409 names (`f22f8d09a`); the wall-clock bounds of `internal/cluster` and R-BAS-140 wait for
 states (`87291e6d9`, `be0bcaa58`); `fetch.sh` without GNU `timeout` (`22140f970`).
 
-**Done when** three pushes in a row and two nightlies in a row are green, counted from the push that carries these commits, or a
-red one has a cause outside the repository written down.
+**Done when** three pushes in a row are green, counted from the push that carries these commits, or a red one has a cause outside
+the repository written down. The nightlies do not count (the owner, 2026-12-10).
 
 ## The gate
 
@@ -83,7 +79,7 @@ New formats start when every line holds; the development agent checks it line by
 
 | # | Condition | Shown by |
 |---|---|---|
-| G1 | `main` green on three pushes in a row, the nightly on two nights in a row, or a red leg's cause outside the repository written down | the run ids |
+| G1 | `main` green on three pushes in a row, or a red leg's cause outside the repository written down; the nightlies do not count | the run ids |
 | G2 | The harness regression fixed or its cause named outside the repository; the case runner decided | the shards' times, the decision block |
 | G3 | Packages 3.1 to 3.13 landed | the commits |
 | G4 | Every limit of [the table](#why-what-one-more-format-costs-today) has a rule held by a test and room for eight formats | step 4's decisions and a Test and Release run |
@@ -104,5 +100,3 @@ and resume for every client.
 - Every number comes from one green run and three nightlies; the per-test classifications marked [I] in the researches were read at
   header level only and are re-read by each package's builder.
 - The projection to 25 formats assumes new formats cost the mean of the five with a client.
-</content>
-</invoke>

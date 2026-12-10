@@ -7480,6 +7480,10 @@ whose answer follows from a rule he gave is decided):* the release writes each i
 so an installation pulls by digest and a moved tag reaches no one; signing stays out (ADR-130). Air-gapped and pull-limited installations mirror by digest
 (R-HA-047). R-HA-031 and R-HA-047 carry the values.
 
+**Owner confirmation (2026-12-10).** Asked where the three charts should live, against his aim of 2026-11-29 to depend less on
+GitHub (as OCI artifacts on Docker Hub, in a chart image of their own, or on GitHub Pages): "GitHub Pages bleibt". The charts stay in
+the branch `gh-pages`.
+
 ### Q-HA-12 · Replica registry at MVP
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.

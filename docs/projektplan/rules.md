@@ -163,7 +163,8 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   once by hand against the live run and armed only on exit 0 (jq joins with `,`; two silent monitors, 2026-11-30).
 - **What gates a release:** only the minimal jobs of `Test and Release` ([releasing.md](../developer/releasing.md#until-the-first-stable-release)).
   A red `integration`, `e2e` or layout leg holds nothing back and is still worked on until its cause is fixed. The long legs run in
-  `HA and Performance (nightly)`; a red one is a finding.
+  `HA and Performance (nightly)`; a red one is a finding. While the open items are finished the nightlies are not attended (the
+  owner, 2026-12-10: "Ignoriere bitte die Nightlies.").
 - **Pipeline windows** (the owner, 2026-11-18: "You may push, but the result is of no interest in that time."): pipeline results are
   attended between 17:00 and 20:00 and between 22:00 and 08:00 local time. In the rest of the day the development agent runs the
   local gates, pushes what has landed without waiting, and keeps the UI development profile up with the newest state for him to
@@ -175,7 +176,8 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   das so: valkey-operator oder cogpit."). No invented workflow kinds.
 - **Less dependence on GitHub** (the owner, 2026-11-29: "Ich will mittelfristig meine Abhängigkeit von GitHub abbauen. Muss als
   Container bereitgestellt werden."): nothing new depends on GitHub beyond the Actions that release; a site or service Quader
-  publishes ships as an image and a chart, never as GitHub Pages.
+  publishes ships as an image and a chart, never as GitHub Pages. The Helm chart repository stays on GitHub Pages (the owner,
+  2026-12-10, asked where the three charts should live: "GitHub Pages bleibt"; [Q-HA-11](../spec/ha-and-helm.md#q-ha-11--publishing-location-of-images-and-chart)).
 - **The runners' image** (`container-images`) takes no commit without the owner's word, with one standing exception: when GitHub's
   hosted `ubuntu-24.04` image moves to a newer zstd, the development agent builds it into the runners' image, releases it and moves
   the runners' tag after a nightly has ended (the owner, 2026-12-05: "zstd update selbstständig nachziehen").
@@ -280,5 +282,3 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   `hack/`). `.dev/` holds only what may be lost: logs, scratch, stack state.
 - **Report to the owner** in German, short: what was built, how it was verified (runs, tests), the decisions taken (IDs), what is
   open, what needs him.
-</content>
-</invoke>

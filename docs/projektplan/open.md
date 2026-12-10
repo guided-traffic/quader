@@ -7,12 +7,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 1 · Next, in this order
 
 1. **The [format readiness plan](plans/format-readiness-plan.md), step by step in its order** (the owner, 2026-12-08: new formats
-   only after the work before them is done). It holds the green base (the four red legs of the nightly 48069772257 and the flakes),
-   the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding and the FULL.md statuses,
-   and the gate that ends it.
+   only after the work before them is done). Only step 1's proof is open: three green pushes in a row; the nightlies do not count
+   (the owner, 2026-12-10: "Ignoriere bitte die Nightlies.", [decisions.md](decisions.md#2026-12-10--the-nightlies-are-not-attended-the-charts-stay-on-github-pages-a-public-ci-reads-what-is-public)).
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
-   with H-1052 (a) after his answer below, in the packages of
-   [plans/security-gaps-plan.md](plans/security-gaps-plan.md): P-PUB after his answer. H-2513, H-2515, H-2516, H-2519, H-2517,
+   in the packages of [plans/security-gaps-plan.md](plans/security-gaps-plan.md): P-PUB, H-1052 (a) by his answer of 2026-12-10, in
+   work since 06:16. H-2513, H-2515, H-2516, H-2519, H-2517,
    H-2463, H-1052 (b), H-2514, H-2518 and Q-SIG-53 closed on 2026-12-09 (P-LNK, P-REM, P-PEND, P-RGT, P-FORK, P-EXT, P-ADV,
    P-SIG), and with them the residual H-2879 (a credential reads as external while its issuer is, Q-AUTHZ-430) and H-2893 (the
    revocation journal's shipper on a queue of its own, Q-HA-544).
@@ -22,45 +21,35 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡
    then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
-## 2 · Open work, not started
+## 2 · Open work
 
-- **Remote curation, the rest of T-24** (in work): Debian's long descriptions and **Read the index**
-  ([Q-CUR-62](../spec/remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)),
-  and the gauge `quader_remote_delivery_requests_open` (only a query exists).
-- **Debian vulnerability matching** (in work): the development agent's deferral, not his choice
-  ([Q-DEB-26](../spec/formats/debian.md#q-deb-26--no-exposure-rules-no-bastion-and-no-vulnerability-matching-for-the-format-in-this-phase)).
-  Debian's advisories name source packages and releases; match a `.deb` by both.
-- **Debian upload dialog** (in work, with the job progress line's unit word, which is printed untranslated): a `.deb` is uploaded only by `PUT upload/<file>?distribution=&component=`; the screens have upload
-  dialogs for NuGet and Ansible only. Low priority.
-- **A disabled remote of a project has no control that deletes its cache** (in work)
-  ([H-2899](../spec/api-and-ui.md#h-2899--a-disabled-remote-of-a-project-has-no-control-that-deletes-its-cache)): the endpoint serves it, only the
-  registries of the admin area show the action.
+In work since 2026-12-10 06:10, from `9a82d3e1d`: every item of this section (two builders: the Sigstore refresh and the coverage
+summary; the registry's Delete cache, Debian's levels, the grouping and the upload to several suites).
+
 - **A refresh of the public Sigstore root and the gate** ([R-SIG-066](../spec/signatures.md#r-sig-066--a-trust-row-older-than-a-narrowing-the-gate-subtracts)):
   a stored refresh now makes the invalid verdicts of `sigstore-public` and `npmjs` due again (Q-SIG-430), but does not set their
   `narrowed_epoch`, although Q-SIG-135 counts any change of an anchor's material as a narrowing. Decide whether it should (fail closed
   for public signatures until the recomputation, at every refresh) and record it.
-- **npm deploy, the rest** (in work; [R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)): no test deploys
-  through a virtual repository (it should reach the deployment target by the dispatcher every write uses); **Upload package** does not
-  show the server's `npm-notice` (`latest` kept back, an acknowledged retry); a `/files/` PUT on a remote npm repository answers 405
-  with an `Allow` header that names no route for this deploy.
-- **A NuGet reindex is not seen while its section is closed** (in work; [R-UI-213](../spec/api-and-ui.md#r-ui-213--no-view-needs-a-reload)):
-  the repository settings read the reindex only while its disclosure is open, so nothing on the page says one runs when it is closed.
+- **A well-known registry's Delete cache stands only on its admin-area page**: a holder of `delete` on a registry of the project
+  `upstream`, by a policy, finds no control in that project's settings, where every other disabled remote has one (R-REPO-045).
+- **Debian's levels list only what the remote has read**: the tab Upstream shows no component the remote has not read yet; **Read the
+  index** at the suite reads it (Q-CUR-270).
+- **The repository coverage summary counts repositories, not versions** (R-VULN-039): a Debian repository whose suites all carry
+  the owner's own names counts as covered while each of its versions says `no_release`.
+- **A job's progress numbers are not grouped by the reader's language** ("1240", not "1,240" or "1.240"; Q-UI-1885), before as now.
+- **A Debian upload to several suites or components at once** stays with `curl` (Q-DEB-152): **Upload package** takes one of each.
 
 ## 3 · Findings of tests and CI
 
-- **A lander's render walk picks screens by name** (in work): 48408451589 went red in UI layout part 3 because the landing's walk took
-  only the new screens of a changed component (the mocks are now typed, Q-ARCH-1108); 48451818771 (`de8625c42`) in parts 1 to 3,
-  three docs shots stale after text changes (`remote-downloads`, `explain-access`, `cleanup-tab`). Derive the gate's screens and docs
-  shots from the change.
-- **The first nightly `k8s-matrix` with the smoke subset** (R-HA-052): a leg took 4 min 38 s to 7 min 59 s locally; the estimate
-  for a hosted runner is 6 to 7 minutes a leg, about 22 runner minutes more a night. Write down the first nightly's minutes.
+In work since 2026-12-10 06:10, from `9a82d3e1d` (one builder): `bastions.spec.ts`, `Translation-en`, the gauge, R-STOR-049's
+helpers, the render `audit-search` and what a bound CI token costs a listing.
 
-- **`TestValkeyClientFollowsASentinelFailover` flakes** (in work): red twice (a landing gate; run 47547099617 on 2026-12-05), each time the
-  old primary not back as a replica within 60 s; green alone and on the next run. Not chased.
-- **Timing assertions that fail only under host load** (in work): `mirror-status.spec.ts` ("expected 2 to be greater than 2"),
-  `search-field.spec.ts` (3993 ms against ≥ 3995), `bastions.spec.ts` (R-BAS-075). Make them wait for the state they stand for.
-  If R-BAS-140's test fails again with "not within 10s", the 10 s guard of `eventually` in `internal/bastion/downloads` ran out
-  under load: raise it to 30 s.
+- **`bastions.spec.ts` waits 34 fixed pauses** of 100 ms (`sleep(fixture, 100)`), 3.4 s of every run and a race under host load:
+  each should wait for the state it stands for, on the stepped clock the search field's and the mirror panel's cases use.
+- **Debian's `Translation-en` is tested at the unit tier only**: the stub archive of the integration tests serves no translation, so
+  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` finds its word in an inline long description ([deb.md](../developer/deb.md)).
+- **The gauge `quader_remote_delivery_requests_open`** (Q-CUR-271): its Postgres side, `OpenRequests`, is held by compilation and a
+  thin mapper; no integration test reads the gauge.
 - **R-STOR-049's test helpers** (`create`, `member`, `fold`, `logical`, `overviewArtifacts`) fail through the parent `t` when a
   subtest calls them.
 - **The render `audit-search`, state `month`**: the light picture is taken at the window's first height (a tooltip overlay
@@ -90,13 +79,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)):
 
-- **Where the Helm charts live** (presented on 2026-12-09, waiting for his answer; [plans/helm-chart-plan.md](plans/helm-chart-plan.md)):
-  (a) OCI on Docker Hub with the charts renamed `quader-chart`, `quader-bastion-chart`, `quader-docs-chart` (recommended: one host
-  for image and chart, nothing on GitHub; a chart named `quader` would overwrite the image's tags, since Docker Hub has no nested
-  paths), (b) stay on GitHub Pages, (c) a static chart repository in an image of its own. His installation moves inside
-  `apps/quader` with `chartNameChangeStrategy: InPlaceUpdate`; `apps/quader-docs` needs his word.
-- **Next, after the Helm answer: H-1052 (a)**, whether a public CI's job token stops reading `internal`
-  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#4--what-goes-to-the-owner)).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 
@@ -188,7 +170,7 @@ What no test shows; each needs a person, a real system or a decision to build a 
   the signature screens with real state, and their German texts in a browser.
 - The drain test rule's negative sample (R-HA-059 rule 4) on a cluster; the Docker Compose setup on amd64 (run on Docker 28.4
   arm64 only).
+- That OSV's Debian qualifiers are exactly 3.0, 3.1, 4.0, 5.0, 6.0 and 7 to 15 (Q-DEB-149), and the licence of Debian's OSV records: the
+  manual and the spec name the source as Debian's security team through osv.dev, without a licence.
 - The security pass before the beta read a third to a half of each package's lines (E5.7); a second pass over the rest is not
   planned. Most journey screens are checked in the light scheme only.
-</content>
-</invoke>

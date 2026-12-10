@@ -4,7 +4,7 @@
 > (H-2517, H-2463), P-FORK (H-1052 (b)), P-EXT (H-2514), P-ADV (H-2518) and P-SIG (Q-SIG-53) after it; their sections are gone (the spec's Q-STOR-644 to Q-STOR-647,
 > Q-UI-1865, Q-UI-1866, Q-REPO-503, Q-REPO-504, Q-REPO-195, Q-AUTH-667 to Q-AUTH-669, Q-OCI-282, Q-OCI-283, Q-CI-9, Q-CI-109 to
 > Q-CI-111, Q-AUTHZ-428, Q-AUTHZ-429, Q-VULN-341, Q-VULN-342, Q-SIG-425 to Q-SIG-428 and Q-UI-1867 to Q-UI-1869 hold them;
-> H-2883, H-2884, H-2885 and H-2886 are the residuals, H-2879 closed after them by Q-AUTHZ-430); P-PUB waits for the owner (R-CI-024 landed whole). Item 2 of [open.md](../open.md). The owner's order of 2026-12-09: "Die "Sieben
+> H-2883, H-2884, H-2885 and H-2886 are the residuals, H-2879 closed after them by Q-AUTHZ-430); P-PUB in work since 2026-12-10 06:16 by his answer to H-1052 (a) (section 4). Item 2 of [open.md](../open.md). The owner's order of 2026-12-09: "Die "Sieben
 > Sicherheitslücken vom 2026-12-01" können jetzt bearbeitet und geschlossen werden. Arbeite alles ab (außer die ausstehenden Formate)
 > was wir vorher noch erledigen sollten." Nine packages; eight start without a question, one (P-PUB) waits for the one item for the
 > owner at the end of this page.
@@ -48,18 +48,20 @@ to 427, H-2862 to H-2876.
 |---|---|---|---|---|---|---|---|
 | P-PUB | H-1052 (a) | 1 | `ci/claims/grants.go`; `ci/exchange_tx.go`; `authz/visibility.go`; authorization.md, ci-federation.md, visibility.md | the owner's yes | Q-CI-112 (113 spare) | unit authz; integration ci +0.5 s | `ci`, `authz` |
 
-**Side by side (at most four builders).** P-PUB waits for the owner.
+**Side by side (at most four builders).** P-PUB started after the owner's answer of 2026-12-10.
 
 **Cost per CI leg [I].** Go unit about +1 s wall; web unit about +1 s; integration: `ci` 0 (−0.5 s, +0.5 s
 with P-PUB), every other area 0. Every e2e leg and the nightly: 0. No test depends on the number of formats.
 
 ## 4 · What goes to the owner
 
-One item, H-1052 (a). Today a job's token from a public CI service (gitlab.com, github.com) reads every `internal` repository, as a
+Answered on 2026-12-10: "Nein, nur public + Mapping", the proposal below ([decisions.md](../decisions.md#2026-12-10--the-nightlies-are-not-attended-the-charts-stay-on-github-pages-a-public-ci-reads-what-is-public)).
+
+H-1052 (a). Today a job's token from a public CI service (gitlab.com, github.com) reads every `internal` repository, as a
 signed-in person does; his definition of `internal` (Q-AUTHZ-268, 2026-11-20) names CI tokens among the internal subjects. His answer of
 2026-12-09 classifies CI systems, which the spec already does; it does not say what a public CI's job reads. Proposal: a token of a public CI
 reads only what a mapping grants it and what is `public`; a private CI, an internal GitLab, stays internal. Reason: on gitlab.com the
-maintainers of a pinned namespace invite any gitlab.com account, and its pipeline then reads everything `internal`. Yes or no.
+maintainers of a pinned namespace invite any gitlab.com account, and its pipeline then reads everything `internal`.
 
 ## Not verified
 

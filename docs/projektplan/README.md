@@ -37,5 +37,3 @@ The beta is closed (2026-12-01); its plan is in git history, its exit criteria a
 5. Findings that do not block: one line in open.md, fixed in a batch after the features.
 6. A question: decided by his rules and recorded; only what they do not answer goes to him, one at a time.
 7. End of a run: everything landed, open.md current, a short German report.
-</content>
-</invoke>
