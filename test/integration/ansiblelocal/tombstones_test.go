@@ -30,15 +30,18 @@ func (e *env) deleteVersion(version string) {
 	}
 }
 
-// outbox returns the entry of the first journal row of an event.
+// outbox returns the oldest journal entry of an event, in the outbox or already shipped: every replica runs the role all, whose
+// shipper moves the row to the object store within the ship interval.
 func (e *env) outbox(event string) json.RawMessage {
 	e.t.Helper()
-	var entry string
+	var entry json.RawMessage
 	waitFor(e.t, "the journal entry of "+event, 5*time.Second, func() bool {
-		entry = e.st.Text(`SELECT COALESCE((SELECT entry::text FROM revocation_outbox WHERE event = $1 ORDER BY at LIMIT 1), '')`, event)
-		return entry != ""
+		if js := e.st.Journal(e.t, event); len(js) > 0 {
+			entry = js[0].Raw
+		}
+		return entry != nil
 	})
-	return json.RawMessage(entry)
+	return entry
 }
 
 // replay applies a journal entry as the replay of a restore does.

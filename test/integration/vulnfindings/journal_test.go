@@ -11,6 +11,7 @@ import (
 // policy that blocks malicious packages) writes the journal entry of a block, so a restore to a point before it replays it; a
 // reopen that sets no block writes none.
 func TestR_VULN_012_AReopenThatSetsABlockIsJournaled(t *testing.T) {
+	const reopened = "vulnerability.finding.reopened"
 	e := newEnv(t)
 	e.setComplete("npm", true)
 	e.addAdvisory("npm", "MAL-2026-0042", "", "malicious", "high")
@@ -20,7 +21,8 @@ func TestR_VULN_012_AReopenThatSetsABlockIsJournaled(t *testing.T) {
 	e.publish("npm-vendor", "quader-test-mal", "1.0.0")
 	e.publish("npm-vendor", "quader-test-plain", "1.0.0")
 	e.st.Exec(`UPDATE vuln_finding SET status = 'dismissed', dismissal_reason = 'false_positive'`)
-	before := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'vulnerability.finding.reopened'`)
+	// The replica runs the role all: its shipper moves the entries to the store within the ship interval.
+	before := len(e.st.Journal(t, reopened))
 
 	e.st.Exec(`UPDATE vuln_advisory SET severity = 'critical', cvss_score = 9.8, modified = now() + interval '1 hour'`)
 	e.queue("npm", "MAL-2026-0042", "GHSA-aaaa-aaaa-0042")
@@ -31,15 +33,16 @@ func TestR_VULN_012_AReopenThatSetsABlockIsJournaled(t *testing.T) {
 			t.Fatalf("%s is %q after the material change, want needs_triage (reopened)", name, got)
 		}
 	}
-	if got := e.events("vulnerability.finding.reopened"); got != 2 {
+	if got := e.events(reopened); got != 2 {
 		t.Fatalf("%d reopened events, want 2", got)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'vulnerability.finding.reopened'`) - before; n != 1 {
-		t.Fatalf("%d journal rows of the reopens, want 1: the malicious one sets a block, the other none", n)
+	js := e.st.Journal(t, reopened)
+	if n := len(js) - before; n != 1 {
+		t.Fatalf("%d journal entries of the reopens, want 1: the malicious one sets a block, the other none", n)
 	}
 	var entry map[string]string
-	raw := e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = 'vulnerability.finding.reopened'`)
-	if err := json.Unmarshal([]byte(raw), &entry); err != nil {
+	raw := js[len(js)-1].Raw
+	if err := json.Unmarshal(raw, &entry); err != nil {
 		t.Fatal(err)
 	}
 	id := e.st.Text(`SELECT id::text FROM vuln_finding WHERE package_name = 'quader-test-mal'`)

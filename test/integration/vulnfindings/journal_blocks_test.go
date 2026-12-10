@@ -28,13 +28,17 @@ import (
 
 const statusChanged = "vulnerability.finding.status_changed"
 
-// outboxEntries lists the journal entries of an event in the order they were written.
+// outboxEntries lists the journal entries of an event in the order they were written, in the outbox or already shipped: the
+// replica of the role all ships them to the store within the ship interval.
 func (e *env) outboxEntries(event string) []map[string]string {
 	e.t.Helper()
-	raw := e.st.Text(`SELECT COALESCE(jsonb_agg(entry ORDER BY at, id), '[]'::jsonb)::text FROM revocation_outbox WHERE event = $1`, event)
 	var out []map[string]string
-	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		e.t.Fatal(err)
+	for _, j := range e.st.Journal(e.t, event) {
+		var m map[string]string
+		if err := json.Unmarshal(j.Raw, &m); err != nil {
+			e.t.Fatal(err)
+		}
+		out = append(out, m)
 	}
 	return out
 }

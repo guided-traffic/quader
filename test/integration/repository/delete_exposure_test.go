@@ -42,10 +42,14 @@ func TestH164_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 		if e, _ := d["epoch"].(float64); e < 1 {
 			t.Errorf("epoch = %v", d["epoch"])
 		}
-		// The journal entry is the revocation_outbox row of the event's id, written in
-		// the same transaction (R-EP-020).
-		if e.scalar(`SELECT count(*) FROM revocation_outbox o JOIN audit_event a ON a.id = o.id
-			WHERE a.action = $1 AND a.repository = $2 AND a.details->>'name' = $3`, exposureDeleted, ev.Subject, name) < 1 {
+		// The journal entry carries the event's id, written in the same transaction
+		// (R-EP-020). The worker ships it, so it is in the outbox or in the store.
+		var ids []string
+		for _, j := range e.stack.Journal(t, exposureDeleted) {
+			ids = append(ids, j.ID)
+		}
+		if e.scalar(`SELECT count(*) FROM audit_event a WHERE a.id::text = ANY($1::text[])
+			AND a.action = $2 AND a.repository = $3 AND a.details->>'name' = $4`, ids, exposureDeleted, ev.Subject, name) < 1 {
 			t.Error("the event carries no journal entry (R-EP-020)")
 		}
 	}

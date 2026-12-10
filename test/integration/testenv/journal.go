@@ -20,6 +20,8 @@ type JournalEntry struct {
 	ID    string
 	Event string
 	Entry map[string]any
+	// Raw is the entry as JSON, for a test that hands it on (a replay) or decodes it into a type of its own.
+	Raw json.RawMessage
 	// Shipped is true for an entry read from the object store: the shipper had moved it out of revocation_outbox.
 	Shipped bool
 }
@@ -46,6 +48,7 @@ func (s *Stack) Journal(tb testing.TB, event string) []JournalEntry {
 		if err := json.Unmarshal([]byte(raw), &e.Entry); err != nil {
 			return fmt.Errorf("the entry of outbox row %s: %w", e.ID, err)
 		}
+		e.Raw = json.RawMessage(raw)
 		seen[e.ID] = true
 		out = append(out, e)
 		return nil
@@ -71,7 +74,7 @@ func (s *Stack) Journal(tb testing.TB, event string) []JournalEntry {
 		if o.Event != event {
 			return nil
 		}
-		e := JournalEntry{ID: o.ID, Event: o.Event, Shipped: true}
+		e := JournalEntry{ID: o.ID, Event: o.Event, Raw: o.Entry, Shipped: true}
 		if err := json.Unmarshal(o.Entry, &e.Entry); err != nil {
 			return fmt.Errorf("the entry of %s: %w", key, err)
 		}

@@ -344,8 +344,14 @@ func TestR_CUR_016_WhatWasExaminedIsRemovedAfterItsDaysOrADiscard(t *testing.T) 
 		if r.itemCount(rRemote, remoteTarball(p.Name, v3)) != 0 || r.examined(p.Name, v3) != 0 {
 			t.Error("the discarded version is stored")
 		}
-		if n := r.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'remote.examination.discarded'
-			AND entry->>'name' = $1 AND entry->>'version' = $2`, p.Name, v3); n != 1 {
+		// The replica runs the role all: its shipper may have moved the entry to the store by now.
+		n := 0
+		for _, j := range r.st.Journal(t, "remote.examination.discarded") {
+			if j.Entry["name"] == p.Name && j.Entry["version"] == v3 {
+				n++
+			}
+		}
+		if n != 1 {
 			t.Errorf("%d journal entries of the discard, want 1", n)
 		}
 	})

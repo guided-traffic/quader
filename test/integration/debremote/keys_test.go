@@ -156,8 +156,14 @@ func TestR_DEB_020_AReleaseAnotherKeyAlsoVerifiesIsVerifiedAgainByTheJobWithoutA
 	if n := e.stub.Counts().Total(); n != 0 {
 		t.Errorf("the re-verification sent the stub %d requests: %+v", n, e.stub.Counts().Entries)
 	}
-	// The removal is journaled as a part of repository.narrowed.
-	if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'repository.narrowed' AND entry::text LIKE '%debUpstreamKeysRemoved%' AND entry::text LIKE '%' || $1 || '%'`, first); n != 1 {
+	// The removal is journaled as a part of repository.narrowed; the replica's shipper may have moved the entry to the store by now.
+	n := 0
+	for _, j := range e.st.Journal(t, "repository.narrowed") {
+		if s := string(j.Raw); strings.Contains(s, "debUpstreamKeysRemoved") && strings.Contains(s, first) {
+			n++
+		}
+	}
+	if n != 1 {
 		t.Errorf("journal entries of the removal = %d", n)
 	}
 }
