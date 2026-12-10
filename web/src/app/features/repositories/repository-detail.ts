@@ -1366,7 +1366,13 @@ export class RepositoryDetail implements HasUnsavedChanges {
     });
     if (answer === null) return;
     try {
-      const outcome = await this.api.delete(this.ref(), newIdempotencyKey());
+      // A delete that leaves names the repository's claims kept to other members asks to confirm them (Q-REPO-530); each request
+      // takes a key of its own, as the server stores a refusal under its key.
+      const outcome = await this.shadowing.run(
+        (confirm) => this.api.delete(this.ref(), newIdempotencyKey(), false, confirm),
+        'delete',
+      );
+      if (outcome === null) return;
       // The deletion is accepted: the repository leaves the remembered places at once, also while its job runs (R-UI-167).
       this.frequent.forgetRepository(this.project(), this.key());
       if (outcome.done) await this.deleted();

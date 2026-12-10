@@ -307,6 +307,20 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     );
   });
 
+  it('A delete that leaves the names its claims kept to other members: both lists (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-delete', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: {
+          shadowed: Array.from({ length: 12 }, (_, i) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`),
+          unchecked: ['@platform-engineering/release-tooling'],
+          confirmation: 'c'.repeat(64),
+          action: 'delete',
+        },
+      }),
+    );
+  });
+
   it('A configuration change that shadows, asked again after its names changed: one list (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-changed', () =>
       openDialog(ShadowingDialog, {

@@ -75,6 +75,18 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(sends).toEqual([null, 'a'.repeat(64), 'b'.repeat(64)]);
   });
 
+  it('R-REPO-048 a delete that leaves the names its claims kept to other members says so and confirms with Delete repository', async () => {
+    const sends: (string | null)[] = [];
+    const result = TestBed.inject(ShadowingConfirm).run(write(sends, [refusal(['acme-x'], [], 'c'.repeat(64))]), 'delete');
+    await until(() => items('shadowing-shadowed').length > 0);
+    expect(document.querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Let other members answer for these names?');
+    expect(dialogEl()?.textContent).toContain("which this repository's claims kept to it until now");
+    expect(heads()).toEqual(['1 name replaced']);
+    document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
+    expect(await result).toBe('saved');
+    expect(sends).toEqual([null, 'c'.repeat(64)]);
+  });
+
   it('R-REPO-048 Cancel sends nothing more and leaves the change unsaved; any other refusal is not this dialog', async () => {
     const sends: (string | null)[] = [];
     const result = TestBed.inject(ShadowingConfirm).run(write(sends, [first]));

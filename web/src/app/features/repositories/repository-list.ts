@@ -60,6 +60,7 @@ import { Tooltip } from '../../shared/ui/tooltip';
 import { classFilterQuery, classFilterValues, classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from './repository-class';
 import { Busy } from '../../shared/ui/busy';
 import { QuotaSize, sizeCellTitle } from '../../shared/quota/quota-size';
+import { ShadowingConfirm } from './shadowing-dialog';
 
 /**
  * Whether the list's filters admit a repository, by the rules the server applies to the list (R-REPO-012): `q` a case-insensitive
@@ -136,6 +137,7 @@ export class RepositoryList {
   private readonly confirm = inject(Confirm);
   private readonly route = inject(ActivatedRoute);
   private readonly frequent = inject(FrequentPlaces);
+  private readonly shadowing = inject(ShadowingConfirm);
 
   /** Query parameters, bound by the router's component input binding. */
   readonly q = input<string | undefined>();
@@ -541,9 +543,13 @@ export class RepositoryList {
     this.applyFilter({ class: null, format: null, state: null, ...(this.inProject() ? {} : { project: null }) });
   }
 
+  /**
+   * Delete asks for the key; a repository a virtual repository lists is asked again with the detach option (R-UI-020), and a delete
+   * that leaves names its claims kept to other members asks to confirm them (Q-REPO-530). Each request takes a key of its own: the
+   * server stores a refusal under the key it came with.
+   */
   protected async remove(row: RepositorySummary): Promise<void> {
     this.deleteFailure.set(null);
-    const idempotencyKey = newIdempotencyKey();
     let offerDetach = false;
     for (;;) {
       const answer = await this.confirm.ask({
@@ -560,7 +566,11 @@ export class RepositoryList {
       if (answer === null) return;
       try {
         const ref = refOf(row);
-        const outcome = await this.api.delete(ref, idempotencyKey, answer.checked);
+        const outcome = await this.shadowing.run(
+          (confirm) => this.api.delete(ref, newIdempotencyKey(), answer.checked, confirm),
+          'delete',
+        );
+        if (outcome === null) return;
         // The deletion is accepted: the repository leaves the remembered places at once, also while its job runs (R-UI-167).
         this.frequent.forgetRepository(row.project, row.key);
         if (outcome.done) this.gone(ref);

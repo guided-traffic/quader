@@ -127,8 +127,12 @@ export abstract class RepositoriesApi {
     etag: string,
     confirmShadowing?: string | null,
   ): Promise<Versioned<Repository>>;
-  /** `detach` also removes the repository from the virtual repositories that include it. */
-  abstract delete(ref: string, idempotencyKey: string, detach?: boolean): Promise<DeleteOutcome>;
+  /**
+   * `detach` also removes the repository from the virtual repositories that include it; `confirmShadowing` confirms the names a
+   * refusal `shadowing_unconfirmed` listed (Q-REPO-530). A refusal is stored under the Idempotency-Key, so a request after one takes
+   * a new key.
+   */
+  abstract delete(ref: string, idempotencyKey: string, detach?: boolean, confirmShadowing?: string | null): Promise<DeleteOutcome>;
   /**
    * `POST /api/v1/projects/{project}/repositories/{key}/move`: the repository in the target project (R-REPO-060); it
    * keeps its key, so the answer has the new qualified name.
@@ -213,10 +217,10 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     return { value: r.body, etag: r.etag ?? '' };
   }
 
-  async delete(ref: string, idempotencyKey: string, detach = false): Promise<DeleteOutcome> {
+  async delete(ref: string, idempotencyKey: string, detach = false, confirmShadowing: string | null = null): Promise<DeleteOutcome> {
     const r = await this.client.delete<{ job: JobReference } | null>(repositoryUrl(ref), {
       idempotencyKey,
-      params: detach ? { detach: true } : undefined,
+      params: { detach: detach || undefined, confirmShadowing: confirmShadowing ?? undefined },
     });
     return r.status === 202 && r.body ? { done: false, job: r.body.job } : { done: true };
   }

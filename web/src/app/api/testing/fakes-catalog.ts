@@ -681,14 +681,19 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     return { value: { ...structuredClone(next), warnings: warned }, etag: `"${this.version(key)}"` };
   }
 
-  deleteCalls: { key: string; idempotencyKey: string; detach: boolean }[] = [];
+  deleteCalls: { key: string; idempotencyKey: string; detach: boolean; confirmShadowing: string | null }[] = [];
+  /** The refusals the next deletes answer, one each, in order. */
+  deleteErrors: ApiError[] = [];
 
   override async delete(
     key: string,
     idempotencyKey: string,
     detach = false,
+    confirmShadowing: string | null = null,
   ): Promise<DeleteOutcome> {
-    this.deleteCalls.push({ key, idempotencyKey, detach });
+    this.deleteCalls.push({ key, idempotencyKey, detach, confirmShadowing });
+    const refusal = this.deleteErrors.shift();
+    if (refusal) throw refusal;
     if (this.deleteResult.done) this.repositories = this.repositories.filter((r) => refOf(r) !== key);
     return this.deleteResult;
   }

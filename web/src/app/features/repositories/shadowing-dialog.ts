@@ -16,14 +16,17 @@ export interface ShadowingData {
   readonly confirmation: string;
   /** The names changed since the caller confirmed the ones shown before: the dialog says so. */
   readonly changed?: boolean;
-  /** What the confirming button does: save the change (the repository screens), or switch a registry on (Upstream registries). */
+  /**
+   * What the confirming button does: save the change (the repository screens), switch a registry on (Upstream registries), or delete
+   * the repository whose claims kept the names (Q-REPO-530).
+   */
   readonly action?: ShadowingAction;
   /** The display name of the one registry a switch on turns on; absent for Switch all on, which says "the registries". */
   readonly registry?: string;
 }
 
-/** The act a confirmation completes: `save` a configuration change, `switch-on` a well-known registry. */
-export type ShadowingAction = 'save' | 'switch-on';
+/** The act a confirmation completes: `save` a configuration change, `switch-on` a well-known registry, `delete` a repository. */
+export type ShadowingAction = 'save' | 'switch-on' | 'delete';
 
 /** The names of a refusal `shadowing_unconfirmed`; null for every other error. */
 export function shadowingOf(error: ApiError): ShadowingData | null {
@@ -46,6 +49,8 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   template: `
     @if (switchOn) {
       <h2 quaderDialogTitle>{{ switchOnTitle() }}</h2>
+    } @else if (data.action === 'delete') {
+      <h2 quaderDialogTitle i18n="@@shadowing.delete.title">Let other members answer for these names?</h2>
     } @else {
       <h2 quaderDialogTitle i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
     }
@@ -55,6 +60,8 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       }
       @if (switchOn) {
         <p>{{ switchOnWhat() }}</p>
+      } @else if (data.action === 'delete') {
+        <p i18n="@@shadowing.delete.what">After the delete, the other members of the virtual repositories answer for these names, which this repository's claims kept to it until now.</p>
       } @else {
         <p i18n="@@shadowing.what">After this change, a local package answers for these names in place of what clients receive today.</p>
       }
@@ -90,6 +97,8 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       <button class="btn btn-confirm" type="button" data-testid="shadowing-confirm" (click)="confirm()">
         @if (data.action === 'switch-on') {
           <ng-container i18n="@@shadowing.confirm-switch-on">Switch on</ng-container>
+        } @else if (data.action === 'delete') {
+          <ng-container i18n="@@repo.delete.confirm">Delete repository</ng-container>
         } @else {
           <ng-container i18n="@@shadowing.confirm">Save and replace</ng-container>
         }
@@ -185,7 +194,9 @@ export class ShadowingDialog {
  * Runs a configuration write; a refusal `shadowing_unconfirmed` opens the dialog and, confirmed, runs the write again with the
  * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where the names changed by then, the server refuses again and the dialog
  * opens again with the new names. Every other failure is thrown as it came. The switch of a well-known registry asks the same way,
- * with `action` `switch-on`.
+ * with `action` `switch-on`, and the delete of a repository whose claims kept names, with `action` `delete`. The write makes a
+ * request of its own each time it is called: one with an Idempotency-Key takes a new key, since the refusal is stored under the key
+ * it came with.
  */
 @Injectable({ providedIn: 'root' })
 export class ShadowingConfirm {

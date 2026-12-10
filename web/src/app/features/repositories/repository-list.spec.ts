@@ -280,6 +280,56 @@ describe('Repository list', () => {
     expect(text(root)).toContain('Deleting');
   });
 
+  it('R-UI-020 R-REPO-048 a referenced repository is asked again with the detach option, a delete that leaves claimed names asks to confirm them, and each request has a key of its own', async () => {
+    const { root, fixture, get } = await renderScreen(RepositoryList, {
+      setup: (get) => {
+        const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+        fake.deleteErrors = [
+          new ApiError(409, { code: 'repository_referenced', detail: 'The repository is referenced by the virtual repositories all.' }, null),
+          new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'Deleting the repository would let…', shadowed: ['acme-x'], unchecked: [], confirmation: 'c'.repeat(64) }, null),
+        ];
+        fake.deleteResult = { done: false, job: { id: 'job-1', kind: 'repository-delete', state: 'queued', href: '/api/v1/system/jobs/job-1' } };
+      },
+    });
+    const body = root.ownerDocument.body;
+    const ask = async () => {
+      type(body.querySelector<HTMLInputElement>('#confirm-name')!, 'generic-local');
+      await settle(fixture);
+    };
+    const row = [...root.querySelectorAll('tbody tr')].find((r) => r.textContent?.includes('generic-local'))!;
+    row.querySelector<HTMLButtonElement>('button[aria-label="Actions for generic-local"]')!.click();
+    await settle(fixture);
+    button(body.querySelector<HTMLElement>('.menu')!, 'Delete').click();
+    await settle(fixture);
+    await ask();
+    button(body, 'Delete repository').click();
+    await settle(fixture);
+
+    // Asked again with the detach option.
+    await ask();
+    body.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.click();
+    await settle(fixture);
+    button(body, 'Delete repository').click();
+    await settle(fixture);
+
+    // The names the repository's claims kept, with the delete's own title and button.
+    expect(body.querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Let other members answer for these names?');
+    expect([...body.querySelectorAll('[data-testid="shadowing-shadowed"] li')].map((li) => li.textContent?.trim())).toEqual(['acme-x']);
+    const confirm = body.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!;
+    expect(confirm.textContent?.trim()).toBe('Delete repository');
+    confirm.click();
+    await settle(fixture);
+
+    const calls = (get(RepositoriesApi) as FakeRepositoriesApi).deleteCalls;
+    expect(calls.map((c) => [c.detach, c.confirmShadowing])).toEqual([
+      [false, null],
+      [true, null],
+      [true, 'c'.repeat(64)],
+    ]);
+    expect(new Set(calls.map((c) => c.idempotencyKey)).size).toBe(3);
+    expect(text(root)).toContain('Deleting');
+  });
+
   it('R-UI-167 a repository deleted from its row leaves the remembered places at once, and opening it while its job runs records nothing', async () => {
     const store = 'quader.frequent.00000000-0000-0000-0000-000000000001';
     browserStorage.clear('local');

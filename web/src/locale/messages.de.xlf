@@ -21144,7 +21144,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:114</note>
         <note category="location">src/app/features/guides/guide-format.ts:171</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:461</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:463</note>
         <note category="location">src/app/features/search/search-files.ts:316</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:119</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:187</note>
@@ -23395,7 +23395,7 @@
     <unit id="repo.col.repository">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:437</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:439</note>
         <note category="location">src/app/features/search/search-results.ts:456</note>
       </notes>
       <segment>
@@ -23408,8 +23408,8 @@
         <note category="location">src/app/features/guides/guide-format.ts:162</note>
         <note category="location">src/app/features/repositories/repository-list.html:42,44</note>
         <note category="location">src/app/features/repositories/repository-list.html:47</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:368</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:440</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:370</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:442</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -23423,8 +23423,8 @@
         <note category="location">src/app/features/repositories/repository-detail.html:647,648</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:372</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:444</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:374</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:446</note>
         <note category="location">src/app/features/search/search-results.ts:461</note>
       </notes>
       <segment>
@@ -23435,7 +23435,7 @@
     <unit id="repo.help.class">
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:168</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:445</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:447</note>
         <note category="location">src/app/features/search/search-results.ts:462</note>
       </notes>
       <segment>
@@ -43562,7 +43562,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:649,650</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:370</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:372</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -43801,7 +43801,7 @@
     <unit id="repo.col.activity">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:666,667</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:455</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:457</note>
       </notes>
       <segment>
         <source>Last activity</source>
@@ -44295,7 +44295,7 @@
     <unit id="repo.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1360</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:550</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:556</note>
       </notes>
       <segment>
         <source>Delete repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -44305,7 +44305,7 @@
     <unit id="repo.delete.text">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1362</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:552</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:558</note>
       </notes>
       <segment>
         <source>The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.</source>
@@ -44315,7 +44315,8 @@
     <unit id="repo.delete.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1364</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:554</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:560</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -44324,7 +44325,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1398</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1404</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -44333,7 +44334,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1416</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1422</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -44342,7 +44343,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1418</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1424</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -44351,7 +44352,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1420</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1426</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -44360,7 +44361,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1429</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1435</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -44369,8 +44370,8 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1443</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:599</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1449</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:609</note>
       </notes>
       <segment>
         <source>Deleting repository <ph id="0" equiv="key" disp="this.ref()"/> failed. Its row is kept; try again.</source>
@@ -44379,8 +44380,8 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1448</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:589</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1454</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:599</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> deleted.</source>
@@ -44389,8 +44390,8 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1453</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:501</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1459</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:503</note>
       </notes>
       <segment>
         <source>Repository deletion</source>
@@ -44399,7 +44400,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1459</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1465</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -44408,7 +44409,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1462</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1468</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -44417,7 +44418,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1465</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1471</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -44426,7 +44427,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1466</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1472</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -44698,7 +44699,7 @@
     <unit id="repo.filter.state">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:83</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:374</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:376</note>
       </notes>
       <segment>
         <source>State</source>
@@ -44708,7 +44709,7 @@
     <unit id="repo.filter.inactive">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:89,91</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:374</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:376</note>
       </notes>
       <segment>
         <source>Disabled only</source>
@@ -44763,7 +44764,7 @@
     </unit>
     <unit id="repo.list.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:250</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:252</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -44772,7 +44773,7 @@
     </unit>
     <unit id="repo.list.ask">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:266</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:268</note>
       </notes>
       <segment>
         <source>Ask <ph id="0" equiv="owners" disp="owners.join(&apos;, &apos;)"/> for access or a new repository.</source>
@@ -44781,7 +44782,7 @@
     </unit>
     <unit id="repo.list.across">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:269</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:271</note>
       </notes>
       <segment>
         <source>The repositories you can see, in every project. A new repository is created in its project.</source>
@@ -44790,7 +44791,7 @@
     </unit>
     <unit id="repo.system.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:361</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:363</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:298</note>
       </notes>
       <segment>
@@ -44800,7 +44801,7 @@
     </unit>
     <unit id="repo.system.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:362</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:364</note>
       </notes>
       <segment>
         <source>Quader writes these repositories itself, and its scanners read them.</source>
@@ -44809,7 +44810,7 @@
     </unit>
     <unit id="repo.system.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:363</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:365</note>
       </notes>
       <segment>
         <source>No system repository matches.</source>
@@ -44818,7 +44819,7 @@
     </unit>
     <unit id="repo.list.search">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:378</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:380</note>
       </notes>
       <segment>
         <source>Filter repositories</source>
@@ -44827,7 +44828,7 @@
     </unit>
     <unit id="repo.list.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:406</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:408</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -44836,7 +44837,7 @@
     </unit>
     <unit id="repo.list.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:407</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:409</note>
       </notes>
       <segment>
         <source>There is no repository yet.</source>
@@ -44845,7 +44846,7 @@
     </unit>
     <unit id="repo.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:408</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:410</note>
       </notes>
       <segment>
         <source>No repository matches.</source>
@@ -44854,7 +44855,7 @@
     </unit>
     <unit id="repo.col.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:449</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:451</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -44863,7 +44864,7 @@
     </unit>
     <unit id="repo.help.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:451</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:453</note>
       </notes>
       <segment>
         <source>The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.</source>
@@ -44872,7 +44873,7 @@
     </unit>
     <unit id="repo.help.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:456</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:458</note>
       </notes>
       <segment>
         <source>The last time a client read from or wrote to the repository. A dash means nothing has been recorded yet.</source>
@@ -44881,7 +44882,7 @@
     </unit>
     <unit id="repo.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:510</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:512</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="key" disp="row.key"/></source>
@@ -44890,7 +44891,7 @@
     </unit>
     <unit id="repo.delete.detach">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:557</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:563</note>
       </notes>
       <segment>
         <source>Also remove it from the virtual repositories that include it</source>
@@ -46720,9 +46721,18 @@
         <target>Tage, die ein Image nach dem Verlust seines letzten Tags für das Ziehen über seinen Digest behalten wird, gezählt ab dem späteren Zeitpunkt von Tag-Verlust und letztem Ziehen über den Digest; danach wird es entfernt. Ohne eigenen Wert folgt das Repository dem der Installation, 90 Tage, sofern ein Administrator ihn nicht geändert hat.</target>
       </segment>
     </unit>
+    <unit id="shadowing.delete.title">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:53,55</note>
+      </notes>
+      <segment>
+        <source>Let other members answer for these names?</source>
+        <target>Andere Mitglieder für diese Namen antworten lassen?</target>
+      </segment>
+    </unit>
     <unit id="shadowing.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:50,52</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:55,57</note>
       </notes>
       <segment>
         <source>Replace packages in the virtual repository?</source>
@@ -46731,16 +46741,25 @@
     </unit>
     <unit id="shadowing.changed">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:54,56</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:59,61</note>
       </notes>
       <segment>
         <source>The names changed since you were asked. Check them again.</source>
         <target>Die Namen haben sich geändert, seit Sie gefragt wurden. Prüfen Sie sie erneut.</target>
       </segment>
     </unit>
+    <unit id="shadowing.delete.what">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:64,66</note>
+      </notes>
+      <segment>
+        <source>After the delete, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
+        <target>Nach dem Löschen antworten die anderen Mitglieder der virtuellen Repositorys für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
+      </segment>
+    </unit>
     <unit id="shadowing.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:59,61</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:66,68</note>
       </notes>
       <segment>
         <source>After this change, a local package answers for these names in place of what clients receive today.</source>
@@ -46749,7 +46768,7 @@
     </unit>
     <unit id="shadowing.switch-on.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:81,83</note>
       </notes>
       <segment>
         <source>A registry could not be asked whether it serves these; it may serve them as well.</source>
@@ -46758,7 +46777,7 @@
     </unit>
     <unit id="shadowing.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:76,78</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:83,85</note>
       </notes>
       <segment>
         <source>A remote repository could not be asked whether it serves these; they may be replaced as well.</source>
@@ -46767,7 +46786,7 @@
     </unit>
     <unit id="shadowing.hint">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:86,88</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:93,95</note>
       </notes>
       <segment>
         <source>The audit log records each name.</source>
@@ -46776,7 +46795,7 @@
     </unit>
     <unit id="confirm.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:89,90</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:96,97</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:59,60</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:113,114</note>
         <note category="location">src/app/features/upstream/upstream-actions.ts:50,51</note>
@@ -46789,7 +46808,7 @@
     </unit>
     <unit id="shadowing.confirm-switch-on">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:92,94</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:99,100</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -46798,7 +46817,7 @@
     </unit>
     <unit id="shadowing.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:94,96</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:103,105</note>
       </notes>
       <segment>
         <source>Save and replace</source>
@@ -46807,7 +46826,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:149</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:158</note>
       </notes>
       <segment>
         <source>Switch on <ph id="0" equiv="name" disp="name"/> beside local packages?</source>
@@ -46816,7 +46835,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:150</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:159</note>
       </notes>
       <segment>
         <source>Switch on the registries beside local packages?</source>
@@ -46825,7 +46844,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:156</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:165</note>
       </notes>
       <segment>
         <source>After switching on, <ph id="0" equiv="name" disp="name"/> answers for these names in every virtual repository that lists it, beside the local packages clients receive today.</source>
@@ -46834,7 +46853,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:157</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:166</note>
       </notes>
       <segment>
         <source>After switching on, the registries answer for these names in every virtual repository that lists them, beside the local packages clients receive today.</source>
@@ -46843,7 +46862,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:164</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:173</note>
       </notes>
       <segment>
         <source>1 name served from upstream as well</source>
@@ -46852,7 +46871,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:165</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:174</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names served from upstream as well</source>
@@ -46861,7 +46880,7 @@
     </unit>
     <unit id="shadowing.shadowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:168</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:177</note>
       </notes>
       <segment>
         <source>1 name replaced</source>
@@ -46870,7 +46889,7 @@
     </unit>
     <unit id="shadowing.shadowed-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:169</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:178</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names replaced</source>
@@ -46879,7 +46898,7 @@
     </unit>
     <unit id="shadowing.unchecked-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:175</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:184</note>
       </notes>
       <segment>
         <source>1 name not checked</source>
@@ -46888,7 +46907,7 @@
     </unit>
     <unit id="shadowing.unchecked-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:176</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:185</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names not checked</source>
