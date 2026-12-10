@@ -24,17 +24,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work, not started
 
-- **NuGet metadata reindex** ([R-NUGET-025](../spec/formats/nuget.md#r-nuget-025--metadata-reindex)): the re-parse of every
+- **NuGet metadata reindex** (in work; [R-NUGET-025](../spec/formats/nuget.md#r-nuget-025--metadata-reindex)): the re-parse of every
   stored `.nupkg` is not built, and the reindex has no screen (API only; Debian's index state has the action).
-- **npm deploy without the npm client** ([R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)):
+- **npm deploy without the npm client** (in work; [R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)):
   `PUT /files/…` with a `.tgz` and the deploy dialog; `/files/` answers 409 for npm today.
-- **Other paths for older data, to decide** (the cleanup of 2026-12-09 removed the sort-key fill and `nuget-contents`, which only
+- **Other paths for older data** (in work; the cleanup of 2026-12-09 removed the sort-key fill and `nuget-contents`, which only
   older rows needed, and left these because none is clearly migration-only): Q-API-430's read fallback for versions without a stored
   sort key (needs a NOT NULL step first: migrations 00116, 00123 and 00126 can leave NULL keys after a format's answer changes); the
   vulnerability backfill of Q-VULN-67 (probably migration-only; open: a version row deleted while its cached item stays); the text
   folds of `quader migrate` (Q-HA-511, they also serve new columns); the `describe` entries deb-contents, oci-describe, the Ansible
   reindex and NuGet's symbol-index port; `dependents.Fill` and `runtimes.Fill` (used after a restore).
-- **Permission explainer, the rest** ([R-UI-028](../spec/api-and-ui.md#r-ui-028--effective-permission-explainer)): the entry
+- **Permission explainer, the rest** (in work; [R-UI-028](../spec/api-and-ui.md#r-ui-028--effective-permission-explainer)): the entry
   point in a file's Details, the no-access state, the claim tester.
 - **Remote curation, the rest of T-24**: Debian's long descriptions and **Read the index**
   ([Q-CUR-62](../spec/remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)),
@@ -44,32 +44,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   Debian's advisories name source packages and releases; match a `.deb` by both.
 - **Debian upload dialog**: a `.deb` is uploaded only by `PUT upload/<file>?distribution=&component=`; the screens have upload
   dialogs for NuGet and Ansible only. Low priority.
-- **The platform matrix starts no pod**: [R-HA-049](../spec/ha-and-helm.md#r-ha-049--platform-prerequisites-and-network-locality)
+- **A disabled remote of a project has no control that deletes its cache**
+  ([H-2899](../spec/api-and-ui.md#h-2899--a-disabled-remote-of-a-project-has-no-control-that-deletes-its-cache)): the endpoint serves it, only the
+  registries of the admin area show the action.
+- **The platform matrix starts no pod** (in work): [R-HA-049](../spec/ha-and-helm.md#r-ha-049--platform-prerequisites-and-network-locality)
   is partly built ([H-805](../spec/ha-and-helm.md#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)); the smoke
   subset of R-HA-052 on the `k8s-matrix` legs is missing. The beta's one exit criterion named as not met.
-- **A glossary check** (in work): a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
-  `web/scripts/i18n-check.mjs` checks long compounds only).
-- **The coverage line's reasons link nowhere** (in work): a repository's own scanning switch and `matchPublicAdvisories` have no screen (API
-  only), so the lines `off_repository`, `not_matched` and `unknown_upstream` of the report (Q-UI-1870) link once repository settings
-  have that section.
-- **Self-refreshing lists' sort keys** (in work): after the job list's double row, the other sixteen lists that page and refresh themselves
-  were never checked for a stable keyset order.
-- **Signature repairs' leftovers**: a refreshed public Sigstore root raises the anchor epoch but computes no `log_entry_invalid`
+- **Signature repairs' leftovers** (in work): a refreshed public Sigstore root raises the anchor epoch but computes no `log_entry_invalid`
   verdict again; removing a block a check names fails on the foreign key and is retried; the lock order's freedom from deadlock is
   reasoned, not shown against PostgreSQL.
-- **UI points builders reported and nobody reworked** (in work): a refused version's install box still offers its command beside the banner
-  (malware or signature refusal); a previous signing identity's expiry is grey where an expired anchor's date is amber;
-  the project switcher lists Upstream under **Your projects**; the spec, the security page, the chart's values comment and Go comments still speak of "your company's CA", where Quader is for
-  anyone and a CA may be anyone's (the owner, 2026-12-09; the screens say "your CA" since 2026-12-09); the remote form's "The credential
-  is sent to …" puts its full stop alone on a line at 390 px when a long host is typed;
-  the claim tester's trace tables scroll sideways at 390 px (R-CI-024 P4's render walk, the first to evaluate claims).
-  Check each on the current screens, rework what holds.
-
-- **Delete a switched-off remote's cache** (R-UI-011, not built, in work): asked on 2026-12-03 and decided by the development agent on
-  2026-12-09 from his rules (simple by default, details on demand): the remote's detail view offers the action with a
-  confirmation, the status sentence links to it; the cleanup rules on remotes stay the automatic path.
 
 ## 3 · Findings of tests and CI
+
+- **R-HA-057's bound missed in `e2e (npm-ha)`** (in work): in the nightly 48331244665 (`5df1cd1ed`) degraded cleared 16.1 s after Valkey
+  returned from its five-minute outage, against open_duration + health_check_interval + 5 s = 15 s; no kind leg ran beside it in the
+  fault window (15:30 to 15:35 UTC). Find whether the product or the measurement (the monitor reads `/readyz` about once a second)
+  takes the extra second, and fix that one.
 
 - **Render mocks are untyped, and a lander's walk picks screens by name** (in work): R-CI-024 made `claimGroups` part of every
   claim tester answer; the render mock in `web/e2e/renders/server-texts.ts` lacked it, no type check saw it, and the landing's render
