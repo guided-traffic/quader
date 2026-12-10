@@ -22,6 +22,8 @@ The session of 2026-12-10 analyses and plans the new formats only, it builds non
 - **In work (a builder, 2026-12-10): what the first publish's race fix (403d7d67e) left unchecked.** A repository's delete whose claim
   decided a name asks nothing (R-REPO-048 "Configuration changes" names neither it nor its reason); the race against the well-known
   switch-on and the pin rules is untested; the lock order of **Switch all on** against the publish's commit step is unread.
+- **In work (a test builder, 2026-12-10): the chart tests take 350 to 420 s on the runner** (161 s locally, 115 tests, none in
+  parallel, 52 s of them in `TestR_VULN_024_PromtoolRules`) and hit `go test`'s 10-minute timeout in 48603140441, which held the release.
 
 ## 3 · Findings of tests and CI
 
