@@ -1067,6 +1067,24 @@ flowchart LR
 | `TestR_CI_024_AMappingBodyCarriesTheDerivedGrantKinds`, `TestR_CI_024_TheDryRunAndTheRecordShowWhatWasDerived` of [ci_mappings_api_test.go](../../internal/api/v1/ci_mappings_api_test.go) | unit | milliseconds; the decode and the read of the three kinds, `claimGroups`, `derived` |
 | the use-time subtests of `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` of [derived_exchange_test.go](../../test/integration/ci/derived_exchange_test.go) | integration, area `ci`, in process | part of its run; four npm tarballs of a few hundred bytes: the bound with and without the user's deploy, the read cap, the record's API shape, the refused switch to public, a user disabled while the token lives |
 
+### What a bound token costs a listing
+
+Measured once on 2026-12-10 by `TestMeasureBoundCITokenListing` of [listing_measure_test.go](../../test/integration/ci/listing_measure_test.go),
+a measurement that runs only with `QUADER_TEST_MEASURE_CI_LISTING=1` (its comment has both commands). A generic repository of 3,000 file
+rows of one byte is listed whole through `/files/` (one page) by three subjects that read it through the same policy, 51 times each,
+interleaved, against one web replica in process. The evaluations are counted in a second build with atomic coverage counters of
+`internal/authz`, which reports no time.
+
+| Subject | Evaluations per listing | Of them the user's own | Median (min to max), load 14 | Median, load 43 to 57 |
+|---|---|---|---|---|
+| a user's token | 3,002 | 0 | 15 ms (12 to 28) | 25 ms |
+| CI token, unbound mapping | 3,002 | 0 | 16 ms (13 to 29) | 22 ms |
+| CI token, mapping bound to that user | 6,004 | 3,002 | 19 ms (16 to 32) | 28 ms |
+
+Measured: a bound mapping doubles the evaluator's calls, one decision of the user per row; the memo saves none of them within a
+listing, since `userAnswers` keys on the path (read in the code). Derived from the medians: about 1 µs a row, 3 ms of 19 ms at 3,000
+rows. The two calls beyond the rows belong to the request itself; which decisions they are was not traced.
+
 ## The writer of a mapping (Q-AUTHZ-430)
 
 A mapping records the user who last created or replaced it (`ci_mappings.written_by`, `writer_was_external`, migration
