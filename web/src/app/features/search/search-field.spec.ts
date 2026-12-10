@@ -78,11 +78,19 @@ async function answered(fixture: Parameters<typeof settle>[0], root: HTMLElement
 }
 
 /**
- * How much earlier than its delay a timer may fire, measured by `performance.now()`: the event loop counts whole milliseconds. A
- * pause of the field is checked as a lower bound on the times the fake recorded, which a loaded host only lengthens; the spec never
- * waits a time of its own to show that something was not sent yet.
+ * Puts the field on the test's clock (`setTimeout`, `Date`, `performance`) and returns the step that lets `ms` of it pass and settles
+ * the screen. No time passes but the steps, so a pause of the field is shown to end neither a millisecond early nor late; a bound on
+ * the host's clock showed only that it was not early, and a loaded host stretched what it measured. Call it after the screen has
+ * rendered; a helper that waits on the host's clock (`answered`, `waitUntil`) does not run on it.
  */
-const EARLY_MS = 5;
+function steppedClock(fixture: Parameters<typeof settle>[0]): (ms: number) => Promise<void> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  onTestFinished(() => void vi.useRealTimers());
+  return async (ms) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await settle(fixture);
+  };
+}
 
 /** Waits until the field has sent its `n`th request: for a request the fake holds, whose answer does not come. */
 async function requested(fixture: Parameters<typeof settle>[0], search: FakeSearchApi, n: number): Promise<void> {
@@ -253,14 +261,18 @@ describe('Live suggestions (R-UI-097)', () => {
   it('R-UI-097 one request 250 ms after the last key, with the kinds of the filter; a superseded text sends nothing', async () => {
     const { root, fixture, search } = await render('sam');
     await open(fixture, root);
-    // 'ven' schedules its request at once; 'vend' supersedes it before its pause is over, whatever the host's load.
+    const step = steppedClock(fixture);
+    // 'vend' supersedes 'ven' 100 ms into its pause: nothing leaves when the pause of 'ven' would have ended, and 'vend' leaves 250 ms
+    // after its own key, not a millisecond earlier.
     typeText(root, 'ven');
-    const last = performance.now();
+    await step(100);
     typeText(root, 'vend');
+    await step(249);
     expect(search.requests).toHaveLength(0);
-    await answered(fixture, root);
+    await step(1);
     expect(search.requests.map((r) => [r.q, r.kinds?.join(','), r.limit])).toEqual([['vend', 'repository,package,file,project,documentation', 5]]);
-    expect(search.sentAt[0]! - last).toBeGreaterThanOrEqual(250 - EARLY_MS);
+    vi.useRealTimers();
+    await answered(fixture, root);
     expect(groupNames(root)).toEqual(['Repositories']);
     const first = options(root)[0]!;
     expect(spokenText(first)).toBe('npm-vendor · web-frontend');
@@ -390,38 +402,31 @@ describe('Live suggestions (R-UI-097)', () => {
   it('R-UI-097 no match says so; a 429 shows its notice and sends nothing before Retry-After; another error says the suggestions are not available', async () => {
     const { root, fixture, search } = await render('sam');
     await open(fixture, root);
+    const step = steppedClock(fixture);
     typeText(root, 'zzz');
-    await answered(fixture, root);
+    await step(250);
     expect(status(root)).toBe('Nothing you may read matches “zzz”. Press Enter to search everything.');
     search.failure = new ApiError(429, { status: 429, code: 'rate_limited' }, null, 1);
     typeText(root, 'zzzz');
-    await answered(fixture, root);
+    await step(250);
     expect(status(root)).toBe('Too many searches. Suggestions return in 1 s.');
     const sent = search.requests.length;
-    // The request the 429 answered went out before the answer that set the pause.
-    const limited = search.sentAt[sent - 1]!;
     search.failure = new ApiError(500, null, null);
     typeText(root, 'zzzzz');
-    // the field sends again once Retry-After has passed, not 250 ms after the key, and its answer is the error
-    await waitUntil(fixture, () => search.requests.length > sent, 'the request after Retry-After');
-    await answered(fixture, root);
+    // The field sends again when Retry-After has passed since the 429 answered, not 250 ms after the key, and its answer is the error.
+    await step(999);
+    expect(search.requests).toHaveLength(sent);
+    await step(1);
     expect(search.requests.slice(sent).map((r) => r.q)).toEqual(['zzzzz']);
-    expect(search.sentAt[sent]! - limited).toBeGreaterThanOrEqual(1000 - EARLY_MS);
     expect(status(root)).toBe('Suggestions are not available.');
   });
 
   it('R-UI-097 an anonymous caller waits for three characters and 500 ms, and sends at most four requests in 4 s', async () => {
     const { root, fixture, search } = await render('anonymous');
     await open(fixture, root);
-    // The field's clock is the test's, stepped to the millisecond. On the host's clock the window was measured between the fake's
-    // records, which come after the field's own reads of the clock: a stall of the first request between the two (a loaded host)
-    // made 4 s measure 3993 ms. Stepped, no time passes but the steps, and a request is shown not to leave a millisecond early.
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
-    onTestFinished(() => void vi.useRealTimers());
-    const step = async (ms: number): Promise<void> => {
-      await vi.advanceTimersByTimeAsync(ms);
-      await settle(fixture);
-    };
+    // On the host's clock the window was measured between the fake's records, which come after the field's own reads of the clock: a
+    // stall of the first request between the two (a loaded host) made 4 s measure 3993 ms.
+    const step = steppedClock(fixture);
     typeText(root, 'we');
     await settle(fixture);
     // Two characters are no question: nothing is scheduled, so the list is not busy (a scheduled request makes it busy at once).
