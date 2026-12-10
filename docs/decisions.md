@@ -11352,10 +11352,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-176 questions on [spec/authorization.md](spec/authorization.md).
+179 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 176 questions</summary>
+<summary>Q-AUTHZ: 179 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11535,6 +11535,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-429](spec/authorization.md#q-authz-429--what-an-external-caller-is-told-where-it-cannot-issue) | What an external caller is told where it cannot issue | Decided by the development agent on 2026-12-09 | (a) One code, the reason and whom to ask | — |
 | [Q-AUTHZ-430](spec/authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is) | A credential reads as external while the user who issued it is | Decided by the development agent on 2026-12-09 | (b) At use | — |
 | [Q-AUTHZ-431](spec/authorization.md#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain) | The issuer of a credential is the user at the root of its chain | Decided by the development agent on 2026-12-09 | (a) The caller if it is a user, else the issuer of the token it presents | — |
+| [Q-AUTHZ-445](spec/authorization.md#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles) | A provisioning token administers the configuration, not content, credentials or roles | Decided by the development agent on 2026-12-10 | (a) A fixed bundle: `admin`'s capabilities without content, credentials, roles, security settings and audit; narrowed to projects on demand | — |
+| [Q-AUTHZ-446](spec/authorization.md#q-authz-446--whatever-its-rights-a-ci-token-never-issues-a-credential-binds-a-role-or-widens-its-own-choice) | Whatever its rights, a CI token never issues a credential, binds a role or widens its own choice | Decided by the development agent on 2026-12-10 | (a) A fixed guard, held by a test over the operations' declarations | — |
+| [Q-AUTHZ-447](spec/authorization.md#q-authz-447--a-provisioning-write-names-the-job-as-its-actor) | A provisioning write names the job as its actor | Decided by the development agent on 2026-12-10 | (a), for every event a CI token causes. | — |
 
 </details>
 
@@ -12105,10 +12108,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-97 questions on [spec/ci-federation.md](spec/ci-federation.md).
+102 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 97 questions</summary>
+<summary>Q-CI: 102 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12209,6 +12212,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-110](spec/ci-federation.md#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo) | `pull_request_target` is refused on GitHub and Forgejo | Decided by the development agent on 2026-12-09 | (a) The profile's `forkEvents` refuse it with `fork_pipeline_refused` | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) |
 | [Q-CI-111](spec/ci-federation.md#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself) | A private issuer is a CI of the organization itself | Decided by the owner on 2026-12-09 | (a), the owner's. | — |
 | [Q-CI-112](spec/ci-federation.md#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens) | The bundle records whether the issuer is public, and switching an issuer public ends its tokens | Decided by the development agent on 2026-12-10 | (a) The bundle carries `publicIssuer` as the exchange read it; switching the issuer public revokes its tokens | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
+| [Q-CI-120](spec/ci-federation.md#q-ci-120--a-provisioning-pipeline-is-a-mapping-of-its-own-tier-chosen-from-a-pick) | A provisioning pipeline is a mapping of its own tier, chosen from a pick | Decided by the development agent on 2026-12-10 | (a) A mapping of the tier `provisioning` with its own routes | — |
+| [Q-CI-121](spec/ci-federation.md#q-ci-121--a-provisioning-mapping-contributes-only-when-the-exchange-asks-for-admin) | A provisioning mapping contributes only when the exchange asks for admin | Decided by the development agent on 2026-12-10 | (a) Only with the scope item `admin` | — |
+| [Q-CI-122](spec/ci-federation.md#q-ci-122--a-provisioning-pipeline-is-pinned-like-a-write-and-by-its-environment-where-the-ci-system-has-one) | A provisioning pipeline is pinned like a write, and by its environment where the CI system has one | Decided by the development agent on 2026-12-10 | (a); the warning is a save warning, as `unpinned_condition` is (R-CI-010), and the list shows it. | — |
+| [Q-CI-123](spec/ci-federation.md#q-ci-123--the-gate-admits-a-provisioning-token-on-declared-operations-only) | The gate admits a provisioning token on declared operations only | Decided by the development agent on 2026-12-10 | (a) An allow-list: `x-quader-ci: provisioning` on each admitted operation | — |
+| [Q-CI-124](spec/ci-federation.md#q-ci-124--a-projects-provisioning-pipeline-follows-the-installations) | A project's provisioning pipeline follows the installation's | Decided by the development agent on 2026-12-10 | (a) The administrators' choice first, a project's later as R-CI-041 | — |
 
 </details>
 
@@ -14584,6 +14592,22 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | — |
 
 </details>
+
+### Q-TFP
+
+9 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-TFP-1](spec/terraform-provider.md#q-tfp-1--the-provider-is-built-on-the-plugin-framework-for-terraform-111-and-opentofu-111) | The provider is built on the plugin framework for Terraform 1.11 and OpenTofu 1.11 | Decided by the development agent on 2026-12-10 | (a) terraform-plugin-framework, protocol 6, Terraform and OpenTofu from 1.11 | — |
+| [Q-TFP-2](spec/terraform-provider.md#q-tfp-2--the-provider-lives-in-this-repository-and-its-module) | The provider lives in this repository and its module | Decided by the development agent on 2026-12-10 | (a) This repository, this Go module | — |
+| [Q-TFP-3](spec/terraform-provider.md#q-tfp-3--the-provider-has-quaders-version-and-warns-on-a-different-server) | The provider has Quader's version and warns on a different server | Decided by the development agent on 2026-12-10 | (a) Quader's version, a warning on a different server | — |
+| [Q-TFP-4](spec/terraform-provider.md#q-tfp-4--the-client-is-generated-from-the-openapi-document) | The client is generated from the OpenAPI document | Decided by the development agent on 2026-12-10 | (a) oapi-codegen at its pin with `client: true` | — |
+| [Q-TFP-5](spec/terraform-provider.md#q-tfp-5--one-repository-resource-whose-format-blocks-are-generated) | One repository resource whose format blocks are generated | Decided by the development agent on 2026-12-10 | (a) One resource, typed common attributes, a generated block per format | — |
+| [Q-TFP-6](spec/terraform-provider.md#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read) | Updates are merge patches of what changed, guarded by the ETag of the last read | Decided by the development agent on 2026-12-10 | (a) Merge patch of the changed attributes, `If-Match` from private state | — |
+| [Q-TFP-7](spec/terraform-provider.md#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger) | A secret is a write-only argument with a version trigger | Decided by the development agent on 2026-12-10 | (a), with `secret_ref` beside it. | — |
+| [Q-TFP-8](spec/terraform-provider.md#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential) | No resource of the first cut issues a credential | Decided by the development agent on 2026-12-10 | (a) None in the first cut; later an ephemeral `quader_technical_token` for a static token | — |
+| [Q-TFP-9](spec/terraform-provider.md#q-tfp-9--the-provider-takes-a-ready-token-and-the-pipeline-exchanges-before-init) | The provider takes a ready token and the pipeline exchanges before init | Decided by the development agent on 2026-12-10 | (a) A ready token; the exchange is a step of the pipeline | — |
 
 ### Q-UI
 

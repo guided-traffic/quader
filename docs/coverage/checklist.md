@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 818 specified, 1,421 open. 1,477 spec requirements:
-830 cover catalog features, 647 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 818 specified, 1,421 open. 1,491 spec requirements:
+830 cover catalog features, 661 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>647 requirements</summary>
+<summary>661 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3291,6 +3291,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-CI-037 | Provider connections | P1 | [ci-federation.md](../spec/ci-federation.md) |
 | R-CI-038 | Picking a pipeline at the provider | P1 | [ci-federation.md](../spec/ci-federation.md) |
 | R-CI-039 | Every job of an issuer reads | P1 | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-040 | A pipeline an administrator chooses provisions the installation | P1 | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-041 | A project's Owner chooses a pipeline that provisions the project | P1 | [ci-federation.md](../spec/ci-federation.md) |
 | R-EP-002 | Endpoint identity comes from the listener | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-004 | TLS on endpoint listeners: certificates by SNI, wildcard certificates, reload | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-006 | Host-root binding: the reserved mechanism | MVP | [endpoints.md](../spec/endpoints.md) |
@@ -3597,6 +3599,18 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-STOR-113 | The link route answers its file, and every refusal alike | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-046 | Storage work per role and across replicas | MVP | [storage.md](../spec/storage.md) |
 | R-STOR-047 | Storage state in backups and restores | MVP | [storage.md](../spec/storage.md) |
+| R-TFP-001 | The provider, its framework and the CLIs it serves | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-002 | Versions, release and documentation | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-003 | Authentication | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-004 | What every resource does alike | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-005 | Projects | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-006 | Project members | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-007 | Repositories | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-008 | Secrets are write-only | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-009 | Policies and CI mappings | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-010 | Data sources | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-011 | The module `quader-project` | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
+| R-TFP-012 | The snippet of a provisioning pipeline | P1 | [terraform-provider.md](../spec/terraform-provider.md) |
 | R-VULN-014 | History and retention | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-054 | A write of findings is announced to what renders public state | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-038 | The grade of a version | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |

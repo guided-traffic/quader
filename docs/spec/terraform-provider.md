@@ -1,0 +1,507 @@
+# Terraform provider
+
+Status: specified, not built (2026-12-10). The decisions Q-TFP-1 to Q-TFP-9 are the development agent's; the questions only the owner
+answers are in the plan [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md#questions-for-the-owner). The
+pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
+[authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-447.
+
+The owner, 2026-12-10: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform Module/Provider brauchen um damit die
+provisionierung über die Pipeline laufen kann." And the same day: "Bedenke bitte dass wir für die Provisionierung von Quader zwar Token
+Auth unterstützen, aber es soll auch wieder möglich sein, die Provisionierung Ci-Token based vorzunehmen. Hierfür kann im Admin Panel
+eine Pipeline gewählt werden."
+
+This page specifies Quader's own Terraform provider `quader` and the module `quader-project`, with which a pipeline keeps a Quader
+installation's configuration in a Git repository and applies it through the management API. It covers:
+
+- the provider, the CLIs it serves, its versions and its release (R-TFP-001, R-TFP-002);
+- how it authenticates: a person's or a service account's token, or the pipeline's CI token (R-TFP-003);
+- what every resource does alike (R-TFP-004), and the resources and data sources of the first cut (R-TFP-005 to R-TFP-010);
+- the module (R-TFP-011) and the pipeline snippet (R-TFP-012).
+
+| Topic | Owner |
+|---|---|
+| The registry that serves the provider and the module to `terraform init` | the Terraform format's page, `formats/terraform.md` (specified separately) |
+| The pipeline an administrator chooses, its exchange, its gate | [ci-federation.md](ci-federation.md) R-CI-040, R-CI-041 |
+| What a provisioning token may do and never does | [authorization.md](authorization.md) Q-AUTHZ-445, Q-AUTHZ-446, Q-AUTHZ-447 |
+| ETag and `If-Match`, merge patch, `Idempotency-Key`, jobs, the authorization epoch | [api-and-ui.md](api-and-ui.md) R-API-012 to R-API-015, R-API-052 |
+| Stored secrets of a repository | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033 |
+| Configuration as code | [operations-and-observability.md](operations-and-observability.md) R-OPS-029 to R-OPS-032 |
+
+Conventions: `https://quader.example.com` is the installation *(example)*; `platform` is the project that holds the Terraform
+repository the pipeline takes the provider from *(example)*; `gitlab-com` is a CI issuer *(example)*.
+
+## The flow of a provisioning pipeline
+
+```mermaid
+sequenceDiagram
+  participant J as CI job
+  participant C as CI system
+  participant Q as Quader
+  J->>C: ID token for the audience of Quader
+  C-->>J: ID token (repository, branch, environment)
+  J->>Q: POST /api/v1/auth/oidc/token, scope "admin read"
+  Q-->>J: qdr_cit_ token: a provisioning choice matched (R-CI-040)
+  J->>Q: terraform init with TF_TOKEN_quader_example_com: provider and module from the Terraform repository
+  J->>Q: terraform plan and apply: the provider calls /api/v1 with the same token
+  J->>Q: DELETE /api/v1/tokens/current
+```
+
+With a static token the first two steps fall away and the token is a person's or a service account's with `admin: true`
+(R-AUTH-024); everything after is the same.
+
+## What a pipeline provisions
+
+Read against `api/openapi.yaml` and the handlers on 2026-12-10. "Read gives every input" means the read of the resource returns every
+member its create and its replace take, so a refresh finds drift and an import fills the state.
+
+| Terraform type | API | What the API gives | Missing | Cut |
+|---|---|---|---|---|
+| `quader_project` | `POST /api/v1/projects`, `GET\|PUT\|DELETE /api/v1/projects/{projectKey}`, `PUT …/visibility` | ETag on create and read, `Idempotency-Key`, read gives every input; the level changes only through `…/visibility` with `If-Match`; `owners` is taken on create only | nothing: owners are members (`quader_project_member`) | first |
+| `quader_project_member` | `GET …/members`, `PUT\|DELETE …/members/{principalRef}` | `PUT` sets the role and is idempotent | no read of one member and no ETag on the list: the provider reads the list once per project and run | first |
+| `quader_repository` | `POST /api/v1/projects/{projectKey}/repositories`, `GET\|PATCH\|DELETE …/{repoKey}`, `GET …/repository-defaults` | ETag, merge patch with `If-Match`, `Idempotency-Key` on create and delete, delete answers 202 with a job; read gives every input, the secret as `{"set": true}`; `409 shadowing_unconfirmed` names the confirmation | nothing | first |
+| `quader_project_policy` | `POST\|GET …/projects/{projectKey}/policies`, `GET\|PUT\|PATCH\|DELETE …/{name}` | ETag, `If-Match`, read gives every input | `Idempotency-Key` on create (R-API-014, an implementation gap) | first |
+| `quader_project_ci_mapping` | `POST\|GET …/projects/{projectKey}/ci/mappings`, `GET\|PUT\|DELETE …/{issuer}/{name}` | ETag on create and read, `If-Match` on replace, read gives every input | `Idempotency-Key` on create (implementation gap) | first |
+| `quader_ci_mapping` | `POST\|GET /api/v1/ci/issuers/{issuer}/mappings`, `GET\|PUT\|DELETE …/{name}` | as above | `Idempotency-Key` on create (implementation gap) | first |
+| data `quader_project`, `quader_repository`, `quader_ci_issuer`, `quader_repository_defaults` | the reads above, `GET /api/v1/ci/issuers/{name}` | | | first |
+| `quader_cleanup_rule` | cleanup rules of a repository | ETag, read gives every input | `Idempotency-Key` on create | later |
+| `quader_service_account`, `quader_group`, `quader_group_member` | identities of the instance and of a project | read gives every input but a group's initial `members`; no ETag on the 201 of either | the ETag on the 201 (read after create meanwhile) | later |
+| ephemeral `quader_technical_token` | technical tokens of a service account | the secret once at create | the read lacks `ttlSeconds`, `expiresAt`, `scope`, `selfRotatable`; a token is a credential, which a CI token never issues (Q-AUTHZ-446) | later |
+| `quader_policy`, `quader_role_binding` | global policies, role bindings | read gives every input | a role binding is never written by a CI token (Q-AUTHZ-446) | later, static token only for bindings |
+| `quader_ci_issuer` | CI issuers | read gives every input but the request flag `validate` | usually declared in the values; never written by a CI token (Q-AUTHZ-446) | later, static token only |
+| limits, quotas, exposure rules, endpoints, webhooks, the instance settings, delivery rules, signature anchors, well-known repositories | their pages | mostly ETag and full reads | delivery rules and signature anchors have no read of one item and no ETag | later |
+
+## Configuration as code
+
+R-OPS-029 to R-OPS-032 specify a document, `POST /api/v1/config/diff|apply`, a bootstrap at startup and an export; none of it is built,
+and only `config_as_code.secrets_dir` exists ([config_as_code.go](../../internal/config/config_as_code.go)). The values file
+already declares what an installation needs before anyone signs in: CI issuers, role bindings, identity providers, Bastions,
+upstream accounts.
+
+The provider covers what the document's diff, apply and export would: Terraform's plan is the diff, its apply the apply, its import
+and `-generate-config-out` the export, and the state is the record of what the pipeline owns. The recommendation is that the provider
+replaces R-OPS-029 to R-OPS-032 and the values file stays the bootstrap; it is the owner's question 2 of the plan. Until he answers,
+the provider depends on nothing of R-OPS-029 to R-OPS-032 and they stay as specified.
+
+## Requirements
+
+### R-TFP-001 · The provider, its framework and the CLIs it serves
+Priority: **P1** · Covers: quader-only
+
+- The provider is the binary `terraform-provider-quader`, type `quader`, built from `cmd/terraform-provider-quader` of this
+  repository's Go module with the terraform-plugin-framework on protocol 6
+  ([Q-TFP-1](#q-tfp-1--the-provider-is-built-on-the-plugin-framework-for-terraform-111-and-opentofu-111),
+  [Q-TFP-2](#q-tfp-2--the-provider-lives-in-this-repository-and-its-module)).
+- It serves Terraform 1.11 and later and OpenTofu 1.11 and later: both have write-only arguments (R-TFP-008). An older CLI fails at
+  `init` with the CLI's own message, because the provider declares no older protocol.
+- It never links the code of the `quader` binary's server: it talks to the management API only, through a client generated from
+  `api/openapi.yaml` ([Q-TFP-4](#q-tfp-4--the-client-is-generated-from-the-openapi-document)). An architecture test holds both
+  directions: the provider imports no server package, and `cmd/quader` imports no provider package.
+- The provider block:
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `endpoint` | the installation's base URL | `QUADER_ENDPOINT` |
+| `token` | a Quader token (R-TFP-003) | `QUADER_TOKEN`, then `TF_TOKEN_<host>` of the endpoint |
+| `ca_file` | a PEM bundle trusted besides the system's | none |
+| `request_timeout` | the bound of one request | `60s` |
+| `retries` | retries of one request (R-TFP-004) | `4` |
+
+Acceptance criteria:
+
+- Terraform and OpenTofu at the pinned versions each run the acceptance suite of R-TFP-005 green against the same provider build.
+- A build of `cmd/quader` whose import graph reaches `internal/tfprovider` fails the architecture test.
+
+### R-TFP-002 · Versions, release and documentation
+Priority: **P1** · Covers: quader-only
+
+- The provider's version is Quader's: the release that tags `vX.Y.Z` builds the provider `X.Y.Z` from the same commit
+  ([Q-TFP-3](#q-tfp-3--the-provider-has-quaders-version-and-warns-on-a-different-server)).
+- At configure the provider reads `GET /api/v1/system/version`. Another server version gives one warning that names both versions;
+  it is not an error. A server that refuses the read (`system.public_version` off and a token that may not read it) gives no warning.
+- The release builds `terraform-provider-quader_X.Y.Z_<os>_<arch>.zip` for `linux` and `darwin` on `amd64` and `arm64` and for
+  `windows` on `amd64`, `terraform-provider-quader_X.Y.Z_SHA256SUMS`, its detached signature `…_SHA256SUMS.sig` and
+  `terraform-provider-quader_X.Y.Z_manifest.json` with `protocol_versions ["6.0"]`, the files the provider registry protocol and the
+  public registries ask for ([publishing](https://developer.hashicorp.com/terraform/registry/providers/publishing),
+  [protocol](https://developer.hashicorp.com/terraform/internals/provider-registry-protocol)). It attaches them to the GitHub release
+  and publishes them to the Terraform repository of Quader's own installation through the Terraform format's upload.
+- Whether they also go to the public Terraform and OpenTofu registries is the owner's question 1 of the plan.
+- The documentation is generated by `tfplugindocs` from the schema's descriptions, templates and the examples into the registry's
+  layout (`docs/index.md`, `docs/resources/`, `docs/data-sources/`, `docs/guides/`,
+  [docs](https://developer.hashicorp.com/terraform/registry/providers/docs)) under `terraform/provider/docs/`; a check fails when the
+  generated files differ from the committed ones. The manual's page on provisioning links them.
+
+Acceptance criteria:
+
+- A provider `0.250.0` against a server `0.251.0` plans with one warning naming both versions.
+- The release's zips, sums and manifest of a tag install with `terraform init` from Quader's Terraform repository, the lock file
+  holding the sums' hashes.
+
+### R-TFP-003 · Authentication
+Priority: **P1** · Covers: quader-only
+
+The provider takes a ready Quader token and does not exchange one itself
+([Q-TFP-9](#q-tfp-9--the-provider-takes-a-ready-token-and-the-pipeline-exchanges-before-init)). Two kinds of token are the first cut:
+
+| Kind | Where it comes from | What it may do |
+|---|---|---|
+| Static | a personal access token of an administrator or an Owner, or a service account's technical token, each with `admin: true` (R-AUTH-024), kept as a masked secret of the CI system | what its owner's roles allow; a person's token administers the projects the person owns, a service account's what its role bindings give |
+| CI | the pipeline exchanges its ID token at `POST /api/v1/auth/oidc/token` with `scope="admin read"` before `terraform init` (R-TFP-012) | what the provisioning choice that matched gives ([ci-federation.md](ci-federation.md) R-CI-040, [authorization.md](authorization.md) Q-AUTHZ-445) |
+
+- The token is read from `token`, `QUADER_TOKEN` or `TF_TOKEN_<host>` in this order, where `<host>` is the endpoint's host with `.`
+  as `_` and `-` as `__`, the form both CLIs read for a registry's credentials
+  ([OpenTofu](https://opentofu.org/docs/cli/config/config-file/)); one variable then serves `init` and the provider.
+- A 401 ends the run with the diagnostic "the Quader token is not valid or has expired" and the token's ID when the server names
+  it; the provider does not retry it. A CI token lives as long as the exchange gave it (`ttl`, at most `ci.token.max_ttl`), so a
+  pipeline whose apply runs longer asks for a longer `ttl`.
+- A 403 `ci_token_restricted` names the operation the provisioning token may not call (Q-AUTHZ-446) in the diagnostic.
+
+Acceptance criteria:
+
+- With `QUADER_TOKEN` unset and `TF_TOKEN_quader_example_com` set, the provider authenticates with the latter.
+- A CI token issued through a provisioning choice creates a project and the next plan is empty.
+
+### R-TFP-004 · What every resource does alike
+Priority: **P1** · Covers: quader-only
+
+| Rule | Behaviour |
+|---|---|
+| Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping; `terraform import` and an `import` block take it |
+| Create | sends `Idempotency-Key`, a UUID kept for the retries of that one create, so a retry after a lost answer creates one resource (R-API-014); an answer without an ETag is followed by one read |
+| Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)) |
+| `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry |
+| Unset optional attributes | computed: the server's value is kept in state and never sent back as a change |
+| Refresh | a `404` removes the resource from state; every other error fails the refresh |
+| Retries | at most `retries` times on `429` and `503` after `Retry-After`, and on a network error before an answer, with backoff; never on another status |
+| Epoch | the highest `Quader-Authz-Epoch` seen is sent as `Quader-Authz-Min-Epoch` on every later request, so a read after a write on another replica sees the write (R-API-052) |
+| Errors | a problem's `title`, `detail` and `code` become the diagnostic; its `errors[].pointer` becomes the attribute path |
+| Jobs | a write that answers 202 waits for its job (`GET /api/v1/system/jobs/{id}`) within the resource's `timeouts` block, default 20 minutes |
+| Plan-time validation | every attribute carries the validators of its schema (enum, pattern, length, minimum, maximum, required) and a block of another class or format than the resource's is refused at plan; nothing at plan time calls the server |
+
+Acceptance criteria:
+
+- A create whose answer is lost and that is retried creates one repository, and the replayed answer carries
+  `Idempotency-Replayed: true`.
+- A change made in the screen after a refresh makes the next apply fail with the `412` diagnostic and leaves the server unchanged.
+
+### R-TFP-005 · Projects
+Priority: **P1** · Covers: quader-only
+
+`quader_project` with `key` (forces a new resource), `display_name`, `description` and `visibility` (`private`, `internal`,
+`public`; computed when unset, the installation's `defaultLevel`). A change of `visibility` is sent as
+`PUT /api/v1/projects/{projectKey}/visibility` with `If-Match`; a change of the other attributes as the project's replace. Destroy
+deletes the project, which the server refuses while it holds repositories; the diagnostic says so.
+
+Acceptance criteria:
+
+- Create, an empty second plan, an update of `display_name` and of `visibility`, import by key, destroy: each as the API answers it.
+
+### R-TFP-006 · Project members
+Priority: **P1** · Covers: quader-only
+
+`quader_project_member` with `project`, `principal` (`user:<name>`, `group:<name>`, a service account of the project; forces a new
+resource) and `role` (`reader`, `developer`, `maintainer`, `owner`). Create and update are `PUT …/members/{principalRef}`, destroy
+is its `DELETE`. Refresh reads the member list once per project and run and finds the principal in it.
+
+Acceptance criteria:
+
+- A member whose role was changed in the screen shows the change in the next plan.
+
+### R-TFP-007 · Repositories
+Priority: **P1** · Covers: quader-only
+
+`quader_repository` is one resource for every format and class
+([Q-TFP-5](#q-tfp-5--one-repository-resource-whose-format-blocks-are-generated)):
+
+- typed common attributes: `project`, `key`, `format`, `class` (the three force a new resource), `description`, `include_patterns`,
+  `exclude_patterns`, `disabled`, `visibility`, `hide_existence`, `unlisted`, `admin_notes`;
+- the blocks `local`, `remote`, `virtual`, `storage`, `vulnerabilities`, `malware`, `signatures` and one block per format (`npm`,
+  `nuget`, `oci`, `deb`, `ansible`, and each later format's), generated from the members of `Repository` in `api/openapi.yaml`,
+  each with the validators of its schema;
+- a format adds its block by regenerating the provider and one row of the mapping's unit test, nothing else;
+- `confirm_shadowing`: when an update answers `409 shadowing_unconfirmed`, the diagnostic names the confirmation value; set as this
+  argument, the next apply sends it (R-REPO-048);
+- destroy deletes the repository and waits for its job (R-TFP-004); `detach = true` sends `?detach`.
+
+Acceptance criteria:
+
+- A local npm repository, a remote over a stub upstream and a virtual over both are created, planned empty, changed and destroyed;
+  the delete waits for its job.
+- A `remote` block on a `local` repository is refused at plan.
+
+### R-TFP-008 · Secrets are write-only
+Priority: **P1** · Covers: quader-only
+
+A secret the configuration gives is a write-only argument
+([Q-TFP-7](#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger)), never in the plan and never in the state
+([HashiCorp](https://developer.hashicorp.com/terraform/plugin/framework/resources/write-only-arguments),
+[OpenTofu](https://opentofu.org/docs/language/ephemerality/write-only-attributes/)):
+
+- `remote.password_wo` with `remote.password_wo_version`; `remote.password_secret_ref` is a normal attribute (a reference is no
+  secret, R-REPO-033).
+- The value is sent on create, when `password_wo_version` changes and when the upstream URL changes (the server refuses `set: true`
+  then, `422 secret_value_required`); otherwise the update sends `{"set": true}`.
+- The state holds `{"set": true}` as the read shows it, so a secret removed in the screen shows as drift.
+- No resource of the first cut issues a token ([Q-TFP-8](#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential)).
+
+Acceptance criteria:
+
+- After an apply with `password_wo`, neither the state file nor `terraform show -json` of the saved plan contains the password;
+  the upstream receives it.
+
+### R-TFP-009 · Policies and CI mappings
+Priority: **P1** · Covers: quader-only
+
+- `quader_project_policy`: the project's permission policies, the entries typed as the API's (`principals`, `repositories`,
+  `packages`, `paths`, `actions`).
+- `quader_project_ci_mapping` and `quader_ci_mapping`: `issuer`, `name` (both force a new resource), `description`, `disabled`,
+  `match` as normalized JSON (a condition is recursive, so it is no typed block), `grants` typed as `policies`, `groups` and `inline`
+  entries, `ttl`. The plan compares `match` by its normalized form, so key order and whitespace are no change.
+- A mapping's save warnings (`shared_ownership`, `unpinned_condition`) become warnings of the apply.
+- No resource writes the tiers `every-job`, `delegation:<id>` or `provisioning`; the first two are later, the last never by a CI
+  token (Q-AUTHZ-446).
+
+Acceptance criteria:
+
+- A project CI mapping created from a pick's conditions (`conditions:from-pick`) is planned empty after its create; a reordered
+  `match` is no change.
+
+### R-TFP-010 · Data sources
+Priority: **P1** · Covers: quader-only
+
+`quader_project` and `quader_repository` by key; `quader_ci_issuer` by name with its profile, audiences and whether it is public;
+`quader_repository_defaults` by project, format and class, the answer of `GET …/repository-defaults` (R-REPO-063): the suggested key,
+the defaults a create would store (for a remote the default preset's URL) and the installation's registry presets (R-REPO-076), the
+values the module uses.
+
+Acceptance criteria:
+
+- The defaults of `npm` for a project give the preset of the public npm registry as a remote's URL.
+
+### R-TFP-011 · The module `quader-project`
+Priority: **P1** · Covers: quader-only
+
+The module gives a team the plain path in one block: a project, its members and, per format it names, a local repository, a remote
+from the format's preset and a virtual over both, and, where a publishing pipeline is named, a project CI mapping whose condition is
+the pick's and whose grant is `deploy` on the local repositories.
+
+```hcl
+module "web" {
+  source  = "quader.example.com/platform/quader-project/quader" # example; the address form is the Terraform format's
+  version = "~> 0.250"
+
+  key          = "web"
+  display_name = "Web"
+  owners       = ["group:web-leads"]
+  developers   = ["group:web"]
+  formats      = ["npm", "oci"]
+  publisher    = { issuer = "gitlab-com", repository_id = "4711", branch = "main" } # optional
+}
+```
+
+It lives under `terraform/modules/quader-project` and is published with the provider's release to Quader's Terraform repository
+through the Terraform format's module upload. Its outputs are the repositories' addresses for a client.
+
+Acceptance criteria:
+
+- The example above with `formats = ["npm"]` creates the project, two members, three repositories and one mapping; a second plan
+  is empty.
+
+### R-TFP-012 · The snippet of a provisioning pipeline
+Priority: **P1** · Covers: quader-only
+
+`GET /api/v1/ci/issuers/{issuer}/snippets/{kind}?tier=provisioning&mapping=<name>&format=terraform` (R-CI-027) returns the job of a
+provisioning choice: the ID token block or GitHub's permission, the exchange with `scope="admin read"` and the choice's `ttl`, the
+export of `QUADER_ENDPOINT`, `QUADER_TOKEN` and `TF_TOKEN_<host>`, `terraform init`, `plan` and `apply`, and the closing revocation
+of the token. It holds no secret. The screen of R-CI-040 shows it beside the choice.
+
+Acceptance criteria:
+
+- The `gitlab-ci` snippet of a choice names the issuer's first audience, the exchange with `scope="admin read"` and the closing
+  `DELETE /api/v1/tokens/current`.
+
+## Security notes
+
+- A provisioning token administers configuration, not content and not credentials (Q-AUTHZ-445, Q-AUTHZ-446); whoever may push to
+  the pinned branch administers what the choice names (H-2982 on [ci-federation.md](ci-federation.md#what-this-does-not-cover)).
+- The state is the configuration in plain form and needs the protection of the configuration (H-2983).
+- The provider holds the token for one run and sends it only to the endpoint; it writes no file.
+
+## Tests
+
+| Tier | What | Data | Seconds [I] |
+|---|---|---|---|
+| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the retry and epoch rules against `httptest` | in-memory structs | 1 to 2 |
+| Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b |
+| Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor | tokens of `test/cistub` | about 6 |
+| Nightly | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60 |
+
+No end-to-end set on the kind cluster: the provider is a client of the API, and the stack in process shows everything it does. A
+format adds one unit row and nothing to the integration area.
+
+Test names: `TestR_TFP_001_…` to `TestR_TFP_012_…`, `TestR_CI_040_…`.
+
+## Decisions
+
+Each question below was decided by the development agent on 2026-12-10 from the listed options; the choices stand until the owner
+objects.
+
+### Q-TFP-1 · The provider is built on the plugin framework for Terraform 1.11 and OpenTofu 1.11
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) terraform-plugin-framework, protocol 6, Terraform and OpenTofu from 1.11 (chosen) | the framework HashiCorp recommends for new providers | write-only arguments, ephemeral resources, nested attributes, plan modifiers; both CLIs have write-only arguments from 1.11 ([OpenTofu 1.11.0](https://opentofu.org/blog/opentofu-1-11-0)) | a CI system's image with an older CLI cannot use the provider |
+| (b) The older SDKv2, protocol 5 | | runs on older CLIs | no write-only arguments in the same form, no nested attributes; maintenance mode |
+| (c) Protocol 6 without a framework (terraform-plugin-go) | | no framework dependency | every plan and state rule by hand |
+
+**Choice:** (a). **Rationale:** write-only arguments are what keeps a secret out of the state (R-TFP-008), and both CLIs have them
+from 1.11; before the first stable release no older CLI needs serving.
+
+**Applied in the spec:** R-TFP-001, R-TFP-008.
+
+### Q-TFP-2 · The provider lives in this repository and its module
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) This repository, this Go module (chosen) | `cmd/terraform-provider-quader`, `internal/tfprovider/...`, `terraform/` for docs, examples and the module | one change carries an API change and the provider's; the acceptance tests run against the stack in process; one version of every shared dependency | the module's dependency graph grows by the framework's; an architecture test keeps it out of `cmd/quader` |
+| (b) This repository, a second Go module | `terraform/provider/go.mod` | the main module's graph stays as it is | two versions of shared dependencies drift apart; the tests cannot import `test/integration/testenv` without a replace directive |
+| (c) A repository of its own | | the public registries' layout as is | an API change and the provider's land in two places; the tests need a running Quader |
+
+**Choice:** (a). If the public registries are chosen (owner's question 1), the release also pushes the tag's provider sources and
+`docs/` to a mirror repository `terraform-provider-quader`, as the registries ask; that repository is written only by the release.
+
+**Rationale:** the provider is a client of an API that changes without backward compatibility before the first stable release;
+only (a) lets one change keep both in step and test them together.
+
+**Applied in the spec:** R-TFP-001, R-TFP-002.
+
+### Q-TFP-3 · The provider has Quader's version and warns on a different server
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Quader's version, a warning on a different server (chosen) | released from the same tag | which provider fits which server is the version itself; one release flow | a release with no provider change still releases a provider |
+| (b) A version of its own | | a provider release only when it changes | a compatibility table to keep; before 1.0 every API change breaks it |
+| (c) Quader's version, an error on a different server | | no silent mismatch | an upgrade of the server would stop every pipeline until its lock file moves |
+
+**Choice:** (a). **Rationale:** the meaning of a mismatch is not knowable in general (H-2984); a warning tells the operator without
+stopping a pipeline in the minute between an upgrade and its lock file's update.
+
+**Applied in the spec:** R-TFP-002.
+
+### Q-TFP-4 · The client is generated from the OpenAPI document
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) oapi-codegen at its pin with `client: true` (chosen) | the generator that already makes the server's models | one generator, one version; the client fails to build when the document changes a type the provider uses | a second configuration beside `internal/api/v1/gen/cfg.yaml` |
+| (b) A hand-written client | | | drifts from the document silently |
+| (c) The web UI's generated TypeScript client | | | another language |
+
+**Choice:** (a). **Rationale:** the build is the first test of the provider against the API.
+
+**Applied in the spec:** R-TFP-001.
+
+### Q-TFP-5 · One repository resource whose format blocks are generated
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One resource, typed common attributes, a generated block per format (chosen) | the API's shape | a format adds a block by regeneration and a unit row (CLAUDE.md "A format adds a constant"); validators come from the schema | a large schema in the documentation |
+| (b) A resource per format and class (`quader_npm_local_repository`) | | short pages | 25 formats times three classes; a format adds three resources and their tests |
+| (c) A JSON attribute for the settings | | nothing to generate | no plan-time validation, diffs of a string |
+
+**Choice:** (a). **Rationale:** the cost per format stays a constant, and the plan validates what the API would refuse.
+
+**Applied in the spec:** R-TFP-007.
+
+### Q-TFP-6 · Updates are merge patches of what changed, guarded by the ETag of the last read
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Merge patch of the changed attributes, `If-Match` from private state (chosen) | | a setting the configuration does not name stays as the screen left it; a change by someone else since the refresh is refused (412) | a `412` stops the apply until a new plan |
+| (b) Replace with the whole resource | | simple | overwrites what the configuration does not name |
+| (c) No `If-Match` | | never a `412` | the server answers 428; a lost update otherwise |
+
+**Choice:** (a). **Rationale:** the API requires `If-Match` (R-API-012), and a patch of only what changed lets a team manage part
+of a resource in Terraform without taking the rest from the screen.
+
+**Applied in the spec:** R-TFP-004.
+
+### Q-TFP-7 · A secret is a write-only argument with a version trigger
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `*_wo` with `*_wo_version` (chosen) | the framework's pattern | never in plan or state; a rotation is a version bump | Terraform and OpenTofu from 1.11 |
+| (b) A `sensitive` attribute | | every CLI | the value is in the state in plain form |
+| (c) Only `secret_ref` | | nothing secret passes through Terraform | needs the file under `config_as_code.secrets_dir` on every replica, which a pipeline cannot place |
+
+**Choice:** (a), with `secret_ref` beside it. **Rationale:** a state is often shared wider than a secret may be (H-2983).
+
+**Applied in the spec:** R-TFP-008.
+
+### Q-TFP-8 · No resource of the first cut issues a credential
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) None in the first cut; later an ephemeral `quader_technical_token` for a static token (chosen) | | no credential in state; a CI token never issues one (Q-AUTHZ-446) | a team creates its service accounts' tokens in the screen |
+| (b) A `quader_technical_token` resource | | | the secret lands in the state |
+
+**Choice:** (a). **Rationale:** an ephemeral resource hands the token to another provider within one run and keeps it out of state;
+it belongs to the later service-account resources.
+
+**Applied in the spec:** R-TFP-008.
+
+### Q-TFP-9 · The provider takes a ready token and the pipeline exchanges before init
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A ready token; the exchange is a step of the pipeline (chosen) | `QUADER_TOKEN` or `TF_TOKEN_<host>` | `init` needs the token before the provider runs, to fetch the provider from Quader; one exchange per job, which a single-use GitHub ID token allows (R-CI-018) | a pipeline step more, which the snippet writes (R-TFP-012) |
+| (b) The provider exchanges an ID token itself (`oidc_token`) | | one variable | a second exchange per job, refused for a single-use ID token; the token for `init` is still needed |
+
+**Choice:** (a). **Rationale:** the token is needed before the provider runs; a second path into the exchange would be one more
+thing to secure for nothing.
+
+**Applied in the spec:** R-TFP-003, R-TFP-012.
+
+## What this does not cover
+
+### H-2983 · The Terraform state holds the installation's configuration
+
+Component: the state of a provisioning pipeline. Subject: whoever reads the state backend reads the configuration the pipeline
+manages: projects, members, policies, mappings with their conditions, upstream URLs. No secret is in it (R-TFP-008), but the
+picture of who may do what is. Live wherever the provider is used; what makes it real is a state backend readable by more people
+than the configuration's screens are. Quader cannot see or protect the backend.
+
+### H-2984 · A provider and a server of different versions only warn
+
+Component: the version check of R-TFP-002. Subject: a provider of one release against a server of another. Before the first stable
+release an attribute may change its meaning between two releases; the provider warns and goes on, and a change of meaning is not
+detected. Live after every upgrade of the server until the pipeline's lock file names the new provider.
+
+### H-2985 · The repository the pipeline takes the provider from runs code with its token
+
+Component: `terraform init` from Quader's Terraform repository. Subject: whoever may deploy a provider package into that repository
+can place a binary the next pipeline runs with its provisioning token. Mitigated by the committed `.terraform.lock.hcl`, which holds
+the hashes of the version the team accepted, and by immutable versions in the repository; a lock file updated without review takes
+whatever was published. Live for every pipeline that takes the provider from Quader.
+
+- Resources beyond the first cut (the table above): cleanup rules, identities, global policies, role bindings, CI issuers, limits,
+  endpoints, webhooks, settings.
+- Validate-only writes, which would let a plan ask the server whether a change would be accepted.
+- A provisioning choice declared in the values file for a first pipeline without a person's sign-in.

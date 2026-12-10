@@ -140,6 +140,7 @@ Every operation MUST declare:
 | `x-quader-owner-rights` | `required` on every `authenticated: true` operation that changes the caller's own account, or exposes it beyond the user record (profile, preferences, sessions, the revocation of all own tokens): a token must inherit its owner's rights, a session may (R-API-021, Q-API-214) |
 | `x-quader-idempotency-key` | `optional` on creating and job-starting POSTs and on DELETEs that answer 202 with a job (R-API-014) |
 | `x-quader-if-match` | `required` on PUT and PATCH of a resource that carries a revision ETag (R-API-012) |
+| `x-quader-ci` | Which CI tokens the operation admits beyond the repository actions: `admitted` for every CI token (the token's own read and revocation, [ci-federation.md](ci-federation.md) Q-CI-18); `provisioning` for a token with a provisioning contribution (R-CI-040, Q-CI-123, not built). Absent, a CI token answers 403 `ci_token_restricted` |
 | Responses | Success schema with an example; every possible 4xx and 5xx as a reference to the shared problem schema (R-API-009) |
 | Pagination | List operations reference the shared cursor parameters and envelope (R-API-010) |
 

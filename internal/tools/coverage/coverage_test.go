@@ -260,8 +260,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// R-GENERIC-019 added, all P1; the owner's O1 of 2026-12-06, Q-STOR-643).
 		// 1477 since Hugging Face models are read through a remote (R-HF-001 to R-HF-017, R-REPO-078 and R-STOR-114, nineteen P2
 		// requirements of block L's L1).
-		if len(m.Reqs) != 1477 || count[prioMVP] != 753 || count[prioP1] != 666 || count[prioP2] != 57 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1477 (753, 666, 57)",
+		// 1491 since a pipeline provisions the installation with Quader's Terraform provider (R-TFP-001 to R-TFP-012, R-CI-040 and
+		// R-CI-041, fourteen P1 requirements; the owner, 2026-12-10).
+		if len(m.Reqs) != 1491 || count[prioMVP] != 753 || count[prioP1] != 680 || count[prioP2] != 57 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1491 (753, 680, 57)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

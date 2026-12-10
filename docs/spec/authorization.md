@@ -1,6 +1,7 @@
 # Authorization
 
-Status: built, except R-AUTHZ-027 (build resources), P1.
+Status: built, except R-AUTHZ-027 (build resources), P1. Q-AUTHZ-445 to Q-AUTHZ-447, the rights of a provisioning pipeline's token
+([ci-federation.md](ci-federation.md) R-CI-040, 2026-12-10), are decided, not built.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -1323,7 +1324,9 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
   (IAM-016, R-AUTH-008).
 - Roles are never bound to `anonymous`, to `authenticated` (R-AUTHZ-002) or to CI identity
   mappings (R-CI-013: CI tokens never carry system administration and cannot call management
-  endpoints). Such bindings are rejected with 422 `role_not_allowed`.
+  endpoints). Such bindings are rejected with 422 `role_not_allowed`. A provisioning mapping's token holds a fixed bundle of
+  capabilities instead of a role ([Q-AUTHZ-445](#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles),
+  [ci-federation.md](ci-federation.md) R-CI-040, not built).
 - The local administrator (R-AUTH-014) always holds `admin` without a role binding, so
   recovery never depends on the state it recovers.
 - **Bindings from the configuration (owner, [Q-AUTHZ-170](#q-authz-170--system-role-bindings-declared-in-the-configuration)).**
@@ -1619,7 +1622,8 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
   Editing a mapping leaves the frozen inline grants of issued tokens unchanged until they expire;
   policy and group grants follow live changes.
 - A CI token never has a user identity, never receives auto-join groups (R-AUTHZ-002), never
-  holds a system role (R-AUTHZ-010) and never a project role (R-AUTHZ-026).
+  holds a system role (R-AUTHZ-010) and never a project role (R-AUTHZ-026). A provisioning contribution gives it the capabilities of
+  Q-AUTHZ-445 within the guard of Q-AUTHZ-446 ([ci-federation.md](ci-federation.md) R-CI-040, not built).
 
 Acceptance criteria:
 
@@ -8533,6 +8537,76 @@ keeps the writer. `token.IssuerOf` decides both.
 [service.go](../../internal/auth/token/service.go) and [scim.go](../../internal/auth/token/scim.go), the mapping's write in
 [mappings_write.go](../../internal/ci/mappings_write.go), the writer frozen into a CI token's contribution in
 [select.go](../../internal/ci/select.go) and [exchange_tx.go](../../internal/ci/exchange_tx.go).
+
+### Q-AUTHZ-445 · A provisioning token administers the configuration, not content, credentials or roles
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Not
+built.
+
+Context: the owner's pipeline chosen in the admin panel ([ci-federation.md](ci-federation.md) R-CI-040). What its CI token may do is
+the question; a CI token never holds a role (R-AUTHZ-010, R-AUTHZ-014).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A fixed bundle: `admin`'s capabilities without content, credentials, roles, security settings and audit; narrowed to projects on demand (chosen) | below | what a provisioning pipeline manages and nothing it never needs; one choice in the plain path ("All configuration"), projects behind **More settings** | a pipeline that should also read audit or triage findings cannot |
+| (b) The role `admin` as it is | | nothing to define | `content:bypass` and `roles:write`: the pipeline downloads everything and makes anyone an administrator |
+| (c) Capabilities picked per choice | a list of checkboxes | exact | a form of 28 capabilities in the plain path; the guard of Q-AUTHZ-446 still holds over it |
+| (d) Owner of the chosen projects only | | small | a pipeline cannot create a project, which is the first thing it does |
+
+**Choice:** (a). The bundle:
+
+| Included | Excluded |
+|---|---|
+| `projects:read`, `projects:write`, `repositories:read-config`, `repositories:write-config`, `policies:read`, `policies:write`, `ci:read`, `ci:write` (mappings of the tiers `system`, `every-job`, `delegation:<id>`, `project:<key>`), `identities:read`, `identities:write` (groups and service accounts), `limits:read`, `limits:write`, `endpoints:read`, `endpoints:write`, `webhooks:read`, `webhooks:write`, `settings:read`, `settings:write`, `roles:read` | `content:bypass`, `content:metadata-read`, `roles:write`, `tokens:read`, `tokens:revoke`, `security-settings:write`, `audit:read`, `usage:read`, `vulnerabilities:triage`; and everything of Q-AUTHZ-446 whatever the capability |
+
+A choice narrowed to projects holds these capabilities only on operations whose project matches its patterns, and creates only a
+project whose key matches; an operation without a project (a system mapping, a global policy, the settings) answers 403.
+
+**Rationale:** a provisioning pipeline writes configuration; what it reads of content, it reads through the ordinary grants of its
+mapping. Recommended over (c) because the plain path takes one decision, the pipeline, and the rights follow.
+
+**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040, R-AUTHZ-010, R-AUTHZ-014.
+
+### Q-AUTHZ-446 · Whatever its rights, a CI token never issues a credential, binds a role or widens its own choice
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Not
+built.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A fixed guard, held by a test over the operations' declarations (chosen) | below | no bundle and no later capability can open it; a pipeline cannot make its own rights last beyond its token | a pipeline cannot rotate a service account's token |
+| (b) Only what the bundle leaves out | | one rule | a capability added to the bundle later opens a credential operation unnoticed |
+
+**Choice:** (a). A CI token, also with a provisioning contribution, answers 403 `ci_token_restricted` on every operation that:
+
+- issues a credential: a personal, technical, SCIM or upload token, a Bastion registration's token, a download or file link, a local
+  user or its password;
+- creates, changes or deletes a role binding, or writes a principal a system role is bound to (a group's name and members, a service
+  account), so nobody gains a system role through it;
+- writes a CI issuer, or a mapping of the tier `provisioning`, its own included;
+- bypasses a content check, changes the authorization settings, or reads the audit.
+
+**Rationale:** the token lives minutes; whatever it could issue or bind would last.
+
+**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040; the declaration test of Q-CI-123.
+
+### Q-AUTHZ-447 · A provisioning write names the job as its actor
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Not
+built.
+
+Context: an audit event's actor (`Actor{Kind, ID, Name, TokenID, AuthMethod}` of [event.go](../../internal/audit/event.go)) names the
+mapping and the token; the job is only in the issuance record (R-CI-020), and only `authz.decision` carries its ID.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The actor is the mapping principal and carries `ci`: issuer, repository path and ID, ref, environment, pipeline and job IDs, run URL, triggering user's login (chosen) | read from the token's `ci_context`, no query | every event answers "which pipeline run did this" by itself, also in a webhook (whose envelope already specifies `actor.ci`) | a few fields more on CI events |
+| (b) The issuance ID only | | small | an auditor joins with the issuance records, which retention may have dropped |
+
+**Choice:** (a), for every event a CI token causes. **Rationale:** a provisioning write changes who may do what; the run that did it
+is the first question after it.
+
+**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040, the actor of R-AUTHZ-029's events.
 
 ## What this does not cover
 
