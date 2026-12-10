@@ -1,7 +1,7 @@
 import { TokensApi } from '../../api/tokens-api';
 import { FakeTokensApi, SECRET_VALUE, sampleToken } from '../../api/testing/access-fakes';
 import { Notifier } from '../../core/notifier';
-import { buttonByText, choosePrincipal, openFilters, renderScreen, settle, storedText, text, typeInto, sleep, chipTexts } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, openFilters, renderScreen, settle, storedText, text, typeInto, chipTexts } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { TokenAdmin } from './token-admin';
 
@@ -123,8 +123,7 @@ describe('Token administration (R-UI-030)', () => {
     await settle(fixture);
     buttonByText(root, 'Revoke selected').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click());
     expect((get(TokensApi) as FakeTokensApi).calls).toEqual(['revoke t1', 'revoke t2']);
   });
 

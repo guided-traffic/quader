@@ -13,7 +13,7 @@ import {
 } from '../../api/testing/access-fakes';
 import { FakePreferencesApi, FakeSessionApi } from '../../api/testing/fakes';
 import { SessionApi } from '../../api/session-api';
-import { buttonByText, renderScreen, settle, text, typeInto, browserStorage, storedText, sleep } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text, typeInto, browserStorage, storedText } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { Profile } from './profile';
 import { Preferences } from './preferences';
@@ -212,8 +212,7 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     const dialog = overlay().querySelector('quader-conflict-dialog') as HTMLElement;
     expect(dialog).toBeTruthy();
     expect(text(dialog)).toContain('Changed by someone else');
-    buttonByText(dialog, 'Overwrite').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(dialog, 'Overwrite').click());
     expect(prefs.stored.theme).toBe('light');
     expect(prefs.stored.revision).toBe(3);
   });
@@ -250,8 +249,7 @@ describe('Personal tokens (R-UI-029)', () => {
     await settle(fixture);
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(confirm.textContent).toContain('Revoke all tokens?');
-    buttonByText(confirm, 'Revoke all').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(confirm, 'Revoke all').click());
     expect((get(TokensApi) as FakeTokensApi).calls).toContain('revokeAllOwn');
   });
 
@@ -439,8 +437,7 @@ describe('Personal tokens (R-UI-029)', () => {
     const { fixture, root, get } = await renderScreen(ProfileTokens);
     buttonByText(root.querySelector('quader-token-table')!, 'Revoke').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click());
     expect((get(TokensApi) as FakeTokensApi).calls[0]).toMatch(/^revoke /);
   });
 
@@ -450,8 +447,7 @@ describe('Personal tokens (R-UI-029)', () => {
     await settle(fixture);
     const dialog = overlay().querySelector('quader-rotate-dialog') as HTMLElement;
     expect(await seriousViolations(dialog)).toEqual([]);
-    buttonByText(dialog, 'Rotate').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(dialog, 'Rotate').click());
     expect((get(TokensApi) as FakeTokensApi).calls.some((c) => c.startsWith('rotate') && c.endsWith('overlap=0'))).toBe(true);
     expect(root.querySelector('quader-token-secret')).toBeTruthy();
   });
@@ -475,8 +471,7 @@ describe('Sessions (R-UI-029)', () => {
     const { fixture, root, get } = await renderScreen(ProfileSessions);
     buttonByText(root, 'End all other sessions').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'End other sessions').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'End other sessions').click());
     expect((get(SessionsApi) as FakeSessionsApi).calls).toContain('endOwnAll keepCurrent=true');
     expect(root.textContent).not.toContain('End all other sessions');
   });

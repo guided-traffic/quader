@@ -6,7 +6,7 @@ import { FakeOwnershipApi, effective, holder } from '../../api/testing/fakes-own
 import { ApiError } from '../../api/problem';
 import { FakeExplainApi, explainStep, sampleExplanation } from '../../api/testing/fakes-explain';
 import { Notifier } from '../../core/notifier';
-import { expectAccessible, renderScreen, settle, sleep, text } from '../../testing/screen';
+import { answerOf, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ExplainPage, whoOf } from './explain-page';
 import { ExplainWhy } from './explain-why';
 import { Explanation } from './explanation';
@@ -148,7 +148,6 @@ describe('Explain access in the admin area (R-UI-028)', () => {
       },
     });
     const fake = r.get(ExplainApi) as FakeExplainApi;
-    await sleep(r.fixture);
     expect(fake.asked).toEqual([{ principal: 'user:alice', repository: 'web/npm-internal', package: '@acme/frontend', actions: ['deploy'] }]);
     expect(text(r.root.querySelector('.decision')!)).toContain('Denied');
     // The person is shown as the person field's chip, never as typed principal syntax.
@@ -158,8 +157,7 @@ describe('Explain access in the admin area (R-UI-028)', () => {
     const action = r.root.querySelector<HTMLSelectElement>('select[name="action"]')!;
     action.value = 'read';
     action.dispatchEvent(new Event('change'));
-    r.root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    await sleep(r.fixture);
+    await answerOf(r.fixture, () => r.root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     expect(router.url).toContain('action=read');
     expect(fake.asked.at(-1)).toEqual({ principal: 'user:alice', repository: 'web/npm-internal', package: '@acme/frontend', actions: ['read'] });
     expect(text(r.root.querySelector('.decision')!)).toContain('Allowed');
@@ -189,7 +187,7 @@ describe('Explain access in the admin area (R-UI-028)', () => {
         await get(Router).navigateByUrl('/admin/permissions/explain?repository=web/files&path=releases/app.zip&action=read');
       },
     });
-    await sleep(r.fixture);
+    await settle(r.fixture);
     const own = r.get(OwnershipApi) as FakeOwnershipApi;
     expect((r.get(ExplainApi) as FakeExplainApi).asked).toEqual([]);
     expect(own.effectiveReads).toEqual(['web/files|path:releases/app.zip']);
@@ -211,7 +209,7 @@ describe('Explain access in the admin area (R-UI-028)', () => {
 
     // The row's Explain asks: the answer stands first, the list is a closed detail below it.
     await r.get(Router).navigateByUrl(explain.getAttribute('href')!);
-    await sleep(r.fixture);
+    await settle(r.fixture);
     expect((r.get(ExplainApi) as FakeExplainApi).asked.at(-1)).toEqual({ principal: 'user:lea', repository: 'web/files', path: 'releases/app.zip', actions: ['read'] });
     expect(r.root.querySelector('[data-testid="holders-section"] button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
   });
@@ -225,7 +223,6 @@ describe('Explain access in the admin area (R-UI-028)', () => {
         await get(Router).navigateByUrl('/admin/permissions/explain?principal=user:alice&repository=web/npm&action=read');
       },
     });
-    await sleep(r.fixture);
     const notice = r.root.querySelector('quader-error-notice')!;
     expect(text(notice)).toContain('req-9');
     expect(text(notice)).toContain('You need policies:read and identities:read.');
@@ -246,8 +243,7 @@ describe('Why? for oneself (R-UI-028)', () => {
     const r = await renderScreen(WhyHost);
     const fake = r.get(ExplainApi) as FakeExplainApi;
     expect(fake.asked).toEqual([]);
-    (r.root.querySelector('quader-disclosure .inline-toggle') as HTMLButtonElement).click();
-    await sleep(r.fixture);
+    await answerOf(r.fixture, () => (r.root.querySelector('quader-disclosure .inline-toggle') as HTMLButtonElement).click());
     expect(fake.asked).toEqual([{ repository: 'web/npm-internal', package: '@acme/frontend', actions: ['deploy'] }]);
     expect(r.root.querySelector('[data-testid="explanation-deciding"]')).not.toBeNull();
     await expectAccessible(r.root);

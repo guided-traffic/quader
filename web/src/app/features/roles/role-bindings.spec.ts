@@ -2,7 +2,7 @@ import { RolesApi } from '../../api/authz-api';
 import { FakeRolesApi, problem } from '../../api/testing/access-fakes';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { buttonByText, choosePrincipal, renderScreen, settle, text, sleep, unavailableReason } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, renderScreen, settle, text, unavailableReason } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { RoleBindings } from './role-bindings';
 
@@ -27,8 +27,7 @@ describe('System roles (R-UI-024)', () => {
     expect(unbind.getAttribute('aria-disabled')).toBeNull();
     unbind.click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click());
     expect((get(RolesApi) as FakeRolesApi).calls).toContain('unbind admin group:platform');
   });
 
@@ -55,8 +54,7 @@ describe('System roles (R-UI-024)', () => {
     const auditor = root.querySelectorAll('section.card')[2] as HTMLElement;
     auditor.querySelector('tbody button')!.dispatchEvent(new Event('click'));
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click());
     expect((get(RolesApi) as FakeRolesApi).calls).toContain('unbind auditor user:bob');
   });
 
@@ -110,8 +108,7 @@ describe('System roles (R-UI-024)', () => {
     const auditor = root.querySelectorAll('section.card')[2] as HTMLElement;
     auditor.querySelector('tbody button')!.dispatchEvent(new Event('click'));
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click());
     expect(text(root)).toContain('This role binding is declared in config.authz.role_bindings of the Helm configuration and can only be removed there.');
   });
 

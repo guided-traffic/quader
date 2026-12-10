@@ -5,7 +5,7 @@ import { FakeSessionApi } from '../../api/testing/fakes';
 import { Notifier } from '../../core/notifier';
 import { SearchApi } from '../../api/search-api';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
-import { buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, type, typeAndLeave, typeInto, sleep, unavailableReason } from '../../testing/screen';
+import { answerOf, buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { PREVIEW_DEBOUNCE_MS, PolicyEditor } from './policy-editor';
 import { PolicyList } from './policy-list';
@@ -211,8 +211,7 @@ describe('Policy editor (R-UI-027)', () => {
     expect(items).toHaveLength(1);
     expect(text(items[0]!)).toContain('Principal added: user:sam');
     expect(await seriousViolations(overlay())).toEqual([]);
-    buttonByText(dialog, 'Save policy').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(dialog, 'Save policy').click());
     expect((get(PolicyApi) as FakePolicyApi).calls).toEqual(['replace team-web-publish "3"']);
   });
 
@@ -232,13 +231,11 @@ describe('Policy editor (R-UI-027)', () => {
     await settle(fixture);
     buttonByText(root, 'Review and save').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click());
     const conflict = overlay().querySelector('quader-conflict-dialog') as HTMLElement;
     expect(conflict).toBeTruthy();
     expect(text(conflict)).toContain('Changed by someone else');
-    buttonByText(conflict, 'Overwrite').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(conflict, 'Overwrite').click());
     expect(api.calls).toEqual(['replace team-web-publish "3"', 'replace team-web-publish "4"']);
     expect(api.policies[0]?.description).toBe('Mine');
   });
@@ -256,8 +253,7 @@ describe('Policy editor (R-UI-027)', () => {
     };
     buttonByText(root, 'Review and save').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click());
     expect(api.policies[0]?.description).toBe('Same text');
     expect(get(Notifier).notices().map((n) => n.text)).toContain('The change is stored.');
     expect(document.querySelector('quader-conflict-dialog')).toBeNull();
@@ -412,8 +408,7 @@ describe('Policy editor (R-UI-027)', () => {
       await settle(fixture);
       buttonByText(root, 'Review and save').click();
       await settle(fixture);
-      buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click();
-      await sleep(fixture, 300);
+      await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click());
       expect((get(PolicyApi) as FakePolicyApi).calls).toEqual(['replace team-web-publish "3"']);
     });
   });

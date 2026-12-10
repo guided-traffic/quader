@@ -9,7 +9,7 @@ import { Notifier } from '../../core/notifier';
 import { DownloadLink, probeDownload } from '../../shared/download-link';
 import { sentenceText } from '../../shared/sentence';
 import { seriousViolations } from '../../testing/axe';
-import { buttonByText, renderScreen, settle, sleep, text, type } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text, type } from '../../testing/screen';
 import { LimitExplain, stepText } from './limit-explain';
 import { ProfileUsage } from './profile-usage';
 import { accountLink } from './usage-detail';
@@ -254,8 +254,7 @@ describe("A caller's usage (R-UI-184) and a user's own (R-UI-185)", () => {
     await settle(fixture);
     type(root.querySelector<HTMLInputElement>('#explain-repository')!, 'web/npm-remote');
     await settle(fixture);
-    root.querySelector<HTMLButtonElement>('quader-limit-explain button[type="submit"]')!.click();
-    await sleep(fixture, 20);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('quader-limit-explain button[type="submit"]')!.click());
     expect((get(LimitsApi) as FakeLimitsApi).calls).toContain('explain user/alice web/npm-remote');
     const steps = [...root.querySelectorAll('ol.steps li')].map((li) => text(li));
     expect(steps).toEqual(['web/npm-remote: no rule for Alice Example.', 'web/npm-remote: the rule for contractors applies.']);
@@ -413,8 +412,7 @@ describe('What a limited caller sees (R-UI-186)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     const { fixture, root, get } = await renderScreen(DownloadHost);
-    root.querySelector('a')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
-    await sleep(fixture, 20);
+    await answerOf(fixture, () => root.querySelector('a')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })));
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ headers: { Range: 'bytes=0-0' } });
     const notice = get(Notifier).notices().at(-1)!;
     expect(notice.kind).toBe('alert');

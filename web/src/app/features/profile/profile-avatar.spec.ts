@@ -2,7 +2,7 @@ import { IdentityApi } from '../../api/identity-api';
 import { FakeIdentityApi, problem } from '../../api/testing/access-fakes';
 import { AvatarStore } from '../../core/avatar-store';
 import { seriousViolations } from '../../testing/axe';
-import { buttonByText, renderScreen, settle, sleep, text } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text } from '../../testing/screen';
 import { robotDataUri } from '../../shared/ui/robot';
 import { AVATAR_MAX_BYTES, IMAGE_SIZER, ImageSizer } from './avatar-file';
 import { Profile } from './profile';
@@ -23,8 +23,7 @@ describe('Profile avatar (R-UI-051)', () => {
     const choose = async (file: File): Promise<void> => {
       const input = section.querySelector('input[type="file"]') as HTMLInputElement;
       Object.defineProperty(input, 'files', { configurable: true, value: { item: () => file, length: 1 } });
-      input.dispatchEvent(new Event('change'));
-      await sleep(screen.fixture, 30);
+      await answerOf(screen.fixture, () => input.dispatchEvent(new Event('change')));
     };
     const preview = () => section.querySelector('quader-avatar img') as HTMLImageElement;
     const sent = () => api.calls.filter((c) => c.startsWith('setAvatar'));
@@ -120,8 +119,7 @@ describe('Profile avatar (R-UI-051)', () => {
     await settle(fixture);
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(confirm.textContent).toContain('Remove your avatar?');
-    buttonByText(confirm, 'Remove avatar').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(confirm, 'Remove avatar').click());
     expect(api.calls).toContain('removeAvatar');
     expect(store.url()).toBeNull();
     expect(preview().getAttribute('src')).toBe(robotDataUri(SEED));

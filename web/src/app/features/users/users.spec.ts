@@ -3,7 +3,7 @@ import { FakeIdentityApi, problem, sampleUser } from '../../api/testing/access-f
 import { SessionsApi } from '../../api/sessions-api';
 import { FakeSessionsApi } from '../../api/testing/access-fakes';
 import { seriousViolations } from '../../testing/axe';
-import { buttonByText, choosePrincipal, renderScreen, settle, text, typeInto, sleep, searchList } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, renderScreen, settle, text, typeInto, searchList } from '../../testing/screen';
 import { UserDetail } from './user-detail';
 import { UserList } from './user-list';
 
@@ -230,8 +230,7 @@ describe('User detail (R-UI-024)', () => {
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(confirm.textContent).toContain('Remove the avatar of this user?');
     expect((get(IdentityApi) as FakeIdentityApi).calls).not.toContain('removeUserAvatar bob');
-    buttonByText(confirm, 'Remove avatar').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(confirm, 'Remove avatar').click());
     expect((get(IdentityApi) as FakeIdentityApi).calls).toContain('removeUserAvatar bob');
     expect(root.textContent).not.toContain('Remove avatar');
     expect(root.querySelector('dd quader-avatar img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
@@ -299,8 +298,7 @@ describe('User detail (R-UI-024)', () => {
     await settle(fixture);
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(confirm.textContent).toContain('Also revoke all tokens');
-    buttonByText(confirm, 'Disable').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(confirm, 'Disable').click());
     const calls = (get(IdentityApi) as FakeIdentityApi).calls;
     expect(calls).toContain('enableUser bob');
     expect(calls).toContain('disableUser bob revokeTokens=true');
@@ -334,8 +332,7 @@ describe('User detail (R-UI-024)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     buttonByText(tokens, 'Revoke').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click());
     expect(text(tokens)).toContain('No active tokens.');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
@@ -358,8 +355,7 @@ describe('User detail (R-UI-024)', () => {
     const { fixture, root, get } = await renderScreen(UserDetail, { inputs: { username: 'alice' } });
     buttonByText(root, 'End all sessions').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'End sessions').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'End sessions').click());
     expect((get(SessionsApi) as FakeSessionsApi).calls).toContain('endAllOfUser alice');
   });
 
@@ -400,8 +396,7 @@ describe('User detail (R-UI-024)', () => {
     const dialog = overlay().querySelector('quader-conflict-dialog') as HTMLElement;
     expect(dialog).toBeTruthy();
     expect(text(dialog)).toContain('Display name'); // the form's label, Q-UI-1210
-    buttonByText(dialog, 'Overwrite').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(dialog, 'Overwrite').click());
     // The stale tag was refused (it never reached the guard's bump), then the tag read after the 412 went through.
     expect(api.ifMatch).toEqual(['"1"', '"2"']);
     expect(api.userList[0]!.displayName).toBe('Alice B.');
@@ -415,8 +410,7 @@ describe('User detail (R-UI-024)', () => {
     await settle(fixture);
     buttonByText(root, 'Save changes').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-conflict-dialog') as HTMLElement, 'Reload (discard mine)').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-conflict-dialog') as HTMLElement, 'Reload (discard mine)').click());
     expect(api.userList[0]!.displayName).toBe('Alice Example');
     expect(api.ifMatch).toEqual(['"1"']);
   });

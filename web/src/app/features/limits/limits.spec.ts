@@ -5,7 +5,7 @@ import { FakeLimitsApi } from '../../api/testing/fakes-limits';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { SessionApi } from '../../api/session-api';
 import { seriousViolations } from '../../testing/axe';
-import { buttonByText, choosePrincipal, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
 import { LimitModeLine } from './limit-mode';
 import { LimitsBlocksTab } from './limits-blocks-tab';
 import { LimitsProfilesTab } from './limits-profiles-tab';
@@ -261,8 +261,7 @@ describe('Download limits in the admin area (R-UI-177 to R-UI-182)', () => {
     buttonByText(root, 'Lift').click();
     await settle(fixture);
     expect(text(overlay())).toContain('Lift the block of 198.51.100.23?');
-    buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Lift block').click();
-    await sleep(fixture, 50);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Lift block').click());
     expect((get(LimitsApi) as FakeLimitsApi).calls).toContain('liftBlock 0193f2b1-0d2c-7c00-8a77-1a2b3c4d5e6f');
     expect(text(root)).toContain('Nothing is blocked.');
   });

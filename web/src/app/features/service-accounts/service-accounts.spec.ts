@@ -12,7 +12,7 @@ import {
 } from '../../api/testing/access-fakes';
 import { AuthzMe, SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { buttonByText, renderScreen, settle, storedText, text, typeInto, sleep } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, storedText, text, typeInto } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { ServiceAccountDetail } from './service-account-detail';
 import { ServiceAccountList } from './service-account-list';
@@ -84,8 +84,7 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     const { fixture, root, get } = await renderScreen(ServiceAccountDetail, { inputs: { name: 'ci-bot' } });
     buttonByText(root, 'Disable').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Disable').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Disable').click());
     expect((get(IdentityApi) as FakeIdentityApi).calls).toContain('disableServiceAccount ci-bot revokeTokens=false');
     expect(text(root)).toContain('Disabled');
   });
@@ -250,8 +249,7 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     const { fixture, root, get } = await renderScreen(ServiceAccountDetail, asRole(['admin'], ['identities:read', 'tokens:revoke']));
     buttonByText(technicalSection(root), 'Revoke').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Revoke').click());
     expect((get(TokensApi) as FakeTokensApi).calls).toContain('revoke 00000000-0000-7000-8000-0000000000c2');
   });
 
@@ -266,15 +264,13 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     menu.click();
     await settle(fixture);
     expect([...overlay().querySelectorAll('.menu-item')].map((b) => text(b as HTMLElement))).toEqual(['Edit description', 'Delete']);
-    buttonByText(overlay(), 'Edit description').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(overlay(), 'Edit description').click());
     const dialog = overlay().querySelector('quader-technical-token-description-dialog') as HTMLElement;
     const field = dialog.querySelector<HTMLInputElement>('#tt-description')!;
     field.value = 'Deploys the customer portal';
     field.dispatchEvent(new Event('input'));
     await settle(fixture);
-    buttonByText(dialog, 'Save changes').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(dialog, 'Save changes').click());
     expect(fake.calls).toContain(`get sa:ci-bot ${name}`);
     expect(fake.calls).toContain(`update sa:ci-bot ${name}`);
     expect(text(technicalSection(root))).toContain('Deploys the customer portal');
@@ -285,8 +281,7 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     await settle(fixture);
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(confirm)).toContain('Delete this technical token?');
-    buttonByText(confirm, 'Delete').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(confirm, 'Delete').click());
     expect(fake.calls.some((c) => c.startsWith(`remove sa:ci-bot ${name}`))).toBe(true);
   });
 
