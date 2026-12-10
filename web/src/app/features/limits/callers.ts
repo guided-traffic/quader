@@ -231,31 +231,37 @@ export function subjectReference(subject: UsageSubject): string | null {
   }
 }
 
-/** A place as a sentence part: "at the instance", "in project web", "at web/npm-remote". */
-export function placeText(place: LimitPlace): string {
+/** The key of a place as it is: a place's name outside a sentence of `quader-sentence`. */
+const asIs = (key: string): string => key;
+
+/**
+ * A place as a sentence part: "at the instance", "in project web", "at web/npm-remote". `name` wraps the place's key, which a person
+ * typed: `typedName` where `quader-sentence` shows the sentence (R-UI-214, Q-UI-1901), else the key as it is.
+ */
+export function placeText(place: LimitPlace, name = asIs): string {
   switch (place.kind) {
     case 'instance':
       return $localize`:@@limits.place.instance:at the instance`;
     case 'project':
-      return $localize`:@@limits.place.project:in project ${place.project}:project:`;
+      return $localize`:@@limits.place.project:in project ${name(place.project)}:project:`;
     case 'repository':
-      return $localize`:@@limits.place.repository:at ${place.repository}:repository:`;
+      return $localize`:@@limits.place.repository:at ${name(place.repository)}:repository:`;
     case 'bastion':
-      return $localize`:@@limits.place.bastion:at Bastion ${place.bastion}:bastion:`;
+      return $localize`:@@limits.place.bastion:at Bastion ${name(place.bastion)}:bastion:`;
   }
 }
 
-/** A place as a cell names it: "Instance", "Project web", "web/npm-remote". */
-export function placeLabel(place: LimitPlace): string {
+/** A place as a cell names it: "Instance", "Project web", "web/npm-remote"; `name` as `placeText`'s. */
+export function placeLabel(place: LimitPlace, name = asIs): string {
   switch (place.kind) {
     case 'instance':
       return $localize`:@@limits.place.instance-label:Instance`;
     case 'project':
-      return $localize`:@@limits.place.project-label:Project ${place.project}:project:`;
+      return $localize`:@@limits.place.project-label:Project ${name(place.project)}:project:`;
     case 'repository':
-      return place.repository;
+      return name(place.repository);
     case 'bastion':
-      return $localize`:@@limits.place.bastion-label:Bastion ${place.bastion}:bastion:`;
+      return $localize`:@@limits.place.bastion-label:Bastion ${name(place.bastion)}:bastion:`;
   }
 }
 

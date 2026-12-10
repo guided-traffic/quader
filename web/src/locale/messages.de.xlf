@@ -24634,29 +24634,29 @@
     </unit>
     <unit id="limits.place.project">
       <notes>
-        <note category="location">src/app/features/limits/callers.ts:240</note>
+        <note category="location">src/app/features/limits/callers.ts:246</note>
       </notes>
       <segment>
-        <source>in project <ph id="0" equiv="project" disp="place.project"/></source>
-        <target>im Projekt <ph id="0" equiv="project" disp="place.project"/></target>
+        <source>in project <ph id="0" equiv="project" disp="name(place.project)"/></source>
+        <target>im Projekt <ph id="0" equiv="project" disp="name(place.project)"/></target>
       </segment>
     </unit>
     <unit id="limits.place.repository">
       <notes>
-        <note category="location">src/app/features/limits/callers.ts:242</note>
+        <note category="location">src/app/features/limits/callers.ts:248</note>
       </notes>
       <segment>
-        <source>at <ph id="0" equiv="repository" disp="place.repository"/></source>
-        <target>auf <ph id="0" equiv="repository" disp="place.repository"/></target>
+        <source>at <ph id="0" equiv="repository" disp="name(place.repository)"/></source>
+        <target>auf <ph id="0" equiv="repository" disp="name(place.repository)"/></target>
       </segment>
     </unit>
     <unit id="limits.place.bastion">
       <notes>
-        <note category="location">src/app/features/limits/callers.ts:244</note>
+        <note category="location">src/app/features/limits/callers.ts:250</note>
       </notes>
       <segment>
-        <source>at Bastion <ph id="0" equiv="bastion" disp="place.bastion"/></source>
-        <target>an der Bastion <ph id="0" equiv="bastion" disp="place.bastion"/></target>
+        <source>at Bastion <ph id="0" equiv="bastion" disp="name(place.bastion)"/></source>
+        <target>an der Bastion <ph id="0" equiv="bastion" disp="name(place.bastion)"/></target>
       </segment>
     </unit>
     <unit id="limits.place.instance-label">
@@ -24670,20 +24670,20 @@
     </unit>
     <unit id="limits.place.project-label">
       <notes>
-        <note category="location">src/app/features/limits/callers.ts:254</note>
+        <note category="location">src/app/features/limits/callers.ts:260</note>
       </notes>
       <segment>
-        <source>Project <ph id="0" equiv="project" disp="place.project"/></source>
-        <target>Projekt <ph id="0" equiv="project" disp="place.project"/></target>
+        <source>Project <ph id="0" equiv="project" disp="name(place.project)"/></source>
+        <target>Projekt <ph id="0" equiv="project" disp="name(place.project)"/></target>
       </segment>
     </unit>
     <unit id="limits.place.bastion-label">
       <notes>
-        <note category="location">src/app/features/limits/callers.ts:258</note>
+        <note category="location">src/app/features/limits/callers.ts:264</note>
       </notes>
       <segment>
-        <source>Bastion <ph id="0" equiv="bastion" disp="place.bastion"/></source>
-        <target>Bastion <ph id="0" equiv="bastion" disp="place.bastion"/></target>
+        <source>Bastion <ph id="0" equiv="bastion" disp="name(place.bastion)"/></source>
+        <target>Bastion <ph id="0" equiv="bastion" disp="name(place.bastion)"/></target>
       </segment>
     </unit>
     <unit id="limits.field.burst-needs-rate">
@@ -69057,11 +69057,11 @@
     </unit>
     <unit id="explain.single-none">
       <notes>
-        <note category="location">src/app/features/usage/limit-explain.ts:23</note>
+        <note category="location">src/app/features/usage/limit-explain.ts:25</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="place" disp="where"/>: no rule for <ph id="1" equiv="name" disp="subjectName"/>.</source>
-        <target><ph id="0" equiv="place" disp="where"/>: keine Regel für <ph id="1" equiv="name" disp="subjectName"/>.</target>
+        <source><ph id="0" equiv="place" disp="where"/>: no rule for <ph id="1" equiv="name" disp="typedName(subjectName)"/>.</source>
+        <target><ph id="0" equiv="place" disp="where"/>: keine Regel für <ph id="1" equiv="name" disp="typedName(subjectName)"/>.</target>
       </segment>
     </unit>
     <unit id="explain.groups-none">
@@ -69093,11 +69093,11 @@
     </unit>
     <unit id="explain.single-match">
       <notes>
-        <note category="location">src/app/features/usage/limit-explain.ts:36</note>
+        <note category="location">src/app/features/usage/limit-explain.ts:40</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="place" disp="where"/>: the rule for <ph id="1" equiv="name" disp="subjectName"/> applies.</source>
-        <target><ph id="0" equiv="place" disp="where"/>: die Regel für <ph id="1" equiv="name" disp="subjectName"/> gilt.</target>
+        <source><ph id="0" equiv="place" disp="where"/>: the rule for <ph id="1" equiv="name" disp="typedName(subjectName)"/> applies.</source>
+        <target><ph id="0" equiv="place" disp="where"/>: die Regel für <ph id="1" equiv="name" disp="typedName(subjectName)"/> gilt.</target>
       </segment>
     </unit>
     <unit id="explain.groups-match">
@@ -69302,29 +69302,29 @@
     </unit>
     <unit id="usage.who.group">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:27</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:30</note>
       </notes>
       <segment>
-        <source>the group <ph id="0" equiv="group" disp="w.displayName || w.group"/></source>
-        <target>die Gruppe <ph id="0" equiv="group" disp="w.displayName || w.group"/></target>
+        <source>the group <ph id="0" equiv="group" disp="typedName(w.displayName || w.group)"/></source>
+        <target>die Gruppe <ph id="0" equiv="group" disp="typedName(w.displayName || w.group)"/></target>
       </segment>
     </unit>
     <unit id="usage.who.address">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:31</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:34</note>
       </notes>
       <segment>
-        <source>the addresses <ph id="0" equiv="prefix" disp="w.prefix"/></source>
-        <target>die Adressen <ph id="0" equiv="prefix" disp="w.prefix"/></target>
+        <source>the addresses <ph id="0" equiv="prefix" disp="typedName(w.prefix)"/></source>
+        <target>die Adressen <ph id="0" equiv="prefix" disp="typedName(w.prefix)"/></target>
       </segment>
     </unit>
     <unit id="usage.rule.none">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:43</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:47</note>
       </notes>
       <segment>
-        <source>No rule applies <ph id="0" equiv="place" disp="placeText(place)"/>: every figure is unlimited.</source>
-        <target>Keine Regel gilt <ph id="0" equiv="place" disp="placeText(place)"/>: jede Kennzahl ist unbegrenzt.</target>
+        <source>No rule applies <ph id="0" equiv="place" disp="placeText(place, typedName)"/>: every figure is unlimited.</source>
+        <target>Keine Regel gilt <ph id="0" equiv="place" disp="placeText(place, typedName)"/>: jede Kennzahl ist unbegrenzt.</target>
       </segment>
     </unit>
     <unit id="usage.rule.own-builtin">

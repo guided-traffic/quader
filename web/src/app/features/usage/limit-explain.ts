@@ -8,19 +8,21 @@ import { asApiError } from '../../shared/paged-resource';
 import { everyPhrase, placeLabel, whoView } from '../limits/callers';
 import { FIGURES, compactFigures, figureName, formatCount, limitText } from '../limits/figures';
 import { Busy } from '../../shared/ui/busy';
+import { Sentence, typedName } from '../../shared/sentence';
 
 /**
  * One step of the resolution as a sentence (R-UI-184): "Repository web/npm-remote: no rule for alice." `subjectName` null: the step is the
  * reader's own, said in sentences of their own ("no rule for you", Q-UI-1219), never with a word for the reader put into a sentence.
  */
 export function stepText(step: ExplainStep, subjectName: string | null): string {
-  const where = placeLabel(step.place);
+  // The place's key and the names are typed names, shown marked `translate="no"` by `quader-sentence` (R-UI-214, Q-UI-1901).
+  const where = placeLabel(step.place, typedName);
   if (step.outcome === 'none') {
     switch (step.step) {
       case 'single':
         return subjectName === null
           ? $localize`:@@explain.single-none-you:${where}:place:: no rule for you.`
-          : $localize`:@@explain.single-none:${where}:place:: no rule for ${subjectName}:name:.`;
+          : $localize`:@@explain.single-none:${where}:place:: no rule for ${typedName(subjectName)}:name:.`;
       case 'groups':
         return $localize`:@@explain.groups-none:${where}:place:: no rule for its groups.`;
       case 'kind':
@@ -28,12 +30,14 @@ export function stepText(step: ExplainStep, subjectName: string | null): string 
     }
   }
   // A kind of caller stands as a phrase of the sentence, not as a list's label ("every signed-in user", Q-UI-1219).
-  const names = (step.rules ?? []).map((r) => (r.who.kind === 'every' ? everyPhrase(r.who.callerKind) : whoView(r.who).primary)).join(', ');
+  const names = (step.rules ?? [])
+    .map((r) => (r.who.kind === 'every' ? everyPhrase(r.who.callerKind) : typedName(whoView(r.who).primary)))
+    .join(', ');
   switch (step.step) {
     case 'single':
       return subjectName === null
         ? $localize`:@@explain.single-match-you:${where}:place:: the rule for you applies.`
-        : $localize`:@@explain.single-match:${where}:place:: the rule for ${subjectName}:name: applies.`;
+        : $localize`:@@explain.single-match:${where}:place:: the rule for ${typedName(subjectName)}:name: applies.`;
     case 'groups':
       return $localize`:@@explain.groups-match:${where}:place:: the rule for ${names}:groups: applies.`;
     case 'kind':
@@ -50,7 +54,7 @@ export function stepText(step: ExplainStep, subjectName: string | null): string 
 @Component({
   selector: 'quader-limit-explain',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, ErrorNotice],
+  imports: [Busy, ErrorNotice, Sentence],
   template: `
     <button class="btn btn-tertiary" type="button" [attr.aria-expanded]="open()" aria-controls="explain-panel" (click)="open.set(!open())">
       <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
@@ -86,7 +90,7 @@ export function stepText(step: ExplainStep, subjectName: string | null): string 
         @if (answer(); as a) {
           <ol class="steps">
             @for (s of a.steps; track $index) {
-              <li>{{ step(s, a) }}</li>
+              <li><quader-sentence [text]="step(s, a)" /></li>
             }
           </ol>
           @if (a.administrator) {

@@ -7,6 +7,7 @@ import { FakeLimitsApi, sampleHistory } from '../../api/testing/fakes-limits';
 import { limitNotice, waitText } from '../../core/http/problem-messages-limits';
 import { Notifier } from '../../core/notifier';
 import { DownloadLink, probeDownload } from '../../shared/download-link';
+import { sentenceText } from '../../shared/sentence';
 import { seriousViolations } from '../../testing/axe';
 import { buttonByText, renderScreen, settle, sleep, text, type } from '../../testing/screen';
 import { LimitExplain, stepText } from './limit-explain';
@@ -221,6 +222,12 @@ describe("A caller's usage (R-UI-184) and a user's own (R-UI-185)", () => {
     expect(text(root.querySelector('.reference')!)).toBe('@alice');
     expect(text(root)).toContain('Applies: the default for every signed-in user at the instance, profile Standard.');
     expect(text(root)).toContain('Applies: the rule for the group contractors at web/npm-remote, profile Restricted.');
+    // The names in the sentence and the heading's key were typed by a person and are not translated (R-UI-214, Q-UI-1901); the
+    // screen's words and a built-in profile's unchanged name are.
+    const kept = (el: Element): string[] => [...el.querySelectorAll('[translate="no"]')].map((n) => text(n));
+    const budgets = [...root.querySelectorAll('quader-usage-budgets .budget')];
+    expect(budgets.map((b) => kept(b.querySelector('.why')!))).toEqual([[], ['contractors', 'web/npm-remote']]);
+    expect(budgets.map((b) => kept(b.querySelector('h3')!))).toEqual([[], ['web/npm-remote']]);
     expect(text(root)).toContain('246 GB of 300 GB');
     expect(text(root)).toContain('200 per second, 1,000 burst');
     expect(text(root)).toContain('Would have been limited');
@@ -252,6 +259,11 @@ describe("A caller's usage (R-UI-184) and a user's own (R-UI-185)", () => {
     expect((get(LimitsApi) as FakeLimitsApi).calls).toContain('explain user/alice web/npm-remote');
     const steps = [...root.querySelectorAll('ol.steps li')].map((li) => text(li));
     expect(steps).toEqual(['web/npm-remote: no rule for Alice Example.', 'web/npm-remote: the rule for contractors applies.']);
+    const kept = [...root.querySelectorAll('ol.steps li')].map((li) => [...li.querySelectorAll('[translate="no"]')].map((n) => text(n)));
+    expect(kept).toEqual([
+      ['web/npm-remote', 'Alice Example'],
+      ['web/npm-remote', 'contractors'],
+    ]);
     expect(text(root)).toContain('50 GB per hour from the upstream, upstream requests per hour: 2,000');
   });
 
@@ -363,7 +375,7 @@ describe("A caller's usage (R-UI-184) and a user's own (R-UI-185)", () => {
     // The reader's own steps are sentences of their own, never a word for the reader put into another (Q-UI-1219).
     expect(stepText({ place: { kind: 'instance' }, step: 'single', outcome: 'none' }, null)).toBe('Instance: no rule for you.');
     expect(stepText({ place: { kind: 'instance' }, step: 'single', outcome: 'matched', rules: [] }, null)).toBe('Instance: the rule for you applies.');
-    expect(stepText({ place: { kind: 'instance' }, step: 'single', outcome: 'none' }, 'alice')).toBe('Instance: no rule for alice.');
+    expect(sentenceText(stepText({ place: { kind: 'instance' }, step: 'single', outcome: 'none' }, 'alice'))).toBe('Instance: no rule for alice.');
     expect(accountLink('sa:web/npm-local/ci')).toEqual(['/projects', 'web', 'repositories', 'npm-local', 'service-accounts', 'ci']);
     expect(accountLink('sa:backup-reader')).toEqual(['/admin/service-accounts', 'backup-reader']);
   });

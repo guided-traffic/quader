@@ -11167,7 +11167,12 @@ server knows, it sends as a code with its parameters
   hits and in the project list, a download limit profile's description, an advisory's summary among the findings, and a
   package's README), so that the German pass tells it from a server's sentence. The built-in project's description is the UI's own
   and is not marked; a built-in limit profile's unchanged name and description are said in the reader's language, a changed one as
-  written (R-UI-178). A problem whose code the screen
+  written (R-UI-178). A name a person typed inside a sentence the screen builds is marked as well, and the sentence's own words are not:
+  in a caller's usage (R-UI-184) the rule's group, address and person, a project's and a repository's key and a stored profile's name, in
+  the block's heading, the rule's sentence and the steps of **Explain for a repository**
+  ([Q-UI-1901](#q-ui-1901--a-typed-name-in-a-sentence-the-screen-builds-stays-as-typed)). The code wraps such a name with `typedName`
+  before `$localize` puts it into the sentence, and `<quader-sentence>` shows each wrapped name as a `span` marked `translate="no"`
+  ([sentence.ts](../../web/src/app/shared/sentence.ts)). A problem whose code the screen
   does not know is said from its status; its English `detail` is a fact of the notice, marked `lang="en" translate="no"`, with the
   request ID (R-UI-216).
 - **A name the server makes is not stored** ([Q-UI-1653](#q-ui-1653--the-server-stores-no-phrase-it-makes-up-the-screen-words-the-thing-from-a-fact-of-the-api)).
@@ -37918,6 +37923,29 @@ token in a tool's configuration; a part of it on each line reads as two values.
 [usage-tables.ts](../../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. **Applied:** R-UI-171. Tests: the
 fixture `R-UI-171 a token's hint narrower than its room stays one line, cut with an ellipsis at its edge; as a value of running text it
 breaks` (`layout-checks.spec.ts`, three engines).
+
+### Q-UI-1901 · A typed name in a sentence the screen builds stays as typed
+
+Status: **Decided by the development agent** (2026-12-10), within R-UI-214; it stands until the owner objects.
+
+Context: a caller's usage (R-UI-184) says its rule in one sentence ("Rule for the group contractors at web/npm-remote, profile
+Restricted, one figure changed"), built in the code with `$localize`, the names put in as values. Nothing told a browser's translation
+of the page the group's name from the sentence's words; R-UI-214 marked what a person typed only where it stood as an element of its
+own.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The code wraps a typed name with two private-use characters (`typedName`), and `<quader-sentence>` shows each as a `span` marked `translate="no"`, the rest as text (chosen) | One mark through `$localize` and both languages' units; the sentence stays one unit of translation | Every builder of a sentence marks its names where it puts them in; the German sentence keeps its own order of words | The marks must never reach a place that shows the string as text (a title, a copied text): `sentenceText` takes them out |
+| (b) Each sentence written in the template with `i18n` and its names as elements | The template's own marking | No marks in strings | A sentence of many cases (a group, an address, a person, a place of three kinds) as many template branches; `placeText` and the profile's name are shared with other screens |
+| (c) The whole sentence `translate="no"` | One attribute | Nothing to build | The screen's own words are not translated either |
+
+**Choice:** (a). Marked: the group, the address and the person of a rule, a project's and a repository's key of a place (`placeText` and
+`placeLabel` of [callers.ts](../../web/src/app/features/limits/callers.ts) take the marker), and a profile's name unless it is a
+built-in profile's unchanged one, which is the UI's own word (`profileNameIn` of
+[builtin-profiles.ts](../../web/src/app/features/limits/builtin-profiles.ts)), in the block's heading and the rule's sentence of
+[usage-budgets.ts](../../web/src/app/features/usage/usage-budgets.ts) and the steps of
+[limit-explain.ts](../../web/src/app/features/usage/limit-explain.ts). **Applied:** R-UI-214. Tests: `sentence.spec.ts`; the usage's
+Vitest cases (`usage.spec.ts`: the names kept in the rule's sentence, the heading and the explanation's steps).
 
 ## What this does not cover
 

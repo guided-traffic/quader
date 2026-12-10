@@ -4,8 +4,8 @@ import { everyPhrase, placeLabel, placeText, whoView } from '../limits/callers';
 import { figureName, formatBytes, formatCount, limitText, unitOf } from '../limits/figures';
 import { UsageMeter } from './usage-meter';
 import { stateOfRatio } from './usage-words';
-import { profileName } from '../limits/builtin-profiles';
-import { AroundValue, aroundValue } from '../../shared/value-list';
+import { profileNameIn } from '../limits/builtin-profiles';
+import { Sentence, typedName } from '../../shared/sentence';
 
 /** The windowed figures with a meter, and the rates as text, in the order of R-UI-184. */
 export const WINDOWED: readonly (keyof BudgetFigures)[] = [
@@ -19,30 +19,34 @@ export const WINDOWED: readonly (keyof BudgetFigures)[] = [
 ];
 export const RATES: readonly (keyof BudgetFigures)[] = ['requestsPerSecond', 'cachedBytesPerSecond', 'uncachedBytesPerSecond'];
 
-/** "the group contractors", "alice", "every signed-in user": a rule's "who" inside a sentence. */
+/**
+ * "the group contractors", "alice", "every signed-in user": a rule's "who" inside a sentence, the name someone typed (a group's, a
+ * user's, a token's, an address) wrapped by `typedName` (R-UI-214, Q-UI-1901).
+ */
 function whoPhrase(rule: BudgetRule): string {
   const w = rule.who;
   switch (w.kind) {
     case 'group':
-      return $localize`:@@usage.who.group:the group ${w.displayName || w.group}:group:`;
+      return $localize`:@@usage.who.group:the group ${typedName(w.displayName || w.group)}:group:`;
     case 'every':
       return everyPhrase(w.callerKind);
     case 'address':
-      return $localize`:@@usage.who.address:the addresses ${w.prefix}:prefix:`;
+      return $localize`:@@usage.who.address:the addresses ${typedName(w.prefix)}:prefix:`;
     default:
-      return whoView(w).primary;
+      return typedName(whoView(w).primary);
   }
 }
 
 /**
  * Why a budget applies, in one sentence (R-UI-184): "Rule for the group contractors at web/npm-remote, profile Restricted.", a
  * built-in rule "Default for every signed-in user at the instance, profile Standard."; on the profile "Your limits come from …"
- * (R-UI-185).
+ * (R-UI-185). The names in it are typed names (`typedName`): `quader-sentence` shows them marked `translate="no"` (Q-UI-1901), and
+ * `profileName` is one where a person named the profile, not a built-in one said in the reader's language.
  */
 export function ruleSentence(rule: BudgetRule | null, place: LimitPlace, profileName: string, own: boolean): string {
-  if (!rule) return $localize`:@@usage.rule.none:No rule applies ${placeText(place)}:place:: every figure is unlimited.`;
+  if (!rule) return $localize`:@@usage.rule.none:No rule applies ${placeText(place, typedName)}:place:: every figure is unlimited.`;
   const who = whoPhrase(rule);
-  const where = placeText(place);
+  const where = placeText(place, typedName);
   // Each case is a sentence of its own (Q-UI-1219): German says "aus der Regel" after "stammen" and "die Regel" after "Es gilt", so the
   // rule's phrase is no part to put into two sentences.
   if (own) {
@@ -76,13 +80,12 @@ interface FigureRow {
 @Component({
   selector: 'quader-usage-budgets',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UsageMeter],
+  imports: [Sentence, UsageMeter],
   template: `
     @for (b of budgets(); track placeKey(b.place)) {
       <section class="budget" [attr.aria-label]="placeName(b.place)">
-        <h3 translate="no">{{ placeName(b.place) }}</h3>
-        @let why = sentence(b);
-        <p class="why">{{ why.before }}@if (why.profile) {<span translate="no">{{ why.profile }}</span>}{{ why.after }}</p>
+        <h3><quader-sentence [text]="placeHeading(b.place)" /></h3>
+        <p class="why"><quader-sentence [text]="sentence(b)" /></p>
         <table class="figures">
           <caption class="visually-hidden">{{ placeName(b.place) }}</caption>
           <tbody>
@@ -153,7 +156,14 @@ export class UsageBudgets {
   /** The caller's own limits: "Your limits come from …" (R-UI-185). */
   readonly own = input(false);
 
-  protected readonly placeName = placeLabel;
+  protected placeName(p: LimitPlace): string {
+    return placeLabel(p);
+  }
+
+  /** The block's heading: "Project web" with the key marked as typed (Q-UI-1901), so "Project" is said and "web" kept. */
+  protected placeHeading(p: LimitPlace): string {
+    return placeLabel(p, typedName);
+  }
 
   protected placeKey(p: LimitPlace): string {
     switch (p.kind) {
@@ -168,10 +178,8 @@ export class UsageBudgets {
     }
   }
 
-  /** The rule's sentence around its profile's name, which a person may have typed and no translation touches (R-UI-214). */
-  protected sentence(b: UsageBudget): AroundValue & { readonly profile: string } {
-    const profile = b.rule ? profileName(b.rule.profile, b.rule.profileName) : '';
-    return { profile, ...aroundValue((name) => ruleSentence(b.rule, b.place, name, this.own())) };
+  protected sentence(b: UsageBudget): string {
+    return ruleSentence(b.rule, b.place, b.rule ? profileNameIn(b.rule.profile, b.rule.profileName, typedName) : '', this.own());
   }
 
   protected stateOf(ratio: number | null) {

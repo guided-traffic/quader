@@ -77,6 +77,15 @@ export function profileName(key: string, stored: string): string {
   return s && stored === s.name ? s.local().name : stored;
 }
 
+/**
+ * The name of `profileName` as a part of a sentence: a built-in profile's unchanged name is the screen's word, any other a name a
+ * person typed, wrapped by `typed` for `quader-sentence` (R-UI-214, Q-UI-1901).
+ */
+export function profileNameIn(key: string, stored: string, typed: (name: string) => string): string {
+  const s = SHIPPED[key];
+  return s && stored === s.name ? s.local().name : typed(stored);
+}
+
 /** The description a screen shows for the profile of key whose stored description is stored. */
 export function profileDescription(key: string, stored: string): string {
   const s = SHIPPED[key];
