@@ -1,6 +1,6 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-10):** in work: TF-1, TF-2 and TF-3 are building; nothing has landed. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-10):** TF-1 and TF-2 landed (the bound-host paths and the download grant, [endpoints.md](../../spec/endpoints.md) R-EP-006 and R-EP-021); TF-3 and TF-4 are building. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
 > Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
@@ -42,8 +42,6 @@ may provision, and its other rights, is the provider plan's design.
 
 | ID | Content | Requirements | Builder-days [I] | Depends on | Needed by the provider's first pipeline |
 |---|---|---|---:|---|---|
-| TF-1 | Platform: a format declares its bound-host paths; the dispatcher resolves a binding per format; the route-table check takes them | R-EP-006 (Q-EP-101), R-TF-002 (dispatch part) | 1.5 | — | yes |
-| TF-2 | Platform: the download grant (mint, verify, redact), declared per route | R-EP-021 (Q-EP-100) | 2 | — | yes |
 | TF-3 | The format `terraform`: skeleton, local modules (publish, protocol, archive), discovery, names, actions, delete and reindex, kit, data port, migration | R-TF-001 to R-TF-005, R-TF-010, R-TF-011 | 3.5 | TF-1, TF-2 land first | yes |
 | TF-4 | Local providers: multipart publish, zip validation, `h1:`, the RSA generator, `tf_signing_keys`, signing at publish, provider protocol, the signature layer's row | R-TF-006 to R-TF-008 | 4 | TF-3 | yes |
 | TF-5 | Client surface: setup templates and guide, the bound host in the setup data, the CI snippet `format=terraform`, screens, the e2e set and leg with three client images | R-TF-009 (snippets), R-TF-012 to R-TF-014 | 3 | TF-3; its provider cases TF-4 | the e2e proof and the snippets yes; the screens no |
@@ -56,27 +54,6 @@ Phase A: TF-1 to TF-5, about 14 builder-days. Phase B: TF-6 to TF-9, about 12. I
 registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" packages; the provider plan decides where it publishes.
 
 ## 3 · Each package
-
-### TF-1 · Bound-host paths per format
-
-- Files: `internal/formats/catalog/bastion.go` (`Facts.BoundPrefixes` returns a declared list besides the derived `/v2/`), the facts'
-  new member in `internal/formats/catalog`, `internal/api/dispatch/registry_target.go` (`BoundRepository` per format instead of
-  `registryFormat`), `internal/app/app.go` (the `nil` of `httpserver.CheckRouter` becomes the declared paths),
-  `internal/httpserver/routetable.go` (`CheckRouteTable` admits declared paths below `/.well-known/`); the ADR of the contract change;
-  R-ARCH-008's block and `TestR_ARCH_008_TheWrittenContractEqualsTheCode`; bastion.md Q-BAS-183 revisited.
-- Tests: unit, a test format that declares `/.well-known/x.json`: reaches the bound repository; a binding to a repository of another
-  format answers `404`; `/v2/` stays in path mode on a host bound to it; the route-table check passes the declared path and still fails
-  an undeclared one. Data: none. About 1 s.
-
-### TF-2 · Download grant
-
-- Files: `internal/auth` (the grant as a credential on declaring routes, beside the link of `link.go`), the key derivation from
-  `internal/secrets/keyring.go` (HKDF, info `quader download-grant v1`), the route's declaration in `internal/formats/route.go` and its
-  check in `Register`, a `Host` service that mints a grant for the request's token, `server.download_grant_ttl` in
-  `internal/config/server.go`, the scrubber of R-OPS-013; R-AUTH-001's text; an ADR (the contract gains a route field and a host
-  service).
-- Tests: unit, the acceptance of R-EP-021 (mint, verify, every refusal, revoked token, `Authorization` first, redaction). Data: none.
-  About 2 s. Integration: none of its own; TF-3's area uses it.
 
 ### TF-3 · The format and local modules
 
@@ -137,7 +114,7 @@ registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" pa
 
 | Days [I] | Builder 1 | Builder 2 | Builder 3 |
 |---|---|---|---|
-| 0 to 2 | TF-1 | TF-2 | TF-3 (format code; lands after TF-1 and TF-2) |
+| 0 to 2 | TF-1 (landed) | TF-2 (landed) | TF-3 (format code) |
 | 2 to 4 | TF-4 (key and generator first; lands after TF-3) | TF-5 (client images, e2e set, snippets) | TF-3 to its landing |
 | 4 to 8 | TF-4 | TF-5 (provider cases once TF-4 lands) | — |
 | 8 to 13 | TF-6 | TF-9 | TF-7 (after TF-6's stub) |
@@ -159,7 +136,7 @@ green run needs TF-1 to TF-4 landed and is proved by TF-5's leg.
 | 3 Side tables | the data port, `formatPorts`, the stored-secret key ring (`secrets.KeyRing.Seal`) | `tf_*` tables, `tf_signing_keys` |
 | 4 to 5 Registration, OpenAPI | `all.go`, the `FormatName` enum | one entry each |
 | 6 Kit, setup, guide, integration areas | `formattest.Run`, kit check 8, the shard rule of Q-ARCH-565 | templates, guide, areas `terraformlocal`, `terraformremote`, `terraformvirtual`; `SetupData` gains the bound host |
-| 6 Authentication of the files | the CI exchange and its tokens, R-ARCH-029's grant form (specified, not built) | the download grant (TF-2) |
+| 6 Authentication of the files | the CI exchange and its tokens, the download grant (R-EP-021, landed with TF-2) | — |
 | 7 e2e leg | the leg template, `e2e.sh`, `client-images.sh`, `e2e-legs.sh` | the set, three client images, `test/terraformstub` (TF-6) |
 | 8 Bastion | the generic error shape | facts only; the Bastion's handling of the discovery path is not checked here |
 | 9 Screens | `per-format.ts` and its lists | the key panel, the provider's platforms table |

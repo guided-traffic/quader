@@ -10,9 +10,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the registry format ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's
    provider and module ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; TFP-6 and TFP-7
    wait for TF-4 and TF-3. The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
-   - **In work:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules; wires TF-1 and TF-2 once they
-     have landed), TFP-1 (the server side of a provisioning pipeline).
-   - **Next, as a slot frees:** TF-4, TFP-3, TF-5, then TFP-2, TFP-4, TFP-5, TFP-8; TFP-6 and TFP-7 after TF-4; phase B after TF-5.
+   - **Landed:** TF-1 (bound-host paths), TF-2 (download grant).
+   - **In work:** TF-3 (the format and local modules), TF-4 (local providers and the signing key; its routes after TF-3), TFP-1 (the
+     server side of a provisioning pipeline), TFP-3 (the provider core; its provisioning case after TFP-1).
+   - **Next, as a slot frees:** TF-5, then TFP-2, TFP-4, TFP-5, TFP-8; TFP-6 and TFP-7 after TF-4; phase B after TF-5.
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
@@ -34,6 +35,9 @@ None outside section 1.
   and `ansible-galaxy` do not retry it (npm does); every e2e set waits until each replica reads a new repository, but not after a
   PATCH of an existing virtual repository's members (`vuln_env_test.go` `ensureRepo`). Nothing failed; if a leg fails with it, wait for
   the configuration version on every replica. The change log's epoch rows were not read against the step's locks (no deadlock seen).
+- **The grant's path is not checked against a client that escapes again**: the grant's MAC covers the escaped path as sent; whether
+  Terraform or OpenTofu escape a path again before they fetch it is for TF-5's e2e set to show, with one name that needs escaping per
+  client (the builder of TF-2, 2026-12-10).
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
@@ -47,7 +51,8 @@ None outside section 1.
   48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
   job; a second time makes the image a cache entry of the runners); in shard c of 48514465934 the build of the OCI conformance
   suite could not verify `github.com/onsi/ginkgo/v2` at sum.golang.org ("stream error … INTERNAL_ERROR"; green on a rerun, a second
-  time makes the conformance build a cache entry).
+  time makes the conformance build a cache entry); locally, `TestReplicas` of the area `server` under host load 23 to 47 (Postgres,
+  Valkey and the store timed out together; green on the next run, the builder of TF-1, 2026-12-10).
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
