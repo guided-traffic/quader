@@ -14990,8 +14990,9 @@ in [changelog_notify.go](../../internal/cluster/changelog_notify.go). Tests: `Te
 `TestAutoClaimAndManualClaimOfOneName` (area `repository`: a publish held open after its body against a manual claims write and
 against a membership change), `TestR_REPO_048_FirstPublishMeetsAMembershipChange` and
 `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` (the same area: the package against a membership change, a virtual
-repository's patterns, the repository's patterns, a remote member's switch, the repository's own claim and another member's claim,
-each order where the step takes a lock of its own; the lock order of the bulk writes of the project `upstream`), `TestClassify`
+repository's patterns and pin rules, the repository's patterns, a remote member's switch, a well-known member switched on (one, and
+**Switch all on**), the repository's own claim and another member's claim, each order where the step takes a lock of its own; the
+lock order of the bulk writes of the project `upstream`), `TestClassify`
 (`internal/meta/postgres`), the notes of a late step in
 `internal/cluster`; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's statement timeout of 30 s, as it
 holds the index of the uploads, not how fast a starved host commits fifty of them in a row

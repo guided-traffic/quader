@@ -432,6 +432,77 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		asked(t, meets(t, "cfg-mw-local", "cfg-mw-pkg", claims("cfg-mw-owner")), "cfg-mw-pkg")
 	})
 
+	// A pin rule that selects the name and names only the local member keeps the remote member from it, so the check finds nothing
+	// exposed; the rule's removal lets the remote member serve the name beside the local one.
+	pinned := func(v, local, remote, name string) {
+		a.mustCreate(local, "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate(remote, "remote", "pkgfmt", "")
+		a.mustCreate(v, "virtual", "pkgfmt", `"virtual":{"members":["`+local+`","`+remote+`"],"pinning":{"rules":[{"packages":["`+name+`"],"members":["`+local+`"]}]}}`)
+		a.settled(e, local, remote, v)
+	}
+	unpin := func(v string) func() error { return patch(v, `{"virtual":{"pinning":{"rules":[]}}}`) }
+
+	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose pin rule for the name goes before the commit is refused", func(t *testing.T) {
+		pinned("cfg-pin-v", "cfg-pin-local", "cfg-pin-remote", "cfg-pin-pkg")
+		h := during(t, "cfg-pin-local", "cfg-pin-pkg", unpin("cfg-pin-v"))
+		refused(t, h, "cfg-pin-local", "cfg-pin-pkg")
+	})
+
+	t.Run("R-REPO-048 a change of pin rules that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		pinned("cfg-pinw-v", "cfg-pinw-local", "cfg-pinw-remote", "cfg-pinw-pkg")
+		asked(t, meets(t, "cfg-pinw-local", "cfg-pinw-pkg", unpin("cfg-pinw-v")), "cfg-pinw-pkg")
+	})
+
+	// A preset repository of the project upstream is switched on by an administrator's operation (R-REPO-073: one, or Switch all on),
+	// which writes the repository's switch with the product's caller and runs the shadowing check of its own around the write.
+	switchOn := func(key string) func() error {
+		return func() error {
+			_, err := a.svc.SetUpstreamState(ctx, caller, key, true)
+			return err
+		}
+	}
+	// beside creates a local repository and a virtual repository that lists it beside the well-known repositories of keys.
+	beside := func(v, local string, keys ...string) {
+		members := `"` + local + `"`
+		for _, k := range keys {
+			members += `,"upstream/` + k + `"`
+		}
+		a.mustCreate(local, "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate(v, "virtual", "pkgfmt", `"virtual":{"members":[`+members+`]}`)
+		a.settled(e, local, v)
+	}
+
+	// Switch all on switches on every preset that is off: each pair of these subtests creates the presets it switches, and a
+	// refused switch leaves its presets off for the next. The second preset of a pair is created first, so its id is the lower one
+	// and its key the later one.
+	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose well-known members Switch all on turns on before the commit is refused", func(t *testing.T) {
+		a.preset("cfg-all-b")
+		a.preset("cfg-all-a")
+		beside("cfg-all-v", "cfg-all-local", "cfg-all-a", "cfg-all-b")
+		h := during(t, "cfg-all-local", "cfg-all-pkg", a.switchAllOn)
+		refused(t, h, "cfg-all-local", "cfg-all-pkg")
+	})
+
+	t.Run("R-REPO-048 Switch all on that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a.preset("cfg-allw-b")
+		a.preset("cfg-allw-a")
+		beside("cfg-allw-v", "cfg-allw-local", "cfg-allw-a", "cfg-allw-b")
+		asked(t, meets(t, "cfg-allw-local", "cfg-allw-pkg", a.switchAllOn), "cfg-allw-pkg")
+	})
+
+	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose well-known member is switched on before the commit is refused", func(t *testing.T) {
+		a.preset("cfg-one")
+		beside("cfg-one-v", "cfg-one-local", "cfg-one")
+		h := during(t, "cfg-one-local", "cfg-one-pkg", switchOn("cfg-one"))
+		refused(t, h, "cfg-one-local", "cfg-one-pkg")
+	})
+
+	t.Run("R-REPO-048 a switch-on of a well-known repository that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a.preset("cfg-onew")
+		beside("cfg-onew-v", "cfg-onew-local", "cfg-onew")
+		asked(t, meets(t, "cfg-onew-local", "cfg-onew-pkg", switchOn("cfg-onew")), "cfg-onew-pkg")
+	})
+
 	// The pre-commit step of a first publish takes the remote members FOR KEY SHARE in id order. A bulk operation over the presets
 	// that took them FOR UPDATE in key order could hold one the step wants while waiting for one the step holds, a cycle PostgreSQL
 	// breaks only after its deadlock timeout by aborting one side. Held at the preset of the lower id, the bulk holds no other row
