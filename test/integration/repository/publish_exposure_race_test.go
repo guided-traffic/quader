@@ -36,7 +36,7 @@ func (r *replica) holdPublish(repoKey, name string, release, committing <-chan s
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	checked := r.checked(repo, name) // the shadowing check, before the transaction
+	checked := r.publishChecked(repo, name) // the shadowing check, before the transaction
 	go func() {
 		defer close(h.done)
 		var bodyOnce, stepOnce sync.Once
@@ -68,6 +68,20 @@ func (r *replica) holdPublish(repoKey, name string, release, committing <-chan s
 		})
 	}()
 	return h
+}
+
+// publishChecked is the basis the shadowing check of a first publish hands its commit: none when a claim of the repository covers
+// the name, where the check stops (virtual.Resolver.ShadowCheck), else what the exposure set was read from.
+func (r *replica) publishChecked(repo repository.Repository, name string) repository.ShadowBasis {
+	r.t.Helper()
+	covered, err := r.routing.CoveredByOwnClaim(context.Background(), repo, name)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if covered {
+		return repository.ShadowBasis{}
+	}
+	return r.checked(repo, name)
 }
 
 // heldPackages counts the live versions of the name in the repository.
@@ -192,4 +206,227 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 func slicesContain(v any, s string) bool {
 	l, _ := v.([]string)
 	return slices.Contains(l, s)
+}
+
+// settled waits until the replica's snapshot holds the stored configuration versions of the repositories, so that a shadowing
+// check reads what the test set up and not an older snapshot.
+func (r *replica) settled(e *env, keys ...string) {
+	r.t.Helper()
+	want := make(map[string]int64, len(keys))
+	for _, k := range keys {
+		want[k] = e.scalar(`SELECT r.config_version FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'it' AND r.key = $1`, k)
+	}
+	waitFor(r.t, "the replica's snapshot at the stored versions", 10*time.Second, func() bool {
+		for k, v := range want {
+			repo, err := r.reader.ByName(context.Background(), qr(k))
+			if err != nil || repo.Version != v {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// claimed waits until the replica's claim index holds a claim of the format that covers the name.
+func (r *replica) claimed(name string) {
+	r.t.Helper()
+	waitFor(r.t, "the replica's claim index holding the claim", 10*time.Second, func() bool {
+		m, err := r.routing.ClaimsFor(context.Background(), "pkgfmt", name)
+		return err == nil && len(m) > 0
+	})
+}
+
+// A change of a virtual repository's patterns, of the local repository's patterns, of a remote member's switch or of a claim
+// that kept the name from the remote members, and a first publish of that name into a local member meet: the publish's shadowing
+// check ran before its transaction, and the change's check reads the committed packages. Either serial order has the publish
+// checked or the change asked (R-REPO-048 "Outcome" and "Configuration changes"); the race must yield one of them. A change that
+// commits before the publish's pre-commit step refuses the publish with 503; one that meets the step waits for the commit and asks.
+func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("exposure-config-race", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
+	ctx := context.Background()
+
+	refused := func(t *testing.T, h *heldPublish, repoKey, name string) {
+		t.Helper()
+		if e, ok := errs.As(h.err); !ok || e.Code != errs.CodeShadowCheckUnavailable || e.Kind != errs.Unavailable {
+			t.Fatalf("the publish answered %v in %d runs: want 503 shadow_check_unavailable, its check ran before the change", h.err, h.attempts)
+		}
+		if n := heldPackages(e, repoKey, name); n != 0 {
+			t.Fatalf("%d versions stored: the publish shadows a remote member without a check", n)
+		}
+	}
+	// during holds a first publish open after its body, makes the change and lets the publish commit.
+	during := func(t *testing.T, repoKey, name string, change func() error) *heldPublish {
+		t.Helper()
+		release := make(chan struct{})
+		var once sync.Once
+		releaseOnce := func() { once.Do(func() { close(release) }) }
+		t.Cleanup(releaseOnce) // a failure below must not leave the held transaction open
+		h := a.holdPublish(repoKey, name, release, nil)
+		<-h.bodyDone
+		if err := change(); err != nil {
+			t.Fatalf("the change while a first publish is open: %v", err)
+		}
+		releaseOnce()
+		<-h.done
+		return h
+	}
+	// meets holds a first publish open after its pre-commit steps, starts the change, waits until it waits for a lock, lets the
+	// publish commit and returns what the change answered.
+	meets := func(t *testing.T, repoKey, name string, change func() error) error {
+		t.Helper()
+		release, committing := make(chan struct{}), make(chan struct{})
+		var once sync.Once
+		commitOnce := func() { once.Do(func() { close(committing) }) }
+		t.Cleanup(commitOnce) // a failure below must not leave the held transaction open
+		h := a.holdPublish(repoKey, name, release, committing)
+		<-h.bodyDone
+		close(release)
+		select {
+		case <-h.committed:
+		case <-h.done: // a step before the hold refused the publish
+			t.Fatalf("the publish before the change: %v", h.err)
+		}
+		answer := make(chan error, 1)
+		go func() { answer <- change() }()
+		waitFor(t, "the change waiting for the publish's commit", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+		})
+		commitOnce()
+		<-h.done
+		if h.err != nil {
+			t.Fatalf("the publish: %v", h.err)
+		}
+		return <-answer
+	}
+	// asked holds the change to have seen the committed name: unchecked behind a remote member no guard asks, or shadowed where
+	// the claim that decided it goes.
+	asked := func(t *testing.T, err error, name string) {
+		t.Helper()
+		e, ok := errs.As(err)
+		named := ok && (slicesContain(e.Extensions["unchecked"], name) || slicesContain(e.Extensions["shadowed"], name))
+		if !named || e.Code != errs.CodeShadowingUnconfirmed {
+			t.Fatalf("the change answered %v: want 409 shadowing_unconfirmed naming %s, which the publish committed", err, name)
+		}
+	}
+	patch := func(key, body string) func() error {
+		return func() error {
+			_, err := a.svc.Patch(ctx, caller, qr(key), repository.MatchAny(), mergePatch(body))
+			return err
+		}
+	}
+	claims := func(key string, patterns ...string) func() error {
+		return func() error {
+			in := repository.ClaimInput{Claims: []repository.ClaimEntry{}}
+			for _, p := range patterns {
+				in.Claims = append(in.Claims, repository.ClaimEntry{Pattern: p})
+			}
+			_, err := a.svc.PutClaims(ctx, caller, qr(key), repository.MatchAny(), in, allowGlobal)
+			return err
+		}
+	}
+	must := func(t *testing.T, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose patterns widen before the commit is refused", func(t *testing.T) {
+		a.mustCreate("cfg-v-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("cfg-v-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-v", "virtual", "pkgfmt", `"excludePatterns":["cfg-v-pkg"],"virtual":{"members":["cfg-v-local","cfg-v-remote"]}`)
+		a.settled(e, "cfg-v-local", "cfg-v-remote", "cfg-v")
+		h := during(t, "cfg-v-local", "cfg-v-pkg", patch("cfg-v", `{"excludePatterns":null}`))
+		refused(t, h, "cfg-v-local", "cfg-v-pkg")
+	})
+
+	t.Run("R-REPO-048 a first publish into a repository whose own patterns widened after its check is refused", func(t *testing.T) {
+		a.mustCreate("cfg-own-local", "local", "pkgfmt", `"local":{"autoClaim":false},"excludePatterns":["cfg-own-pkg"]`)
+		a.mustCreate("cfg-own-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-own-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-own-local","cfg-own-remote"]}`)
+		a.settled(e, "cfg-own-local", "cfg-own-remote", "cfg-own-v")
+		// The change commits between the check and the transaction: once the body runs, the update waits for the row the body
+		// holds FOR KEY SHARE. The body here is the publish's without the hold.
+		repo, err := a.reader.ByName(ctx, qr("cfg-own-local"))
+		must(t, err)
+		checked := a.publishChecked(repo, "cfg-own-pkg")
+		must(t, patch("cfg-own-local", `{"excludePatterns":null}`)())
+		err = a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			if _, err := ptx.Exec(ctx, `WITH p AS (INSERT INTO packages (repo_id, name, display_name)
+			        SELECT id, $2, $2 FROM repositories WHERE key = $1 RETURNING id)
+			        INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) SELECT id, '1.0.0', '1.0.0', '\x01'::bytea, false FROM p`, "cfg-own-local", "cfg-own-pkg"); err != nil {
+				return err
+			}
+			_, err := a.routing.AutoClaim(ctx, tx, repo, "cfg-own-pkg", caller, checked)
+			return err
+		})
+		refused(t, &heldPublish{err: err, attempts: 1}, "cfg-own-local", "cfg-own-pkg")
+	})
+
+	// A remote repository has no patterns of its own (its delivery rules say what it delivers, R-CUR-002); what makes it take part
+	// is its switch, which an administrator's switch-on of a well-known repository (R-REPO-068) writes the same way.
+	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose remote member is switched on before the commit is refused", func(t *testing.T) {
+		a.mustCreate("cfg-r-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("cfg-r-remote", "remote", "pkgfmt", `"disabled":true`)
+		a.mustCreate("cfg-r-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-r-local","cfg-r-remote"]}`)
+		a.settled(e, "cfg-r-local", "cfg-r-remote", "cfg-r-v")
+		h := during(t, "cfg-r-local", "cfg-r-pkg", patch("cfg-r-remote", `{"disabled":false}`))
+		refused(t, h, "cfg-r-local", "cfg-r-pkg")
+	})
+
+	t.Run("R-REPO-048 a switch-on of a remote member that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a.mustCreate("cfg-rw-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("cfg-rw-remote", "remote", "pkgfmt", `"disabled":true`)
+		a.mustCreate("cfg-rw-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-rw-local","cfg-rw-remote"]}`)
+		// A second virtual repository lists both: the step meets the remote member twice and confirms it once.
+		a.mustCreate("cfg-rw-v2", "virtual", "pkgfmt", `"virtual":{"members":["cfg-rw-remote","cfg-rw-local"]}`)
+		a.settled(e, "cfg-rw-local", "cfg-rw-remote", "cfg-rw-v", "cfg-rw-v2")
+		asked(t, meets(t, "cfg-rw-local", "cfg-rw-pkg", patch("cfg-rw-remote", `{"disabled":false}`)), "cfg-rw-pkg")
+	})
+
+	t.Run("R-REPO-048 a first publish of a name the repository's own claim covers is refused when the claim is removed before the commit, and commits with local.autoClaim off while it stays", func(t *testing.T) {
+		a.mustCreate("cfg-own-claim", "local", "pkgfmt", "")
+		a.mustCreate("cfg-off-claim", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("cfg-claim-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-claim-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-own-claim","cfg-off-claim","cfg-claim-remote"]}`)
+		must(t, claims("cfg-own-claim", "cfg-claim-pkg")())
+		must(t, claims("cfg-off-claim", "cfg-off-pkg")())
+		a.settled(e, "cfg-own-claim", "cfg-off-claim", "cfg-claim-remote", "cfg-claim-v")
+		a.claimed("cfg-claim-pkg")
+		a.claimed("cfg-off-pkg")
+		h := during(t, "cfg-own-claim", "cfg-claim-pkg", claims("cfg-own-claim"))
+		refused(t, h, "cfg-own-claim", "cfg-claim-pkg")
+		open := make(chan struct{})
+		close(open)
+		kept := a.holdPublish("cfg-off-claim", "cfg-off-pkg", open, nil)
+		<-kept.done
+		if kept.err != nil || heldPackages(e, "cfg-off-claim", "cfg-off-pkg") != 1 {
+			t.Fatalf("a first publish of a name the repository's claim covers, with local.autoClaim off: %v", kept.err)
+		}
+	})
+
+	t.Run("R-REPO-048 a first publish of a name another member's claim keeps from the remote member is refused when the claim is removed before the commit", func(t *testing.T) {
+		a.mustCreate("cfg-m-local", "local", "pkgfmt", "")
+		a.mustCreate("cfg-m-owner", "local", "pkgfmt", "")
+		a.mustCreate("cfg-m-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-m-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-m-local","cfg-m-owner","cfg-m-remote"]}`)
+		must(t, claims("cfg-m-owner", "cfg-m-pkg")())
+		a.settled(e, "cfg-m-local", "cfg-m-owner", "cfg-m-remote", "cfg-m-v")
+		a.claimed("cfg-m-pkg")
+		h := during(t, "cfg-m-local", "cfg-m-pkg", claims("cfg-m-owner"))
+		refused(t, h, "cfg-m-local", "cfg-m-pkg")
+	})
+
+	t.Run("R-REPO-048 a write of another member's claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a.mustCreate("cfg-mw-local", "local", "pkgfmt", "")
+		a.mustCreate("cfg-mw-owner", "local", "pkgfmt", "")
+		a.mustCreate("cfg-mw-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-mw-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-mw-local","cfg-mw-owner","cfg-mw-remote"]}`)
+		must(t, claims("cfg-mw-owner", "cfg-mw-pkg")())
+		a.settled(e, "cfg-mw-local", "cfg-mw-owner", "cfg-mw-remote", "cfg-mw-v")
+		a.claimed("cfg-mw-pkg")
+		asked(t, meets(t, "cfg-mw-local", "cfg-mw-pkg", claims("cfg-mw-owner")), "cfg-mw-pkg")
+	})
 }

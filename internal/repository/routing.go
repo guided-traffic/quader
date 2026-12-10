@@ -169,6 +169,10 @@ type Route struct {
 	// (R-REPO-072, Q-REPO-382). They take no part and are in Dropped as disabled; the virtual engine names the first one the
 	// caller would read in a 404.
 	Placeholders []Repository
+
+	// claims are the claims that decided the name (Decision of kind claim), which the shadowing check of a first publish records
+	// for a virtual repository with a remote member (ShadowBasis).
+	claims []claimHit
 }
 
 // Route evaluates a request to a virtual repository: it drops the members that
@@ -221,6 +225,7 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Re
 				out.Decision.ClaimedBy = append(out.Decision.ClaimedBy, nameOf(h.repoID))
 			}
 			claimed = hits
+			out.claims = hits
 		}
 	}
 	for _, m := range virtual.virt.members {
@@ -430,29 +435,58 @@ type Exposure struct {
 	Remote  Repository
 }
 
-// ShadowBasis is the membership the shadowing check of a first publish read (R-REPO-048): the virtual repositories that listed
-// the local repository in the replica's snapshot, each with the ids of its members. The check runs before the publish's
-// transaction, so a change of a member list can commit in between, unseen by the check, while the change's own check does not
-// see the uncommitted package. The pre-commit step of the publish therefore reads the rows again after it holds the
-// repository's row (Routing.AutoClaim) and refuses the publish when a virtual repository with a remote member lists the
-// repository with other members than the check read, or did not list it then (Q-ARCH-1118). The zero value is a check that
-// read no virtual repository, as one that never ran.
+// ShadowBasis is what the shadowing check of a first publish read (R-REPO-048) and what moves its exposure set: the virtual
+// repositories that listed the local repository in the replica's snapshot, each with the ids of its members; for each of them with a
+// remote member, the configuration versions of the virtual repository (its patterns, pin rules and switch), of the local repository
+// (its patterns) and of every remote member (its patterns and its switch, R-REPO-068, placeholders included); and the claims of other
+// repositories that decided the name in such a virtual repository and so kept it from the remote members. The check runs before the
+// publish's transaction, so a change of any of these can commit in between, unseen by the check, while the change's own check
+// (Q-REPO-502) does not see the uncommitted package. The pre-commit step of the publish therefore reads them again after it holds
+// the repository's row (Routing.AutoClaim) and refuses the publish when one moved (Q-ARCH-1118). A version moves with every write of a
+// repository's configuration, also one that changes nothing of the routing, which then refuses a publish that need not be. The zero
+// value is a check that read no virtual repository, as one that never ran.
 type ShadowBasis struct {
 	virtuals map[int64][]int64
+	versions map[int64]int64
+	claims   []basisClaim
 }
 
-// holds reports whether every committed membership of a virtual repository with a remote member is one the check read, with
-// the same members: only such a virtual repository adds pairs to the exposure set.
-func (b ShadowBasis) holds(rows []q.MembershipsOfMemberRow) bool {
-	for _, r := range rows {
-		if !r.HasRemote {
+// basisClaim is a claim of another repository that decided a name in a virtual repository with a remote member.
+type basisClaim struct {
+	repo    int64
+	pattern string
+	scope   string
+}
+
+// shadowBasisOf is the basis of a check of the local repository rid on the snapshot: its memberships and, for every virtual
+// repository among them with a remote member, the versions of that repository, of rid and of the remote members. A member the
+// snapshot lacks records no version, so the step refuses rather than confirm what the check could not read.
+func shadowBasisOf(snap *snapshot, rid int64) ShadowBasis {
+	b := ShadowBasis{virtuals: snap.memberships[rid]}
+	for vid, members := range b.virtuals {
+		remotes := slices.DeleteFunc(slices.Clone(members), func(id int64) bool {
+			r, ok := snap.byID(id)
+			return !ok || r.Class != Remote
+		})
+		if len(remotes) == 0 {
 			continue
 		}
-		if members, ok := b.virtuals[r.VirtualID]; !ok || !slices.Equal(members, r.Members) {
-			return false
+		if b.versions == nil {
+			b.versions = map[int64]int64{}
+		}
+		for _, id := range append(remotes, vid, rid) {
+			if r, ok := snap.byID(id); ok {
+				b.versions[id] = r.Version
+			}
 		}
 	}
-	return true
+	return b
+}
+
+// versionIs reports whether the check read the repository id at the version v.
+func (b ShadowBasis) versionIs(id, v int64) bool {
+	got, ok := b.versions[id]
+	return ok && got == v
 }
 
 // membershipsOf indexes the member rows of the virtual repositories by member: for each listed repository, the virtual
@@ -478,6 +512,93 @@ func membershipsOf(rels map[int64]*virtualRel) map[int64]map[int64][]int64 {
 	return out
 }
 
+// committedExposure is what the pre-commit step of a first publish reads after it holds the local repository's row: the row's
+// configuration version and the memberships; the versions of the remote members under their row lock are read once, when a basis
+// needs them.
+type committedExposure struct {
+	qs          *q.Queries
+	local       int64
+	own         int64
+	memberships []q.MembershipsOfMemberRow
+	remotes     map[int64]int64
+}
+
+// confirms reports whether the committed state is the one b was read from, as far as it moves the exposure set: every virtual
+// repository with a remote member that lists the repository now is one the check read, with the same members and version, and the
+// repository, each remote member and each claim that decided the name are as the check read them. With no such virtual repository
+// nothing is exposed, whatever the check read.
+func (c *committedExposure) confirms(ctx context.Context, b ShadowBasis) (bool, error) {
+	var remotes []int64
+	for _, r := range c.memberships {
+		if !r.HasRemote {
+			continue
+		}
+		if members, ok := b.virtuals[r.VirtualID]; !ok || !slices.Equal(members, r.Members) || !b.versionIs(r.VirtualID, r.VirtualVersion) {
+			return false, nil
+		}
+		remotes = append(remotes, r.Remotes...)
+	}
+	if len(remotes) == 0 {
+		return true, nil
+	}
+	if !b.versionIs(c.local, c.own) {
+		return false, nil
+	}
+	if err := c.readRemotes(ctx, remotes); err != nil {
+		return false, err
+	}
+	for _, id := range remotes {
+		if v, ok := c.remotes[id]; !ok || !b.versionIs(id, v) {
+			return false, nil
+		}
+	}
+	return c.claimsHeld(ctx, b.claims)
+}
+
+// readRemotes takes the rows of the remote members FOR KEY SHARE, once per step, and keeps their versions (HoldRemoteMembersForPublish).
+func (c *committedExposure) readRemotes(ctx context.Context, ids []int64) error {
+	if c.remotes != nil {
+		return nil
+	}
+	ids = slices.Clone(ids) // Compact clears the tail, and the caller compares every id it passed
+	slices.Sort(ids)
+	rows, err := c.qs.HoldRemoteMembersForPublish(ctx, slices.Compact(ids))
+	if err != nil {
+		return err
+	}
+	c.remotes = make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		c.remotes[r.ID] = r.ConfigVersion
+	}
+	return nil
+}
+
+// claimsHeld reports whether every claim that decided the name when the check read it is still stored with the same scope. The
+// caller holds the configuration lock (4, 5), which every write of manual claims takes first.
+func (c *committedExposure) claimsHeld(ctx context.Context, claims []basisClaim) (bool, error) {
+	if len(claims) == 0 {
+		return true, nil
+	}
+	arg := q.ClaimsStillHeldParams{RepoIds: make([]int64, len(claims)), Patterns: make([]string, len(claims))}
+	for i, cl := range claims {
+		arg.RepoIds[i], arg.Patterns[i] = cl.repo, cl.pattern
+	}
+	rows, err := c.qs.ClaimsStillHeld(ctx, arg)
+	if err != nil {
+		return false, err
+	}
+	held := make(map[basisClaim]bool, len(rows))
+	for _, r := range rows {
+		held[basisClaim{repo: r.RepoID, pattern: r.Pattern, scope: r.Scope}] = true
+	}
+	for _, cl := range claims {
+		if !held[cl] {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // ExposureSet returns the pairs (V, R) of R-REPO-048 for a first publish of name
 // to the local repository: V is an active virtual repository that contains
 // local, and R a remote member of V that steps 2 and 3 of R-REPO-019, evaluated
@@ -485,14 +606,14 @@ func membershipsOf(rels map[int64]*virtualRel) map[int64]map[int64][]int64 {
 // rule of V that selects the name must name both, and where a claim in effect in
 // V covers the name no remote member is consulted, so nothing is shadowed. An
 // empty set lets the publish proceed without an upstream request. Nested virtual
-// repositories (R-REPO-018) are not expanded. The basis is the membership the set
-// was read from, which the publish hands to AutoClaim.
+// repositories (R-REPO-018) are not expanded. The basis is what the set was read
+// from (ShadowBasis), which the publish hands to AutoClaim.
 func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name string) ([]Exposure, ShadowBasis, error) {
 	snap, err := rt.src.snapshot(ctx)
 	if err != nil {
 		return nil, ShadowBasis{}, err
 	}
-	basis := ShadowBasis{virtuals: snap.memberships[local.rid]}
+	basis := shadowBasisOf(snap, local.rid)
 	idx, err := rt.index(ctx)
 	if err != nil {
 		return nil, ShadowBasis{}, err
@@ -503,6 +624,11 @@ func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name strin
 			continue
 		}
 		route := routeOf(rt.cat, idx, snap.nameOf, v, RouteRequest{Name: name})
+		if _, remote := basis.versions[v.rid]; remote {
+			for _, h := range route.claims {
+				basis.claims = append(basis.claims, basisClaim{repo: h.repoID, pattern: h.pattern.String(), scope: h.scope})
+			}
+		}
 		if !route.Admitted || !slices.ContainsFunc(route.Members, func(m Repository) bool { return m.rid == local.rid }) {
 			continue
 		}
@@ -558,16 +684,24 @@ const (
 // claim, and a repository does not pass MaxClaims. A rolled-back publish leaves
 // no claim.
 //
-// checked is the membership the publish's shadowing check read (ExposureSet). Every first publish of a name no claim of the
-// repository covers confirms it in its pre-commit step, after it holds the repository's row (writeAutoClaim, confirmExposure),
-// also with local.autoClaim off.
+// checked is what the publish's shadowing check read (ExposureSet). Every first publish confirms it in its pre-commit step, after
+// it holds the repository's row (writeAutoClaim, confirmExposure), also with local.autoClaim off; one that does not hold any more
+// still commits when a claim of the repository covers the name then.
 func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, by Caller, checked ShadowBasis) (AutoClaimResult, error) {
 	info, ok := rt.cat.Lookup(local.Format)
 	if !ok || local.Class != Local || !info.PinsAndClaims || !info.PackageNames {
 		return AutoClaimResult{Reason: AutoClaimDisabled}, nil
 	}
+	if len(checked.claims) > 0 {
+		// The step confirms claims of other repositories, so it takes the configuration lock of the claims first (Q-REPO-285).
+		tx.SetValue(claimsLockKey{local.rid}, true)
+	}
 	if !local.autoClaim {
-		confirmExposure(tx, local, checked, false)
+		norm, ok := rt.cat.NormalizeName(local.Format, name)
+		if !ok {
+			norm = name
+		}
+		confirmExposure(tx, local, norm, checked, false)
 		return AutoClaimResult{Reason: AutoClaimDisabled}, nil
 	}
 	norm, ok := rt.cat.NormalizeName(local.Format, name)
@@ -590,11 +724,9 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 		return res, err
 	}
 	if !res.Created {
-		// A claim of the repository that covers the name approves the publish in every order (R-REPO-048); every other outcome
-		// confirms the membership the check read.
-		if res.Reason != AutoClaimCovered {
-			confirmExposure(tx, local, checked, st.IsMember)
-		}
+		// Also a claim of the repository that covers the name now: it may be removed before the commit, which the step's row
+		// lock orders.
+		confirmExposure(tx, local, norm, checked, st.IsMember)
 		return res, nil
 	}
 	tx.SetValue(pendingAutoClaimsKey{local.rid}, append(slices.Clip(pending), res.Pattern))
@@ -608,6 +740,16 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 // pendingAutoClaimsKey keys the patterns of the auto claims a transaction decided to create in a repository and writes in
 // its pre-commit step.
 type pendingAutoClaimsKey struct{ rid int64 }
+
+// claimsLockKey marks a transaction whose pre-commit steps for a repository confirm claims of other repositories: each of them
+// takes the configuration lock of the claims before the repository's row.
+type claimsLockKey struct{ rid int64 }
+
+// claimsLocked reports whether the steps of tx for the repository take the configuration lock of the claims.
+func claimsLocked(tx meta.Tx, rid int64) bool {
+	on, _ := tx.Value(claimsLockKey{rid}).(bool)
+	return on
+}
 
 // PendingAutoClaims is the patterns of the auto claims tx decided to create in the repository and writes only in its
 // pre-commit step (Q-ARCH-1118). A reader of the claims in the body of the same transaction counts them as written: the
@@ -645,8 +787,8 @@ func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm 
 func exactClaim(norm string) string { return ClaimPattern{literal: norm, kind: claimExact}.String() }
 
 // autoClaimCheck is what the pre-commit step of an auto claim checks the decision against: whether the decision read the
-// repository as a member of a virtual repository, the claims version it expects to raise to, and the membership the publish's
-// shadowing check read.
+// repository as a member of a virtual repository, the claims version it expects to raise to, and what the publish's shadowing
+// check read.
 type autoClaimCheck struct {
 	member  bool
 	want    int64
@@ -662,10 +804,11 @@ type autoClaimCheck struct {
 // The membership and the other repositories' claims are read after the row, each by a statement of its own: a change of a
 // member list locks every member's row FOR SHARE before it writes it (lockMembers), so it either committed before the raise,
 // which waited for it and which a later statement sees past, or it waits for this commit and its shadowing check sees the
-// package and the claim (R-REPO-048). A membership the publish's shadowing check did not read refuses the publish
-// (errExposureChanged). A repository that became a member of a virtual repository without a remote member after a decision
-// made without the configuration lock runs the publish again, which takes the lock as a member. Both locks end with the
-// commit that follows. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the publish again.
+// package and the claim (R-REPO-048). What moved since the publish's shadowing check read it refuses the publish
+// (committedExposure.confirms, errExposureChanged). A repository that became a member of a virtual repository without a remote
+// member after a decision made without the configuration lock runs the publish again, which takes the lock as a member. Both
+// locks end with the commit that follows. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the
+// publish again.
 //
 // The configuration lock comes before the repository row, as in a write of the manual claims (PutClaims). The note of the
 // claim is registered here, so the change log's own pre-commit step runs after this one.
@@ -674,21 +817,26 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	if err != nil {
 		return err
 	}
-	if chk.member {
+	if chk.member || claimsLocked(tx, local.rid) {
 		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
 			return err
 		}
 	}
-	version, err := qs.BumpClaimsVersion(ctx, local.rid)
+	bumped, err := qs.BumpClaimsVersion(ctx, local.rid)
 	if err != nil {
 		return err
 	}
+	version := bumped.ClaimsVersion
 	memberships, err := qs.MembershipsOfMember(ctx, local.rid)
 	if err != nil {
 		return err
 	}
-	if !chk.checked.holds(memberships) {
-		return errExposureChanged()
+	committed := &committedExposure{qs: qs, local: local.rid, own: bumped.ConfigVersion, memberships: memberships}
+	if ok, err := committed.confirms(ctx, chk.checked); err != nil || !ok {
+		if err == nil {
+			err = errExposureChanged()
+		}
+		return err
 	}
 	if err := checkOthersAfterRow(ctx, qs, local, norm, chk.member, len(memberships) > 0); err != nil {
 		return err
@@ -734,64 +882,97 @@ func checkOthersAfterRow(ctx context.Context, qs *q.Queries, local Repository, n
 	return nil
 }
 
-// exposureChecksKey keys the memberships the shadowing checks of a transaction's first publishes into a repository read, which
-// the transaction confirms in one pre-commit step (confirmExposure).
+// exposureChecksKey keys what the shadowing checks of a transaction's first publishes into a repository read, which the
+// transaction confirms in one pre-commit step (confirmExposure).
 type exposureChecksKey struct{ rid int64 }
 
-// exposureChecks are the memberships to confirm, and whether a decision of the transaction read the repository as a member.
+// exposureChecks are the checks to confirm, and whether a decision of the transaction read the repository as a member.
 type exposureChecks struct {
 	member bool
-	bases  []ShadowBasis
+	checks []exposureCheck
 }
 
-// confirmExposure confirms, in the publish's pre-commit step, the membership the shadowing check of a first publish read whose
-// auto claim writes nothing (R-REPO-048, Q-ARCH-1118): the step takes the repository's row FOR NO KEY UPDATE, which a change of a
-// member list that lists the repository waits for or has committed before, reads the memberships after it and refuses the
-// publish when a virtual repository with a remote member lists the repository with other members than the check read
-// (errExposureChanged). Nothing is written, so no ETag moves. The step runs once per transaction and repository, for all its
-// names. member is what the decision read; with an auto claim of this transaction still to be written, the step takes the
-// configuration lock of the auto claims first, in the order of Q-REPO-285.
-func confirmExposure(tx meta.Tx, local Repository, checked ShadowBasis, member bool) {
+// exposureCheck is what the shadowing check of one name read, with the name as the format normalizes it.
+type exposureCheck struct {
+	norm  string
+	basis ShadowBasis
+}
+
+// confirmExposure confirms, in the publish's pre-commit step, what the shadowing check of a first publish read whose auto claim
+// writes nothing (R-REPO-048, Q-ARCH-1118). The step takes the repository's row FOR NO KEY UPDATE (HoldRepositoryForPublish): a
+// change of a member list that lists the repository or of a virtual repository that lists it (both lock it FOR SHARE), its own
+// update (FOR UPDATE) and a write of its claims (FOR NO KEY UPDATE) wait for it or have committed before. After it the step reads the
+// memberships and the versions, takes the remote members' rows FOR KEY SHARE, which their updates wait for, and, where the check
+// read claims of other repositories, reads them after the configuration lock (4, 5), which every write of manual claims takes
+// first. What moved refuses the publish (errExposureChanged), unless a claim of the repository covers the name now: that claim
+// keeps every remote member from the name, and a write that removes it waits for the row. Nothing is written, so no ETag moves. The
+// step runs once per transaction and repository, for all its names. member is what the decision read; with an auto claim of this
+// transaction still to be written, the step takes (4, 5) first, in the order of Q-REPO-285.
+func confirmExposure(tx meta.Tx, local Repository, norm string, checked ShadowBasis, member bool) {
+	check := exposureCheck{norm: norm, basis: checked}
 	if ec, ok := tx.Value(exposureChecksKey{local.rid}).(*exposureChecks); ok {
-		ec.bases = append(ec.bases, checked)
+		ec.checks = append(ec.checks, check)
 		ec.member = ec.member || member
 		return
 	}
-	ec := &exposureChecks{member: member, bases: []ShadowBasis{checked}}
+	ec := &exposureChecks{member: member, checks: []exposureCheck{check}}
 	tx.SetValue(exposureChecksKey{local.rid}, ec)
 	tx.Before(func(ctx context.Context, tx meta.Tx) error {
-		qs, err := queries(tx)
-		if err != nil {
-			return err
-		}
-		if pending, _ := tx.Value(pendingAutoClaimsKey{local.rid}).([]string); ec.member && len(pending) > 0 {
-			if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
-				return err
-			}
-		}
-		if _, err := qs.HoldRepositoryForPublish(ctx, local.rid); err != nil {
-			return err
-		}
-		memberships, err := qs.MembershipsOfMember(ctx, local.rid)
-		if err != nil {
-			return err
-		}
-		for _, b := range ec.bases {
-			if !b.holds(memberships) {
-				return errExposureChanged()
-			}
-		}
-		return nil
+		return confirmChecks(ctx, tx, local, ec)
 	})
 }
 
-// errExposureChanged is the pre-commit step of a first publish whose shadowing check read other members of a virtual repository
-// than the repository's row now shows. Running the transaction again would not run the check again (it runs before the
-// transaction), so the publish answers 503 with Retry-After and the client's next attempt is checked on the new membership
-// (R-REPO-048).
+// confirmChecks is the pre-commit step of confirmExposure.
+func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposureChecks) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	pending, _ := tx.Value(pendingAutoClaimsKey{local.rid}).([]string)
+	if (ec.member && len(pending) > 0) || claimsLocked(tx, local.rid) {
+		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
+			return err
+		}
+	}
+	held, err := qs.HoldRepositoryForPublish(ctx, local.rid)
+	if err != nil {
+		return err
+	}
+	memberships, err := qs.MembershipsOfMember(ctx, local.rid)
+	if err != nil {
+		return err
+	}
+	committed := &committedExposure{qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships}
+	var own []string
+	for _, c := range ec.checks {
+		ok, err := committed.confirms(ctx, c.basis)
+		if err != nil {
+			return err
+		}
+		if ok {
+			continue
+		}
+		if own == nil {
+			rows, err := qs.ListRepositoryClaims(ctx, local.rid)
+			if err != nil {
+				return err
+			}
+			own = append(patternsOf(rows), pending...)
+		}
+		if !ownClaimCovers(c.norm, own) {
+			return errExposureChanged()
+		}
+	}
+	return nil
+}
+
+// errExposureChanged is the pre-commit step of a first publish whose shadowing check read another configuration than the
+// repository's row now shows: other members of a virtual repository, a version of one of them or of the virtual repository, or a
+// claim that decided the name. Running the transaction again would not run the check again (it runs before the transaction), so
+// the publish answers 503 with Retry-After and the client's next attempt is checked on the new configuration (R-REPO-048).
 func errExposureChanged() error {
 	return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
-		"The members of a virtual repository that contains the repository changed while this publish ran; try again.",
+		"The configuration of a virtual repository that contains the repository, of one of its members or of a claim changed while this publish ran; try again.",
 		errs.WithRetryAfter(time.Second))
 }
 

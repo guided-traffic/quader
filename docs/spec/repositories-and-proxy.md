@@ -1780,11 +1780,13 @@ before the operation's transaction. No database transaction is held open during 
 - The check reads L's committed versions and claims before the commit transaction and needs no
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
-- The membership the check read (the virtual repositories that list L, each with its members) is confirmed when the publish
-  commits, also with `autoClaim: false`: after L's row is held, which a change of a member list that lists L waits for. A
-  virtual repository with a remote member that lists L with other members than the check read answers
-  `503 shadow_check_unavailable` with `Retry-After: 1` and stores nothing; the next attempt is checked on the new membership.
-  A member list that changes before the commit thus leaves the publish checked or the change asked (below), never neither
+- What the check read is confirmed when the publish commits, also with `autoClaim: false`, after L's row is held: the virtual
+  repositories with a remote member that list L, each with its members and its configuration version, L's version, each remote
+  member's version, and the claims of other repositories that decided n in them. Every change of these is ordered with that step
+  (Q-ARCH-1118): a change that committed before it answers the publish `503 shadow_check_unavailable` with `Retry-After: 1`, and
+  nothing is stored; the next attempt is checked on the new configuration. A change that comes after waits for the commit and is
+  asked (below). A claim of L that covers n when the step runs approves the publish, as it would have before the check. A
+  configuration change during a publish thus leaves the publish checked or the change asked, never neither
   ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there), revised 2026-12-10).
 
 **Configuration changes** ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)). A change of a

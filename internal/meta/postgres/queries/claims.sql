@@ -68,23 +68,43 @@ ON CONFLICT (repo_id, pattern) DO UPDATE
 SELECT EXISTS (SELECT 1 FROM virtual_members WHERE member_id = sqlc.arg(repo_id)::bigint) AS is_member;
 
 -- name: MembershipsOfMember :many
--- The virtual repositories that list the repository, each with the ids of its members in id order and whether one of them is
--- remote: what the auto claim's membership and the shadowing check's exposure set are read from (R-REPO-023, R-REPO-048). The
--- pre-commit step of a first publish reads it after it holds the repository's row, which every change of a member list waits
--- for (Q-ARCH-1118).
-SELECT m.virtual_id, array_agg(o.member_id ORDER BY o.member_id)::bigint[] AS members, bool_or(r.class = 'remote')::boolean AS has_remote
+-- The virtual repositories that list the repository, each with its configuration version, the ids of its members in id order,
+-- whether one of them is remote and the ids of the remote ones: what the auto claim's membership and the shadowing check's exposure
+-- set are read from (R-REPO-023, R-REPO-048). The pre-commit step of a first publish reads it after it holds the repository's row,
+-- which every change of a member list and every update of a virtual repository that lists it waits for (Q-ARCH-1118).
+SELECT m.virtual_id, v.config_version AS virtual_version,
+       array_agg(o.member_id ORDER BY o.member_id)::bigint[] AS members, bool_or(r.class = 'remote')::boolean AS has_remote,
+       COALESCE(array_agg(o.member_id ORDER BY o.member_id) FILTER (WHERE r.class = 'remote'), '{}')::bigint[] AS remotes
   FROM virtual_members m
+  JOIN repositories v ON v.id = m.virtual_id
   JOIN virtual_members o ON o.virtual_id = m.virtual_id
   JOIN repositories r ON r.id = o.member_id
  WHERE m.member_id = sqlc.arg(repo_id)::bigint
- GROUP BY m.virtual_id
+ GROUP BY m.virtual_id, v.config_version
  ORDER BY m.virtual_id;
 
 -- name: HoldRepositoryForPublish :one
--- The row of a repository a first publish goes to, FOR NO KEY UPDATE, in the publish's pre-commit step: it conflicts with the
--- FOR SHARE a change of a virtual repository's member list takes on every member (lockMembers, virtual_same_project_guard), and
--- not with the FOR KEY SHARE of other publishes' bodies (Q-ARCH-1118). Nothing is written.
-SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR NO KEY UPDATE;
+-- The row of a repository a first publish goes to, FOR NO KEY UPDATE, in the publish's pre-commit step, with its configuration
+-- version: it conflicts with the FOR SHARE a change of a virtual repository's member list or of a virtual repository listing it takes
+-- on every member (lockMembers, virtual_same_project_guard), with the FOR UPDATE of its own update and with the FOR NO KEY UPDATE of
+-- a write of its claims, and not with the FOR KEY SHARE of other publishes' bodies (Q-ARCH-1118). Nothing is written.
+SELECT id, config_version FROM repositories WHERE id = sqlc.arg(id)::bigint FOR NO KEY UPDATE;
+
+-- name: HoldRemoteMembersForPublish :many
+-- The rows of the remote members of the virtual repositories that list a repository a first publish goes to, FOR KEY SHARE and in id
+-- order, with their configuration versions, in the publish's pre-commit step after the repository's row: an update of a remote member
+-- (its patterns, its switch, R-REPO-068) takes its row FOR UPDATE, so it committed before and the versions show it, or it waits for
+-- the publish's commit and its own shadowing check sees the package (R-REPO-048, Q-ARCH-1118). Cache fills and other publishes'
+-- steps take the rows FOR KEY SHARE as well and do not wait.
+SELECT id, config_version FROM repositories WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id FOR KEY SHARE;
+
+-- name: ClaimsStillHeld :many
+-- Which of the claims (repository id and pattern, pairwise) are still stored, with their scope: the claims of other repositories that
+-- kept a name from the remote members of a virtual repository when a first publish's shadowing check read them (R-REPO-048). The
+-- pre-commit step reads them after the configuration lock (4, 5), which every write of manual claims takes first (Q-ARCH-1118).
+SELECT c.repo_id, c.pattern, c.scope
+  FROM namespace_claims c
+ WHERE (c.repo_id, c.pattern) IN (SELECT unnest(sqlc.arg(repo_ids)::bigint[]), unnest(sqlc.arg(patterns)::text[]));
 
 -- name: ListHeldPackageNames :many
 -- The names of the packages of a repository that hold a live version, in byte order: what a local member would serve once a
@@ -127,7 +147,7 @@ SELECT DISTINCT repo_id FROM namespace_claims WHERE repo_id = ANY(sqlc.arg(ids):
 UPDATE repositories
    SET claims_version = claims_version + 1
  WHERE id = sqlc.arg(id)::bigint
-RETURNING claims_version;
+RETURNING claims_version, config_version;
 
 -- name: ListClaimsOfRepositories :many
 -- The claims of several repositories in one statement: the page of a namespace reads those of the local repositories whose

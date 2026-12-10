@@ -97,7 +97,7 @@ func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name st
 func (rt *Routing) CoveredByOwnClaim(ctx context.Context, local Repository, name string) (bool, error)
 func (rt *Routing) ClaimsFor(ctx context.Context, format, name string) ([]ClaimMatch, error) // most specific first
 func MostSpecificClaims(matches []ClaimMatch) []ClaimMatch
-func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name string) ([]Exposure, ShadowBasis, error) // R-REPO-048 pairs (V, R), the membership read
+func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name string) ([]Exposure, ShadowBasis, error) // R-REPO-048 pairs (V, R), what they were read from
 func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, by Caller, checked ShadowBasis) (AutoClaimResult, error)
 
 func (r Repository) Virtual() (VirtualSettings, bool)   // members (keys), deploy target key, merged TTL, pin rules
@@ -167,9 +167,9 @@ and checks the decision again
 | Step | Where | Lock | Reads |
 |---|---|---|---|
 | decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, own patterns; `ListOtherClaims` for a member |
-| check | pre-commit (`writeAutoClaim`) | `(4, 5)` for a member, then the repository row by `BumpClaimsVersion` | after the row: `MembershipsOfMember` against `checked` (see below), then (`checkOthersAfterRow`) a new member runs again and, for a member, the other claims; the own claims when the raised version is not the one expected |
+| check | pre-commit (`writeAutoClaim`) | `(4, 5)` for a member or when `checked` holds another repository's claim, then the repository row by `BumpClaimsVersion` | after the row: `checked` confirmed (see below), then (`checkOthersAfterRow`) a new member runs again and, for a member, the other claims; the own claims when the raised version is not the one expected |
 | write | pre-commit | the same, to the commit | `InsertAutoClaim`, `recordClaims` (audit, journal, `claims` note) |
-| confirm | pre-commit (`confirmExposure`), when nothing is written and no claim of the repository covers the name (`disabled`, `skipped`, `limit`), once per transaction and repository | `(4, 5)` only before a claim of the same transaction, then the row `FOR NO KEY UPDATE` (`HoldRepositoryForPublish`) | `MembershipsOfMember` against every `checked` of the transaction |
+| confirm | pre-commit (`confirmExposure`), when nothing is written (`disabled`, `covered`, `skipped`, `limit`), once per transaction and repository | `(4, 5)` before a claim of the same transaction or when a `checked` holds another repository's claim, then the row `FOR NO KEY UPDATE` (`HoldRepositoryForPublish`) | every `checked` of the transaction confirmed; where one does not hold, the own claims (`ListRepositoryClaims`), which approve a name they cover |
 
 A check that fails returns `meta.ErrConcurrentChange` and `meta.InTx` runs the publish again, which then decides `covered`,
 `skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. The reads after
@@ -178,11 +178,21 @@ waits for the publish. Until the
 transaction commits, `res.Created` is the decision, not a row: the formats' hooks only record `res.String()` in the audit event.
 `CoveredByOwnClaim` and `ExposureSet` are the two inputs of the shadowing check (R-REPO-048) and
 read the replica's index and snapshot; they run before the transaction. `checked` is the `ShadowBasis` the check's `ExposureSet`
-read (the virtual repositories that list the repository, each with its member ids), which the formats' host keeps per request and name
-(`noteShadowCheck` in [formathost/state.go](../../internal/formathost/state.go)) and hands to `AutoClaim`; the zero basis when no check of the
-name ran. A virtual repository with a remote member that lists the repository with other members than `checked` refuses the publish with
-`errExposureChanged` (503 `shadow_check_unavailable`, `Retry-After: 1`), not `meta.ErrConcurrentChange`: the check is outside the
-transaction, so only the client's next attempt runs it again on the new membership.
+read, which the formats' host keeps per request and name (`noteShadowCheck` in [formathost/state.go](../../internal/formathost/state.go))
+and hands to `AutoClaim`; the zero basis when no check of the name ran or a claim of the repository covered it. The step confirms it
+after the row (`committedExposure.confirms`):
+
+| `checked` holds | Read again after the row | Ordered with the step by |
+|---|---|---|
+| each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | `lockMembers`: `FOR SHARE` on every member |
+| its `config_version` | the same statement | the same: every update of a virtual repository locks its members |
+| the repository's `config_version` | `HoldRepositoryForPublish` or `BumpClaimsVersion` | its update takes the row `FOR UPDATE` |
+| each remote member's `config_version` | `HoldRemoteMembersForPublish`, `FOR KEY SHARE` | its update (patterns, switch) takes the row `FOR UPDATE` |
+| the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` takes first |
+
+With no virtual repository with a remote member listing the repository nothing past the memberships is read. What does not hold
+refuses the publish with `errExposureChanged` (503 `shadow_check_unavailable`, `Retry-After: 1`), not `meta.ErrConcurrentChange`: the
+check is outside the transaction, so only the client's next attempt runs it again on the new configuration.
 
 `ClaimsFor` is the lookup by normalized name for engines that need the claimants (the search and audit-forwarding filters of
 R-NPM-033 withhold every name any claim or pin rule covers).
@@ -416,7 +426,7 @@ read) and, with nothing stored, `Remotes.Probe` with the call of the publisher w
 `manage` is `Decider.CheckOn`, which audits nothing. `ShadowOutcome.Err(name)` is the 403 or 503; the formats see it as `formats.ShadowOutcome.Refusal`,
 with the pairs in `Shadowed` for the audit event of the commit transaction. The codes are registered in `errs` (`shadows_remote_package`,
 `shadow_check_unavailable`). A format calls `Host.Resolver().ShadowCheck(ctx, rq, name)` for a first version of a name and answers `Refusal` when
-`Proceed` is false. `Basis` is the membership the exposure set was read from; the host keeps it for the commit's `AutoClaim`, whose pre-commit step
+`Proceed` is false. `Basis` is what the exposure set was read from (`ShadowBasis`); the host keeps it for the commit's `AutoClaim`, whose pre-commit step
 confirms it (above).
 
 **A configuration change** (Q-REPO-502) runs the same question from the other side. `repository.Service` compares, in the write's

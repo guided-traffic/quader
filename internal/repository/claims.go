@@ -742,10 +742,11 @@ func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Querie
 	if err := applyReservations(ctx, qs, row.ID, actor, ch.reservations); err != nil {
 		return 0, err
 	}
-	version, err := qs.BumpClaimsVersion(ctx, row.ID)
+	bumped, err := qs.BumpClaimsVersion(ctx, row.ID)
 	if err != nil {
 		return 0, err
 	}
+	version := bumped.ClaimsVersion
 	r, _ := toRepository(row, project, s.cat)
 	if err := recordClaims(ctx, tx, s.rec, s.notif, c, r, claimsRecord{
 		source: SourceManual, added: ch.added, journaled: ch.journaled, removed: ch.removed, version: version, reservations: ch.reservations,
