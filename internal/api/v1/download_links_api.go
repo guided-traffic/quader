@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -180,7 +181,7 @@ func (s *Server) UpdateDownloadLinkSettings(w http.ResponseWriter, r *http.Reque
 	}
 	if err == nil {
 		p := httpcaller.PrincipalFrom(ctx)
-		_, err = d.Store.Update(ctx, audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name}, next, cur.Version)
+		_, err = d.Store.Update(ctx, audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name, CI: authz.ActorCI(p.CI)}, next, cur.Version)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

@@ -270,10 +270,14 @@ func (x *Index) rolesOf(sub Subject) roleSet {
 // R-AUTHZ-013): a session exercises every role of its user; a token exercises
 // every role only with admin: true and only if the subject holds admin at use
 // time, otherwise just the system items that one of the subject's roles grants.
-// content:bypass is never a system item.
+// content:bypass is never a system item. A CI token holds no role; it exercises the bundle of a provisioning token while it
+// carries a provisioning contribution that counts and its scope holds admin (R-CI-040, Q-AUTHZ-445), and nothing otherwise.
 func (e *Engine) capabilities(idx *Index, sub Subject) capSet {
 	if sub.Anonymous {
 		return 0
+	}
+	if kindOf(sub) == kindCI {
+		return idx.provisioningCapabilities(sub, time.Now())
 	}
 	roles := idx.rolesOf(sub)
 	full := capsOfRoles(roles)

@@ -1163,6 +1163,10 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The target project is not a project key.",
 			errs.WithFields(errs.FieldError{Pointer: "/project", Code: "invalid_key", Detail: "must be a project key"}))
 	}
+	if err == nil {
+		// A provisioning token whose choice is narrowed to projects moves only into one of them (Q-AUTHZ-445).
+		err = provisioningCovers(r, in.Project)
+	}
 	var restricted bool
 	if err == nil {
 		restricted, err = s.checkMoveTarget(r, in.Project)

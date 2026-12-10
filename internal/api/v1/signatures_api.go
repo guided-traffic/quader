@@ -63,7 +63,7 @@ func (s *Server) signatureServices() (SignatureServices, error) {
 
 func signatureActor(r *http.Request) audit.Actor {
 	p := httpcaller.PrincipalFrom(r.Context())
-	return audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name}
+	return audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name, CI: authz.ActorCI(p.CI)}
 }
 
 // ---- the switch (R-SIG-019)

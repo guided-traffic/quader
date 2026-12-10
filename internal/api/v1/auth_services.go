@@ -115,13 +115,17 @@ func (s *Server) identityReady(w http.ResponseWriter, r *http.Request) bool {
 // RoleHolders asks the decision point for roles:write only when the domain finds
 // that the principal it changes holds a system role (R-AUTHZ-011, Q-AUTHZ-69),
 // so a refusal is decided, and audited, only where it applies; a token's scope
-// is its ceiling as for any other permission.
+// is its ceiling as for any other permission. A CI token never changes such a principal, whatever it holds (authorization.md
+// Q-AUTHZ-446): a provisioning pipeline that could add a member to a group bound to admin would make anyone an administrator.
 func (s *Server) caller(r *http.Request) principal.Caller {
 	p := httpcaller.PrincipalFrom(r.Context())
 	return principal.Caller{
 		Actor:  edge.ActorFrom(p),
 		Source: auditSource(r),
 		RoleHolders: func(ctx context.Context) error {
+			if p.Kind == httpcaller.KindCI {
+				return errs.E(errs.Forbidden, errs.CodeCITokenRestricted, "A CI token cannot change a principal a system role is bound to.")
+			}
 			if s.o.Access == nil {
 				return errs.E(errs.Forbidden, errs.CodeForbidden, "The permission roles:write is required.")
 			}

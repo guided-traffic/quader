@@ -251,7 +251,7 @@ func (s *ExchangeService) exchange(ctx context.Context, req ExchangeRequest, st 
 	}
 	// Steps 4 to 7 on the copy, before the transaction (Q-CI-49): the transaction holds a connection and the issuer
 	// row FOR SHARE only to confirm the versions the copy was read at.
-	sel := Select(set, is.Profile().Roles, v.Claims)
+	sel := SelectFor(set, is.Profile().Roles, v.Claims, p.admin)
 	return s.issue(ctx, req, p, exchangeInput{unverified: u, keys: keys, issuer: is, verified: v, set: set, sel: sel}, st)
 }
 

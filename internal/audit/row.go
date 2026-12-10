@@ -67,6 +67,8 @@ type row struct {
 	Path         string          `json:"path"`
 	Reason       string          `json:"reason"`
 	Details      json.RawMessage `json:"details"`
+	// ActorCI is the job of a CI token's event (Q-AUTHZ-447), omitted for every other actor (the column stays NULL).
+	ActorCI *CIJob `json:"actor_ci,omitempty"`
 }
 
 // toRow validates ev against its type and converts it. at is the event's time;
@@ -76,7 +78,7 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 		ID: id, Action: t.Name, Category: string(t.Category), Replica: clip(replica, maxText),
 		ActorType: actorType(ev.Actor.Kind),
 		ActorName: clip(ev.Actor.Name, maxText), AuthMethod: clip(ev.Actor.AuthMethod, maxText),
-		ActorID: uuidOrEmpty(ev.Actor.ID), TokenID: uuidOrEmpty(ev.Actor.TokenID),
+		ActorID: uuidOrEmpty(ev.Actor.ID), TokenID: uuidOrEmpty(ev.Actor.TokenID), ActorCI: clipJob(ev.Actor.CI),
 		SourceIP: addrOrEmpty(ev.Source.ClientAddr), UserAgent: clip(ev.Source.UserAgent, maxLongTxt),
 		TraceID: clip(ev.Source.TraceID, maxText), Endpoint: clip(ev.Endpoint, maxText),
 		ResourceType: clip(ev.Subject.Kind, maxText), ResourceID: clip(firstNonEmpty(ev.Subject.ID, ev.Subject.Name), maxText),

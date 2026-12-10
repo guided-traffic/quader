@@ -135,9 +135,18 @@ func (s *Service) Get(ctx context.Context, name string) (Set, error) {
 }
 
 func (s *Service) list(ctx context.Context, name string, repoID int64) ([]Set, error) {
+	var out []Set
+	err := s.o.DB.Read(ctx, func(db q.DBTX) (err error) {
+		out, err = listOn(ctx, q.New(db), name, repoID)
+		return err
+	})
+	return out, err
+}
+
+func listOn(ctx context.Context, qs *q.Queries, name string, repoID int64) ([]Set, error) {
 	out := []Set{}
-	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).ListPropertySets(ctx, q.ListPropertySetsParams{Name: name, RepoID: repoID})
+	err := func() error {
+		rows, err := qs.ListPropertySets(ctx, q.ListPropertySetsParams{Name: name, RepoID: repoID})
 		if err != nil {
 			return err
 		}
@@ -160,20 +169,31 @@ func (s *Service) list(ctx context.Context, name string, repoID int64) ([]Set, e
 			out = append(out, set)
 		}
 		return nil
-	})
+	}()
 	return out, err
 }
 
 // Create stores a new set, with the repositories it names. A name a set has is the 409 already_exists.
 func (s *Service) Create(ctx context.Context, actor audit.Actor, in Set) (Set, error) {
+	var out Set
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
+		out, err = s.CreateTx(ctx, tx, actor, in)
+		return err
+	})
+	return out, err
+}
+
+// CreateTx is [Service.Create] in the caller's transaction (the idempotent create of R-API-014); the set it returns is read in
+// that transaction.
+func (s *Service) CreateTx(ctx context.Context, tx meta.Tx, actor audit.Actor, in Set) (Set, error) {
 	if err := s.validate(in, true); err != nil {
 		return Set{}, err
 	}
-	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := queries(tx)
-		if err != nil {
-			return err
-		}
+	qs, err := queries(tx)
+	if err != nil {
+		return Set{}, err
+	}
+	err = func() error {
 		n, err := qs.InsertPropertySet(ctx, q.InsertPropertySetParams{Name: in.Name, Description: in.Description, Actor: actor.ID})
 		if err != nil {
 			return err
@@ -188,11 +208,18 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, in Set) (Set, e
 			return err
 		}
 		return s.assignSet(ctx, tx, qs, actor, in.Name, in.Repositories)
-	})
+	}()
 	if err != nil {
 		return Set{}, err
 	}
-	return s.Get(ctx, in.Name)
+	created, err := listOn(ctx, qs, in.Name, 0)
+	if err != nil {
+		return Set{}, err
+	}
+	if len(created) == 0 {
+		return Set{}, notFound(in.Name)
+	}
+	return created[0], nil
 }
 
 // Replace replaces a set's description, definitions and repositories when its revision matches (the 412 of a stale one).

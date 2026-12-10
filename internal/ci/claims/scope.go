@@ -47,15 +47,37 @@ func scopeMalformed(detail string) *Error { return refuse(reason.ScopeMalformed,
 // R-AUTHZ-004 as every instance context writes it (`<project>/<key>`, `<project>/<key pattern>`, a class,
 // a format filter on a pattern or class; a bare key is scope_malformed).
 func ParseScope(s string) ([]ScopeItem, error) {
+	items, _, err := parseScope(s, false)
+	return items, err
+}
+
+// ScopeAdmin is the scope item of an exchange that asks for the provisioning tier (ci-federation.md R-CI-040, Q-CI-121): with
+// it a provisioning choice that matches contributes to the token, without it no provisioning choice is looked at. It takes no
+// selector: what the choice administers is the choice's, never the request's.
+const ScopeAdmin = "admin"
+
+// ParseRequestScope is [ParseScope] of the exchange's and the dry run's scope parameter, which may also carry the item admin
+// once or more (admin reports it); `admin:<anything>` is scope_malformed.
+func ParseRequestScope(s string) (items []ScopeItem, admin bool, err error) {
+	return parseScope(s, true)
+}
+
+func parseScope(s string, withAdmin bool) (out []ScopeItem, admin bool, err error) {
 	if s == "" {
-		return nil, nil
+		return nil, false, nil
 	}
-	var out []ScopeItem
 	seen := map[string]bool{}
 	for i, raw := range strings.Split(s, " ") {
+		if withAdmin && raw == ScopeAdmin {
+			admin = true
+			continue
+		}
+		if withAdmin && strings.HasPrefix(raw, ScopeAdmin+":") {
+			return nil, false, scopeMalformed("scope item " + strconv.Itoa(i+1) + " gives admin a selector; admin stands alone, and the provisioning choice names what it administers")
+		}
 		item, err := parseScopeItem(raw, i)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if seen[raw] {
 			continue
@@ -63,10 +85,10 @@ func ParseScope(s string) ([]ScopeItem, error) {
 		seen[raw] = true
 		out = append(out, item)
 		if len(out) > MaxScopeItems {
-			return nil, scopeMalformed("the scope holds more than " + strconv.Itoa(MaxScopeItems) + " distinct items")
+			return nil, false, scopeMalformed("the scope holds more than " + strconv.Itoa(MaxScopeItems) + " distinct items")
 		}
 	}
-	return out, nil
+	return out, admin, nil
 }
 
 func parseScopeItem(raw string, i int) (ScopeItem, error) {
@@ -252,7 +274,7 @@ func Freeze(m FrozenMapping, r Rendered) FrozenMapping {
 	out := FrozenMapping{
 		Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline,
 		TriggeringUser: m.TriggeringUser, ServiceAccounts: slices.Clone(m.ServiceAccounts), ClaimGroups: slices.Clone(m.ClaimGroups),
-		DerivedReadOnly: m.DerivedReadOnly, Writer: m.Writer, WriterWasExternal: m.WriterWasExternal,
+		DerivedReadOnly: m.DerivedReadOnly, Writer: m.Writer, WriterWasExternal: m.WriterWasExternal, Provisioning: m.Provisioning,
 	}
 	if project == nil {
 		out.Groups = slices.Clone(m.Groups)

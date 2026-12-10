@@ -108,6 +108,8 @@ type Delegations interface {
 	ListDelegated(ctx context.Context, issuer, id string) ([]Mapping, error)
 	GetDelegated(ctx context.Context, issuer, id, name string) (Mapping, error)
 	CreateDelegated(ctx context.Context, actor Actor, issuer, id string, in MappingInput) (MappingResult, error)
+	// CreateDelegatedTx is CreateDelegated in the caller's transaction, for the idempotent create of R-API-014.
+	CreateDelegatedTx(ctx context.Context, tx meta.Tx, actor Actor, issuer, id string, in MappingInput) (MappingResult, error)
 	ReplaceDelegated(ctx context.Context, actor Actor, issuer, id, name string, expected int64, in MappingInput) (MappingResult, error)
 	DeleteDelegated(ctx context.Context, actor Actor, issuer, id, name string, expected int64) error
 	// EvaluateDelegated is the dry run over the delegation's tier only.
@@ -584,6 +586,11 @@ func (s *MappingService) GetDelegated(ctx context.Context, issuer, id, name stri
 // CreateDelegated creates a mapping of the delegation's tier within its bounds.
 func (s *MappingService) CreateDelegated(ctx context.Context, caller Actor, issuer, id string, in MappingInput) (MappingResult, error) {
 	return s.create(ctx, caller, issuer, delegationTier(id), in)
+}
+
+// CreateDelegatedTx is [MappingService.CreateDelegated] in the caller's transaction.
+func (s *MappingService) CreateDelegatedTx(ctx context.Context, tx meta.Tx, caller Actor, issuer, id string, in MappingInput) (MappingResult, error) {
+	return s.createIn(ctx, tx, caller, issuer, delegationTier(id), in)
 }
 
 // ReplaceDelegated replaces a mapping of the delegation's tier under If-Match, within its bounds.

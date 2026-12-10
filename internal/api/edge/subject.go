@@ -25,7 +25,7 @@ import (
 func ActorFrom(p caller.Principal) audit.Actor {
 	return audit.Actor{
 		Kind: string(p.Kind), ID: p.ID, Name: p.Name,
-		TokenID: p.Credential.TokenID, AuthMethod: string(p.Credential.Method),
+		TokenID: p.Credential.TokenID, AuthMethod: string(p.Credential.Method), CI: authz.ActorCI(p.CI),
 	}
 }
 

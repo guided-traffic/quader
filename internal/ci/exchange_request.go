@@ -16,6 +16,8 @@ import (
 // params is a request that passed step 1.
 type params struct {
 	items []claims.ScopeItem
+	// admin is the scope item admin (R-CI-040, Q-CI-121): the provisioning tier is evaluated only with it.
+	admin bool
 	ttl   *time.Duration
 }
 
@@ -64,11 +66,11 @@ func (s *ExchangeService) checkRequest(req ExchangeRequest) (params, *ExchangeEr
 		}
 		p.ttl = &d
 	}
-	items, err := claims.ParseScope(req.Scope)
+	items, admin, err := claims.ParseRequestScope(req.Scope)
 	if err != nil {
 		return params{}, fromClaims(err)
 	}
-	p.items = items
+	p.items, p.admin = items, admin
 	return p, nil
 }
 

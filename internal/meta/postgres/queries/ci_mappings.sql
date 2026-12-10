@@ -39,6 +39,29 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
  WHERE m.issuer_id = sqlc.arg(issuer_id)::text::uuid
  ORDER BY (m.tier <> 'system'), m.tier, m.priority;
 
+-- name: CiProvisioningList :many
+-- The provisioning choices of every issuer (R-CI-040), by issuer name and priority.
+SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
+       m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
+       (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE m.tier = 'provisioning'
+ ORDER BY i.name, m.priority;
+
+-- name: CiProvisioningLastExchanges :many
+-- The newest exchange each of the mappings contributed to (R-CI-040: the list of choices shows it), through the index
+-- ci_issuances_contributions on the bundle's contributions; a mapping that never contributed has no row.
+SELECT p.id::text AS mapping_id, l.issued_us
+  FROM unnest(sqlc.arg(ids)::text[]) AS p(id)
+ CROSS JOIN LATERAL (
+       SELECT (extract(epoch FROM t.issued_at) * 1000000)::bigint AS issued_us
+         FROM ci_token_issuances t
+        WHERE t.grants -> 'contributions' @> jsonb_build_array(jsonb_build_object('id', p.id))
+        ORDER BY t.issued_at DESC
+        LIMIT 1) l;
+
 -- name: CiMappingByName :many
 -- A name is unique within the issuer's tier (R-CI-009): the same name may be a system mapping and one of each project.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,

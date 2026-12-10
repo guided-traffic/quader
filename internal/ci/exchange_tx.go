@@ -124,7 +124,7 @@ func (s *ExchangeService) inTx(ctx context.Context, tx meta.Tx, req ExchangeRequ
 				return issued{}, ee
 			}
 		}
-		if ev, err = s.evaluateFresh(ctx, tx, qs, row, v.Claims); err != nil {
+		if ev, err = s.evaluateFresh(ctx, tx, qs, row, v.Claims, p.admin); err != nil {
 			return issued{}, err
 		}
 	}
@@ -165,7 +165,7 @@ func (s *ExchangeService) evaluateCached(ctx context.Context, qs exchangeQueries
 // This is the one path that evaluates inside the transaction (Q-CI-49): only after the copy was found behind, at
 // most once per exchange, over a set bounded by ci.mappings.max_per_issuer and the condition limits, with the
 // compiled conditions and without a trace.
-func (s *ExchangeService) evaluateFresh(ctx context.Context, tx meta.Tx, qs exchangeQueries, row Issuer, c claims.Claims) (evaluation, error) {
+func (s *ExchangeService) evaluateFresh(ctx context.Context, tx meta.Tx, qs exchangeQueries, row Issuer, c claims.Claims, admin bool) (evaluation, error) {
 	set, err := s.o.Mappings.SetTx(ctx, tx, row.ID)
 	if err != nil {
 		return evaluation{}, err
@@ -173,7 +173,7 @@ func (s *ExchangeService) evaluateFresh(ctx context.Context, tx meta.Tx, qs exch
 	if set.MappingsVersion != row.MappingsVersion || set.IssuerVersion != row.Version {
 		return evaluation{}, configurationChanged()
 	}
-	sel := Select(set, row.Profile().Roles, c)
+	sel := SelectFor(set, row.Profile().Roles, c, admin)
 	same, err := s.matchedUnchanged(ctx, qs, sel)
 	if err != nil {
 		return evaluation{}, err
@@ -295,7 +295,7 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	id := roles.Of(v.Claims)
 	f := claims.Frozen{
 		Version: claims.FrozenVersion, Issuer: row.Name, IssuerID: row.ID, PublicIssuer: row.PublicIssuer, RepositoryID: id.RepositoryID,
-		RepositoryPath: id.RepositoryPath, AuthzEpoch: clock.AuthzEpoch,
+		RepositoryPath: id.RepositoryPath, AuthzEpoch: clock.AuthzEpoch, Job: claims.JobOf(id),
 	}
 	names := make([]string, 0, len(sel.Contributions))
 	for _, c := range sel.Contributions {
@@ -309,6 +309,9 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	}
 	sc, ee := narrow(f, p.items, s.o.Grants.CIScope(&f, accounts))
 	if ee != nil {
+		return issued{}, ee
+	}
+	if ee := admitAdmin(&sc, p.admin); ee != nil {
 		return issued{}, ee
 	}
 	var issuerMax *time.Duration

@@ -196,6 +196,7 @@ func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issue
 	facts := is.Facts(tr.project)
 	facts.EveryJob = tr.tier == TierEveryJob
 	facts.Delegation = tr.delegation != ""
+	facts.Provisioning = tr.tier == TierProvisioning
 	checked, warnings, err := claims.Check(facts, claims.SaveInput{
 		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions, LoginIssuer: s.loginIssuer(is),
 	}, claims.DefaultLimits())
@@ -223,21 +224,58 @@ func (s *MappingService) Create(ctx context.Context, caller Actor, issuer string
 	return s.create(ctx, caller, issuer, systemTier(), in)
 }
 
+// CreateTx is [MappingService.Create] in the caller's transaction (the idempotent create of R-API-014).
+func (s *MappingService) CreateTx(ctx context.Context, tx meta.Tx, caller Actor, issuer string, in MappingInput) (MappingResult, error) {
+	return s.createIn(ctx, tx, caller, issuer, systemTier(), in)
+}
+
 // CreateIn creates a mapping of the project's tier on the issuer named by in.Issuer (Q-CI-26); rights bound the save of a
 // Maintainer (R-CI-019, Q-CI-98), nil for an Owner and the holder of ci:write.
 func (s *MappingService) CreateIn(ctx context.Context, caller Actor, project string, rights *claims.Rights, in MappingInput) (MappingResult, error) {
-	if wellknown.IsProject(project) {
-		return MappingResult{}, errs.E(errs.Conflict, errs.CodeManagedByProduct, "The project upstream has no CI mappings (R-AUTHZ-041).")
+	tr, err := projectCreate(project, rights, in)
+	if err != nil {
+		return MappingResult{}, err
 	}
-	if in.Issuer == "" {
-		return MappingResult{}, mappingViolation([]errs.FieldError{field("/issuer", "required", "A project's mapping names its issuer.")})
-	}
-	tr := projectTier(project)
-	tr.rights = rights
 	return s.create(ctx, caller, in.Issuer, tr, in)
 }
 
+// CreateInTx is [MappingService.CreateIn] in the caller's transaction (the idempotent create of R-API-014).
+func (s *MappingService) CreateInTx(ctx context.Context, tx meta.Tx, caller Actor, project string, rights *claims.Rights, in MappingInput) (MappingResult, error) {
+	tr, err := projectCreate(project, rights, in)
+	if err != nil {
+		return MappingResult{}, err
+	}
+	return s.createIn(ctx, tx, caller, in.Issuer, tr, in)
+}
+
+// projectCreate is the tier of a project mapping's create, after the checks that need no database.
+func projectCreate(project string, rights *claims.Rights, in MappingInput) (tierRef, error) {
+	if wellknown.IsProject(project) {
+		return tierRef{}, errs.E(errs.Conflict, errs.CodeManagedByProduct, "The project upstream has no CI mappings (R-AUTHZ-041).")
+	}
+	if in.Issuer == "" {
+		return tierRef{}, mappingViolation([]errs.FieldError{field("/issuer", "required", "A project's mapping names its issuer.")})
+	}
+	tr := projectTier(project)
+	tr.rights = rights
+	return tr, nil
+}
+
 func (s *MappingService) create(ctx context.Context, caller Actor, issuerName string, tr tierRef, in MappingInput) (MappingResult, error) {
+	var out MappingResult
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
+		out, err = s.createIn(ctx, tx, caller, issuerName, tr, in)
+		return err
+	})
+	if err != nil {
+		return MappingResult{}, err
+	}
+	return out, nil
+}
+
+// createIn creates a mapping of the tier in tx: the shape, the issuer's lock, the project's, the name's uniqueness, then
+// createTx.
+func (s *MappingService) createIn(ctx context.Context, tx meta.Tx, caller Actor, issuerName string, tr tierRef, in MappingInput) (MappingResult, error) {
 	fields := s.shapeFields(in)
 	if tr.tier == TierSystem && in.Name == EveryJobName {
 		// R-CI-039: the every-job mapping's principal is "<issuer>/every-job", the one a system mapping of the name would have.
@@ -247,7 +285,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		return MappingResult{}, err
 	}
 	var out MappingResult
-	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err := func() error {
 		qs, err := queriesOf(tx)
 		if err != nil {
 			return err
@@ -281,7 +319,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		}
 		out, err = s.createTx(ctx, tx, qs, caller, is, tr, projectID, in)
 		return err
-	})
+	}()
 	if err != nil {
 		return MappingResult{}, err
 	}
@@ -312,7 +350,7 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 		if err := s.checkPriority(ctx, qs, is.ID, tr.tier, in.Priority, id); err != nil {
 			return err
 		}
-		if _, err := qs.CiMappingPrincipalInsert(ctx, q.CiMappingPrincipalInsertParams{ID: principalID, Name: principalNameOf(is.Name, tr.segment(), in.Name), Actor: principal.IDOrEmpty(caller.ID)}); err != nil {
+		if _, err := qs.CiMappingPrincipalInsert(ctx, q.CiMappingPrincipalInsertParams{ID: principalID, Name: principalNameOf(is.Name, tr.segment(), nameInTier(tr.tier, in.Name)), Actor: principal.IDOrEmpty(caller.ID)}); err != nil {
 			return err
 		}
 		writer, err := token.IssuerOf(ctx, qs, actor)
@@ -425,8 +463,12 @@ func (s *MappingService) checkPriority(ctx context.Context, qs *q.Queries, issue
 // comparator of R-CI-020 read in reverse (mappingNarrower.Narrows(after, before)), so enabled, priority, subject
 // kinds, the condition and the identifying fields are equal, and grants, lifetime bound and options differ only in
 // the widening direction. A description-only edit widens; a disable, an enable and every change of the condition
-// do not (R-CI-013, R-CI-017).
+// do not (R-CI-013, R-CI-017). A provisioning choice never widens (R-CI-040): every replace ends its tokens, so a pipeline
+// administers by the choice as it was when its token was exchanged and never by an edit made while the token lives.
 func widens(before, after Mapping) bool {
+	if before.Tier == TierProvisioning {
+		return false
+	}
 	return mappingNarrower{}.Narrows(
 		mappingJournalState{Valid: true, Record: *recordOfMapping(&after)},
 		mappingJournalState{Valid: true, Record: *recordOfMapping(&before)},

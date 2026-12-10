@@ -132,7 +132,7 @@ func TestR_CI_017_TheBundleCarriesGroupIDsAndGrantVersions(t *testing.T) {
 	proj.ExpiresAt = &at
 	f := frozenOf(t, sys, proj)
 	f.AuthzEpoch, f.PublicIssuer = 42, true
-	if claims.FrozenVersion != 7 || f.Version != 7 {
+	if claims.FrozenVersion != 8 || f.Version != 8 {
 		t.Fatalf("the bundle this code writes is version %d", f.Version)
 	}
 	raw, err := json.Marshal(f)
@@ -152,12 +152,12 @@ func TestR_CI_017_TheBundleCarriesGroupIDsAndGrantVersions(t *testing.T) {
 	if back.Contributions[1].ExpiredAt(at.Add(-time.Second)) || !back.Contributions[1].ExpiredAt(at) || back.Contributions[0].ExpiredAt(at.Add(time.Hour)) {
 		t.Fatal("ExpiredAt")
 	}
-	v7 := string(raw)
+	v8 := string(raw)
 	for name, s := range map[string]string{
-		"version 6":                   strings.Replace(v7, `"version":7`, `"version":6`, 1),
-		"version 1":                   strings.Replace(v7, `"version":7`, `"version":1`, 1),
-		"a negative epoch":            strings.Replace(v7, `"authzEpoch":42`, `"authzEpoch":-1`, 1),
-		"a contribution of version 2": strings.Replace(v7, `"grantVersion":4`, `"grantVersion":0`, 1),
+		"version 7":                   strings.Replace(v8, `"version":8`, `"version":7`, 1),
+		"version 1":                   strings.Replace(v8, `"version":8`, `"version":1`, 1),
+		"a negative epoch":            strings.Replace(v8, `"authzEpoch":42`, `"authzEpoch":-1`, 1),
+		"a contribution of version 2": strings.Replace(v8, `"grantVersion":4`, `"grantVersion":0`, 1),
 	} {
 		if _, err := claims.DecodeFrozen([]byte(s)); err == nil {
 			t.Errorf("%s decoded", name)

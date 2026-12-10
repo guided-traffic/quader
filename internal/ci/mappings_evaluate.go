@@ -80,16 +80,20 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project, only
 	if only != "" {
 		set = set.OnlyTier(only)
 	}
-	sel := SelectTraced(set, is.Profile().Roles, req.Claims)
+	items, admin, scopeErr := claims.ParseRequestScope(req.Scope)
+	sel := SelectTracedFor(set, is.Profile().Roles, req.Claims, admin)
 	res.Trace = append(res.Trace, sel.Trace...)
 	if sel.Failure != "" {
 		res.Failure, res.Detail = sel.Failure, sel.Detail
 		return res, nil
 	}
 	bundle := s.bundleOf(is, sel, req.Claims)
-	items, err := claims.ParseScope(req.Scope)
-	if err != nil {
-		return failed(res, err), nil
+	if scopeErr != nil {
+		return failed(res, scopeErr), nil
+	}
+	if _, ok := bundle.Provisioned(); admin && !ok {
+		res.Failure, res.Detail = reason.ScopeNotGranted, "the scope names admin and no provisioning choice of the issuer matches the job"
+		return res, nil
 	}
 	policyItems := []string(nil)
 	held := func(a claims.Action, selector string) bool {
@@ -124,6 +128,9 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project, only
 	}
 	res.Grants = &grants
 	res.Scope = strings.Join(append(slices.Clone(policyItems), strings.Fields(narrowed.InlineScope())...), " ")
+	if admin {
+		res.Scope = strings.TrimSpace(claims.ScopeAdmin + " " + res.Scope)
+	}
 	ttl, failure, detail := s.dryRunTTL(is, sel.Contributions, req)
 	if failure != "" {
 		res.Failure, res.Detail = failure, detail

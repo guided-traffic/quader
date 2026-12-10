@@ -511,7 +511,7 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>42 operations</summary>
+<summary>46 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -540,6 +540,10 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | Read what every job of a CI issuer reads | `GET` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:read` |
 | Let every job of a CI issuer read | `PUT` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
 | Stop letting every job of a CI issuer read | `DELETE` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
+| Read a pipeline that provisions the installation | `GET` `/api/v1/ci/issuers/{issuer}/provisioning/{name}` | `ci:read` |
+| Choose a pipeline that provisions the installation | `PUT` `/api/v1/ci/issuers/{issuer}/provisioning/{name}` | `roles:write`; a recent sign-in |
+| Stop a pipeline provisioning the installation | `DELETE` `/api/v1/ci/issuers/{issuer}/provisioning/{name}` | `roles:write`; a recent sign-in |
+| List the pipelines that provision the installation | `GET` `/api/v1/ci/provisioning` | `ci:read` |
 | Dry-run the mappings of a CI issuer against a claim set | `POST` `/api/v1/ci/issuers/{issuer}/evaluate` | `ci:read`, or the delegate of the CI delegation |
 | Turn a pick at the provider into a mapping's condition | `POST` `/api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ci:read` |
 | Read a ready-to-paste CI snippet | `GET` `/api/v1/ci/issuers/{issuer}/snippets/{kind}` | `ci:read` |

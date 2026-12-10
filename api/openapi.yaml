@@ -307,6 +307,7 @@ paths:
       security:
         - {}
         - bearerAuth: []
+      x-quader-ci: provisioning
       x-quader-permission:
         authenticated: true
         publicSwitch: system.public_version
@@ -364,6 +365,7 @@ paths:
         120; the severity defaults to `info`. A disabled banner keeps its text. Writes `system.banner_changed`, and only
         when the banner changed. Every replica returns the new banner within `cluster.epoch_poll_interval` plus 1 s, also
         while Valkey is stopped. Refused in read-only maintenance mode like every other write.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       requestBody:
@@ -438,6 +440,7 @@ paths:
         stored changes nothing and writes no event; otherwise it writes `system.maintenance_mode_changed`. All replicas enforce
         the change within `cluster.epoch_poll_interval` plus 1 s, also while Valkey is stopped.
       x-quader-maintenance: allowed
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       requestBody:
@@ -484,6 +487,7 @@ paths:
         orphan sweep: the objects the restored database does not reference, which the sweep removes once deletions resume. Read from
         PostgreSQL (R-API-052); every holder of `settings:read` reads it, because what it stops is configured in the admin area
         (backup-and-restore.md Q-BAK-130). This is not the read-only mode of `GET /api/v1/system/maintenance`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -569,6 +573,7 @@ paths:
         Replaces the default (R-UI-251). A reader's own choice (`timeFormat` of the preferences, R-API-021) wins over it. Writes
         `system.time_format_changed`, and only when the default changed. Every replica returns the new default within
         `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       requestBody:
@@ -612,6 +617,7 @@ paths:
         Cluster-wide facts come from PostgreSQL; `answeredBy` and the pools describe the replica
         that answered, because requests reach replicas at random and replicas never ask each other.
         A block whose source is not available on this replica is `null`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -640,6 +646,7 @@ paths:
         Every replica with its roles, node, state, heartbeat, readiness checks and its own view of
         Valkey. A replica whose heartbeat is older than `system.heartbeat_stale_after` is `lost`, unless it
         went stale while `draining`: such a replica signed off and is not listed (R-OPS-003, Q-OPS-210).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -671,6 +678,7 @@ paths:
         Q-OPS-223). The kind is the one the replica's client certificate names; everything else is the scanner's own statement,
         bounded in size and shape (H-1161). A replica whose report is older than `system.heartbeat_stale_after` is `lost`, unless it
         went stale while `draining`: such a replica signed off and is not listed (Q-OPS-210).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -702,6 +710,7 @@ paths:
         declares with their states (R-HA-022). `quader migrate status` prints the same report from the same code. During a
         rolling upgrade, replicas of both releases answer, each for its own binary (`binary.version`; the replica is named in
         `X-Quader-Replica`).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -731,6 +740,7 @@ paths:
         tokens, projects, endpoints and Bastions exist, how much content the object store holds as the metadata records
         it, and the state of the job queue. Counted from PostgreSQL by the replica that answers and cached there for
         `cacheSeconds`, so a dashboard that refreshes does not count again on every request.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -1190,8 +1200,9 @@ paths:
             The events of the range, oldest first. `application/x-ndjson`: one `AuditEvent` per line, each
             line a complete JSON object. `text/csv`: a header row, then one row per event with the columns
             `id`, `occurredAt`, `action`, `category`, `outcome`, `actorType`, `actorId`, `actorName`,
-            `tokenId`, `authMethod`, `sourceIp`, `userAgent`, `traceId`, `replica`, `endpoint`,
-            `resourceType`, `resourceId`, `repository`, `path`, `reason` and `details` (the JSON text); a
+            `tokenId`, `authMethod`, `sourceIp`, `userAgent`, `traceId`, `replica`, `endpoint`, `resourceType`,
+            `resourceId`, `resourceName`, `repository`, `path`, `reason`, `actorCi` (the JSON text of `actor.ci`, empty
+            for an actor that is no CI token) and `details` (the JSON text); a
             cell that would open as a formula in a spreadsheet starts with an apostrophe. The streamed
             bodies have no schema here because a line-delimited stream is not one JSON document.
           content:
@@ -1663,6 +1674,7 @@ paths:
         jobs it started; any other job answers `404`, like a missing one. While the job is queued,
         running or cancelling, the answer carries `Retry-After` with a suggested polling interval
         (R-API-015).
+      x-quader-ci: provisioning
       x-quader-permission:
         authenticated: true
       parameters:
@@ -1739,6 +1751,7 @@ paths:
         the next scheduled run, whether a run is going on, and the last run (R-OPS-019). A manual-only
         task such as `secrets-reencrypt` has `schedule` and `nextRunAt` `null`. Ordered by name; cursor
         pagination as everywhere (R-API-010).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -1779,6 +1792,7 @@ paths:
         `409` with the code of the precondition (`key_ring_incompatible` for `secrets-reencrypt`) and
         enqueues nothing. The optional body holds the task's parameters, for example
         `{"dryRun": true}` for garbage collection. Starting a run is audited as `system.task_triggered`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       x-quader-idempotency-key: optional
@@ -1846,6 +1860,7 @@ paths:
         entry carries every copy of the blob and the first 20 items that reference it with their number. Cursor pagination
         (R-API-010) over the digest. The permission called `storage.read` in operations-and-observability.md is the capability
         `settings:read` (storage.md Q-STOR-267).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -1921,6 +1936,7 @@ paths:
         whose circuit is open, that collection claims, or whose store does not answer is left as it is. It writes no object:
         the scrub and the reconciliation repair. The answer is the blob's copies after the reads. A per-resource action, not a
         task (R-API-020).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       parameters:
@@ -1976,6 +1992,7 @@ paths:
         storage summary's, whose time is `figuresAt` (`null` before the first; H-2420). `problems` are the problems of the period
         (R-STOR-111), `30d` unless `period` names another, with the worst of them. Reads PostgreSQL only and counts over no blob or
         copy. No secret, no credential, no key and no address of a store appears.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -2015,6 +2032,7 @@ paths:
         connection of the period is listed: the answering replica's in the order of its configuration, the others by id, a forgotten
         one included by its id (Q-STOR-532). Each carries the totals of its findings of the period by outcome and by source; a finding
         belongs to a period while it was unresolved at its start or later. Reads PostgreSQL only.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -2083,6 +2101,7 @@ paths:
         listed. `endedAt` is `null` while it lasts; `tone` is `error` when clients were refused and `warning` when Quader absorbed it.
         `state` narrows to the lasting (`ongoing`) or ended problems. Cursor pagination (R-API-010) over the start, the kind and the
         connection.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -2162,6 +2181,7 @@ paths:
         blob now and their number, read per page by digest (Q-STOR-531); an item deleted since is not named (H-2429). The items are
         named to every holder of `settings:read`, as the damaged blobs' list names them (H-2434). Cursor pagination (R-API-010) over the
         detection and the id.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -2234,6 +2254,7 @@ paths:
         what happens to its copy, never by a click (Q-STOR-530); the overview counts it as acknowledged and no longer as needing an act.
         A second acknowledgement replaces the first. A resolved finding answers `409 finding_resolved`. Audited as
         `storage.finding.acknowledged` in the same transaction (Q-OPS-472). It deletes, drains and repairs nothing.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       parameters:
@@ -2292,6 +2313,7 @@ paths:
         are bytes and ratios numbers from 0 to 1, never formatted strings. The quota of R-STOR-029 is not built and has no member
         (storage.md Q-STOR-370). The permission called `storage.read` in operations-and-observability.md is the capability
         `settings:read` (storage.md Q-STOR-267).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -2326,6 +2348,7 @@ paths:
         summary with their time. Read from PostgreSQL and the answering replica's configuration only: any replica answers alike but for
         `position`, `endpoint`, `credentialSource`, `drain`, `scrubPeriodSeconds` and `settings`, which are its own. No secret, no
         credential file path and no key appears. The admin area shows the list and changes nothing (the owner's decision 9).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -2351,6 +2374,7 @@ paths:
       tags: [system]
       summary: One object-store connection
       description: One connection of the list (storage.md R-STOR-061); `404` for an id Quader has never seen.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -2393,6 +2417,7 @@ paths:
         replica holds, and the last re-encryption (R-API-049). `activeKeyId` and `keys[].canary` are
         the answering replica's view, named by `answeredBy`; the other replicas are in `replicas`.
         The answer carries key IDs only, never key material, fingerprints, ciphertext or plaintext.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -2425,6 +2450,7 @@ paths:
         in force (R-AUTH-038); `admin=true` keeps the users that hold the role `admin` directly or through a group;
         `external=true` keeps the external users, by their own flag or a group that marks its members external (R-AUTH-044).
         Cursor pagination (R-API-010) over `username`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -2740,6 +2766,7 @@ paths:
       summary: Read a user
       description: |
         One user with its identity links, groups and administrator flags (R-AUTH-016).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -3068,6 +3095,7 @@ paths:
       summary: List groups
       description: |
         Groups ordered by name, with member counts (R-AUTH-018). Cursor pagination (R-API-010) over `name`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -3118,6 +3146,7 @@ paths:
       description: |
         Creates a group with origin `admin`. Members are usernames and `sa:<name>`; all get a `manual` membership. An
         unknown member answers `404` and nothing is created (R-AUTH-018). Optional `Idempotency-Key`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       x-quader-idempotency-key: optional
@@ -3171,6 +3200,7 @@ paths:
       summary: Read a group
       description: |
         One group with the system roles bound to it, read only (R-AUTH-018).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -3220,6 +3250,7 @@ paths:
         `409 auto_join_member_conflict` and names the projects (R-AUTHZ-026); a rename of a group that `authz.role_bindings` binds to a
         role (`declaredRoles`) answers `409 role_binding_managed_by_configuration` (Q-AUTHZ-235). JSON merge patch; read-only members are ignored.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       x-quader-if-match: required
@@ -3278,6 +3309,7 @@ paths:
       summary: Delete a group
       description: |
         Deletes the group with its memberships and role bindings. A SCIM-owned group answers `409 managed_by_scim` (R-AUTH-018). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       parameters:
@@ -3313,6 +3345,7 @@ paths:
         Users and service accounts, ordered by kind and name, each with all its sources (`manual`, `auto`,
         `oidc:<provider>`, `scim`). `source` keeps the members that hold that source (R-AUTH-018). Cursor pagination
         (R-API-010).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -3364,6 +3397,7 @@ paths:
         the request named. The group can carry a role or a project membership, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       parameters:
@@ -3417,6 +3451,7 @@ paths:
         `null` for an instance-wide account; the same `name` may appear for several projects and once instance-wide. The
         `project` parameter keeps the accounts of one project. The accounts of one project are managed under
         `/api/v1/projects/{projectKey}/service-accounts`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -3469,6 +3504,7 @@ paths:
         among the instance-wide accounts. It has no login, session or UI access. Binding the role `admin` to it is an
         operation of the authorization API. An account of a project is created under
         `/api/v1/projects/{projectKey}/service-accounts`. Optional `Idempotency-Key`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       x-quader-idempotency-key: optional
@@ -3524,6 +3560,7 @@ paths:
         (R-AUTH-020, Q-AUTHZ-209). The names are unique within the project, so `name` is the name inside it; the
         principal reference is `sa:<project>/<name>`. An Owner of the project, or a holder of `identities:read`, may call
         it; a project the caller cannot see answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -3576,6 +3613,7 @@ paths:
         Its name is unique within the project: the same name may exist in another project and as an instance-wide
         account (`409 already_exists` when the project has it). An Owner of the project, or a holder of
         `identities:write`, creates it. Optional `Idempotency-Key`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -3632,6 +3670,7 @@ paths:
       description: |
         One instance-wide service account (R-AUTH-020). The name of a project's account answers `404` here; read it under the
         project.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -3671,6 +3710,7 @@ paths:
       summary: Change a service account
       description: |
         Changes the description (R-AUTH-020; owners are P1). JSON merge patch; read-only members are ignored.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       x-quader-if-match: required
@@ -3727,6 +3767,7 @@ paths:
       summary: Delete a service account
       description: |
         Deletes the account with its tokens and memberships (R-AUTH-020). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       parameters:
@@ -3762,6 +3803,7 @@ paths:
       description: |
         One service account of the project (R-AUTH-020). An account of another project, or an instance-wide one, answers
         `404` here.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -3803,6 +3845,7 @@ paths:
       summary: Change a service account of a project
       description: |
         Changes the description (R-AUTH-020). JSON merge patch; read-only members are ignored.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -3861,6 +3904,7 @@ paths:
       summary: Delete a service account of a project
       description: |
         Deletes the account with its tokens (R-AUTH-020).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -3895,6 +3939,7 @@ paths:
       description: |
         Every token of the account fails with `401 principal_disabled` (R-AUTH-020). With `revokeTokens: true` they are
         also revoked; the default is `false`, so enabling the account again restores its tokens (Q-AUTH-41).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       parameters:
@@ -3940,6 +3985,7 @@ paths:
       description: |
         Every token of the account fails with `401 principal_disabled` (R-AUTH-020). With `revokeTokens: true` they are
         also revoked; the default is `false`, so enabling the account again restores its tokens (Q-AUTH-41).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -3987,6 +4033,7 @@ paths:
         Enables the account (R-AUTH-020). Its kept tokens act again, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
       parameters:
@@ -4021,6 +4068,7 @@ paths:
         Enables the account (R-AUTH-020). Its kept tokens act again, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -4620,6 +4668,7 @@ paths:
         The service accounts of the repository ordered by name, with cursor pagination (R-API-010) over `name` (R-AUTH-046). The
         principal reference is `sa:<project>/<repository>/<name>`. An Owner of the project, or a holder of `identities:read`, may
         call it; a project the caller cannot see answers `404`, and so does a repository that does not exist or is being deleted.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -4671,6 +4720,7 @@ paths:
         Q-AUTHZ-296): `read` when `actions` is absent. It has no login, session or UI access; it is no policy principal, group
         member, project member or role holder. It moves with the repository and is deleted with it. An Owner of the project, or a
         holder of `identities:write`, creates it (Q-AUTH-417). Optional `Idempotency-Key`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -4728,6 +4778,7 @@ paths:
       summary: Read a service account of a repository
       description: |
         One service account of the repository with its actions (R-AUTH-046). An account of another place answers `404` here.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -4773,6 +4824,7 @@ paths:
         An added action widens what the account's tokens may do, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007). JSON merge patch; read-only members are ignored.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -4831,6 +4883,7 @@ paths:
       summary: Delete a service account of a repository
       description: |
         Deletes the account with its technical tokens and its actions (R-AUTH-046); each live secret is revoked first.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -4867,6 +4920,7 @@ paths:
       description: |
         Every token of the account fails with `401 principal_disabled` (R-AUTH-020). With `revokeTokens: true` they are
         also revoked; the default is `false`, so enabling the account again restores its tokens (Q-AUTH-41).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -4916,6 +4970,7 @@ paths:
         Enables the account (R-AUTH-046). Its kept tokens act again, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:write
         project: path.projectKey
@@ -4949,6 +5004,7 @@ paths:
       description: |
         The technical tokens of the account by name, each with its live secrets or its last one (R-AUTH-045). A caller that holds
         `identities:read` may call it.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -5050,6 +5106,7 @@ paths:
       summary: Read a technical token of an instance-wide service account
       description: |
         One technical token with its live secrets or its last one (R-AUTH-045).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -5267,6 +5324,7 @@ paths:
       description: |
         The technical tokens of the account by name, each with its live secrets or its last one (R-AUTH-045). A caller that holds
         `identities:read` or an Owner of the project may call it.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -5372,6 +5430,7 @@ paths:
       summary: Read a technical token of a project's service account
       description: |
         One technical token with its live secrets or its last one (R-AUTH-045).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -5598,6 +5657,7 @@ paths:
       description: |
         The technical tokens of the account by name, each with its live secrets or its last one (R-AUTH-045). A caller that holds
         `identities:read` or an Owner of the project may call it.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -5704,6 +5764,7 @@ paths:
       summary: Read a technical token of a repository's service account
       description: |
         One technical token with its live secrets or its last one (R-AUTH-045).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -5932,6 +5993,7 @@ paths:
         (R-AUTH-040). `ETag` is the tag for `PATCH`: the revision of the settings and a digest of the read-only status, which
         can change without a write (a lockout, a provider's discovery), so `If-None-Match` is never answered `304` for a
         status that moved. A write takes only the revision out of the tag (Q-API-185).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -6737,6 +6799,7 @@ paths:
       description: |
         The installation's default level, whether `public` can be set, and the objects whose artifacts are `public`
         (R-API-056, R-AUTHZ-033). `ETag` is the tag for `PATCH`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -7092,6 +7155,7 @@ paths:
       summary: List a user's active sessions
       description: |
         The live UI sessions of a user, newest first (R-AUTH-010).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -7541,6 +7605,7 @@ paths:
       description: |
         A user's accounts at CI providers, metadata only (R-AUTH-047): provider, login, how connected, connected and last used, and
         `sessions`, how many sessions hold access now. Never a token, and no way to use one.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
       parameters:
@@ -7714,6 +7779,7 @@ paths:
         does not exist answers `422`. The list is read from PostgreSQL on every call (R-API-052). `project=<key>` keeps the
         policies of a project; every item shows its project in `project`, `null` for an instance-wide policy (Q-AUTHZ-209). The
         policies of one project are managed under `/api/v1/projects/{projectKey}/policies`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:read
       parameters:
@@ -7813,6 +7879,7 @@ paths:
         caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
         installation depends on the policy.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
       x-quader-idempotency-key: optional
@@ -7890,6 +7957,7 @@ paths:
         it; a project the caller cannot see answers `404`. A delegated manager of one of the project's policies (R-AUTHZ-025:
         an entry of its user or of one of its groups lists `manage`, through a session or a token with `admin: true`) is
         answered the policies it manages, and only those.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:read
         project: path.projectKey
@@ -7988,6 +8056,7 @@ paths:
         caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
         installation depends on the policy.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
         project: path.projectKey
@@ -8071,6 +8140,7 @@ paths:
       description: |
         Answers the instance-wide policy with its warnings and its `ETag` (the version, R-API-012). The name of a project's
         policy answers `404` here; read it under the project.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:read
       responses:
@@ -8117,6 +8187,7 @@ paths:
         caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
         installation depends on the policy.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
       x-quader-if-match: required
@@ -8186,6 +8257,7 @@ paths:
         caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
         installation depends on the policy.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
       x-quader-if-match: required
@@ -8252,6 +8324,7 @@ paths:
         sent, a version that is not current answers `412`. The answer carries `Quader-Authz-Epoch`. The
         audit event `authz.policy.deleted` is journaled (R-AUTHZ-031).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
       parameters:
@@ -8301,6 +8374,7 @@ paths:
       description: |
         Answers the policy of the project with its warnings and its `ETag` (the version, R-API-012). A global policy, or
         one of another project, answers `404` here. A delegated manager of the policy (R-AUTHZ-025) reads it as well.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:read
         project: path.projectKey
@@ -8354,6 +8428,7 @@ paths:
         caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
         installation depends on the policy.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
         project: path.projectKey
@@ -8425,6 +8500,7 @@ paths:
         caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
         installation depends on the policy.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
         project: path.projectKey
@@ -8493,6 +8569,7 @@ paths:
         Removes the policy with its selectors, patterns and entries. `If-Match` is optional; when sent, a version that is
         not current answers `412`. The audit event `authz.policy.deleted` is journaled (R-AUTHZ-031).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: policies:write
         project: path.projectKey
@@ -8619,6 +8696,7 @@ paths:
         principal, with cursor pagination. Filters: `role` and `principal` (a reference such as
         `group:platform-admins`). Each binding carries its `source`: `configuration` for the bindings
         `authz.role_bindings` declares (R-AUTHZ-010, Q-AUTHZ-170).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: roles:read
       parameters:
@@ -9308,6 +9386,7 @@ paths:
         above `private` widen what others may do, so a session needs recent authentication (`401 reauthentication_required`,
         R-API-007). The write notifies the `authz` change area and records `authz.project.created`. Optional `Idempotency-Key`.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:write
       x-quader-idempotency-key: optional
@@ -9420,6 +9499,7 @@ paths:
         (Q-AUTHZ-185). An Owner of the project, or a holder of `projects:write`, may call it. Records `authz.project.updated`.
         The built-in project `upstream` answers `409 managed_by_product`: its display name and description are fixed (R-AUTHZ-041).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:write
         project: path.projectKey
@@ -9481,6 +9561,7 @@ paths:
         `409 project_not_empty`. Only a holder of `projects:write` deletes a project. `If-Match` is optional; a stale one
         answers `412` (Q-AUTHZ-185).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:write
       parameters:
@@ -9520,6 +9601,7 @@ paths:
         The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
         kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
         caller cannot see answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:read
         project: path.projectKey
@@ -9572,6 +9654,7 @@ paths:
         a role is effective on every replica at once. Records `authz.project.member_added` when the member was added and `authz.project.member_changed` when its role
         changed (journaled, R-AUTHZ-031; a change to a lower role narrows), the latter with the previous and the new role.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:write
         project: path.projectKey
@@ -9634,6 +9717,7 @@ paths:
         removed like any other member, an Owner itself too: a project may have no Owner, and an administrator of Quader
         assigns a new one (Q-AUTHZ-360). Records `authz.project.member_removed`, journaled (R-AUTHZ-031).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:write
         project: path.projectKey
@@ -9674,6 +9758,7 @@ paths:
         caller without `security-settings:write` (R-AUTHZ-037). Records `authz.project.visibility_changed` and, for each lowered repository,
         `authz.settings.changed`; the answer carries `Quader-Authz-Epoch`.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:write
       x-quader-if-match: required
@@ -9735,6 +9820,7 @@ paths:
         member `bastions`. Each with whether it is disabled, whether its web interface is on, and `addresses`, the base URLs its
         deployments reported within the last 24 hours that are entries of `server.additional_base_urls`. An empty list while no
         Bastion allows the project. The project's Owner, or a holder of `repositories:read-config`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
         project: path.projectKey
@@ -9783,6 +9869,7 @@ paths:
         its generated avatar and the path of its uploaded avatar; no e-mail address, status, origin, sign-in time or membership.
         Needs the capability, or the role Owner of the project, or a delegated manager of one of the project's policies
         (R-AUTHZ-025), who names people in the entries it manages.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: identities:read
         project: path.projectKey
@@ -9983,6 +10070,7 @@ paths:
         (R-REPO-063): the values the creation form shows in its fields. It writes nothing and records no audit event. An unknown
         format and a class the format lacks answer the `422` of a create (`unknown_format` at `/format`, `unsupported_class` at
         `/class`); a project that does not exist answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -10178,6 +10266,7 @@ paths:
         read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
         `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
         own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -10313,6 +10402,7 @@ paths:
         stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
         read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
         `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -10381,6 +10471,7 @@ paths:
         stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
         read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
         `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -10455,6 +10546,7 @@ paths:
         that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
         replays it, so the resend takes a new key.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -10533,6 +10625,7 @@ paths:
         Owner of both projects: a target project the caller is no member of answers `404`, one where its role is
         below Owner `403`.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -10592,6 +10685,7 @@ paths:
       description: |
         The provider connections of `ci.providers` in the values, by name (R-CI-037, Q-CI-80): read-only, with the callback URL the
         administrator registers at the provider and the number of accounts users connected. Never the client secret or its file.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       responses:
@@ -10620,6 +10714,7 @@ paths:
       description: |
         The trusted CI issuers with their mapping count and key status, ordered by name (R-CI-002). An issuer with
         `source: configuration` is declared in `ci.issuers` of the system configuration and read-only here (Q-CI-16).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       responses:
@@ -10652,6 +10747,9 @@ paths:
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -10776,6 +10874,7 @@ paths:
         an inline grant whose repositories are a template of the job's claims is `templated` and names none). `name` is the
         repository path of the newest exchange of a pinned repository ID, `lastExchangeAt` its time. Sorted by issuer, then
         the every-job mapping before repository pins before tenant pins before none, then by name; a keyset page costs a constant number of statements.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       parameters:
@@ -10817,6 +10916,7 @@ paths:
         (`everyPrivateCiToken`, R-AUTHZ-030, H-1052 of the visibility page); those are left out with `writes=true`, `pipeline` or an
         `issuer` that is public, and when every issuer is public (R-CI-036). A virtual repository
         is read only. Sorted by name; a keyset page costs a constant number of statements.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       parameters:
@@ -10862,6 +10962,7 @@ paths:
       summary: Read a CI issuer
       description: |
         The issuer with its mapping count and key summary. The `ETag` is the issuer's `version` (R-CI-002).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       responses:
@@ -11006,6 +11107,7 @@ paths:
         The key IDs, types and algorithms of the stored key set, the fetch time, the next refresh and the last error
         (R-CI-002, R-CI-003). It makes no request to the issuer. The error names the failure class, the HTTP status and the
         host, never bytes of a response body.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       responses:
@@ -11082,6 +11184,7 @@ paths:
       summary: List the mappings of a CI issuer
       description: |
         In evaluation order: tier, then ascending priority (R-CI-009, R-CI-019).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         ciDelegation: query.tier
@@ -11117,11 +11220,14 @@ paths:
         `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
         `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
         ciDelegation: query.tier
+      x-quader-idempotency-key: optional
       parameters:
         - $ref: "#/components/parameters/CiTier"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -11184,6 +11290,7 @@ paths:
       summary: Read a mapping
       description: |
         The mapping with its resolved defaults. The `ETag` is the mapping's `version`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         ciDelegation: query.tier
@@ -11223,6 +11330,7 @@ paths:
         tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
         (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
         ciDelegation: query.tier
@@ -11279,6 +11387,7 @@ paths:
       description: |
         Deletes the mapping and its principal and revokes its unexpired tokens (R-CI-009, R-CI-017). `If-Match` is optional.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
         ciDelegation: query.tier
@@ -11319,6 +11428,7 @@ paths:
       summary: List the delegations of a CI issuer
       description: |
         The delegations of the issuer's mappings, oldest first (R-CI-023), each with the number of mappings of its tier.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       responses:
@@ -11351,6 +11461,7 @@ paths:
         R-CI-031), grants inline only, on repositories `allowedRepositories` covers and with `allowedActions`, and within
         `maxTtlSeconds`; anything else answers `403 outside_delegation`. `manage` is never allowed (`422 action_not_allowed`).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
       requestBody:
@@ -11414,6 +11525,7 @@ paths:
       description: |
         The delegation with its bounds; the `ETag` is its `version`. Its delegate reads it too, so it knows what its mappings
         may pin and grant.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         ciDelegation: path.id
@@ -11449,6 +11561,7 @@ paths:
         is refused with `409 mappings_outside_delegation` while a mapping of the delegation's tier would fall outside the new
         bounds; the problem lists them in `mappings`.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
       x-quader-if-match: required
@@ -11504,6 +11617,7 @@ paths:
         Deletes the mappings of the delegation's tier, each with `ci.mapping.deleted` and the revocation of its tokens, then
         the delegation (R-CI-023). `If-Match` is optional.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
       parameters:
@@ -11544,6 +11658,7 @@ paths:
         The issuer's every-job mapping (R-CI-039): the one mapping of the tier `every-job`, named `every-job`, whose condition
         `{"everyJob": true}` matches every valid job of the issuer. `404` when the issuer has none: then only jobs that a
         mapping matches receive a token. The `ETag` is the mapping's `version`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       responses:
@@ -11583,6 +11698,7 @@ paths:
         subject, every `internal` repository (H-1052, H-2574). A replace that is not a pure widening ends what the issued
         tokens hold of the mapping, as for any mapping (R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
       parameters:
@@ -11648,6 +11764,7 @@ paths:
         Deletes the issuer's every-job mapping and its principal and ends what the issued tokens hold of it (R-CI-017,
         R-CI-039); from then on only jobs that a mapping matches receive a token. `If-Match` is optional.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
       parameters:
@@ -11665,6 +11782,188 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/issuers/{issuer}/provisioning/{name}:
+    parameters:
+      - name: issuer
+        in: path
+        required: true
+        description: The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+      - name: name
+        in: path
+        required: true
+        description: The name of the provisioning choice within the issuer, immutable.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+    get:
+      operationId: getCiProvisioning
+      tags: [ci]
+      summary: Read a pipeline that provisions the installation
+      description: |
+        One provisioning choice (R-CI-040): a mapping of the tier `provisioning` whose `provisioning` names the projects it
+        administers. The `ETag` is the mapping's `version`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: ci:read
+      responses:
+        "200":
+          description: The provisioning choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiMapping"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: putCiProvisioning
+      tags: [ci]
+      summary: Choose a pipeline that provisions the installation
+      description: |
+        Creates the choice and its principal `ci:<issuer>/provisioning:<name>` where the issuer has none of the name (without
+        `If-Match`, `201`) and replaces it where it has one (`If-Match` required: `428` without, `412` for a stale one; an
+        `If-Match` sent where there is none answers `412`), as the every-job mapping's `PUT` (Q-CI-89). The body is a mapping
+        with `provisioning` (required). The save rules of a writing mapping apply whatever the grants (R-CI-010, R-CI-011,
+        R-CI-012): the condition pins the repository by an immutable claim and the protected branch, `allowUnprotectedRefs` is
+        refused, and a choice whose condition does not test the environment saves with the warning
+        `provisioning_without_environment` where the issuer's CI system names one (Q-CI-122). A job the choice matches gets the
+        bundle of the provisioning token within `provisioning.projects` when its exchange names the scope item `admin`
+        (Q-CI-121, authorization.md Q-AUTHZ-445). Every replace ends the tokens of the choice (R-CI-017). Needs `ci:write`
+        besides `roles:write`; a CI token is refused `403 ci_token_restricted` (Q-AUTHZ-446).
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: roles:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CiMappingInput"
+      responses:
+        "200":
+          description: The provisioning choice after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiMapping"
+        "201":
+          description: The provisioning choice was created.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiMapping"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteCiProvisioning
+      tags: [ci]
+      summary: Stop a pipeline provisioning the installation
+      description: |
+        Deletes the choice and its principal and revokes the tokens it contributed to within the revocation bound (R-CI-017,
+        R-CI-040). `If-Match` is optional. Needs `ci:write` besides `roles:write`; a CI token is refused
+        `403 ci_token_restricted` (Q-AUTHZ-446).
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: roles:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The provisioning choice is deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/provisioning:
+    get:
+      operationId: listCiProvisioning
+      tags: [ci]
+      summary: List the pipelines that provision the installation
+      description: |
+        Every provisioning choice of every issuer (R-CI-040), by issuer and priority, each with `lastExchangeAt`, the newest
+        exchange it contributed to (null for none). The list is bounded by `ci.mappings.max_per_issuer` per issuer and is not
+        paged.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: ci:read
+      responses:
+        "200":
+          description: The provisioning choices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiProvisioningList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -11689,6 +11988,7 @@ paths:
         The request carries a claim set, never a token, so nobody has to paste a live credential (R-CI-019, R-UI-036). The
         answer is the decision trace: every mapping looked at with its first failed leaf and every leaf's expected and actual
         value, the selected mappings, the rendered grants and the lifetime. It issues nothing and records no `jti`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         ciDelegation: query.tier
@@ -11747,6 +12047,7 @@ paths:
         with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
         protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
         answers `422 pick_not_supported`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       requestBody:
@@ -11806,6 +12107,7 @@ paths:
         A `.gitlab-ci.yml` fragment, a GitHub Actions workflow or a `bitbucket-pipelines.yml` fragment for a mapping of the
         issuer: the request of the ID token with the issuer's audience, the exchange call and the client configuration for npm
         or NuGet, ending in the self-revocation of the token (R-API-035, R-UI-035, R-CI-027). It holds no secret.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
       parameters:
@@ -12380,6 +12682,7 @@ paths:
       summary: List the CI issuers a Maintainer or an Owner of a project can choose from
       description: |
         Read-only: name, kind, issuer URL and `publicIssuer` of every enabled issuer that an administrator made available to projects (Q-CI-26, R-CI-035). Issuers are written by system administrators and the Helm values only. A Maintainer or an Owner of this project may call it (Q-CI-97); a project the caller cannot see answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -12420,6 +12723,7 @@ paths:
       summary: List the CI mappings of a project
       description: |
         The project's mappings of every issuer, tier `project:<key>` (Q-CI-26, R-CI-009), each with `createdBy`. A Maintainer or an Owner of the project sees these and no other tier (Q-CI-97).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -12450,10 +12754,14 @@ paths:
       description: |
         The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
         project: path.projectKey
         projectRole: maintainer
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -12525,6 +12833,7 @@ paths:
       summary: Read a CI mapping of a project
       description: |
         A mapping of another tier answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -12558,6 +12867,7 @@ paths:
       description: |
         As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
         project: path.projectKey
@@ -12614,6 +12924,7 @@ paths:
       description: |
         Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional. A Maintainer who is not the project's Owner deletes only a mapping that is within its own rights (`403 outside_own_rights`, Q-CI-98).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:write
         project: path.projectKey
@@ -12664,6 +12975,7 @@ paths:
       summary: Dry-run the project's mappings against a claim set
       description: |
         As `evaluateCiMappings`, over the project's tier only: the trace shows nothing of the system tier or of another project (Q-CI-26). An issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -12726,6 +13038,7 @@ paths:
       summary: Turn a pick at the provider into a condition of the project's mapping
       description: |
         As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -12795,6 +13108,7 @@ paths:
       description: |
         As `getCiSnippet`, for a mapping of the project's tier only: a mapping of another tier answers `404`. A Maintainer or an
         Owner who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26, Q-CI-97). It holds no secret.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -13320,6 +13634,7 @@ paths:
       description: |
         Every property set of the installation with its definitions and the repositories it is assigned to, by name (R-STOR-021).
         Needs `repositories:read-config`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
       responses:
@@ -13352,8 +13667,12 @@ paths:
         each, 1,000 repositories. The server does not enforce a set: it is what the editor offers. A name a set has answers
         `409 already_exists`. Writes `property_set.created` and, for its repositories, `property_set.repositories_changed`. Needs
         `repositories:write-config`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -13412,6 +13731,7 @@ paths:
       tags: [properties]
       summary: Read a property set
       description: The set with its definitions and repositories (R-STOR-021). Needs `repositories:read-config`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
       responses:
@@ -13445,6 +13765,7 @@ paths:
         stays (a `name` in the body is ignored). An assignment made through a repository's settings raises the set's revision too, so
         the editor never overwrites one it has not seen. Writes `property_set.updated` and, when the repositories change,
         `property_set.repositories_changed`. Needs `repositories:write-config`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-if-match: required
@@ -13498,6 +13819,7 @@ paths:
         Deletes the set (R-STOR-021). A set assigned to a repository answers `409 property_set_in_use`, whose member `repositories`
         names them: remove it from them first. Honours `If-Match` when sent. Writes `property_set.deleted`. Needs
         `repositories:write-config`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       parameters:
@@ -14558,6 +14880,7 @@ paths:
         configuration as the file holds it after the defaults (R-EP-001) and its rule counts, read
         from PostgreSQL. A name that is no longer configured but still has exposure rules follows
         with `inert: true` and `configuration: null` (H-58): its rules can be read and deleted.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       parameters:
@@ -14632,6 +14955,7 @@ paths:
       description: |
         One configured endpoint, or an inert name that still has exposure rules. Any other name
         answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       parameters:
@@ -14671,6 +14995,7 @@ paths:
         selects the rules of one repository, `package` the rules whose package patterns admit the
         name (with the format's case rule), `enabled` the enabled or the disabled rules. Cursor
         pagination as everywhere (R-API-010).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       parameters:
@@ -14741,6 +15066,7 @@ paths:
         on an endpoint in mode `all` is saved with the warning `endpoint_not_in_rules_mode`. At most
         1,000 rules per endpoint (`409 exposure_rule_limit_reached`); an inert endpoint takes no new
         rule (`409 endpoint_not_configured`). Audited as `endpoint.exposure.created`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       x-quader-recent-auth: true
@@ -14817,6 +15143,7 @@ paths:
       tags: [endpoints]
       summary: Read an exposure rule
       description: The rule with its `ETag`, the quoted `revision` (R-API-012); `If-None-Match` answers `304`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       parameters:
@@ -14872,6 +15199,7 @@ paths:
         are ignored. `If-Match` is required (`428` without it, `412` with `currentEtag` for a stale
         one). `name` and `repository` are immutable (`422`). Audited as `endpoint.exposure.updated`
         with the states before and after, which the revocation journal carries (R-EP-020).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       x-quader-recent-auth: true
@@ -14947,6 +15275,7 @@ paths:
         A JSON merge patch (RFC 7396) on the stored rule, with the rules of the replacement:
         `If-Match` required, `name` and `repository` immutable, the whole result validated. The rule
         editor sends `PUT`; the patch serves a toggle of `enabled` from the rule table (Q-EP-18).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       x-quader-recent-auth: true
@@ -15024,6 +15353,7 @@ paths:
         Deletes the rule; `If-Match` is honoured when sent (`412` for a stale one). A rule of an inert
         endpoint can be deleted. Audited as `endpoint.exposure.deleted`, which the revocation journal
         carries (R-EP-020).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       x-quader-recent-auth: true
@@ -15095,6 +15425,7 @@ paths:
         always judged. A tag is visible when a rule admits its name and the
         version it points to is exposed. `distTags` is filled whenever a package of a format with
         tags is named, also when `versions` are sent.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       parameters:
@@ -16829,6 +17160,7 @@ paths:
         circuit state (R-REPO-029) and is answered by the replica that received it: with a
         `sourceNetwork`, `sourceAddress` is the address that replica bound. A repository that is not
         remote answers `400 not_applicable`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -16884,6 +17216,7 @@ paths:
         and every rule of R-REPO-008 checked (`422` lists the violations). Secret values in the body
         are used for this probe and stored nowhere; `{"set": true}` refers to a stored value and has
         nothing to refer to here. The result is that of `testRepositoryUpstream`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -16939,6 +17272,7 @@ paths:
         until an administrator changes it. `declared` is set while the configuration declares `oci.untagged_manifest_retention`:
         that value is in force and the setting is read-only (the values file rules what it declares). A repository's own
         `oci.untaggedManifestRetentionDays` wins over this value for its manifests. Read from PostgreSQL (R-API-052).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -16970,6 +17304,7 @@ paths:
         with `{"dryRun": true}` first to see how many manifests that is. Writes `oci.settings.changed` with the days before and
         after, and only when the value changed. `declared` in the body is read-only and ignored. Refused in read-only maintenance
         mode like every other write.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       requestBody:
@@ -17019,6 +17354,7 @@ paths:
         them; a level the configuration declares (`storage.capacity.warn_percent`, `limit_percent`) is in force and read-only, and
         `declared` says which. `usedBytes` are the live blobs' plain bytes now (the folded totals and their unfolded deltas, the
         storage overview's `stored`), and `state` is derived from them. Read from PostgreSQL (R-API-052).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -17056,6 +17392,7 @@ paths:
         passes. A level left out keeps its value. The levels take effect at the next upload of every replica. Writes
         `storage.capacity.changed` with each level before and after, only when one changed. `declared`, `capacityBytes`, `usedBytes`
         and `state` in the body are read-only and ignored. Refused in read-only maintenance mode like every other write.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       requestBody:
@@ -17100,6 +17437,7 @@ paths:
         The list an administrator keeps of the installation's own registries, which the form of a new remote repository offers as
         buttons in every project (R-REPO-076, R-API-084), in the administrator's order, with its `ETag`. A preset holds no credential.
         Read from PostgreSQL, so an answer shows a change another replica committed.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
       parameters:
@@ -17143,6 +17481,7 @@ paths:
         format. A member that is not one of the four of a preset, a credential included, answers `400 malformed_request`. A change records
         `settings.registry_presets.changed` with the list before and after; a list equal to the stored one records nothing and keeps the
         `ETag`. No repository changes: nothing follows a preset (Q-REPO-418). The answer is the list as stored.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-if-match: required
@@ -17202,6 +17541,7 @@ paths:
         their ID, the presets in the format's order), then the system repositories. Not paged: the set is the catalog's. Each item
         carries its state, its level, the address the product declares beside the stored one, its account without the secret and
         the number of virtual repositories that list it and of their projects, without their names (Q-API-363).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
       responses:
@@ -17232,6 +17572,7 @@ paths:
         The item of `listUpstreamRepositories` for one key with `listedByNames`, the virtual repositories that list it (Q-API-363),
         and its `ETag` (the repository's `config_version`), which the address and the account operations take in `If-Match`. A key
         of no repository of the project `upstream` answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
       responses:
@@ -17275,6 +17616,7 @@ paths:
         managed_by_product` for a system repository, which has no state of its own. Switching on a repository that virtual
         repositories list beside local members asks as adding a remote member does: `409 shadowing_unconfirmed` with the names,
         nothing stored, until their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       parameters:
@@ -17333,6 +17675,7 @@ paths:
         shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
         shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The refusal is
         stored under the `Idempotency-Key`, so the confirmed request carries a key of its own.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-idempotency-key: optional
@@ -17380,6 +17723,7 @@ paths:
         Raising the level asks for a recent sign-in where the session needs one (R-API-007, inside the write). Sets one value and
         takes no `If-Match`. The answer carries `warnings`, `public_populates_remote` when `public` lets a request without a
         credential fill the cache (R-AUTHZ-008). `409 managed_by_product` for a system repository, whose level is fixed.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       requestBody:
@@ -17438,6 +17782,7 @@ paths:
         both levels are `private`; the write records `repository.narrowed`, journaled. Each write records `repository.updated` with
         `clients` among its changes and the reason `clients_on` or `clients_off`. Sets one value and takes no `If-Match`.
         `409 managed_by_product` for every repository but `clamav`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       requestBody:
@@ -17491,6 +17836,7 @@ paths:
         `setUpstreamRepositoryVisibility`; a refusal changes none (Q-API-361). A system repository is never touched. Each
         repository it changes records its events with the one `bulkId` of the answer; one that already has the level records
         nothing and is not listed.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-idempotency-key: optional
@@ -17553,6 +17899,7 @@ paths:
         `409 managed_by_config`: only the configuration decides where its account goes (Q-REPO-486). Raises `config_version`, records
         `repository.updated` (secrets as fingerprints) and invalidates the repository's metadata and negative entries (R-REPO-011).
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-if-match: required
@@ -17615,6 +17962,7 @@ paths:
         `409 managed_by_config`. Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
         changes nothing and records nothing.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-if-match: required
@@ -17675,6 +18023,7 @@ paths:
         secret as a fingerprint), clears the account's removal by a release and invalidates the repository's metadata and negative
         entries. `422 invalid_secret` for a password outside the rules of R-REPO-033.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-if-match: required
@@ -17736,6 +18085,7 @@ paths:
         `repository.updated`; a repository without an account changes nothing and records nothing. While the configuration declares
         the repository's account (R-REPO-077), `409 managed_by_config`: it is removed in the configuration.
       x-quader-recent-auth: true
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
       x-quader-if-match: required
@@ -17793,6 +18143,7 @@ paths:
         whoever holds `repositories:write-config` and for the Owner of any project, the callers who write a virtual repository's
         member list and learn a listed member's state from its resolution and its save already (R-REPO-072). An unknown format
         answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         projectRole: owner
@@ -18440,6 +18791,7 @@ paths:
         The registrations of Bastions ordered by name, each with its unrevoked tokens (ID, hint, expiry, creation,
         last use) and the last contact of each replica: time, client address, release, interface version and the base URL it
         reported (R-BAS-004, R-BAS-010). At most `bastions.max_registrations` exist, so the list is one page.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       responses:
@@ -18470,6 +18822,7 @@ paths:
         or membership. At most `bastions.max_registrations` exist (`409` beyond). Records `bastion.created`. Its token is issued
         by `POST /api/v1/bastions/{name}/tokens`. A new registration has the handover per blob off; the request does not take
         `handover` (`400`), which only `PATCH` switches (R-BAS-071).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       requestBody:
@@ -18522,6 +18875,7 @@ paths:
         writes: the profile each of the five kind rules of the Bastion's place names, the flood figures and the mode. The screen reads it to
         name what a preset replaces before it is applied (R-UI-240, Q-UI-1485); `PATCH /api/v1/bastions/{name}` with `limits.preset`
         applies the same table. The name `presets` is therefore no registration name (R-BAS-004).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       responses:
@@ -18672,6 +19026,7 @@ paths:
         journaled: a restore to a point before the deletion brings the registration back disabled (Q-BAS-145). A registration the
         installation's configuration declares (R-BAS-127) answers `409 managed_by_config`: the next `quader migrate` would create
         it again; its declaration is removed first.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       responses:
@@ -18826,6 +19181,7 @@ paths:
         repositories whose Owner chose the Bastion. A new Bastion allows none. `q` keeps the projects whose key or display name holds
         it, case-insensitively. `totals` counts the whole list: the projects allowed and the repositories distributed. The answer
         reads only what an administrator decided; whether a repository is served through the Bastion is decided per request.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:read
       parameters:
@@ -18887,6 +19243,7 @@ paths:
         Bastion for each repository (the repository's member `bastions`). It distributes nothing by itself. Idempotent: a project
         allowed already answers `204` and records nothing; otherwise records `bastion.project.allowed`. `404` for a registration or a
         project that does not exist.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       responses:
@@ -18913,6 +19270,7 @@ paths:
         Bastion: allowing the project again distributes nothing until its Owner chooses again. Records `bastion.project.removed` with
         the repositories whose choice went, journaled, so a restore to a point before it takes the project off again (R-HA-054,
         Q-BAS-521). `404` for a registration or a project that does not exist, or a project the Bastion does not allow.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: endpoints:write
       responses:
@@ -19762,6 +20120,7 @@ paths:
         Per source and ecosystem: `mode`, `state`, `stale`, `syncedAt`, `fullSyncedAt`, `attemptedAt`, `failures`, `lastError`,
         `records`, `rejected`, `fullRejected`, `unevaluable` and `nextRunAt` (R-VULN-021); for the image scanning's database (the
         source `trivy`, ecosystem `OCI`) `mode: "repository"`, `repository`, `reference` and `repositoryClass` (R-VULN-045).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -19824,6 +20183,7 @@ paths:
         with its count; when the row that waits longest was queued; and the failed scan that failed last with everything it carried. Its
         repository and image are named to a caller with `content:metadata-read`; every other caller reads its manifest's digest only.
         `enabled` is false, with every count 0, while the image scanning is off. Two statements whatever the number of rows.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -19857,6 +20217,7 @@ paths:
       description: |
         The advisories, above all `MAL-` records, for a package name the installation treats as internal (R-VULN-010): the sign
         of a dependency-confusion attempt.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
       parameters:
@@ -20097,6 +20458,7 @@ paths:
         (`backlogAt`, Q-MAL-136): `backlog.unchecked` counts the blobs that wait for their first verdict, `backlog.notCheckable` those
         whose verdict is unscannable or failed and that no release passes. Read from PostgreSQL, so an answer shows a change another
         replica committed.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -20188,6 +20550,7 @@ paths:
         scan pressure and its parts. A caller with `content:metadata-read` reads each entry's first item; every other caller the digest
         only. A replica's address and pod name are named to an internal caller only (Q-MAL-131, Q-API-468). Nothing but the queue is
         counted per request.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -20410,6 +20773,7 @@ paths:
         that wait and new content, the requested ones worked by the rest of their pressure; a `too_large` verdict included. A verdict
         stays in force until its rescan; a row that waits already in a due lane is scanned anyway. Answers `202` with the job, which may
         be the job that already waits. `409 malware_not_enabled` while `malware.enabled` is false.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       x-quader-idempotency-key: optional
@@ -20471,6 +20835,7 @@ paths:
         digest themselves, the only downloads the switch reaches (R-STOR-071). The row is read from PostgreSQL, so an answer after a
         write shows it; the connections' states are this replica's, decided from its configuration, the settings' snapshot and its
         link check.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -20518,6 +20883,7 @@ paths:
         records `storage.download_links.changed` with `before` and `after`; switching the delivery off carries the journal flag, so
         a restore to an earlier point keeps links off. Every replica follows within the bound of R-ARCH-018. The answer is the
         settings after the change.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:write
       x-quader-if-match: required
@@ -20833,6 +21199,7 @@ paths:
         The switch **Project owners may add trust anchors for their project** with its `ETag` (R-SIG-019), the anchor epoch
         (R-SIG-012), where the public Sigstore root in use comes from (R-SIG-017), and the backlog of the job: signatures waiting for
         their check and trust rows computed under an older epoch. `enabled` is `signatures.enabled` of the configuration (R-SIG-040).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -20919,6 +21286,7 @@ paths:
         administrator's, in that order and then by title; `scope=project` every project's anchors with their project (R-SIG-019).
         Each carries its material, its fingerprints and expiries, whether it applies and the number of signatures it knows in the
         installation's scope.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -21008,6 +21376,7 @@ paths:
       tags: [signatures]
       summary: Read one trust anchor
       description: One anchor of any scope, a project's included (R-SIG-019), with its `ETag`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -21133,6 +21502,7 @@ paths:
         installation's anchors that judge in the project's scope as well, read-only and without their notes and material, so that the
         project's page shows the whole scope (R-SIG-037, R-SIG-016). The members of the project read it, and a holder of
         `settings:read` (R-SIG-021); a project the caller cannot see answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
         project: path.projectKey
@@ -21311,6 +21681,7 @@ paths:
       summary: List the blocked signers
       description: |
         The blocks of R-SIG-020, newest first, each with the number of signatures it matches in the installation's scope.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -21480,6 +21851,7 @@ paths:
         `examples` are up to 20 refused artifacts, the newest first. A reference that names no anchor in force matches nothing (fail
         closed). `422 not_applicable` on a Debian repository and a system repository of `upstream`, `409 signatures_not_enabled`
         while `signatures.enabled` is false. Needs `repositories:read-config`, or the project's Owner.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
         project: path.projectKey
@@ -21821,6 +22193,7 @@ paths:
         fingerprint (the SHA-256 of the certificate) and npm key ID; the pending one with its certificate request. `managed` is true
         while the Helm values name the identity: uploads are refused then. `refused` is the last pair of the files that failed the checks
         of R-SIG-045, until a pair passes. `backlog` is the job's work per kind. No answer carries key material.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -23251,6 +23624,7 @@ paths:
         state whose lease has passed; the next run will mark it `abandoned`. Cursor pagination (R-API-010) over
         `(startedAt, id)`; `includeTotal=true` adds `total`. No endpoint starts, deletes, verifies or restores a backup
         (Q-API-10): a manual run is `kubectl create job --from=cronjob/<name>`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -23342,6 +23716,7 @@ paths:
         `result` holds the verified backups, the first 1,000 findings, `findingsTruncated`, `notAuthenticated` and `superseded`;
         `findingsCount` counts every finding. Cursor pagination (R-API-010) over `(finishedAt, id)`; `includeTotal=true` adds
         `total`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -23416,6 +23791,7 @@ paths:
         is the state of the scheduled verification of the target (R-BAK-019, Q-BAK-85): the newest verification that ended
         `completed` or `failed`, its overdue mark after 1.5 times `verification.expectedIntervalSeconds` (the condition of
         `QuaderBackupVerifyStale`) and `targetBehind`, the condition of `QuaderBackupTargetBehind`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       responses:
@@ -23470,6 +23846,7 @@ paths:
       tags: [system]
       summary: Read a backup run
       description: One run of the backup job (R-API-050). `{runId}` is the server-generated UUID of the run.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
       parameters:
@@ -24601,6 +24978,7 @@ paths:
       summary: List the profiles of the download limits
       description: |
         Every profile, built-in and own, with every figure (`null` is unlimited) and how many rules and project maxima name it (R-LIM-031).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         projectRole: owner
@@ -24631,8 +25009,12 @@ paths:
       summary: Create a profile
       description: |
         An own profile: key, name, description and figures (R-LIM-031). A burst without a rate, or below it, answers `422 invalid_figure`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -24685,6 +25067,7 @@ paths:
       summary: Read a profile
       description: |
         One profile (R-LIM-031).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         projectRole: owner
@@ -24718,6 +25101,7 @@ paths:
       summary: Replace a profile
       description: |
         Name, description and figures; the figures of `unlimited` stay empty (`409 profile_immutable`) (R-LIM-031).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       x-quader-if-match: required
@@ -24767,6 +25151,7 @@ paths:
       summary: Delete a profile
       description: |
         An own profile that no rule and no project maximum names (`409 profile_in_use`); a built-in one answers `409 profile_builtin` (R-LIM-031).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -24803,6 +25188,7 @@ paths:
       summary: List the rules of the instance
       description: |
         The rules of the place with their effective figures and what the clamp lowered (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       parameters:
@@ -24844,8 +25230,12 @@ paths:
       summary: Create a rule at the instance
       description: |
         A profile with overrides for one caller at the place (R-LIM-032, R-LIM-016). A rule written without `limits:write` is capped: a figure above the cap answers `422 limit_above_maximum`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -24897,6 +25287,7 @@ paths:
       summary: Read a rule of the instance
       description: |
         One rule (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       responses:
@@ -24929,6 +25320,7 @@ paths:
       summary: Replace a rule of the instance
       description: |
         Profile, overrides and note; `who` is immutable (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       x-quader-if-match: required
@@ -24978,6 +25370,7 @@ paths:
       summary: Delete a rule of the instance
       description: |
         A built-in rule answers `409 assignment_builtin` (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -25024,6 +25417,7 @@ paths:
       description: |
         The rules of the Bastion's place with their effective figures (R-LIM-043, R-LIM-032): the five kind rules its preset wrote
         and the rules an administrator added; `404` for a name that is no registration.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       parameters:
@@ -25068,8 +25462,12 @@ paths:
         project, an address or a range, a group, or every caller of a kind. R-LIM-016's caps do not apply. Records
         `limits.assignment.created` with `place: bastion:<name>` and `bastion.configuration.changed`, and raises the registration's
         revision, which reaches the Bastion within about 3 s.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -25129,6 +25527,7 @@ paths:
       summary: Read a rule of a Bastion's place
       description: |
         One rule (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       responses:
@@ -25161,6 +25560,7 @@ paths:
       summary: Replace a rule of a Bastion's place
       description: |
         Profile, overrides and note; `who` is immutable (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       x-quader-if-match: required
@@ -25210,6 +25610,7 @@ paths:
       summary: Delete a rule of a Bastion's place
       description: |
         A kind rule a preset wrote is built in at its place: `409 assignment_builtin` (R-LIM-043); change its profile instead.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -25248,6 +25649,7 @@ paths:
       summary: List the rules of a project
       description: |
         The rules of the place with their effective figures and what the clamp lowered (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         project: path.projectKey
@@ -25291,10 +25693,14 @@ paths:
       summary: Create a rule at a project
       description: |
         A profile with overrides for one caller at the place (R-LIM-032, R-LIM-016). A rule written without `limits:write` is capped: a figure above the cap answers `422 limit_above_maximum`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         project: path.projectKey
         projectRole: owner
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -25347,6 +25753,7 @@ paths:
       summary: Read a rule of a project
       description: |
         One rule (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         project: path.projectKey
@@ -25381,6 +25788,7 @@ paths:
       summary: Replace a rule of a project
       description: |
         Profile, overrides and note; `who` is immutable (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         project: path.projectKey
@@ -25432,6 +25840,7 @@ paths:
       summary: Delete a rule of a project
       description: |
         A built-in rule answers `409 assignment_builtin` (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         project: path.projectKey
@@ -25473,6 +25882,7 @@ paths:
       summary: List the rules of a repository
       description: |
         The rules of the place with their effective figures and what the clamp lowered (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         project: path.projectKey
@@ -25516,10 +25926,14 @@ paths:
       summary: Create a rule at a repository
       description: |
         A profile with overrides for one caller at the place (R-LIM-032, R-LIM-016). A rule written without `limits:write` is capped: a figure above the cap answers `422 limit_above_maximum`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         project: path.projectKey
         projectRole: owner
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -25573,6 +25987,7 @@ paths:
       summary: Read a rule of a repository
       description: |
         One rule (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         project: path.projectKey
@@ -25607,6 +26022,7 @@ paths:
       summary: Replace a rule of a repository
       description: |
         Profile, overrides and note; `who` is immutable (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         project: path.projectKey
@@ -25658,6 +26074,7 @@ paths:
       summary: Delete a rule of a repository
       description: |
         A built-in rule answers `409 assignment_builtin` (R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         project: path.projectKey
@@ -25699,6 +26116,7 @@ paths:
       summary: Read the ceilings of a remote repository
       description: |
         The ceilings for all anonymous and all signed-in callers together (R-LIM-015, R-LIM-032). A repository that is not remote answers `422 not_applicable`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:read-config
         project: path.projectKey
@@ -25735,6 +26153,7 @@ paths:
       summary: Replace the ceilings of a remote repository
       description: |
         Both classes; an empty figure is unlimited (R-LIM-015, R-LIM-032).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
         project: path.projectKey
@@ -25787,6 +26206,7 @@ paths:
       summary: Read the mode and the block time
       description: |
         The switch Audit / Enforce and the block time (R-LIM-026, R-LIM-033).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       responses:
@@ -25819,6 +26239,7 @@ paths:
       summary: Change the mode or the block time
       description: |
         A change of `mode` needs recent authentication (R-API-007) and is audited as `limits.mode.changed` (R-LIM-026).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       x-quader-if-match: required
@@ -25871,6 +26292,7 @@ paths:
       description: |
         The would-limit events of the last 24 hours (R-LIM-033) of one place: the instance's switch asks `installation`, a Bastion's
         `bastion:<name>` (R-LIM-045).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       parameters:
@@ -25911,6 +26333,7 @@ paths:
         The maximum an Owner's rules are capped at (R-LIM-016, R-LIM-033), or `maximum` `null` while the project has none, the
         ordinary state (Q-API-356); the `ETag` comes with a maximum only, and a first one is set without `If-Match`. `404` is a
         project that does not exist.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         project: path.projectKey
@@ -25948,6 +26371,7 @@ paths:
         Set or replace it (R-LIM-033). The first maximum of a project is set without `If-Match` (201); a replace requires the
         `ETag` loaded with it (`428` without, `412` for a stale one), and an `If-Match` sent where the project has no maximum answers
         `412` (Q-API-354).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -26005,6 +26429,7 @@ paths:
       summary: Remove a project's maximum
       description: |
         R-LIM-033.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -26083,6 +26508,7 @@ paths:
         requires the `ETag` loaded with it (`428` without, `412` for a stale one), and an `If-Match` sent where the project has none
         answers `412` (as a project's maximum, Q-API-354). A quota below what the project holds is taken: uploads are refused until
         it holds less, and nothing is deleted. Audited as `storage.quota.changed`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -26138,6 +26564,7 @@ paths:
       summary: Remove a project's storage quota
       description: |
         R-STOR-029. `404` while the project has none.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
       parameters:
@@ -26168,6 +26595,7 @@ paths:
       summary: List blocks
       description: |
         Blocks after refused requests, newest first, the active ones by default (R-LIM-025, R-LIM-033). An Owner names `place` of its project or one of its repositories.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         projectRole: owner
@@ -26217,6 +26645,7 @@ paths:
       summary: Lift a block
       description: |
         Removes the marker and resets the refused counters (R-LIM-025); an ended block answers `409 block_ended`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:write
         projectRole: owner
@@ -26254,6 +26683,7 @@ paths:
         The resolution of R-LIM-013 for a subject on a repository, step by step (R-LIM-035). An Owner without `limits:read` asks for a
         repository of its project and explains itself, or a user or technical token its project's usage of the last 24 hours shows;
         any other name answers `404`.
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         projectRole: owner
@@ -26296,6 +26726,7 @@ paths:
       summary: Suggest technical tokens and CI projects
       description: |
         For the rule dialog, by name, 20 at most (R-LIM-034).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
         projectRole: owner
@@ -26347,6 +26778,7 @@ paths:
       description: |
         One row per project: its maximum (`null` when none is set) and how many rules its place and its repositories hold, for the
         projects tab of the download limits (R-LIM-033, Q-API-351).
+      x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
       responses:
@@ -28340,6 +28772,9 @@ paths:
         `manage` and `delete` on the repository, or the system role `admin`.
       x-quader-permission:
         authenticated: true
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -28839,6 +29274,9 @@ paths:
         (`422 reserved_name`). Otherwise as a repository's rule. Writes `cleanup.rule.created`. System role `admin`.
       x-quader-permission:
         role: admin
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -31032,6 +31470,25 @@ components:
         authMethod:
           type: [string, "null"]
           description: "`bearer`, `basic`, `session`, `api_key`, `link`, or null."
+        ci:
+          $ref: "#/components/schemas/AuditActorCI"
+    AuditActorCI:
+      type: object
+      additionalProperties: false
+      required: [issuer]
+      description: >-
+        The pipeline run of a CI token's event (`type: ci`, R-CI-040, authorization.md Q-AUTHZ-447): the issuer and the repository
+        of the token and the run its ID token's claims named. Every member is a claim value; one the issuer's CI system does not
+        name is absent. Absent for every other actor.
+      properties:
+        issuer: {type: string, description: The CI issuer's name.}
+        repositoryId: {type: string}
+        repositoryPath: {type: string}
+        ref: {type: string}
+        environment: {type: string}
+        pipelineId: {type: string}
+        jobId: {type: string}
+        triggeredBy: {type: string, description: The login of the user who triggered the job.}
     AuditSource:
       type: object
       additionalProperties: false
@@ -33669,6 +34126,8 @@ components:
         updatedAt: {type: string, format: date-time, readOnly: true}
         warnings: {type: array, readOnly: true, items: {$ref: "#/components/schemas/CiWarning"}}
         suspended: {type: boolean, readOnly: true}
+        provisioning: {$ref: "#/components/schemas/CiProvisioning"}
+        lastExchangeAt: {type: [string, "null"], format: date-time, readOnly: true}
     CiMapping:
       type: object
       description: An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
@@ -33691,7 +34150,7 @@ components:
           type: object
           additionalProperties: {type: string}
           description: "The picker's display texts of the values the condition compares (R-CI-038), empty for none."
-        tier: {type: string, description: "`system`, `every-job` (the issuer's every-job mapping, R-CI-039), `project:<key>` or `delegation:<id>` (R-CI-023)."}
+        tier: {type: string, description: "`system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023)."}
         project: {type: string, description: The project key of a project mapping.}
         delegation: {type: string, description: "The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023)."}
         issuer: {type: string}
@@ -33702,6 +34161,32 @@ components:
         updatedAt: {type: string, format: date-time}
         unconfirmedProtection: {type: [string, "null"], pattern: "^(branch|identity|unnamed)$", description: "The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise."}
         warnings: {type: array, items: {$ref: "#/components/schemas/CiWarning"}}
+        provisioning: {$ref: "#/components/schemas/CiProvisioning"}
+        lastExchangeAt: {type: [string, "null"], format: date-time, description: "The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only."}
+    CiProvisioning:
+      type: object
+      description: >-
+        What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the
+        projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project
+        it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on
+        a provisioning choice, refused on every other mapping (`422 invalid_value`).
+      additionalProperties: false
+      required: [projects]
+      properties:
+        projects:
+          oneOf:
+            - type: string
+              enum: [all]
+            - type: array
+              minItems: 1
+              maxItems: 64
+              items: {type: string, pattern: "^[a-z0-9*?-]{1,32}$"}
+    CiProvisioningList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiMapping"}}
     CiViewPin:
       type: object
       description: What a pipeline's mappings pin (R-CI-036).
@@ -33920,6 +34405,7 @@ components:
             - unprotected_refs_allowed
             - scope_policy_grants_not_checked
             - derived_grants_read_only
+            - provisioning_without_environment
         pointer: {type: string, maxLength: 1024}
         names:
           type: array
@@ -33936,7 +34422,7 @@ components:
       required: [claims]
       properties:
         claims: {type: object, additionalProperties: true}
-        scope: {type: string, description: The `scope` request parameter of the exchange to narrow with., maxLength: 8192}
+        scope: {type: string, description: "The `scope` request parameter of the exchange to narrow with; `admin` evaluates the provisioning choices too (R-CI-040).", maxLength: 8192}
         now: {type: integer, format: int64, description: "Unix seconds; when set, `exp`, `nbf` and `iat` are checked against it."}
     CiLeafResult:
       type: object
@@ -34140,7 +34626,7 @@ components:
         subject_token: {type: string, description: The GitLab ID token. A credential; never logged., maxLength: 65536}
         subject_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:id_token", "urn:ietf:params:oauth:token-type:jwt"]}
         requested_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:access_token"]}
-        scope: {type: string, description: "Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2).", maxLength: 8192}
+        scope: {type: string, description: "Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2), and `admin`, which asks for a provisioning choice that matches the job (R-CI-040, Q-CI-121): `400 invalid_scope` [`scope_not_granted`] when none does, [`scope_malformed`] for `admin:<anything>`. The token's scope then holds `admin: true` and the answer's `scope` lists `admin` first.", maxLength: 8192}
         audience: {type: string, description: Must equal the configured base URL., maxLength: 2048}
         resource: {type: string, description: Must equal the configured base URL., maxLength: 2048}
         actor_token: {type: string, description: Not supported; answers `actor_token_not_supported`., maxLength: 65536}

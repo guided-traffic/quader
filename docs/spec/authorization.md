@@ -1,7 +1,7 @@
 # Authorization
 
-Status: built, except R-AUTHZ-027 (build resources), P1. Q-AUTHZ-445 to Q-AUTHZ-447, the rights of a provisioning pipeline's token
-([ci-federation.md](ci-federation.md) R-CI-040, 2026-12-10), are decided, not built.
+Status: built, except R-AUTHZ-027 (build resources), P1. Q-AUTHZ-445 to Q-AUTHZ-450, the rights of a provisioning pipeline's token
+([ci-federation.md](ci-federation.md) R-CI-040), are built on 2026-12-10.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -1334,7 +1334,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
   mappings (R-CI-013: CI tokens never carry system administration and cannot call management
   endpoints). Such bindings are rejected with 422 `role_not_allowed`. A provisioning mapping's token holds a fixed bundle of
   capabilities instead of a role ([Q-AUTHZ-445](#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles),
-  [ci-federation.md](ci-federation.md) R-CI-040, not built).
+  [ci-federation.md](ci-federation.md) R-CI-040).
 - The local administrator (R-AUTH-014) always holds `admin` without a role binding, so
   recovery never depends on the state it recovers.
 - **Bindings from the configuration (owner, [Q-AUTHZ-170](#q-authz-170--system-role-bindings-declared-in-the-configuration)).**
@@ -1631,7 +1631,7 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
   policy and group grants follow live changes.
 - A CI token never has a user identity, never receives auto-join groups (R-AUTHZ-002), never
   holds a system role (R-AUTHZ-010) and never a project role (R-AUTHZ-026). A provisioning contribution gives it the capabilities of
-  Q-AUTHZ-445 within the guard of Q-AUTHZ-446 ([ci-federation.md](ci-federation.md) R-CI-040, not built).
+  Q-AUTHZ-445 within the guard of Q-AUTHZ-446 ([ci-federation.md](ci-federation.md) R-CI-040).
 
 Acceptance criteria:
 
@@ -8551,8 +8551,9 @@ keeps the writer. `token.IssuerOf` decides both.
 
 ### Q-AUTHZ-445 · A provisioning token administers the configuration, not content, credentials or roles
 
-Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Not
-built.
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Built
+on 2026-12-10 ([provisioning.go](../../internal/authz/provisioning.go): the bundle is a CI subject's capabilities while its scope holds
+`admin` and a provisioning contribution counts).
 
 Context: the owner's pipeline chosen in the admin panel ([ci-federation.md](ci-federation.md) R-CI-040). What its CI token may do is
 the question; a CI token never holds a role (R-AUTHZ-010, R-AUTHZ-014).
@@ -8580,8 +8581,9 @@ mapping. Recommended over (c) because the plain path takes one decision, the pip
 
 ### Q-AUTHZ-446 · Whatever its rights, a CI token never issues a credential, binds a role or widens its own choice
 
-Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Not
-built.
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Built
+on 2026-12-10: the operations are listed in
+[Q-AUTHZ-448](#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8603,8 +8605,9 @@ built.
 
 ### Q-AUTHZ-447 · A provisioning write names the job as its actor
 
-Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Not
-built.
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Built
+on 2026-12-10 for every event a CI token causes, with the members of
+[Q-AUTHZ-449](#q-authz-449--the-job-on-an-event-is-what-the-tokens-bundle-recorded-without-a-run-url).
 
 Context: an audit event's actor (`Actor{Kind, ID, Name, TokenID, AuthMethod}` of [event.go](../../internal/audit/event.go)) names the
 mapping and the token; the job is only in the issuance record (R-CI-020), and only `authz.decision` carries its ID.
@@ -8618,6 +8621,61 @@ mapping and the token; the job is only in the issuance record (R-CI-020), and on
 is the first question after it.
 
 **Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040, the actor of R-AUTHZ-029's events.
+
+### Q-AUTHZ-448 · The guard is a list of operations and a check of the principal a write changes
+
+Status: **Decided by the development agent on 2026-12-10** in building Q-AUTHZ-446 — selected from the options below; it stands until
+the owner objects.
+
+Context: most of Q-AUTHZ-446 is already closed by the gate, which admits a CI token only where an operation declares it: the token
+creates (`authenticated` operations), role bindings (`roles:write`), the audit (`audit:read`) and `content:bypass` are never
+declared. What the bundle's capabilities would open is the rest.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A list of operations that never declare `x-quader-ci: provisioning`, held by a unit test, and a check in the identity services for the principal a system role is bound to (chosen) | | the test names each operation with its reason; the check reads the binding in the write's transaction | two places |
+| (b) The list alone | | one place | a group's members and a service account are written by operations the bundle needs for every other group and account |
+
+**Choice:** (a). The list: the SCIM token and a Bastion's token (`issueScimToken`, `createBastionToken`), a download link's test
+(`testDownloadLink`), a technical token's change (`update…TechnicalToken` of the three levels), the users (`createUser`, `updateUser`,
+`deleteUser`, `disableUser`, `enableUser`, `patchUserGroups`, `removeUserAvatar`, `endUserSessions`, `disconnectUserCiAccount`), the CI
+issuers (`createCiIssuer`, `testCiIssuer`, `replaceCiIssuer`, `deleteCiIssuer`, `refreshCiIssuerKeys`), the provisioning choices
+(`putCiProvisioning`, `deleteCiProvisioning`) and the authorization and malware settings (`updateAuthSettings`,
+`updateMalwareSettings`). A CI token's write of a group or a service account that holds a system role, directly or through a group,
+answers 403 `ci_token_restricted` ([auth_services.go](../../internal/api/v1/auth_services.go)).
+
+**Rationale:** what has to stay closed is named, and the test fails the change that declares one of it.
+
+**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040.
+
+### Q-AUTHZ-449 · The job on an event is what the token's bundle recorded, without a run URL
+
+Status: **Decided by the development agent on 2026-12-10** in building Q-AUTHZ-447 — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `actor.ci`: `issuer`, `repositoryId`, `repositoryPath`, `ref`, `environment`, `pipelineId`, `jobId`, `triggeredBy` from the bundle, no run URL (chosen) | the bundle records the job at the exchange | no query per event; every member is a claim value | a reader builds the run's address from the repository path and the IDs |
+| (b) Also the run URL | | one click | GitLab's ID token names no URL; Quader would compose one from the issuer's address, which is the CI system's web address only by convention |
+
+**Choice:** (a). The column `audit_event.actor_ci` holds it, the API, the JSON lines and the CSV export (`actorCi`) show it, and the
+log copy of an event names it. **Rationale:** an event records what the token proved, not an address Quader guessed.
+
+**Applied in the spec:** Q-AUTHZ-447, R-AUTHZ-029.
+
+### Q-AUTHZ-450 · A narrowed choice is bound at the gate by the project an operation names
+
+Status: **Decided by the development agent on 2026-12-10** in building Q-AUTHZ-445 — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The gate reads the path's `projectKey`; an operation without one answers 403 but `getVersion`, `getJob` and `createProject`; `createProject` and `moveRepository` check the project their body names (chosen) | | one check for every operation with a project in its path; the bundle stays one set | an operation whose body names a second project needs its own check ([H-3010](#h-3010--a-narrowed-choice-is-bound-by-the-project-of-the-path)) |
+| (b) Capabilities per project in the evaluator | | every check reads the bound | the evaluator's capabilities are global (R-AUTHZ-010); each handler would ask per project |
+
+**Choice:** (a). **Rationale:** the projects a choice administers are named in the path of every operation of a project.
+
+**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040.
 
 ## What this does not cover
 
@@ -8699,6 +8757,24 @@ level `internal` reads for a member; a member of such a group is external and re
 marks its members external and every repository whose level is `internal`. The error widens what the answer says, never what a
 request may do: the decision of a member's own request is made on its own subject, and the explanation of the member (`user:<name>`)
 says `internal: false`.
+
+### H-3010 · A narrowed choice is bound by the project of the path
+
+Component: the bound of a provisioning choice narrowed to projects (Q-AUTHZ-450). Subject: an operation with a project in its path
+whose body names a second project. The gate checks the path's `projectKey`; of the bodies, those of `createProject` and
+`moveRepository` are checked. Read from the request schemas on 2026-12-10, not from every handler: the other operations with a
+project in their path that declare `x-quader-ci: provisioning` and carry a `project` member take it read-only (a policy's answers 422
+when it differs from the route), and a limit assignment's `projectId` and `projectPath` name a CI system's project, not Quader's. The
+operations that take `project` as a query filter name no project in their path and are refused to a narrowed choice. Dormant; what
+makes it real: an operation added later that takes a second project in its body and is declared for provisioning.
+
+### H-3011 · A provisioning token for all configuration runs the operator's levers
+
+Component: the bundle of Q-AUTHZ-445, its capability `settings:write`. Subject: a provisioning token of a choice for all configuration
+starts maintenance tasks (`runTask`: garbage collection, `gc-full`, `secrets-reencrypt`), puts the installation into maintenance
+(`putSystemMaintenance`), sets the banner, starts a malware rescan and changes the storage and OCI settings. None of it gives a right
+or a credential; a pipeline that does it by mistake or by a hostile change (H-2982) costs load or an outage until an administrator
+undoes it. Live for every choice for all configuration; a narrowed choice reaches none of it (no project in the path).
 
 ### H-2651 · The effective read names a group, not its members
 

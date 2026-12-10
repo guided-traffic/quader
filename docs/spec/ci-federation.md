@@ -6,8 +6,9 @@ R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
 (R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
 is withdrawn by the owner
-([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). R-CI-040 and R-CI-041, the pipelines that provision the
-installation or a project (2026-12-10), are specified, not built.
+([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). R-CI-040, the pipeline that provisions the installation,
+is built in its server and API on 2026-12-10 (package TFP-1), its screen not; R-CI-041, the pipeline that provisions a project, is
+specified, not built.
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
 token addressed to Quader and exchanges it at `POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token (INV-8,
@@ -852,8 +853,9 @@ selector  = repository selector of an instance context, authorization.md R-AUTHZ
   (R-AUTHZ-013).
 - Package and path narrowing is not expressible in the request. The mapping's grants already
   carry it.
-- `admin` takes no selector and asks for the rights of a provisioning mapping (R-CI-040, not built): it sets the scope's `admin`
-  member, and without a provisioning mapping that matched it answers 400 `invalid_scope` [`scope_not_granted`] at step 7.
+- `admin` takes no selector and asks for the rights of a provisioning mapping (R-CI-040): it sets the scope's `admin`
+  member, and without a provisioning mapping that matched it answers 400 `invalid_scope` [`scope_not_granted`] at step 7;
+  `admin:<anything>` answers 400 `invalid_scope` [`scope_malformed`] at step 1. The granted scope lists `admin` first.
 
 Processing order:
 
@@ -1044,6 +1046,8 @@ Evaluation per exchange:
 2. Group them into tiers: `system` (administrator mappings), `every-job` (the issuer's every-job mapping, at most one, whose
    condition `{"everyJob": true}` matches every token of the issuer; R-CI-039) and one tier `project:<projectKey>` per project
    that has mappings of the issuer, managed by the project's Owners (Q-CI-26, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). One tier `delegation:<id>` per delegation of the issuer's mappings to a user or a group (R-CI-023).
+   The tier `provisioning` (the administrators' provisioning choices, R-CI-040) takes part only when the request's scope names
+   `admin` ([Q-CI-121](#q-ci-121--a-provisioning-mapping-contributes-only-when-the-exchange-asks-for-admin)).
    The `every-job` tier is a tier of its own so that it only adds: in the system tier an always-matching mapping would be the
    tier's first match and shadow every system mapping after it ([Q-CI-87](#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)).
 3. Within a tier, evaluate in ascending `priority`. The first mapping whose condition is true is
@@ -1513,7 +1517,7 @@ three, before `scope` narrowing:
 - `manage` is never grantable to a CI token (save fails with 422 `action_not_allowed`). CI tokens
   never carry the system administration role, and they cannot create tokens, call management
   endpoints or exchange again; the one exception is a provisioning token on the operations that declare
-  `x-quader-ci: provisioning` (R-CI-040, not built), which still creates no token. They are accepted on the package-protocol
+  `x-quader-ci: provisioning` (R-CI-040), which still creates no token. They are accepted on the package-protocol
   endpoints, `/files/…`,
   the repository-content operations of `/api/v1` that need only repository actions, and
   `GET` and `DELETE /api/v1/tokens/current`
@@ -1784,7 +1788,8 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
 - The token row carries what its use needs: `api_token.ci_context` holds the frozen bundle (the issuer, the project
   identity and, per contributing mapping, its tier and for a project tier its project, the principal IDs of its groups, its
   rendered inline grants, its mapping's grant version and the end of its own window when that is shorter than the
-  token's; the bundle carries its format version, 7 since it records whether the issuer is public (Q-CI-112), and the
+  token's; the bundle carries its format version, 8 since it records the job (ref, environment, pipeline and job IDs and the
+  triggering user's login, Q-AUTHZ-447) and what a provisioning contribution administers (R-CI-040), and the
   authorization epoch the exchange read, Q-CI-17), written in the exchange's
   transaction. The token cache entry of R-AUTH-023 carries it to the request, so the evaluator reads no row of
   PostgreSQL for it (R-AUTHZ-015, Q-CI-17). The issuance record holds the same bundle for the administrator.
@@ -3359,27 +3364,34 @@ instance reads a set of repositories named once, without a grant per repository.
 ### R-CI-040 · A pipeline an administrator chooses provisions the installation
 Priority: **P1** · Covers: quader-only
 
-Not built (specified 2026-12-10 for the Terraform provider, [terraform-provider.md](terraform-provider.md)). The owner, 2026-12-10:
-"… es soll auch wieder möglich sein, die Provisionierung Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline
-gewählt werden." Today a CI token is refused on every management operation but its own token's read and revocation (R-CI-013,
-Q-CI-18), so a pipeline provisions only with a stored token of a person or a service account.
+Built in its server and API on 2026-12-10 (package TFP-1); the screen is not built. Specified 2026-12-10 for the Terraform provider
+([terraform-provider.md](terraform-provider.md)). The owner, 2026-12-10: "… es soll auch wieder möglich sein, die Provisionierung
+Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt werden." Without it a CI token is refused on every
+management operation but its own token's read and revocation (R-CI-013, Q-CI-18), so a pipeline provisions only with a stored token
+of a person or a service account.
 
 - **The choice is a mapping of the tier `provisioning`**
   ([Q-CI-120](#q-ci-120--a-provisioning-pipeline-is-a-mapping-of-its-own-tier-chosen-from-a-pick)). Its principal is
   `<issuer>/provisioning:<name>`, its reference `ci:<issuer>/provisioning:<name>`; a mapping's name holds no `:`, so the principal is
   never a system mapping's or a project's. The body is a mapping's (`CiMappingInput`) plus `provisioning`: `{"projects": "all"}` or
-  `{"projects": ["web", "team-*"]}`, the projects it administers, as keys and patterns. Its `grants` may hold ordinary grants; the
-  screen preselects `read` on the installation's Terraform repositories, from which the pipeline takes the provider.
+  `{"projects": ["web", "team-*"]}`, the projects it administers, as keys and patterns (at most 64). It is stored in the mapping's
+  `options.provisioning`, which the API refuses in `options` (422 `unknown_member`)
+  ([Q-CI-127](#q-ci-127--what-a-choice-administers-is-stored-in-the-mappings-options-and-shown-as-provisioning)). Its `grants` may be
+  empty or hold policies, groups and inline grants, never service accounts, claim groups or the triggering user
+  ([Q-CI-126](#q-ci-126--a-provisioning-choice-grants-no-kind-derived-from-the-jobs-subject)); the screen preselects `read` on the
+  installation's Terraform repositories, from which the pipeline takes the provider.
 - **Routes:** `GET /api/v1/ci/provisioning` (every choice of every issuer with its last exchange) and
   `GET|PUT|DELETE /api/v1/ci/issuers/{issuer}/provisioning/{name}`. `PUT` creates without `If-Match` (201) and replaces with it, as
   the every-job mapping's (Q-CI-89). Reads need `ci:read`; writes need `ci:write` and `roles:write`, which only the role `admin`
-  holds, with a recent sign-in for a session. A CI token's write answers 403 `ci_token_restricted`, whatever its rights
+  holds, with a recent sign-in for a session (the operation declares `roles:write`, the handler asks for `ci:write`). The list
+  carries `lastExchangeAt` per choice, the newest issuance its contribution is in, `null` before the first. A CI token's write answers 403 `ci_token_restricted`, whatever its rights
   ([authorization.md](authorization.md) Q-AUTHZ-446). The changes are `ci.mapping.*` events with `tier: provisioning`.
 - **Its condition comes from a pick** (R-CI-038): the repository's ID, the branch, its protection and, where picked, the environment
   ([Q-CI-122](#q-ci-122--a-provisioning-pipeline-is-pinned-like-a-write-and-by-its-environment-where-the-ci-system-has-one)). The save
   rules of a writing mapping apply (R-CI-010, R-CI-011, R-CI-012): an immutable repository pin, a protected branch, no fork. A choice
-  without an environment pin saves with the warning `provisioning_without_environment`. The node `everyJob` answers 422
-  `every_job_tier_only`.
+  without an environment pin saves with the warning `provisioning_without_environment` where the issuer's profile names an
+  environment claim ([Q-CI-125](#q-ci-125--the-environment-warning-stands-only-where-the-ci-system-names-an-environment)). The node
+  `everyJob` answers 422 `every_job_tier_only`.
 - **The exchange.** The scope item `admin` (R-CI-007) asks for it. A provisioning mapping contributes to a token only when the scope
   names `admin` ([Q-CI-121](#q-ci-121--a-provisioning-mapping-contributes-only-when-the-exchange-asks-for-admin)), then its ordinary
   grants and the bundle of [authorization.md](authorization.md) Q-AUTHZ-445 within its `projects`, frozen like every contribution;
@@ -3389,10 +3401,16 @@ Q-CI-18), so a pipeline provisions only with a stored token of a person or a ser
   besides what every CI token reaches
   ([Q-CI-123](#q-ci-123--the-gate-admits-a-provisioning-token-on-declared-operations-only)); the operation's permission then decides
   with the bundle as the token's capabilities. Declared are the operations the bundle's capabilities admit, minus the list of
-  Q-AUTHZ-446, and `getVersion` and `getJob`; a unit test fails when an operation of that list declares it.
-- **Revocation:** disabling, replacing or deleting a choice ends its tokens within the revocation bound (R-CI-017).
+  Q-AUTHZ-446, and `getVersion` and `getJob`; a unit test fails when an operation of that list declares it. A choice narrowed to
+  projects is admitted on an operation whose path names a project it covers; an operation that names none answers 403
+  `ci_token_restricted` but `getVersion`, `getJob` and `createProject`, whose key is checked in its handler, as the target project of
+  `moveRepository` is ([authorization.md](authorization.md) Q-AUTHZ-450).
+- **Revocation:** disabling, replacing or deleting a choice ends its tokens within the revocation bound (R-CI-017). The choice owns
+  the token, and its end revokes the whole token, the other mappings' contributions with it
+  ([Q-CI-128](#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token)).
 - **Audit:** every event a provisioning token causes names the job, not only the mapping
-  ([authorization.md](authorization.md) Q-AUTHZ-447).
+  ([authorization.md](authorization.md) Q-AUTHZ-447, its members [Q-AUTHZ-449](authorization.md#q-authz-449--the-job-on-an-event-is-what-the-tokens-bundle-recorded-without-a-run-url));
+  so does every other CI token's event.
 - **The screen:** Admin area › CI › **Provisioning pipelines** (R-UI-035). The list shows per choice the issuer, the repository, the
   branch, the environment, what it administers ("All configuration" or the projects) and the last exchange; empty, it says
   "No pipeline provisions this installation." **Choose a pipeline** opens the picker of R-CI-038 at the issuer's provider and saves
@@ -3401,10 +3419,14 @@ Q-CI-18), so a pipeline provisions only with a stored token of a person or a ser
   preselected), the token's lifetime, a description. Removing a choice says that its tokens end. Each row offers its snippet
   ([terraform-provider.md](terraform-provider.md) R-TFP-012).
 
-Exists today: the exchange, the pins and the write rules, the picker and `conditions:from-pick`, frozen contributions, issuance
-records, revocation, `ciGate` with `x-quader-ci: admitted` ([authorize.go](../../internal/api/v1/authorize.go)), the every-job tier
-as the pattern of a tier with its own routes ([mappings_every_job.go](../../internal/ci/mappings_every_job.go)). Missing: the tier,
-the scope item, the bundle, the declaration and its test, the guard, the job on audit events, the screen.
+Built: the tier and its routes ([mappings_provisioning.go](../../internal/ci/mappings_provisioning.go),
+[ci_provisioning_api.go](../../internal/api/v1/ci_provisioning_api.go)), the save rules
+([claims/provisioning.go](../../internal/ci/claims/provisioning.go)), the scope item and the contribution
+([exchange_scope.go](../../internal/ci/exchange_scope.go), [select.go](../../internal/ci/select.go)), the bundle
+([authz/provisioning.go](../../internal/authz/provisioning.go)), the declaration, its test and the guard (`ciGate` in
+[authorize.go](../../internal/api/v1/authorize.go), [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go)), the job on
+audit events (`actor.ci`, [event.go](../../internal/audit/event.go)), the end of a choice's tokens
+([revoke.go](../../internal/ci/revoke.go)). Missing: the screen (R-UI-035).
 
 **Acceptance criteria**
 
@@ -6527,6 +6549,71 @@ Status: **Decided by the development agent on 2026-12-10** — selected from the
 **Choice:** (a). **Rationale:** the first cut is what the owner asked for; R-CI-041 adds the project's case on the same mechanism.
 
 **Applied in the spec:** R-CI-040, R-CI-041.
+
+### Q-CI-125 · The environment warning stands only where the CI system names an environment
+
+Status: **Decided by the development agent on 2026-12-10** in building R-CI-040 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-CI-122 warns a choice without an environment pin. Bitbucket, Forgejo and most generic profiles have no environment claim
+(R-CI-038), so their choices can pin none.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Warn where the issuer's profile names an environment claim (chosen) | the profile's role `environment` | the warning is something the administrator can act on | a profile that lacks the role is never warned |
+| (b) Warn every choice without one | | | a warning on every Bitbucket choice that no save can remove teaches to ignore warnings |
+
+**Choice:** (a). **Rationale:** a warning names a pin that exists.
+
+**Applied in the spec:** R-CI-040.
+
+### Q-CI-126 · A provisioning choice grants no kind derived from the job's subject
+
+Status: **Decided by the development agent on 2026-12-10** in building R-CI-040 — selected from the options below; it stands until the
+owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Policies, groups and inline grants only; service accounts, claim groups and the triggering user answer 422 (chosen) | as the every-job tier | what the token holds besides the bundle is what the choice lists, read in one place | a pipeline that should act with a service account's grants lists them inline |
+| (b) Every kind | | one rule for every tier | a claim group or a triggering user lets the job's own claims decide part of an administrator's token |
+
+**Choice:** (a); the empty grant is allowed, the bundle being what the choice gives. **Rationale:** an administrator's choice gives what
+the administrator listed, nothing the job's claims add.
+
+**Applied in the spec:** R-CI-040.
+
+### Q-CI-127 · What a choice administers is stored in the mapping's options and shown as `provisioning`
+
+Status: **Decided by the development agent on 2026-12-10** in building R-CI-040 — selected from the options below; it stands until the
+owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ci_mappings.options.provisioning`, the API's top-level `provisioning` (chosen) | a check ties it to the tier | no new column; the mapping code reads, writes and freezes it with the options; the body reads as R-CI-040 writes it | the API maps one member in and out of `options` and refuses it there |
+| (b) A column of its own | | a typed column | a schema change of every mapping query for one tier |
+| (c) A table of choices | | | the mapping's routes, freezing and revocation duplicated (Q-CI-120 (b)) |
+
+**Choice:** (a). The migration `00229_ci_provisioning` adds the tier and the check that a mapping holds `options.provisioning` if and
+only if it is of the tier. **Rationale:** a choice is a mapping (Q-CI-120); what is its own travels with the mapping's options.
+
+**Applied in the spec:** R-CI-040.
+
+### Q-CI-128 · A provisioning choice owns its token, and its end ends the token
+
+Status: **Decided by the development agent on 2026-12-10** in building R-CI-040 — selected from the options below; it stands until the
+owner objects.
+
+Context: a token's owner is its longest contribution, and a mapping's end passes the token to the next (Q-CI-70). A provisioning
+token also carries the contributions of the other tiers the job matched.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The provisioning contribution owns the token; its end revokes the token, and any replace counts as an end (chosen) | | an administrator who removes a choice knows its tokens stop; a job never keeps provisioning half a token | the job's reads end with it, and it exchanges again |
+| (b) Q-CI-70 as for every tier | | one rule | the token passes to a read mapping and lives on after the administrator's choice ended |
+
+**Choice:** (a). **Rationale:** the choice is why the token exists; a token that outlives it is a token the administrator did not mean.
+
+**Applied in the spec:** R-CI-016, R-CI-017, R-CI-040.
 
 ## What this does not cover
 

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -126,14 +128,15 @@ func (s *Server) ListProjectCiMappings(w http.ResponseWriter, r *http.Request, k
 }
 
 // CreateProjectCiMapping implements POST /api/v1/projects/{key}/ci/mappings.
-func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, key string) {
+func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, key string, _ gen.CreateProjectCiMappingParams) {
 	svc, err := s.projectMappings(r, "ci:write", key)
 	if err == nil {
 		err = refuseExternalIssuer(r.Context())
 	}
 	var in ci.MappingInput
+	var body []byte
 	if err == nil {
-		in, err = s.decodeMapping(w, r)
+		in, body, err = s.decodeMappingBody(w, r)
 	}
 	if err == nil {
 		err = s.refuseInlinePaths(in, key)
@@ -142,17 +145,18 @@ func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		rights, err = s.ownRights(r, key)
 	}
-	var res ci.MappingResult
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
 	if err == nil {
-		res, err = svc.CreateIn(r.Context(), caller(r), key, rights, in)
+		create := func(ctx context.Context, tx meta.Tx, actor ci.Actor) (ci.MappingResult, error) {
+			return svc.CreateInTx(ctx, tx, actor, key, rights, in)
+		}
+		err = s.idem.Do(w, r, body, s.mappingCreate(r, create, func(m ci.Mapping) string { return projectMappingHref(r, key, m.Issuer, m.Name) }))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	w.Header().Set("Location", projectMappingHref(r, key, res.Mapping.Issuer, res.Mapping.Name))
-	SetETag(w, res.Mapping.Version, "")
-	writeJSON(w, r, http.StatusCreated, mappingOut(res.Mapping, res.Warnings, true))
 }
 
 // GetProjectCiMapping implements GET /api/v1/projects/{key}/ci/mappings/{issuer}/{name}.

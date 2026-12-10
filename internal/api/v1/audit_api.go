@@ -48,6 +48,8 @@ type auditActorView struct {
 	Name       *string `json:"name"`
 	TokenID    *string `json:"tokenId"`
 	AuthMethod *string `json:"authMethod"`
+	// CI is the pipeline run of a CI token's event (Q-AUTHZ-447), absent for every other actor.
+	CI *audit.CIJob `json:"ci,omitempty"`
 }
 
 type auditSourceView struct {
@@ -95,7 +97,7 @@ func toAuditEvent(e audit.Entry) auditEventView {
 	}
 	return auditEventView{
 		ID: e.ID, OccurredAt: e.OccurredAt.UTC(), Action: e.Action, Category: e.Category, Outcome: string(e.Outcome),
-		Actor:    auditActorView{Type: e.Actor.Kind, ID: nz(e.Actor.ID), Name: nz(e.Actor.Name), TokenID: nz(e.Actor.TokenID), AuthMethod: nz(e.Actor.AuthMethod)},
+		Actor:    auditActorView{Type: e.Actor.Kind, ID: nz(e.Actor.ID), Name: nz(e.Actor.Name), TokenID: nz(e.Actor.TokenID), AuthMethod: nz(e.Actor.AuthMethod), CI: e.Actor.CI},
 		Source:   auditSourceView{IP: nz(e.Source.ClientAddr), UserAgent: nz(e.Source.UserAgent)},
 		TraceID:  nz(e.Source.TraceID),
 		Replica:  nz(e.Replica),
@@ -482,7 +484,7 @@ func csvColumns() []string {
 	return []string{
 		"id", "occurredAt", "action", "category", "outcome", "actorType", "actorId", "actorName", "tokenId", "authMethod",
 		"sourceIp", "userAgent", "traceId", "replica", "endpoint", "resourceType", "resourceId", "resourceName", "repository", "path", "reason",
-		"details",
+		"actorCi", "details",
 	}
 }
 
@@ -501,12 +503,21 @@ func (*csvEncoder) event(b *bytes.Buffer, e auditEventView) error {
 		}
 		return csvSafe(*p)
 	}
+	// The job of a CI token's event (Q-AUTHZ-447) as its JSON text, empty for every other actor.
+	var job string
+	if e.Actor.CI != nil {
+		raw, err := json.Marshal(e.Actor.CI)
+		if err != nil {
+			return err
+		}
+		job = csvSafe(string(raw))
+	}
 	w := csv.NewWriter(b)
 	err := w.Write([]string{
 		e.ID, e.OccurredAt.Format(time.RFC3339Nano), csvSafe(e.Action), e.Category, e.Outcome,
 		csvSafe(e.Actor.Type), s(e.Actor.ID), s(e.Actor.Name), s(e.Actor.TokenID), s(e.Actor.AuthMethod),
 		s(e.Source.IP), s(e.Source.UserAgent), s(e.TraceID), s(e.Replica), s(e.Endpoint),
-		s(e.Resource.Type), s(e.Resource.ID), s(e.Resource.Name), s(e.Repository), s(e.Path), s(e.Reason), csvSafe(string(e.Details)),
+		s(e.Resource.Type), s(e.Resource.ID), s(e.Resource.Name), s(e.Repository), s(e.Path), s(e.Reason), job, csvSafe(string(e.Details)),
 	})
 	w.Flush()
 	if err != nil {

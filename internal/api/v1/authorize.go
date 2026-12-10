@@ -333,12 +333,22 @@ func (s *Server) authorize(pattern string, next http.Handler) http.Handler {
 // closed to CI tokens until its declaration says otherwise. The package-protocol endpoints and
 // /files are not operations of this table; they admit CI tokens as they admit any token. The gate
 // runs before the capability check, so the answer does not depend on what the owner principal holds.
+//
+// A provisioning token (R-CI-040, Q-CI-123) is admitted besides on the operations that declare x-quader-ci: provisioning,
+// within the projects its choice administers (provisioningAdmits); whether its provisioning contribution still counts is
+// the decision's (the bundle's capabilities, Q-AUTHZ-445), which runs next.
 func ciGate(r *http.Request, op Operation) error {
-	if p := httpcaller.PrincipalFrom(r.Context()); p.Kind != httpcaller.KindCI {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Kind != httpcaller.KindCI {
 		return nil
 	}
 	if q := op.Requirement; q.Public || q.Action != "" || op.CIAdmitted {
 		return nil
+	}
+	if op.CIProvisioning {
+		if prov, ok := provisioningOf(p); ok {
+			return provisioningAdmits(r, op, prov)
+		}
 	}
 	return errs.E(errs.Forbidden, errs.CodeCITokenRestricted, "A CI token cannot call this operation.")
 }

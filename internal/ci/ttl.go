@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"slices"
 	"strconv"
 	"time"
 
@@ -87,8 +88,13 @@ type Lifetime struct {
 // evaluation order), so the token never outlives its owner's contribution. When the owner's contribution ends while
 // another is live, ownership passes by the same rule over the remaining windows (endContribution, Q-CI-70). The
 // every-job mapping is the administrators' too (R-CI-039): it owns the token where the system tier gives nothing, so
-// no project's mapping decides the token of a job that every-job mapping reads for either.
+// no project's mapping decides the token of a job that every-job mapping reads for either. A provisioning contribution owns
+// the token before every other (R-CI-040, Q-CI-128): the job asked for admin, the choice's bound is the token's, and the
+// token's principal, the one its audit events name, is the choice.
 func tokenOwner(cs []Contribution) int {
+	if i := slices.IndexFunc(cs, func(c Contribution) bool { return c.Mapping.Tier == TierProvisioning }); i >= 0 {
+		return i
+	}
 	owner, everyJob := -1, -1
 	for i, c := range cs {
 		switch c.Mapping.Tier {

@@ -461,6 +461,10 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 	if err == nil && in.Key == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The key is required.", errs.WithFields(required("/key")))
 	}
+	if err == nil {
+		// A provisioning token whose choice is narrowed to projects creates only one of them (Q-AUTHZ-445).
+		err = provisioningCovers(r, *in.Key)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

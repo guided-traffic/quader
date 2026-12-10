@@ -55,6 +55,9 @@ type IssuerFacts struct {
 	EveryJob bool
 	// Delegation is set for a mapping of a delegation's tier (R-CI-023), whose bounds are CheckDelegated's.
 	Delegation bool
+	// Provisioning is set for a provisioning choice (R-CI-040): it is pinned as a write is whatever its grants are, it names
+	// what it administers (Options.Provisioning), and it grants no kind derived from the job's subject (Q-CI-126).
+	Provisioning bool
 }
 
 // tierName names the tier of the save for the refusal of a grant kind of R-CI-024 in it, "" for the system tier (Q-CI-99).
@@ -66,6 +69,8 @@ func (f IssuerFacts) tierName() string {
 		return "a project's mapping"
 	case f.Delegation:
 		return "a delegation's mapping"
+	case f.Provisioning:
+		return "a provisioning choice"
 	}
 	return ""
 }
@@ -146,6 +151,14 @@ func Check(f IssuerFacts, in SaveInput, l Limits) (Checked, []Warning, error) {
 		}
 		return out, warnings(f, in, out), nil
 	}
+	if err := checkOptionsOfTier(f, in); err != nil {
+		return Checked{}, nil, err
+	}
+	if f.Provisioning {
+		if err := checkProvisioning(f, in); err != nil {
+			return Checked{}, nil, err
+		}
+	}
 	if err := checkWriteRules(f, in, out.Grants); err != nil {
 		return Checked{}, nil, err
 	}
@@ -216,6 +229,14 @@ func under(prefix string, err error) error {
 // inline grant; it fills templates with every parsed pattern.
 func checkGrants(f IssuerFacts, in SaveInput, templates map[string]*Template) (Spec, error) {
 	g := in.Grants
+	if g.Empty() && f.Provisioning && g.TriggeringUser == nil {
+		// A provisioning choice's rights are the bundle of Q-AUTHZ-445; its ordinary grants are optional (R-CI-040). A
+		// triggering user alone goes on to the check below that refuses it in this tier.
+		return Spec{}, nil
+	}
+	if g.Empty() && f.Provisioning {
+		return Spec{}, derivedTier(f, "/grants/triggeringUser", "the triggering user", false)
+	}
 	if g.Empty() {
 		return Spec{}, refuse(reason.EmptyGrant, "/grants", "the mapping grants nothing: list a policy, a group, an inline grant, a service account or groups from a claim; a triggering user only narrows")
 	}
@@ -436,6 +457,8 @@ func PinViolation(f IssuerFacts, in SaveInput) error {
 	pinned := pinnedBy(f, in.Match)
 	w := writesOf(in, in.Grants)
 	switch {
+	case f.Provisioning && !pinned:
+		return refuse(reason.PinRequired, "/match", "the provisioning choice's condition pins none of "+strings.Join(f.PinClaims, ", "))
 	case f.PublicIssuer && !pinned:
 		return refuse(reason.PinRequired, "/match", "the condition pins none of "+strings.Join(f.PinClaims, ", "))
 	case !f.PublicIssuer && !pinned && (w.policy || w.unbound):
@@ -455,14 +478,27 @@ func WriteRuleViolation(f IssuerFacts, in SaveInput) error {
 	if f.EveryJob {
 		return policiesReadOnly(in.PolicyActions)
 	}
+	if f.Provisioning {
+		if err := checkProvisioning(f, in); err != nil {
+			return err
+		}
+	}
 	return checkWriteRules(f, in, in.Grants)
+}
+
+// checkOptionsOfTier refuses options.provisioning outside the provisioning tier: what a choice administers is the tier's.
+func checkOptionsOfTier(f IssuerFacts, in SaveInput) error {
+	if in.Options.Provisioning != nil && !f.Provisioning {
+		return refuse(reason.InvalidValue, "/provisioning", "only a provisioning choice names what it administers (PUT /api/v1/ci/issuers/{issuer}/provisioning/{name})")
+	}
+	return nil
 }
 
 // Unconfirmed is the note of R-CI-032 a saved mapping carries: the issuer's case when the mapping writes (inline, or
 // through policies and groups whose actions in.PolicyActions holds) and the issuer's profile names no protection
 // claim; Confirmed otherwise.
 func Unconfirmed(f IssuerFacts, in SaveInput) UnconfirmedCase {
-	if !writesOf(in, in.Grants).any() {
+	if !f.Provisioning && !writesOf(in, in.Grants).any() {
 		return Confirmed
 	}
 	return f.Roles.Unconfirmed()
@@ -479,6 +515,9 @@ func warnings(f IssuerFacts, in SaveInput, c Checked) []Warning {
 	pinned := pinnedBy(f, in.Match)
 	if !f.PublicIssuer && !pinned && !f.EveryJob {
 		add(reason.WarnUnpinnedCondition, "/match", "the condition pins no immutable ID claim ("+strings.Join(f.PinClaims, ", ")+"); a path claim follows renames and transfers, and a project that inherits a released path matches (H-30)", f.PinClaims...)
+	}
+	if w := provisioningWarning(f, in); w != nil {
+		out = append(out, *w)
 	}
 	walkLeaves(in.Match, "/match", func(leaf Node, ptr string) {
 		switch name := leaf.claimName(); {

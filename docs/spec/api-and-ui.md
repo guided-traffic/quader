@@ -140,7 +140,7 @@ Every operation MUST declare:
 | `x-quader-owner-rights` | `required` on every `authenticated: true` operation that changes the caller's own account, or exposes it beyond the user record (profile, preferences, sessions, the revocation of all own tokens): a token must inherit its owner's rights, a session may (R-API-021, Q-API-214) |
 | `x-quader-idempotency-key` | `optional` on creating and job-starting POSTs and on DELETEs that answer 202 with a job (R-API-014) |
 | `x-quader-if-match` | `required` on PUT and PATCH of a resource that carries a revision ETag (R-API-012) |
-| `x-quader-ci` | Which CI tokens the operation admits beyond the repository actions: `admitted` for every CI token (the token's own read and revocation, [ci-federation.md](ci-federation.md) Q-CI-18); `provisioning` for a token with a provisioning contribution (R-CI-040, Q-CI-123, not built). Absent, a CI token answers 403 `ci_token_restricted` |
+| `x-quader-ci` | Which CI tokens the operation admits beyond the repository actions: `admitted` for every CI token (the token's own read and revocation, [ci-federation.md](ci-federation.md) Q-CI-18); `provisioning` for a token with a provisioning contribution (R-CI-040, Q-CI-123). Absent, a CI token answers 403 `ci_token_restricted` |
 | Responses | Success schema with an example; every possible 4xx and 5xx as a reference to the shared problem schema (R-API-009) |
 | Pagination | List operations reference the shared cursor parameters and envelope (R-API-010) |
 
@@ -763,6 +763,9 @@ job (R-API-015), accept the `Idempotency-Key` request header of the IETF draft
 (draft-07 at the time of writing; revisited when it becomes an RFC). Clients SHOULD send a UUID;
 the server accepts 1 to 255 printable ASCII characters. The header is optional.
 
+- Which operations: every POST that answers 201 declares `x-quader-idempotency-key: optional` and the shared parameter, but the
+  list of [Q-API-506](#q-api-506--every-create-takes-an-idempotency-key-but-the-scim-protocols-and-a-named-list-not-built-yet), each
+  entry with its reason; the unit test `TestR_API_014_EveryCreateTakesAnIdempotencyKey` holds the declarations.
 - Scope: the authenticated principal plus the key. The UI generates a key when a create form
   opens, so a double click or a retry after a network error creates one resource.
 - The first request is processed; its outcome (status, `Location`, body) is stored in the same
@@ -22609,6 +22612,30 @@ Bastion has no file search: its GUI's scope is the owner's "public images and th
 repository, and a visitor browses a public generic repository's folders there already (bastion principles, 2026-11-26).
 
 **Applied in the spec:** R-API-028.
+
+### Q-API-506 · Every create takes an Idempotency-Key, but the SCIM protocol's and a named list not built yet
+
+Status: **Decided by the development agent on 2026-12-10** in building R-CI-040 for the Terraform provider, which sends the key on every
+create (R-TFP-004); it stands until the owner objects.
+
+Context: R-API-014 says creates accept the key; eleven creates the provider and a provisioning pipeline call did not
+(`createCiIssuer`, `createCiMapping`, `createProjectCiMapping`, `createPropertySet`, `createLimitProfile`, the four limit assignments
+and the two cleanup rules). A create is idempotent only when its change and its stored answer share one transaction, which needs a
+create of the service in the caller's transaction.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The eleven now, the rest on a named list with its reason, held by a test (chosen) | each listed create takes the key when its service gains a create in the caller's transaction | what a pipeline creates is safe to retry now; a new create is idempotent or listed | sixteen creates stay without the key for now |
+| (b) Every create now | | R-API-014 whole | the signing keys, signature anchors, Bastions and malware releases need their services reworked for creates no pipeline makes |
+| (c) The eleven without a test | | | the next create is forgotten |
+
+**Choice:** (a). Exempt for good: `createScimUser` and `createScimGroup`, whose client is the identity provider speaking SCIM
+([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)), which sends no key. Not built yet: `rotateCurrentToken`, `issueScimToken`,
+`connectOwnCiAccount`, `createFileLink`, `createUploadToken`, `createCiDelegation`, `createBastion`, `createMalwareRelease`,
+`createSignatureAnchor`, `createProjectSignatureAnchor`, `createSignatureBlock`, `createSignatureRelease`, `createSigningKey`,
+`importSigningIdentity`, `createDebSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
+
+**Applied in the spec:** R-API-014.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // The CI issuer and signing-key operations (R-CI-001 to R-CI-003, R-CI-005, Q-CI-16), work package W1.
@@ -237,24 +239,41 @@ func (s *Server) ListCiIssuers(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateCiIssuer implements POST /api/v1/ci/issuers.
-func (s *Server) CreateCiIssuer(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CreateCiIssuer(w http.ResponseWriter, r *http.Request, _ gen.CreateCiIssuerParams) {
 	svc, err := s.ciIssuerService()
+	var raw []byte
+	if err == nil {
+		raw, err = ReadBody(w, r, MediaJSON, s.bodyLimit())
+	}
 	var body gen.CiIssuerCreate
 	if err == nil {
-		err = DecodeJSON(w, r, &body, s.bodyLimit())
+		err = StrictUnmarshal(raw, &body)
 	}
-	var is ci.Issuer
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
+	var p ci.PreparedIssuer
 	if err == nil {
+		// The fetch runs before the key is claimed, outside the transaction (R-CI-002); a replay fetches again and stores nothing.
 		validate := body.Validate == nil || *body.Validate
-		is, err = svc.Create(r.Context(), caller(r), createFields(body).input(), validate)
+		p, err = svc.Prepare(r.Context(), createFields(body).input(), validate)
+	}
+	if err == nil {
+		actor := caller(r)
+		err = s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			is, err := svc.CreateTx(ctx, tx, actor, p)
+			if err != nil {
+				return Outcome{}, err
+			}
+			return Outcome{
+				Status: http.StatusCreated, Body: issuerBody(is),
+				Header: map[string]string{"Location": issuerHref(r, is.Name), "ETag": ETag(is.Version, "")},
+			}, nil
+		}})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	w.Header().Set("Location", issuerHref(r, is.Name))
-	SetETag(w, is.Version, "")
-	writeJSON(w, r, http.StatusCreated, issuerBody(is))
 }
 
 // GetCiIssuer implements GET /api/v1/ci/issuers/{name}.

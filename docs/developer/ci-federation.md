@@ -1,6 +1,6 @@
 # CI OIDC federation
 
-Spec [ci-federation.md](../spec/ci-federation.md) (R-CI-001 to R-CI-039), beta phase 5 (M4) for GitLab. The page is the contract between the work packages
+Spec [ci-federation.md](../spec/ci-federation.md) (R-CI-001 to R-CI-040), beta phase 5 (M4) for GitLab. The page is the contract between the work packages
 that build the federation in parallel, in the shape of [projects.md](projects.md). The decisions behind it are
 [Q-CI-17 to Q-CI-22, Q-CI-26, from W2 Q-CI-27 to Q-CI-29, from W3 Q-CI-35 to Q-CI-37, from W5 Q-CI-38 to Q-CI-40, from W4 Q-CI-41 to Q-CI-43 and, from the fix wave A of the security audit, Q-CI-47 to Q-CI-51](../decisions.md) with [ADR-147](../decisions.md#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default).
 
@@ -16,7 +16,8 @@ P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by pa
 R-CI-022. The delegations of mappings (R-CI-023) are built in the server, the API and the screens ([below](#delegations-of-mappings-r-ci-023));
 Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-package-p1-the-model-and-the-save-rules)) and package P2 the
 exchange ([below](#r-ci-024-package-p2-the-exchange)), package P3 use time and the API ([below](#r-ci-024-package-p3-use-time-and-the-api)) and
-package P4 the screens ([web-ui.md](web-ui.md#ci-identity)).
+package P4 the screens ([web-ui.md](web-ui.md#ci-identity)). The provisioning pipeline (R-CI-040) is built in its server and API by
+package TFP-1 ([below](#tfp-1-the-provisioning-pipeline-r-ci-040)); its screen is not.
 
 ## What has to be in your head
 
@@ -1141,3 +1142,70 @@ run have no `crossProject`.
 | `TestR_CI_012_TheForkPipelineClassification` of [scope_test.go](../../internal/ci/claims/scope_test.go) | unit | the classification per profile |
 | `TestR_CI_012_AMappingThatOptsInToForkPipelinesIsRefusedAtDecode` of [ci_mappings_fork_test.go](../../internal/api/v1/ci_mappings_fork_test.go) | unit | the removed option is an unknown member |
 | `TestR_CI_012_TheDryRunRefusesAForkPipeline` of [dryrun_test.go](../../test/integration/ci/dryrun_test.go) | integration, area `ci` | the dry run's failure and its empty trace |
+
+## TFP-1: the provisioning pipeline (R-CI-040)
+
+R-CI-040, Q-CI-120 to Q-CI-128 and [authorization.md](../spec/authorization.md) Q-AUTHZ-445 to Q-AUTHZ-450: the owner's "… es soll auch
+wieder möglich sein, die Provisionierung Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt werden." A
+provisioning choice is an ordinary mapping of the tier `provisioning` (principal `<issuer>/provisioning:<name>`), so the exchange,
+the pins, freezing, the journal and the issuance record treat it as any mapping. What is its own: the routes, what it administers
+(`options.provisioning`), the save rules, that it contributes only to an exchange that asks for `admin`, the bundle of capabilities, the
+gate's declaration `x-quader-ci: provisioning`, the guard, and the job on every audit event of a CI token. The server and the API are
+built; the screen is TFP-2's.
+
+```mermaid
+flowchart LR
+    X["exchange, scope admin"] --> S["SelectFor(admin): the tier provisioning takes part"]
+    S --> A["admitAdmin: stored scope admin: true,<br/>else scope_not_granted"]
+    A --> T["token: bundle v8 with Job and<br/>FrozenMapping.Provisioning"]
+    T --> G{"ciGate"}
+    G -- "x-quader-ci: provisioning<br/>and a choice that covers the path's project" --> C["capabilities = the bundle<br/>(authz.provisioningCapabilities)"]
+    G -- otherwise --> R["403 ci_token_restricted"]
+    C --> H["handler: RoleHolders guard,<br/>createProject / moveRepository bound"]
+    H --> E["audit event: actor.ci"]
+```
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [internal/ci/claims/provisioning.go](../../internal/ci/claims/provisioning.go) | `TierProvisioning`, `Provisioning` (`{"projects": "all"}` or a list, `Covers`, `Union`, `Check`), `checkProvisioning` (the pins of a write whatever the grants), `provisioningWarning` |
+| [internal/ci/claims/check.go](../../internal/ci/claims/check.go), [grants.go](../../internal/ci/claims/grants.go) | `IssuerFacts.Provisioning`; no derived grant kind in the tier (Q-CI-126); `FrozenVersion` 8, `Frozen.Job` (`JobOf`), `FrozenMapping.Provisioning`, `Frozen.Provisioned` |
+| [internal/ci/claims/scope.go](../../internal/ci/claims/scope.go) | `ScopeAdmin`, `ParseRequestScope` (the exchange's `admin` item; `admin:<x>` is `scope_malformed`) |
+| [internal/ci/mappings_provisioning.go](../../internal/ci/mappings_provisioning.go) | `ListProvisioning` (with `LastExchange`), `GetProvisioning`, `PutProvisioning` (creates without `If-Match`, replaces with it), `DeleteProvisioning` |
+| [internal/ci/select.go](../../internal/ci/select.go), [exchange_scope.go](../../internal/ci/exchange_scope.go), [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go) | `SelectFor(…, admin)` skips the tier without `admin`; `admitAdmin` sets the stored scope's `admin` or refuses; the dry run does the same |
+| [internal/ci/revoke.go](../../internal/ci/revoke.go), [ttl.go](../../internal/ci/ttl.go), [mappings_write.go](../../internal/ci/mappings_write.go) | `endContribution` revokes the whole token when the ended contribution provisions; `tokenOwner` puts it first; `widens` is false for the tier, so every replace ends its tokens (Q-CI-128) |
+| [internal/authz/provisioning.go](../../internal/authz/provisioning.go), [decide.go](../../internal/authz/decide.go) | `provisioningCaps`, `ProvisioningCapabilities`; `capabilities` of a CI subject is the bundle while its scope holds `admin` and a provisioning contribution counts (`ciContributes`) |
+| [internal/api/v1/ci_provisioning_api.go](../../internal/api/v1/ci_provisioning_api.go) | the four routes; `provisioningOf` (the caller's choices), `provisioningAdmits` (the gate's project bound), `provisioningCovers` (a body's project), `provisioningUnbound` |
+| [internal/api/v1/authorize.go](../../internal/api/v1/authorize.go), [document.go](../../internal/api/v1/document.go) | `ciGate` admits on `Operation.CIProvisioning`; `parseCIAdmitted` reads `admitted` and `provisioning` |
+| [internal/api/v1/auth_services.go](../../internal/api/v1/auth_services.go) | `RoleHolders` answers 403 `ci_token_restricted` to a CI token that writes a principal a system role is bound to |
+| [internal/audit/event.go](../../internal/audit/event.go), [cijob.go](../../internal/audit/cijob.go), [authz/audit.go](../../internal/authz/audit.go) | `Actor.CI` (`CIJob`), filled by `authz.ActorCI(sub.CI)` wherever an actor is built from a subject; column `audit_event.actor_ci`, the API's `actor.ci`, the CSV's `actorCi` |
+| [00229_ci_provisioning.sql](../../internal/meta/postgres/migrations/00229_ci_provisioning.sql) | the tier, the check that `options.provisioning` is the tier's and only the tier's, the principal name `<issuer>/provisioning:<name>`, the column `actor_ci` |
+
+### What the other packages rely on
+
+- **TFP-2 (the screen)** reads `GET /api/v1/ci/provisioning` (`listCiProvisioning`, items `CiProvisioning`: a `CiMapping` with
+  `provisioning` and `lastExchangeAt`) and writes `PUT|DELETE /api/v1/ci/issuers/{issuer}/provisioning/{name}`
+  (`putCiProvisioning`, `deleteCiProvisioning`: `roles:write` declared, `ci:write` asked by the handler, a recent sign-in). The warning
+  `provisioning_without_environment` has its sentence in `ciWarningText` of
+  [ci-common.ts](../../web/src/app/features/ci/ci-common.ts). The CI view routes a choice to its address (`mappingRoute`).
+- **TFP-3 (the provider's provisioning case)** exchanges with `scope="admin …"` against the issuer double `test/oidcstub`; the token is
+  admitted on every operation that declares `x-quader-ci: provisioning`, and every create it calls takes `Idempotency-Key`
+  (R-API-014, Q-API-506).
+- **TFP-8 (the marker)** hangs on two places: the actor of a write, `audit.Actor.CI` (set by `authz.ActorCI`), says that a provisioning
+  token wrote; a choice's end goes through `MappingService.deleteOf` for `TierProvisioning` and `TokenRevoker.RevokeMappingTx`.
+- A new management operation is closed to a provisioning token until it declares `x-quader-ci: provisioning`; one that issues a
+  credential, binds a role or writes an issuer or a choice goes into `provisioningGuard` of
+  [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go) with its reason instead. An operation without a project in
+  its path that a narrowed choice must reach is named in `provisioningUnbound` and checks its body's project with `provisioningCovers`.
+- A new create (a POST that answers 201) declares `x-quader-idempotency-key: optional` and runs through `s.idem.Do` with a create of
+  its service in the caller's transaction, or goes into `idempotencyExempt` with its reason.
+
+### Tests
+
+| Test | Tier, time, data |
+|---|---|
+| `TestR_CI_040_TheSaveRulesOfAChoice`, `TestR_CI_040_AChoiceCoversItsProjects` ([provisioning_test.go](../../internal/ci/claims/provisioning_test.go)) | unit, under 10 ms; condition literals |
+| `TestR_CI_040_TheBundleHoldsWithinItsProjects` ([provisioning_test.go](../../internal/authz/provisioning_test.go)) | unit, under 10 ms; the CI fixture's index |
+| `TestR_CI_040_TheGateAdmitsAProvisioningTokenOnDeclaredOperationsOnly`, `TestR_CI_040_NoGuardedOperationDeclaresProvisioning`, `TestR_API_014_EveryCreateTakesAnIdempotencyKey` ([ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go)) | unit, under 1 s; the embedded API document |
+| `TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard`, `TestR_CI_040_DeletingTheChoiceEndsItsTokens`, `TestR_CI_040_TheAuditNamesTheJob` ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | integration, area `ci`, about 7 s together; a web replica for the exchange and an api replica for every management call; ID tokens of `test/oidcstub`, no artifact |

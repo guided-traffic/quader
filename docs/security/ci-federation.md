@@ -330,7 +330,8 @@ A CI token (`qdr_cit_`) carries the frozen bundle of its exchange in `api_token.
 its issuer and whether the issuer is public, its GitLab project, the authorization epoch of its exchange and, per contributing mapping, the tier, the project of a
 project tier, the IDs of its groups, the rendered inline grants, its mapping's grant version and the end of its own window
 when its mapping's `maxTtlSeconds` is shorter than the token's lifetime. The token validator decodes it with
-`claims.DecodeFrozen` into the token cache entry (version 7 only); a bundle of another version or an inconsistent one is a storage
+`claims.DecodeFrozen` into the token cache entry (version 8 only, which adds the job and what a provisioning contribution
+administers); a bundle of another version or an inconsistent one is a storage
 fault and the request fails, never an acceptance without it ([H-427](#h-427--replicas-of-two-releases-refuse-each-others-ci-tokens-of-another-bundle-version)). The
 evaluator ([internal/authz/ci.go](../../internal/authz/ci.go)) reads the bundle and the grant index and queries nothing
 ([R-AUTHZ-015](../spec/authorization.md)). A contribution counts until its own window ends, and only while its mapping is enabled with
@@ -361,10 +362,28 @@ lock, and switching an issuer public revokes its tokens
 | the organization's own CI (an internal GitLab) | `false` | yes, through each contribution an internal user wrote (Q-AUTHZ-430) | yes | yes |
 
 The token's scope is the ceiling of the union, as for every token. A CI token never holds `manage` (not even through a policy or a
-group that grants it), never a system role, no capability, no project role, no user identity, no `authenticated` and no
-auto-join group ([R-AUTHZ-002](../spec/authorization.md)). The management API refuses it except for `GET` and
-`DELETE /api/v1/tokens/current` and the repository-content operations (the gate `ciGate`, [Q-CI-18](../spec/ci-federation.md)), so it
-can neither change an owner nor create a token nor read the issuance records.
+group that grants it), never a system role, no project role, no user identity, no `authenticated` and no
+auto-join group ([R-AUTHZ-002](../spec/authorization.md)), and no capability but the bundle of a provisioning token below. The
+management API refuses it except for `GET` and `DELETE /api/v1/tokens/current` and the repository-content operations (the gate `ciGate`,
+[Q-CI-18](../spec/ci-federation.md)), so it can neither change an owner nor create a token nor read the issuance records.
+
+**A provisioning token.** An administrator's provisioning choice ([R-CI-040](../spec/ci-federation.md#r-ci-040--a-pipeline-an-administrator-chooses-provisions-the-installation))
+contributes only to an exchange whose scope names `admin`. Its token holds the bundle of
+[Q-AUTHZ-445](../spec/authorization.md#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles)
+as its capabilities while that contribution counts (`provisioningCapabilities` of
+[internal/authz/provisioning.go](../../internal/authz/provisioning.go)), and the gate admits it on the operations that declare
+`x-quader-ci: provisioning` only:
+
+| The token | Holds | Never, whatever it holds |
+|---|---|---|
+| a CI token without `admin`, or whose provisioning contribution ended | the mappings' grants above, no capability | |
+| a provisioning token, choice for all configuration | `projects:*`, `repositories:read-config`, `repositories:write-config`, `policies:*`, `ci:*`, `identities:*`, `limits:*`, `endpoints:*`, `webhooks:*`, `settings:*`, `roles:read`, on every declared operation | `content:bypass`, `content:metadata-read`, `roles:write`, `tokens:*`, `security-settings:write`, `audit:read`, `usage:read`, `vulnerabilities:triage`; a token, a technical token, the SCIM or a Bastion token, a download link's test, a user, an issuer, a choice, the authorization or malware settings ([Q-AUTHZ-448](../spec/authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes)); a group or a service account a system role is bound to |
+| a provisioning token, choice narrowed to projects | the same, on operations whose path names a project the choice covers, `createProject` of such a key, `getVersion`, `getJob` ([Q-AUTHZ-450](../spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names)) | the same, and every operation that names no project |
+
+The repository actions do not change: the bundle holds neither `content:bypass` nor `content:metadata-read`, so a provisioning token
+reads and publishes by its mappings' grants alone. Every event a CI token causes names its job (`actor.ci`,
+[Q-AUTHZ-447](../spec/authorization.md#q-authz-447--a-provisioning-write-names-the-job-as-its-actor)). The choice owns the token, and
+disabling, replacing or deleting it revokes the whole token ([Q-CI-128](../spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token)).
 
 ## Package ownership of a GitLab project
 
@@ -433,6 +452,8 @@ The gaps of the spec page whose mechanisms this page describes ([ci-federation.m
 - [H-26](../spec/ci-federation.md#h-26--ci-tokens-outlive-the-job): CI tokens outlive the job.
 - [H-27](../spec/ci-federation.md#h-27--group-hierarchies-cannot-be-pinned-by-immutable-id): group hierarchies cannot be pinned by immutable ID.
 - [H-30](../spec/ci-federation.md#h-30--path-only-read-mappings-on-private-issuers-follow-released-paths): path-only read mappings on private issuers follow released paths; dormant while "Public issuer" keeps its default, live only where an administrator switches it off on a GitLab where people other than trusted ones can create groups or projects.
+- [H-2981](../spec/ci-federation.md#h-2981--a-provisioning-pipeline-can-give-lasting-access-to-others), [H-2982](../spec/ci-federation.md#h-2982--whoever-may-push-the-pinned-branch-provisions-the-installation): what a provisioning pipeline writes outlives its token, and whoever may push its branch provisions.
+- [H-3010](../spec/authorization.md#h-3010--a-narrowed-choice-is-bound-by-the-project-of-the-path), [H-3011](../spec/authorization.md#h-3011--a-provisioning-token-for-all-configuration-runs-the-operators-levers): a narrowed choice is bound by the project of the path; a choice for all configuration runs the operator's levers (maintenance, tasks).
 
 npm's trusted-publishing exchange, which would rest on these mappings, is not built; its gap
 [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish) is linked on [npm.md](npm.md).
@@ -510,8 +531,9 @@ with its project.
 
 Component: the frozen bundle (Q-CI-17, Q-CI-47, R-CI-017). Subject: a CI token issued by a replica of one release and used on a
 replica of the release before or after it, during the rolling update between them. Each release reads its own bundle version only
-(version 7 since the issuer's public flag, Q-CI-112), and treats every other version as a storage fault, so it refuses the token: a
-reader of version 6 would read a public issuer's token as internal, as a reader of version 2 would have ignored the grant version. Live during an update that moves the version, dormant afterwards. What makes it real: a job whose exchange and whose
+(version 8 since the job and the provisioning choice, R-CI-040), and treats every other version as a storage fault, so it refuses
+the token: a reader of version 7 would read a provisioning token as an ordinary one, as a reader of version 6 would have read a public
+issuer's token as internal. Live during an update that moves the version, dormant afterwards. What makes it real: a job whose exchange and whose
 package requests reach replicas of different releases while the update rolls; it fails and runs again.
 
 ### H-2572 · A write from a CI system that asserts no protection trusts the branch rules at the provider

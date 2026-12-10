@@ -37,6 +37,23 @@ type Actor struct {
 	// empty (R-OPS-017). Neither is ever a token value.
 	TokenID    string
 	AuthMethod string
+	// CI is the job of a CI token's event (authorization.md Q-AUTHZ-447, Q-AUTHZ-449), read from the token's frozen bundle;
+	// nil for every other actor and for a CI token whose bundle names no job.
+	CI *CIJob
+}
+
+// CIJob is the pipeline run a CI token was exchanged for, as the claims of its verified ID token named it (R-CI-031): every
+// member is a claim value, never a secret, and empty where the issuer's profile has no such role. There is no run URL: no
+// profile names one, and one built from a pattern would be a guess (Q-AUTHZ-449).
+type CIJob struct {
+	Issuer         string `json:"issuer"`
+	RepositoryID   string `json:"repositoryId,omitempty"`
+	RepositoryPath string `json:"repositoryPath,omitempty"`
+	Ref            string `json:"ref,omitempty"`
+	Environment    string `json:"environment,omitempty"`
+	PipelineID     string `json:"pipelineId,omitempty"`
+	JobID          string `json:"jobId,omitempty"`
+	TriggeredBy    string `json:"triggeredBy,omitempty"`
 }
 
 // Subject is what the event affected: a principal, a token, a repository, a

@@ -65,6 +65,7 @@ func (c Contribution) Frozen() claims.FrozenMapping {
 		Ref: c.Mapping.Ref, ID: c.Mapping.ID, Tier: c.Mapping.Tier, GrantVersion: c.Mapping.GrantVersion, Groups: c.Mapping.GroupIDs,
 		TriggeringUser: c.Derived.TriggeringUser, ServiceAccounts: c.Derived.ServiceAccounts, ClaimGroups: c.Derived.ClaimGroups,
 		DerivedReadOnly: c.Derived.ReadOnly, Writer: c.Writer.ID, WriterWasExternal: c.Writer.WasExternal,
+		Provisioning: c.Mapping.Options.Provisioning,
 	}
 	if c.Mapping.Project != "" {
 		m.Project = &claims.FrozenProject{Key: c.Mapping.Project, ID: c.Mapping.ProjectID}
@@ -130,17 +131,31 @@ func tierLess(a, b string) bool {
 // grant_render_failed whatever the projects' tiers give, so a broken administrators' mapping is never
 // silently replaced by what a project grants; a failure of a project's tier drops that tier's contribution
 // (Selection.Dropped) and the selection fails with grant_render_failed only when no tier contributes.
+//
+// Select leaves the provisioning tier out (R-CI-040): a provisioning choice contributes only to an exchange that asks for
+// admin, which [SelectFor] evaluates.
 func Select(set MappingSet, roles claims.Roles, c claims.Claims) Selection {
-	return selectOn(set, roles, c, false)
+	return selectOn(set, roles, c, false, false)
+}
+
+// SelectFor is [Select] of an exchange whose scope asks for admin or does not (R-CI-040, Q-CI-121): with admin the
+// provisioning tier is evaluated as every other tier, without it a provisioning choice is never looked at.
+func SelectFor(set MappingSet, roles claims.Roles, c claims.Claims, admin bool) Selection {
+	return selectOn(set, roles, c, false, admin)
 }
 
 // SelectTraced is [Select] with the trace of the dry run (R-CI-019, R-UI-036): every leaf of every mapping it
 // looked at.
 func SelectTraced(set MappingSet, roles claims.Roles, c claims.Claims) Selection {
-	return selectOn(set, roles, c, true)
+	return selectOn(set, roles, c, true, false)
 }
 
-func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) Selection {
+// SelectTracedFor is [SelectFor] with the trace of the dry run.
+func SelectTracedFor(set MappingSet, roles claims.Roles, c claims.Claims, admin bool) Selection {
+	return selectOn(set, roles, c, true, admin)
+}
+
+func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced, admin bool) Selection {
 	var sel Selection
 	if roles.ForkPipeline(c) {
 		sel.Failure, sel.Detail = reason.ForkPipelineRefused, "a fork's pipeline gets no token, whatever the mappings say"
@@ -153,7 +168,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 		}
 	}
 	for _, m := range set.ordered() {
-		if !m.Enabled || m.Suspended || decided[m.Tier] {
+		if !m.Enabled || m.Suspended || decided[m.Tier] || (m.Tier == TierProvisioning && !admin) {
 			continue
 		}
 		entry := TraceEntry{Tier: m.Tier, Mapping: m.Name}

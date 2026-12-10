@@ -37,7 +37,7 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 		m.Project = key
 	}
 	m.Delegation = delegationOf(r.Tier)
-	m.Ref = claims.MappingRef(r.Issuer, m.segment(), r.Name)
+	m.Ref = claims.MappingRef(r.Issuer, m.segment(), nameInTier(r.Tier, r.Name))
 	if r.MaxTtlSecs > 0 {
 		v := r.MaxTtlSecs
 		m.MaxTTLSeconds = &v

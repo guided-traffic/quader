@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -49,6 +51,8 @@ type ciMappingIn struct {
 	Options     *claims.Options   `json:"options"`
 	Labels      map[string]string `json:"labels"`
 	Issuer      *string           `json:"issuer"`
+	// Provisioning is what a provisioning choice administers (R-CI-040); the service refuses it on every other tier.
+	Provisioning *claims.Provisioning `json:"provisioning"`
 
 	// The members a read shows and a client may send back; they are ignored.
 	ReadOnlyTier      json.RawMessage `json:"tier"`
@@ -61,18 +65,48 @@ type ciMappingIn struct {
 	ReadOnlyWarnings  json.RawMessage `json:"warnings"`
 	ReadOnlyNote      json.RawMessage `json:"unconfirmedProtection"`
 	ReadOnlySuspended json.RawMessage `json:"suspended"`
+	ReadOnlyExchange  json.RawMessage `json:"lastExchangeAt"`
 }
 
 // decodeMapping reads and checks the shape of a mapping body: the condition goes through the parser of the
 // claim engine, so a violation answers 422 condition_invalid with its pointer instead of a 400 syntax error.
 func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.MappingInput, error) {
+	in, _, err := s.decodeMappingBody(w, r)
+	return in, err
+}
+
+// decodeMappingBody is decodeMapping that also returns the body as read, which an idempotent create fingerprints (R-API-014).
+func (s *Server) decodeMappingBody(w http.ResponseWriter, r *http.Request) (ci.MappingInput, []byte, error) {
+	raw, err := ReadBody(w, r, MediaJSON, s.bodyLimit())
+	if err != nil {
+		return ci.MappingInput{}, nil, err
+	}
+	in, err := mappingInputOf(raw)
+	return in, raw, err
+}
+
+func mappingInputOf(raw []byte) (ci.MappingInput, error) {
 	var body ciMappingIn
-	if err := DecodeJSON(w, r, &body, s.bodyLimit()); err != nil {
+	if err := StrictUnmarshal(raw, &body); err != nil {
 		return ci.MappingInput{}, err
 	}
 	in := ci.MappingInput{
 		Issuer: derefStr(body.Issuer), Name: body.Name, Description: derefStr(body.Description), Priority: body.Priority,
 		Enabled: body.Enabled, Grants: body.Grants, MaxTTLSeconds: body.MaxTTL, Options: body.Options, Labels: body.Labels,
+	}
+	// What a choice administers is the member provisioning; the service keeps it in the options (Q-CI-127), where a client
+	// never writes it.
+	if body.Options != nil && body.Options.Provisioning != nil {
+		return ci.MappingInput{}, errs.E(errs.Invalid, errs.CodeValidation, "The options take no member provisioning; send provisioning beside them.",
+			errs.WithFields(errs.FieldError{Pointer: "/options/provisioning", Code: "unknown_member", Detail: "provisioning is a member of the mapping."}))
+	}
+	if body.Provisioning != nil {
+		opts := claims.Options{}
+		if in.Options != nil {
+			opts = *in.Options
+		}
+		opts.Provisioning = body.Provisioning
+		in.Options = &opts
 	}
 	if len(body.Match) == 0 || string(body.Match) == "null" {
 		return ci.MappingInput{}, errs.E(errs.Invalid, errs.CodeValidation, "The member match is required.",
@@ -194,6 +228,8 @@ type ciMappingOut struct {
 	CreatedAt     time.Time         `json:"createdAt"`
 	UpdatedAt     time.Time         `json:"updatedAt"`
 	Warnings      *[]claims.Warning `json:"warnings,omitempty"`
+	// Provisioning is what a provisioning choice administers (R-CI-040), absent on every other mapping.
+	Provisioning *claims.Provisioning `json:"provisioning,omitempty"`
 	// Unconfirmed is the note of R-CI-032: branch, identity or null.
 	Unconfirmed *string `json:"unconfirmedProtection"`
 }
@@ -205,7 +241,7 @@ func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOu
 		Options: ciOptionsOut{AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
 		Labels:  m.Labels,
 		Tier:    m.Tier, Project: m.Project, Delegation: m.Delegation, Issuer: m.Issuer, Suspended: m.Suspended, Version: m.Version, CreatedBy: m.CreatedBy,
-		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt, Provisioning: m.Options.Provisioning,
 	}
 	if out.Labels == nil {
 		out.Labels = map[string]string{}
@@ -296,33 +332,56 @@ func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer 
 		err = refuseExternalIssuer(r.Context())
 	}
 	var in ci.MappingInput
+	var body []byte
 	if err == nil {
-		in, err = s.decodeMapping(w, r)
+		in, body, err = s.decodeMappingBody(w, r)
 	}
 	if err == nil {
 		err = s.refuseInlinePaths(in, "")
 	}
-	var res ci.MappingResult
+	var create func(ctx context.Context, tx meta.Tx, actor ci.Actor) (ci.MappingResult, error)
 	switch {
 	case err != nil:
 	case delegation != "":
 		var d ci.Delegations
 		if d, err = s.ciDelegationService(); err == nil {
-			res, err = d.CreateDelegated(r.Context(), caller(r), issuer, delegation, in)
+			create = func(ctx context.Context, tx meta.Tx, actor ci.Actor) (ci.MappingResult, error) {
+				return d.CreateDelegatedTx(ctx, tx, actor, issuer, delegation, in)
+			}
 		}
 	default:
 		var svc ci.Mappings
 		if svc, err = s.ciMappingService(); err == nil {
-			res, err = svc.Create(r.Context(), caller(r), issuer, in)
+			create = func(ctx context.Context, tx meta.Tx, actor ci.Actor) (ci.MappingResult, error) {
+				return svc.CreateTx(ctx, tx, actor, issuer, in)
+			}
 		}
+	}
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
+	if err == nil {
+		err = s.idem.Do(w, r, body, s.mappingCreate(r, create, func(m ci.Mapping) string { return mappingHref(r, issuer, delegation, m.Name) }))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	w.Header().Set("Location", mappingHref(r, issuer, delegation, res.Mapping.Name))
-	SetETag(w, res.Mapping.Version, "")
-	writeJSON(w, r, http.StatusCreated, mappingOut(res.Mapping, res.Warnings, true))
+}
+
+// mappingCreate is the idempotent create of a mapping (R-API-014): the change in the transaction of the key, 201 with the
+// mapping, its Location and its ETag.
+func (s *Server) mappingCreate(r *http.Request, create func(ctx context.Context, tx meta.Tx, actor ci.Actor) (ci.MappingResult, error), href func(ci.Mapping) string) IdempotentOp {
+	actor := caller(r)
+	return IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+		res, err := create(ctx, tx, actor)
+		if err != nil {
+			return Outcome{}, err
+		}
+		return Outcome{
+			Status: http.StatusCreated, Body: mappingOut(res.Mapping, res.Warnings, true),
+			Header: map[string]string{"Location": href(res.Mapping), "ETag": ETag(res.Mapping.Version, "")},
+		}, nil
+	}}
 }
 
 // GetCiMapping implements GET /api/v1/ci/issuers/{issuer}/mappings/{name}.

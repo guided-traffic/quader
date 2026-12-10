@@ -54,12 +54,12 @@ func checkDerived(f IssuerFacts, in SaveInput, out *Spec, templates map[string]*
 // the triggering user, which only narrows, in every tier but the every-job one.
 func derivedTier(f IssuerFacts, ptr, what string, systemOnly bool) error {
 	tier := f.tierName()
-	if tier == "" || (!systemOnly && !f.EveryJob) {
+	if tier == "" || (!systemOnly && !f.EveryJob && !f.Provisioning) {
 		return nil
 	}
 	where := "the system tier's mappings"
 	if !systemOnly {
-		where = "every mapping but the every-job mapping, which grants what every job reads"
+		where = "every mapping but the every-job mapping and a provisioning choice, whose rights do not depend on who triggered the job"
 	}
 	return refuse(reason.DerivedGrantNotAllowedInTier, ptr, what+" belong to "+where+"; "+tier+" does not name them")
 }

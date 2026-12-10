@@ -1450,6 +1450,122 @@ func (q *Queries) CiProjectRepositories(ctx context.Context, arg CiProjectReposi
 	return items, nil
 }
 
+const ciProvisioningLastExchanges = `-- name: CiProvisioningLastExchanges :many
+SELECT p.id::text AS mapping_id, l.issued_us
+  FROM unnest($1::text[]) AS p(id)
+ CROSS JOIN LATERAL (
+       SELECT (extract(epoch FROM t.issued_at) * 1000000)::bigint AS issued_us
+         FROM ci_token_issuances t
+        WHERE t.grants -> 'contributions' @> jsonb_build_array(jsonb_build_object('id', p.id))
+        ORDER BY t.issued_at DESC
+        LIMIT 1) l
+`
+
+type CiProvisioningLastExchangesRow struct {
+	MappingID string
+	IssuedUs  int64
+}
+
+// The newest exchange each of the mappings contributed to (R-CI-040: the list of choices shows it), through the index
+// ci_issuances_contributions on the bundle's contributions; a mapping that never contributed has no row.
+func (q *Queries) CiProvisioningLastExchanges(ctx context.Context, ids []string) ([]CiProvisioningLastExchangesRow, error) {
+	rows, err := q.db.Query(ctx, ciProvisioningLastExchanges, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiProvisioningLastExchangesRow{}
+	for rows.Next() {
+		var i CiProvisioningLastExchangesRow
+		if err := rows.Scan(&i.MappingID, &i.IssuedUs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciProvisioningList = `-- name: CiProvisioningList :many
+SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
+       m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
+       (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE m.tier = 'provisioning'
+ ORDER BY i.name, m.priority
+`
+
+type CiProvisioningListRow struct {
+	ID           string
+	IssuerID     string
+	Issuer       string
+	PrincipalID  string
+	Tier         string
+	ProjectID    string
+	DelegationID string
+	Name         string
+	Priority     int32
+	Enabled      bool
+	Match        json.RawMessage
+	Grants       json.RawMessage
+	MaxTtlSecs   int64
+	Options      json.RawMessage
+	Labels       json.RawMessage
+	Description  string
+	Version      int64
+	GrantVersion int64
+	CreatedBy    string
+	CreatedUs    int64
+	UpdatedUs    int64
+}
+
+// The provisioning choices of every issuer (R-CI-040), by issuer name and priority.
+func (q *Queries) CiProvisioningList(ctx context.Context) ([]CiProvisioningListRow, error) {
+	rows, err := q.db.Query(ctx, ciProvisioningList)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiProvisioningListRow{}
+	for rows.Next() {
+		var i CiProvisioningListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IssuerID,
+			&i.Issuer,
+			&i.PrincipalID,
+			&i.Tier,
+			&i.ProjectID,
+			&i.DelegationID,
+			&i.Name,
+			&i.Priority,
+			&i.Enabled,
+			&i.Match,
+			&i.Grants,
+			&i.MaxTtlSecs,
+			&i.Options,
+			&i.Labels,
+			&i.Description,
+			&i.Version,
+			&i.GrantVersion,
+			&i.CreatedBy,
+			&i.CreatedUs,
+			&i.UpdatedUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciRepositoryFormats = `-- name: CiRepositoryFormats :many
 SELECT (p.key || '/' || r.key)::text AS name, r.format
   FROM repositories r JOIN project p ON p.id = r.project_id

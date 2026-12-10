@@ -321,6 +321,10 @@ type Rendered struct {
 // ci_mappings.options. No option admits a fork's pipeline (R-CI-012): the exchange refuses one before any mapping.
 type Options struct {
 	AllowUnprotectedRefs bool `json:"allowUnprotectedRefs,omitempty"`
+	// Provisioning is what a mapping of the provisioning tier administers (R-CI-040); nil in every other tier. It is stored with
+	// the options, so the record of a mapping's audit event and its journal replay carry it with the rest of the mapping, and the
+	// schema ties it to the tier.
+	Provisioning *Provisioning `json:"provisioning,omitempty"`
 }
 
 // FrozenVersion is the version of the JSON form of [Frozen] that this code writes and reads. Version 2 (Q-CI-47)
@@ -330,9 +334,10 @@ type Options struct {
 // normalised identity instead of a GitLab project; version 5 (R-CI-024) carries per contribution the triggering user, the
 // service accounts and the claim groups by principal ID and whether those grants are capped to read; version 6 (R-CI-012)
 // drops the cross-project flag and the caps, since a fork's pipeline gets no token; version 7 (Q-CI-112) records whether the
-// issuer is public (Frozen.PublicIssuer). A bundle of any other version is a storage fault, never an acceptance: pre-alpha, no
-// reader of an earlier shape is kept.
-const FrozenVersion = 7
+// issuer is public (Frozen.PublicIssuer); version 8 (R-CI-040, authorization.md Q-AUTHZ-447) carries what a provisioning choice
+// administers (FrozenMapping.Provisioning) and the job that the audit names (Frozen.Job). A bundle of any other version is a storage
+// fault, never an acceptance: pre-alpha, no reader of an earlier shape is kept.
+const FrozenVersion = 8
 
 // MaxFrozenClaimGroups is the most claim groups one contribution carries (Q-CI-102): the bundle lives in the token cache
 // entry, so what a claim names is bounded there too.
@@ -369,6 +374,9 @@ type Frozen struct {
 	MappingIDs []string `json:"mappingIds"`
 	// Contributions are the contributing mappings, one per tier that matched, in evaluation order.
 	Contributions []FrozenMapping `json:"contributions"`
+	// Job is the job of the token as its claims name it (authorization.md Q-AUTHZ-447): every audit event the token causes names
+	// it, read from here without a query. Nil for a bundle no exchange made (the dry run, the explanation).
+	Job *FrozenJob `json:"job,omitempty"`
 	// AuthzEpoch is the authorization epoch the exchange read in its transaction (Q-CI-47). Every write that
 	// creates, enables, disables, deletes or narrows a mapping notifies the change area authz, so a grant index
 	// whose epoch is at least this one knows the state of every contributing mapping: the evaluator drops a
@@ -421,6 +429,39 @@ type FrozenMapping struct {
 	// mapping records none; WriterWasExternal when it was deleted while external, and the contribution never reads as internal.
 	Writer            string `json:"writer,omitempty"`
 	WriterWasExternal bool   `json:"writerWasExternal,omitempty"`
+	// Provisioning is what a contribution of the provisioning tier administers (R-CI-040): the capabilities of the bundle of
+	// authorization.md Q-AUTHZ-445 within these projects, while the token's scope carries admin. Set in that tier only.
+	Provisioning *Provisioning `json:"provisioning,omitempty"`
+}
+
+// FrozenJob is the job of a CI token for its audit events (authorization.md Q-AUTHZ-447): the values of the issuer profile's
+// roles (R-CI-031) that answer "which pipeline run did this", beside the bundle's repository. Every member is a claim value of a verified token, never a secret.
+type FrozenJob struct {
+	Ref         string `json:"ref,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	PipelineID  string `json:"pipelineId,omitempty"`
+	JobID       string `json:"jobId,omitempty"`
+	TriggeredBy string `json:"triggeredBy,omitempty"`
+}
+
+// JobOf is the job of an identity, nil when the identity names none of its members.
+func JobOf(id Identity) *FrozenJob {
+	j := FrozenJob{Ref: id.Ref, Environment: id.Environment, PipelineID: id.RunID, JobID: id.JobID, TriggeredBy: id.ActorLogin}
+	if j == (FrozenJob{}) {
+		return nil
+	}
+	return &j
+}
+
+// Provisioned is what the provisioning contributions of the bundle administer together, and ok whether it has one. Whether a
+// contribution still counts (its mapping active, its window open) is the evaluator's question, not the bundle's.
+func (f Frozen) Provisioned() (p Provisioning, ok bool) {
+	for _, m := range f.Contributions {
+		if m.Provisioning != nil {
+			p, ok = p.Union(*m.Provisioning), true
+		}
+	}
+	return p, ok
 }
 
 // FrozenProject names the quader project of a project-tier mapping by key and ID; the ID survives a
@@ -508,6 +549,11 @@ func (m FrozenMapping) checkTier(i int) error {
 		if m.Project != nil || derived || m.TriggeringUser != nil {
 			return errors.New(at + " of the every-job tier names a project or a grant derived from the job's subject")
 		}
+	case m.Tier == TierProvisioning:
+		if m.Project != nil || derived || m.TriggeringUser != nil || m.Provisioning == nil {
+			return errors.New(at + " of the provisioning tier names a project or a grant derived from the job's subject, or not what it administers")
+		}
+		return nil
 	case isProject:
 		if m.Project == nil || m.Project.Key != key || m.Project.ID == "" {
 			return errors.New(at + " of a project tier without its project")
@@ -522,6 +568,9 @@ func (m FrozenMapping) checkTier(i int) error {
 		}
 	default:
 		return errors.New(at + " of an unknown tier")
+	}
+	if m.Provisioning != nil {
+		return errors.New(at + " outside the provisioning tier names what it administers")
 	}
 	return nil
 }

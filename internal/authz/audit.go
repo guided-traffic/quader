@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -34,7 +35,20 @@ func actorOf(sub Subject) audit.Actor {
 	if kind == "" { // a subject a test built by name only
 		kind = string(principal.KindUser)
 	}
-	return audit.Actor{Kind: kind, ID: sub.ID, Name: sub.Name, TokenID: sub.TokenID, AuthMethod: sub.AuthMethod}
+	return audit.Actor{Kind: kind, ID: sub.ID, Name: sub.Name, TokenID: sub.TokenID, AuthMethod: sub.AuthMethod, CI: ActorCI(sub.CI)}
+}
+
+// ActorCI is the job of a CI token's audit events (Q-AUTHZ-447, Q-AUTHZ-449): the issuer and the repository of its bundle and
+// the run its claims named, read from the bundle without a query. Nil for a subject without a bundle.
+func ActorCI(f *claims.Frozen) *audit.CIJob {
+	if f == nil {
+		return nil
+	}
+	j := audit.CIJob{Issuer: f.Issuer, RepositoryID: f.RepositoryID, RepositoryPath: f.RepositoryPath}
+	if f.Job != nil {
+		j.Ref, j.Environment, j.PipelineID, j.JobID, j.TriggeredBy = f.Job.Ref, f.Job.Environment, f.Job.PipelineID, f.Job.JobID, f.Job.TriggeredBy
+	}
+	return &j
 }
 
 func credentialKind(sub Subject) string {

@@ -30,7 +30,9 @@ func TestR_AUTHZ_026_AnExternalCallerWritesNoCiMappingAndIssuesNoTechnicalToken(
 	s.o.CI.Delegations = unreachedDelegations{}
 	tier := gen.CiTier("delegation:0190f1d2-0000-7000-8000-000000000001")
 	writes := map[string]func(http.ResponseWriter, *http.Request){
-		"createProjectCiMapping": func(w http.ResponseWriter, r *http.Request) { s.CreateProjectCiMapping(w, r, "web") },
+		"createProjectCiMapping": func(w http.ResponseWriter, r *http.Request) {
+			s.CreateProjectCiMapping(w, r, "web", gen.CreateProjectCiMappingParams{})
+		},
 		"replaceProjectCiMapping": func(w http.ResponseWriter, r *http.Request) {
 			s.ReplaceProjectCiMapping(w, r, "web", "gitlab", "release", gen.ReplaceProjectCiMappingParams{})
 		},
@@ -48,6 +50,9 @@ func TestR_AUTHZ_026_AnExternalCallerWritesNoCiMappingAndIssuesNoTechnicalToken(
 		},
 		"putCiEveryJob": func(w http.ResponseWriter, r *http.Request) {
 			s.PutCiEveryJob(w, r, "gitlab", gen.PutCiEveryJobParams{})
+		},
+		"putCiProvisioning": func(w http.ResponseWriter, r *http.Request) {
+			s.PutCiProvisioning(w, r, "gitlab", "provision", gen.PutCiProvisioningParams{})
 		},
 	}
 	call := func(h func(http.ResponseWriter, *http.Request), external bool) (int, string) {

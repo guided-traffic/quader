@@ -117,7 +117,26 @@ func overridesJSON(o limits.Overrides) string {
 // Snapshot reads everything the index is compiled from.
 func (s *Store) Snapshot(ctx context.Context) (limits.Snapshot, error) {
 	var snap limits.Snapshot
-	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
+		snap, err = snapshotOf(ctx, qs)
+		return err
+	})
+	return snap, err
+}
+
+// SnapshotTx is [Store.Snapshot] in the caller's transaction, which sees the caller's own writes: the answer of an idempotent
+// create is built there (R-API-014).
+func (s *Store) SnapshotTx(ctx context.Context, tx meta.Tx) (limits.Snapshot, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return limits.Snapshot{}, err
+	}
+	return snapshotOf(ctx, qs)
+}
+
+func snapshotOf(ctx context.Context, qs *q.Queries) (limits.Snapshot, error) {
+	var snap limits.Snapshot
+	err := func() error {
 		// first, so that every statement after it sees every change of the area up to the epoch (a change and its epoch commit
 		// together, Notify above)
 		epochs, err := qs.ListClusterEpochs(ctx, []string{cluster.AreaLimits})
@@ -172,7 +191,7 @@ func (s *Store) Snapshot(ctx context.Context) (limits.Snapshot, error) {
 			UpdatedAt: st.UpdatedAt.Time, UpdatedBy: st.UpdatedBy,
 		}
 		return nil
-	})
+	}()
 	return snap, err
 }
 
@@ -223,7 +242,16 @@ func (s *Store) ProfileUsage(ctx context.Context) (map[string][2]int64, error) {
 
 // CreateProfile stores an own profile (R-LIM-031).
 func (s *Store) CreateProfile(ctx context.Context, actor audit.Actor, p limits.Profile) error {
-	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
+	return s.in(ctx, func(_ *q.Queries, tx meta.Tx) error { return s.CreateProfileTx(ctx, tx, actor, p) })
+}
+
+// CreateProfileTx is [Store.CreateProfile] in the caller's transaction (the idempotent create of R-API-014).
+func (s *Store) CreateProfileTx(ctx context.Context, tx meta.Tx, actor audit.Actor, p limits.Profile) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	err = func() error {
 		if err := qs.InsertLimitProfile(ctx, q.InsertLimitProfileParams{
 			ID: uuid.Must(uuid.NewV7()).String(), Key: p.Key, Name: p.Name, Description: p.Description,
 			Figures: figuresJSON(p.Figures), Actor: actor.ID,
@@ -234,7 +262,7 @@ func (s *Store) CreateProfile(ctx context.Context, actor audit.Actor, p limits.P
 			Type: audit.EventLimitsProfileCreated, Actor: actor,
 			Details: details(map[string]any{"key": p.Key, "changes": map[string]any{"name": p.Name, "figures": p.Figures}}),
 		})
-	})
+	}()
 	if postgres.IsState(err, pgUniqueViolation) {
 		return errs.E(errs.Conflict, errs.CodeAlreadyExists, "A profile with this key or name exists already.")
 	}
@@ -349,8 +377,17 @@ func ruleDetails(r limits.Rule) json.RawMessage {
 
 // CreateRule stores a rule (R-LIM-032); its ID is set.
 func (s *Store) CreateRule(ctx context.Context, actor audit.Actor, r *limits.Rule) error {
+	return s.in(ctx, func(_ *q.Queries, tx meta.Tx) error { return s.CreateRuleTx(ctx, tx, actor, r) })
+}
+
+// CreateRuleTx is [Store.CreateRule] in the caller's transaction (the idempotent create of R-API-014).
+func (s *Store) CreateRuleTx(ctx context.Context, tx meta.Tx, actor audit.Actor, r *limits.Rule) error {
 	r.ID = uuid.Must(uuid.NewV7()).String()
-	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	err = func() error {
 		if err := qs.InsertLimitAssignment(ctx, q.InsertLimitAssignmentParams{
 			ID: r.ID, PlaceKind: r.Place.Kind.String(), ProjectID: projectIDOf(r.Place), RepositoryID: repoIDOf(r.Place),
 			BastionID: bastionIDOf(r.Place), WhoKind: string(r.WhoKind), WhoRef: r.WhoRef, Profile: r.Profile,
@@ -373,7 +410,7 @@ func (s *Store) CreateRule(ctx context.Context, actor audit.Actor, r *limits.Rul
 		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{
 			"rule": r.ID, "resolveAgain": limits.Outranked(limits.RuleRef{ID: r.ID, Who: r.WhoKind}, place),
 		})
-	})
+	}()
 	if postgres.IsState(err, pgUniqueViolation) {
 		return errs.E(errs.Conflict, CodeAssignmentExists, "This place has a rule for this caller already.")
 	}

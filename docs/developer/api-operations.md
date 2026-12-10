@@ -195,27 +195,27 @@ operation in this one table.
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/limits/profiles` | `listLimitProfiles` | `limits:read` or an Owner of any project; list the profiles of the download limits |
-| `POST /api/v1/limits/profiles` | `createLimitProfile` | `limits:write`; create a profile |
+| `POST /api/v1/limits/profiles` | `createLimitProfile` | `limits:write` · idempotent; create a profile |
 | `GET /api/v1/limits/profiles/{key}` | `getLimitProfile` | `limits:read` or an Owner of any project; read a profile |
 | `PUT /api/v1/limits/profiles/{key}` | `replaceLimitProfile` | `limits:write`; replace a profile |
 | `DELETE /api/v1/limits/profiles/{key}` | `deleteLimitProfile` | `limits:write`; delete a profile |
 | `GET /api/v1/limits/assignments` | `listInstanceLimitAssignments` | `limits:read`; list the rules of the instance |
-| `POST /api/v1/limits/assignments` | `createInstanceLimitAssignment` | `limits:write`; create a rule at the instance |
+| `POST /api/v1/limits/assignments` | `createInstanceLimitAssignment` | `limits:write` · idempotent; create a rule at the instance |
 | `GET /api/v1/limits/assignments/{id}` | `getInstanceLimitAssignment` | `limits:read`; read a rule of the instance |
 | `PUT /api/v1/limits/assignments/{id}` | `replaceInstanceLimitAssignment` | `limits:write`; replace a rule of the instance |
 | `DELETE /api/v1/limits/assignments/{id}` | `deleteInstanceLimitAssignment` | `limits:write`; delete a rule of the instance |
 | `GET /api/v1/bastions/{name}/limits/assignments` | `listBastionLimitAssignments` | `limits:read` |
-| `POST /api/v1/bastions/{name}/limits/assignments` | `createBastionLimitAssignment` | `limits:write` |
+| `POST /api/v1/bastions/{name}/limits/assignments` | `createBastionLimitAssignment` | `limits:write` · idempotent |
 | `GET /api/v1/bastions/{name}/limits/assignments/{id}` | `getBastionLimitAssignment` | `limits:read` |
 | `PUT /api/v1/bastions/{name}/limits/assignments/{id}` | `replaceBastionLimitAssignment` | `limits:write` · `If-Match` |
 | `DELETE /api/v1/bastions/{name}/limits/assignments/{id}` | `deleteBastionLimitAssignment` | `limits:write` |
 | `GET /api/v1/projects/{projectKey}/limits/assignments` | `listProjectLimitAssignments` | `limits:read` or Owner of the project; list the rules of a project |
-| `POST /api/v1/projects/{projectKey}/limits/assignments` | `createProjectLimitAssignment` | `limits:write` or Owner of the project; create a rule at a project |
+| `POST /api/v1/projects/{projectKey}/limits/assignments` | `createProjectLimitAssignment` | `limits:write` or Owner of the project · idempotent; create a rule at a project |
 | `GET /api/v1/projects/{projectKey}/limits/assignments/{id}` | `getProjectLimitAssignment` | `limits:read` or Owner of the project; read a rule of a project |
 | `PUT /api/v1/projects/{projectKey}/limits/assignments/{id}` | `replaceProjectLimitAssignment` | `limits:write` or Owner of the project; replace a rule of a project |
 | `DELETE /api/v1/projects/{projectKey}/limits/assignments/{id}` | `deleteProjectLimitAssignment` | `limits:write` or Owner of the project; delete a rule of a project |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments` | `listRepositoryLimitAssignments` | `limits:read` or Owner of the project; list the rules of a repository |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments` | `createRepositoryLimitAssignment` | `limits:write` or Owner of the project; create a rule at a repository |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments` | `createRepositoryLimitAssignment` | `limits:write` or Owner of the project · idempotent; create a rule at a repository |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments/{id}` | `getRepositoryLimitAssignment` | `limits:read` or Owner of the project; read a rule of a repository |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments/{id}` | `replaceRepositoryLimitAssignment` | `limits:write` or Owner of the project; replace a rule of a repository |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments/{id}` | `deleteRepositoryLimitAssignment` | `limits:write` or Owner of the project; delete a rule of a repository |
@@ -380,7 +380,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 |---|---|---|
 | `GET /api/v1/ci/providers` | `listCiProviders` | `ci:read` |
 | `GET /api/v1/ci/issuers` | `listCiIssuers` | `ci:read` |
-| `POST /api/v1/ci/issuers` | `createCiIssuer` | `ci:write` · recent sign-in |
+| `POST /api/v1/ci/issuers` | `createCiIssuer` | `ci:write` · recent sign-in · idempotent; never a CI token |
 | `POST /api/v1/ci/issuers:test` | `testCiIssuer` | `ci:write` |
 | `GET /api/v1/ci/profiles` | `listCiProfiles` | authenticated |
 | `GET /api/v1/ci/issuers/{name}` | `getCiIssuer` | `ci:read` |
@@ -389,7 +389,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/ci/issuers/{name}/keys` | `getCiIssuerKeys` | `ci:read` |
 | `POST /api/v1/ci/issuers/{name}/keys/refresh` | `refreshCiIssuerKeys` | `ci:write` |
 | `GET /api/v1/ci/issuers/{issuer}/mappings` | `listCiMappings` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
-| `POST /api/v1/ci/issuers/{issuer}/mappings` | `createCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in |
+| `POST /api/v1/ci/issuers/{issuer}/mappings` | `createCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in · idempotent |
 | `GET /api/v1/ci/issuers/{issuer}/mappings/{name}` | `getCiMapping` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
 | `PUT /api/v1/ci/issuers/{issuer}/mappings/{name}` | `replaceCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in |
 | `DELETE /api/v1/ci/issuers/{issuer}/mappings/{name}` | `deleteCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in |
@@ -401,6 +401,10 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/ci/issuers/{issuer}/every-job` | `getCiEveryJob` | `ci:read` |
 | `PUT /api/v1/ci/issuers/{issuer}/every-job` | `putCiEveryJob` | `ci:write` · recent sign-in; creates without `If-Match`, replaces with it |
 | `DELETE /api/v1/ci/issuers/{issuer}/every-job` | `deleteCiEveryJob` | `ci:write` · recent sign-in |
+| `GET /api/v1/ci/provisioning` | `listCiProvisioning` | `ci:read` |
+| `GET /api/v1/ci/issuers/{issuer}/provisioning/{name}` | `getCiProvisioning` | `ci:read` |
+| `PUT /api/v1/ci/issuers/{issuer}/provisioning/{name}` | `putCiProvisioning` | `roles:write` and `ci:write` · recent sign-in; creates without `If-Match`, replaces with it; never a CI token |
+| `DELETE /api/v1/ci/issuers/{issuer}/provisioning/{name}` | `deleteCiProvisioning` | `roles:write` and `ci:write` · recent sign-in; never a CI token |
 | `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
 | `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ciConditionFromPick` | `ci:read` |
 | `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read` |
@@ -412,7 +416,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/auth/oidc/token` | `exchangeCiToken` | public: the subject token is the credential; no Quader credential, session or CSRF token is read |
 | `GET /api/v1/projects/{projectKey}/ci/issuers` | `listProjectCiIssuers` | `ci:read` or Maintainer or Owner of the project |
 | `GET /api/v1/projects/{projectKey}/ci/mappings` | `listProjectCiMappings` | `ci:read` or Maintainer or Owner of the project |
-| `POST /api/v1/projects/{projectKey}/ci/mappings` | `createProjectCiMapping` | `ci:write` or Maintainer or Owner of the project (a Maintainer within its own rights, Q-CI-98) · recent sign-in |
+| `POST /api/v1/projects/{projectKey}/ci/mappings` | `createProjectCiMapping` | `ci:write` or Maintainer or Owner of the project (a Maintainer within its own rights, Q-CI-98) · recent sign-in · idempotent |
 | `GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `getProjectCiMapping` | `ci:read` or Maintainer or Owner of the project |
 | `PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `replaceProjectCiMapping` | `ci:write` or Maintainer or Owner of the project · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `deleteProjectCiMapping` | `ci:write` or Maintainer or Owner of the project · recent sign-in |
@@ -540,7 +544,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `listRepositoryCleanupRules` | authenticated; the repository's rules and the instance-wide ones that reach it |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `createRepositoryCleanupRule` | authenticated; create a rule of the repository |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `createRepositoryCleanupRule` | authenticated · idempotent; create a rule of the repository |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview` | `previewRepositoryCleanupRule` | authenticated; what create needs, nothing stored |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `getRepositoryCleanupRule` | authenticated; read a rule with its ETag |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `replaceRepositoryCleanupRule` | authenticated · `If-Match`; replace a rule |
@@ -552,7 +556,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions` | `listRepositoryCleanupRuleExceptions` | authenticated; the versions kept against the rule |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | `deleteRepositoryCleanupRuleException` | authenticated; remove a kept version's exception |
 | `GET /api/v1/cleanup-rules` | `listCleanupRules` | role `admin` |
-| `POST /api/v1/cleanup-rules` | `createCleanupRule` | role `admin` |
+| `POST /api/v1/cleanup-rules` | `createCleanupRule` | role `admin` · idempotent |
 | `POST /api/v1/cleanup-rules/preview` | `previewCleanupRule` | role `admin` |
 | `POST /api/v1/cleanup-rules/disable-all` | `disableAllCleanupRules` | role `admin` |
 | `GET /api/v1/cleanup-rules/{ruleKey}` | `getCleanupRule` | role `admin` |
@@ -595,7 +599,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `listRepositoryPropertySets` | action `read` on `path.projectKey`/`path.repoKey` |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `setRepositoryPropertySets` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `GET /api/v1/property-sets` | `listPropertySets` | `repositories:read-config` |
-| `POST /api/v1/property-sets` | `createPropertySet` | `repositories:write-config` |
+| `POST /api/v1/property-sets` | `createPropertySet` | `repositories:write-config` · idempotent |
 | `GET /api/v1/property-sets/{name}` | `getPropertySet` | `repositories:read-config` |
 | `PUT /api/v1/property-sets/{name}` | `replacePropertySet` | `repositories:write-config` |
 | `DELETE /api/v1/property-sets/{name}` | `deletePropertySet` | `repositories:write-config`; `409 property_set_in_use` while assigned |

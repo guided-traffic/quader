@@ -52,6 +52,11 @@ type Operation struct {
 	// operations, and on the operations that declare this (GET and DELETE /tokens/current, R-CI-013,
 	// R-CI-017). Every other operation refuses it with 403 ci_token_restricted (Q-CI-18).
 	CIAdmitted bool
+	// CIProvisioning is x-quader-ci: provisioning (ci-federation.md R-CI-040, Q-CI-123): the operation admits a CI token
+	// that carries a provisioning contribution and whose scope holds admin, besides what CIAdmitted admits, and the
+	// operation's permission then decides with the bundle of authorization.md Q-AUTHZ-445 as the token's capabilities. No
+	// operation of the guard of Q-AUTHZ-446 declares it (TestR_CI_040_NoGuardedOperationDeclaresProvisioning).
+	CIProvisioning bool
 	// MaintenanceAllowed is x-quader-maintenance: allowed. While the installation is in read-only maintenance mode (R-OPS-024) the
 	// shared step refuses every operation with a method other than GET, HEAD and OPTIONS with 503 unavailable, unless it declares
 	// this: the operations that keep the installation usable (credentials, sessions, the CI exchange, cache invalidation, the
@@ -165,7 +170,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 			if v, has := op["x-quader-if-match"]; has && v != "required" {
 				problems = append(problems, fmt.Errorf("%s (%s): x-quader-if-match must be required, not %v", pattern, id, v))
 			}
-			admitted, err := parseCIAdmitted(op)
+			admitted, provisioning, err := parseCIAdmitted(op)
 			if err != nil {
 				problems = append(problems, fmt.Errorf("%s (%s): x-quader-ci: %w", pattern, id, err))
 			}
@@ -187,7 +192,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 			}
 			o := Operation{
 				ID: id, Pattern: pattern, Permission: perm, Requirement: req, RecentAuth: recent, OwnerRights: ownerRights,
-				IfMatchRequired: op["x-quader-if-match"] == "required", CIAdmitted: admitted, MaintenanceAllowed: allowed,
+				IfMatchRequired: op["x-quader-if-match"] == "required", CIAdmitted: admitted, CIProvisioning: provisioning, MaintenanceAllowed: allowed,
 				BastionInterface: bastionVersion, Part: part, CredentialsIgnored: ignored, bodies: bounds.requestBodies(op, pattern),
 			}
 			if isFilesPattern(pattern) {
@@ -303,17 +308,20 @@ func parsePart(op map[string]any, method string, req Requirement) (string, error
 	return PartWiki, nil
 }
 
-// parseCIAdmitted reads x-quader-ci of an operation: absent is false, and the only other accepted
-// value is "admitted".
-func parseCIAdmitted(op map[string]any) (bool, error) {
+// parseCIAdmitted reads x-quader-ci of an operation: absent admits no CI token, "admitted" every CI token, "provisioning"
+// a provisioning token (R-CI-040); nothing else is accepted.
+func parseCIAdmitted(op map[string]any) (admitted, provisioning bool, err error) {
 	raw, has := op["x-quader-ci"]
 	if !has {
-		return false, nil
+		return false, false, nil
 	}
-	if v, ok := raw.(string); ok && v == "admitted" {
-		return true, nil
+	switch v, _ := raw.(string); v {
+	case "admitted":
+		return true, false, nil
+	case "provisioning":
+		return false, true, nil
 	}
-	return false, fmt.Errorf("must be admitted (leave the member out to refuse CI tokens), not %v", raw)
+	return false, false, fmt.Errorf("must be admitted or provisioning (leave the member out to refuse CI tokens), not %v", raw)
 }
 
 // parseBastionInterface reads x-quader-bastion-interface of an operation. The member and the permission form

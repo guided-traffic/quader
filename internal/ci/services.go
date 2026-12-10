@@ -81,6 +81,10 @@ type Issuers interface {
 	// server.base_url). With validate, it fetches discovery and keys first and stores the key set
 	// under the write rule of R-CI-003, so the other replicas load it through ci_issuer_keys.
 	Create(ctx context.Context, actor Actor, in IssuerInput, validate bool) (Issuer, error)
+	// Prepare and CreateTx are Create in two steps, for the idempotent create of R-API-014: the checks and the fetch outside
+	// a transaction, then the store in the caller's.
+	Prepare(ctx context.Context, in IssuerInput, validate bool) (PreparedIssuer, error)
+	CreateTx(ctx context.Context, tx meta.Tx, actor Actor, p PreparedIssuer) (Issuer, error)
 	// Test applies the rules of a create and fetches discovery and keys of an issuer that is not saved, storing nothing
 	// (R-CI-002, the issuer form's "Test connection").
 	Test(ctx context.Context, in IssuerInput) (KeyStatus, error)
@@ -152,6 +156,8 @@ type Mappings interface {
 	Get(ctx context.Context, issuer, name string) (Mapping, error)
 	// Create creates a system-tier mapping and returns it with the warnings of the save.
 	Create(ctx context.Context, actor Actor, issuer string, in MappingInput) (MappingResult, error)
+	// CreateTx is Create in the caller's transaction, for the idempotent create of R-API-014.
+	CreateTx(ctx context.Context, tx meta.Tx, actor Actor, issuer string, in MappingInput) (MappingResult, error)
 	// Replace is a full replacement under If-Match; name is immutable. One event, chosen by enabled.
 	Replace(ctx context.Context, actor Actor, issuer, name string, expected int64, in MappingInput) (MappingResult, error)
 	// Delete deletes the mapping, revokes its tokens and deletes its principal. expected is optional.
@@ -166,6 +172,18 @@ type Mappings interface {
 	PutEveryJob(ctx context.Context, actor Actor, issuer string, ifMatch bool, expected int64, in MappingInput) (MappingResult, bool, error)
 	// DeleteEveryJob deletes it, revokes its tokens and deletes its principal. expected is optional.
 	DeleteEveryJob(ctx context.Context, actor Actor, issuer string, expected int64) error
+
+	// The provisioning choices (R-CI-040) are the mappings of the tier "provisioning", named per issuer: a choice contributes
+	// to a token only when the exchange asks for admin, and Options.Provisioning names the projects it administers.
+
+	// ListProvisioning returns every choice of every issuer with its newest exchange.
+	ListProvisioning(ctx context.Context) ([]ProvisioningChoice, error)
+	// GetProvisioning returns one choice; 404 when the issuer has none of the name.
+	GetProvisioning(ctx context.Context, issuer, name string) (Mapping, error)
+	// PutProvisioning creates or replaces the choice under the rules of PutEveryJob; created reports a create.
+	PutProvisioning(ctx context.Context, actor Actor, issuer, name string, ifMatch bool, expected int64, in MappingInput) (MappingResult, bool, error)
+	// DeleteProvisioning deletes it, revokes its tokens and deletes its principal. expected is optional.
+	DeleteProvisioning(ctx context.Context, actor Actor, issuer, name string, expected int64) error
 
 	// The project forms (Q-CI-26) are the same operations on the tier "project:<key>". The HTTP handler
 	// has already narrowed to a project the caller is an Owner of (requireProject);
@@ -183,6 +201,8 @@ type Mappings interface {
 	// the project who is not its Owner and holds no ci:write by what it holds itself (R-CI-019, Q-CI-97, Q-CI-98): 403
 	// outside_own_rights; nil leaves the bounds of the tier alone.
 	CreateIn(ctx context.Context, actor Actor, project string, rights *claims.Rights, in MappingInput) (MappingResult, error)
+	// CreateInTx is CreateIn in the caller's transaction, for the idempotent create of R-API-014.
+	CreateInTx(ctx context.Context, tx meta.Tx, actor Actor, project string, rights *claims.Rights, in MappingInput) (MappingResult, error)
 	// ReplaceIn is the full replacement under If-Match; name and issuer are immutable. With rights the mapping as stored and
 	// after the change are within them.
 	ReplaceIn(ctx context.Context, actor Actor, project string, rights *claims.Rights, issuer, name string, expected int64, in MappingInput) (MappingResult, error)

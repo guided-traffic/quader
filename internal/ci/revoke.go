@@ -169,8 +169,13 @@ type passing struct {
 // and the expiry stay. Otherwise ownership passes to the longest remaining contribution (the one whose window ends
 // last; one without a window of its own lasts as long as the token; a tie goes to the first in evaluation order, as at
 // the exchange), and the expiry is capped at its window, so the token never outlives its owner's contribution
-// (H-424). A token that does not carry the mapping's contribution and whose owner's counts is left as it is.
+// (H-424). A token that does not carry the mapping's contribution and whose owner's counts is left as it is. The end of a
+// provisioning contribution revokes the token, whatever else it carries (R-CI-040, Q-CI-128): the job asked for admin, and
+// what it got beside it was issued for that one exchange.
 func endContribution(f claims.Frozen, mappingID, owner string, expiresAt, now time.Time, live map[string]liveMapping) contributionEnd {
+	if slices.ContainsFunc(f.Contributions, func(c claims.FrozenMapping) bool { return c.ID == mappingID && c.Provisioning != nil }) {
+		return contributionEnd{revoke: true}
+	}
 	kept := f
 	kept.Contributions, kept.Mappings, kept.MappingIDs = nil, nil, nil
 	ownerKept := false

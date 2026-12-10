@@ -10,14 +10,18 @@ import (
 // from the logger. The database copy is authoritative; this copy follows the
 // commit and is the only one of an event that could not be stored.
 func (w *Writer) logCopy(r row) {
+	actor := anys("type", r.ActorType, "id", r.ActorID, "name", r.ActorName, "token_id", r.TokenID, "auth_method", r.AuthMethod)
+	if r.ActorCI != nil {
+		// The job of a CI token's event (Q-AUTHZ-447), as the database copy holds it.
+		actor = append(actor, slog.Any("ci", r.ActorCI))
+	}
 	attrs := []slog.Attr{
 		slog.String("id", r.ID),
 		slog.String("occurred_at", r.At),
 		slog.String("action", r.Action),
 		slog.String("category", r.Category),
 		slog.String("outcome", r.Outcome),
-		slog.Group("actor", anys("type", r.ActorType, "id", r.ActorID, "name", r.ActorName,
-			"token_id", r.TokenID, "auth_method", r.AuthMethod)...),
+		slog.Group("actor", actor...),
 		slog.Group("source", anys("ip", r.SourceIP, "user_agent", r.UserAgent)...),
 		slog.Group("resource", anys("type", r.ResourceType, "id", r.ResourceID, "name", r.ResourceName)...),
 	}

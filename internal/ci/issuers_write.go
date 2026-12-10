@@ -95,21 +95,51 @@ func (s *Service) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // Create creates an issuer (R-CI-002): 201 with the defaults filled in. With validate it first fetches the
 // discovery document and the key set, outside any transaction, and stores the set with the issuer.
 func (s *Service) Create(ctx context.Context, caller Actor, in IssuerInput, validate bool) (Issuer, error) {
+	p, err := s.Prepare(ctx, in, validate)
+	if err != nil {
+		return Issuer{}, err
+	}
+	var out Issuer
+	err = s.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
+		out, err = s.CreateTx(ctx, tx, caller, p)
+		return err
+	})
+	if err != nil {
+		return Issuer{}, err
+	}
+	return out, nil
+}
+
+// PreparedIssuer is an issuer's create that passed its checks and, with validate, its fetch: what [Service.CreateTx] stores.
+type PreparedIssuer struct {
+	is  Issuer
+	res *fetched
+}
+
+// Prepare is the part of a create that runs outside a transaction (R-CI-002): the checks of the input and, with validate,
+// the fetch of the discovery document and the key set.
+func (s *Service) Prepare(ctx context.Context, in IssuerInput, validate bool) (PreparedIssuer, error) {
 	is, fields := buildIssuer(in, s.limits())
 	if err := validationError(fields); err != nil {
-		return Issuer{}, err
+		return PreparedIssuer{}, err
 	}
 	is.ID, is.Source = newID(), SourceAPI
 	var res *fetched
 	if validate {
 		var err error
 		if res, err = s.fetcher.fetch(ctx, is); err != nil {
-			return Issuer{}, s.validationFailure(ctx, is, err)
+			return PreparedIssuer{}, s.validationFailure(ctx, is, err)
 		}
 	}
+	return PreparedIssuer{is: is, res: res}, nil
+}
+
+// CreateTx stores a prepared issuer in the caller's transaction (the idempotent create of R-API-014).
+func (s *Service) CreateTx(ctx context.Context, tx meta.Tx, caller Actor, p PreparedIssuer) (Issuer, error) {
+	is, res := p.is, p.res
 	actor := actorOf(caller)
 	var out Issuer
-	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err := func() error {
 		qs, err := queriesOf(tx)
 		if err != nil {
 			return err
@@ -135,7 +165,7 @@ func (s *Service) Create(ctx context.Context, caller Actor, in IssuerInput, vali
 		}
 		out = created
 		return s.o.Recorder.RecordTx(ctx, tx, issuerEvent(audit.EventCIIssuerCreated, actor, nil, &out, false, 0))
-	})
+	}()
 	if err != nil {
 		return Issuer{}, err
 	}

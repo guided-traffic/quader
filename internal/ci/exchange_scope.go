@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 )
 
 // The scope of the exchange (R-CI-007 step 8, Q-CI-2): the request's items narrow the bundle, the token stores
@@ -91,4 +92,19 @@ func joinItems(front []string, inline string) string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+// admitAdmin applies the scope item admin (R-CI-040, Q-CI-121): with a provisioning contribution the token's scope holds
+// admin: true and the answer lists admin first; without one, admin is scope_not_granted, as an item no grant holds. A bundle
+// selected without admin holds no provisioning contribution (SelectFor), so the scope of every other token stays as it was.
+func admitAdmin(sc *scoped, admin bool) *ExchangeError {
+	if !admin {
+		return nil
+	}
+	if _, ok := sc.bundle.Provisioned(); !ok {
+		return refuse(reason.ScopeNotGranted, "the scope names admin and no provisioning choice of the issuer matches the job")
+	}
+	sc.stored.Admin = true
+	sc.granted = strings.TrimSpace(claims.ScopeAdmin + " " + sc.granted)
+	return nil
 }

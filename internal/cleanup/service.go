@@ -277,6 +277,16 @@ func columns(in Input, next *time.Time) (q.CleanupRuleInsertParams, error) {
 
 // Create validates and stores a rule. A one-time rule that is due at once is queued in the same transaction.
 func (s *Service) Create(ctx context.Context, t Target, c Caller, in Input) (Rule, error) {
+	var r Rule
+	err := s.o.Runner.InTx(ctx, func(tx meta.Tx) (err error) {
+		r, err = s.CreateTx(ctx, tx, t, c, in)
+		return err
+	})
+	return r, err
+}
+
+// CreateTx is [Service.Create] in the caller's transaction (the idempotent create of R-API-014).
+func (s *Service) CreateTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in Input) (Rule, error) {
 	now := s.o.Now()
 	in, err := validate(in, t, s.o.Formats, now, s.o.Settings().MinScheduleInterval)
 	if err != nil {
@@ -291,8 +301,12 @@ func (s *Service) Create(ctx context.Context, t Target, c Caller, in Input) (Rul
 		return Rule{}, err
 	}
 	p.ID, p.RepoID, p.Actor, p.NowUs = uuid.Must(uuid.NewV7()).String(), t.Repo.NumericID(), c.PrincipalID, now.UnixMicro()
+	qs, err := queries(tx)
+	if err != nil {
+		return Rule{}, err
+	}
 	var r Rule
-	err = s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
+	err = func() error {
 		docs, err := qs.CleanupRuleInsert(ctx, p)
 		if err != nil {
 			return err
@@ -308,7 +322,7 @@ func (s *Service) Create(ctx context.Context, t Target, c Caller, in Input) (Rul
 			return err
 		}
 		return s.startIfDue(ctx, tx, qs, &r, c, now)
-	})
+	}()
 	return r, err
 }
 

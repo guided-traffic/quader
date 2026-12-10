@@ -117,7 +117,7 @@ func actorOf(sub authz.Subject) audit.Actor {
 	if kind == "" {
 		kind = string(principal.KindUser)
 	}
-	return audit.Actor{Kind: kind, ID: sub.ID, Name: sub.Name, TokenID: sub.TokenID, AuthMethod: sub.AuthMethod}
+	return audit.Actor{Kind: kind, ID: sub.ID, Name: sub.Name, TokenID: sub.TokenID, AuthMethod: sub.AuthMethod, CI: authz.ActorCI(sub.CI)}
 }
 
 func mustJSON(v any) json.RawMessage {

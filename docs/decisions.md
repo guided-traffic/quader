@@ -4134,6 +4134,41 @@ may carry the token to a path the operator never named.
 **Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-001, R-TFP-003, R-TFP-004; [architecture.md](spec/architecture.md)
 R-ARCH-002, R-ARCH-022.
 
+### ADR-342 · A pipeline an administrator chooses provisions with a fixed bundle of capabilities behind a declared gate
+
+**Status:** Decided by the development agent on 2026-12-10 in building R-CI-040 for the owner's "… es soll auch wieder möglich sein, die
+Provisionierung Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt werden."
+([Q-CI-120](spec/ci-federation.md#q-ci-120--a-provisioning-pipeline-is-a-mapping-of-its-own-tier-chosen-from-a-pick) to
+[Q-CI-128](spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token),
+[Q-AUTHZ-445](spec/authorization.md#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles) to
+[Q-AUTHZ-450](spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names)). It amends
+[ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default): the
+management API still refuses a CI token by default.
+
+**Context.** A CI token held no capability and reached no management operation (Q-CI-18), so a Terraform pipeline provisioned with a
+stored token of a person or a service account. Roles are never bound to mappings (R-AUTHZ-010).
+
+**Decision.**
+- The choice is a mapping of the tier `provisioning` with its own routes; it contributes to a token only when the exchange's scope names
+  `admin`, and it owns that token: its end revokes the whole token.
+- Such a token's capabilities are a fixed bundle, the role `admin`'s without content, credentials, roles, security settings, the audit,
+  usage and triage, while its scope holds `admin` and the contribution counts. A choice narrowed to projects is bound at the gate by the
+  project of the path.
+- The gate admits it only on operations that declare `x-quader-ci: provisioning`; a list of operations that never declare it (credentials,
+  users, issuers, choices, the authorization and malware settings) is held by a unit test, and a write of a principal a system role is
+  bound to answers 403 in the identity services.
+- Every event a CI token causes carries `actor.ci`, the job its bundle recorded; the bundle is at version 8.
+
+**Consequences.** A new management operation stays closed to a pipeline until declared. What a pipeline writes outlives its token
+(H-2981), and whoever may push the pinned branch provisions (H-2982). Every create the provider calls takes `Idempotency-Key` (Q-API-506).
+
+**Alternatives considered.** A table and an exchange of their own (a second exchange to secure); a role binding to a mapping (every job
+the mapping matches administers, with `content:bypass` and `roles:write`); capabilities derived without a declaration (the guard in every
+handler).
+
+**Spec:** [ci-federation.md](spec/ci-federation.md) R-CI-040; [authorization.md](spec/authorization.md) R-AUTHZ-010, R-AUTHZ-014;
+[api-and-ui.md](spec/api-and-ui.md) R-API-014.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -10761,10 +10796,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-195 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+196 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 195 questions</summary>
+<summary>Q-API: 196 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10963,6 +10998,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-501](spec/api-and-ui.md#q-api-501--a-file-is-suggested-by-its-name-beside-packages-only-when-its-format-has-no-package-names) | A file is suggested by its name beside packages only when its format has no package names | Decided by the development agent on 2026-12-06 (plan of the file search, §2.4) | (a) The kind `file` alone suggests every file; asked together with `package`, files of a format with package names (`catalog.PackageNames`) are suggested by checksum only, a generic file also by its name | — |
 | [Q-API-502](spec/api-and-ui.md#q-api-502--a-file-is-found-when-the-caller-may-list-it-never-because-it-may-fetch-it-by-its-path) | A file is found when the caller may list it, never because it may fetch it by its path | Decided by the development agent on 2026-12-06 | (a) The Files listing's decision: `ReadScopeOn` per repository, `ReadAll` whole, `ReadRows` per row with `PathsAllowed` on `KindMetadata, Listing: true` and the format's `Classify` | — |
 | [Q-API-503](spec/api-and-ui.md#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change) | The file search needs a name, a checksum or a selective glob, and sorts by the ladder, the name or the last change | Decided by the development agent on 2026-12-06 (plan of the file search, §2.7, §2.8) | (a) `name`, `checksum` or a glob with a literal (a whole first segment with `repository`, or 3 characters in its last segment) required; dates and the scope only narrow; `sort` `relevance` (default), `name`, `modifiedAt`, `-modifiedAt` | — |
+| [Q-API-506](spec/api-and-ui.md#q-api-506--every-create-takes-an-idempotency-key-but-the-scim-protocols-and-a-named-list-not-built-yet) | Every create takes an Idempotency-Key, but the SCIM protocol's and a named list not built yet | Decided by the development agent on 2026-12-10 in building R-CI-040 for the Terraform provider, which sends the key on every create (R-TFP-004) | (a) The eleven now, the rest on a named list with its reason, held by a test | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 
 </details>
 
@@ -11451,10 +11487,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-179 questions on [spec/authorization.md](spec/authorization.md).
+182 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 179 questions</summary>
+<summary>Q-AUTHZ: 182 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11634,9 +11670,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-429](spec/authorization.md#q-authz-429--what-an-external-caller-is-told-where-it-cannot-issue) | What an external caller is told where it cannot issue | Decided by the development agent on 2026-12-09 | (a) One code, the reason and whom to ask | — |
 | [Q-AUTHZ-430](spec/authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is) | A credential reads as external while the user who issued it is | Decided by the development agent on 2026-12-09 | (b) At use | — |
 | [Q-AUTHZ-431](spec/authorization.md#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain) | The issuer of a credential is the user at the root of its chain | Decided by the development agent on 2026-12-09 | (a) The caller if it is a user, else the issuer of the token it presents | — |
-| [Q-AUTHZ-445](spec/authorization.md#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles) | A provisioning token administers the configuration, not content, credentials or roles | Decided by the development agent on 2026-12-10 | (a) A fixed bundle: `admin`'s capabilities without content, credentials, roles, security settings and audit; narrowed to projects on demand | — |
+| [Q-AUTHZ-445](spec/authorization.md#q-authz-445--a-provisioning-token-administers-the-configuration-not-content-credentials-or-roles) | A provisioning token administers the configuration, not content, credentials or roles | Decided by the development agent on 2026-12-10 | (a) A fixed bundle: `admin`'s capabilities without content, credentials, roles, security settings and audit; narrowed to projects on demand | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-AUTHZ-446](spec/authorization.md#q-authz-446--whatever-its-rights-a-ci-token-never-issues-a-credential-binds-a-role-or-widens-its-own-choice) | Whatever its rights, a CI token never issues a credential, binds a role or widens its own choice | Decided by the development agent on 2026-12-10 | (a) A fixed guard, held by a test over the operations' declarations | — |
 | [Q-AUTHZ-447](spec/authorization.md#q-authz-447--a-provisioning-write-names-the-job-as-its-actor) | A provisioning write names the job as its actor | Decided by the development agent on 2026-12-10 | (a), for every event a CI token causes. | — |
+| [Q-AUTHZ-448](spec/authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes) | The guard is a list of operations and a check of the principal a write changes | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-446 | (a) A list of operations that never declare `x-quader-ci: provisioning`, held by a unit test, and a check in the identity services for the principal a system role is bound to | — |
+| [Q-AUTHZ-449](spec/authorization.md#q-authz-449--the-job-on-an-event-is-what-the-tokens-bundle-recorded-without-a-run-url) | The job on an event is what the token's bundle recorded, without a run URL | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-447 | (a) `actor.ci`: `issuer`, `repositoryId`, `repositoryPath`, `ref`, `environment`, `pipelineId`, `jobId`, `triggeredBy` from the bundle, no run URL | — |
+| [Q-AUTHZ-450](spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names) | A narrowed choice is bound at the gate by the project an operation names | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-445 | (a) The gate reads the path's `projectKey`; an operation without one answers 403 but `getVersion`, `getJob` and `createProject`; `createProject` and `moveRepository` check the project their body names | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 
 </details>
 
@@ -12208,10 +12247,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-102 questions on [spec/ci-federation.md](spec/ci-federation.md).
+106 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 102 questions</summary>
+<summary>Q-CI: 106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12232,7 +12271,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-15](spec/ci-federation.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql) | Exchange against a mapping cache that lags behind PostgreSQL | Decided by the development agent | (b) — the issuer row carries `mappings_version`, every mapping write increments it, and the exchange evaluates again from PostgreSQL when its cache is behind. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
 | [Q-CI-16](spec/ci-federation.md#q-ci-16--ci-issuers-provisioned-through-the-helm-values-are-read-only-in-quader) | CI issuers provisioned through the Helm values are read-only in Quader | Decided by the owner on 2026-11-02 | (a), the owner's decision; the development agent had recommended (b) because of the mappings. | — |
 | [Q-CI-17](spec/ci-federation.md#q-ci-17--how-a-ci-token-reaches-the-authorization-evaluator-at-use-time) | How a CI token reaches the authorization evaluator at use time | Decided by the development agent | (a) The token row carries it, the token cache entry hands it down | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
-| [Q-CI-18](spec/ci-federation.md#q-ci-18--where-the-gate-lives-that-admits-ci-tokens-on-a-few-operations-only) | Where the gate lives that admits CI tokens on a few operations only | Decided by the development agent | (a), as `ciGate` in `internal/api/v1/authorize.go` and the member `x-quader-ci: admitted` on `getCurrentToken` and `revokeCurrentToken`. | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
+| [Q-CI-18](spec/ci-federation.md#q-ci-18--where-the-gate-lives-that-admits-ci-tokens-on-a-few-operations-only) | Where the gate lives that admits CI tokens on a few operations only | Decided by the development agent | (a), as `ciGate` in `internal/api/v1/authorize.go` and the member `x-quader-ci: admitted` on `getCurrentToken` and `revokeCurrentToken`. | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default), [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-CI-19](spec/ci-federation.md#q-ci-19--the-jws-code-of-the-subject-token-validation-and-the-order-of-its-steps) | The JWS code of the subject-token validation and the order of its steps | Decided by the development agent | (a) Share: extract the verifier into the leaf `internal/auth/jws` | — |
 | [Q-CI-20](spec/ci-federation.md#q-ci-20--schema-points-where-the-specifications-data-models-and-the-existing-schema-disagree) | Schema points where the specification's data models and the existing schema disagree | Decided by the development agent | (b), in migration `00026_ci_oidc.sql`. | — |
 | [Q-CI-21](spec/ci-federation.md#q-ci-21--the-package-structure-of-the-federation-and-what-runs-before-the-work-packages-exist) | The package structure of the federation and what runs before the work packages exist | Decided by the development agent | (b) A domain package and three leaves | — |
@@ -12312,11 +12351,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-110](spec/ci-federation.md#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo) | `pull_request_target` is refused on GitHub and Forgejo | Decided by the development agent on 2026-12-09 | (a) The profile's `forkEvents` refuse it with `fork_pipeline_refused` | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) |
 | [Q-CI-111](spec/ci-federation.md#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself) | A private issuer is a CI of the organization itself | Decided by the owner on 2026-12-09 | (a), the owner's. | — |
 | [Q-CI-112](spec/ci-federation.md#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens) | The bundle records whether the issuer is public, and switching an issuer public ends its tokens | Decided by the development agent on 2026-12-10 | (a) The bundle carries `publicIssuer` as the exchange read it; switching the issuer public revokes its tokens | [ADR-192](#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated) |
-| [Q-CI-120](spec/ci-federation.md#q-ci-120--a-provisioning-pipeline-is-a-mapping-of-its-own-tier-chosen-from-a-pick) | A provisioning pipeline is a mapping of its own tier, chosen from a pick | Decided by the development agent on 2026-12-10 | (a) A mapping of the tier `provisioning` with its own routes | — |
+| [Q-CI-120](spec/ci-federation.md#q-ci-120--a-provisioning-pipeline-is-a-mapping-of-its-own-tier-chosen-from-a-pick) | A provisioning pipeline is a mapping of its own tier, chosen from a pick | Decided by the development agent on 2026-12-10 | (a) A mapping of the tier `provisioning` with its own routes | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-CI-121](spec/ci-federation.md#q-ci-121--a-provisioning-mapping-contributes-only-when-the-exchange-asks-for-admin) | A provisioning mapping contributes only when the exchange asks for admin | Decided by the development agent on 2026-12-10 | (a) Only with the scope item `admin` | — |
 | [Q-CI-122](spec/ci-federation.md#q-ci-122--a-provisioning-pipeline-is-pinned-like-a-write-and-by-its-environment-where-the-ci-system-has-one) | A provisioning pipeline is pinned like a write, and by its environment where the CI system has one | Decided by the development agent on 2026-12-10 | (a); the warning is a save warning, as `unpinned_condition` is (R-CI-010), and the list shows it. | — |
 | [Q-CI-123](spec/ci-federation.md#q-ci-123--the-gate-admits-a-provisioning-token-on-declared-operations-only) | The gate admits a provisioning token on declared operations only | Decided by the development agent on 2026-12-10 | (a) An allow-list: `x-quader-ci: provisioning` on each admitted operation | — |
 | [Q-CI-124](spec/ci-federation.md#q-ci-124--a-projects-provisioning-pipeline-follows-the-installations) | A project's provisioning pipeline follows the installation's | Decided by the development agent on 2026-12-10 | (a) The administrators' choice first, a project's later as R-CI-041 | — |
+| [Q-CI-125](spec/ci-federation.md#q-ci-125--the-environment-warning-stands-only-where-the-ci-system-names-an-environment) | The environment warning stands only where the CI system names an environment | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) Warn where the issuer's profile names an environment claim | — |
+| [Q-CI-126](spec/ci-federation.md#q-ci-126--a-provisioning-choice-grants-no-kind-derived-from-the-jobs-subject) | A provisioning choice grants no kind derived from the job's subject | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a); the empty grant is allowed, the bundle being what the choice gives. | — |
+| [Q-CI-127](spec/ci-federation.md#q-ci-127--what-a-choice-administers-is-stored-in-the-mappings-options-and-shown-as-provisioning) | What a choice administers is stored in the mapping's options and shown as `provisioning` | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) `ci_mappings.options.provisioning`, the API's top-level `provisioning` | — |
+| [Q-CI-128](spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token) | A provisioning choice owns its token, and its end ends the token | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) The provisioning contribution owns the token; its end revokes the token, and any replace counts as an end | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 
 </details>
 

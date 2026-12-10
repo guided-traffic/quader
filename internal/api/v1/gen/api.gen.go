@@ -1519,6 +1519,21 @@ func (e CiProviderKind) Valid() bool {
 	}
 }
 
+// Defines values for CiProvisioningProjects0.
+const (
+	CiProvisioningProjects0All CiProvisioningProjects0 = "all"
+)
+
+// Valid indicates whether the value is a known member of the CiProvisioningProjects0 enum.
+func (e CiProvisioningProjects0) Valid() bool {
+	switch e {
+	case CiProvisioningProjects0All:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiTriggeringUserIfUnknown.
 const (
 	CiTriggeringUserIfUnknownDeny        CiTriggeringUserIfUnknown = "deny"
@@ -1670,6 +1685,7 @@ func (e CiViewRepositoryFactVisibility) Valid() bool {
 const (
 	DerivedGrantsReadOnly           CiWarningCode = "derived_grants_read_only"
 	MutableUserClaim                CiWarningCode = "mutable_user_claim"
+	ProvisioningWithoutEnvironment  CiWarningCode = "provisioning_without_environment"
 	RepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
 	ScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
 	SharedOwnership                 CiWarningCode = "shared_ownership"
@@ -1686,6 +1702,8 @@ func (e CiWarningCode) Valid() bool {
 	case DerivedGrantsReadOnly:
 		return true
 	case MutableUserClaim:
+		return true
+	case ProvisioningWithoutEnvironment:
 		return true
 	case RepositoryTemplateUnconstrained:
 		return true
@@ -12449,12 +12467,31 @@ type AppliedMigrationStepClass string
 type AuditActor struct {
 	// AuthMethod `bearer`, `basic`, `session`, `api_key`, `link`, or null.
 	AuthMethod *string `json:"authMethod"`
-	Id         *string `json:"id"`
-	Name       *string `json:"name"`
-	TokenId    *string `json:"tokenId"`
+
+	// Ci The pipeline run of a CI token's event (`type: ci`, R-CI-040, authorization.md Q-AUTHZ-447): the issuer and the repository of the token and the run its ID token's claims named. Every member is a claim value; one the issuer's CI system does not name is absent. Absent for every other actor.
+	Ci      *AuditActorCI `json:"ci,omitempty"`
+	Id      *string       `json:"id"`
+	Name    *string       `json:"name"`
+	TokenId *string       `json:"tokenId"`
 
 	// Type `user`, `service_account`, `ci`, `breakglass`, `anonymous`, `admin-cli`, `system`, or `link` for a download through a link to a file (its `tokenId` is the link's ID, its `name` the hint).
 	Type string `json:"type"`
+}
+
+// AuditActorCI The pipeline run of a CI token's event (`type: ci`, R-CI-040, authorization.md Q-AUTHZ-447): the issuer and the repository of the token and the run its ID token's claims named. Every member is a claim value; one the issuer's CI system does not name is absent. Absent for every other actor.
+type AuditActorCI struct {
+	Environment *string `json:"environment,omitempty"`
+
+	// Issuer The CI issuer's name.
+	Issuer         string  `json:"issuer"`
+	JobId          *string `json:"jobId,omitempty"`
+	PipelineId     *string `json:"pipelineId,omitempty"`
+	Ref            *string `json:"ref,omitempty"`
+	RepositoryId   *string `json:"repositoryId,omitempty"`
+	RepositoryPath *string `json:"repositoryPath,omitempty"`
+
+	// TriggeredBy The login of the user who triggered the job.
+	TriggeredBy *string `json:"triggeredBy,omitempty"`
 }
 
 // AuditEvent One audit event (R-OPS-017). The event names, categories and the shape of `details` per name are R-OPS-016; `details` never holds a secret.
@@ -14274,7 +14311,7 @@ type CiEvaluateRequest struct {
 	// Now Unix seconds; when set, `exp`, `nbf` and `iat` are checked against it.
 	Now *int64 `json:"now,omitempty"`
 
-	// Scope The `scope` request parameter of the exchange to narrow with.
+	// Scope The `scope` request parameter of the exchange to narrow with; `admin` evaluates the provisioning choices too (R-CI-040).
 	Scope *string `json:"scope,omitempty"`
 }
 
@@ -14331,7 +14368,7 @@ type CiExchangeRequest struct {
 	// Resource Must equal the configured base URL.
 	Resource *string `json:"resource,omitempty"`
 
-	// Scope Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2).
+	// Scope Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2), and `admin`, which asks for a provisioning choice that matches the job (R-CI-040, Q-CI-121): `400 invalid_scope` [`scope_not_granted`] when none does, [`scope_malformed`] for `admin:<anything>`. The token's scope then holds `admin: true` and the answer's `scope` lists `admin` first.
 	Scope *string `json:"scope,omitempty"`
 
 	// SubjectToken The GitLab ID token. A credential; never logged.
@@ -14874,6 +14911,9 @@ type CiMapping struct {
 	// Labels The picker's display texts of the values the condition compares (R-CI-038), empty for none.
 	Labels map[string]string `json:"labels"`
 
+	// LastExchangeAt The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
+	LastExchangeAt *time.Time `json:"lastExchangeAt,omitempty"`
+
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
 	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
@@ -14892,10 +14932,13 @@ type CiMapping struct {
 	// Project The project key of a project mapping.
 	Project *string `json:"project,omitempty"`
 
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
+
 	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
 	Suspended *bool `json:"suspended,omitempty"`
 
-	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `project:<key>` or `delegation:<id>` (R-CI-023).
+	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023).
 	Tier string `json:"tier"`
 
 	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
@@ -14920,7 +14963,8 @@ type CiMappingInput struct {
 	Issuer *string `json:"issuer,omitempty"`
 
 	// Labels The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`).
-	Labels *map[string]string `json:"labels,omitempty"`
+	Labels         *map[string]string `json:"labels,omitempty"`
+	LastExchangeAt *time.Time         `json:"lastExchangeAt,omitempty"`
 
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
@@ -14935,13 +14979,16 @@ type CiMappingInput struct {
 	} `json:"options,omitempty"`
 
 	// Priority Unique within the issuer's tier.
-	Priority  int          `json:"priority"`
-	Project   *string      `json:"project,omitempty"`
-	Suspended *bool        `json:"suspended,omitempty"`
-	Tier      *string      `json:"tier,omitempty"`
-	UpdatedAt *time.Time   `json:"updatedAt,omitempty"`
-	Version   *int64       `json:"version,omitempty"`
-	Warnings  *[]CiWarning `json:"warnings,omitempty"`
+	Priority int     `json:"priority"`
+	Project  *string `json:"project,omitempty"`
+
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
+	Suspended    *bool           `json:"suspended,omitempty"`
+	Tier         *string         `json:"tier,omitempty"`
+	UpdatedAt    *time.Time      `json:"updatedAt,omitempty"`
+	Version      *int64          `json:"version,omitempty"`
+	Warnings     *[]CiWarning    `json:"warnings,omitempty"`
 }
 
 // CiMappingList defines model for CiMappingList.
@@ -15177,6 +15224,27 @@ type CiProviderKind string
 // CiProviderList defines model for CiProviderList.
 type CiProviderList struct {
 	Items []CiProvider `json:"items"`
+}
+
+// CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+type CiProvisioning struct {
+	Projects CiProvisioning_Projects `json:"projects"`
+}
+
+// CiProvisioningProjects0 defines model for CiProvisioning.Projects.0.
+type CiProvisioningProjects0 string
+
+// CiProvisioningProjects1 defines model for CiProvisioning.Projects.1.
+type CiProvisioningProjects1 = []string
+
+// CiProvisioning_Projects defines model for CiProvisioning.Projects.
+type CiProvisioning_Projects struct {
+	union json.RawMessage
+}
+
+// CiProvisioningList defines model for CiProvisioningList.
+type CiProvisioningList struct {
+	Items []CiMapping `json:"items"`
 }
 
 // CiRevokeRequest defines model for CiRevokeRequest.
@@ -28444,6 +28512,12 @@ type ListBastionLimitAssignmentsParams struct {
 // ListBastionLimitAssignmentsParamsWhoKind defines parameters for ListBastionLimitAssignments.
 type ListBastionLimitAssignmentsParamsWhoKind string
 
+// CreateBastionLimitAssignmentParams defines parameters for CreateBastionLimitAssignment.
+type CreateBastionLimitAssignmentParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteBastionLimitAssignmentParams defines parameters for DeleteBastionLimitAssignment.
 type DeleteBastionLimitAssignmentParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -28510,6 +28584,12 @@ type ListCiIssuancesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// CreateCiIssuerParams defines parameters for CreateCiIssuer.
+type CreateCiIssuerParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteCiDelegationParams defines parameters for DeleteCiDelegation.
 type DeleteCiDelegationParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -28550,6 +28630,9 @@ type ListCiMappingsParams struct {
 type CreateCiMappingParams struct {
 	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
 	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeleteCiMappingParams defines parameters for DeleteCiMapping.
@@ -28574,6 +28657,18 @@ type ReplaceCiMappingParams struct {
 
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// DeleteCiProvisioningParams defines parameters for DeleteCiProvisioning.
+type DeleteCiProvisioningParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// PutCiProvisioningParams defines parameters for PutCiProvisioning.
+type PutCiProvisioningParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 }
 
 // GetCiSnippetParams defines parameters for GetCiSnippet.
@@ -28664,6 +28759,12 @@ type ListCleanupRulesParams struct {
 
 	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateCleanupRuleParams defines parameters for CreateCleanupRule.
+type CreateCleanupRuleParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeleteCleanupRuleParams defines parameters for DeleteCleanupRule.
@@ -28889,6 +28990,12 @@ type ListInstanceLimitAssignmentsParams struct {
 // ListInstanceLimitAssignmentsParamsWhoKind defines parameters for ListInstanceLimitAssignments.
 type ListInstanceLimitAssignmentsParamsWhoKind string
 
+// CreateInstanceLimitAssignmentParams defines parameters for CreateInstanceLimitAssignment.
+type CreateInstanceLimitAssignmentParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteInstanceLimitAssignmentParams defines parameters for DeleteInstanceLimitAssignment.
 type DeleteInstanceLimitAssignmentParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -28926,6 +29033,12 @@ type ExplainLimitsParams struct {
 type GetLimitModePreviewParams struct {
 	// Place `installation` for the main installation's events, `bastion:<name>` for that Bastion's; every place when absent.
 	Place *string `form:"place,omitempty" json:"place,omitempty"`
+}
+
+// CreateLimitProfileParams defines parameters for CreateLimitProfile.
+type CreateLimitProfileParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeleteLimitProfileParams defines parameters for DeleteLimitProfile.
@@ -29356,6 +29469,12 @@ type GetProjectCiSnippetParams struct {
 // GetProjectCiSnippetParamsFormat defines parameters for GetProjectCiSnippet.
 type GetProjectCiSnippetParamsFormat string
 
+// CreateProjectCiMappingParams defines parameters for CreateProjectCiMapping.
+type CreateProjectCiMappingParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteProjectCiMappingParams defines parameters for DeleteProjectCiMapping.
 type DeleteProjectCiMappingParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -29379,6 +29498,12 @@ type ListProjectLimitAssignmentsParams struct {
 
 // ListProjectLimitAssignmentsParamsWhoKind defines parameters for ListProjectLimitAssignments.
 type ListProjectLimitAssignmentsParamsWhoKind string
+
+// CreateProjectLimitAssignmentParams defines parameters for CreateProjectLimitAssignment.
+type CreateProjectLimitAssignmentParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
 
 // DeleteProjectLimitAssignmentParams defines parameters for DeleteProjectLimitAssignment.
 type DeleteProjectLimitAssignmentParams struct {
@@ -29687,6 +29812,12 @@ type ListRepositoryCleanupRulesParams struct {
 
 	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateRepositoryCleanupRuleParams defines parameters for CreateRepositoryCleanupRule.
+type CreateRepositoryCleanupRuleParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeleteRepositoryCleanupRuleParams defines parameters for DeleteRepositoryCleanupRule.
@@ -30005,6 +30136,12 @@ type ListRepositoryLimitAssignmentsParams struct {
 
 // ListRepositoryLimitAssignmentsParamsWhoKind defines parameters for ListRepositoryLimitAssignments.
 type ListRepositoryLimitAssignmentsParamsWhoKind string
+
+// CreateRepositoryLimitAssignmentParams defines parameters for CreateRepositoryLimitAssignment.
+type CreateRepositoryLimitAssignmentParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
 
 // DeleteRepositoryLimitAssignmentParams defines parameters for DeleteRepositoryLimitAssignment.
 type DeleteRepositoryLimitAssignmentParams struct {
@@ -30421,6 +30558,12 @@ type GetProjectUsageSubjectParamsPeriod string
 type SetProjectVisibilityParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// CreatePropertySetParams defines parameters for CreatePropertySet.
+type CreatePropertySetParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeletePropertySetParams defines parameters for DeletePropertySet.
@@ -31554,6 +31697,9 @@ type CreateCiMappingJSONRequestBody = CiMappingInput
 // ReplaceCiMappingJSONRequestBody defines body for ReplaceCiMapping for application/json ContentType.
 type ReplaceCiMappingJSONRequestBody = CiMappingInput
 
+// PutCiProvisioningJSONRequestBody defines body for PutCiProvisioning for application/json ContentType.
+type PutCiProvisioningJSONRequestBody = CiMappingInput
+
 // ReplaceCiIssuerJSONRequestBody defines body for ReplaceCiIssuer for application/json ContentType.
 type ReplaceCiIssuerJSONRequestBody = CiIssuerInput
 
@@ -32141,6 +32287,68 @@ func (a ScimDocument) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// AsCiProvisioningProjects0 returns the union data inside the CiProvisioning_Projects as a CiProvisioningProjects0
+func (t CiProvisioning_Projects) AsCiProvisioningProjects0() (CiProvisioningProjects0, error) {
+	var body CiProvisioningProjects0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCiProvisioningProjects0 overwrites any union data inside the CiProvisioning_Projects as the provided CiProvisioningProjects0
+func (t *CiProvisioning_Projects) FromCiProvisioningProjects0(v CiProvisioningProjects0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCiProvisioningProjects0 performs a merge with any union data inside the CiProvisioning_Projects, using the provided CiProvisioningProjects0
+func (t *CiProvisioning_Projects) MergeCiProvisioningProjects0(v CiProvisioningProjects0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCiProvisioningProjects1 returns the union data inside the CiProvisioning_Projects as a CiProvisioningProjects1
+func (t CiProvisioning_Projects) AsCiProvisioningProjects1() (CiProvisioningProjects1, error) {
+	var body CiProvisioningProjects1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCiProvisioningProjects1 overwrites any union data inside the CiProvisioning_Projects as the provided CiProvisioningProjects1
+func (t *CiProvisioning_Projects) FromCiProvisioningProjects1(v CiProvisioningProjects1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCiProvisioningProjects1 performs a merge with any union data inside the CiProvisioning_Projects, using the provided CiProvisioningProjects1
+func (t *CiProvisioning_Projects) MergeCiProvisioningProjects1(v CiProvisioningProjects1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CiProvisioning_Projects) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CiProvisioning_Projects) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
 }
 
 // AsLimitPlaceInstance returns the union data inside the LimitPlace as a LimitPlaceInstance
@@ -33099,7 +33307,7 @@ type ServerInterface interface {
 	ListBastionLimitAssignments(w http.ResponseWriter, r *http.Request, name string, params ListBastionLimitAssignmentsParams)
 	// CreateBastionLimitAssignment Create a rule at a Bastion's place
 	// (POST /api/v1/bastions/{name}/limits/assignments)
-	CreateBastionLimitAssignment(w http.ResponseWriter, r *http.Request, name string)
+	CreateBastionLimitAssignment(w http.ResponseWriter, r *http.Request, name string, params CreateBastionLimitAssignmentParams)
 	// DeleteBastionLimitAssignment Delete a rule of a Bastion's place
 	// (DELETE /api/v1/bastions/{name}/limits/assignments/{id})
 	DeleteBastionLimitAssignment(w http.ResponseWriter, r *http.Request, name string, id string, params DeleteBastionLimitAssignmentParams)
@@ -33138,7 +33346,7 @@ type ServerInterface interface {
 	ListCiIssuers(w http.ResponseWriter, r *http.Request)
 	// CreateCiIssuer Create a CI issuer
 	// (POST /api/v1/ci/issuers)
-	CreateCiIssuer(w http.ResponseWriter, r *http.Request)
+	CreateCiIssuer(w http.ResponseWriter, r *http.Request, params CreateCiIssuerParams)
 	// CiConditionFromPick Turn a pick at the provider into a mapping's condition
 	// (POST /api/v1/ci/issuers/{issuer}/conditions:from-pick)
 	CiConditionFromPick(w http.ResponseWriter, r *http.Request, issuer string)
@@ -33184,6 +33392,15 @@ type ServerInterface interface {
 	// ReplaceCiMapping Replace a mapping
 	// (PUT /api/v1/ci/issuers/{issuer}/mappings/{name})
 	ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer string, name string, params ReplaceCiMappingParams)
+	// DeleteCiProvisioning Stop a pipeline provisioning the installation
+	// (DELETE /api/v1/ci/issuers/{issuer}/provisioning/{name})
+	DeleteCiProvisioning(w http.ResponseWriter, r *http.Request, issuer string, name string, params DeleteCiProvisioningParams)
+	// GetCiProvisioning Read a pipeline that provisions the installation
+	// (GET /api/v1/ci/issuers/{issuer}/provisioning/{name})
+	GetCiProvisioning(w http.ResponseWriter, r *http.Request, issuer string, name string)
+	// PutCiProvisioning Choose a pipeline that provisions the installation
+	// (PUT /api/v1/ci/issuers/{issuer}/provisioning/{name})
+	PutCiProvisioning(w http.ResponseWriter, r *http.Request, issuer string, name string, params PutCiProvisioningParams)
 	// GetCiSnippet Read a ready-to-paste CI snippet
 	// (GET /api/v1/ci/issuers/{issuer}/snippets/{kind})
 	GetCiSnippet(w http.ResponseWriter, r *http.Request, issuer string, kind string, params GetCiSnippetParams)
@@ -33211,6 +33428,9 @@ type ServerInterface interface {
 	// ListCiProviders List the provider connections
 	// (GET /api/v1/ci/providers)
 	ListCiProviders(w http.ResponseWriter, r *http.Request)
+	// ListCiProvisioning List the pipelines that provision the installation
+	// (GET /api/v1/ci/provisioning)
+	ListCiProvisioning(w http.ResponseWriter, r *http.Request)
 	// ListCiViewPipelines List the pipelines of the CI view
 	// (GET /api/v1/ci/view/pipelines)
 	ListCiViewPipelines(w http.ResponseWriter, r *http.Request, params ListCiViewPipelinesParams)
@@ -33225,7 +33445,7 @@ type ServerInterface interface {
 	ListCleanupRules(w http.ResponseWriter, r *http.Request, params ListCleanupRulesParams)
 	// CreateCleanupRule Create an instance-wide cleanup rule
 	// (POST /api/v1/cleanup-rules)
-	CreateCleanupRule(w http.ResponseWriter, r *http.Request)
+	CreateCleanupRule(w http.ResponseWriter, r *http.Request, params CreateCleanupRuleParams)
 	// DisableAllCleanupRules Disable every cleanup rule and stop every open run
 	// (POST /api/v1/cleanup-rules/disable-all)
 	DisableAllCleanupRules(w http.ResponseWriter, r *http.Request)
@@ -33351,7 +33571,7 @@ type ServerInterface interface {
 	ListInstanceLimitAssignments(w http.ResponseWriter, r *http.Request, params ListInstanceLimitAssignmentsParams)
 	// CreateInstanceLimitAssignment Create a rule at the instance
 	// (POST /api/v1/limits/assignments)
-	CreateInstanceLimitAssignment(w http.ResponseWriter, r *http.Request)
+	CreateInstanceLimitAssignment(w http.ResponseWriter, r *http.Request, params CreateInstanceLimitAssignmentParams)
 	// DeleteInstanceLimitAssignment Delete a rule of the instance
 	// (DELETE /api/v1/limits/assignments/{id})
 	DeleteInstanceLimitAssignment(w http.ResponseWriter, r *http.Request, id string, params DeleteInstanceLimitAssignmentParams)
@@ -33378,7 +33598,7 @@ type ServerInterface interface {
 	ListLimitProfiles(w http.ResponseWriter, r *http.Request)
 	// CreateLimitProfile Create a profile
 	// (POST /api/v1/limits/profiles)
-	CreateLimitProfile(w http.ResponseWriter, r *http.Request)
+	CreateLimitProfile(w http.ResponseWriter, r *http.Request, params CreateLimitProfileParams)
 	// DeleteLimitProfile Delete a profile
 	// (DELETE /api/v1/limits/profiles/{key})
 	DeleteLimitProfile(w http.ResponseWriter, r *http.Request, key string, params DeleteLimitProfileParams)
@@ -33552,7 +33772,7 @@ type ServerInterface interface {
 	ListProjectCiMappings(w http.ResponseWriter, r *http.Request, projectKey string)
 	// CreateProjectCiMapping Create a CI mapping of a project
 	// (POST /api/v1/projects/{projectKey}/ci/mappings)
-	CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, projectKey string)
+	CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, projectKey string, params CreateProjectCiMappingParams)
 	// DeleteProjectCiMapping Delete a CI mapping of a project
 	// (DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name})
 	DeleteProjectCiMapping(w http.ResponseWriter, r *http.Request, projectKey string, issuer string, name string, params DeleteProjectCiMappingParams)
@@ -33567,7 +33787,7 @@ type ServerInterface interface {
 	ListProjectLimitAssignments(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params ListProjectLimitAssignmentsParams)
 	// CreateProjectLimitAssignment Create a rule at a project
 	// (POST /api/v1/projects/{projectKey}/limits/assignments)
-	CreateProjectLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
+	CreateProjectLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params CreateProjectLimitAssignmentParams)
 	// DeleteProjectLimitAssignment Delete a rule of a project
 	// (DELETE /api/v1/projects/{projectKey}/limits/assignments/{id})
 	DeleteProjectLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, id string, params DeleteProjectLimitAssignmentParams)
@@ -33681,7 +33901,7 @@ type ServerInterface interface {
 	ListRepositoryCleanupRules(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, params ListRepositoryCleanupRulesParams)
 	// CreateRepositoryCleanupRule Create a cleanup rule of a repository
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules)
-	CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
+	CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, params CreateRepositoryCleanupRuleParams)
 	// PreviewRepositoryCleanupRule Preview a cleanup rule of a repository that is not stored
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview)
 	PreviewRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
@@ -33837,7 +34057,7 @@ type ServerInterface interface {
 	ListRepositoryLimitAssignments(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params ListRepositoryLimitAssignmentsParams)
 	// CreateRepositoryLimitAssignment Create a rule at a repository
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments)
-	CreateRepositoryLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	CreateRepositoryLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params CreateRepositoryLimitAssignmentParams)
 	// DeleteRepositoryLimitAssignment Delete a rule of a repository
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/limits/assignments/{id})
 	DeleteRepositoryLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, id string, params DeleteRepositoryLimitAssignmentParams)
@@ -34089,7 +34309,7 @@ type ServerInterface interface {
 	ListPropertySets(w http.ResponseWriter, r *http.Request)
 	// CreatePropertySet Create a property set
 	// (POST /api/v1/property-sets)
-	CreatePropertySet(w http.ResponseWriter, r *http.Request)
+	CreatePropertySet(w http.ResponseWriter, r *http.Request, params CreatePropertySetParams)
 	// DeletePropertySet Delete a property set
 	// (DELETE /api/v1/property-sets/{name})
 	DeletePropertySet(w http.ResponseWriter, r *http.Request, name string, params DeletePropertySetParams)
@@ -36523,8 +36743,32 @@ func (siw *ServerInterfaceWrapper) CreateBastionLimitAssignment(w http.ResponseW
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateBastionLimitAssignmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateBastionLimitAssignment(w, r, name)
+		siw.Handler.CreateBastionLimitAssignment(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37134,8 +37378,35 @@ func (siw *ServerInterfaceWrapper) ListCiIssuers(w http.ResponseWriter, r *http.
 // CreateCiIssuer operation middleware
 func (siw *ServerInterfaceWrapper) CreateCiIssuer(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateCiIssuerParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateCiIssuer(w, r)
+		siw.Handler.CreateCiIssuer(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37621,6 +37892,27 @@ func (siw *ServerInterfaceWrapper) CreateCiMapping(w http.ResponseWriter, r *htt
 		return
 	}
 
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCiMapping(w, r, issuer, params)
 	}))
@@ -37822,6 +38114,159 @@ func (siw *ServerInterfaceWrapper) ReplaceCiMapping(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReplaceCiMapping(w, r, issuer, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCiProvisioningParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCiProvisioning(w, r, issuer, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) GetCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCiProvisioning(w, r, issuer, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) PutCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutCiProvisioningParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCiProvisioning(w, r, issuer, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38123,6 +38568,20 @@ func (siw *ServerInterfaceWrapper) ListCiProviders(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCiProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) ListCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCiProvisioning(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38455,8 +38914,35 @@ func (siw *ServerInterfaceWrapper) ListCleanupRules(w http.ResponseWriter, r *ht
 // CreateCleanupRule operation middleware
 func (siw *ServerInterfaceWrapper) CreateCleanupRule(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateCleanupRuleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateCleanupRule(w, r)
+		siw.Handler.CreateCleanupRule(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40202,8 +40688,35 @@ func (siw *ServerInterfaceWrapper) ListInstanceLimitAssignments(w http.ResponseW
 // CreateInstanceLimitAssignment operation middleware
 func (siw *ServerInterfaceWrapper) CreateInstanceLimitAssignment(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateInstanceLimitAssignmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateInstanceLimitAssignment(w, r)
+		siw.Handler.CreateInstanceLimitAssignment(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40524,8 +41037,35 @@ func (siw *ServerInterfaceWrapper) ListLimitProfiles(w http.ResponseWriter, r *h
 // CreateLimitProfile operation middleware
 func (siw *ServerInterfaceWrapper) CreateLimitProfile(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateLimitProfileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateLimitProfile(w, r)
+		siw.Handler.CreateLimitProfile(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43497,8 +44037,32 @@ func (siw *ServerInterfaceWrapper) CreateProjectCiMapping(w http.ResponseWriter,
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateProjectCiMappingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateProjectCiMapping(w, r, projectKey)
+		siw.Handler.CreateProjectCiMapping(w, r, projectKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43762,8 +44326,32 @@ func (siw *ServerInterfaceWrapper) CreateProjectLimitAssignment(w http.ResponseW
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateProjectLimitAssignmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateProjectLimitAssignment(w, r, projectKey)
+		siw.Handler.CreateProjectLimitAssignment(w, r, projectKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46168,8 +46756,32 @@ func (siw *ServerInterfaceWrapper) CreateRepositoryCleanupRule(w http.ResponseWr
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateRepositoryCleanupRuleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateRepositoryCleanupRule(w, r, projectKey, repoKey)
+		siw.Handler.CreateRepositoryCleanupRule(w, r, projectKey, repoKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49298,8 +49910,32 @@ func (siw *ServerInterfaceWrapper) CreateRepositoryLimitAssignment(w http.Respon
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateRepositoryLimitAssignmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateRepositoryLimitAssignment(w, r, projectKey, repoKey)
+		siw.Handler.CreateRepositoryLimitAssignment(w, r, projectKey, repoKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53795,8 +54431,35 @@ func (siw *ServerInterfaceWrapper) ListPropertySets(w http.ResponseWriter, r *ht
 // CreatePropertySet operation middleware
 func (siw *ServerInterfaceWrapper) CreatePropertySet(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreatePropertySetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePropertySet(w, r)
+		siw.Handler.CreatePropertySet(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61502,6 +62165,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.DeleteCiEveryJob)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.GetCiEveryJob)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.PutCiEveryJob)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/provisioning/{name}", wrapper.DeleteCiProvisioning)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/provisioning/{name}", wrapper.GetCiProvisioning)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/provisioning/{name}", wrapper.PutCiProvisioning)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/provisioning", wrapper.ListCiProvisioning)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/evaluate", wrapper.EvaluateCiMappings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/conditions:from-pick", wrapper.CiConditionFromPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/snippets/{kind}", wrapper.GetCiSnippet)

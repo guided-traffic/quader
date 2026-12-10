@@ -14,14 +14,14 @@
 -- failure is harmless.
 INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, actor_id, actor_name,
                          token_id, auth_method, source_ip, user_agent, trace_id, replica, endpoint,
-                         resource_type, resource_id, resource_name, repository, project, path, reason, details)
+                         resource_type, resource_id, resource_name, repository, project, path, reason, details, actor_ci)
 SELECT (e ->> 'id')::uuid, COALESCE(NULLIF(e ->> 'at', '')::timestamptz, now()), e ->> 'action',
        e ->> 'category', e ->> 'outcome', e ->> 'actor_type', NULLIF(e ->> 'actor_id', '')::uuid,
        NULLIF(e ->> 'actor_name', ''), NULLIF(e ->> 'token_id', '')::uuid, NULLIF(e ->> 'auth_method', ''),
        NULLIF(e ->> 'source_ip', '')::inet, NULLIF(e ->> 'user_agent', ''), NULLIF(e ->> 'trace_id', ''),
        NULLIF(e ->> 'replica', ''), NULLIF(e ->> 'endpoint', ''), NULLIF(e ->> 'resource_type', ''),
        NULLIF(e ->> 'resource_id', ''), NULLIF(e ->> 'resource_name', ''), NULLIF(e ->> 'repository', ''), NULLIF(e ->> 'project', ''), NULLIF(e ->> 'path', ''),
-       NULLIF(e ->> 'reason', ''), e -> 'details'
+       NULLIF(e ->> 'reason', ''), e -> 'details', NULLIF(e -> 'actor_ci', 'null'::jsonb)
   FROM jsonb_array_elements(sqlc.arg(events)::text::jsonb) AS e
 ON CONFLICT (occurred_at, id) DO NOTHING
 RETURNING id::text AS id, occurred_at;
@@ -53,7 +53,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
        COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
-       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
+       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details,
+       COALESCE(actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event
  WHERE occurred_at >= sqlc.arg(from_at)::text::timestamptz
    AND occurred_at < sqlc.arg(to_at)::text::timestamptz
@@ -84,7 +85,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
        COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
-       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
+       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details,
+       COALESCE(actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event
  WHERE occurred_at >= sqlc.arg(from_at)::text::timestamptz
    AND occurred_at < sqlc.arg(to_at)::text::timestamptz
@@ -142,7 +144,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
        COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
-       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
+       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details,
+       COALESCE(actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event
  WHERE id = sqlc.arg(id)::text::uuid
    AND occurred_at >= sqlc.arg(from_at)::text::timestamptz
@@ -186,7 +189,8 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
        COALESCE(e.trace_id, '')::text AS trace_id, COALESCE(e.replica, '')::text AS replica,
        COALESCE(e.endpoint, '')::text AS endpoint, COALESCE(e.resource_type, '')::text AS resource_type,
        COALESCE(e.resource_id, '')::text AS resource_id, COALESCE(e.resource_name, '')::text AS resource_name, COALESCE(e.repository, '')::text AS repository, COALESCE(e.project, '')::text AS project,
-       COALESCE(e.path, '')::text AS path, COALESCE(e.reason, '')::text AS reason, e.details
+       COALESCE(e.path, '')::text AS path, COALESCE(e.reason, '')::text AS reason, e.details,
+       COALESCE(e.actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event e
  WHERE e.occurred_at >= sqlc.arg(from_at)::text::timestamptz
    AND e.occurred_at < sqlc.arg(to_at)::text::timestamptz
@@ -283,7 +287,8 @@ SELECT c.ord::int AS ord, c.n::int AS n, c.k::text AS key,
        COALESCE(a.trace_id, '')::text AS trace_id, COALESCE(a.replica, '')::text AS replica,
        COALESCE(a.endpoint, '')::text AS endpoint, COALESCE(a.resource_type, '')::text AS resource_type,
        COALESCE(a.resource_id, '')::text AS resource_id, COALESCE(a.resource_name, '')::text AS resource_name, COALESCE(a.repository, '')::text AS repository, COALESCE(a.project, '')::text AS project,
-       COALESCE(a.path, '')::text AS path, COALESCE(a.reason, '')::text AS reason, a.details
+       COALESCE(a.path, '')::text AS path, COALESCE(a.reason, '')::text AS reason, a.details,
+       COALESCE(a.actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM chain c
   JOIN audit_event a ON a.occurred_at = c.occurred_at AND a.id = c.id
  ORDER BY c.ord, c.n;

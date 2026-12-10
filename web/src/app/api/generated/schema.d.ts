@@ -4300,6 +4300,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/issuers/{issuer}/provisioning/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The name of the provisioning choice within the issuer, immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a pipeline that provisions the installation
+         * @description One provisioning choice (R-CI-040): a mapping of the tier `provisioning` whose `provisioning` names the projects it
+         *     administers. The `ETag` is the mapping's `version`.
+         */
+        get: operations["getCiProvisioning"];
+        /**
+         * Choose a pipeline that provisions the installation
+         * @description Creates the choice and its principal `ci:<issuer>/provisioning:<name>` where the issuer has none of the name (without
+         *     `If-Match`, `201`) and replaces it where it has one (`If-Match` required: `428` without, `412` for a stale one; an
+         *     `If-Match` sent where there is none answers `412`), as the every-job mapping's `PUT` (Q-CI-89). The body is a mapping
+         *     with `provisioning` (required). The save rules of a writing mapping apply whatever the grants (R-CI-010, R-CI-011,
+         *     R-CI-012): the condition pins the repository by an immutable claim and the protected branch, `allowUnprotectedRefs` is
+         *     refused, and a choice whose condition does not test the environment saves with the warning
+         *     `provisioning_without_environment` where the issuer's CI system names one (Q-CI-122). A job the choice matches gets the
+         *     bundle of the provisioning token within `provisioning.projects` when its exchange names the scope item `admin`
+         *     (Q-CI-121, authorization.md Q-AUTHZ-445). Every replace ends the tokens of the choice (R-CI-017). Needs `ci:write`
+         *     besides `roles:write`; a CI token is refused `403 ci_token_restricted` (Q-AUTHZ-446).
+         */
+        put: operations["putCiProvisioning"];
+        post?: never;
+        /**
+         * Stop a pipeline provisioning the installation
+         * @description Deletes the choice and its principal and revokes the tokens it contributed to within the revocation bound (R-CI-017,
+         *     R-CI-040). `If-Match` is optional. Needs `ci:write` besides `roles:write`; a CI token is refused
+         *     `403 ci_token_restricted` (Q-AUTHZ-446).
+         */
+        delete: operations["deleteCiProvisioning"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ci/provisioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pipelines that provision the installation
+         * @description Every provisioning choice of every issuer (R-CI-040), by issuer and priority, each with `lastExchangeAt`, the newest
+         *     exchange it contributed to (null for none). The list is bounded by `ci.mappings.max_per_issuer` per issuer and is not
+         *     paged.
+         */
+        get: operations["listCiProvisioning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ci/issuers/{issuer}/evaluate": {
         parameters: {
             query?: never;
@@ -12516,6 +12583,20 @@ export interface components {
             tokenId: string | null;
             /** @description `bearer`, `basic`, `session`, `api_key`, `link`, or null. */
             authMethod: string | null;
+            ci?: components["schemas"]["AuditActorCI"];
+        };
+        /** @description The pipeline run of a CI token's event (`type: ci`, R-CI-040, authorization.md Q-AUTHZ-447): the issuer and the repository of the token and the run its ID token's claims named. Every member is a claim value; one the issuer's CI system does not name is absent. Absent for every other actor. */
+        AuditActorCI: {
+            /** @description The CI issuer's name. */
+            issuer: string;
+            repositoryId?: string;
+            repositoryPath?: string;
+            ref?: string;
+            environment?: string;
+            pipelineId?: string;
+            jobId?: string;
+            /** @description The login of the user who triggered the job. */
+            triggeredBy?: string;
         };
         AuditSource: {
             ip: string | null;
@@ -14430,6 +14511,9 @@ export interface components {
             readonly updatedAt?: string;
             readonly warnings?: components["schemas"]["CiWarning"][];
             readonly suspended?: boolean;
+            provisioning?: components["schemas"]["CiProvisioning"];
+            /** Format: date-time */
+            readonly lastExchangeAt?: string | null;
         };
         /** @description An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only. */
         CiMapping: {
@@ -14454,7 +14538,7 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
-            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `project:<key>` or `delegation:<id>` (R-CI-023). */
+            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023). */
             tier: string;
             /** @description The project key of a project mapping. */
             project?: string;
@@ -14473,6 +14557,19 @@ export interface components {
             /** @description The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise. */
             unconfirmedProtection: string | null;
             warnings?: components["schemas"]["CiWarning"][];
+            provisioning?: components["schemas"]["CiProvisioning"];
+            /**
+             * Format: date-time
+             * @description The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
+             */
+            lastExchangeAt?: string | null;
+        };
+        /** @description What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`). */
+        CiProvisioning: {
+            projects: "all" | string[];
+        };
+        CiProvisioningList: {
+            items: components["schemas"]["CiMapping"][];
         };
         /** @description What a pipeline's mappings pin (R-CI-036). */
         CiViewPin: {
@@ -14662,7 +14759,7 @@ export interface components {
         /** @description A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         CiWarning: {
             /** @enum {string} */
-            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked" | "derived_grants_read_only";
+            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked" | "derived_grants_read_only" | "provisioning_without_environment";
             pointer?: string;
             /** @description The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for (`scope_policy_grants_not_checked`); absent for the other codes. */
             names?: string[];
@@ -14673,7 +14770,7 @@ export interface components {
             claims: {
                 [key: string]: unknown;
             };
-            /** @description The `scope` request parameter of the exchange to narrow with. */
+            /** @description The `scope` request parameter of the exchange to narrow with; `admin` evaluates the provisioning choices too (R-CI-040). */
             scope?: string;
             /**
              * Format: int64
@@ -14855,7 +14952,7 @@ export interface components {
             subject_token_type: "urn:ietf:params:oauth:token-type:id_token" | "urn:ietf:params:oauth:token-type:jwt";
             /** @enum {string} */
             requested_token_type?: "urn:ietf:params:oauth:token-type:access_token";
-            /** @description Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2). */
+            /** @description Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2), and `admin`, which asks for a provisioning choice that matches the job (R-CI-040, Q-CI-121): `400 invalid_scope` [`scope_not_granted`] when none does, [`scope_malformed`] for `admin:<anything>`. The token's scope then holds `admin: true` and the answer's `scope` lists `admin` first. */
             scope?: string;
             /** @description Must equal the configured base URL. */
             audience?: string;
@@ -27167,8 +27264,9 @@ export interface operations {
              * @description The events of the range, oldest first. `application/x-ndjson`: one `AuditEvent` per line, each
              *     line a complete JSON object. `text/csv`: a header row, then one row per event with the columns
              *     `id`, `occurredAt`, `action`, `category`, `outcome`, `actorType`, `actorId`, `actorName`,
-             *     `tokenId`, `authMethod`, `sourceIp`, `userAgent`, `traceId`, `replica`, `endpoint`,
-             *     `resourceType`, `resourceId`, `repository`, `path`, `reason` and `details` (the JSON text); a
+             *     `tokenId`, `authMethod`, `sourceIp`, `userAgent`, `traceId`, `replica`, `endpoint`, `resourceType`,
+             *     `resourceId`, `resourceName`, `repository`, `path`, `reason`, `actorCi` (the JSON text of `actor.ci`, empty
+             *     for an actor that is no CI token) and `details` (the JSON text); a
              *     cell that would open as a formula in a spreadsheet starts with an apostrophe. The streamed
              *     bodies have no schema here because a line-delimited stream is not one JSON document.
              */
@@ -34649,7 +34747,10 @@ export interface operations {
     createCiIssuer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -35032,7 +35133,10 @@ export interface operations {
                 /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
                 tier?: components["parameters"]["CiTier"];
             };
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
                 issuer: string;
@@ -35482,6 +35586,154 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The name of the provisioning choice within the issuer, immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provisioning choice. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The name of the provisioning choice within the issuer, immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiMappingInput"];
+            };
+        };
+        responses: {
+            /** @description The provisioning choice after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            /** @description The provisioning choice was created. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The name of the provisioning choice within the issuer, immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provisioning choice is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provisioning choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiProvisioningList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -36074,7 +36326,10 @@ export interface operations {
     createProjectCiMapping: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
                 projectKey: string;
@@ -36796,7 +37051,10 @@ export interface operations {
     createPropertySet: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -46139,7 +46397,10 @@ export interface operations {
     createLimitProfile: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -46312,7 +46573,10 @@ export interface operations {
     createInstanceLimitAssignment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -46488,7 +46752,10 @@ export interface operations {
     createBastionLimitAssignment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description The registration name (R-BAS-004). */
                 name: string;
@@ -46673,7 +46940,10 @@ export interface operations {
     createProjectLimitAssignment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
                 projectKey: components["parameters"]["ProjectKey"];
@@ -46860,7 +47130,10 @@ export interface operations {
     createRepositoryLimitAssignment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
                 projectKey: components["parameters"]["ProjectKey"];
@@ -49085,7 +49358,10 @@ export interface operations {
     createRepositoryCleanupRule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
                 projectKey: components["parameters"]["ProjectKey"];
@@ -49573,7 +49849,10 @@ export interface operations {
     createCleanupRule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };

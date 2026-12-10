@@ -365,11 +365,11 @@ func (s *Store) SyncRetention(ctx context.Context, days int, log *slog.Logger) e
 }
 
 func entryOf(id string, at time.Time, action, category, outcome, actorType, actorID, actorName, tokenID, authMethod,
-	ip, ua, trace, replica, endpoint, rtype, rid, rname, repo, path, reason string, details []byte,
+	ip, ua, trace, replica, endpoint, rtype, rid, rname, repo, path, reason string, details, job []byte,
 ) Entry {
 	return Entry{
 		ID: id, OccurredAt: at, Action: action, Category: category, Outcome: Outcome(outcome),
-		Actor:  Actor{Kind: actorType, ID: actorID, Name: actorName, TokenID: tokenID, AuthMethod: authMethod},
+		Actor:  Actor{Kind: actorType, ID: actorID, Name: actorName, TokenID: tokenID, AuthMethod: authMethod, CI: jobOf(job)},
 		Source: Source{ClientAddr: ip, UserAgent: ua, TraceID: trace}, Replica: replica, Endpoint: endpoint,
 		Resource: Subject{Kind: rtype, ID: rid, Name: rname}, Repository: repo, Path: path, Reason: reason, Details: details,
 	}
@@ -378,29 +378,29 @@ func entryOf(id string, at time.Time, action, category, outcome, actorType, acto
 func fromNewest(r q.ListAuditEventsNewestRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details, r.ActorCi)
 }
 
 func fromOldest(r q.ListAuditEventsOldestRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details, r.ActorCi)
 }
 
 func fromGet(r q.GetAuditEventRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details, r.ActorCi)
 }
 
 func fromRows(r q.ListAuditRowsNewestRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details, r.ActorCi)
 }
 
 func fromMember(r q.ListAuditGroupMembersRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details, r.ActorCi)
 }

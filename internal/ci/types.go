@@ -52,6 +52,10 @@ const (
 	EveryJobName = claims.EveryJobName
 )
 
+// TierProvisioning is the tier of the provisioning choices (R-CI-040, Q-CI-120): mappings an administrator chooses, whose
+// principal is "<issuer>/provisioning:<name>", that contribute to a token only when the exchange asks for admin.
+const TierProvisioning = claims.TierProvisioning
+
 // ProjectTier is the tier of the mappings of one project (Q-CI-26): "project:<key>". Tiers combine by
 // union and each is first-match inside, so a project's mapping can neither shadow a system mapping nor
 // another project's.
@@ -149,6 +153,7 @@ func (i Issuer) FactsOf(m Mapping) claims.IssuerFacts {
 	f := i.Facts(m.Project)
 	f.EveryJob = m.Tier == TierEveryJob
 	f.Delegation = m.Delegation != ""
+	f.Provisioning = m.Tier == TierProvisioning
 	return f
 }
 
@@ -292,7 +297,16 @@ type Mapping struct {
 // PrincipalName is the name of the mapping's principal: "<issuer>/<name>" for a mapping of the system
 // tier, "<issuer>/<project>/<name>" for one of a project's tier (R-CI-009, Q-AUTHZ-214).
 func (m Mapping) PrincipalName() string {
-	return principalNameOf(m.Issuer, m.segment(), m.Name)
+	return principalNameOf(m.Issuer, m.segment(), nameInTier(m.Tier, m.Name))
+}
+
+// nameInTier is the last part of a mapping's principal name: the name, "provisioning:<name>" in the provisioning tier
+// (R-CI-040), which no other tier's name can be since a mapping's name holds no ":".
+func nameInTier(tier, name string) string {
+	if tier == TierProvisioning {
+		return claims.ProvisioningPrefix + name
+	}
+	return name
 }
 
 // segment is the middle part of the principal's name: the project key of a project's tier, the tier "delegation:<id>" of a
@@ -311,7 +325,7 @@ func (m Mapping) ShortName() string {
 	if seg := m.segment(); seg != "" {
 		return seg + "/" + m.Name
 	}
-	return m.Name
+	return nameInTier(m.Tier, m.Name)
 }
 
 // MappingOptions are the options of a mapping (R-CI-011, R-CI-012).

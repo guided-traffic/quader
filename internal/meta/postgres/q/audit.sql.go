@@ -215,7 +215,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
        COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
-       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
+       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details,
+       COALESCE(actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event
  WHERE id = $1::text::uuid
    AND occurred_at >= $2::text::timestamptz
@@ -253,6 +254,7 @@ type GetAuditEventRow struct {
 	Path         string
 	Reason       string
 	Details      json.RawMessage
+	ActorCi      json.RawMessage
 }
 
 // One event by id. The caller bounds occurred_at around the time a UUIDv7 id
@@ -290,6 +292,7 @@ func (q *Queries) GetAuditEvent(ctx context.Context, arg GetAuditEventParams) ([
 			&i.Path,
 			&i.Reason,
 			&i.Details,
+			&i.ActorCi,
 		); err != nil {
 			return nil, err
 		}
@@ -316,14 +319,14 @@ const insertAuditEvents = `-- name: InsertAuditEvents :many
 
 INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, actor_id, actor_name,
                          token_id, auth_method, source_ip, user_agent, trace_id, replica, endpoint,
-                         resource_type, resource_id, resource_name, repository, project, path, reason, details)
+                         resource_type, resource_id, resource_name, repository, project, path, reason, details, actor_ci)
 SELECT (e ->> 'id')::uuid, COALESCE(NULLIF(e ->> 'at', '')::timestamptz, now()), e ->> 'action',
        e ->> 'category', e ->> 'outcome', e ->> 'actor_type', NULLIF(e ->> 'actor_id', '')::uuid,
        NULLIF(e ->> 'actor_name', ''), NULLIF(e ->> 'token_id', '')::uuid, NULLIF(e ->> 'auth_method', ''),
        NULLIF(e ->> 'source_ip', '')::inet, NULLIF(e ->> 'user_agent', ''), NULLIF(e ->> 'trace_id', ''),
        NULLIF(e ->> 'replica', ''), NULLIF(e ->> 'endpoint', ''), NULLIF(e ->> 'resource_type', ''),
        NULLIF(e ->> 'resource_id', ''), NULLIF(e ->> 'resource_name', ''), NULLIF(e ->> 'repository', ''), NULLIF(e ->> 'project', ''), NULLIF(e ->> 'path', ''),
-       NULLIF(e ->> 'reason', ''), e -> 'details'
+       NULLIF(e ->> 'reason', ''), e -> 'details', NULLIF(e -> 'actor_ci', 'null'::jsonb)
   FROM jsonb_array_elements($1::text::jsonb) AS e
 ON CONFLICT (occurred_at, id) DO NOTHING
 RETURNING id::text AS id, occurred_at
@@ -393,7 +396,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
        COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
-       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
+       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details,
+       COALESCE(actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event
  WHERE occurred_at >= $1::text::timestamptz
    AND occurred_at < $2::text::timestamptz
@@ -462,6 +466,7 @@ type ListAuditEventsNewestRow struct {
 	Path         string
 	Reason       string
 	Details      json.RawMessage
+	ActorCi      json.RawMessage
 }
 
 // repository is the qualified name <project>/<key> and project the project key (Q-AUTHZ-209).
@@ -526,6 +531,7 @@ func (q *Queries) ListAuditEventsNewest(ctx context.Context, arg ListAuditEvents
 			&i.Path,
 			&i.Reason,
 			&i.Details,
+			&i.ActorCi,
 		); err != nil {
 			return nil, err
 		}
@@ -545,7 +551,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
        COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
-       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
+       COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details,
+       COALESCE(actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event
  WHERE occurred_at >= $1::text::timestamptz
    AND occurred_at < $2::text::timestamptz
@@ -614,6 +621,7 @@ type ListAuditEventsOldestRow struct {
 	Path         string
 	Reason       string
 	Details      json.RawMessage
+	ActorCi      json.RawMessage
 }
 
 // The same filters, oldest first (the export reads in this order).
@@ -670,6 +678,7 @@ func (q *Queries) ListAuditEventsOldest(ctx context.Context, arg ListAuditEvents
 			&i.Path,
 			&i.Reason,
 			&i.Details,
+			&i.ActorCi,
 		); err != nil {
 			return nil, err
 		}
@@ -726,7 +735,8 @@ SELECT c.ord::int AS ord, c.n::int AS n, c.k::text AS key,
        COALESCE(a.trace_id, '')::text AS trace_id, COALESCE(a.replica, '')::text AS replica,
        COALESCE(a.endpoint, '')::text AS endpoint, COALESCE(a.resource_type, '')::text AS resource_type,
        COALESCE(a.resource_id, '')::text AS resource_id, COALESCE(a.resource_name, '')::text AS resource_name, COALESCE(a.repository, '')::text AS repository, COALESCE(a.project, '')::text AS project,
-       COALESCE(a.path, '')::text AS path, COALESCE(a.reason, '')::text AS reason, a.details
+       COALESCE(a.path, '')::text AS path, COALESCE(a.reason, '')::text AS reason, a.details,
+       COALESCE(a.actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM chain c
   JOIN audit_event a ON a.occurred_at = c.occurred_at AND a.id = c.id
  ORDER BY c.ord, c.n
@@ -773,6 +783,7 @@ type ListAuditGroupMembersRow struct {
 	Path         string
 	Reason       string
 	Details      json.RawMessage
+	ActorCi      json.RawMessage
 }
 
 // The items of groups (R-OPS-055, R-OPS-056): from each start event of starts (a JSON array of {"ord", "id", "at"}, at as RFC 3339
@@ -829,6 +840,7 @@ func (q *Queries) ListAuditGroupMembers(ctx context.Context, arg ListAuditGroupM
 			&i.Path,
 			&i.Reason,
 			&i.Details,
+			&i.ActorCi,
 		); err != nil {
 			return nil, err
 		}
@@ -848,7 +860,8 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
        COALESCE(e.trace_id, '')::text AS trace_id, COALESCE(e.replica, '')::text AS replica,
        COALESCE(e.endpoint, '')::text AS endpoint, COALESCE(e.resource_type, '')::text AS resource_type,
        COALESCE(e.resource_id, '')::text AS resource_id, COALESCE(e.resource_name, '')::text AS resource_name, COALESCE(e.repository, '')::text AS repository, COALESCE(e.project, '')::text AS project,
-       COALESCE(e.path, '')::text AS path, COALESCE(e.reason, '')::text AS reason, e.details
+       COALESCE(e.path, '')::text AS path, COALESCE(e.reason, '')::text AS reason, e.details,
+       COALESCE(e.actor_ci, 'null'::jsonb)::jsonb AS actor_ci
   FROM audit_event e
  WHERE e.occurred_at >= $1::text::timestamptz
    AND e.occurred_at < $2::text::timestamptz
@@ -942,6 +955,7 @@ type ListAuditRowsNewestRow struct {
 	Path         string
 	Reason       string
 	Details      json.RawMessage
+	ActorCi      json.RawMessage
 }
 
 // The rows of the audit log's screen (R-OPS-055, R-OPS-056): the events of ListAuditEventsNewest, newest first, leaving out every
@@ -1006,6 +1020,7 @@ func (q *Queries) ListAuditRowsNewest(ctx context.Context, arg ListAuditRowsNewe
 			&i.Path,
 			&i.Reason,
 			&i.Details,
+			&i.ActorCi,
 		); err != nil {
 			return nil, err
 		}

@@ -251,6 +251,7 @@ type AuditEvent struct {
 	Reason       pgtype.Text
 	Details      json.RawMessage
 	ResourceName pgtype.Text
+	ActorCi      json.RawMessage
 }
 
 type AuditPolicy struct {

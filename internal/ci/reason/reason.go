@@ -120,6 +120,9 @@ const (
 	// WarnDerivedGrantsReadOnly: the mapping's service accounts and claim groups give read only, because the mapping
 	// fails the write rules as if it wrote (R-CI-024, Q-CI-100).
 	WarnDerivedGrantsReadOnly Reason = "derived_grants_read_only"
+	// WarnProvisioningWithoutEnvironment: a provisioning choice pins no environment on an issuer whose CI system names one, so
+	// every job of its branch provisions when it asks for admin (R-CI-040, Q-CI-122).
+	WarnProvisioningWithoutEnvironment Reason = "provisioning_without_environment"
 )
 
 // The save rules of the grant kinds derived from the job's subject (R-CI-024, Q-CI-99 to Q-CI-103).

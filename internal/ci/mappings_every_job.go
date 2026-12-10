@@ -19,8 +19,11 @@ func everyJobTier() tierRef { return tierRef{tier: TierEveryJob} }
 // mappingOfTierNotFound is the 404 of a mapping the tier does not hold: the every-job tier's says that the issuer has
 // no every-job mapping.
 func mappingOfTierNotFound(issuer, tier, name string) error {
-	if tier == TierEveryJob {
+	switch tier {
+	case TierEveryJob:
 		return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("The CI issuer %q has no every-job mapping: only jobs that a mapping matches receive a token.", issuer))
+	case TierProvisioning:
+		return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("The CI issuer %q has no provisioning choice %q.", issuer, name))
 	}
 	return mappingNotFound(issuer, name)
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -100,16 +101,28 @@ type cleanupRuleBody struct {
 }
 
 func (s *Server) cleanupReadRuleBody(w http.ResponseWriter, r *http.Request) (cleanup.Input, error) {
+	in, _, err := s.cleanupReadRuleBodyRaw(w, r)
+	return in, err
+}
+
+// cleanupReadRuleBodyRaw is cleanupReadRuleBody that also returns the body as read, which an idempotent create
+// fingerprints (R-API-014).
+func (s *Server) cleanupReadRuleBodyRaw(w http.ResponseWriter, r *http.Request) (cleanup.Input, []byte, error) {
 	if err := requireJSON(r, MediaJSON); err != nil {
-		return cleanup.Input{}, err
+		return cleanup.Input{}, nil, err
 	}
 	body, err := readOptionalBody(w, r, s.bodyLimit())
 	if err != nil {
-		return cleanup.Input{}, err
+		return cleanup.Input{}, nil, err
 	}
 	if body == nil {
-		return cleanup.Input{}, errs.E(errs.Invalid, errs.CodeInvalid, "The request needs a body: the cleanup rule.")
+		return cleanup.Input{}, nil, errs.E(errs.Invalid, errs.CodeInvalid, "The request needs a body: the cleanup rule.")
 	}
+	in, err := cleanupInputOf(body)
+	return in, body, err
+}
+
+func cleanupInputOf(body []byte) (cleanup.Input, error) {
 	var b cleanupRuleBody
 	if err := StrictUnmarshal(body, &b); err != nil {
 		return cleanup.Input{}, err
@@ -351,18 +364,31 @@ func (s *Server) cleanupListRules(w http.ResponseWriter, r *http.Request, repoID
 func (s *Server) cleanupCreateRule(w http.ResponseWriter, r *http.Request, t cleanup.Target) {
 	svc, _, err := s.cleanupSvc()
 	var in cleanup.Input
+	var body []byte
 	if err == nil {
-		in, err = s.cleanupReadRuleBody(w, r)
+		in, body, err = s.cleanupReadRuleBodyRaw(w, r)
 	}
-	var rule cleanup.Rule
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
 	if err == nil {
-		rule, err = svc.Create(r.Context(), t, cleanupCaller(r), in)
+		// Idempotent with Idempotency-Key (R-API-014).
+		c := cleanupCaller(r)
+		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			rule, err := svc.CreateTx(ctx, tx, t, c, in)
+			if err != nil {
+				return Outcome{}, err
+			}
+			rep, err := s.cleanupRuleRep(ctx, rule, false)
+			if err != nil {
+				return Outcome{}, err
+			}
+			return Outcome{Status: http.StatusCreated, Body: rep, Header: map[string]string{"ETag": ETag(rule.Revision, "")}}, nil
+		}})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	s.cleanupWriteRule(w, r, http.StatusCreated, rule, false)
 }
 
 func (s *Server) cleanupReplaceRule(w http.ResponseWriter, r *http.Request, t cleanup.Target, cur cleanup.Rule) {
@@ -578,7 +604,7 @@ func (s *Server) ListRepositoryCleanupRules(w http.ResponseWriter, r *http.Reque
 }
 
 // CreateRepositoryCleanupRule implements POST …/cleanup-rules.
-func (s *Server) CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey string, repoKey string) {
+func (s *Server) CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey string, repoKey string, _ gen.CreateRepositoryCleanupRuleParams) {
 	repo, err := s.cleanupRepo(r.Context(), projectKey, repoKey, true)
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -683,7 +709,7 @@ func (s *Server) ListCleanupRules(w http.ResponseWriter, r *http.Request, _ gen.
 }
 
 // CreateCleanupRule implements POST /api/v1/cleanup-rules.
-func (s *Server) CreateCleanupRule(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CreateCleanupRule(w http.ResponseWriter, r *http.Request, _ gen.CreateCleanupRuleParams) {
 	s.cleanupCreateRule(w, r, cleanup.Target{})
 }
 

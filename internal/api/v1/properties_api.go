@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -191,23 +193,37 @@ func (s *Server) ListPropertySets(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreatePropertySet implements POST /api/v1/property-sets.
-func (s *Server) CreatePropertySet(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CreatePropertySet(w http.ResponseWriter, r *http.Request, _ gen.CreatePropertySetParams) {
 	svc, err := s.propertySets()
+	var body []byte
+	if err == nil {
+		body, err = ReadBody(w, r, MediaJSON, s.bodyLimit())
+	}
 	var in gen.PropertySetInput
 	if err == nil {
-		err = DecodeJSON(w, r, &in, s.bodyLimit())
+		err = StrictUnmarshal(body, &in)
 	}
-	var set sets.Set
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
 	if err == nil {
-		set, err = svc.Create(r.Context(), edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), propertySetIn(in))
+		// Idempotent with Idempotency-Key (R-API-014).
+		actor := edge.ActorFrom(httpcaller.PrincipalFrom(r.Context()))
+		base := httpserver.InfoFrom(r.Context()).BaseURL
+		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			set, err := svc.CreateTx(ctx, tx, actor, propertySetIn(in))
+			if err != nil {
+				return Outcome{}, err
+			}
+			return Outcome{
+				Status: http.StatusCreated, Body: propertySetRep(set),
+				Header: map[string]string{"ETag": ETag(set.Revision, ""), "Location": base + "/api/v1/property-sets/" + url.PathEscape(set.Name)},
+			}, nil
+		}})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	SetETag(w, set.Revision, "")
-	w.Header().Set("Location", httpserver.InfoFrom(r.Context()).BaseURL+"/api/v1/property-sets/"+url.PathEscape(set.Name))
-	writeJSON(w, r, http.StatusCreated, propertySetRep(set))
 }
 
 // GetPropertySet implements GET /api/v1/property-sets/{name}.

@@ -6,7 +6,7 @@ Q-TFP-17 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the pack
 [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
-[authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-447.
+[authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-450, built in its server and API on 2026-12-10.
 
 The owner, 2026-12-10: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform Module/Provider brauchen um damit die
 provisionierung über die Pipeline laufen kann." And the same day: "Bedenke bitte dass wir für die Provisionierung von Quader zwar Token
@@ -63,11 +63,11 @@ member its create and its replace take, so a refresh finds drift and an import f
 | `quader_project` | `POST /api/v1/projects`, `GET\|PUT\|DELETE /api/v1/projects/{projectKey}`, `PUT …/visibility` | ETag on create and read, `Idempotency-Key`, read gives every input; the level changes only through `…/visibility` with `If-Match`; `owners` is taken on create only | nothing: owners are members (`quader_project_member`) | first |
 | `quader_project_member` | `GET …/members`, `PUT\|DELETE …/members/{principalRef}` | `PUT` sets the role and is idempotent | no read of one member and no ETag on the list: the provider reads the list once per project and run | first |
 | `quader_repository` | `POST /api/v1/projects/{projectKey}/repositories`, `GET\|PATCH\|DELETE …/{repoKey}`, `GET …/repository-defaults` | ETag, merge patch with `If-Match`, `Idempotency-Key` on create and delete, delete answers 202 with a job; read gives every input, the secret as `{"set": true}`; `409 shadowing_unconfirmed` names the confirmation | nothing | first |
-| `quader_project_policy` | `POST\|GET …/projects/{projectKey}/policies`, `GET\|PUT\|PATCH\|DELETE …/{name}` | ETag, `If-Match`, read gives every input | `Idempotency-Key` on create (R-API-014, an implementation gap) | first |
-| `quader_project_ci_mapping` | `POST\|GET …/projects/{projectKey}/ci/mappings`, `GET\|PUT\|DELETE …/{issuer}/{name}` | ETag on create and read, `If-Match` on replace, read gives every input | `Idempotency-Key` on create (implementation gap) | first |
-| `quader_ci_mapping` | `POST\|GET /api/v1/ci/issuers/{issuer}/mappings`, `GET\|PUT\|DELETE …/{name}` | as above | `Idempotency-Key` on create (implementation gap) | first |
+| `quader_project_policy` | `POST\|GET …/projects/{projectKey}/policies`, `GET\|PUT\|PATCH\|DELETE …/{name}` | ETag, `If-Match`, `Idempotency-Key` on create, read gives every input | nothing | first |
+| `quader_project_ci_mapping` | `POST\|GET …/projects/{projectKey}/ci/mappings`, `GET\|PUT\|DELETE …/{issuer}/{name}` | ETag on create and read, `If-Match` on replace, `Idempotency-Key` on create, read gives every input | nothing | first |
+| `quader_ci_mapping` | `POST\|GET /api/v1/ci/issuers/{issuer}/mappings`, `GET\|PUT\|DELETE …/{name}` | as above | nothing | first |
 | data `quader_project`, `quader_repository`, `quader_ci_issuer`, `quader_repository_defaults` | the reads above, `GET /api/v1/ci/issuers/{name}` | | | first |
-| `quader_cleanup_rule` | cleanup rules of a repository | ETag, read gives every input | `Idempotency-Key` on create | later |
+| `quader_cleanup_rule` | cleanup rules of a repository | ETag, `Idempotency-Key` on create (R-API-014, Q-API-506), read gives every input | nothing | later |
 | `quader_service_account`, `quader_group`, `quader_group_member` | identities of the instance and of a project | read gives every input but a group's initial `members`; no ETag on the 201 of either | the ETag on the 201 (read after create meanwhile) | later |
 | ephemeral `quader_technical_token` | technical tokens of a service account | the secret once at create | the read lacks `ttlSeconds`, `expiresAt`, `scope`, `selfRotatable`; a token is a credential, which a CI token never issues (Q-AUTHZ-446) | later |
 | `quader_policy`, `quader_role_binding` | global policies, role bindings | read gives every input | a role binding is never written by a CI token (Q-AUTHZ-446) | later, static token only for bindings |
@@ -415,6 +415,9 @@ Acceptance criteria:
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 13 measured for TFP-3's four tests, plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor | tokens of `test/cistub` | about 6 |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 12 measured for TFP-3's |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b |
+| Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
+| Nightly | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60 |
 
 No end-to-end set on the kind cluster: the provider is a client of the API, and the stack in process shows everything it does. A
 format adds one unit row and nothing to the integration area.

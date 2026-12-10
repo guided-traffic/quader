@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/store"
 	"github.com/guided-traffic/quader/internal/limits/usage"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -98,7 +99,7 @@ func (s *Server) snapshot(ctx context.Context) (LimitsServices, limits.Snapshot,
 
 func limitsActor(r *http.Request) audit.Actor {
 	p := httpcaller.PrincipalFrom(r.Context())
-	return audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name}
+	return audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name, CI: authz.ActorCI(p.CI)}
 }
 
 var profileKeyRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
@@ -186,25 +187,47 @@ func (s *Server) ListLimitProfiles(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateLimitProfile implements POST /api/v1/limits/profiles.
-func (s *Server) CreateLimitProfile(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+// It is idempotent with Idempotency-Key (R-API-014): the answer is built in the create's transaction.
+func (s *Server) CreateLimitProfile(w http.ResponseWriter, r *http.Request, _ gen.CreateLimitProfileParams) {
 	l, err := s.limitsServices()
+	var body []byte
+	if err == nil {
+		body, err = ReadBody(w, r, MediaJSON, s.bodyLimit())
+	}
 	var in profileWrite
 	if err == nil {
-		err = DecodeJSON(w, r, &in, s.bodyLimit())
+		err = StrictUnmarshal(body, &in)
 	}
 	var p limits.Profile
 	if err == nil {
 		p, err = profileFromWrite(in, true)
 	}
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
 	if err == nil {
-		err = l.Store.CreateProfile(ctx, limitsActor(r), p)
+		actor := limitsActor(r)
+		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			if err := l.Store.CreateProfileTx(ctx, tx, actor, p); err != nil {
+				return Outcome{}, err
+			}
+			snap, err := l.Store.SnapshotTx(ctx, tx)
+			if err != nil {
+				return Outcome{}, err
+			}
+			created, ok := findProfile(snap, p.Key)
+			if !ok {
+				return Outcome{}, profileNotFound()
+			}
+			return Outcome{
+				Status: http.StatusCreated, Body: s.profileRep(ctx, l, created, [2]int64{}),
+				Header: map[string]string{"ETag": ETag(created.Version, ""), "Location": "/api/v1/limits/profiles/" + created.Key},
+			}, nil
+		}})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	s.answerProfile(w, r, l, p.Key, http.StatusCreated)
 }
 
 func profileFromWrite(in profileWrite, create bool) (limits.Profile, error) {
@@ -657,9 +680,13 @@ func (s *Server) createRuleLimit(w http.ResponseWriter, r *http.Request, at plac
 	if err == nil {
 		place, _, err = s.limitPlace(ctx, l, at)
 	}
+	var body []byte
+	if err == nil {
+		body, err = ReadBody(w, r, MediaJSON, s.bodyLimit())
+	}
 	var in ruleWrite
 	if err == nil {
-		err = DecodeJSON(w, r, &in, s.bodyLimit())
+		err = StrictUnmarshal(body, &in)
 	}
 	rule := limits.Rule{Place: place, Profile: in.Profile, Overrides: in.Overrides, Note: in.Note}
 	if err == nil {
@@ -668,14 +695,31 @@ func (s *Server) createRuleLimit(w http.ResponseWriter, r *http.Request, at plac
 	if err == nil {
 		err = s.checkRule(ctx, l, snap, x, &rule)
 	}
+	if err == nil && s.idem == nil {
+		err = unavailable("The idempotency store")
+	}
 	if err == nil {
-		err = l.Store.CreateRule(ctx, limitsActor(r), &rule)
+		// Idempotent with Idempotency-Key (R-API-014): the answer is built in the create's transaction.
+		actor := limitsActor(r)
+		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			created := rule
+			if err := l.Store.CreateRuleTx(ctx, tx, actor, &created); err != nil {
+				return Outcome{}, err
+			}
+			after, err := l.Store.SnapshotTx(ctx, tx)
+			if err != nil {
+				return Outcome{}, err
+			}
+			rep, version, err := s.ruleBody(ctx, l, after, place, created.ID)
+			if err != nil {
+				return Outcome{}, err
+			}
+			return Outcome{Status: http.StatusCreated, Body: rep, Header: map[string]string{"ETag": ETag(version, "")}}, nil
+		}})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
 	}
-	s.answerRule(w, r, l, place, rule.ID, http.StatusCreated)
 }
 
 // checkRule applies the rules of R-LIM-011 and R-LIM-016 to a rule before it is written: the profile exists, the overrides
@@ -703,26 +747,32 @@ func (s *Server) checkRule(ctx context.Context, l LimitsServices, snap limits.Sn
 func (s *Server) answerRule(w http.ResponseWriter, r *http.Request, l LimitsServices, place limits.Place, id string, status int) {
 	ctx := r.Context()
 	snap, err := l.Store.Snapshot(ctx)
+	var rep map[string]any
+	var version int64
+	if err == nil {
+		rep, version, err = s.ruleBody(ctx, l, snap, place, id)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	x := limits.NewIndex(snap)
-	for _, rule := range snap.Rules {
-		if rule.ID == id && samePlace(rule.Place, place) {
-			var refs nameRefs
-			refs.rule(rule)
-			n, err := s.names(ctx, l, refs)
-			if err != nil {
-				httpserver.Problem(w, r, err)
-				return
-			}
-			SetETag(w, rule.Version, "")
-			writeJSON(w, r, status, s.ruleRep(ctx, l, n, x, rule))
-			return
-		}
+	SetETag(w, version, "")
+	writeJSON(w, r, status, rep)
+}
+
+// ruleBody is the representation of the rule id of the place in snap, with its version.
+func (s *Server) ruleBody(ctx context.Context, l LimitsServices, snap limits.Snapshot, place limits.Place, id string) (map[string]any, int64, error) {
+	rule, ok := findRule(snap, place, id)
+	if !ok {
+		return nil, 0, ruleNotFound()
 	}
-	httpserver.Problem(w, r, ruleNotFound())
+	var refs nameRefs
+	refs.rule(rule)
+	n, err := s.names(ctx, l, refs)
+	if err != nil {
+		return nil, 0, err
+	}
+	return s.ruleRep(ctx, l, n, limits.NewIndex(snap), rule), rule.Version, nil
 }
 
 func findRule(snap limits.Snapshot, place limits.Place, id string) (limits.Rule, bool) {
@@ -825,7 +875,7 @@ func (s *Server) ListInstanceLimitAssignments(w http.ResponseWriter, r *http.Req
 }
 
 // CreateInstanceLimitAssignment implements POST /api/v1/limits/assignments.
-func (s *Server) CreateInstanceLimitAssignment(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CreateInstanceLimitAssignment(w http.ResponseWriter, r *http.Request, _ gen.CreateInstanceLimitAssignmentParams) {
 	s.createRuleLimit(w, r, placeAt{})
 }
 
@@ -850,7 +900,7 @@ func (s *Server) ListProjectLimitAssignments(w http.ResponseWriter, r *http.Requ
 }
 
 // CreateProjectLimitAssignment implements POST /api/v1/projects/{projectKey}/limits/assignments.
-func (s *Server) CreateProjectLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey string) {
+func (s *Server) CreateProjectLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey string, _ gen.CreateProjectLimitAssignmentParams) {
 	s.createRuleLimit(w, r, placeAt{project: projectKey})
 }
 
@@ -875,7 +925,7 @@ func (s *Server) ListRepositoryLimitAssignments(w http.ResponseWriter, r *http.R
 }
 
 // CreateRepositoryLimitAssignment implements POST …/repositories/{repoKey}/limits/assignments.
-func (s *Server) CreateRepositoryLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey, repoKey string) {
+func (s *Server) CreateRepositoryLimitAssignment(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, _ gen.CreateRepositoryLimitAssignmentParams) {
 	s.createRuleLimit(w, r, placeAt{project: projectKey, repo: repoKey})
 }
 
@@ -900,7 +950,7 @@ func (s *Server) ListBastionLimitAssignments(w http.ResponseWriter, r *http.Requ
 }
 
 // CreateBastionLimitAssignment implements POST /api/v1/bastions/{name}/limits/assignments (R-LIM-043).
-func (s *Server) CreateBastionLimitAssignment(w http.ResponseWriter, r *http.Request, name string) {
+func (s *Server) CreateBastionLimitAssignment(w http.ResponseWriter, r *http.Request, name string, _ gen.CreateBastionLimitAssignmentParams) {
 	s.createRuleLimit(w, r, placeAt{bastion: name})
 }
 
