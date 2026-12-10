@@ -304,8 +304,10 @@ Tests and what they cost (each run once):
 | `TestR_CUR_016_TheReplayOfADiscardReadsItsEntry` (`internal/remotecuration/retention`) | unit | milliseconds | none |
 | `TestR_CUR_014_AnExaminationIsStoredScannedAndNotDelivered`, `TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined`, `TestR_CUR_016_WhatWasExaminedIsRemovedAfterItsDaysOrADiscard` (area `npm`) | integration | about 2 s, 6 s and 3 s | the stub's corpus: four tarballs of a few kilobytes |
 | `TestR_CUR_016_ADiscardAfterARestorePointIsReplayed` (area `backup`) | integration | about 1 s | two examination rows, no artifact |
+| `TestR_CUR_019_TheOpenRequestsGaugeReadsTheOpenEntriesAtTheDispatch` (`internal/remotecuration/queue`): the dispatch sets the gauge from the rows | unit | milliseconds | none |
+| `TestR_CUR_019_TheOpenRequestsGaugeCountsTheOpenEntriesOfEachRepository` (area `postgres`): `OpenRequests` counts the open entries per repository, none of another state | integration | about 1.7 s, the migration of a fresh database | six request rows of three repositories |
 
-What a leg gains: the unit job well under a second; the integration shards about 12 s (npm 11 s, backup 1 s). No format adds anything:
+What a leg gains: the unit job well under a second; the integration shards about 14 s (npm 11 s, postgres 1.7 s, backup 1 s). No format adds anything:
 the examination, the discard and the retention are the same for every format with a remote class (Q-CUR-140).
 
 ## R5a and R5b · The screens
