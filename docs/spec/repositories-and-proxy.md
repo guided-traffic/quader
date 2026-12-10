@@ -512,7 +512,9 @@ Priority: **MVP** · Covers: REPO-053, RMT-002, API-052
 - A format's data port may add rows in that transaction: the repository service runs the creation hook the composition root
   registered for the format, after the repository row and before the audit event, and its error rolls the creation back (a Debian
   local or virtual repository gets its first signing key this way, [formats/debian.md](formats/debian.md) R-DEB-015,
-  [Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository)).
+  [Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository), and so does a Terraform
+  local repository, [formats/terraform.md](formats/terraform.md) R-TF-008,
+  [Q-REPO-520](#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one)).
 - The repository belongs to the project of the path from the transaction that creates it; a `project` member in the
   body that names another project answers 422 `validation_failed` with `immutable` at `/project`. A virtual repository's
   members are bare keys of the same project or `upstream/<key>` (R-REPO-017, R-REPO-071), its deploy target a bare key of the
@@ -11763,6 +11765,27 @@ Context: `RateLimitOf` keeps `RateLimit` and `RateLimit-Policy` for display and 
 **Choice:** (b).
 
 **Applied in the spec:** R-REPO-078 rule 4.
+
+### Q-REPO-520 · A local Terraform repository gets its signing key from the creation hook, and only a local one
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: every provider version of a local Terraform repository is signed by the repository's key at its publish
+([formats/terraform.md](formats/terraform.md) R-TF-008); a remote serves the upstream's signature (R-TF-016) and a virtual repository its
+members' (R-TF-020), so neither signs. Q-REPO-273 gave a format's data port the seam to add rows in the creating transaction.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The creation hook of Q-REPO-273 generates the key for the class `local` only (chosen) | `bindTerraformCreateHook` registers the hook for `terraform`; it returns at once for another class | No window without a key; the same seam as Debian's; a remote and a virtual repository hold no private key they never use | A key of a few kilobytes per local repository that may never hold a provider |
+| (b) The first provider publish generates the key | Lazy | No key for a repository of modules alone | Two first publishes race to create it; `signing-key.asc` and the key panel have nothing to show until then; an RSA generation inside a publish |
+| (c) A key for every class | Uniform | — | A private key that nothing signs with is a secret to keep for nothing |
+
+**Choice:** (a). A publish to a repository that has no primary key (none can exist through the API) answers `409` `conflict` and stores
+nothing.
+
+**Applied in the spec:** R-REPO-009 (above), [formats/terraform.md](formats/terraform.md) R-TF-008. Code: `bindTerraformCreateHook` of
+[wire_formats.go](../../internal/app/wire_formats.go), `CreateFirstKey` of
+[formatdata/terraform/keys.go](../../internal/formatdata/terraform/keys.go).
 
 ### Q-REPO-530 · The delete of a repository whose claims decided names asks first
 

@@ -335,6 +335,11 @@ R-VULN-026, from M4b) stay `data`: triage is work people did and cannot be fetch
 the advisory tables are empty after a restore no evaluation resolves a finding, so restored blocks
 hold until the first complete import (R-VULN-011).
 
+The Terraform format's tables ([formats/terraform.md](formats/terraform.md) R-TF-008, R-TF-011) are all `data`: `tf_versions`,
+`tf_files` and `tf_tombstones` because a restore must bring back the tombstones no reindex could, and `tf_signing_keys` because a
+provider version's stored signature verifies only with the key of the same snapshot, so the keys go and come with the versions they
+signed. The private key stays sealed in the export, as every column of R-ARCH-021 does.
+
 `quader migrate up` checks the registry after it has applied the migrations: it compares the tables of the schema with
 `tables.Default()` and refuses with exit `3`, naming the unregistered tables, so an installation never runs with a
 table that no backup classifies. The check is built in M0 (the `cmd/quader` binary links the blob, cluster and jobs

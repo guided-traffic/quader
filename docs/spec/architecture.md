@@ -760,7 +760,7 @@ quader/
 │   │   ├── generic/
 │   │   ├── npm/
 │   │   ├── nuget/
-│   │   └── terraform/           # the Terraform module registry (formats/terraform.md); version/ the version grammar and order (leaf layer)
+│   │   └── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order (leaf layer)
 │   ├── proxy/                   # remote fetch engine
 │   │   ├── upstream/            # per-remote HTTP clients, credentials, hop policy
 │   │   └── invalidation/        # invalidation set, fold task
@@ -789,7 +789,7 @@ quader/
 │   ├── remotecuration/          # the curation of a remote repository: the vocabulary and the ports, the rules, the catalogue's engine, the queue, the requests, the retention (remote-curation.md)
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
 │   │   ├── npm/
-│   │   └── terraform/           # tf_versions, tf_files, tf_tombstones and the job terraform-reindex (formats/terraform.md R-TF-011)
+│   │   └── terraform/           # tf_versions, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
 │   ├── blob/                    # BlobStore interface, spool, digests
 │   │   ├── object/              # the object-store port (Store, its values and error kinds)
 │   │   ├── s3/                  # the S3 client; s3target/ the backup target and the restore's blob sink over it

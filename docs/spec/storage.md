@@ -1730,13 +1730,14 @@ What each format declares (the clients' behaviour read on 2026-11-22 in their so
 | NuGet | `nuget.flatcontainer.nupkg`, `nuget.flatcontainer.nuspec`, `nuget.flatcontainer.embedded`, `nuget.symbols` | does not check | | no check found; the client's own handling beyond .NET's `HttpClientHandler` was not read | the NuGet client |
 | Debian | `deb.pool.get`, `deb.members.get`, `deb.flat.file`, `deb.dists.by_hash` | does not check | | apt checks a file against the signed index, but its hash path was not read | apt: a builder may add the case to the leg `apt` and then declare it |
 | generic | (no routes; `/files/`) | never | | `curl` checks nothing; `/files/` is never a link (R-STOR-070) | |
+| Terraform | `terraform.module.archive`, `terraform.provider.file` | does not check | | a module: Terraform and OpenTofu record no hash of a module, so nothing compares it; a provider zip: both clients compare it with `shasum` and with its line of `SHA256SUMS` (R-TF-007), and the route serves `SHA256SUMS` and its signature too, which no digest covers | Terraform and OpenTofu refusing a zip altered in the bucket: the case the e2e set `terraform` adds (TF-5) before the zip's route may declare ([formats/terraform.md](formats/terraform.md#deferred)) |
 | ClamAV definitions | `clamav.container.get`, `clamav.signature.get` | cannot declare: the routes are `Metadata` | | `freshclam` was not researched | |
 
 Acceptance criteria:
 
 - Unit (`internal/formats`, `internal/formats/formattest`): `Register` refuses a declaring `Metadata` route and a declaration without
   evidence (`TestR_STOR_071_RegisterRefusesADeclarationItCannotHold`); each defect fails check 20 and no other check, with the exemption
-  another check grants its route (Q-STOR-296); OCI, npm, NuGet, Debian, Ansible Galaxy, the ClamAV definitions and generic pass it, in
+  another check grants its route (Q-STOR-296); OCI, npm, NuGet, Debian, Ansible Galaxy, Terraform, the ClamAV definitions and generic pass it, in
   each format's `TestR_ARCH_010_Conformance` (`TestR_STOR_071_KitCheck20`).
 - Unit (`internal/formats/all`): the table names `oci.blob.get` and `ansible.artifact.get` and no other route
   (`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`).

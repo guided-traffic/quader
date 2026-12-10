@@ -1,10 +1,11 @@
 # The Terraform format
 
 The format `terraform` ([formats/terraform.md](../spec/formats/terraform.md)): the registry protocols of Terraform and OpenTofu. Built is
-the local class with modules (TF-3): the publish of a module archive, discovery on a host bound to the repository and by path, the module
-registry protocol with the download grant on `X-Terraform-Get`, delete, restore and reindex. Providers and the client setup of the plan
-are not built yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
-[security/terraform.md](../security/terraform.md).
+the local class with modules (TF-3) and providers (TF-4): the publish of a module archive and of a provider release, discovery on a host
+bound to the repository and by path, the module and provider registry protocols with the download grant on every URL a client fetches
+without its credential, the repository's signing key, delete, restore and the reindex of modules. The client setup, remotes and virtual
+repositories of the plan are not built yet; the status line of each requirement says which package builds what. The format contract is
+[formats.md](formats.md); the security view is [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
 
@@ -12,54 +13,131 @@ are not built yet; the status line of each requirement says which package builds
   `modules/<ns>/<name>/<system>/<version>/archive.<tar.gz|zip>`; the type is the body's first bytes, never `Content-Type`
   ([archive.go](../../internal/formats/terraform/archive.go) `readArchive`). The publish answers synchronously, as Debian's does: the
   archive is read through `untrusted` before anything is stored, and a refusal stores nothing.
-- **The package name is the address in lower case.** `<ns>/<name>/<system>`: namespace and name fold, the system must already be lower
-  case ([names.go](../../internal/formats/terraform/names.go)). The ownership's namespace rule uses `/`, so a claim of `acme` covers
-  `acme/*/*`.
-- **The documents come from the generic versions.** The version list reads `Host.Packages().Versions` and orders by
-  [version](../../internal/formats/terraform/version/version.go) precedence; the download answer reads the archive's type from the
-  version's `attributes` (`{"archive":"tar.gz"}`, written by `OnCommit`). Neither reads the format's own tables.
-- **The format's tables are for the screens, the tombstones and the reindex.** `tf_versions`, `tf_files` and `tf_tombstones` (migration
-  [00228](../../internal/meta/postgres/migrations/00228_terraform_versions.sql)) are written by the storage hooks in the transaction that
-  writes or removes the item.
+- **A provider version is one multipart request, sealed by it.** `PUT <repo URL>upload/providers/<ns>/<type>/<version>` carries the zips,
+  the manifest and optionally the publisher's `SHA256SUMS` and signature, each part named by its file name
+  ([provider_upload.go](../../internal/formats/terraform/provider_upload.go)). Each zip is inspected as it is spooled; Quader renders
+  `SHA256SUMS` from its own digests and signs it with the repository's primary key through the data port (`Store.Sign`), then commits the
+  first zip as the lead with every other file as a `Companion`, so one transaction stores the whole version.
+- **The package name is the address in lower case.** A module is `<ns>/<name>/<system>` (namespace and name fold, the system must
+  already be lower case, [names.go](../../internal/formats/terraform/names.go)); a provider `<ns>/<type>`, both folded
+  ([provider_names.go](../../internal/formats/terraform/provider_names.go)). Three segments and two never collide. The ownership's
+  namespace rule uses `/`, so a claim of `acme` covers both kinds.
+- **The documents come from the generic versions.** The version lists read `Host.Packages().Versions` and order by
+  [version](../../internal/formats/terraform/version/version.go) precedence; a module's download answer reads the archive's type from
+  the version's `attributes` (`{"archive":"tar.gz"}`), a provider's reads `providerAttributes` (`kind`, `protocols`, `platforms` with file,
+  SHA-256 and `h1:`, `signedBy`), both written by `OnCommit`. Only the provider's download answer reads a row of the format: the public
+  key of `signedBy` (`Store.PublicKey`).
+- **The format's tables are for the screens, the tombstones, the reindex and the key.** `tf_versions`, `tf_files` and `tf_tombstones`
+  (migration [00228](../../internal/meta/postgres/migrations/00228_terraform_versions.sql), extended by
+  [00229](../../internal/meta/postgres/migrations/00229_terraform_providers.sql) with `protocols`, `signed_by` and `h1`) are written by
+  the storage hooks in the transaction that writes or removes the item; `tf_signing_keys` (00229) by the creation hook.
+- **Every local repository has a key from its creation.** `bindTerraformCreateHook` of
+  [wire_formats.go](../../internal/app/wire_formats.go) registers the creation hook (Q-REPO-273, Q-REPO-520); `CreateFirstKey` of
+  [keys.go](../../internal/formatdata/terraform/keys.go) generates an RSA-3072 key dated an hour before the database's clock, seals the
+  private key with the key ring bound to the row's ID and records `terraform.signing_key.created`. A repository inserted by SQL, as the
+  integration fixtures do, has no key, and a provider publish to it answers `409 conflict`.
 - **Discovery is a declared bound path.** `catalog.Facts.BoundPaths` lists `/.well-known/terraform.json`; the route of that template
   answers at the root of a bound host and below the repository's path ([formats.md](formats.md#a-path-at-the-root-of-a-bound-host)).
-  The document names the repository's full path on either host: `Host.Links` drops the project and the key only for the registry root.
-- **The archive's URL carries the token's grant.** `download` hands `rq.Host.DownloadGrants().URL` the archive's absolute address,
-  and the archive route alone declares `DownloadGrant` ([formats.md](formats.md#what-a-download-grant-needs-of-a-format)): the clients
-  fetch it without their credential.
-- **Immutable, with tombstones.** The same bytes again answer `200`, other bytes `409 terraform_version_exists`; a trash or a delete
-  writes a tombstone, after which the number answers `409 terraform_version_deleted`; a restore from the trash clears it.
+  The document names `modules.v1` and `providers.v1` as the repository's full path on either host: `Host.Links` drops the project and
+  the key only for the registry root.
+- **Every URL a client fetches without its credential carries the token's grant.** The module download hands
+  `rq.Host.DownloadGrants().URL` the archive's absolute address, the provider download the addresses of the zip, `SHA256SUMS` and its
+  signature; only the archive route and the provider file route declare `DownloadGrant`
+  ([formats.md](formats.md#what-a-download-grant-needs-of-a-format)).
+- **The publisher's files are kept, never served.** They are stored below `providers/<ns>/<type>/<version>/publisher/`, which no route
+  matches; [signatures.go](../../internal/formats/terraform/signatures.go) declares the publisher's signature to the signature layer
+  (Q-SIG-440), so a gate judges a provider zip by it and refuses a module archive.
+- **Immutable, with tombstones.** The same bytes again answer `200`, other bytes (or another set of platforms) `409
+  terraform_version_exists`; a trash or a delete of any file of a version writes a tombstone for the whole version, after which the
+  number answers `409 terraform_version_deleted`; a restore from the trash clears it.
 
 ```mermaid
 flowchart LR
-  client[curl / CI job] -- "PUT upload/modules/ns/name/system/version" --> upload[upload.go<br/>names, version, readArchive]
+  client[curl / CI job] -- "PUT upload/modules/…" --> upload[upload.go<br/>names, version, readArchive]
+  client -- "PUT upload/providers/… (multipart)" --> pupload[provider_upload.go<br/>parts, zips, SHA256SUMS]
+  pupload -- "Store.Sign (primary key)" --> keys[(tf_signing_keys)]
   upload -- "Ingest().Commit(CreateOnly)" --> items[(items)]
+  pupload -- "Commit(lead zip + Companions)" --> items
   items -- "OnCommit (hooks.go)" --> rows[(packages, package_versions<br/>tf_versions, tf_files)]
-  tf[terraform / tofu] -- "GET …/versions" --> handlers[handlers.go]
+  tf[terraform / tofu] -- "GET …/versions" --> handlers[handlers.go<br/>provider_handlers.go]
   handlers -- "Packages().Versions" --> rows
+  handlers -- "Store.PublicKey" --> keys
   tf -- "GET /.well-known/terraform.json (bound host)" --> handlers
-  tf -- "GET …/download → 204 X-Terraform-Get + grant" --> handlers
-  tf -- "GET …/archive.tar.gz?qdr_… (no credential)" --> items
-  reindex[job terraform-reindex] -- "path + item" --> rows
+  tf -- "GET …/download → URLs + grant" --> handlers
+  tf -- "GET archive, zip, SHA256SUMS, .sig ?qdr_… (no credential)" --> items
+  create[repository creation] -- "creation hook" --> keys
+  reindex[job terraform-reindex] -- "path + item (modules)" --> rows
 ```
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/terraform/format.go) | The descriptor (class `local`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the five routes, `Classify`, `PackageDocumentPath` and its rewrite rule |
-| [names.go](../../internal/formats/terraform/names.go) | The address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
+| [format.go](../../internal/formats/terraform/format.go) | The descriptor (class `local`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the ten routes, `Classify`, `PackageDocumentPath` and its two rewrite rules |
+| [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
+| [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
 | [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only, no absolute name or `..`, a configuration file at the root (Q-TF-6) |
-| [upload.go](../../internal/formats/terraform/upload.go) | The publish and `Inspect`: `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
-| [handlers.go](../../internal/formats/terraform/handlers.go) | Discovery, the version list, the download answer and the archive; the ETag of a document |
-| [hooks.go](../../internal/formats/terraform/hooks.go) | `OnCommit` (the generic version with its `attributes`, the format's rows), `OnItemsRemoved` (tombstone, and the rows' deletion at a delete), `OnItemsRestored` (the tombstone cleared) |
+| [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
+| [provider_files.go](../../internal/formats/terraform/provider_files.go) | The multipart body of a provider publish: the release's file names, the parts' bounds, the manifest's protocols |
+| [provider_zip.go](../../internal/formats/terraform/provider_zip.go), [h1.go](../../internal/formats/terraform/h1.go) | A provider zip through `untrusted.NewZip` with the bounds measured on hashicorp/aws; the `h1:` hash as Terraform records it |
+| [sums.go](../../internal/formats/terraform/sums.go) | `SHA256SUMS` rendered from Quader's digests; the check of a publisher's `SHA256SUMS` (Q-TF-28) |
+| [provider_upload.go](../../internal/formats/terraform/provider_upload.go) | The provider publish: the checks in their order, the signature, the lead and its `Companions`, the answer |
+| [handlers.go](../../internal/formats/terraform/handlers.go) | Discovery, the module version list, the download answer and the archive; the ETag of a document |
+| [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go), [provider_docs.go](../../internal/formats/terraform/provider_docs.go) | The provider version list, the download answer with its three granted URLs and the signing key, the provider files, `signing-key.asc` |
+| [hooks.go](../../internal/formats/terraform/hooks.go) | `OnCommit` (a module's or a provider's generic version with its `attributes`, a companion's link, the format's rows, `package.published`), `OnItemsRemoved` (the tombstone of each version a file belongs to, and the rows' deletion at a delete), `OnItemsRestored` (the tombstone cleared) |
 | [errors.go](../../internal/formats/terraform/errors.go) | `WriteError` as problem details and the format's codes `terraform_*` |
-| [signatures.go](../../internal/formats/terraform/signatures.go) | No signatures for a module, every module archive attested ([signatures.md](../spec/signatures.md) R-SIG-002, R-SIG-044) |
+| [signatures.go](../../internal/formats/terraform/signatures.go) | The publisher's signature over its `SHA256SUMS` (role `publisher`), the gate's kinds, every module archive and provider zip attested ([signatures.md](../spec/signatures.md) R-SIG-002, R-SIG-044, R-SIG-063, Q-SIG-440) |
 | [view.go](../../internal/formats/terraform/view.go), [cleanup.go](../../internal/formats/terraform/cleanup.go) | The package view (precedence, stored versions, the archive's metadata) and the release line of the cleanup |
 | [setup.go](../../internal/formats/terraform/setup.go), [guide/](../../internal/formats/terraform/guide/) | A first setup (the `credentials` block, `init`) and the guide, which the kit asks of every format with clients |
-| [port.go](../../internal/formats/terraform/port.go), [rows/](../../internal/formats/terraform/rows/rows.go) | The data port the format declares and its values |
-| [internal/formatdata/terraform](../../internal/formatdata/terraform/store.go) | The data port over the statements of [terraform.sql](../../internal/meta/postgres/queries/terraform.sql), the tables' backup class `data`, and the job `terraform-reindex` ([reindex.go](../../internal/formatdata/terraform/reindex.go)) |
+| [port.go](../../internal/formats/terraform/port.go), [rows/](../../internal/formats/terraform/rows/rows.go) | The data port the format declares (rows, the key's `Sign`, `PublicKey`, `Keys`, `RecordPublished`) and its values |
+| [internal/formatdata/terraform](../../internal/formatdata/terraform/store.go) | The data port over the statements of [terraform.sql](../../internal/meta/postgres/queries/terraform.sql), the tables' backup class `data`, the keys ([keys.go](../../internal/formatdata/terraform/keys.go)) and their reseal in the key ring's rotation ([reseal.go](../../internal/formatdata/terraform/reseal.go)), and the job `terraform-reindex` ([reindex.go](../../internal/formatdata/terraform/reindex.go)) |
+| [internal/api/v1/terraform_keys.go](../../internal/api/v1/terraform_keys.go) | `listTerraformSigningKeys`, the management read of a repository's keys |
+
+## The signing key
+
+`tf_signing_keys` holds one row per key: fingerprint, algorithm (`1`, RSA), bits, the key's own creation time, state (`primary`, `next`,
+`retired`), the armored public key and the sealed private key (`NULL` only when retired). Only `primary` exists until rotation (TF-9).
+
+- **Created** by `CreateFirstKey(ctx, tx, repoID, ref)` in the creating transaction; the user ID is `Quader <project>/<key>`.
+- **Used** by `Sign(ctx, repoID, data)`, which opens the primary key with the key ring and `secrets.Row(id)` and makes a binary detached
+  signature (`openpgp.DetachSignBinary`) at the replica's clock; it answers the signature and the fingerprint the version stores as
+  `signedBy`. The signature is made before the commit's transaction, so a refused commit leaves a signature nobody stores.
+- **Read** by `PublicKey(ctx, repoID, fingerprint)` (the download answer), `signing-key.asc` (every key not retired) and `Keys` (the
+  management read).
+- **Resealed** by `ResealSigningKeys`, which `registerSecretsReencrypt` of [wire_api.go](../../internal/app/wire_api.go) runs after the
+  Debian walk.
+
+The management read for TF-5's panel:
+
+```http
+GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys
+```
+
+```json
+{"keys":[{"fingerprint":"724D41837E65435A79362A028A8662EDBF94A643","keyId":"8A8662EDBF94A643","algorithm":"rsa","bits":3072,
+  "keyCreatedAt":"2026-12-10T09:00:00Z","state":"primary","publicKey":"-----BEGIN PGP PUBLIC KEY BLOCK-----\n…","createdAt":"2026-12-10T10:00:00Z"}]}
+```
+
+*(example)* `read` on the repository; `400 not_applicable` for a repository that is not a local Terraform one.
+
+## The provider publish, step by step
+
+`providerUpload` of [provider_upload.go](../../internal/formats/terraform/provider_upload.go), in this order; the first that fails
+answers and nothing is stored:
+
+1. The path's provider address and version (`422 terraform_invalid_name`, `terraform_invalid_version`), the multipart boundary.
+2. The parts: each file name against the release's names, each zip spooled and inspected under `providerZipLimits`
+   (`422 terraform_invalid_archive`, `413`).
+3. The publisher's `SHA256SUMS` against the uploaded files (`422 terraform_checksums_mismatch`).
+4. `deploy` on every stored path, ownership of the name, the tombstone (`409 terraform_version_deleted`), the stored version (`200` for
+   the same zips, `409 terraform_version_exists` otherwise).
+5. `SHA256SUMS` rendered and signed (`409 conflict` without a primary key).
+6. `Commit` of the lead zip with `CreateOnly` and the companions: the other zips, Quader's `SHA256SUMS` and `.sig` (`Generated`), the
+   publisher's manifest, `SHA256SUMS` and `.sig` below `publisher/`. `OnCommit` writes the generic version, the format's rows and
+   `package.published`; each companion's `OnCommit` links its item to the version.
+
+The answer is `201` with `{"namespace","type","version","protocols","platforms":[{"os","arch","filename","zh","h1"}],"keyId"}`.
 
 ## The reindex
 
@@ -67,27 +145,33 @@ flowchart LR
 the live module archives by path, 200 per transaction, and writes `tf_versions` and `tf_files` from each archive's path and item: the
 path names the module, the version and the type, so no archive's bytes are read. A tombstoned number is left alone; a row it finds as it
 is stays untouched (the upserts count only the rows they change), so the revision of a module rises only when its rows changed. The job
-checkpoints by path; its result counts `read`, `written` and `skipped`.
+checkpoints by path; its result counts `read`, `written` and `skipped`. It does not read provider files: a provider version's rows are
+not rebuilt (R-TF-011).
 
 ## Tests
 
 | Tier | Where | Run time [V, 2026-12-10, development machine] | Data |
 |---|---|---|---|
-| Unit and kit | [internal/formats/terraform](../../internal/formats/terraform) | 1.4 s plain, 3.0 s with race and coverage; the kit 0.22 s; the grant's case below a millisecond | the fixtures of `testdata`, 2.3 KB together, made with bsdtar 3.5.3 and Info-ZIP 3.0 from a module `terraform validate` of Terraform 1.15.8 accepts; the crafted archives with the same tools (a link, a hard link, `..`, an absolute name, no configuration at the root) |
-| Unit | [internal/formatdata/terraform](../../internal/formatdata/terraform/reindex_test.go) | 0.3 s | paths |
-| Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 4.4 s of tests, 5.4 s for the package | the two fixture archives; one replica with a second endpoint bound to the repository, a second, public repository |
+| Unit and kit | [internal/formats/terraform](../../internal/formats/terraform) | 1.2 s plain; the kit 0.68 s; each provider test at most 20 ms | the module fixtures of `testdata`, 2.3 KB together, made with bsdtar 3.5.3 and Info-ZIP 3.0 from a module `terraform validate` of Terraform 1.15.8 accepts; the two provider zips of `testdata/provider`, a few hundred bytes each; the crafted archives and zips; the RSA-3072 fixture key of `internal/openpgp/openpgptest` |
+| Unit | [internal/formatdata/terraform](../../internal/formatdata/terraform/reindex_test.go) | 0.36 s | paths; the fixture key sealed with a test ring |
+| Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
 
-The bound host and the grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery document on
-the bound endpoint, both archives through their grants without a header, the refusal after the token's revocation, and an anonymous read
-of a public repository without a grant. The e2e set of the clients comes with TF-5.
+The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery
+document on the bound endpoint, both archives through their grants without a header, the refusal after the token's revocation, and an
+anonymous read of a public repository without a grant. `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` creates a
+repository through the management API, so the creation hook runs, and covers the key row, its event, the management read on a replica
+of role `api`, the publish and its refusals, the publisher's files, and the three URLs of the download answer for a PAT and for a CI
+token of the exchange. The e2e set of the clients comes with TF-5.
 
-## What TF-4 and TF-5 build on
+## What TF-5 and TFP-6 build on
 
-- **TF-4 (providers):** `rows.KindProvider` and the `kind` columns exist; `RemoveVersion` takes the tombstone's kind; the version
-  `attributes` carry what the download answer needs without a read of the format's tables; discovery gains `providers.v1` in
-  `discovery` of handlers.go. Declaring signatures there makes a module archive `GateArtifact` ([H-3006](../security/terraform.md#h-3006--the-signature-gate-of-a-terraform-repository-passes-every-module)).
-- **TF-5 (client surface):** `setup.go` is replaced by the bound host's data and the `TF_TOKEN_<host>` lines (whether the clients
-  expand the `credentials` block's `${QUADER_TOKEN}` is not verified, so the page's caption has the reader put the token in its place);
-  the e2e set proves that both clients send the archive's escaped path as the grant signed it; the guide's headings are
-  units of [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts); `FORMAT_CLIENTS` names `terraform` and `tofu`; the
-  render set lists `terraform` with an empty budget.
+- **TF-5 (client surface):** the key panel reads `listTerraformSigningKeys` (above); the e2e set publishes with the multipart request of
+  R-TF-006 (the part names are free, the file names decide) and installs a two-platform provider; `setup.go` is replaced by the bound
+  host's data and the `TF_TOKEN_<host>` lines (whether the clients expand the `credentials` block's `${QUADER_TOKEN}` is not verified,
+  so the page's caption has the reader put the token in its place); the e2e set proves that both clients send the escaped paths as the
+  grant signed them; the guide's headings are units of [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts);
+  `FORMAT_CLIENTS` names `terraform` and `tofu`; the render set lists `terraform` with an empty budget.
+- **TFP-6 (the provider's release upload):** `PUT /api/terraform/<project>/<key>/upload/providers/<ns>/<type>/<version>`, multipart
+  with the zips as GoReleaser names them (`terraform-provider-<type>_<version>_<os>_<arch>.zip`),
+  `terraform-provider-<type>_<version>_manifest.json` and, when the release is signed, `…_SHA256SUMS` and `…_SHA256SUMS.sig`; `201`
+  for a new version, `200` for the same zips again, so a retried release step is safe.

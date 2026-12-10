@@ -246,7 +246,7 @@ The item store ([items.md](items.md)) runs `items.Hooks` inside the transaction 
 
 **One request, one transaction.** Everything one client request writes commits in one transaction (R-ARCH-009). A request that stores more than one file passes the lead to
 `Ingest().Commit` and the others as `Commit.Companions` (`formats.Companion`: its spool, path, media type, an own payload, and `Generated` for a file the format derived from the
-lead, such as a package's generated manifest; npm's provenance bundle is one, NuGet's `.nuspec` will be). The item store commits the blobs of all files with one link transaction
+lead, such as a package's generated manifest; npm's provenance bundle is one, NuGet's `.nuspec` will be; a Terraform provider version is a lead zip with its other zips, its signed `SHA256SUMS` and the publisher's files as companions). The item store commits the blobs of all files with one link transaction
 (`blob.Store.CommitAll`) and links the lead first, then each companion in order, each with its own `OnCommit` (`CommitEvent.Lead` is the lead item on a companion's event, so the
 hook of a companion finds its version through the rows the lead's hook wrote a moment before) and its own audit row; a failure of any of them leaves none of the files, the blob rows
 of the written objects included (they are queued for the collector). A companion goes with a lead that changed: when the lead is identical to the content at its path, `Committed.Identical`
@@ -481,8 +481,8 @@ sequenceDiagram
 | `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, registry token, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
 | The in-memory host returns the URL unchanged unless `HostOptions.Grants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
 
-Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`
-([handlers.go](../../internal/formats/terraform/handlers.go) `download`). The mechanism's own test format is in
+Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.file`, the three URLs of a provider's download answer
+([handlers.go](../../internal/formats/terraform/handlers.go) `download`, [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go) `providerDownload`). The mechanism's own test format is in
 [grant_test.go](../../internal/api/dispatch/grant_test.go).
 
 ## Wiring

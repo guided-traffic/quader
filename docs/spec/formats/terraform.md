@@ -1,7 +1,7 @@
 # Terraform and OpenTofu registries
 
-Status: specification; the local class's modules are **built**, with discovery on a bound host and the download grant of their archives
-(TF-1 to TF-3, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
+Status: specification; the local class's modules and providers are **built**, with discovery on a bound host, the download grant of
+their files and the repository's signing key (TF-1 to TF-4, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
@@ -166,9 +166,7 @@ document TF-8.
   ```
 
   The service URLs are paths; the client resolves them against the discovery URL, so every later request stays on the bound host.
-  `login.v1` is not announced ([Deferred](#deferred)), and `providers.v1` only from TF-4, which builds the provider protocol: until then
-  the document is `{"modules.v1":"/api/terraform/infra/tf-local/v1/modules/"}`. From TF-8, a bound virtual repository's document names
-  its own address.
+  `login.v1` is not announced ([Deferred](#deferred)). From TF-8, a bound virtual repository's document names its own address.
 - The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure): an anonymous caller where R is not
   public gets the challenge of R-AUTH-002, so the document does not tell a stranger which repository a host serves.
 - A host binds one repository; a second Terraform registry needs a second host. The main host may be bound
@@ -190,8 +188,8 @@ Acceptance criteria:
   `<main host>/acme/inventory` succeed with the main host bound in the set's values (e2e `terraform`).
 
 - **Built** (TF-1, TF-3): `catalog.Facts.BoundPaths` of [format.go](../../../internal/formats/terraform/format.go) declares
-  `/.well-known/terraform.json`, and the route of that template answers at the root of a bound host and by path; the module service is
-  the repository's full path on either host, because a format without the registry root answers on a bound host only below
+  `/.well-known/terraform.json`, and the route of that template answers at the root of a bound host and by path; the module service (and,
+  from TF-4, the provider service) is the repository's full path on either host, because a format without the registry root answers on a bound host only below
   `/api/terraform/<project>/<key>/` ([links.go](../../../internal/formathost/links.go)). `TestR_TF_002_TheDiscoveryDocument` (unit);
   `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal` reads the document on a bound endpoint, `401` anonymously, `404` on
   the unbound host.
@@ -199,7 +197,7 @@ Acceptance criteria:
 ### R-TF-003 · Names, versions and immutability
 Priority: **P2** · Covers: PKG-TF-004, PKG-TF-005, PKG-TF-007, PKG-TF-009
 
-Status: **Partly built**: the module rows (TF-3); the provider rows TF-4.
+Status: **Built** (TF-3 the module rows, TF-4 the provider rows).
 
 | Part | Accepted | Compared |
 |---|---|---|
@@ -227,6 +225,13 @@ Acceptance criteria:
   [internal/formats/terraform/version](../../../internal/formats/terraform/version), held against the expressions of
   terraform-registry-address v0.5.0 (`TestR_TF_003_TheModuleAddressGrammar`); the immutability and the tombstones in `upload.go` and
   `hooks.go` (`TestR_TF_004_APublish`, `TestR_TF_003_ADeletedVersionLeavesATombstone` of `terraformlocal`).
+- **Built** (TF-4, providers): `ValidProviderNamespace` and `ValidProviderType` of
+  [provider_names.go](../../../internal/formats/terraform/provider_names.go), held against terraform-registry-address v0.5.0
+  (`TestR_TF_003_TheProviderAddressGrammar`); a stored provider path names its package in lower case, and the request's spelling is
+  compared case-folded. A provider version's set of files is its platforms: the same zips again answer `200`, another zip under a
+  platform or another set of platforms `409` (`TestR_TF_006_AProviderVersionIsPublishedInOneRequest`, unit, and
+  `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal`); the tombstone of a deleted provider version
+  answers `409` `terraform_version_deleted` at the unit tier.
 
 ### R-TF-004 · Publish a module
 Priority: **P2** · Covers: PKG-TF-004
@@ -292,7 +297,7 @@ Acceptance criteria:
 ### R-TF-006 · Publish a provider version
 Priority: **P2** · Covers: PKG-TF-009
 
-Status: **Not built** (package TF-4).
+Status: **Built** (TF-4); the e2e set TF-5, the upload through a virtual repository TF-8.
 
 `PUT <repo URL>upload/providers/<ns>/<type>/<version>`, `multipart/form-data`, one part per file, the part's file name naming the file
 ([Q-TF-7](#q-tf-7--a-provider-version-is-published-in-one-request)):
@@ -312,11 +317,16 @@ Status: **Not built** (package TF-4).
   each zip as an item and its SHA-256 (`zh:`) and its `h1:` hash: golang.org/x/mod's `dirhash.Hash1` over the unpacked regular files,
   directories left out, as Terraform records it.
 - An uploaded `SHA256SUMS`: every line names an uploaded file and carries that file's SHA-256, no file twice, and every uploaded zip has
-  its line, or the request answers `422` `checksums_mismatch` (the rule of [storage.md](../storage.md) Q-STOR-640: Quader answers
-  checksums from its own digests; [Q-TF-28](#q-tf-28--an-uploaded-sha256sums-names-every-uploaded-zip)).
-- The request seals the version: in its transaction Quader renders `SHA256SUMS` from its digests and signs it (R-TF-008). There is no
-  later upload of a platform to a sealed version.
-- Action `deploy`; `201` with the protocols and, per platform, the file, `zh:` and `h1:`.
+  its line, or the request answers `422` `terraform_checksums_mismatch` (the rule of [storage.md](../storage.md) Q-STOR-640: Quader
+  answers checksums from its own digests; [Q-TF-28](#q-tf-28--an-uploaded-sha256sums-names-every-uploaded-zip)). The code carries the
+  format's prefix as the format's other codes do; Q-STOR-640 fixes the rule, not a code.
+- The request seals the version: Quader renders `SHA256SUMS` from its digests and signs it with the primary key (R-TF-008), and one
+  transaction stores the version, its zips, both files and the publisher's files. The signature is made before that transaction, so a
+  request the transaction refuses leaves a signature nobody stores. There is no later upload of a platform to a sealed version.
+- Action `deploy` on every stored path; `201` with
+  `{"namespace","type","version","protocols":[…],"platforms":[{"os","arch","filename","zh":"zh:<hex>","h1":"h1:…"}],"keyId"}`, the
+  platforms sorted by file name and `keyId` the 64-bit ID of the key that signed. The same zips again answer `200` with the stored
+  version's answer; a version without a primary key (a repository that was not created through the creation hook) is `409` `conflict`.
 
 Acceptance criteria:
 
@@ -325,10 +335,23 @@ Acceptance criteria:
 - Publish, idempotent re-publish, `409`, `422` (integration area `terraformlocal`).
 - The e2e set publishes a tiny provider of two platforms and both clients install it (e2e `terraform`).
 
+- **Built** (TF-4): [provider_upload.go](../../../internal/formats/terraform/provider_upload.go) reads the parts
+  ([provider_files.go](../../../internal/formats/terraform/provider_files.go)), inspects each zip as it spools
+  ([provider_zip.go](../../../internal/formats/terraform/provider_zip.go)), compares an uploaded `SHA256SUMS`
+  ([sums.go](../../../internal/formats/terraform/sums.go)), signs through the data port and commits the lead zip with the other files as
+  companions, so that [hooks.go](../../../internal/formats/terraform/hooks.go) writes the version, the rows of `tf_versions` and
+  `tf_files` (with `protocols`, `signed_by` and each zip's `h1`) and the event `package.published` in one transaction. Stored layout:
+  `providers/<ns>/<type>/<version>/<file>` for the zips and Quader's two files, `providers/<ns>/<type>/<version>/publisher/<file>` for
+  the uploaded manifest, `SHA256SUMS` and signature. Unit: the `TestR_TF_006_*` tests of `provider_files_test.go`, `provider_zip_test.go`,
+  `sums_test.go` and `provider_routes_test.go`, and the kit's provider cases; integration:
+  `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (publish `201`, the same again `200`, other
+  bytes `409` `terraform_version_exists`, a body that is no zip `422` `terraform_invalid_archive`, a `SHA256SUMS` that does not match `422`
+  `terraform_checksums_mismatch`). The e2e set is TF-5's.
+
 ### R-TF-007 · Provider registry protocol
 Priority: **P2** · Covers: PKG-TF-007
 
-Status: **Not built** (package TF-4).
+Status: **Built** (TF-4); the e2e set TF-5.
 
 | Route (below `<repo URL>`) | Answer |
 |---|---|
@@ -366,10 +389,20 @@ Acceptance criteria:
 - Terraform 1.5.7, the newest Terraform and the newest OpenTofu install the provider and write `zh:` hashes of both platforms and the
   `h1:` of their own into `.terraform.lock.hcl`; a `SHA256SUMS.sig` altered in the bucket makes each of them fail (e2e `terraform`).
 
+- **Built** (TF-4): [provider_handlers.go](../../../internal/formats/terraform/provider_handlers.go) and
+  [provider_docs.go](../../../internal/formats/terraform/provider_docs.go). Both documents read the generic version's attributes
+  (`kind`, `protocols`, `platforms` with each zip's file, SHA-256 and `h1:`, `signedBy`), so they read no row of the format but the
+  public key; the three files are stored downloads on the route `terraform.provider.file`, which declares `DownloadGrant`; a path below
+  `publisher/` matches no route. The discovery document names `providers.v1` beside `modules.v1`. Unit:
+  `TestR_TF_007_TheVersionsOfAProvider`, `TestR_TF_007_TheDownloadAnswerOfAPlatform`, `TestR_TF_007_SHA256SUMSIsRenderedFromQuadersDigests`,
+  `TestR_TF_007_TheProviderDocumentsAndTheSignature`; integration: `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants`
+  of `terraformlocal` fetches the three URLs of the answer without a credential, for a PAT and for a CI token of the exchange, `401`
+  without the grant, and verifies the served signature over the served `SHA256SUMS` with the key the answer names. The e2e set is TF-5's.
+
 ### R-TF-008 · The signing key of a repository
 Priority: **P2** · Covers: PKG-TF-010
 
-Status: **Not built** (package TF-4; rotation TF-9, R-TF-021).
+Status: **Built** (TF-4); the signing-key panel TF-5, rotation TF-9 (R-TF-021).
 
 - Every local Terraform repository has a signing key, generated in the transaction that creates the repository (the data port's
   creation hook, R-REPO-009): OpenPGP version 4, RSA 3072 bits, a signing-capable primary key without expiry, user ID
@@ -397,11 +430,29 @@ Acceptance criteria:
   1.5.7 in the e2e set is its standing check.
 - Creating a repository writes one sealed key; the publisher's signature is kept and not served (integration area `terraformlocal`).
 
+- **Built** (TF-4): the table `tf_signing_keys` (migration `00229_terraform_providers.sql`); the creation hook bound in
+  [wire_formats.go](../../../internal/app/wire_formats.go) calls `CreateFirstKey` of
+  [internal/formatdata/terraform/keys.go](../../../internal/formatdata/terraform/keys.go) for a local repository only, which generates
+  the key with `openpgp.GenerateRSA`, dated an hour before the database's clock so that a replica whose clock lags may sign at once,
+  seals the private key with the key ring bound to the row's ID (`secrets.Register("tf_signing_keys", "id", "private_key")`, resealed by
+  `ResealSigningKeys` in the key ring's rotation) and records `terraform.signing_key.created`. `Sign` opens the primary key on the
+  replica that takes the publish. `GET <repo URL>signing-key.asc` (`terraform.signing_key.get`) answers the armored public keys of the
+  states `primary` and `next`, `application/pgp-keys`, `404` while there is none. The management API reads the keys:
+  `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` (`listTerraformSigningKeys`, `read` on the
+  repository; `400` `not_applicable` for any but a local Terraform repository), for TF-5's panel. The publisher's `SHA256SUMS` and its
+  signature are stored below `publisher/` and declared to the signature layer (`signatures.go`, Q-SIG-440). Unit:
+  `TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry`,
+  `TestR_TF_008_ABinarySignatureOverSHA256SUMSVerifiesWithTheRepositoryKey`, `TestR_TF_008_ASealedKeyOpensOnlyWithTheRingAndItsRow`,
+  `TestR_TF_008_TheServedSignatureVerifiesWithTheKeyOfTheDownloadAnswer`; integration:
+  `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (the sealed row, its event, the management read
+  on a replica of role `api`, the publisher's signature stored and `404` through the protocol, `signing-key.asc`).
+
 ### R-TF-009 · Client authentication
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Partly built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005); the snippets with
-`TF_TOKEN_<host>` and the CI token's case TF-5.
+Status: **Partly built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005) and on the three URLs of a
+provider's download answer, which a CI token of the exchange reads through as a PAT does (TF-4, see R-TF-007); the snippets with
+`TF_TOKEN_<host>` TF-5.
 
 - The clients send `Authorization: Bearer <token>` to a host whose credentials they hold: from `TF_TOKEN_<host>` (Terraform 1.2 and later,
   every OpenTofu), from a `credentials "<host>" { token = "…" }` block of the CLI configuration, or from a credentials helper. Quader
@@ -436,7 +487,7 @@ Acceptance criteria:
 ### R-TF-010 · Actions, errors and headers
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: the module rows (TF-3); the provider rows TF-4.
+Status: **Built** (TF-3 the module rows, TF-4 the provider rows); the mirror's row TF-6.
 
 | Routes | Action |
 |---|---|
@@ -447,19 +498,28 @@ Status: **Partly built**: the module rows (TF-3); the provider rows TF-4.
 - A version is deleted through the management API's delete of its folder or archive (`delete`, R-STOR-018), never through a protocol
   route.
 - Errors are problem details: `400` a malformed path, `401` with the challenge, `403`, `404`, `405`, `409` (`terraform_version_exists`,
-  `terraform_version_deleted`), `413`, `422` with the rule (`terraform_invalid_name`, `terraform_invalid_version`,
-  `terraform_invalid_archive`), `503`. The clients show the status; Terraform's registry client prints the status line
+  `terraform_version_deleted`; `conflict` for a publish to a repository without a primary key), `413`, `422` with the rule
+  (`terraform_invalid_name`, `terraform_invalid_version`, `terraform_invalid_archive`, `terraform_checksums_mismatch`), `503`. The clients show the status; Terraform's registry client prints the status line
   and nothing of the body for the version lists (read in `internal/registry/client.go`). There is no error shape of the format's own for
   the Bastion (`catalog.ErrorShapes`).
+- Audit events ([operations-and-observability.md](../operations-and-observability.md) R-OPS-014): `package.published` for a module or a
+  provider version, with `package`, `version`, `files` (path, SHA-256, size of each stored file) and `format: terraform`, in the
+  publish's transaction; `terraform.signing_key.created` (category repository, transactional, webhook) with `fingerprint`, `state` and
+  `algorithm: rsa3072`, in the creating transaction (R-TF-008); the delete's events are the shared ones of R-STOR-018. None is
+  journaled.
 
 Acceptance criteria:
 
 - The kit's check 13 holds every protocol route to the action of this table and to its refusal (unit, the kit).
 
+- **Built** (TF-3, TF-4): the codes in [errors.go](../../../internal/formats/terraform/errors.go) over the catalog of
+  [internal/errs/codes.go](../../../internal/errs/codes.go); the kit's `Rejects` and `GateCases` hold the module and the provider routes.
+
 ### R-TF-011 · Delete, restore and reindex
 Priority: **P2** · Covers: PKG-TF-015
 
-Status: **Partly built**: delete, restore and reindex of a module (TF-3); the provider rows TF-4.
+Status: **Partly built**: delete, restore and reindex of a module (TF-3); delete and restore of a provider version (TF-4); the reindex of
+a provider version is not built.
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
@@ -480,6 +540,12 @@ Acceptance criteria:
   can's restore has no operation of the API yet. `tf_versions`, `tf_files` and `tf_tombstones` are `data` of a backup
   ([backup-and-restore.md](../backup-and-restore.md) R-BAK-004): a restore brings the tombstones back, which no reindex could, and the
   purge of a retired repository of `upstream` deletes them with its content (R-REPO-067).
+- **Built** (TF-4, providers): the same hooks group a provider version's files (the zips, Quader's two files and the publisher's files)
+  by package and version, so a delete of the version's folder or of one zip trashes the whole version and tombstones its number with the
+  kind `provider`; a restore brings the version back with its stored signature, which verifies while its key is stored. Tested at the
+  unit tier (the kit's change cases and `TestR_TF_006_AProviderVersionIsPublishedInOneRequest`), not in `terraformlocal`. **Not built**:
+  the reindex of a provider version: `terraform-reindex` reads only `modules/…/archive.*` and leaves the provider rows as they are; a
+  provider version whose rows were lost is not rebuilt, and a rendered `SHA256SUMS` is not signed again.
 
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
@@ -1097,15 +1163,15 @@ covering the version when it covers each of its zips.
 
 ## What this does not cover
 
-The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover); the ones
-below belong to mechanisms that are not built.
+The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover). Below are
+H-2962 and H-2964, gaps of the design that are live since TF-4 built the provider publish, and the gaps of mechanisms that are not built.
 
 ### H-2962 · A deploy permission on a Terraform repository runs code in every pipeline that installs from it
 
 Live with R-TF-006 and R-TF-008. The client's signature check proves only that a provider came through Quader (Q-TF-8): whoever may
 deploy to `infra/tf-local` (a person, a stolen CI token of a mapping that grants `deploy`) publishes a provider that every pipeline runs
-with its cloud credentials. Versions are immutable and the publish is audited; the signature gate of a repository (R-SIG stage 3) can
-require a verified publisher signature, which is the mitigation available today.
+with its cloud credentials. Versions are immutable and the publish is audited (`package.published`); the signature gate of a repository
+(R-SIG stage 3) can require a verified publisher signature over the zips (Q-SIG-440), which is the mitigation available today.
 
 ### H-2963 · Remote module locations outside GitHub bypass Quader
 

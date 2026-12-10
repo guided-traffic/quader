@@ -13939,10 +13939,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-265 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+266 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 265 questions</summary>
+<summary>Q-REPO: 266 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14210,6 +14210,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-511](spec/repositories-and-proxy.md#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest) | The withheld tail leaves at verification when the address fixes the digest | Decided by the development agent | (b) At verification when a digest of SHA-256 or stronger is fixed by the address | — |
 | [Q-REPO-512](spec/repositories-and-proxy.md#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own) | A format reads an upstream's 401 or 403 as an answer of its own | Decided by the development agent | (b) An optional reader on the remote adapter | — |
 | [Q-REPO-513](spec/repositories-and-proxy.md#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too) | The wait of a rate limit is read from the `t` of the field `RateLimit` too | Decided by the development agent | (b) Read `t` | — |
+| [Q-REPO-520](spec/repositories-and-proxy.md#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one) | A local Terraform repository gets its signing key from the creation hook, and only a local one | Decided by the development agent | (a) The creation hook of Q-REPO-273 generates the key for the class `local` only | — |
 | [Q-REPO-530](spec/repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first) | The delete of a repository whose claims decided names asks first | Decided by the development agent under Q-REPO-6's line | (a) The delete asks as the removal of its claims would, in the transaction that detaches and marks it; the checks count the claims of a repository being deleted as gone | — |
 
 </details>
