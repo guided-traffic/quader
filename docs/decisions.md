@@ -12542,10 +12542,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-55 questions on [spec/endpoints.md](spec/endpoints.md).
+57 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 55 questions</summary>
+<summary>Q-EP: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12604,6 +12604,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-95](spec/endpoints.md#q-ep-95--the-endpoint-scan-admits-a-blob-token-and-on-the-database-routes-a-certificate-name) | The endpoint `scan` admits a blob token, and on the database routes a certificate name | Decided by the development agent | (a) One endpoint `scan`: an image scan token below `/v2/`, a blob token on `/scan/v1/blobs/`, the malware scanner's certificate name on the database routes | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
 | [Q-EP-96](spec/endpoints.md#q-ep-96--an-endpoints-ingress-passes-tls-through-by-one-key-that-the-chart-renders-per-controller) | An endpoint's Ingress passes TLS through by one key that the chart renders per controller | Decided by the development agent | (a); (c) stays possible with the keys there are. | [ADR-225](#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format) |
 | [Q-EP-97](spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted) | The conformance kit holds every format's merge to `Restricted` | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format) | (a) Check 5 derives a restricted case from every merge case of the fixture: for each remote part that supplies a version, once with nothing cached and once with one of its versions cached | — |
+| [Q-EP-100](spec/endpoints.md#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token) | A URL a client fetches without its credential carries a grant bound to the token | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use | — |
+| [Q-EP-101](spec/endpoints.md#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format) | A format declares its bound-host paths, and a binding serves only its repository's format | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check | — |
 
 </details>
 
@@ -14590,6 +14592,36 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-647](spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access) | A link whose creator lost access stays and comes back with the access | Decided by the development agent on 2026-12-09 | (a) It stays, shown as `creatorWithoutAccess`, and opens again when the access returns | — |
 | [Q-STOR-700](spec/storage.md#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit) | A remote's fill is bounded by its artifact limit, not by the upload limit | Decided by the development agent | (b) A fill bounded by the remote's limit, an upload by the upload limit | — |
 | [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | — |
+
+</details>
+
+### Q-TF
+
+18 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+
+<details>
+<summary>Q-TF: 18 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-TF-1](spec/formats/terraform.md#q-tf-1--one-format-for-both-clients-and-one-repository-for-modules-and-providers) | One format for both clients, and one repository for modules and providers | Decided by the development agent | (a) One format `terraform`; a repository holds modules and providers | — |
+| [Q-TF-2](spec/formats/terraform.md#q-tf-2--a-registry-is-a-bound-host-never-a-namespace-that-carries-the-repository) | A registry is a bound host, never a namespace that carries the repository | Decided by the development agent | (a) One host per registry through `host_roots` | — |
+| [Q-TF-3](spec/formats/terraform.md#q-tf-3--the-main-host-may-be-bound-so-the-first-registry-needs-no-new-name-or-certificate) | The main host may be bound, so the first registry needs no new name or certificate | Decided by the development agent | (a); a further registry takes (b). | — |
+| [Q-TF-4](spec/formats/terraform.md#q-tf-4--terraform-15-and-later-and-opentofu-16-and-later-three-clients-tested) | Terraform 1.5 and later and OpenTofu 1.6 and later, three clients tested | Decided by the development agent | (a) Supported: Terraform 1.5+, OpenTofu 1.6+; tested: Terraform 1.5.7, newest Terraform, newest OpenTofu | — |
+| [Q-TF-5](spec/formats/terraform.md#q-tf-5--a-module-download-answers-204-with-x-terraform-get) | A module download answers 204 with X-Terraform-Get | Decided by the development agent | (a) `204` with the header | — |
+| [Q-TF-6](spec/formats/terraform.md#q-tf-6--a-module-is-one-archive-with-a-configuration-file-at-its-root) | A module is one archive with a configuration file at its root | Decided by the development agent | (a) `PUT upload/modules/<ns>/<name>/<system>/<version>`, zip or tar.gz by its first bytes, a configuration file at the root required, a deleted version tombstoned | — |
+| [Q-TF-7](spec/formats/terraform.md#q-tf-7--a-provider-version-is-published-in-one-request) | A provider version is published in one request | Decided by the development agent | (a) One multipart `PUT` per version with every file | — |
+| [Q-TF-8](spec/formats/terraform.md#q-tf-8--quader-signs-sha256sums-with-the-repositorys-key-the-publishers-signature-is-kept-not-served) | Quader signs SHA256SUMS with the repository's key; the publisher's signature is kept, not served | Decided by the development agent | (a) A key per repository generated by Quader signs every version; an uploaded publisher signature is stored for the signature layer | — |
+| [Q-TF-9](spec/formats/terraform.md#q-tf-9--the-key-is-rsa-3072) | The key is RSA 3072 | Decided by the development agent | (a) RSA 3072, version 4 | — |
+| [Q-TF-10](spec/formats/terraform.md#q-tf-10--a-ci-job-exports-its-exchanged-token-as-tf_token_host-and-needs-no-credentials-helper) | A CI job exports its exchanged token as TF_TOKEN_host and needs no credentials helper | Decided by the development agent | (a); (b) for a host with a port. | — |
+| [Q-TF-11](spec/formats/terraform.md#q-tf-11--remote-providers-are-served-through-the-network-mirror-under-their-origin-address) | Remote providers are served through the network mirror under their origin address | Decided by the development agent | (a) The network mirror protocol, addresses unchanged | — |
+| [Q-TF-12](spec/formats/terraform.md#q-tf-12--a-github-location-becomes-a-cached-archive-other-locations-pass-through) | A GitHub location becomes a cached archive; other locations pass through | Decided by the development agent | (a) Translate `git::https://github.com/<o>/<r>?ref=<ref>` to a cached codeload archive, pass other locations through | — |
+| [Q-TF-13](spec/formats/terraform.md#q-tf-13--registryterraformio-is-a-pull-through-preset-with-its-terms-and-no-mirror) | registry.terraform.io is a pull-through preset with its terms and no mirror | Decided by the development agent | (a) Preset, `pullThrough` only, the terms named on the form | — |
+| [Q-TF-14](spec/formats/terraform.md#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files) | A remote verifies the upstream's signature at the fill and keeps the signed files | Decided by the development agent | (a) Verify the signature with the returned keys and the zip against `SHA256SUMS`, store all four byte for byte | — |
+| [Q-TF-15](spec/formats/terraform.md#q-tf-15--a-virtual-repository-takes-each-version-from-its-first-member) | A virtual repository takes each version from its first member | Decided by the development agent | (a) First member in order wins per version, with its signature and key | — |
+| [Q-TF-16](spec/formats/terraform.md#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed) | No runtime is declared while the HCL is not parsed | Decided by the development agent | (a) The format's row of R-VULN-038 names no runtime, with the reason | — |
+| [Q-TF-17](spec/formats/terraform.md#q-tf-17--no-vulnerability-ecosystem-for-the-format) | No vulnerability ecosystem for the format | Decided by the development agent | (a) The format is not matched; its versions are `not_covered` | — |
+| [Q-TF-18](spec/formats/terraform.md#q-tf-18--what-of-the-catalog-is-not-offered) | What of the catalog is not offered | Decided by the development agent | (a) No companion CLI (PKG-TF-023), no switch for the module source override (PKG-TF-006), no registry type (PKG-TF-001), no three-URL remote (PKG-TF-011) | — |
 
 </details>
 

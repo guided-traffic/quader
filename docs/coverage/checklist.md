@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 818 specified, 1,421 open. 1,491 spec requirements:
-830 cover catalog features, 661 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 833 specified, 1,406 open. 1,513 spec requirements:
+849 cover catalog features, 664 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -80,7 +80,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [RPM package format](#rpm-package-format-pkg-rpm) | `PKG-RPM` | 18 | – | 0 | 18 |
 | [RubyGems format](#rubygems-format-pkg-gems) | `PKG-GEMS` | 18 | – | 0 | 18 |
 | [Swift package format](#swift-package-format-pkg-swift) | `PKG-SWIFT` | 18 | – | 0 | 18 |
-| [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 23 | – | 0 | 23 |
+| [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 23 | – | 15 | 8 |
 | [Vagrant box format](#vagrant-box-format-pkg-vagrant) | `PKG-VAGRANT` | 4 | – | 0 | 4 |
 | [VCS archive format](#vcs-archive-format-pkg-vcs) | `PKG-VCS` | 13 | – | 0 | 13 |
 | [Machine-learning models and model-serving containers](#machine-learning-models-and-model-serving-containers-pkg-ml) | `PKG-ML` | 19 | – | 0 | 19 |
@@ -2773,30 +2773,30 @@ Catalog page: [formats/swift.md](../features/formats/swift.md) · specified by p
 
 ## Terraform and OpenTofu formats (PKG-TF)
 
-Catalog page: [formats/terraform.md](../features/formats/terraform.md) · specified by priority: P2 0 of 23
+Catalog page: [formats/terraform.md](../features/formats/terraform.md) · specified by priority: P2 15 of 23
 
 <details>
-<summary>23 features: 0 specified, 23 open</summary>
+<summary>23 features: 15 specified, 8 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-TF-001 | Registry repositories for modules and providers | P2 | open | – |
-| PKG-TF-002 | OpenTofu clients | P2 | open | – |
+| PKG-TF-001 | Registry repositories for modules and providers | P2 | specified | [R-TF-001](../spec/formats/terraform.md), [R-TF-013](../spec/formats/terraform.md) |
+| PKG-TF-002 | OpenTofu clients | P2 | specified | [R-TF-001](../spec/formats/terraform.md) |
 | PKG-TF-003 | State backend repository type | P2 | open | – |
-| PKG-TF-004 | Module layout and deploy | P2 | open | – |
-| PKG-TF-005 | Module source addresses and module registry protocol | P2 | open | – |
-| PKG-TF-006 | Module source host override | P2 | open | – |
-| PKG-TF-007 | Provider registry protocol (origin registry) | P2 | open | – |
-| PKG-TF-008 | Provider network mirror | P2 | open | – |
-| PKG-TF-009 | Provider package layout and deploy | P2 | open | – |
-| PKG-TF-010 | Provider signing key | P2 | open | – |
-| PKG-TF-011 | Remote Terraform repositories | P2 | open | – |
-| PKG-TF-012 | Token-authenticated upstream registries | P2 | open | – |
-| PKG-TF-013 | Include and exclude patterns for providers | P2 | open | – |
-| PKG-TF-014 | Virtual Terraform repositories | P2 | open | – |
-| PKG-TF-015 | Recalculate Terraform index | P2 | open | – |
+| PKG-TF-004 | Module layout and deploy | P2 | specified | [R-TF-003](../spec/formats/terraform.md), [R-TF-004](../spec/formats/terraform.md) |
+| PKG-TF-005 | Module source addresses and module registry protocol | P2 | specified | [R-TF-002](../spec/formats/terraform.md), [R-TF-003](../spec/formats/terraform.md), [R-TF-005](../spec/formats/terraform.md), [R-TF-017](../spec/formats/terraform.md) |
+| PKG-TF-006 | Module source host override | P2 | specified | [R-TF-017](../spec/formats/terraform.md) |
+| PKG-TF-007 | Provider registry protocol (origin registry) | P2 | specified | [R-TF-002](../spec/formats/terraform.md), [R-TF-003](../spec/formats/terraform.md), [R-TF-007](../spec/formats/terraform.md) |
+| PKG-TF-008 | Provider network mirror | P2 | specified | [R-TF-015](../spec/formats/terraform.md) |
+| PKG-TF-009 | Provider package layout and deploy | P2 | specified | [R-TF-003](../spec/formats/terraform.md), [R-TF-006](../spec/formats/terraform.md) |
+| PKG-TF-010 | Provider signing key | P2 | specified | [R-TF-008](../spec/formats/terraform.md), [R-TF-021](../spec/formats/terraform.md) |
+| PKG-TF-011 | Remote Terraform repositories | P2 | specified | [R-TF-015](../spec/formats/terraform.md), [R-TF-016](../spec/formats/terraform.md), [R-TF-017](../spec/formats/terraform.md), [R-TF-018](../spec/formats/terraform.md) |
+| PKG-TF-012 | Token-authenticated upstream registries | P2 | specified | [R-TF-018](../spec/formats/terraform.md) |
+| PKG-TF-013 | Include and exclude patterns for providers | P2 | specified | [R-TF-019](../spec/formats/terraform.md) |
+| PKG-TF-014 | Virtual Terraform repositories | P2 | specified | [R-TF-020](../spec/formats/terraform.md) |
+| PKG-TF-015 | Recalculate Terraform index | P2 | specified | [R-TF-011](../spec/formats/terraform.md) |
 | PKG-TF-016 | Interactive client login | P2 | open | – |
-| PKG-TF-017 | Manually configured client token | P2 | open | – |
+| PKG-TF-017 | Manually configured client token | P2 | specified | [R-TF-009](../spec/formats/terraform.md), [R-TF-012](../spec/formats/terraform.md) |
 | PKG-TF-018 | Remote state storage with workspaces | P2 | open | – |
 | PKG-TF-019 | State locking | P2 | open | – |
 | PKG-TF-020 | State encryption at rest | P2 | open | – |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>661 requirements</summary>
+<summary>664 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3297,6 +3297,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-EP-004 | TLS on endpoint listeners: certificates by SNI, wildcard certificates, reload | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-006 | Host-root binding: the reserved mechanism | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-010 | Accepted credentials per endpoint | MVP | [endpoints.md](../spec/endpoints.md) |
+| R-EP-021 | Download grant: a token's short-lived URL for a client that sends no credential | P2 | [endpoints.md](../spec/endpoints.md) |
 | R-EP-012 | Exposure rules: model, validation and storage | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-014 | Exposure on raw files, listings and the management API | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-016 | Endpoint and exposure management API | MVP | [endpoints.md](../spec/endpoints.md) |
@@ -3391,6 +3392,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OCI-038 | The upstream catalogue and the delivery rules of an OCI remote | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-039 | The description, the licence and the links from annotations and labels | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-041 | The version page's head, the commands and the files of an image | P1 | [formats/oci.md](../spec/formats/oci.md) |
+| R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
+| R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-HA-067 | Where the scanner runs outside the chart | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-069 | The updater Deployment `malware-updater-freshclam` | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-071 | The signing identity's Secret, in the worker pods only | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |

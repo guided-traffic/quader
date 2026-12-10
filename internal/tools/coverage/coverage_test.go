@@ -66,11 +66,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// (remote-curation.md, R-CUR-001 to R-CUR-023) lists the P1 entries SEC-007, SEC-032, SEC-035 and SEC-037 and the P2 entries SEC-029,
 	// RMT-027 and ART-044. The chart view of formats/oci.md (R-OCI-042) lists the P1 entry PKG-OCI-018. formats/huggingface.md (R-HF-001
 	// to R-HF-017, block L's L1) lists the P2 entries PKG-HF-001 to PKG-HF-004, PKG-HF-006 to PKG-HF-009, PKG-HF-012, PKG-HF-013 and
-	// PKG-HF-018.
+	// PKG-HF-018. formats/terraform.md (R-TF-001 to R-TF-021, the Terraform registry's specification of 2026-12-10) lists 15 P2
+	// entries of PKG-TF-*.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 350},
-		prioP2:    {884, 71},
+		prioP2:    {884, 86},
 		prioLater: {374, 2},
 		prioOut:   {72, 0},
 	}
@@ -92,11 +93,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 818 {
-			t.Errorf("listed entries: got %d, want 818", got)
+		if got := m.countSpecified(m.Features); got != 833 {
+			t.Errorf("listed entries: got %d, want 833", got)
 		}
-		if got := m.countOpen(m.Features); got != 1421 {
-			t.Errorf("not listed entries: got %d, want 1421", got)
+		if got := m.countOpen(m.Features); got != 1406 {
+			t.Errorf("not listed entries: got %d, want 1406", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -262,8 +263,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// requirements of block L's L1).
 		// 1491 since a pipeline provisions the installation with Quader's Terraform provider (R-TFP-001 to R-TFP-012, R-CI-040 and
 		// R-CI-041, fourteen P1 requirements; the owner, 2026-12-10).
-		if len(m.Reqs) != 1491 || count[prioMVP] != 753 || count[prioP1] != 680 || count[prioP2] != 57 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1491 (753, 680, 57)",
+		// 1513 since the Terraform registry is specified (R-TF-001 to R-TF-021 and the download grant R-EP-021, 22 P2 requirements,
+		// not built; the owner's decision of 2026-12-10).
+		if len(m.Reqs) != 1513 || count[prioMVP] != 753 || count[prioP1] != 680 || count[prioP2] != 79 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1513 (753, 680, 79)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

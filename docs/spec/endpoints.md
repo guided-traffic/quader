@@ -465,7 +465,8 @@ This section is normative for every format page.
 | OCI clients (docker, Podman, containerd, CRI-O, ORAS) with image names that carry the project and repository keys (`quader.example.com/web/docker-all/alpine:3`) | the API root is fixed at `/v2/` | the host-root prefix `/v2/`, reserved since the MVP ([ha-and-helm.md](ha-and-helm.md) Q-HA-4) | host-root route |
 | containerd (`hosts.toml` with a path and `override_path`) and CRI-O (a mirror location with a path) as pull-through mirrors | yes | nothing beyond `/v2/` | host-root route |
 | Docker Engine `registry-mirrors` | no: the mirror URL may not carry a path, and pulls arrive as `/v2/library/<name>/…` without a repository segment | a host whose `/v2/` belongs to one repository | host-root binding (R-EP-007) |
-| Terraform and OpenTofu registry protocol | no: service discovery reads `/.well-known/terraform.json` at the host root | one host per Terraform registry; several Terraform repositories need several hosts | host-root binding (R-EP-007) |
+| Terraform and OpenTofu registry protocol | no: service discovery reads `/.well-known/terraform.json` at the host root | one host per Terraform registry, the main host included; several Terraform registries need several hosts | host-root binding (R-EP-007) |
+| Terraform and OpenTofu provider network mirror | yes: the mirror's URL is configured with a path | nothing | `/api/terraform/<projectKey>/<repoKey>/mirror/v1/` |
 | OCI subdomain mode (`docker-all.registry.example.com/alpine:3`, image names without the repository segment) | optional | a wildcard host whose one label would have to name a project and a repository | not offered ([Q-EP-76](#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes)); the bound host of the Docker Engine row serves one repository per host |
 
 - **Bindings belong to hosts, not to repositories.** A repository may be bound on several hosts
@@ -497,8 +498,10 @@ The MVP builds the mechanism; no MVP format uses it (Q-EP-6). R-EP-007 lists its
   host root (`/v2/`, `/.well-known/terraform.json`). The core registers them on every endpoint with
   `packages` in its surface. A request on a bound host whose path matches one of them goes to the
   bound repository's format with the repository fixed, and authorization and exposure run on that
-  repository exactly as for `/api/<format>/<projectKey>/<repoKey>/`. On an unbound host the same path
-  keeps its unbound meaning (`/v2/<projectKey>/<repoKey>/…`, Q-HA-4) or answers `404`.
+  repository exactly as for `/api/<format>/<projectKey>/<repoKey>/`. A pattern serves only the format that declares it: on a host
+  bound to a repository of another format, and on an unbound host, the same path keeps its unbound meaning
+  (`/v2/<projectKey>/<repoKey>/…`, Q-HA-4) or answers `404`
+  ([Q-EP-101](#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format)).
 - **Reserved prefix.** INV-6 reserves `/.well-known/` at the host root for discovery documents that
   clients fetch there ([RFC 8615](https://www.rfc-editor.org/rfc/rfc8615)), the first being
   Terraform's on a bound host. No other route may use it, and until a format registers one, every
@@ -534,10 +537,12 @@ R-EP-006 and through nothing else.
   An image name without the repository segment is served through a bound host per repository (the
   Docker Engine mirror above). The OCI format page decides again when it wants a subdomain mode
   (the revisit condition of Q-EP-76; [ha-and-helm.md](ha-and-helm.md) R-HA-041).
-- **Terraform discovery (the Terraform format page).** On a host bound to a Terraform repository,
+- **Terraform discovery ([formats/terraform.md](formats/terraform.md) R-TF-002).** On a host bound to a Terraform repository,
   `GET /.well-known/terraform.json` answers the discovery document, whose `modules.v1` and
-  `providers.v1` point below `/api/terraform/<projectKey>/<repoKey>/` on the same host. Each Terraform registry
-  needs a bound host of its own.
+  `providers.v1` are paths below `/api/terraform/<projectKey>/<repoKey>/` on the same host. Each Terraform registry
+  needs a bound host of its own; the main host may be one (the default endpoint's `host_roots`,
+  [formats/terraform.md](formats/terraform.md) Q-TF-3), and `/v2/` there keeps its meaning. The provider network mirror is
+  configured with a path and needs no binding.
 - No format derives a repository from a host by any other means.
 
 Acceptance criteria (when the formats exist):
@@ -548,7 +553,7 @@ Acceptance criteria (when the formats exist):
   `docker pull docker-all.registry.example.com/alpine:3` binds no repository: `GET /v2/library/alpine/manifests/3`
   there answers `404` `NAME_UNKNOWN` (the unbound path has no repository segment).
 - `terraform init` of a module `tf.example.com/acme/net/aws` resolves through the discovery
-  document of the host bound to `web/terraform-modules`.
+  document of the host bound to `web/terraform`.
 
 ## Deployment and observability
 
@@ -848,6 +853,45 @@ Acceptance criteria:
 - A token created under the derivation rule from that token without `endpoints` answers `403`
   `derivation_exceeds_parent`.
 - The bound token reads `@acme/sdk` through `customers` and gets `401` on `default`.
+
+### R-EP-021 · Download grant: a token's short-lived URL for a client that sends no credential
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package TF-2 of the Terraform registry).
+
+Some clients send their credential to a registry's API and never to the URLs its answers name: Terraform and OpenTofu fetch a module
+archive, a provider zip, its `SHA256SUMS` and its signature without one ([formats/terraform.md](formats/terraform.md) R-TF-009). On
+such a URL the answer to a request authenticated by a token puts a grant in the query, bound to that token
+([Q-EP-100](#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token)).
+
+- **Form.** `qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url HMAC-SHA-256>`, appended to the URL's query.
+  The MAC covers the URL's host, its escaped path, `qdr_exp` and `qdr_tid`. Its key is derived with HKDF-SHA-256 from the
+  stored-secret key `<key ID>` of [architecture.md](architecture.md) R-ARCH-021 with the info `quader download-grant v1`; the content
+  origin's grant of R-ARCH-029 uses another info, so neither grant is the other's. `qdr_exp` is the time of signing plus
+  `server.download_grant_ttl` (# default `300s`, at most `3600s`) and never later than the token's own expiry.
+- **Where.** A format declares on a route that its URLs take a grant, only for `GET` and `HEAD` of the kinds `Download` and `Computed`
+  (`Register` refuses any other). The core mints it for a request authenticated by a PAT, a SAT or a CI token; an anonymous request,
+  a session and a client certificate get the URL without a grant.
+- **At use.** A request on a declaring route without `Authorization` whose query carries a grant: the authentication stage checks the
+  MAC and `qdr_exp` without a lookup, then loads the token `qdr_tid` as R-AUTH-001 loads a presented token (it exists, is neither
+  revoked nor expired, and the endpoint accepts its type and binding, R-EP-010), and the request is decided as that token's own request:
+  its scope, its grants, the endpoint's exposure. A permission removed or a token revoked after the signing takes effect at once. With
+  `Authorization` on the request, the header decides and the grant is ignored.
+- **Refusals.** A wrong MAC, an unknown key ID, a passed `qdr_exp`, a token that is no longer valid, and a grant on a route that
+  declares none answer `401` `invalid_grant` and never fall through to anonymous; each counts as a failed credential of the client
+  address (identity-and-authentication.md R-AUTH-038).
+- **Logs.** `qdr_sig` is redacted wherever a path with its query is logged, traced or audited, as a token is (R-OPS-013); the audit
+  actor of a download by grant is the token, marked `via: grant`.
+- A grant is not a token: it cannot be listed, exchanged or revoked by itself; it ends with its expiry or with its token.
+
+Acceptance criteria:
+
+- A grant minted for a token on `GET /api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.2.0/archive.tar.gz` admits the request;
+  the same grant on another path, another host, after `qdr_exp`, with another `qdr_tid` or an unknown key ID is refused with
+  `invalid_grant`; a grant whose token was revoked after the minting is refused (unit, `internal/auth`, milliseconds).
+- A grant on a route that declares none is refused; `Authorization` wins over a grant; an anonymous request receives no grant (unit).
+- The scrubber redacts `qdr_sig` and keeps `qdr_tid` (unit, `internal/observability`).
+- The first consumer's case: [formats/terraform.md](formats/terraform.md) R-TF-005 (integration area `terraformlocal`).
 
 ## Exposure rules
 
@@ -2781,6 +2825,51 @@ and `restrictedMerge` of [checks.go](../../internal/formats/formattest/checks.go
 and `remoteMemberTags` of [oci/virtual_read.go](../../internal/formats/oci/virtual_read.go). Tests: `TestR_ARCH_010_Conformance` of each format,
 the defect table of [format_test.go](../../internal/formats/formattest/testformat/format_test.go),
 `TestR_AUTHZ_008_ARemoteMemberTheCallerMayNotFillListsOnlyTheTagsWhoseManifestItStored`.
+
+### Q-EP-100 · A URL a client fetches without its credential carries a grant bound to the token
+
+Status: **Decided by the development agent** on 2026-12-10, planning the Terraform registry — selected from the options below; it
+stands until the owner objects.
+
+Context: Terraform and OpenTofu send the registry's credential to the API and none to the archives and checksum files the API names
+(read in both clients' source, [formats/terraform.md](formats/terraform.md)); a private repository must still serve them.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use (chosen) | R-EP-021 | About 2 builder-days (package TF-2) | No row per answer; revocation and permission changes act at once; every replica verifies with the key ring it has | The URL is a bearer credential for its lifetime (formats/terraform.md H-2961) |
+| (b) A link of R-STOR-113 minted per answer | A stored `lnk` per download answer | A row per `terraform init` and its cleanup | Built | Rows pile up with every pipeline run; a link is made for people to share, its refusal is a `404` |
+| (c) The object store's signed link (R-STOR-070) | `307` to the bucket | None | Built | Needs the installation's switch and a bucket the client can reach; the owner's object gateway is not public |
+| (d) netrc on the runner | The job writes `~/.netrc` | A snippet | Nothing to build | Only Terraform's go-getter reads it, OpenTofu's provider download does not; the token sits in a file |
+| (e) Archives readable without a credential | Authorization only at the API | None | Simplest | A private repository's files to anyone who guesses a path |
+
+**Choice:** (a).
+
+**Rationale:** the grant carries no authority of its own: it names the token, and the token is decided at use as if it had been
+presented. A route declares it, so no format gets it by accident.
+
+**Applied in the spec:** R-EP-021; [formats/terraform.md](formats/terraform.md) R-TF-005, R-TF-007, R-TF-009.
+
+### Q-EP-101 · A format declares its bound-host paths, and a binding serves only its repository's format
+
+Status: **Decided by the development agent** on 2026-12-10, planning the Terraform registry — selected from the options below; it
+stands until the owner objects. It revisits [bastion.md](bastion.md) Q-BAS-183, whose condition ("a format to come with a bound host of
+its own") the Terraform format meets.
+
+Context: today the bound-host paths are derived (`catalog.Facts.BoundPrefixes` returns `/v2/` for the format that declares the registry
+root and nothing for the others), and the dispatcher's `BoundRepository` reads a binding only for that format. The route-table check
+(`httpserver.CheckRouteTable`) takes the host-root patterns as an argument that the application passes as `nil`.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check (chosen) | One mechanism for OCI and Terraform | About 1.5 builder-days (package TF-1), an ADR for the contract change | A binding to a Terraform repository leaves `/v2/` in path mode, so the main host can be bound | A contract change |
+| (b) A special case for Terraform in the dispatcher | A second hard-coded path | Less | Smaller | The next format with a discovery document repeats it; the Bastion's facts would not know it |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3. Code to change (package TF-1):
+`BoundPrefixes` of [bastion.go](../../internal/formats/catalog/bastion.go), `BoundRepository` of
+[registry_target.go](../../internal/api/dispatch/registry_target.go), the call of `httpserver.CheckRouter` in
+[app.go](../../internal/app/app.go).
 
 ## What this does not cover
 
