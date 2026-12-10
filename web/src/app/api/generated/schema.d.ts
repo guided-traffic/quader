@@ -9400,6 +9400,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the signing keys of a Terraform repository
+         * @description The keys a local Terraform repository signs the SHA256SUMS of its provider versions with (R-TF-008): fingerprint, 64-bit key
+         *     ID, algorithm, size, the key's own creation time, state and armored public key, the primary key first. A private key is never
+         *     part of an answer. Needs `read` on the repository. A remote or virtual repository, which holds no key, answers
+         *     `400 not_applicable`.
+         */
+        get: operations["listTerraformSigningKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys": {
         parameters: {
             query?: never;
@@ -24116,6 +24144,30 @@ export interface components {
             withheldAt?: string | null;
             /** Format: date-time */
             retiredAt?: string | null;
+        };
+        /** @description A signing key of a local Terraform repository (R-TF-008). The private key is never part of an answer. */
+        TerraformSigningKey: {
+            /** @description The v4 fingerprint, upper-case hexadecimal. */
+            fingerprint: string;
+            /** @description The 64-bit key ID a download answer names (`key_id`), the fingerprint's last 16 digits. */
+            keyId: string;
+            /** @enum {string} */
+            algorithm: "rsa";
+            bits: number;
+            /**
+             * Format: date-time
+             * @description The key's own creation time, one hour before the transaction that created the repository.
+             */
+            keyCreatedAt: string;
+            /** @enum {string} */
+            state: "primary" | "next" | "retired";
+            /** @description The ASCII-armored public key, as `signing-key.asc` serves it. */
+            publicKey: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TerraformSigningKeyList: {
+            keys: components["schemas"]["TerraformSigningKey"][];
         };
         DebSigningKeyList: {
             keys: components["schemas"]["DebSigningKey"][];
@@ -45535,6 +45587,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listTerraformSigningKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerraformSigningKeyList"];
                 };
             };
             400: components["responses"]["BadRequest"];
