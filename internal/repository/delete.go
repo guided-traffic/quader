@@ -82,7 +82,11 @@ func (s *Service) Delete(ctx context.Context, c Caller, name qname.Repo, detach 
 
 // DeleteTx is Delete in a transaction the caller owns, with the optional If-Match
 // of R-API-012 (a delete honours it when it is sent): a version that differs from
-// the stored one answers 412 and nothing changes.
+// the stored one answers 412 and nothing changes. The project is locked FOR SHARE
+// before the repository, as every update does (lockForUpdate): the lowering of the
+// project's level holds the project and takes its repositories in id order, and the
+// detach below takes virtual repositories in key order, so without the project
+// first the two could each hold a row the other waits for (Q-AUTHZ-282).
 func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, detach bool, pre *Precondition) (DeleteResult, error) {
 	if wellknown.IsProject(name.Project) {
 		// A well-known repository is never deleted (R-REPO-066, R-REPO-069); the catalog retires one it no longer declares.
@@ -92,11 +96,15 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return DeleteResult{}, err
 	}
+	shares, err := qs.RepositoryProjectShare(ctx, name.Project)
+	if err != nil {
+		return DeleteResult{}, err
+	}
 	rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
 	if err != nil {
 		return DeleteResult{}, err
 	}
-	if len(rows) == 0 {
+	if len(rows) == 0 || len(shares) == 0 {
 		return DeleteResult{}, notFound(name)
 	}
 	row := rows[0]

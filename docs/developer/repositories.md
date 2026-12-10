@@ -117,7 +117,7 @@ It records only the settings that changed, before and after, with a journal entr
 decision itself in `levelChoice.decide`): on a create an absent artifacts level is the lower of the installation's default
 (`visibility.ReadRules`, read in the transaction) and the project's level, an absent wiki level the lower of that and the artifacts
 level, each lowered to the highest level the caller may choose (`fallBack`, R-AUTHZ-037); on an update an absent member keeps the
-stored level, also in a `PUT`. The project is locked `FOR SHARE` before the repository (`lockProject` on a create, `lockForUpdate` on an update;
+stored level, also in a `PUT`. The project is locked `FOR SHARE` before the repository (`lockProject` on a create, `lockForUpdate` on an update, `DeleteTx` on a delete;
 the lowering of a project locks it `FOR UPDATE`, so a write
 sees the new level or waits). A level above the project is 422 `visibility_above_project` at `/visibility/artifacts`, a wiki above the
 artifacts `visibility_wiki_above_artifacts` at `/visibility/wiki`, a level that is none `invalid_value`, `public` while

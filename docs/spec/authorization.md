@@ -7527,7 +7527,10 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). The lowered repositories raise their configuration version, notify `repo_config` and record `authz.settings.changed`
 with the cause `project`, and the project notifies `authz` once: one write advances the epoch once (R-AUTHZ-028). A move into a
-project of a lower level lowers the moved repository in its own transaction with the cause `move`.
+project of a lower level lowers the moved repository in its own transaction with the cause `move`. The cascade takes the repositories
+in id order and `FOR NO KEY UPDATE`, the lock its update takes, so the `FOR KEY SHARE` that a first publish's pre-commit step holds on
+remote members and claim owners never waits for it ([architecture.md](architecture.md) Q-ARCH-1118); a repository delete takes the
+project `FOR SHARE` first as a create and an update do.
 
 **Rationale:** the database already refuses the end state (Q-AUTHZ-276); the lock order makes the refusal a wait and not an error.
 

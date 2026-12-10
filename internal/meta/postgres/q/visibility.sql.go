@@ -40,7 +40,8 @@ WITH due AS (
      WHERE r.project_id = $3::text::uuid
        AND (visibility_rank(r.visibility_artifacts) > visibility_rank($1::text)
             OR visibility_rank(r.visibility_wiki) > visibility_rank($1::text))
-       FOR UPDATE OF r
+     ORDER BY r.id
+       FOR NO KEY UPDATE OF r
 )
 UPDATE repositories r
    SET visibility_artifacts = CASE WHEN visibility_rank(r.visibility_artifacts) > visibility_rank($1::text) THEN $1::text ELSE r.visibility_artifacts END,
@@ -69,7 +70,9 @@ type ProjectLowerRepositoriesRow struct {
 
 // The cascade of R-AUTHZ-033 rule 3: every repository of the project whose artifacts or wiki level lies above the level goes down
 // to it, a repository being deleted included (the database refuses a state above the project); the configuration version moves
-// on. before_* are the levels the repository had.
+// on. before_* are the levels the repository had. The rows are taken in id order and FOR NO KEY UPDATE, the lock the update
+// itself takes (it writes no key): the pre-commit step of a first publish holds remote members and claim owners FOR KEY SHARE,
+// which this lock does not wait for, and every other writer of a repository takes the project first (Q-AUTHZ-282, Q-ARCH-1118).
 func (q *Queries) ProjectLowerRepositories(ctx context.Context, arg ProjectLowerRepositoriesParams) ([]ProjectLowerRepositoriesRow, error) {
 	rows, err := q.db.Query(ctx, projectLowerRepositories, arg.Level, arg.Actor, arg.ProjectID)
 	if err != nil {

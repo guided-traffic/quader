@@ -43,7 +43,7 @@ remote repositories are applied by the repository service to a `Restricted` call
 - **A project has a level.** `Project.Visibility` (private, internal, public) is a column; `CreateIn` takes `Input.Visibility` or the
   installation's default (`visibility_settings`, read in the creating transaction), and `SetVisibility` is the one write after that
   ([visibility.go](../../internal/project/visibility.go), R-API-057). It locks the project row, compares `If-Match`, sets the level and,
-  when it is lowered, takes every repository above it down in the same transaction (`ProjectLowerRepositories`), each with a new
+  when it is lowered, takes every repository above it down in the same transaction (`ProjectLowerRepositories`, in id order and `FOR NO KEY UPDATE`), each with a new
   configuration version, a `repo_config` note and an `authz.settings.changed` with the cause `project`; the project notifies `authz`
   once. It moves neither the version nor the ETag source. A move into a project of a lower level lowers the moved repository the same
   way, cause `move` (`lowerMoved`). `PublicAvailable` (Options) is the default endpoint's `auth.anonymous`: while it is false a write

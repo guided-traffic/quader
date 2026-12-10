@@ -563,7 +563,10 @@ Rules that hold for them:
 - **Several repository rows, id order.** A transaction that writes several repositories of the project `upstream` (**Switch all on**,
   the level of all, the reconcile and the accounts of `quader migrate`) takes their rows `FOR UPDATE` in id order before its first write
   (`LockRepositoriesForWrite`, `lockUpstreamRows`), the order of the step's key share: in key order it could hold a member the step
-  waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side.
+  waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side. The
+  cascade of a lowered project (`ProjectLowerRepositories`) takes its rows in id order and `FOR NO KEY UPDATE`, the lock its update
+  takes, which the step's key share never waits for; it holds the project `FOR UPDATE`, and a delete takes the project `FOR SHARE`
+  before its row (`DeleteTx`), as a create and an update do, so the two never hold a row the other waits for (Q-AUTHZ-282).
 
 A package that finds that it needs another column or constraint asks for a follow-up expand step (`00017`) and never
 edits a migration of another work package. Query files by owner: `proxy.sql`, `invalidation.sql`, `remote_settings.sql`,

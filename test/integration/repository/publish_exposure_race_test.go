@@ -4,6 +4,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -13,6 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
@@ -571,6 +574,128 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 			if taken != nil {
 				t.Fatalf("%s holds the preset of the higher id while it waits for the one of the lower id: %v", name, taken)
 			}
+		}
+	})
+
+	// The cascade of a lowered project (R-AUTHZ-033 rule 3) writes no key of the rows it lowers: it takes them FOR NO KEY UPDATE,
+	// which the FOR KEY SHARE of a first publish's pre-commit step on its remote members and claim owners never waits for, and in
+	// id order. The rows are written so that both the heap and the key order put the higher id first.
+	t.Run("R-REPO-048 R-AUTHZ-033 the lowering of a project's level does not wait for a first publish's pre-commit step and takes its repositories in id order", func(t *testing.T) {
+		e.exec(`INSERT INTO project (id, key, display_name, visibility) VALUES (gen_random_uuid(), 'cfg-low', 'cfg-low', 'internal')`)
+		for _, key := range []string{"low-b", "low-a"} {
+			if _, err := a.svc.Create(ctx, caller, "cfg-low", doc(key, "local", "pkgfmt", "")); err != nil {
+				t.Fatalf("create %s: %v", key, err)
+			}
+		}
+		id := func(key string) int64 {
+			return e.scalar(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'cfg-low' AND r.key = $1`, key)
+		}
+		low, high := id("low-b"), id("low-a")
+		for _, rid := range []int64{high, low} {
+			e.exec(`UPDATE repositories SET visibility_artifacts = 'internal' WHERE id = $1`, rid)
+		}
+		var project string
+		if err := a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			return ptx.QueryRow(ctx, `SELECT id::text FROM project WHERE key = 'cfg-low'`).Scan(&project)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		errRollBack := errors.New("rolled back by the test")
+		// lower runs the cascade to private and rolls it back; a lock it waits for longer than the bound fails it.
+		lower := func() (int, error) {
+			var n int
+			err := a.db.InTx(ctx, func(tx meta.Tx) error {
+				ptx, _ := postgres.Unwrap(tx)
+				if _, err := ptx.Exec(ctx, `SET LOCAL lock_timeout = '5s'`); err != nil {
+					return err
+				}
+				rows, err := q.New(ptx).ProjectLowerRepositories(ctx, q.ProjectLowerRepositoriesParams{ProjectID: project, Level: "private"})
+				if err != nil {
+					return err
+				}
+				n = len(rows)
+				return errRollBack
+			})
+			if errors.Is(err, errRollBack) {
+				err = nil
+			}
+			return n, err
+		}
+
+		releaseLow, releaseHigh := a.holdRow(low, "FOR KEY SHARE"), a.holdRow(high, "FOR KEY SHARE") // as publishes' steps
+		n, err := lower()
+		releaseLow()
+		releaseHigh()
+		if err != nil || n != 2 {
+			t.Fatalf("the lowering beside the rows a first publish's step holds lowered %d of 2: %v", n, err)
+		}
+
+		release := a.holdRow(low, "FOR NO KEY UPDATE") // as a write of that repository
+		answer := make(chan error, 1)
+		go func() {
+			_, err := lower()
+			answer <- err
+		}()
+		waitFor(t, "the lowering waiting for the held row", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+		})
+		taken := a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			_, err := ptx.Exec(ctx, `SELECT id FROM repositories WHERE id = $1 FOR NO KEY UPDATE NOWAIT`, high)
+			return err
+		})
+		release()
+		if err := <-answer; err != nil {
+			t.Fatalf("the lowering after the held row was released: %v", err)
+		}
+		if taken != nil {
+			t.Fatalf("the lowering holds the repository of the higher id while it waits for the one of the lower id: %v", taken)
+		}
+	})
+
+	// The lowering holds the project FOR UPDATE and the delete takes virtual repositories in key order after its own row: a delete
+	// that took its row first could hold a row the lowering waits for while it waits for one the lowering holds. It takes the
+	// project FOR SHARE first, as every update does, and waits there.
+	t.Run("R-REPO-013 R-AUTHZ-033 a delete takes its project before the repository, as the lowering of the project's level orders its locks", func(t *testing.T) {
+		held, end, done := make(chan error, 1), make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(done)
+			_ = a.db.InTx(ctx, func(tx meta.Tx) error {
+				ptx, _ := postgres.Unwrap(tx)
+				_, err := ptx.Exec(ctx, `SELECT id FROM project WHERE key = 'cfg-low' FOR UPDATE`) // as the lowering does
+				held <- err
+				if err == nil {
+					<-end
+				}
+				return err
+			})
+		}()
+		var once sync.Once
+		release := func() { once.Do(func() { close(end); <-done }) }
+		t.Cleanup(release)
+		if err := <-held; err != nil {
+			t.Fatal(err)
+		}
+		answer := make(chan error, 1)
+		go func() {
+			_, err := a.svc.Delete(ctx, caller, qname.Repo{Project: "cfg-low", Key: "low-b"}, false)
+			answer <- err
+		}()
+		waitFor(t, "the delete waiting for the project", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+		})
+		taken := a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			_, err := ptx.Exec(ctx, `SELECT id FROM repositories r WHERE r.key = 'low-b' AND r.project_id = (SELECT id FROM project WHERE key = 'cfg-low') FOR UPDATE NOWAIT`)
+			return err
+		})
+		release()
+		if err := <-answer; err != nil {
+			t.Fatalf("the delete after the project was released: %v", err)
+		}
+		if taken != nil {
+			t.Fatalf("the delete holds the repository while it waits for its project: %v", taken)
 		}
 	})
 }

@@ -43,14 +43,17 @@ UPDATE project
 -- name: ProjectLowerRepositories :many
 -- The cascade of R-AUTHZ-033 rule 3: every repository of the project whose artifacts or wiki level lies above the level goes down
 -- to it, a repository being deleted included (the database refuses a state above the project); the configuration version moves
--- on. before_* are the levels the repository had.
+-- on. before_* are the levels the repository had. The rows are taken in id order and FOR NO KEY UPDATE, the lock the update
+-- itself takes (it writes no key): the pre-commit step of a first publish holds remote members and claim owners FOR KEY SHARE,
+-- which this lock does not wait for, and every other writer of a repository takes the project first (Q-AUTHZ-282, Q-ARCH-1118).
 WITH due AS (
     SELECT r.id, r.key, r.visibility_artifacts AS before_artifacts, r.visibility_wiki AS before_wiki
       FROM repositories r
      WHERE r.project_id = sqlc.arg(project_id)::text::uuid
        AND (visibility_rank(r.visibility_artifacts) > visibility_rank(sqlc.arg(level)::text)
             OR visibility_rank(r.visibility_wiki) > visibility_rank(sqlc.arg(level)::text))
-       FOR UPDATE OF r
+     ORDER BY r.id
+       FOR NO KEY UPDATE OF r
 )
 UPDATE repositories r
    SET visibility_artifacts = CASE WHEN visibility_rank(r.visibility_artifacts) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE r.visibility_artifacts END,
