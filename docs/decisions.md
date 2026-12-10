@@ -4070,6 +4070,37 @@ paths outside the route table (Q-EP-102 (b)); the binding's format in the Bastio
 
 **Spec:** [endpoints.md](spec/endpoints.md) R-EP-006; [architecture.md](spec/architecture.md) R-ARCH-008;
 [usage-and-limits.md](spec/usage-and-limits.md) R-LIM-005; [bastion.md](spec/bastion.md) R-BAS-057; [formats/terraform.md](spec/formats/terraform.md) R-TF-002.
+### ADR-340 · The format contract gains the download grant of a route and the host's grants
+
+**Status:** Decided by the development agent on 2026-12-10, building package TF-2 of the Terraform registry
+([Q-EP-100](spec/endpoints.md#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token) to
+[Q-EP-107](spec/endpoints.md#q-ep-107--a-request-a-grant-or-a-registry-token-authenticated-gets-no-grant)). An addition: `ContractVersion`
+stays 21.
+
+**Context.** Terraform and OpenTofu send the registry token to discovery, the version lists and the download answers, and fetch the files
+those answers name without it. The URLs a format hands out for those files have to carry a credential the core issues and checks, and the
+authentication stage, which runs before the dispatcher, has to know where such a credential is one.
+
+**Decision.**
+- `formats.Route.DownloadGrant` marks a route whose URLs a client fetches without its credential. `Validate` refuses it on a route that is
+  no `GET` of the kind `Download` or `Computed`, and in the format of the registry root. The stage learns it from
+  `Dispatcher.DownloadGrantRoute`, the dispatcher's own match, as it learns `APIKey` and `TokenScheme`.
+- `formats.DownloadGrants` (`URL(rq, rawURL)`) is a service of the Host, `Host.DownloadGrants()`; `NoDownloadGrants` answers a host that
+  has not wired it. The composition root builds it over `internal/auth/downloadgrant`, whose signer the stage verifies with.
+- The grant's form, its keys (HKDF info `quader download-grant v1`) and its checks are R-EP-021's.
+
+**Consequences.** An addition: no format changes code to keep building. The Terraform format declares its archive, zip, `SHA256SUMS` and
+signature routes and calls `rq.Host.DownloadGrants().URL(rq, link)` on the URLs it renders for them. A grant is a bearer credential for its
+lifetime ([H-2961](spec/formats/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires)), and a holder of the
+key ring can mint one for any token whose ID it knows
+([H-3003](security/tokens-and-credentials.md#h-3003--a-holder-of-the-key-ring-mints-a-download-grant-for-any-token-it-knows-the-id-of)).
+
+**Alternatives considered.** The grant minted by the dispatcher on every answer of a declaring format: the dispatcher does not know which
+URLs of a document a client fetches without its credential. A grant on every route of a format: a grant would open what its clients send
+the token to, so a leaked URL would reach more than the files.
+
+**Spec:** [endpoints.md](spec/endpoints.md) R-EP-021; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009;
+[identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -11240,10 +11271,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-134 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+135 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 134 questions</summary>
+<summary>Q-AUTH: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11381,6 +11412,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-668](spec/identity-and-authentication.md#q-auth-668--scim-links-by-name-only-behind-a-private-login-provider) | SCIM links by name only behind a private login provider | Decided by the development agent on 2026-12-09 | (a) The start-up refuses `auth.scim.link_by: username` when `auth.scim.login_provider` is public; `external_id_claim` stays | — |
 | [Q-AUTH-669](spec/identity-and-authentication.md#q-auth-669--public_issuer-is-true-wherever-users-choose-their-own-names) | `public_issuer` is true wherever users choose their own names | Decided by the development agent on 2026-12-09 | (a) `public_issuer: true` wherever users choose or change their own usernames, a connector of a public service behind a private issuer included | — |
 | [Q-AUTH-671](spec/identity-and-authentication.md#q-auth-671--a-pending-link-the-sign-in-may-not-claim-has-a-reason-of-its-own-and-a-patch-links-it-by-the-subject) | A pending link the sign-in may not claim has a reason of its own, and a patch links it by the subject | Decided by the development agent on 2026-12-09 | (a) A reason `pending_link_unverified` whose error page says what to do; a patch's identity takes a `subject` and links it | — |
+| [Q-AUTH-680](spec/identity-and-authentication.md#q-auth-680--a-download-grant-ranks-between-authorization-and-the-session-cookie) | A download grant ranks between Authorization and the session cookie | Decided by the development agent on 2026-12-10 | (a) Within item 2, after the header and before the cookie; method `grant`; a grant on any other route is `401 invalid_grant` | — |
 
 </details>
 
@@ -12577,10 +12609,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-58 questions on [spec/endpoints.md](spec/endpoints.md).
+61 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 58 questions</summary>
+<summary>Q-EP: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12639,9 +12671,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-95](spec/endpoints.md#q-ep-95--the-endpoint-scan-admits-a-blob-token-and-on-the-database-routes-a-certificate-name) | The endpoint `scan` admits a blob token, and on the database routes a certificate name | Decided by the development agent | (a) One endpoint `scan`: an image scan token below `/v2/`, a blob token on `/scan/v1/blobs/`, the malware scanner's certificate name on the database routes | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
 | [Q-EP-96](spec/endpoints.md#q-ep-96--an-endpoints-ingress-passes-tls-through-by-one-key-that-the-chart-renders-per-controller) | An endpoint's Ingress passes TLS through by one key that the chart renders per controller | Decided by the development agent | (a); (c) stays possible with the keys there are. | [ADR-225](#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format) |
 | [Q-EP-97](spec/endpoints.md#q-ep-97--the-conformance-kit-holds-every-formats-merge-to-restricted) | The conformance kit holds every format's merge to `Restricted` | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format) | (a) Check 5 derives a restricted case from every merge case of the fixture: for each remote part that supplies a version, once with nothing cached and once with one of its versions cached | — |
-| [Q-EP-100](spec/endpoints.md#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token) | A URL a client fetches without its credential carries a grant bound to the token | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use | — |
+| [Q-EP-100](spec/endpoints.md#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token) | A URL a client fetches without its credential carries a grant bound to the token | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use | [ADR-340](#adr-340--the-format-contract-gains-the-download-grant-of-a-route-and-the-hosts-grants) |
 | [Q-EP-101](spec/endpoints.md#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format) | A format declares its bound-host paths, and a binding serves only its repository's format | Decided by the development agent on 2026-12-10, planning the Terraform registry | (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
 | [Q-EP-102](spec/endpoints.md#q-ep-102--a-declared-bound-path-is-a-route-of-its-format-and-every-other-binding-answers-404) | A declared bound path is a route of its format, and every other binding answers 404 | Decided by the development agent on 2026-12-10, building package TF-1 | (a) The format's GET route whose template is the declared path serves it, with the path as the rest; `formats.Validate` refuses a declared path without such a route; the path answers the `404` problem wherever the binding does not hold for the format; only literal paths below `/.well-known/`, each of one format; the path is a protocol path of R-LIM-005, charged to the bound repository | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
+| [Q-EP-105](spec/endpoints.md#q-ep-105--a-grant-is-bound-to-the-host-name-of-the-response-base-url) | A grant is bound to the host name of the response base URL | Decided by the development agent on 2026-12-10, building package TF-2 | (a) The host name of the response base URL, lower case, no port | — |
+| [Q-EP-106](spec/endpoints.md#q-ep-106--the-token-of-a-grant-is-read-by-its-id-and-checked-by-its-secrets-hash) | The token of a grant is read by its ID and checked by its secret's hash | Decided by the development agent on 2026-12-10, building package TF-2 | (a) One indexed read of the hash and type by the ID, then the presented token's path by the hash | — |
+| [Q-EP-107](spec/endpoints.md#q-ep-107--a-request-a-grant-or-a-registry-token-authenticated-gets-no-grant) | A request a grant or a registry token authenticated gets no grant | Decided by the development agent on 2026-12-10, building package TF-2 | (a) Mint only for a PAT, a SAT or a CI token presented through `Authorization` or the API-key header | [ADR-340](#adr-340--the-format-contract-gains-the-download-grant-of-a-route-and-the-hosts-grants) |
 
 </details>
 
@@ -13646,10 +13681,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-134 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+135 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 134 questions</summary>
+<summary>Q-OPS: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13787,6 +13822,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-472](spec/operations-and-observability.md#q-ops-472--the-acknowledgement-of-a-finding-is-an-event-of-the-registry) | The acknowledgement of a finding is an event of the registry | Decided by the development agent while building W-37's package P4 ([storage.md](spec/storage.md) R-STOR-111) | — | — |
 | [Q-OPS-473](spec/operations-and-observability.md#q-ops-473--the-recheck-of-a-blob-is-an-event-of-the-registry) | The recheck of a blob is an event of the registry | Decided by the development agent while building W-37's package P1 ([storage.md](spec/storage.md) R-STOR-027) | (a) `storage.blob.rechecked` in R-OPS-014's registry, category `system`, transactional, no hook, not journaled; its data the digest, the content state after the reads and each copy's connection and state | — |
 | [Q-OPS-474](spec/operations-and-observability.md#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window) | A read of the trail is an event, once per reader, query and window | Decided by the development agent under the owner's rule of 2026-12-02 | (b), with a window of 15 minutes and no setting. | — |
+| [Q-OPS-480](spec/operations-and-observability.md#q-ops-480--a-grants-signature-is-redacted-by-a-fixed-rule) | A grant's signature is redacted by a fixed rule | Decided by the development agent on 2026-12-10, building package TF-2 | (a) A fixed pattern of the scrubber, beside the token pattern | — |
 
 </details>
 

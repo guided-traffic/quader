@@ -109,6 +109,11 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
    the checks of a `Bearer` token and the method `galaxy_token`; the stage learns the route from the
    dispatcher's own match, as for the API key, and everywhere else the scheme `Token` is no Quader token and
    is rejected without a lookup.
+   Without the header, a query that carries a parameter of a download grant (`qdr_exp`, `qdr_tid`, `qdr_sig`) makes the grant the
+   credential, before the session cookie: on a route that declares it (`Route.DownloadGrant`, learned from the dispatcher's own match)
+   the stage verifies it and checks the token it names as a presented token, with the method `grant`
+   ([endpoints.md](endpoints.md) R-EP-021); on every other route it is rejected with 401 `invalid_grant`
+   ([Q-AUTH-680](#q-auth-680--a-download-grant-ranks-between-authorization-and-the-session-cookie)).
 3. **Session cookie** `__Host-qdr_session` (Q-AUTH-2). It is accepted on `/api/v1/…` for every
    method, with the CSRF rules of R-AUTH-012. On `/files/…` it is accepted for `GET` and `HEAD`, and for `PUT` and
    `DELETE` under the same CSRF rules, because the UI's deploy dialog and item actions use them
@@ -159,7 +164,8 @@ Normative rules:
   makes no request anonymous. With the default endpoint's defaults, every rule of this requirement
   stays as written.
 - Tokens in query parameters (`?access_token=`) MUST NOT be accepted
-  ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) §2.3 discourages them; they leak into logs).
+  ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) §2.3 discourages them; they leak into logs). A download grant is no token: it
+  carries a MAC and the token's ID, never its secret, lives minutes, and is read only where a route declares it (R-EP-021).
 - **Exchange endpoints.** These routes take a GitLab ID token as request input:
   - the CI exchange `POST /api/v1/auth/oidc/token` (INV-10);
   - from P1, the npm trusted-publishing exchange, both at the host root,
@@ -188,7 +194,7 @@ Normative rules:
 - The request log and every other log MUST redact the following before writing: the
   `Authorization` header, the `X-NuGet-ApiKey` header, the `__Host-qdr_session`,
   `__Host-qdr_csrf`, `__Host-qdr_oidc_binding` and `__Secure-qdr_oidc_flow_*` cookies, every substring matching the token
-  pattern of R-AUTH-022 in paths and query strings, and the path segment after `/auth/cli/`. npm logout carries the token in the path
+  pattern of R-AUTH-022 in paths and query strings, the value of a download grant's `qdr_sig` (R-EP-021), and the path segment after `/auth/cli/`. npm logout carries the token in the path
   (R-AUTH-035), and the npm web-login poll URL carries the poll secret there (R-AUTH-034).
 
 Acceptance criteria:
@@ -7713,6 +7719,25 @@ the administrator narrowed to one subject rather than bringing back the claim by
 `claimPendingLink` in [pending.go](../../internal/auth/principal/pending.go), `patchIdentity` in
 [manager.go](../../internal/auth/principal/manager.go), [page.go](../../internal/api/login/page.go);
 `TestR_AUTH_007_APendingLinkAtAPublicIssuerIsNotClaimedByTheName` (integration), `TestR_AUTH_006_ErrorPage` (unit).
+
+### Q-AUTH-680 · A download grant ranks between Authorization and the session cookie
+
+Status: **Decided by the development agent on 2026-12-10**, building package TF-2; it stands until the owner objects.
+
+Context: [endpoints.md](endpoints.md) R-EP-021 makes a download grant in the query a credential where `Authorization` is absent. Its
+place among the sources, its method name and its answer on a route that does not declare it were open.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Within item 2, after the header and before the cookie; method `grant`; a grant on any other route is `401 invalid_grant` (chosen) | A grant is read only without `Authorization`; a browser's cookie never decides beside it | The item numbers the spec cites stay; the URL decides what a link to it opened, whoever clicks it; a stray grant is a refusal, never an anonymous read | A signed-in user who opens a grant URL acts as the grant's token |
+| (b) After the cookie | The cookie wins in a browser | The user's own session decides | The same URL answers differently by who opens it; a revoked grant behind a cookie goes unnoticed |
+| (c) A grant on an undeclared route is ignored | The request is anonymous | Lenient | A credential that is present and invalid would fall through to anonymous, against this requirement's rule |
+
+**Choice:** (a). A parameter's name is read as sent: an escaped name (`qdr%5Fsig`) is no grant's. The method `grant` names the source in
+the audit actor, the request log and `quader_auth_attempts_total`, beside the token's ID.
+**Applied in the spec:** R-AUTH-001 item 2; [endpoints.md](endpoints.md) R-EP-021, Q-EP-105 to Q-EP-107. Code: `Stage.Authenticate` and
+`byGrant` of [grant.go](../../internal/auth/grant.go); `TestR_EP_021_AuthorizationDecidesOverAGrant`,
+`TestR_EP_021_AGrantDecidesOverTheSessionCookie`.
 
 ## What this does not cover
 

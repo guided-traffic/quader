@@ -15,17 +15,18 @@ invalid one is a 401 that never falls through to a lower source or to anonymous:
 |---|---|---|
 | 1 | `X-NuGet-ApiKey: <token>` or `<any>:<token>` | Only on a route that declares the API key (`Route.APIKey`: NuGet's push, delete, relist and symbol push) and only while `auth.clients.nuget_api_key_header` is on. The value, or its part after the last `:`, must pass the syntax step to be a credential; any other value (the placeholder `az`) is ignored and order 2 applies. A token there decides over `Authorization`, even of another principal. |
 | 2 | `Authorization: Bearer <token>` or `Basic base64(<any>:<token>)` | The value must be a Quader token (prefix, length 57, base62, CRC-32). A JWT, an identity-provider token or a password, the local administrator's password included, is refused at the syntax step without a database query. The Basic username is recorded and ignored. `auth.clients.basic.enabled: false` refuses Basic. Below `/v2/` a `Bearer` value with the prefix `qdr_rgt_` is a registry token, verified as [oci-registry.md](oci-registry.md#verification) describes; the token service `/v2/_token` presents its credential to the stage itself. |
-| 3 | Session cookie `__Host-qdr_session` | Only where the endpoint's surface holds `ui` and the path allows it (`/api/v1/` all methods, `/files/` GET HEAD PUT DELETE, `/api/<format>/` and the documentation site `/docs/` GET HEAD), and never on a route that declares the API key, whatever its method; CSRF is the session validator's. A replica without a session validator ignores the cookie. |
-| 4 | none | Anonymous if the endpoint admits requests without a credential (`auth.anonymous`, R-EP-010), and never an unsafe method on `/api/v1/`; or a route that is always open or declared public. What the anonymous subject then reads is decided by the visibility levels ([visibility.md](visibility.md)), not by the stage. |
+| 3 | Download grant `qdr_exp=…&qdr_tid=…&qdr_sig=v1.…` in the query | Only without `Authorization`, and only on a route that declares it (`Route.DownloadGrant`: the files a Terraform client fetches without its token); anywhere else `401 invalid_grant`. Checked as [Download grants](#download-grants) describes; the method is `grant`. |
+| 4 | Session cookie `__Host-qdr_session` | Only where the endpoint's surface holds `ui` and the path allows it (`/api/v1/` all methods, `/files/` GET HEAD PUT DELETE, `/api/<format>/` and the documentation site `/docs/` GET HEAD), and never on a route that declares the API key, whatever its method; CSRF is the session validator's. A replica without a session validator ignores the cookie. |
+| 5 | none | Anonymous if the endpoint admits requests without a credential (`auth.anonymous`, R-EP-010), and never an unsafe method on `/api/v1/`; or a route that is always open or declared public. What the anonymous subject then reads is decided by the visibility levels ([visibility.md](visibility.md)), not by the stage. |
 
 Built ([certificate.go](../../internal/auth/certificate.go)): on a further endpoint with `auth.client_certificates: true`, the client
-certificate its listener verified is a source between orders 3 and 4, the certificate subject, which reads only `upstream/clamav` by a fixed
+certificate its listener verified is a source between orders 4 and 5, the certificate subject, which reads only `upstream/clamav` by a fixed
 rule; on every other endpoint a
 client certificate is no credential ([clamav-definitions.md](clamav-definitions.md#what-a-client-certificate-admits),
 [formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010).
 
 The path rules read two forms of the path (`rulePaths` in [stage.go](../../internal/auth/stage.go)). The rules that limit a
-request - the hard limit on an unsafe anonymous request to `/api/v1/`, the cookie's path rule of order 3 and the challenge -
+request - the hard limit on an unsafe anonymous request to `/api/v1/`, the cookie's path rule of order 4 and the challenge -
 read the unescaped path, the one `ServeMux` routes by: it unescapes each segment, so `POST /api/v%31/projects` reaches the
 management API and is refused like `POST /api/v1/projects`. The rules that open a route - the always-open routes, the npm login
 start and the exchange routes - read the escaped path as received, so `POST /api/v1/tokens/revok%65` is not open, and a `%` in
@@ -41,7 +42,7 @@ cookie rule makes a cross-site `POST` relist from a signed-in browser unauthenti
 `X-NuGet-ApiKey` across sites either: the header needs a CORS preflight, and Quader answers preflights only under `/api/v1/` and
 never allows that header ([cors.go](../../internal/api/v1/cors.go)); a page would also need the token itself.
 
-The GitLab job-token extension point is not evaluated; no credential is read from a query parameter or a path. An exchange
+The GitLab job-token extension point is not evaluated; no token is read from a query parameter, and only a link from a path. An exchange
 route (`POST` of the CI exchange and the two npm exchanges) receives the ID token in `Authorization` and the stage does not
 read it.
 
@@ -364,6 +365,34 @@ and one place it is read: the path of `/files/-/<link>/<name>`, where the stage 
 refused like a Bastion token before the cache and the table are asked. What it opens, its one refusal and its gaps are on
 [file-links.md](file-links.md).
 
+## Download grants
+
+A download grant ([R-EP-021](../spec/endpoints.md#r-ep-021--download-grant-a-tokens-short-lived-url-for-a-client-that-sends-no-credential))
+is a short-lived query on a URL a format hands out for a client that sends its token to the API and none to the files the API names. It
+carries the token's ID and a MAC, never the token's secret, and no authority of its own: at use the request is the token's.
+
+```mermaid
+sequenceDiagram
+    participant C as terraform init
+    participant Q as Quader
+    C->>Q: GET …/download (Bearer token)
+    Q->>Q: Host.DownloadGrants().URL: MAC(host, path, qdr_exp, qdr_tid)
+    Q-->>C: archive URL ?qdr_exp&qdr_tid&qdr_sig
+    C->>Q: GET archive URL (no credential)
+    Q->>Q: MAC and qdr_exp (no lookup), then the token by its ID as presented
+    Q-->>C: 200, or 401 invalid_grant
+```
+
+| Property | Rule | Where |
+|---|---|---|
+| key | HKDF-SHA-256 of the stored-secret key `<key ID>` with the info `quader download-grant v1`; the active key signs, every key of the ring verifies, so a rotation keeps outstanding grants | [downloadgrant](../../internal/auth/downloadgrant/grant.go) |
+| bound to | the host name of the response base URL (lower case, no port), the escaped path, `qdr_exp`, `qdr_tid`; the query's other parameters are not covered | `Signer.Verify` |
+| lifetime | `server.download_grant_ttl` (300 s, at most an hour), never past the token's expiry | `Signer.Mint` |
+| minted for | a PAT, a SAT or a CI token presented through `Authorization` or the API-key header; never for a session, a certificate, a registry token (whose ceiling it would drop) or a request a grant authenticated (so a grant cannot renew itself) | [formathost/grants.go](../../internal/formathost/grants.go) |
+| at use | the MAC and the expiry first, without a query; then one read of the token's hash by its ID and the presented token's path: the cache, the revocation bound, the throttle, the owner's status and groups now, the endpoint's token types and bindings | [grant.go](../../internal/auth/grant.go), `token.Service.CheckID` |
+| refusals | every one `401 invalid_grant`, never anonymous; a refusal of the grant itself counts against the address | `byGrant` |
+| logs | `qdr_sig` redacted by a fixed pattern, whatever `log.request.redact_query_params` holds; `qdr_tid` and `qdr_exp` stay | [redact.go](../../internal/observability/redact.go) |
+
 ## Tokens a command-line login mints
 
 npm's web login and the device grant mint a PAT of the user who approved the login in a browser, at the client's poll, in the
@@ -415,6 +444,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-319](../spec/api-and-ui.md#h-319--a-configuration-file-that-holds-a-token-can-be-committed): a configuration file that holds a token can be committed.
 - [H-320](../spec/api-and-ui.md#h-320--a-guide-can-state-what-quader-no-longer-does): a guide can state what Quader no longer does.
 - [H-321](../spec/api-and-ui.md#h-321--an-anonymous-reader-learns-the-token-variables-name-from-the-guide-of-a-format): an anonymous reader learns the token variable's name from the guide of a format.
+- [H-2961](../spec/formats/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires): a download grant works for whoever holds its URL until it expires.
 
 ### H-82 · Rejected credentials of one address are counted together
 
@@ -458,3 +488,15 @@ the Owner issued, and saw once, stays valid until its expiry with the account's 
 issuer (`RemoveMember` in [members.go](../../internal/project/members.go) removes the membership only). The lever is to revoke the
 account's secrets or to delete or disable the account, which an Owner or an administrator of Quader does.
 
+
+### H-3003 · A holder of the key ring mints a download grant for any token it knows the ID of
+
+Component: `downloadgrant.Signer` and `byGrant` ([grant.go](../../internal/auth/grant.go)). Subject: every PAT, SAT and CI token that is
+valid. Live since R-EP-021 is built, whether or not a format declares a grant route yet: a declaring route only decides what such a grant
+reads. A grant names its token by the ID alone, and a token's ID is no secret (the request log, audit events and the token listings name
+it), so whoever holds a key of the stored-secret key ring can mint a grant that reads, as that token, what the token may read on a route that
+declares the grant, for up to `server.download_grant_ttl` per grant and as often as wanted while the token is valid. A registry token is
+bound to its token's secret hash as well, which only a database dump gives. What makes it real: a key file of the ring copied without a
+copy of the database. The ring already opens every sealed secret (R-ARCH-021), so whoever holds it is treated as holding the installation;
+the gap is that it also needs no database to act as a token on the declaring routes. Revoking the token ends every grant within
+`auth.revocation_bound`; rotating the ring ends the grants of the removed key.

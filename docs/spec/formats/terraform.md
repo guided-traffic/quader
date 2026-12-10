@@ -361,7 +361,7 @@ Acceptance criteria:
 ### R-TF-009 · Client authentication
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Not built** (package TF-2 for the grant, TF-3 for the format's use of it, TF-5 for the snippets).
+Status: **Not built** (the grant itself is built with R-EP-021; package TF-3 for the format's use of it, TF-5 for the snippets).
 
 - The clients send `Authorization: Bearer <token>` to a host whose credentials they hold: from `TF_TOKEN_<host>` (Terraform 1.2 and later,
   every OpenTofu), from a `credentials "<host>" { token = "…" }` block of the CLI configuration, or from a credentials helper. Quader
@@ -1030,7 +1030,7 @@ block with the bucket as a placeholder.
 
 ### H-2961 · A download grant works for whoever holds its URL until it expires
 
-Live once R-EP-021 and R-TF-005 are built; real for a CI job that prints client logs at debug level or exports OpenTofu's traces, which
+Live once R-TF-005 is built (R-EP-021, the grant, is); real for a CI job that prints client logs at debug level or exports OpenTofu's traces, which
 carry the URL (OpenTofu's install span records the full URL, `traceattrs.URLFull`; which Terraform log level prints it is not verified). Bounded by
 `qdr_exp` (300 s by default) and by the token: a revoked or expired token ends every grant at once, and the grant reads only what the token
 may read. The CI token's revocation at the job's end closes the window for a pipeline.

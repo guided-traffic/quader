@@ -51,8 +51,9 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 |---|---|
 | [formats.go](../../internal/formats/formats.go) | `ContractVersion`, the aliases and constants, `Format`, `Descriptor`, `Register` / `Validate` / `CatalogEntry`, `Lookup`, `List`, `Descriptors`, the optional capabilities (`ItemsRestorer`, `Capabilities`, `CapabilitiesOf`, `CapabilitiesFor`; the remote adapter's `Discoverer`, `FillInspector` and `FillStreamer` are declared in remote.go) |
 | [scope.go](../../internal/formats/scope.go) | The repositories a request may name: `ServeRoute` puts them in the handler's context, `RepositoryAllowed` is the check of the stores and the package writer (Q-ARCH-260) |
-| [route.go](../../internal/formats/route.go) | `Route` (with `ClientDigest`, whether every client checks the route's body against a digest, R-STOR-071), `RouteKind`, `Params`, `Template`, `MatchRoutes`, `Request`, `Refusal` (`WithRefusal`, `RefusalFrom`), `EndpointFacts`, `Target`, `PathKind`, `PathInfo` |
-| [host.go](../../internal/formats/host.go) | `Host` (with `PathsAllowed`, the listing form of `Authorize` for many paths, ADR-174) and its parts: `Ingestor`, `ItemStore`, `PackageStore`, `LinkBuilder`, `RenditionCache` |
+| [route.go](../../internal/formats/route.go) | `Route` (with `ClientDigest`, whether every client checks the route's body against a digest, R-STOR-071, and `DownloadGrant`, whether the route's URLs take a download grant, R-EP-021), `RouteKind`, `Params`, `Template`, `MatchRoutes`, `Request`, `Refusal` (`WithRefusal`, `RefusalFrom`), `EndpointFacts`, `Target`, `PathKind`, `PathInfo` |
+| [host.go](../../internal/formats/host.go) | `Host` (with `PathsAllowed`, the listing form of `Authorize` for many paths, ADR-174, and `DownloadGrants`, ADR-340) and its parts: `Ingestor`, `ItemStore`, `PackageStore`, `LinkBuilder`, `RenditionCache` |
+| [grants.go](../../internal/formats/grants.go) | `DownloadGrants` (`URL(rq, rawURL)`: the absolute URL with a grant for the request's token, or unchanged where the request has none to give) and `NoDownloadGrants` (R-EP-021) |
 | [hooks.go](../../internal/formats/hooks.go) | The storage-hook types: `RepoRef`, `ItemRef`, `CommitEvent`, `ItemsEvent`, `Inspection`, `PackageWriter`, `OwnershipWrite` |
 | [remote.go](../../internal/formats/remote.go) | `RemoteAdapter`, `RemoteFetcher` and their types, among them `Exchange` and `ErrOffline` for a request outside the cache (Q-NPM-62), `Query`/`QueryResult` for the pass-through of a `Volatile` request with the engine's cached answer (`RemoteAdapter.UpstreamQuery` builds the request; Q-ARCH-270) and `Gate`, the artifact gate as a method of the fetcher (Q-ARCH-272) (the engine is internal/proxy, bridged by [internal/formathost/remote.go](../../internal/formathost/remote.go)) |
 | [virtual.go](../../internal/formats/virtual.go) | `VirtualAdapter` (with `ArtifactPrefix`, Q-ARCH-272), `MemberDocument`, `Resolver` (with `Plan`, `KeepsAway` and `ReadScope` for a format that fans out over the members, Q-ARCH-271) and their types |
@@ -78,6 +79,8 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [internal/packages](../../internal/packages/) | The generic package rows: `Store` (reads), `Writer` (writes, raises `rev_seq` once per package per transaction), `RestoredAt`; statements in [packages.sql](../../internal/meta/postgres/queries/packages.sql) |
 | [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, renditions, per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
 | [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix), [bound.go](../../internal/api/dispatch/bound.go) (`BoundRepository(r, f)`, the bound paths) |
+| [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, download grants ([grants.go](../../internal/formathost/grants.go)), renditions, per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
+| [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix) |
 | [internal/app/wire_formats.go](../../internal/app/wire_formats.go) | The wiring: hooks and files seam at step 8, Host and dispatcher at step 9, the data-port bindings, the catalog freeze |
 | [internal/files/formats.go](../../internal/files/formats.go) | `files.Formats`, the seam the generic layer asks a format through: `Classify` for the coordinate of every decision and the patterns (R-EP-014), `ServeCheck` in `Stat` and `ServeFactsKey`, the rows the check decides on, which the lookup of `Stat` reads with the item (R-ARCH-027), `RawDeploy` in `Deploy`, `CheckRemoval` in the transaction of a delete |
 
@@ -447,6 +450,33 @@ fetcher compares nothing with `dist.integrity` ([Q-STOR-354](../spec/storage.md#
 npm, NuGet, Debian, generic and the ClamAV definitions declare nothing. It follows the pattern of
 the Bastion's facts above (a declared fact, held by the kit), with the difference that it is a field of the route, read only at the main
 installation's serve point.
+
+## What a download grant needs of a format
+
+A client that fetches a URL without its credential (Terraform and OpenTofu for module archives, provider zips, `SHA256SUMS` and the
+signature) reads it through a download grant ([R-EP-021](../spec/endpoints.md#r-ep-021--download-grant-a-tokens-short-lived-url-for-a-client-that-sends-no-credential), ADR-340): the format puts the
+grant on the URL it answers with the token, and the route the URL leads to declares that it takes one.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant D as Discovery route
+  participant A as Archive route (DownloadGrant)
+  C->>D: GET with Authorization
+  D->>D: rq.Host.DownloadGrants().URL(rq, url)
+  D-->>C: url?qdr_exp=…&qdr_tid=…&qdr_sig=v1.…
+  C->>A: GET url, no credential
+  A-->>C: 200, decided as the token's own request
+```
+
+| Rule | Where |
+|---|---|
+| A route takes a grant only where it sets `DownloadGrant: true`; a grant elsewhere is `401 invalid_grant` | `formats.Route.DownloadGrant` ([route.go](../../internal/formats/route.go)), `Dispatcher.DownloadGrantRoute` |
+| Only a `GET` of the kind `Download` or `Computed`, and no route of a format whose `RegistryRoot` is set | `Register` (`checkDownloadGrant`, [formats.go](../../internal/formats/formats.go)) |
+| `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, registry token, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
+| The in-memory host returns the URL unchanged unless `HostOptions.Grants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
+
+Declaring today: no format. The mechanism's own test format is in [grant_test.go](../../internal/api/dispatch/grant_test.go).
 
 ## Wiring
 

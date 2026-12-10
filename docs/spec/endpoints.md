@@ -873,7 +873,10 @@ Acceptance criteria:
 ### R-EP-021 · Download grant: a token's short-lived URL for a client that sends no credential
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package TF-2 of the Terraform registry).
+Built (2026-12-10, package TF-2): the form in [downloadgrant](../../internal/auth/downloadgrant/grant.go), the stage's source in
+[grant.go](../../internal/auth/grant.go) with `token.Service.CheckID`, `formats.Route.DownloadGrant` and its check in `Register`,
+`Host.DownloadGrants()` ([formathost/grants.go](../../internal/formathost/grants.go)), `Dispatcher.DownloadGrantRoute` and the scrubber's
+fixed rule (ADR-340). No format declares it yet; the Terraform format's file routes will (R-TF-005, R-TF-007).
 
 Some clients send their credential to a registry's API and never to the URLs its answers name: Terraform and OpenTofu fetch a module
 archive, a provider zip, its `SHA256SUMS` and its signature without one ([formats/terraform.md](formats/terraform.md) R-TF-009). On
@@ -884,20 +887,28 @@ such a URL the answer to a request authenticated by a token puts a grant in the 
   The MAC covers the URL's host, its escaped path, `qdr_exp` and `qdr_tid`. Its key is derived with HKDF-SHA-256 from the
   stored-secret key `<key ID>` of [architecture.md](architecture.md) R-ARCH-021 with the info `quader download-grant v1`; the content
   origin's grant of R-ARCH-029 uses another info, so neither grant is the other's. `qdr_exp` is the time of signing plus
-  `server.download_grant_ttl` (# default `300s`, at most `3600s`) and never later than the token's own expiry.
-- **Where.** A format declares on a route that its URLs take a grant, only for `GET` and `HEAD` of the kinds `Download` and `Computed`
-  (`Register` refuses any other). The core mints it for a request authenticated by a PAT, a SAT or a CI token; an anonymous request,
-  a session and a client certificate get the URL without a grant.
-- **At use.** A request on a declaring route without `Authorization` whose query carries a grant: the authentication stage checks the
-  MAC and `qdr_exp` without a lookup, then loads the token `qdr_tid` as R-AUTH-001 loads a presented token (it exists, is neither
-  revoked nor expired, and the endpoint accepts its type and binding, R-EP-010), and the request is decided as that token's own request:
-  its scope, its grants, the endpoint's exposure. A permission removed or a token revoked after the signing takes effect at once. With
-  `Authorization` on the request, the header decides and the grant is ignored.
-- **Refusals.** A wrong MAC, an unknown key ID, a passed `qdr_exp`, a token that is no longer valid, and a grant on a route that
-  declares none answer `401` `invalid_grant` and never fall through to anonymous; each counts as a failed credential of the client
-  address (identity-and-authentication.md R-AUTH-038).
-- **Logs.** `qdr_sig` is redacted wherever a path with its query is logged, traced or audited, as a token is (R-OPS-013); the audit
-  actor of a download by grant is the token, marked `via: grant`.
+  `server.download_grant_ttl` (# default `300s`, at most `3600s`) and never later than the token's own expiry. The host is the host
+  name of the request's response base URL (R-EP-003), in lower case and without a port
+  ([Q-EP-105](#q-ep-105--a-grant-is-bound-to-the-host-name-of-the-response-base-url)).
+- **Where.** A format declares on a route that its URLs take a grant (`Route.DownloadGrant`), only for `GET` and `HEAD` of the kinds
+  `Download` and `Computed` and not in the format of the registry root (`Register` refuses any other). The format calls
+  `Host.DownloadGrants().URL(rq, url)`, which mints the grant for a request authenticated by a PAT, a SAT or a CI token through
+  `Authorization` or the API-key header; an anonymous request, a session, a client certificate, a registry token and a request a grant
+  authenticated get the URL without one ([Q-EP-107](#q-ep-107--a-request-a-grant-or-a-registry-token-authenticated-gets-no-grant)).
+- **At use.** A request without `Authorization` whose query carries a parameter of a grant: on a declaring route the authentication
+  stage checks the MAC and `qdr_exp` without a lookup, then reads the token `qdr_tid` by its ID and checks it as R-AUTH-001 checks a
+  presented token ([Q-EP-106](#q-ep-106--the-token-of-a-grant-is-read-by-its-id-and-checked-by-its-secrets-hash)): it exists, is
+  neither revoked nor expired, its owner is active, and the endpoint accepts its type and binding (R-EP-010). The request is decided as
+  that token's own request: its scope, its owner's groups now, the endpoint's exposure. A permission removed or a token revoked after
+  the signing takes effect within the bound of R-AUTH-023. With `Authorization` on the request, the header decides and the grant is
+  ignored; a grant ranks above the session cookie.
+- **Refusals.** A malformed grant, a wrong MAC, an unknown key ID, a passed `qdr_exp`, a token that is no longer valid, a token the
+  endpoint does not accept, and a grant on a route that declares none answer `401` `invalid_grant` and never fall through to anonymous.
+  A refusal of the grant itself counts as a failed credential of the client address (identity-and-authentication.md R-AUTH-038), a
+  refusal of its token as the token validation counts it; a throttled address answers `429` and a database outage `503`, as for a token.
+- **Logs.** `qdr_sig` is redacted wherever a path with its query is logged, traced or audited, whatever `log.request.redact_query_params`
+  holds (R-OPS-013, Q-OPS-480); `qdr_tid` and `qdr_exp` stay. The audit actor, the request log and `quader_auth_attempts_total` of a
+  request by grant name the token with the method `grant`.
 - A grant is not a token: it cannot be listed, exchanged or revoked by itself; it ends with its expiry or with its token.
 
 Acceptance criteria:
@@ -907,6 +918,11 @@ Acceptance criteria:
   `invalid_grant`; a grant whose token was revoked after the minting is refused (unit, `internal/auth`, milliseconds).
 - A grant on a route that declares none is refused; `Authorization` wins over a grant; an anonymous request receives no grant (unit).
 - The scrubber redacts `qdr_sig` and keeps `qdr_tid` (unit, `internal/observability`).
+- Tests: `TestR_EP_021_*` in [downloadgrant](../../internal/auth/downloadgrant/grant_test.go), [internal/auth](../../internal/auth/grant_test.go),
+  [formathost](../../internal/formathost/grants_test.go), [dispatch](../../internal/api/dispatch/grant_test.go),
+  [formats](../../internal/formats/formats_test.go), [token](../../internal/auth/token/validate_test.go),
+  [observability](../../internal/observability/redact_grant_test.go); against the token table in the integration area `identity`
+  ([downloadgrant_test.go](../../test/integration/identity/downloadgrant_test.go)).
 - The first consumer's case: [formats/terraform.md](formats/terraform.md) R-TF-005 (integration area `terraformlocal`).
 
 ## Exposure rules
@@ -2916,6 +2932,57 @@ R-TF-002. Code: `checkBoundPaths` of [catalog/bound.go](../../internal/formats/c
 [formats.go](../../internal/formats/formats.go), `boundHandler` of [dispatch/bound.go](../../internal/api/dispatch/bound.go),
 `httplimit.ProtocolPath`, `limitsRepo` of [wire_limits.go](../../internal/app/wire_limits.go), the doors of
 [wire_doors.go](../../internal/app/wire_doors.go).
+### Q-EP-105 · A grant is bound to the host name of the response base URL
+
+Status: **Decided by the development agent** on 2026-12-10, building package TF-2 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-EP-021 says the MAC covers "the URL's host". The format builds the URL on the request's response base URL (`Host.Links`,
+R-EP-003), and the client fetches it from that host; a forwarded host and a port can make the raw `Host` header differ from it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The host name of the response base URL, lower case, no port (chosen) | Mint: the URL's host name; use: the base URL the chain resolved | Both sides read the value the chain decided; a port or a letter case the client writes does not matter | A grant opens the same path on another port of the same host name |
+| (b) The raw `Host` header | What the client sent | No resolution | Differs behind a proxy that rewrites it; a client may add `:443` |
+
+**Choice:** (a). A port names the same installation, so binding it would add a refusal and no protection.
+
+### Q-EP-106 · The token of a grant is read by its ID and checked by its secret's hash
+
+Status: **Decided by the development agent** on 2026-12-10, building package TF-2 — selected from the options below; it stands until the
+owner objects.
+
+Context: a grant names its token by `qdr_tid`; the token cache and its freshness gate (R-AUTH-023) are keyed by the SHA-256 of the
+token's secret.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One indexed read of the hash and type by the ID, then the presented token's path by the hash (chosen) | `token.Service.CheckID`, `IdentityTokenSecretByID` | The same cache, gate, throttle and rejection events as a presented token: one rule for both | One primary-key read per grant use, after the MAC verified |
+| (b) A second cache by token ID | No read for a cached token | Fewer reads | A second invalidation path for revocations, which a change message names by hash |
+| (c) The row by ID on every use, without the cache | Revocation seen at once | Simplest | A second validation path beside R-AUTH-023 |
+
+**Choice:** (a). The ID and the hash of a token never change, so the read cannot disagree with the cache; a forged grant fails the MAC
+before it, so the read costs only a grant Quader minted.
+
+### Q-EP-107 · A request a grant or a registry token authenticated gets no grant
+
+Status: **Decided by the development agent** on 2026-12-10, building package TF-2 — selected from the options below; it stands until the
+owner objects.
+
+Context: `Host.DownloadGrants().URL` mints for the token of the request. A route that declares the grant may itself render URLs, and a
+registry token (R-OCI-005) carries a ceiling of its own beside its quader token.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Mint only for a PAT, a SAT or a CI token presented through `Authorization` or the API-key header (chosen) | A grant's request and a registry token's get the URL unchanged | A leaked grant ends at its `qdr_exp` and cannot renew itself; a grant never loses a registry token's ceiling | A client that fetched a document by grant gets URLs without one |
+| (b) Mint for every request a token authenticated | Also by grant | A grant chain keeps working | A grant renews itself for as long as its token lives |
+
+**Choice:** (a). The clients that need a grant send their token to the API, whose answers mint it.
+
+**Applied in the spec:** R-EP-021; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001,
+[Q-AUTH-680](identity-and-authentication.md#q-auth-680--a-download-grant-ranks-between-authorization-and-the-session-cookie);
+[operations-and-observability.md](operations-and-observability.md) R-OPS-013, Q-OPS-480. Code: [grant.go](../../internal/auth/grant.go),
+[formathost/grants.go](../../internal/formathost/grants.go), `CheckID` of [validate.go](../../internal/auth/token/validate.go).
 
 ## What this does not cover
 

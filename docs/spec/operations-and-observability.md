@@ -1628,7 +1628,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_ratelimit_decisions_total` | counter | `limiter`, `mode` (`cluster`, `fallback`, `replica`), `outcome` (`admitted`, `refused`) | Rate-limit checks of the limiter of [architecture.md](architecture.md) R-ARCH-034 |
 | `quader_ratelimit_fallback` | gauge | `limiter` | 1 while a cluster-scoped limiter answers from per-replica shares (R-ARCH-034) |
 | `quader_ratelimit_valkey_failures_total` | counter | `limiter` | Calls of a cluster-scoped limiter to Valkey that were made and failed (a take, a read, a count, an estimate, a give-back), each of which held its request for at most `valkey.command_timeout` before the replica's share decided (R-ARCH-031, R-ARCH-034); a check made while the circuit is open does not call Valkey and is not counted. The take a class of R-API-016 shares with the download limits' windows on a protocol path is the limits engine's call and is not counted here |
-| `quader_auth_attempts_total` | counter | `method` (`bearer`, `basic`, `nuget_apikey`, `galaxy_token`, `session`, `client_certificate`, `link`, `oidc`, `breakglass`; empty for a request of the scan listener without a credential), `outcome` (`success`, `failure`), `reason` (empty for a success; for a failure why, such as `invalid`, `expired`, `revoked`, `unknown`, `malformed`, `throttled`, `csrf`, `invalid_credentials`, `security_key_required`) | Authentication outcomes; `method="breakglass",outcome="success"` is a sign-in of the local administrator, which `QuaderLocalAdministratorSignedIn` reports ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-048), and a replica with the account enabled creates that series at 0 at its start |
+| `quader_auth_attempts_total` | counter | `method` (`bearer`, `basic`, `nuget_apikey`, `galaxy_token`, `grant`, `session`, `client_certificate`, `link`, `oidc`, `breakglass`; empty for a request of the scan listener without a credential), `outcome` (`success`, `failure`), `reason` (empty for a success; for a failure why, such as `invalid`, `expired`, `revoked`, `unknown`, `malformed`, `throttled`, `csrf`, `invalid_credentials`, `security_key_required`) | Authentication outcomes; `method="breakglass",outcome="success"` is a sign-in of the local administrator, which `QuaderLocalAdministratorSignedIn` reports ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-048), and a replica with the account enabled creates that series at 0 at its start |
 | `quader_auth_cache_bypassed_total` | counter | `reason` (`changes_stale`) | Credential lookups sent to PostgreSQL instead of the in-process caches because the replica's last change-log poll is older than `auth.revocation_bound` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023); a rate without a database incident means a replica's poll lags |
 | `quader_auth_throttle_exempt_total` | counter | `via` (`cache`, `marker`) | Requests of recently validated credentials exempted from the credential-failure throttle, by the replica's own cache or by a Valkey exemption marker ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038); a marker only lets a credential be validated, never authenticates it |
 | `quader_auth_lastused_flush_failures_total` | counter | — | Flushes of the token last-used buffer that failed; the batch is dropped and the next use records the token again ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031, Q-AUTH-178) |
@@ -2124,6 +2124,9 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    - `Bearer <value>` becomes `Bearer [REDACTED]`;
    - user information in URLs becomes `user:[REDACTED]@`;
    - query parameters on the redaction list are redacted;
+   - the value of `qdr_sig`, the signature of a download grant ([endpoints.md](endpoints.md) R-EP-021), becomes `[REDACTED]` whatever
+     the redaction list holds; `qdr_tid` and `qdr_exp` stay
+     ([Q-OPS-480](#q-ops-480--a-grants-signature-is-redacted-by-a-fixed-rule));
    - the path segment after `/auth/cli/` (the poll secret of the npm web login,
      [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034) becomes
      `[REDACTED]`;
@@ -8241,6 +8244,19 @@ A report was a few hundred bytes under a bound of 4 KiB. A call adds 126 bytes (
 nanoseconds>"},`), at most one per slot, and a replica has at most 64 slots: a report of 64 slots that each hold a call is 8,335 bytes
 (measured as the JSON of the report of `TestR_OPS_048_AMalwareScannerReportsItsCallsWithinItsSlots`, which holds it under the bound). The
 bound rises to 16 KiB, which holds that with room and still bounds what one request of a scanner makes `packages` read. **Applied in the spec:** R-OPS-048.
+
+### Q-OPS-480 · A grant's signature is redacted by a fixed rule
+
+Status: **Decided by the development agent** on 2026-12-10, building package TF-2; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A fixed pattern of the scrubber, beside the token pattern (chosen) | `qdr_sig=` loses its value in every string the scrubber reads | An operator's list cannot drop it; the grant is a credential like a token | One more pattern per scrubbed string that holds `qdr_sig` |
+| (b) `qdr_sig` in the default of `log.request.redact_query_params` | The configurable list | No new pattern | A list given in the values replaces the default whole and would log the signature |
+
+**Choice:** (a). `qdr_tid` and `qdr_exp` stay readable: a token ID is no secret and names the token a line is about. **Applied in the
+spec:** rule 3 of R-OPS-013; [endpoints.md](endpoints.md) R-EP-021. Code: the pattern `grant` of
+[redact.go](../../internal/observability/redact.go); `TestR_EP_021_TheScrubberRedactsAGrantsSignature`.
 
 ## What this does not cover
 
