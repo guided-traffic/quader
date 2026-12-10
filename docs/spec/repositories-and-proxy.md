@@ -1478,16 +1478,19 @@ patterns.
 - The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits.
   In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`pg_advisory_xact_lock(4, 5)`,
   R-ARCH-017) when the repository is a member of a virtual repository, then the row of the repository, by raising its
-  `claims_version`; it reads again what a commit changed since the decision, and inserts the claim. A decision that such a
-  commit overtook runs the publish's transaction again, and the new run decides on the new claims (R-ARCH-019). Two first
-  publishes of one name into two members of one virtual repository therefore create one claim (the second records
-  `autoClaim: skipped`), and two first publishes into one repository cannot pass the limit of 1000
+  `claims_version`; after the row it reads again what a commit changed since the decision, the repository's membership
+  included, and inserts the claim. A decision that such a commit overtook runs the publish's transaction again, and the new
+  run decides on the new claims (R-ARCH-019). Two first publishes of one name into two members of one virtual repository
+  therefore create one claim (the second records `autoClaim: skipped`), a repository that joins a virtual repository before
+  the publish commits records `skipped` for a name another member claims there, and two first publishes into one repository
+  cannot pass the limit of 1000
   ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
   Both locks are held from the pre-commit step to the commit, never across the rest of the publish, so first publishes into
   one repository wait for each other's commit and not for each other's transaction
   ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). A publish that rolls back leaves no claim and no lock. A write of the
-  manual claims (`PUT …/claims`) takes the same configuration lock as its first statement, before the repository row, so it and
-  the pre-commit step of a first publish run one after the other: a manual claim committed before that step makes the
+  manual claims (`PUT …/claims`) takes the same configuration lock as its first statement, before the repository row, which
+  it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of a first
+  publish run one after the other: a manual claim committed before that step makes the
   publish skip its claim, and the manual write's `claim_overlaps` sees a claim the publish committed before it.
 - Claims for names that do not exist yet are created explicitly; this keeps a scope or prefix from
   the remote members before its first publish (resolution). Who may start a name under it is the
@@ -9467,7 +9470,10 @@ half of them met the request's statement timeout on a loaded host. The decision 
 no lock; the claim takes both locks in the publish's pre-commit step, reads again what changed (the other repositories' claims under
 the configuration lock; its own when the raised `claims_version` is not the one the decision read, raised once for this claim and
 once for each claim the transaction wrote before), and inserts. A decision a commit overtook runs the publish again (`meta.ErrConcurrentChange`). The rows a publish holds when it takes the
-locks are now all those of its body; a manual claims write still takes the configuration lock first and the repository row second.
+locks are now all those of its body; a manual claims write still takes the configuration lock first and the repository row second,
+the row `FOR NO KEY UPDATE` as this decision chose (it had taken it `FOR UPDATE`, which waited for a publish's key share while
+holding the lock the publish's step waits for), and the step reads the membership and the other claims after the row
+([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there), revised the same day).
 
 **Applied in the spec:** R-REPO-023 (the serialisation bullet), R-ARCH-017 (the `config` category lists object type 5). Code:
 `AutoClaim` and `writeAutoClaim` in [routing.go](../../internal/repository/routing.go), `ConfigAutoClaims` in

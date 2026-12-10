@@ -501,6 +501,61 @@ func (q *Queries) ListRepositoryClaims(ctx context.Context, repoID int64) ([]Lis
 	return items, nil
 }
 
+const lockRepositoryForClaims = `-- name: LockRepositoryForClaims :many
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = $2::text
+   FOR NO KEY UPDATE OF r
+`
+
+type LockRepositoryForClaimsParams struct {
+	Project string
+	Key     string
+}
+
+// The row of a repository whose manual claims are written (R-REPO-023). FOR NO KEY UPDATE, as the
+// claims version needs: FOR UPDATE would wait for the FOR KEY SHARE that a publish into the
+// repository holds from its body to its commit, while holding the configuration lock (4, 5) the
+// publish's pre-commit step waits for (Q-REPO-285, Q-ARCH-1118).
+func (q *Queries) LockRepositoryForClaims(ctx context.Context, arg LockRepositoryForClaimsParams) ([]Repository, error) {
+	rows, err := q.db.Query(ctx, lockRepositoryForClaims, arg.Project, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Repository{}
+	for rows.Next() {
+		var i Repository
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Format,
+			&i.Class,
+			&i.Config,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Lifecycle,
+			&i.ConfigVersion,
+			&i.CreatedBy,
+			&i.UpdatedBy,
+			&i.LastActivityAt,
+			&i.ClaimsVersion,
+			&i.ProjectID,
+			&i.VisibilityArtifacts,
+			&i.VisibilityWiki,
+			&i.DeliveryRulesRevision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queueAdvisoriesOfClaimedNames = `-- name: QueueAdvisoriesOfClaimedNames :execrows
 INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
 SELECT d.ecosystem, d.advisory_id, clock_timestamp()

@@ -547,7 +547,8 @@ Rules that hold for them:
   `authz.OwnershipHook` removes the rows in the transaction of the deletion job that removes the repository row
   (R-AUTHZ-018, Q-AUTHZ-156). Repository ids come from an identity column and are never reused.
 - **Revision columns.** `repositories.claims_version` is the ETag of the claims resource (R-REPO-023). The claims service takes
-  the row lock (`LockRepositoryByKey`), compares the version and bumps it with `BumpClaimsVersion` in the same transaction;
+  `(4, 5)`, then the row `FOR NO KEY UPDATE` (`LockRepositoryForClaims`; `FOR UPDATE` would wait for a publish's key share while
+  the publish's step waits for `(4, 5)`), compares the version and bumps it with `BumpClaimsVersion` in the same transaction;
   the auto claim of a first publish bumps it with the same statement, in the publish's pre-commit step, so the row is held for the
   commit only ([virtual.md](virtual.md)).
 - **Rows every publish writes.** The claims version, a Debian suite's `change_seq`, the waiting row of a coalesced job

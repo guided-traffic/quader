@@ -10,6 +10,17 @@ SELECT c.repo_id, r.format, c.pattern, c.source, c.scope
   JOIN repositories r ON r.id = c.repo_id
  ORDER BY c.repo_id, c.pattern COLLATE "C";
 
+-- name: LockRepositoryForClaims :many
+-- The row of a repository whose manual claims are written (R-REPO-023). FOR NO KEY UPDATE, as the
+-- claims version needs: FOR UPDATE would wait for the FOR KEY SHARE that a publish into the
+-- repository holds from its body to its commit, while holding the configuration lock (4, 5) the
+-- publish's pre-commit step waits for (Q-REPO-285, Q-ARCH-1118).
+SELECT r.*
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text
+   FOR NO KEY UPDATE OF r;
+
 -- name: ListRepositoryClaims :many
 SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims

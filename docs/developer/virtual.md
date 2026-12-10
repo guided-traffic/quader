@@ -167,11 +167,13 @@ and checks the decision again
 | Step | Where | Lock | Reads |
 |---|---|---|---|
 | decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, own patterns; `ListOtherClaims` for a member |
-| check | pre-commit (`writeAutoClaim`) | `(4, 5)` for a member, then the repository row by `BumpClaimsVersion` | the other claims again for a member; the own claims again when the raised version is not the one expected |
+| check | pre-commit (`writeAutoClaim`) | `(4, 5)` for a member, then the repository row by `BumpClaimsVersion` | after the row (`checkOthersAfterRow`): the membership (a new member runs again) and, for a member, the other claims; the own claims when the raised version is not the one expected |
 | write | pre-commit | the same, to the commit | `InsertAutoClaim`, `recordClaims` (audit, journal, `claims` note) |
 
 A check that fails returns `meta.ErrConcurrentChange` and `meta.InTx` runs the publish again, which then decides `covered`,
-`skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. Until the
+`skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. The reads after
+the row see every membership change: one locks its members `FOR SHARE` (`lockMembers`), so it committed before the raise or
+waits for the publish. Until the
 transaction commits, `res.Created` is the decision, not a row: the formats' hooks only record `res.String()` in the audit event.
 `CoveredByOwnClaim` and `ExposureSet` are the two inputs of the shadowing check (R-REPO-048) and
 read the replica's index and snapshot; they run before the transaction.
@@ -186,7 +188,8 @@ R-NPM-033 withhold every name any claim or pin rule covers).
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository | the claims sorted by pattern (byte order), `ETag: "<claims_version>"`, `304` on `If-None-Match`; a repository that cannot hold claims answers an empty list |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale |
 
-`Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction under the row lock: compare `claims_version`, validate
+`Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction under `(4, 5)` and the row `FOR NO KEY UPDATE`
+(`LockRepositoryForClaims`, which a publish's key share does not hold back): compare `claims_version`, validate
 (`invalid_pattern`, `invalid_value`, `out_of_range`, `not_applicable`), call `guard` when the request adds, keeps, narrows or removes a
 global claim, write, bump `claims_version`, record `repository.claims_changed` (with its journal entry) and notify `claims`. The handler passes
 `Server.globalClaimGuard`, which asks the request's access holder for `repositories:write-config` (Q-REPO-105). A write that changes

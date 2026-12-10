@@ -92,8 +92,9 @@ therefore which source a client's `npm install` trusts. It has four properties t
 - **An automatic claim cannot take a name.** The exact claim of a first publish is skipped when another repository's claim is in
   effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; taking a name over is
   a manual claim and needs `manage`. The decision reads committed claims in the publish transaction and is checked again under
-  the claim's locks in its pre-commit step; a claim committed in between runs the publish again, so a concurrent first publish
-  inserts one claim and an auto claim never lands beside a sibling's claim it did not see
+  the claim's locks in its pre-commit step; a claim or a membership committed in between runs the publish again, so a concurrent
+  first publish inserts one claim and an auto claim never lands beside a sibling's claim it did not see, also in a virtual
+  repository the publisher joined meanwhile
   ([routing.go](../../internal/repository/routing.go) `AutoClaim`, `writeAutoClaim`; Q-ARCH-1118).
 - **Claims and pin rules fail toward protection.** A claim whose repository is disabled or being deleted still decides: the name
   resolves from nothing (404), not from the remote members. The claims of a deleted repository stay in effect until its row goes.

@@ -488,9 +488,10 @@ func (s *Service) PutClaims(ctx context.Context, c Caller, name qname.Repo, pre 
 
 // putClaimsTx is one run of PutClaims in its transaction.
 func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, pre Precondition, in ClaimInput, guard GlobalGuard) (ClaimSet, error) {
-	// The lock of the automatic claims first, in the order lockAutoClaim takes it before a repository row: a manual write
-	// and the auto claim of a first publish of the same name then decide one after the other, so neither decides on the
-	// other's uncommitted claim (F-108, Q-REPO-285).
+	// The lock of the automatic claims first, in the order the pre-commit step of an auto claim takes it before the
+	// repository row: a manual write and the auto claim of a first publish of the same name then decide one after the other,
+	// so neither decides on the other's uncommitted claim (F-108, Q-REPO-285). The row is taken FOR NO KEY UPDATE: a publish
+	// into the repository holds it FOR KEY SHARE until its commit and wants the configuration lock in its pre-commit step.
 	if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
 		return ClaimSet{}, err
 	}
@@ -498,7 +499,7 @@ func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qn
 	if err != nil {
 		return ClaimSet{}, err
 	}
-	rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
+	rows, err := qs.LockRepositoryForClaims(ctx, q.LockRepositoryForClaimsParams{Project: name.Project, Key: name.Key})
 	if err != nil {
 		return ClaimSet{}, err
 	}

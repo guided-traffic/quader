@@ -10,13 +10,15 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// heldAutoClaim runs the auto claim of a first publish in a transaction that stays open after the claim was decided:
-// decided is closed when the first call returned, and the transaction goes on to its pre-commit step, where the claim is
-// written, once release is closed. It stands for a publish whose commit has not begun while another publish decides and
-// commits. attempts counts the runs of the transaction function: a decision that a commit overtook runs it again.
+// heldAutoClaim runs the body of a first publish in a transaction that stays open after the claim was decided: the package
+// row (whose foreign key holds the repository's row FOR KEY SHARE, as every publish's body does) and the auto claim. decided
+// is closed when the first run decided, and the transaction goes on to its pre-commit step, where the claim is written, once
+// release is closed. It stands for a publish whose commit has not begun while another write decides and commits. attempts
+// counts the runs of the transaction function: a decision that a commit overtook runs it again.
 type heldAutoClaim struct {
 	decided  chan struct{}
 	done     chan struct{}
@@ -38,6 +40,14 @@ func (r *replica) holdAutoClaim(repoKey, name string, release <-chan struct{}) *
 		var once sync.Once
 		h.err = r.db.InTx(ctx, func(tx meta.Tx) error {
 			h.attempts++
+			ptx, ok := postgres.Unwrap(tx)
+			if !ok {
+				return errs.E(errs.Internal, errs.CodeInternal, "the transaction is not PostgreSQL's")
+			}
+			if _, err := ptx.Exec(ctx, `INSERT INTO packages (repo_id, name, display_name) SELECT id, $2, $2 FROM repositories WHERE key = $1`, repoKey, name); err != nil {
+				once.Do(func() { close(h.decided) })
+				return err
+			}
 			var err error
 			h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller)
 			once.Do(func() { close(h.decided) })
@@ -148,6 +158,96 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 	})
 
+	// A virtual repository gains the publishing repository as a member while the first publish is open: the publish decided
+	// without the other repositories' claims (or without those of the virtual repository it now shares), and its commit must
+	// not take a name that another member's claim covers there.
+	joinWhileOpen := func(t *testing.T, local, name, members string) *heldAutoClaim {
+		t.Helper()
+		release := make(chan struct{})
+		var once sync.Once
+		releaseOnce := func() { once.Do(func() { close(release) }) }
+		t.Cleanup(releaseOnce) // a failure below must not leave the held transaction open
+		h := a.holdAutoClaim(local, name, release)
+		<-h.decided
+		if h.err != nil || !h.res.Created {
+			t.Fatalf("auto claim %+v, %v: want created, no claim in effect covers the name yet", h.res, h.err)
+		}
+		// The membership write locks the members FOR SHARE, which the publish's FOR KEY SHARE does not hold back; the
+		// session's lock_timeout bounds a wait on it.
+		if _, err := a.svc.Patch(context.Background(), caller, qr("join-v"), repository.MatchAny(), mergePatch(`{"virtual":{"members":`+members+`}}`)); err != nil {
+			t.Fatalf("the membership change while a first publish into a member is open: %v", err)
+		}
+		releaseOnce()
+		<-h.done
+		return h
+	}
+	a.mustCreate("join-owner", "local", "pkgfmt", "")
+	a.mustCreate("join-new", "local", "pkgfmt", "")
+	a.mustCreate("join-old", "local", "pkgfmt", "")
+	a.mustCreate("join-v", "virtual", "pkgfmt", `"virtual":{"members":["join-owner"]}`)
+	a.mustCreate("join-other-v", "virtual", "pkgfmt", `"virtual":{"members":["join-old"]}`)
+	if _, err := a.svc.PutClaims(context.Background(), caller, qr("join-owner"), repository.MatchAny(),
+		repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "joined-*"}}}, allowGlobal); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("R-REPO-023 a first publish into a repository that joins a virtual repository before its commit skips a name another member claims there", func(t *testing.T) {
+		h := joinWhileOpen(t, "join-new", "joined-new", `["join-owner","join-new"]`)
+		if h.err != nil || h.res.Created || h.res.Reason != repository.AutoClaimSkipped || h.attempts != 2 {
+			t.Fatalf("auto claim %+v in %d runs, %v: want skipped in a second run, as a member", h.res, h.attempts, h.err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims WHERE pattern = 'joined-new'`); n != 0 {
+			t.Fatalf("%d claims of the name: the publish took it from the claiming member", n)
+		}
+	})
+
+	t.Run("R-REPO-023 a first publish into a member whose step runs while it joins a second virtual repository skips a name another member claims there", func(t *testing.T) {
+		ctx := context.Background()
+		release := make(chan struct{})
+		var once sync.Once
+		releaseOnce := func() { once.Do(func() { close(release) }) }
+		t.Cleanup(releaseOnce) // a failure below must not leave the held transaction open
+		h := a.holdAutoClaim("join-old", "joined-old", release)
+		<-h.decided
+		if h.err != nil || !h.res.Created {
+			t.Fatalf("auto claim %+v, %v: want created, no claim in effect covers the name yet", h.res, h.err)
+		}
+		// The membership change as the service writes it (lockMembers, then the row of virtual_members), left open while the
+		// publish runs its pre-commit step: the step takes the configuration lock and reaches the repository's row before the
+		// change commits.
+		conn := admin(t, e.db)
+		if _, err := conn.Exec(ctx, "SET search_path TO "+schemaName); err != nil {
+			t.Fatal(err)
+		}
+		change, err := conn.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = change.Rollback(ctx) }()
+		if _, err := change.Exec(ctx, `SELECT id FROM repositories WHERE key IN ('join-owner', 'join-new', 'join-old') ORDER BY id FOR SHARE`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := change.Exec(ctx, `INSERT INTO virtual_members (virtual_id, position, member_id)
+		        SELECT v.id, (SELECT count(*) FROM virtual_members WHERE virtual_id = v.id), m.id
+		          FROM repositories v, repositories m WHERE v.key = 'join-v' AND m.key = 'join-old'`); err != nil {
+			t.Fatal(err)
+		}
+		releaseOnce()
+		waitFor(t, "the publish's pre-commit step waiting for the membership change", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+		})
+		if err := change.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		<-h.done
+		if h.err != nil || h.res.Created || h.res.Reason != repository.AutoClaimSkipped || h.attempts != 2 {
+			t.Fatalf("auto claim %+v in %d runs, %v: want skipped in a second run", h.res, h.attempts, h.err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims WHERE pattern = 'joined-old'`); n != 0 {
+			t.Fatalf("%d claims of the name: the publish took it from the claiming member", n)
+		}
+	})
+
 	t.Run("R-REPO-023 two first publishes of one name in one transaction create one claim", func(t *testing.T) {
 		a.mustCreate("one-tx", "local", "pkgfmt", "")
 		ctx := context.Background()
@@ -242,6 +342,40 @@ func TestAutoClaimAndManualClaimOfOneName(t *testing.T) {
 		}
 		if n := e.scalar(`SELECT count(*) FROM namespace_claims WHERE pattern = 'both-ways'`); n != 1 {
 			t.Fatalf("%d claims of the name, want the manual one", n)
+		}
+	})
+
+	t.Run("R-REPO-023 a manual claims write does not wait for a first publish into the repository that is still open, and the publish keeps the manual claim", func(t *testing.T) {
+		release := make(chan struct{})
+		var once sync.Once
+		releaseOnce := func() { once.Do(func() { close(release) }) }
+		t.Cleanup(releaseOnce) // a failure below must not leave the held transaction open
+		h := a.holdAutoClaim("mixed-a", "held-open", release)
+		<-h.decided
+		if h.err != nil || !h.res.Created {
+			t.Fatalf("auto claim %+v, %v", h.res, h.err)
+		}
+		// The publish holds the repository's row FOR KEY SHARE and will want the configuration lock the write holds: a write
+		// that waited for the row would wait for the publish, until the session's lock_timeout or a deadlock ended it.
+		if _, err := a.svc.PutClaims(context.Background(), caller, qr("mixed-a"), repository.MatchAny(),
+			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "held-*"}}}, allowGlobal); err != nil {
+			t.Fatalf("the manual claims write while a first publish into the repository is open: %v", err)
+		}
+		select {
+		case <-h.done:
+			t.Fatal("the publish ended before it was released")
+		default:
+		}
+		releaseOnce()
+		<-h.done
+		if h.err != nil || h.res.Reason != repository.AutoClaimCovered || h.attempts != 2 {
+			t.Fatalf("auto claim %+v in %d runs, %v: want covered in a second run, the manual claim committed first", h.res, h.attempts, h.err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'mixed-a'`); n != 1 {
+			t.Fatalf("%d claims of the repository, want the manual one", n)
+		}
+		if n := e.scalar(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key = 'mixed-a' AND p.name = 'held-open'`); n != 1 {
+			t.Fatalf("%d package rows: the publish did not commit", n)
 		}
 	})
 }

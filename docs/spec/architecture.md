@@ -14947,7 +14947,8 @@ sequenceDiagram
   P->>DB: body: package, version, item, audit, format rows
   P->>DB: body: auto claim decided on the committed claims (no lock)
   Note over P,DB: pre-commit step, in this order
-  P->>DB: lock (4,5) if a virtual member, raise claims_version (row of the repository), check, insert claim
+  P->>DB: lock (4,5) if a virtual member, raise claims_version (row of the repository)
+  P->>DB: read membership and the other claims after the row, check, insert claim
   P->>DB: raise change_seq of the suites, enqueue index:<repository> (Debian)
   P->>DB: wake malware-scan, write the change log's notes
   P->>DB: COMMIT, every lock above released
@@ -14964,14 +14965,22 @@ change (R-DEB-010, [Q-DEB-157](formats/debian.md#q-deb-157--a-change-of-a-suite-
 and, as before, the change log's epoch (R-ARCH-018, step 1). A note written by a pre-commit step that runs after the change log's own
 step is written by a step of its own.
 
+**Revised on 2026-12-10, two writers beside the step.**
+
+| Writer | What went wrong | Now |
+|---|---|---|
+| A manual claims write (`PutClaims`) | It held `(4, 5)` and waited for the repository's row `FOR UPDATE`, which the `FOR KEY SHARE` of a publish's body (its `packages` and `items` rows) holds back; the publish's step then waited for `(4, 5)`. Measured once: PostgreSQL broke the deadlock after `deadlock_timeout` (1 s) and the write ran again | The write takes the row `FOR NO KEY UPDATE` (query `LockRepositoryForClaims`), all the claims version needs, and does not wait for a publish's open transaction. The other takers of `LockRepositoryByName` (update, deletion, the well-known repositories' retire and remove) keep `FOR UPDATE`: none takes `(4, 5)`, so waiting for an open publish closes no cycle |
+| A membership change | The step read membership and the other repositories' claims before the row. A change that made the repository a member (also of a second virtual repository) and committed before the step reached the row let the auto claim take a name that another member's claim covers there. No serial order allows that: with the change first the publish records `skipped`; with the publish first the change answers `409 shadowing_unconfirmed` for the name (R-REPO-048) | The step reads both after the row, each by a statement of its own. A membership change locks its members `FOR SHARE` before it lists one, so it committed before the row was raised, or it waits for the publish's commit and its shadowing check sees the claim. A repository that has become a member since a decision made without `(4, 5)` runs the publish again, which takes it as a member. A membership change takes no lock more |
+
 **Applied in the spec:** R-ARCH-019 (the transactions), R-REPO-023 (the serialisation bullet) and Q-REPO-285, R-DEB-010 ("The job"),
 R-MAL-004 ("At commit"). Code: `meta.ErrConcurrentChange` in [meta.go](../../internal/meta/meta.go), its retry in
 [retry.go](../../internal/meta/postgres/retry.go); `AutoClaim` and `writeAutoClaim` in
-[routing.go](../../internal/repository/routing.go), query `AutoClaimState` in
+[routing.go](../../internal/repository/routing.go) (`checkOthersAfterRow`), queries `AutoClaimState` and `LockRepositoryForClaims` in
 [claims.sql](../../internal/meta/postgres/queries/claims.sql); `group.raise` in
 [changes.go](../../internal/formatdata/deb/changes.go); `wakeAtCommit` in [hooks.go](../../internal/malware/job/hooks.go); `Notify`
 in [changelog_notify.go](../../internal/cluster/changelog_notify.go). Tests: `TestAutoClaimConcurrentPublishes` and
-`TestAutoClaimAndManualClaimOfOneName` (area `repository`), `TestClassify` (`internal/meta/postgres`), the notes of a late step in
+`TestAutoClaimAndManualClaimOfOneName` (area `repository`: a publish held open after its body against a manual claims write and
+against a membership change), `TestClassify` (`internal/meta/postgres`), the notes of a late step in
 `internal/cluster`; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's statement timeout of 30 s, as it
 holds the index of the uploads, not how fast a starved host commits fifty of them in a row
 ([Q-ARCH-702](#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)).

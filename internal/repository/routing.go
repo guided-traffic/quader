@@ -570,12 +570,17 @@ func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm 
 func exactClaim(norm string) string { return ClaimPattern{literal: norm, kind: claimExact}.String() }
 
 // writeAutoClaim is the pre-commit step of an auto claim that AutoClaim decided to create (Q-ARCH-1118, Q-REPO-285). For a
-// member of a virtual repository it takes the configuration lock of the auto claims and reads the other repositories'
-// claims again under it. Then it raises the claims version, which takes the row of the repository: every write of a
-// repository's claims raises the version under that row, so the version want (one above the decision's, and one more for
-// each claim this transaction wrote before) says that no other transaction changed them; another says one did, and they
-// are read again under the row and decided on again. Both locks end with the
-// commit that follows. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the publish again.
+// member of a virtual repository it takes the configuration lock of the auto claims. Then it raises the claims version,
+// which takes the row of the repository: every write of a repository's claims raises the version under that row, so the
+// version want (one above the decision's, and one more for each claim this transaction wrote before) says that no other
+// transaction changed them; another says one did, and they are read again and decided on again.
+//
+// The membership and the other repositories' claims are read after the row, each by a statement of its own: a membership
+// change locks every member's row FOR SHARE before it lists it (lockMembers), so it either committed before the raise,
+// which waited for it and which a later statement sees past, or it waits for this commit and its shadowing check sees the
+// claim (R-REPO-048). A repository that became a member after a decision made without the configuration lock runs the
+// publish again, which takes the lock as a member. Both locks end with the commit that follows. A decision that no longer
+// holds is meta.ErrConcurrentChange, and the runner runs the publish again.
 //
 // The configuration lock comes before the repository row, as in a write of the manual claims (PutClaims). The note of the
 // claim is registered here, so the change log's own pre-commit step runs after this one.
@@ -588,16 +593,12 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
 			return err
 		}
-		covered, err := otherClaimCoversNow(ctx, qs, local, norm)
-		if err != nil {
-			return err
-		}
-		if covered {
-			return errClaimsChanged()
-		}
 	}
 	version, err := qs.BumpClaimsVersion(ctx, local.rid)
 	if err != nil {
+		return err
+	}
+	if err := checkOthersAfterRow(ctx, qs, local, norm, member); err != nil {
 		return err
 	}
 	if version != want {
@@ -619,6 +620,27 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	}
 	auto := []claimChange{{Pattern: pattern, Scope: ScopeMembers}}
 	return recordClaims(ctx, tx, rt.rec, rt.notif, by, local, claimsRecord{source: SourceAuto, added: auto, journaled: auto, version: version})
+}
+
+// checkOthersAfterRow is the part of writeAutoClaim's check that reads past the repository's row: whether the repository is
+// a member of a virtual repository now and, if so, whether a claim of another repository in effect together with it covers
+// the name. member is what the decision read; a repository that became a member since runs the publish again.
+func checkOthersAfterRow(ctx context.Context, qs *q.Queries, local Repository, norm string, member bool) error {
+	now, err := qs.RepositoryIsMember(ctx, local.rid)
+	if err != nil || !now {
+		return err
+	}
+	if !member {
+		return errClaimsChanged()
+	}
+	covered, err := otherClaimCoversNow(ctx, qs, local, norm)
+	if err != nil {
+		return err
+	}
+	if covered {
+		return errClaimsChanged()
+	}
+	return nil
 }
 
 // otherClaimCoversNow reads the claims of the other repositories of the format as they are committed and reports whether
