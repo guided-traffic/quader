@@ -154,14 +154,21 @@ before it takes the settings row, and a job takes the settings row only as its l
 |---|---|---|---|
 | A write of an anchor or a block | the anchor (`FOR UPDATE`, a new one inserted) or the block (inserted; or deleted, which sets `block_id` to NULL in the trust rows that name it) | raised (`SignatureRaiseEpoch`) | only rows no job holds: `recheckInvalid` (`invalid` rows that are not due), `narrowed_epoch`, the new block's `anchor_epoch` |
 | The switch, a project anchor's creation, a refresh of the public root | nothing | locked first (`SignatureLockSettings`, `SignatureTrustRootSucceeded`), then raised | the switch, the new anchor, the stored documents and `recheckInvalid` |
-| A batch of `signature-trust`, a check's write of `signature-verify` | the signature, its trust rows, a block a row names (`FOR KEY SHARE`, `SignatureTrustUpsert`) | held `FOR SHARE`, the last statement | — |
+| A batch of `signature-trust`, a check's write of `signature-verify` | the signature, its trust rows, a block and a project a row names (`FOR KEY SHARE`, `SignatureTrustUpsert`) | held `FOR SHARE`, the last statement | — |
+| The orphan removal of `signature-verify`, a project's deletion (`deleteEmpty` of [crud.go](../../internal/project/crud.go), the journal's replay) | the signature (`FOR UPDATE SKIP LOCKED`, `SignatureRemoveOrphans`) or the project (`FOR UPDATE`), then their trust rows by the cascade | not taken | — |
 
 So a job may wait for a writer, a writer waits for a job only before it holds the settings row, and no cycle closes. Raising first and
 deleting the block after would close one with a batch that holds the block. A block whose removal has deleted it and not committed is
 waited for by the batch's read of it, which then finds none and writes no reference; the removal raised the epoch, so the batch is rolled
-back and continued (until 2026-12-10 the foreign key's own check failed the batch, and the job ran again).
-[epoch_test.go](../../test/integration/signatures/epoch_test.go) holds both, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`
-and `TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`.
+back and continued (until 2026-12-10 the foreign key's own check failed the batch, and the job ran again). A signature the orphan removal,
+or a project a deletion, has deleted and not committed is waited for the same way and its row is not written; neither raises the epoch,
+so the batch commits the rest. The orphan removal skips a signature a batch holds, so it never waits for a batch, and a later run takes
+it. One cycle stays, between a project's deletion and a batch that deletes trust rows of that project too (an `invalid` verdict's, before
+its write locks the project; or the prune's, in another order than the deletion's cascade): PostgreSQL breaks it (40P01), and
+`meta.InTx` runs the loser's transaction again, so no run and no deletion fails; it needs a project deleted in the moment a batch judges a
+signature it reached, and no test provokes it.
+[epoch_test.go](../../test/integration/signatures/epoch_test.go) holds the cases, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`,
+`TestR_SIG_012_ASignatureOrAProjectDeletedUnderATrustBatchFailsNoRun` and `TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`.
 
 Neither the anchor epoch, nor its copy in a trust row, nor the TUF version number is a revision column (R-ARCH-009): a restore raises none
 of them, and their names stay out of the ones the schema test of the area `postgres` claims (`rev_seq`, `revision`, `epoch`, `*_version`).
@@ -189,7 +196,7 @@ than every snapshot to come ([00100_signature_trust_names](../../internal/meta/p
 | Unit | every scheme's read and check with signatures made in the test (the private Sigstore as a Fulcio, log and timestamp authority of the test, the public one as a second; the private CA made with `crypto/x509`; the release key made by go-crypto), the bounds, the trust step and its precedence, the anchors' checks, the shipped documents and the TUF refresh against a test repository, the badge rule, the job's order and decisions, the store's checks, the configuration, the events, the API's operations and permissions | about 1 s a package, about 10 s for the signatures' packages together; the API's new tests about 5 s | bytes to kilobytes; the bound tests up to 1 MiB in memory |
 | Chart | the three alerts with promtool, a declared anchor's mount | about 1 s | rendered YAML |
 | Integration | area `signatures`, [trust_test.go](../../test/integration/signatures/trust_test.go): the job, the trust following anchors, blocks and discovery, an invalid signature in the findings; project anchors and the switch with their permissions; the anchors of the configuration through `quader migrate` | about 13 s for the three tests (the area about 15 s with package 1's) | files of a kilobyte |
-| Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due; a block lifted under a trust batch's write fails no run; the writers of the epoch and both jobs over six rounds without a deadlock | 1.6 s, 0.4 s and 2.1 s (the six rounds about 1.2 s), most of the rest the stack | five signature rows of bytes |
+| Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due; a block lifted under a trust batch's write fails no run; an orphan removed and a project deleted under a batch's write fail no run, and the removal skips a signature a batch holds; the writers of the epoch and both jobs over six rounds without a deadlock | 1.6 s, 0.4 s, 2.3 s (two batches held 0.4 s each) and 2.1 s (the six rounds about 1.2 s), most of the rest the stack | five signature rows of bytes |
 | Integration | area `backup`: the journal's replay of what narrowed trust into a restored database; area `npm`: a remote's registry signature matched by its upstream's keys; area `ansiblelocal`: a posted signature wakes the job | about 2 s, 4 s and nothing measurable (an assertion more) | rows, a recorded document |
 
 No end-to-end leg and no client image. The integration shards gain about 13 s (`signatures`), 2 s (`backup`) and 4 s (`npm`); the unit leg

@@ -244,6 +244,122 @@ func TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun(t *testing.T)
 	}
 }
 
+// TestR_SIG_012_ASignatureOrAProjectDeletedUnderATrustBatchFailsNoRun: the orphan removal of signature-verify and a project's deletion
+// run beside the trust job and raise no epoch. A transaction that removed an orphan signature with the store's own statement and deleted
+// a project with its own anchors (its repository moved out first) holds both deletions uncommitted while a batch of the trust step writes
+// the rows of that signature and of a signature the project reached: the batch waits for the deletions, writes neither row, and commits
+// the installation row of the other signature without a continuation, and no statement fails on a foreign key. Then, while a batch holds
+// a signature that became an orphan, the orphan removal skips it at once (a lock timeout of 50 ms would fail a removal that waited for the
+// batch) and a later removal takes it (R-SIG-011, R-SIG-012). Integration in process, about two seconds, three rows of bytes.
+func TestR_SIG_012_ASignatureOrAProjectDeletedUnderATrustBatchFailsNoRun(t *testing.T) {
+	e := newEpochEnv(t, 400*time.Millisecond)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	e.st.Repository("acme/pkgs", "local", "generic", `{}`)
+	ctx := context.Background()
+	project := e.st.Text(`SELECT id::text FROM project WHERE key = 'acme'`)
+	cur, err := e.s.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.UpdateSettings(ctx, admin, true, cur.Version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+		Scope: anchors.ScopeProject, ProjectID: project, Key: "acme-release", Title: "Release", Kind: anchors.KindPublicKey,
+		Material: publicKeyMaterial(t),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	orphan := e.npmSignature(1, "SHA256:a", "no_key", "", false)
+	e.st.Exec(`DELETE FROM signature_attachments WHERE signature_id = $1`, orphan)
+	reached := e.npmSignature(2, "SHA256:a", "no_key", "", false)
+	e.st.Exec(`UPDATE signature_attachments SET repo_id = (SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id
+		WHERE p.key = 'acme' AND r.key = 'pkgs') WHERE signature_id = $1`, reached)
+
+	deleted, release, held := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		held <- e.db.InTx(ctx, func(tx meta.Tx) error {
+			if n, _, err := e.s.RemoveOrphans(ctx, tx, 100); err != nil || n != 1 {
+				return fmt.Errorf("the orphan removal: %d removed, %w", n, err)
+			}
+			ptx, _ := postgres.Unwrap(tx)
+			if _, err := ptx.Exec(ctx, `UPDATE repositories SET project_id = (SELECT id FROM project WHERE key = 'web')
+				WHERE project_id = $1::uuid`, project); err != nil {
+				return err
+			}
+			if _, err := ptx.Exec(ctx, `DELETE FROM project WHERE id = $1::uuid`, project); err != nil {
+				return err
+			}
+			close(deleted)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-deleted:
+	case err := <-held:
+		t.Fatalf("the deletions: %v", err)
+	}
+	ran := make(chan error, 1)
+	go func() { ran <- e.j.RunTrust(ctx, &result{}) }()
+	e.waitLocked(1) // the batch's write waits for the deleted signature
+	close(release)
+	if err := <-held; err != nil {
+		t.Fatalf("the deletions: %v", err)
+	}
+	if err := <-ran; err != nil {
+		t.Fatalf("the trust job's run under the deletions: %v", err)
+	}
+	if got := e.st.Text(`SELECT COALESCE(string_agg(signature_id::text || ':' || COALESCE(project_id::text, '-'), ',' ORDER BY signature_id), '')
+		FROM signature_trust`); got != fmt.Sprintf("%d:-", reached) {
+		t.Fatalf("trust rows %q, want the installation row of %d alone", got, reached)
+	}
+	if e.conts != 0 {
+		t.Fatalf("%d continuations, want none (neither deletion raises the epoch)", e.conts)
+	}
+
+	// A batch holds a signature that is an orphan by now: the removal skips it, and a later one takes it with its trust row.
+	late := e.npmSignature(3, "SHA256:a", "no_key", "", false)
+	e.st.Exec(`DELETE FROM signature_attachments WHERE signature_id = $1`, late)
+	select {
+	case <-e.held:
+	default:
+	}
+	go func() { ran <- e.j.RunTrust(ctx, &result{}) }()
+	<-e.held // the batch wrote the row of late and holds the signature until it holds the epoch
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		ptx, _ := postgres.Unwrap(tx)
+		if _, err := ptx.Exec(ctx, `SET LOCAL lock_timeout = '50ms'`); err != nil {
+			return err
+		}
+		n, _, err := e.s.RemoveOrphans(ctx, tx, 100)
+		if err == nil && n != 0 {
+			err = fmt.Errorf("%d removed, want none while the batch holds it", n)
+		}
+		return err
+	}); err != nil {
+		t.Fatalf("the orphan removal beside a batch: %v", err)
+	}
+	if err := <-ran; err != nil {
+		t.Fatalf("the trust job's run: %v", err)
+	}
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		n, _, err := e.s.RemoveOrphans(ctx, tx, 100)
+		if err == nil && n != 1 {
+			err = fmt.Errorf("%d removed, want the orphan", n)
+		}
+		return err
+	}); err != nil {
+		t.Fatalf("the orphan removal after the batch: %v", err)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM signature_trust WHERE signature_id = $1`, late); n != 0 {
+		t.Fatalf("%d trust rows of the removed orphan", n)
+	}
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Fatalf("statements failed: %v", bad)
+	}
+}
+
 // TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock: the writes that raise the anchor epoch run concurrently with the two jobs
 // whose transactions end by holding the epoch, round by round. Each round creates a block of the signatures' key, so that the jobs judge
 // them blocked and write rows that name it, and starts the verify job (its due checks) and the trust job (its batches); when the first

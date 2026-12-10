@@ -399,15 +399,18 @@ SELECT a.signature_id, v.project_id::text
 -- The trust rows of a batch under one epoch. A row of a signature, a project or a block that went meanwhile is not written (the
 -- block's reference is then empty). The block is read under FOR KEY SHARE (R-SIG-012): a removal of the block that has deleted it and
 -- not committed yet is waited for, and the reference read again is empty, where the foreign key's own check would fail the batch; the
--- removal raised the epoch, so the batch's hold of the epoch then rolls it back and the run continues in a new one.
+-- removal raised the epoch, so the batch's hold of the epoch then rolls it back and the run continues in a new one. The signature and
+-- the project are read under FOR KEY SHARE the same way: the orphan removal of signature-verify and a project's deletion run beside a
+-- batch, and a row they deleted and have not committed is waited for and then not written, where the foreign key's check would fail the
+-- batch (neither raises the epoch, so the batch commits the rest).
 INSERT INTO signature_trust (signature_id, project_id, state, anchor_ids, block_id, anchor_epoch, computed_at)
 SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bigint[],
        (SELECT b.id FROM signature_blocks b WHERE b.id = t.block_id FOR KEY SHARE), sqlc.arg(epoch)::bigint, now()
   FROM (SELECT unnest(sqlc.arg(signature_ids)::bigint[]) AS signature_id, unnest(sqlc.arg(project_ids)::text[]) AS project_id,
                unnest(sqlc.arg(states)::text[]) AS state, unnest(sqlc.arg(anchor_ids)::text[]) AS anchor_ids,
                unnest(sqlc.arg(block_ids)::bigint[]) AS block_id) AS t
- WHERE EXISTS (SELECT 1 FROM signatures s WHERE s.id = t.signature_id)
-   AND (t.project_id = '' OR EXISTS (SELECT 1 FROM project p WHERE p.id::text = t.project_id))
+ WHERE EXISTS (SELECT 1 FROM signatures s WHERE s.id = t.signature_id FOR KEY SHARE)
+   AND (t.project_id = '' OR EXISTS (SELECT 1 FROM project p WHERE p.id = NULLIF(t.project_id, '')::uuid FOR KEY SHARE))
 ON CONFLICT (signature_id, project_id) DO UPDATE
    SET state = EXCLUDED.state, anchor_ids = EXCLUDED.anchor_ids, block_id = EXCLUDED.block_id, anchor_epoch = EXCLUDED.anchor_epoch,
        computed_at = EXCLUDED.computed_at;

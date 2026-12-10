@@ -1703,8 +1703,8 @@ SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bi
   FROM (SELECT unnest($2::bigint[]) AS signature_id, unnest($3::text[]) AS project_id,
                unnest($4::text[]) AS state, unnest($5::text[]) AS anchor_ids,
                unnest($6::bigint[]) AS block_id) AS t
- WHERE EXISTS (SELECT 1 FROM signatures s WHERE s.id = t.signature_id)
-   AND (t.project_id = '' OR EXISTS (SELECT 1 FROM project p WHERE p.id::text = t.project_id))
+ WHERE EXISTS (SELECT 1 FROM signatures s WHERE s.id = t.signature_id FOR KEY SHARE)
+   AND (t.project_id = '' OR EXISTS (SELECT 1 FROM project p WHERE p.id = NULLIF(t.project_id, '')::uuid FOR KEY SHARE))
 ON CONFLICT (signature_id, project_id) DO UPDATE
    SET state = EXCLUDED.state, anchor_ids = EXCLUDED.anchor_ids, block_id = EXCLUDED.block_id, anchor_epoch = EXCLUDED.anchor_epoch,
        computed_at = EXCLUDED.computed_at
@@ -1722,7 +1722,10 @@ type SignatureTrustUpsertParams struct {
 // The trust rows of a batch under one epoch. A row of a signature, a project or a block that went meanwhile is not written (the
 // block's reference is then empty). The block is read under FOR KEY SHARE (R-SIG-012): a removal of the block that has deleted it and
 // not committed yet is waited for, and the reference read again is empty, where the foreign key's own check would fail the batch; the
-// removal raised the epoch, so the batch's hold of the epoch then rolls it back and the run continues in a new one.
+// removal raised the epoch, so the batch's hold of the epoch then rolls it back and the run continues in a new one. The signature and
+// the project are read under FOR KEY SHARE the same way: the orphan removal of signature-verify and a project's deletion run beside a
+// batch, and a row they deleted and have not committed is waited for and then not written, where the foreign key's check would fail the
+// batch (neither raises the epoch, so the batch commits the rest).
 func (q *Queries) SignatureTrustUpsert(ctx context.Context, arg SignatureTrustUpsertParams) error {
 	_, err := q.db.Exec(ctx, signatureTrustUpsert,
 		arg.Epoch,

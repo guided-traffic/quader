@@ -610,7 +610,9 @@ artifact is read again.
   closes ([signatures.md of the developer pages](../developer/signatures.md#the-flow)). A trust row's block is read `FOR KEY SHARE`: a
   removal of the block that has deleted it and not committed yet is waited for, the row then names no block, and the hold rolls the
   transaction back because the removal raised the epoch; until 2026-12-10 the foreign key's own check failed the transaction instead, and
-  the job ran again.
+  the job ran again. The signature and the project of a row are read `FOR KEY SHARE` too: the orphan removal (R-SIG-011) and a project's
+  deletion run beside a batch and raise no epoch, so a row of what they deleted is not written and the batch commits the rest. The orphan
+  removal skips a signature a batch holds and takes it in a later run.
 - **Until a run reaches a row** the screens show the row computed under the older epoch, and an answer of the API says
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
 - **Cost:** measured once on the development machine, a CA anchor's judgement with a chain of three certificates takes about 0.19 ms, an
@@ -630,6 +632,10 @@ Acceptance criteria:
   the public root start inside a transaction of the verify job or the trust job that wrote rows naming the round's block; no statement
   fails with a deadlock, a serialization failure or on a foreign key, and one run of each job afterwards leaves every row untrusted at the
   current epoch.
+- Integration in process (area `signatures`, `TestR_SIG_012_ASignatureOrAProjectDeletedUnderATrustBatchFailsNoRun`, about 2 s, three
+  rows of bytes): an orphan removed and a project with anchors deleted, both uncommitted while a trust batch writes their rows, make the
+  batch wait and commit the other row without a continuation and without a failed statement; the orphan removal beside a batch that holds
+  an orphan removes nothing at once and a later one removes it.
 - Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the company CA's
   signatures `internal` within one run while the object store is stopped (no read happens); removing it makes them `untrusted`; a block
   of the release key's fingerprint makes its signatures `blocked` within one run.
