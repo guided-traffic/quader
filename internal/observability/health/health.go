@@ -6,7 +6,10 @@
 // handlers answer from the cached results only: a probe never opens a database
 // connection or sends a Valkey command. A check changes state only after
 // health.failure_threshold consecutive failures (pass to fail) or
-// health.success_threshold consecutive successes (fail to pass).
+// health.success_threshold consecutive successes (fail to pass). A check whose
+// input has just changed is run by the loop at once when Recheck names it, and
+// then again at its interval (the valkey check when the client turns available,
+// R-HA-057).
 //
 // A check has one of three kinds:
 //   - gating: a failure makes the replica unready (AddReadiness with first=false);
@@ -105,6 +108,7 @@ type check struct {
 	// run (Refresh) that meets a call in flight waits for it instead of reporting a timeout.
 	flight     chan struct{}
 	lastRun    time.Time
+	requested  bool // Recheck asked for a run before the interval is up
 	pending    bool // no result yet
 	failing    bool // debounced state
 	consecFail int
@@ -299,6 +303,34 @@ func (h *Health) Draining() bool { return h.draining.Load() }
 // for the next tick.
 func (h *Health) Refresh(ctx context.Context) { h.runDue(ctx, true) }
 
+// Recheck asks the check loop to run the named check at once rather than at its
+// next interval, for a check whose input has just changed: the valkey check when
+// the client turns available again, so degraded clears with the client and not
+// up to valkey.health_check_interval later (R-HA-057). It never blocks and runs
+// nothing itself; Run's next round takes the request, also a request made before
+// Run started. An unknown name is ignored.
+func (h *Health) Recheck(name string) {
+	h.mu.RLock()
+	var c *check
+	for _, e := range h.checks {
+		if e.name == name {
+			c = e
+			break
+		}
+	}
+	h.mu.RUnlock()
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.requested = true
+	c.mu.Unlock()
+	select {
+	case h.wake <- struct{}{}:
+	default: // a wake is pending, and its round takes this request too
+	}
+}
+
 // Run is the check loop. It returns when ctx ends. It watches itself under the
 // name LoopChecks with a bound of three check intervals.
 //
@@ -357,7 +389,8 @@ func (h *Health) tick() time.Duration {
 	return d
 }
 
-// runDue runs the checks whose interval has elapsed (all of them with force).
+// runDue runs the checks whose interval has elapsed or that Recheck named (all of
+// them with force).
 func (h *Health) runDue(ctx context.Context, force bool) {
 	h.mu.RLock()
 	cs := append([]*check(nil), h.checks...)
@@ -370,7 +403,10 @@ func (h *Health) runDue(ctx context.Context, force bool) {
 			every = h.cfg.CheckInterval
 		}
 		c.mu.Lock()
-		due := force || now.Sub(c.lastRun) >= every-every/10
+		due := force || c.requested || now.Sub(c.lastRun) >= every-every/10
+		if due {
+			c.requested = false
+		}
 		c.mu.Unlock()
 		if !due {
 			continue
@@ -604,6 +640,7 @@ func (h *Health) record(c *check, err error, latency time.Duration) {
 		if failing {
 			h.log.Warn("readiness check failing", "check", name, "reason", reason, "error", err)
 		} else {
+			// The e2e Valkey outage reads this line as the moment a replica's degraded cleared (valkeyPassedAt).
 			h.log.Info("readiness check passing", "check", name)
 		}
 	}

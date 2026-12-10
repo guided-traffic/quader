@@ -17,15 +17,17 @@ import (
 	"github.com/guided-traffic/quader/internal/observability/health"
 )
 
-// fakeValkey is the part of the Valkey client that the start reads: the first answer, the start-up error and the
-// status. The test moves it through what a real client reports (internal/cluster's TestValkeyFirstAnswer shows the
-// client reporting them against a server).
+// fakeValkey is the part of the Valkey client that the start and the valkey check read: the first answer, the start-up
+// error, the status and the hook that tells when it turns available. The test moves it through what a real client
+// reports (internal/cluster's TestValkeyFirstAnswer and TestValkeyBreakerIntegration show the client reporting them against
+// a server).
 type fakeValkey struct {
-	mu       sync.Mutex
-	answered chan struct{}
-	once     sync.Once
-	err      error
-	st       cluster.ValkeyStatus
+	mu        sync.Mutex
+	answered  chan struct{}
+	once      sync.Once
+	err       error
+	st        cluster.ValkeyStatus
+	available []func()
 }
 
 func newFakeValkey() *fakeValkey {
@@ -40,10 +42,16 @@ func (f *fakeValkey) Status() cluster.ValkeyStatus {
 	return f.st
 }
 
-func (f *fakeValkey) startupError() error {
+func (f *fakeValkey) StartupError() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.err
+}
+
+func (f *fakeValkey) OnAvailable(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.available = append(f.available, fn)
 }
 
 // answer moves the fake to an answer: accepted (err nil) or refused.
@@ -65,8 +73,21 @@ func (f *fakeValkey) lose() {
 	f.mu.Unlock()
 }
 
+// recover makes a lost client available again and runs its OnAvailable hooks, as the client does when its circuit
+// closes.
+func (f *fakeValkey) recover() {
+	f.mu.Lock()
+	f.st = cluster.ValkeyStatus{Available: true}
+	hooks := append([]func(){}, f.available...)
+	f.mu.Unlock()
+	for _, fn := range hooks {
+		fn()
+	}
+}
+
 // startRig is the start of a replica reduced to what decides its first readiness: the startup check and the valkey
-// check of the composition root on a registry, and step 10's wait.
+// check of the composition root on a registry, and step 10's wait. Every check runs every hour, so only a forced
+// round (snapshot) or the client's recovery (reportValkey) runs the valkey check.
 type startRig struct {
 	h        *health.Health
 	vk       *fakeValkey
@@ -85,7 +106,7 @@ func newStartRig(t *testing.T) *startRig {
 		done: make(chan error, 1),
 	}
 	r.h.AddReadiness("startup", startupCheck(&r.started, &r.awaiting), false)
-	r.h.AddReported("valkey", func(context.Context) error { return valkeyCheck(r.vk.startupError(), r.vk.Status()) })
+	reportValkey(r.h, r.vk, time.Hour)
 	return r
 }
 
@@ -250,5 +271,36 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 		if r.started.Load() || r.awaiting.Load() {
 			t.Fatalf("started %v, awaiting %v after the stop", r.started.Load(), r.awaiting.Load())
 		}
+	})
+}
+
+func TestValkeyCheckFollowsTheClient(t *testing.T) {
+	t.Run("R-HA-057 R-OPS-001 degraded clears when the client turns available, not at the valkey check's next interval", func(t *testing.T) {
+		r := newStartRig(t)
+		r.vk.answer(nil)
+		r.started.Store(true)
+		r.vk.lose()
+		ctx, cancel := context.WithCancel(t.Context())
+		ran := make(chan struct{})
+		go func() { defer close(ran); r.h.Run(ctx) }()
+		t.Cleanup(func() { cancel(); <-ran })
+		valkeyBecomes := func(status health.Status, reason string) time.Duration {
+			t.Helper()
+			start := time.Now()
+			for c := checkOf(r.h.Snapshot(), "valkey"); c.Status != status || c.Reason != reason; c = checkOf(r.h.Snapshot(), "valkey") {
+				if time.Since(start) > answerGuard {
+					t.Fatalf("the valkey check is %s %q after %s, want %s %q: it runs every hour, so only a recheck moves it", c.Status, c.Reason, answerGuard, status, reason)
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			return time.Since(start)
+		}
+		valkeyBecomes(health.Degraded, string(cluster.ReasonCircuitOpen)) // Run's first round has read the lost client
+		r.vk.recover()
+		took := valkeyBecomes(health.Pass, "")
+		if s := r.h.Snapshot(); s.State != health.StateReady {
+			t.Fatalf("state %s after the recovery", s.State)
+		}
+		t.Logf("degraded cleared %s after the client turned available (check interval 1 h)", took.Round(time.Millisecond))
 	})
 }

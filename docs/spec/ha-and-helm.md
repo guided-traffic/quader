@@ -1437,7 +1437,8 @@ the check thresholds and the chart's probe settings (R-HA-034) must satisfy toge
   an outer load balancer that can fail over to a second installation. The chart passes
   `config.health.require_object_store` through unchanged.
 - **Valkey never gates readiness after the first one** (INV-12, Q-HA-13). The `valkey` check runs
-  every `valkey.health_check_interval` and is reported in verbose `/readyz`
+  every `valkey.health_check_interval`, and at once when the client turns available again (R-HA-057 rule 6),
+  and is reported in verbose `/readyz`
   (`"degraded":["valkey"]`), in the replica registry and as `quader_valkey_available`. Before a
   replica is ready for the first time, two things hold it back:
   - **Valkey's first answer, for a bounded time** (the owner's decision
@@ -2922,7 +2923,8 @@ and its fallback; this requirement fixes the contract they share.
    reference load test (R-HA-050) runs once with Valkey stopped and records upstream request rates
    and PostgreSQL load; the profiles leave room for that run.
 6. **Nothing to repair afterwards.** When Valkey answers again, the circuit closes after a
-   successful probe. No flush is needed, because of rule 2.
+   successful probe, and the `valkey` readiness check reports the recovery at once instead of at its
+   next run (R-OPS-001). No flush is needed, because of rule 2.
 7. **Restores move to a new keyspace; nothing is flushed.** After a restore, Valkey's keys describe
    an installation state that no longer exists. A restore assigns a new `system_state.keyspace_id`,
    and every key and channel carries it ([backup-and-restore.md](backup-and-restore.md) R-BAK-022,
@@ -2956,8 +2958,17 @@ k6 records only `2xx` and `304`:
 - **Outage:** the Valkey pods and the Sentinels scaled to 0 for 5 minutes, with one `web` pod
   deleted meanwhile. Zero failed; the replacement pod becomes ready in degraded mode once
   `valkey.startup_answer_timeout` has passed;
-  `QuaderValkeyUnavailable` fires; after the return, `degraded` clears within `open_duration` plus
-  `health_check_interval` plus 5 s.
+  `QuaderValkeyUnavailable` fires; after the return, the moment the primary a Sentinel names accepts
+  connections, `degraded` clears on every replica within `open_duration` plus `health_check_interval`
+  plus 5 s. The bound is the mechanism's worst case with room: the client re-resolves the primary through
+  a Sentinel within about a second (the client library retries at least once a second), the last call that
+  failed before ended within `valkey.command_timeout`, the circuit stays open for `open_duration` after it,
+  and the next call closes it, a request's at once or, on a replica without traffic, the health probe's
+  within `health_check_interval` and one tick of 250 ms; the `valkey` check reports it at once (rule 6).
+  That uses about 2 s of the 5 s at the defaults. A check that waited for its own run would add one more
+  `health_check_interval`, the whole slack at the default of 5 s. The nightly outage of 2026-12-09 read
+  16.1 s from the moment a Sentinel named the primary, 2 to 3 s before the primary accepted connections;
+  the measurement now starts at the primary's own line.
 - **Sentinel quorum loss:** with all three Sentinels up, `quader_valkey_sentinels_reachable` is 3 on
   every replica and `QuaderValkeySentinelsDegraded` stays silent. The Sentinels are then scaled to 1,
   then to 0, while the primary stays healthy. Zero failed; running replicas do not degrade; the

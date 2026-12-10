@@ -12,6 +12,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -119,11 +120,10 @@ func TestNPMHA(t *testing.T) {
 			watch := startValkeyClearWatch()
 			script(t, "valkey-start.sh")
 			restarted = true
-			var ok bool
-			if back, ok = watch.wait(3 * time.Minute); !ok {
-				t.Fatalf("R-HA-057: valkey was still degraded on a replica 3 minutes into the return (a Sentinel named a primary at %s)", watch.primaryAt.Format("15:04:05.000"))
+			if !watch.wait(3 * time.Minute) {
+				t.Fatalf("R-HA-057: valkey was still degraded on a replica 3 minutes into the return (the primary a Sentinel named: %q at %s)", watch.primary, watch.namedAt.Format("15:04:05.000"))
 			}
-			t.Logf("a Sentinel named a primary at %s, the last replica cleared degraded at %s", watch.primaryAt.Format("15:04:05.000"), watch.clearAt.Format("15:04:05.000"))
+			back = watch.measure(t)
 		})
 		r.steady(t, deleted)
 		r.res.allExitZero(t)
@@ -396,18 +396,26 @@ func sentinelPrimary() (string, bool) {
 	return "", false
 }
 
-// valkeyClearWatch measures R-HA-057's "after the return, degraded clears": from the first moment a Sentinel names a
-// primary again until no quader pod lists valkey among its degraded checks. It polls while valkey-start.sh runs,
-// because that script waits for both StatefulSets and the operator, and the replicas may have cleared before it ends.
+// valkeyClearWatch measures R-HA-057's "after the return, degraded clears on every replica". It polls while
+// valkey-start.sh runs, because that script waits for both StatefulSets and the operator, and the replicas may have
+// cleared before it ends: first until a Sentinel names a primary, then until no quader pod lists valkey among its
+// degraded checks. The poll only says when to measure. The interval itself is read from the records of the processes
+// (measure), because both ends of a polled reading are off: a Sentinel names the primary from its configuration before
+// the primary runs (in nightly 48331244665 at 15:35:06.2, while the primary's containers started at 15:35:08 to 09 and
+// its replica had its first answer at 15:35:09.07; that reading of 16.1 s failed the bound of 15 s), and a poll over
+// every pod through the API server sees a replica's change up to one round early or late.
 type valkeyClearWatch struct {
-	stop      chan struct{}
-	done      chan struct{}
-	primaryAt time.Time
-	clearAt   time.Time
+	stop    chan struct{}
+	done    chan struct{}
+	started time.Time
+	namedAt time.Time // the poll in which a Sentinel first named a primary
+	primary string    // the pod it named
+	clearAt time.Time // the start of the poll that found every replica clear
+	pods    []string  // the replicas that poll read
 }
 
 func startValkeyClearWatch() *valkeyClearWatch {
-	w := &valkeyClearWatch{stop: make(chan struct{}), done: make(chan struct{})}
+	w := &valkeyClearWatch{stop: make(chan struct{}), done: make(chan struct{}), started: time.Now()}
 	go func() {
 		defer close(w.done)
 		for {
@@ -417,9 +425,9 @@ func startValkeyClearWatch() *valkeyClearWatch {
 			case <-time.After(250 * time.Millisecond):
 			}
 			now := time.Now()
-			if w.primaryAt.IsZero() {
-				if _, ok := sentinelPrimary(); ok {
-					w.primaryAt = now
+			if w.namedAt.IsZero() {
+				if p, ok := sentinelPrimary(); ok {
+					w.namedAt, w.primary = now, p
 				}
 				continue
 			}
@@ -436,6 +444,7 @@ func startValkeyClearWatch() *valkeyClearWatch {
 				continue
 			}
 			clear := true
+			var pods []string
 			for _, p := range l.Items {
 				if p.Metadata.DeletionTimestamp != nil {
 					continue
@@ -444,9 +453,10 @@ func startValkeyClearWatch() *valkeyClearWatch {
 					clear = false
 					break
 				}
+				pods = append(pods, p.Metadata.Name)
 			}
 			if clear {
-				w.clearAt = now
+				w.clearAt, w.pods = now, pods
 				return
 			}
 		}
@@ -454,18 +464,91 @@ func startValkeyClearWatch() *valkeyClearWatch {
 	return w
 }
 
-// wait returns the time from the primary's return to the last replica's clearing, or false when that did not happen
-// within the bound of the wait.
-func (w *valkeyClearWatch) wait(within time.Duration) (time.Duration, bool) {
+// wait reports whether every replica cleared within the bound of the wait.
+func (w *valkeyClearWatch) wait(within time.Duration) bool {
 	select {
 	case <-w.done:
 	case <-time.After(within):
 		close(w.stop)
 		<-w.done
-		return 0, false
+		return false
 	}
-	if w.clearAt.IsZero() {
-		return 0, false
+	return !w.clearAt.IsZero()
+}
+
+// measure returns the time from Valkey's return to the last replica's clearing, from the records of the processes, and
+// logs both ends. The return is the moment the primary the Sentinels name accepts connections (its own log line), or
+// the poll in which a Sentinel first named it if that came later: a replica reaches the primary only through a
+// Sentinel. Each replica cleared at the first moment after the return at which its valkey check turned passing (its own
+// log line); the latest of them is the end. The replicas' and Valkey's lines carry the clock of the kind nodes; only
+// the Sentinel's poll is the test's clock.
+func (w *valkeyClearWatch) measure(t testing.TB) time.Duration {
+	t.Helper()
+	accepted, err := valkeyAcceptedAt(w.primary)
+	if err != nil {
+		t.Fatalf("R-HA-057: when Valkey returned cannot be read: %v", err)
 	}
-	return w.clearAt.Sub(w.primaryAt), true
+	returned := accepted
+	if w.namedAt.After(returned) {
+		returned = w.namedAt
+	}
+	var last time.Time
+	per := map[string]string{}
+	for _, p := range w.pods {
+		at, err := valkeyPassedAt(p, returned, w.started)
+		if err != nil {
+			t.Fatalf("R-HA-057: when %s cleared degraded cannot be read: %v", p, err)
+		}
+		per[p] = "+" + at.Sub(returned).Round(time.Millisecond).String()
+		if at.After(last) {
+			last = at
+		}
+	}
+	t.Logf("a Sentinel named %s at %s; it accepted connections at %s; the replicas' valkey checks passed after that return %v; the poll saw all clear at %s",
+		w.primary, w.namedAt.Format("15:04:05.000"), accepted.Format("15:04:05.000"), per, w.clearAt.Format("15:04:05.000"))
+	return last.Sub(returned)
+}
+
+// valkeyAcceptedAt is when the Valkey of pod last logged that it accepts connections, by the container runtime's time
+// of the line.
+func valkeyAcceptedAt(pod string) (time.Time, error) {
+	out, err := kubectl("-n", cfg.namespace, "logs", pod, "-c", "valkey", "--timestamps")
+	if err != nil {
+		return time.Time{}, err
+	}
+	var at time.Time
+	for line := range strings.SplitSeq(out, "\n") {
+		if !strings.Contains(line, "Ready to accept connections") {
+			continue
+		}
+		stamp, _, _ := strings.Cut(line, " ")
+		if ts, perr := time.Parse(time.RFC3339Nano, stamp); perr == nil {
+			at = ts
+		}
+	}
+	if at.IsZero() {
+		return at, fmt.Errorf("no line of the log of %s says that it accepts connections", pod)
+	}
+	return at, nil
+}
+
+// valkeyPassedAt is the first moment at or after from at which the valkey check of pod turned passing, by the line
+// the replica's readiness registry logs at that change. since bounds the log read.
+func valkeyPassedAt(pod string, from, since time.Time) (time.Time, error) {
+	out, err := kubectl("-n", cfg.namespace, "logs", pod, "-c", "quader", "--since-time="+since.Add(-time.Second).UTC().Format(time.RFC3339))
+	if err != nil {
+		return time.Time{}, err
+	}
+	for line := range strings.SplitSeq(out, "\n") {
+		var l struct {
+			Time  time.Time `json:"time"`
+			Msg   string    `json:"msg"`
+			Check string    `json:"check"`
+		}
+		if json.Unmarshal([]byte(line), &l) != nil || l.Msg != "readiness check passing" || l.Check != "valkey" || l.Time.Before(from) {
+			continue
+		}
+		return l.Time, nil
+	}
+	return time.Time{}, fmt.Errorf("no line of the log of %s since %s says that its valkey check passed at or after %s", pod, since.Format("15:04:05"), from.Format("15:04:05.000"))
 }

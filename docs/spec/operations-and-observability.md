@@ -108,7 +108,8 @@ A probe request MUST answer from cached check results. It MUST NOT open a databa
 object storage or send a Valkey command itself, so a probe storm cannot load the dependencies. A
 background loop runs every check every `health.check_interval`, each bounded by
 `health.check_timeout`; the `valkey` check runs every `valkey.health_check_interval`
-([ha-and-helm.md](ha-and-helm.md) R-HA-056).
+([ha-and-helm.md](ha-and-helm.md) R-HA-056), and at once when the Valkey client turns available
+again, so `degraded` clears with the client ([ha-and-helm.md](ha-and-helm.md) R-HA-057 rule 6).
 
 **Liveness** reflects the process only (Q-OPS-1). It returns `200` while the HTTP server answers
 and every watched loop has finished an iteration within its bound; otherwise `503`. It never reads

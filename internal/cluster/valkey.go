@@ -90,6 +90,7 @@ type Valkey struct {
 	closed      bool
 	refused     bool // the main installation's mark was found; the client is closed for good (valkey_mark.go)
 	hooks       []func(PrimaryChange)
+	availHooks  []func() // OnAvailable
 }
 
 // PrimaryChange describes a change of the primary the client follows.
@@ -354,6 +355,15 @@ func (v *Valkey) OnPrimaryChange(fn func(PrimaryChange)) {
 	v.mu.Unlock()
 }
 
+// OnAvailable registers fn to run each time the client turns available again: the readiness registry re-runs the
+// valkey check at once, so degraded clears with the client and not at the check's next interval (R-HA-057). fn runs
+// on the goroutine whose call or probe made the change and must not block.
+func (v *Valkey) OnAvailable(fn func()) {
+	v.mu.Lock()
+	v.availHooks = append(v.availHooks, fn)
+	v.mu.Unlock()
+}
+
 // CountDegraded records that a mechanism ran its fallback because Valkey was
 // unavailable (quader_valkey_degraded_total). An unknown mechanism is ignored.
 func (v *Valkey) CountDegraded(mechanism string) {
@@ -424,7 +434,8 @@ func (v *Valkey) compute() (bool, ReasonCode, string) {
 }
 
 // reevaluate publishes availability: the gauge always, a log record on every
-// transition (R-ARCH-031: WARN when it turns degraded, INFO when it recovers).
+// transition (R-ARCH-031: WARN when it turns degraded, INFO when it recovers),
+// and the OnAvailable hooks when it recovers.
 func (v *Valkey) reevaluate() {
 	avail, code, reason := v.compute()
 	v.mu.Lock()
@@ -439,10 +450,16 @@ func (v *Valkey) reevaluate() {
 	if !changed {
 		return
 	}
-	if avail {
-		v.log.Info("valkey available")
-	} else {
+	if !avail {
 		v.log.Warn("valkey degraded", "reason_code", string(code), "reason", reason)
+		return
+	}
+	v.log.Info("valkey available")
+	v.mu.RLock()
+	hooks := append([]func(){}, v.availHooks...)
+	v.mu.RUnlock()
+	for _, fn := range hooks {
+		fn()
 	}
 }
 

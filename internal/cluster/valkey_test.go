@@ -233,7 +233,7 @@ func TestValkeyClient(t *testing.T) {
 }
 
 func TestValkeyBreakerIntegration(t *testing.T) {
-	t.Run("R-HA-057 repeated errors open the circuit, the client reports degraded, then it closes", func(t *testing.T) {
+	t.Run("R-HA-057 repeated errors open the circuit, the client reports degraded, then it closes and tells OnAvailable once", func(t *testing.T) {
 		var sick atomic.Bool
 		sick.Store(true)
 		var gets atomic.Int64
@@ -263,6 +263,15 @@ func TestValkeyBreakerIntegration(t *testing.T) {
 		cfg.HealthCheckInterval = time.Hour // only the calls and our own probes drive the breaker
 		v, reg := newTestValkey(t, cfg)
 		eventually(t, "connection", 5*time.Second, func() bool { return v.Status().Version != "" })
+		// The readiness registry's recheck of the valkey check (internal/app). The hook may also see the first connection
+		// turn available, if that evaluation is still running; it must never run for a client that is degraded.
+		var recovered, whileDegraded atomic.Int64
+		v.OnAvailable(func() {
+			if !v.Available() {
+				whileDegraded.Add(1)
+			}
+			recovered.Add(1)
+		})
 		k := mustKey(t, v)
 		for range cfg.CircuitBreaker.FailureThreshold {
 			if _, _, err := v.get(t.Context(), k); err == nil || errors.Is(err, ErrUnavailable) {
@@ -285,6 +294,7 @@ func TestValkeyBreakerIntegration(t *testing.T) {
 		if got := gaugeValue(t, reg, "quader_valkey_errors_total", string(KindOOM)); got < float64(cfg.CircuitBreaker.FailureThreshold) {
 			t.Fatalf("errors_total{oom} = %v", got)
 		}
+		base := recovered.Load()
 
 		sick.Store(false)
 		time.Sleep(cfg.CircuitBreaker.OpenDuration + 100*time.Millisecond)
@@ -294,6 +304,12 @@ func TestValkeyBreakerIntegration(t *testing.T) {
 		eventually(t, "recovery", time.Second, v.Available)
 		if got := gaugeValue(t, reg, "quader_valkey_circuit_open", ""); got != 0 {
 			t.Fatalf("quader_valkey_circuit_open = %v after recovery", got)
+		}
+		if _, _, err := v.get(t.Context(), k); err != nil { // a call of the recovered client changes nothing
+			t.Fatalf("Get after the recovery: %v", err)
+		}
+		if n, bad := recovered.Load()-base, whileDegraded.Load(); n != 1 || bad != 0 {
+			t.Fatalf("OnAvailable ran %d times for one recovery (want 1), %d times for a degraded client (want 0)", n, bad)
 		}
 	})
 }

@@ -337,6 +337,39 @@ func TestReadiness(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-001 R-HA-057 Recheck has the loop run a check before its interval, and never blocks", func(t *testing.T) {
+		h := New(cfg())
+		var runs atomic.Int64
+		h.AddReported("valkey", func(context.Context) error { runs.Add(1); return nil }, WithInterval(time.Hour))
+		h.Recheck("valkey") // before Run: taken by Run's first round, not run here
+		h.Recheck("valkey")
+		h.Recheck("unknown")
+		if n := runs.Load(); n != 0 {
+			t.Fatalf("Recheck ran the check itself (%d runs)", n)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		ran := make(chan struct{})
+		go func() { defer close(ran); h.Run(ctx) }()
+		defer func() { cancel(); <-ran }()
+		runsReach := func(want int64) {
+			t.Helper()
+			deadline := time.Now().Add(10 * time.Second) // a guard: the interval of an hour is what a missed recheck would take
+			for runs.Load() < want {
+				if time.Now().After(deadline) {
+					t.Fatalf("the check ran %d times, want %d: the loop did not take the recheck", runs.Load(), want)
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+		runsReach(1)
+		h.Recheck("valkey")
+		runsReach(2)
+		time.Sleep(2 * cfg().CheckInterval) // two ticks of the loop: the check is not due again for an hour
+		if n := runs.Load(); n != 2 {
+			t.Fatalf("the check ran %d times after one recheck, want 2", n)
+		}
+	})
+
 	t.Run("R-OPS-001 the observer sees each result", func(t *testing.T) {
 		var mu sync.Mutex
 		seen := map[string]bool{}

@@ -51,10 +51,26 @@ func (c *valkeyComponent) Start(ctx context.Context) error {
 	}
 	c.vk = vk
 	a.setValkey(vk, since)
-	a.health.AddReported("valkey", func(context.Context) error {
-		return valkeyCheck(vk.StartupError(), vk.Status())
-	}, health.WithInterval(a.cfg.Valkey.HealthCheckInterval))
+	reportValkey(a.health, vk, a.cfg.Valkey.HealthCheckInterval)
 	return nil
+}
+
+// valkeyReporter is what the valkey check reads of the Valkey client.
+type valkeyReporter interface {
+	StartupError() error
+	Status() cluster.ValkeyStatus
+	OnAvailable(fn func())
+}
+
+// reportValkey registers the valkey check of R-OPS-001. It reads the client's state every valkey.health_check_interval
+// and at once when the client turns available again: a check that waited for its interval would keep degraded up to
+// one more interval after the client recovered, on top of open_duration and the probe's interval, past R-HA-057's
+// bound (nightly 48331244665).
+func reportValkey(h *health.Health, vk valkeyReporter, every time.Duration) {
+	h.AddReported("valkey", func(context.Context) error {
+		return valkeyCheck(vk.StartupError(), vk.Status())
+	}, health.WithInterval(every))
+	vk.OnAvailable(func() { h.Recheck("valkey") })
 }
 
 func (c *valkeyComponent) Stop(context.Context) error {
