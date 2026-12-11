@@ -137,6 +137,11 @@ export interface DocPages {
     | 'install-and-publish'
     | 'not-available'
     | 'the-signing-key';
+  'formats/hugging-face':
+    | 'a-models-commits-and-files'
+    | 'configure-the-client'
+    | 'create-a-repository'
+    | 'limits';
   'formats/files':
     | 'browse'
     | 'publish-a-file-only-its-address-opens'

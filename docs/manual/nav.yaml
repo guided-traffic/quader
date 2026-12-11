@@ -38,6 +38,7 @@ sections:
       - { id: apt-packages, kind: format }
       - { id: ansible-collections, kind: format }
       - { id: terraform, kind: format }
+      - { id: hugging-face, kind: format }
       - { id: files, kind: format }
 
   - id: security

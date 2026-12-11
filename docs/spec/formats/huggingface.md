@@ -2,8 +2,8 @@
 
 Status: L1 partly built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1;
 the packages are in [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md)). Package HF-12 built the format with its class
-`remote` on 2026-12-11, tested at the unit and kit tier; the test upstream and the integration area (HF-3), the e2e leg (HF-5) and the screens
-(HF-4) are open. Each requirement names what is built. This page specifies phase L1: a remote
+`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens the same day; the test upstream and the integration
+area (HF-3) and the e2e leg (HF-5) are open. Each requirement names what is built. This page specifies phase L1: a remote
 repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets, uploads and Xet are L3 and stay in
 [Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
 
@@ -456,18 +456,36 @@ clients run the snippets as rendered (R-HF-017).
 ### R-HF-014 · Screens
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-012
 
+Status: **Built** (HF-4): the creation form's token and largest file ([upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts),
+[upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts)); the data of the screens from the stored documents
+([screens.go](../../../internal/formats/huggingface/screens.go), the store's `Documents`); the commits' refs and declared size behind
+`include=refs` and `include=declaredSize` of the version list; the model page ([model-commit.ts](../../../web/src/app/views/packages/model-commit.ts))
+and the commit's files ([model-files.ts](../../../web/src/app/views/packages/model-files.ts)); the read of a model's background downloads
+([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)). Unit `TestR_HF_014_*`; the web unit tests of
+`package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts` and `model-files.spec.ts`;
+the renders `new-huggingface-remote`, `setup-huggingface`, `package-huggingface-versions`, `package-version-huggingface-files`,
+`package-version-huggingface-held` and `package-version-huggingface-details` against the seed's stub of the Hub
+([models.ts](../../../web/e2e/renders/models.ts)).
+
 By the owner's product rules ("simple by default, details on demand", 2026-11-12, [R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
 - **Creation.** "New Hugging Face repository" offers the class remote; the preset **Hugging Face** is the one-click upstream with
   `https://huggingface.co/` in the field, the connection test beside it, and an optional **Hub access token** (for private and gated
   models). The advanced settings hold `limits.maxArtifactBytes` (a field for eleven digits, `50000000000` in it), `downloadFiles` and the
   cache periods.
-- **Model page** (the package view): the model ID; its versions are the commits the remote holds, each with the branches and tags that
-  resolve to it now, the date the remote first stored a file of it, and the size held of the commit's declared size; the setup dialog.
-- **Version page**: the commit's files from its listing, each with path, size, whether it is stored and its digest; a file not stored is
-  listed, not linked.
+- **Model page** (the package view): the model ID; its versions are the commits the remote holds, each by its first twelve hex digits
+  with the branches and tags that resolve to it now ([Q-HF-40](#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs)),
+  the date the remote first stored a file of it, and the size held of the commit's declared size ("1.9 GiB of 5.4 GiB" while a file is not
+  stored, the size alone once every one is); the setup dialog.
+- **Version page**: the commit's files from its listing, each with path, size, whether it is stored and its digest (a large file's SHA-256,
+  a small file's git blob ID); a file not stored is listed, not linked. The page lists the first 1,000 files by path and says how many the
+  listing names ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)).
+- Both pages read only what the remote stored (the model infos, the refs and the listings): opening them sends no request upstream.
 - The page shows what it loads with the owner's spinner and reads itself again while a background download of the model runs
-  (R-UI-213, R-UI-217).
+  (R-UI-213, R-UI-217; [Q-HF-41](#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue)).
+- The creation form's largest file is the field every remote has in its **Upstream details**
+  ([Q-UI-1950](../api-and-ui.md#q-ui-1950--the-largest-file-of-a-remote-is-a-field-of-its-upstream-details-in-every-format)): for this
+  format it holds `50000000000`.
 
 Acceptance criteria: render tests of the creation form, the model page and the version page in both schemes, wide and narrow, with a
 model of three commits and 20 files (renders, within the budget of 12 pairs, R-HF-017).
@@ -845,6 +863,49 @@ Status: **Decided by the development agent on 2026-12-11**, building HF-12.
 | (b) A refusing route per write endpoint (`commit`, `preupload`, `api/repos/create`, the LFS batch) answering 405 | The client's message names the cause | Routes of an API Quader does not offer, to keep in step with the Hub |
 
 **Choice:** (a) for L1; L3 adds the class `local`, whose writes are routes of their own. **Applied in the spec:** R-HF-003.
+
+### Q-HF-39 · A commit's page lists the first 1,000 files of its listing
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-4.
+
+A listing may name 100,000 files (R-HF-005); the version's details carry the files of the page in one answer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first 1,000 by path, and the count of the listing; the page says "The first 1,000 of n files, by path" (chosen) | One answer of at most about 200 KB; a model's weights and configuration are far fewer | A file past the first 1,000 is not on the page; a client still reads it |
+| (b) Every file | The whole listing | A details answer of up to 20 MB, and a page that scrolls for minutes |
+| (c) A paged list of its own | Every file reachable | An endpoint and a list for what no model of the Hub's top 100 needs [NV] |
+
+**Choice:** (a). **Applied in the spec:** R-HF-014.
+
+### Q-HF-40 · The refs of a commit are read from the stored model infos and refs
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-4.
+
+The remote stores the model info of each revision a client asked for, and the refs when a client listed them; the Hub can move a branch.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A name resolves to the commit its newest stored model info names (the default model info is `main`); its kind is the stored refs' (branch, tag), `revision` for a name the refs do not list (chosen) | What the remote last learned, without a request upstream; a moved branch shows at its new commit once a client asked | A branch no client asked for since it moved shows at its old commit |
+| (b) The refs alone | One document | A branch a client resolved but never listed has no ref on the page |
+| (c) A request to the upstream when the page opens | Always current | A page that reaches the internet and fails while the upstream does |
+
+**Choice:** (a). **Applied in the spec:** R-HF-014; the version list's `include=refs` ([api-and-ui.md](../api-and-ui.md) R-API-029).
+
+### Q-HF-41 · A model's pages learn of its background download from the remote's queue
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-4.
+
+A model's page reads itself again fast while a background download of the model runs (R-UI-213); the pages are views the Bastion composes
+too, which have no remote repository's queue (R-UI-223).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page asks each repository that holds the model for one row of its queue filtered by the name, through a place `MODEL_DOWNLOADING` the main installation's pages provide; a waiting or running row reads the page every few seconds, slower the longer it runs; a refusal is none (chosen) | One small request a minute; the Bastion provides nothing and reads at its idle minute | A reader who may not read the queue sees the page at its idle minute |
+| (b) A member of the version that says a download runs | One read | A member of the package API for what the queue already says |
+| (c) Always fast while the page is open | No read of the queue | A request every three seconds for a page whose content does not change |
+
+**Choice:** (a). **Applied in the spec:** R-HF-014.
 
 ## What this does not cover
 

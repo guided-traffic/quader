@@ -1760,7 +1760,10 @@ remain as their owners define them.)
   `superseded`, `files_removed`, R-UI-194), read in the same one read of the page as the digest and absent for a format without one
   ([Q-API-384](#q-api-384--the-version-list-reads-a-versions-state-from-the-formats-metadata-behind-includestate)); with `include=kind`
   also `kind`, the member `kind` of the format's version metadata (an OCI artifact's: `image`, `helm-chart`, …,
-  [formats/oci.md](formats/oci.md) R-OCI-041), in the same read, with `group=content` the kind of the entry's leading version. An entry of
+  [formats/oci.md](formats/oci.md) R-OCI-041), in the same read, with `group=content` the kind of the entry's leading version; with
+  `include=refs` also `refs`, the branches, tags and other revisions that resolve to a Hugging Face commit now (`{name, kind}`, branches
+  first, an empty list for a commit none names), and with `include=declaredSize` also `declaredSizeBytes`, the size the commit's stored
+  listing declares, absent while the listing is not stored ([formats/huggingface.md](formats/huggingface.md) R-HF-014). An entry of
   `GET /api/v1/packages` carries `kind`, what its `latestVersion` is, from the summary the list reads for its description, absent for a
   format without kinds: a row's command menu offers the clients of the kind (Helm for a chart, Q-UI-1250).
   With `include=vulnerabilities`, `GET /api/v1/packages` adds `vulnerabilityGrade` to each entry for a signed-in caller of an installation
@@ -38244,6 +38247,26 @@ choices are a short list, and a plain user wants to know where the job goes, not
 (`white-space: break-spaces` in `code-window.scss`), so a column of aligned values does not hang past its edge at 390 px.
 **Applied:** R-UI-035, R-CI-040; [provisioning-list.ts](../../web/src/app/features/ci/provisioning-list.ts). Tests:
 `provisioning.spec.ts` (`R-TFP-012 a row opens its job for the issuer's CI system: …`).
+
+### Q-UI-1950 · The largest file of a remote is a field of its Upstream details in every format
+
+Status: **Decided by the development agent on 2026-12-11** (HF-4) — selected from the options below; it stands until the owner objects.
+
+Context: formats/huggingface.md R-HF-014 puts `limits.maxArtifactBytes` among a Hugging Face remote's advanced settings, a field for eleven
+digits with `50000000000` in it. Every remote has the member (R-REPO-065); a format names its own default as `defaultMaxArtifactBytes` of
+the catalog, and most name none, so the installation's limit holds.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) **Largest file in bytes** in the disclosure **Upstream details** of every remote, beside the cache periods: the format's default as the value in the field, a format without one an empty field whose hint says "Empty: the installation's limit"; the create writes it only where it differs from the format's default, the settings page names it in its patch (chosen) | one field built once for every format, where the details of the upstream already are | a plain user sees the default and never needs it; the rule "a default is a value in the field" | the web does not know the installation's limit, so that field stays empty |
+| (b) A field of the Hugging Face form alone | | nothing for other formats | the member every remote has, offered by one |
+| (c) A field of the main form | | seen at once | an expert's setting in the standard flow |
+
+**Choice:** (a). The field is as wide as a number of bytes (`field-w-bytes`), takes digits only (`inputmode="numeric"`), and an emptied
+field shows the default again once it is left, as the periods do. The connection test sends no limit: it fetches nothing.
+**Applied:** R-UI-021, formats/huggingface.md R-HF-014; [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts),
+[upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts). Tests: `upstream-settings.spec.ts`
+(`R-HF-014 the largest file holds the format default; …`, `R-HF-014 a format without an artifact limit of its own shows the field empty, …`).
 
 ## What this does not cover
 

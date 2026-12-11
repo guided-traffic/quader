@@ -13505,10 +13505,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-19 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+22 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 19 questions</summary>
+<summary>Q-HF: 22 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13531,6 +13531,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-17](spec/formats/huggingface.md#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name) | A second segment that is a word of the routes is no model name | Decided by the development agent on 2026-12-11 | (a) A second segment that is a word of the routes or a commit is refused as a name | — |
 | [Q-HF-18](spec/formats/huggingface.md#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache) | A commit's listing is stored page by page and kept merged in the replica's cache | Decided by the development agent on 2026-12-11 | (a) Each page stored as it arrives, its variant the cursor, the next cursor beside its entries; merged on read and kept merged in the replica's registered cache `huggingface_listings` (128 MiB, an hour's safety period), which the data port holds | — |
 | [Q-HF-19](spec/formats/huggingface.md#q-hf-19--a-write-to-a-path-of-no-route-answers-404) | A write to a path of no route answers 404 | Decided by the development agent on 2026-12-11 | (a) for L1; L3 adds the class `local`, whose writes are routes of their own. | — |
+| [Q-HF-39](spec/formats/huggingface.md#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing) | A commit's page lists the first 1,000 files of its listing | Decided by the development agent on 2026-12-11 | (a) The first 1,000 by path, and the count of the listing; the page says "The first 1,000 of n files, by path" | — |
+| [Q-HF-40](spec/formats/huggingface.md#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs) | The refs of a commit are read from the stored model infos and refs | Decided by the development agent on 2026-12-11 | (a) A name resolves to the commit its newest stored model info names (the default model info is `main`); its kind is the stored refs' (branch, tag), `revision` for a name the refs do not list | — |
+| [Q-HF-41](spec/formats/huggingface.md#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue) | A model's pages learn of its background download from the remote's queue | Decided by the development agent on 2026-12-11 | (a) The page asks each repository that holds the model for one row of its queue filtered by the name, through a place `MODEL_DOWNLOADING` the main installation's pages provide; a waiting or running row reads the page every few seconds, slower the longer it runs; a refusal is none | — |
 
 </details>
 
@@ -15291,10 +15294,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-979 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+980 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 979 questions</summary>
+<summary>Q-UI: 980 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16277,6 +16280,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1914](spec/api-and-ui.md#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route) | A provisioning choice is managed on its own page and addressed by its own route | Decided by the development agent on 2026-12-10 | (a) The Mappings tab leaves the choices out; the CI view's **Edit** of a choice opens Provisioning pipelines, its enable and delete use the choice's own route | — |
 | [Q-UI-1915](spec/api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline) | A marked object says so in one line, and each act that takes its access away names the pipeline | Decided by the development agent | (a) One muted line under the heading, the member's in its row; the pipeline's sentence added to the act's confirmation; a confirmation of its own only where the act had none | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 | [Q-UI-1921](spec/api-and-ui.md#q-ui-1921--a-provisioning-choices-job-opens-in-its-row) | A provisioning choice's job opens in its row | Decided by the development agent on 2026-12-11 | (a) A chevron in the row opens a region under it: one line (the file it goes in, and the state's block for `backend.tf`) and the job as `<quader-code-window>` named after that file | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
+| [Q-UI-1950](spec/api-and-ui.md#q-ui-1950--the-largest-file-of-a-remote-is-a-field-of-its-upstream-details-in-every-format) | The largest file of a remote is a field of its Upstream details in every format | Decided by the development agent on 2026-12-11 | (a) **Largest file in bytes** in the disclosure **Upstream details** of every remote, beside the cache periods: the format's default as the value in the field, a format without one an empty field whose hint says "Empty: the installation's limit"; the create writes it only where it differs from the format's default, the settings page names it in its patch | — |
 
 </details>
 

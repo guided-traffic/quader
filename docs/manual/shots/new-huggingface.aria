@@ -1,0 +1,37 @@
+- region "Upstream":
+  - heading "Upstream" [level=2]
+  - paragraph: The registry this repository fetches from.
+  - group "Well-known registries":
+    - text: Well-known registries
+    - button "Hugging Face" [pressed]
+  - text: Upstream URL
+  - textbox "Upstream URL": https://huggingface.co/
+  - paragraph: Choose a well-known registry or enter the address of another.
+  - text: Hub access token (optional)
+  - textbox "Hub access token (optional)"
+  - paragraph: "For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see."
+  - paragraph
+  - button "Test connection"
+  - status
+  - button "Upstream details" [expanded]
+  - group "Further hosts":
+    - text: Further hosts
+    - paragraph: Hosts the upstream's documents and its token service may lead to. Only a host that receives the credential gets it.
+    - paragraph: No further host.
+    - button "Add host"
+  - text: Metadata cache period in seconds
+  - textbox "Metadata cache period in seconds": "600"
+  - paragraph: How long fetched metadata is served without asking the upstream again.
+  - text: Negative cache period in seconds
+  - textbox "Negative cache period in seconds": "300"
+  - paragraph: How long a "not found" answer of the upstream is remembered.
+  - text: Largest file in bytes
+  - textbox "Largest file in bytes": "50000000000"
+  - paragraph: A larger file of the upstream is refused before it is fetched.
+  - text: Remove cached files no client used
+  - combobox "Remove cached files no client used":
+    - 'option "Never: keep every cached file" [selected]'
+    - option "After a period without a download"
+  - checkbox "Start the download when a version is asked for" [checked]
+  - text: Start the download when a version is asked for
+  - paragraph: A client that asks for one version without downloading it, such as for an image's manifest, starts its download in the background while it is within its limits; the download does not count against the client's limits.

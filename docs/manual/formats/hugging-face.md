@@ -1,0 +1,58 @@
+# Hugging Face
+
+Cache models of the Hugging Face Hub for hf, huggingface_hub and llama.cpp, see which commits of a model Quader holds, and which of their files.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Remote | the models of the Hub, or of a Hub-compatible upstream, each file checked against its commit's listing before it is kept | by the endpoint variable of the client: `HF_ENDPOINT` for `hf` and `huggingface_hub`, `MODEL_ENDPOINT` for llama.cpp |
+
+A Hugging Face repository is a remote: nobody uploads to it. A model is a package, each commit of it a version.
+
+## Create a repository
+
+**New Hugging Face repository** offers the Hub as its upstream with `https://huggingface.co/` in the field; **Test connection** checks it before the repository is saved.
+
+![The upstream of a new Hugging Face repository: the preset Hugging Face, the optional Hub access token and the Upstream details with the largest file](../shots/new-huggingface.light.png)
+
+| Field | Where | Value |
+|---|---|---|
+| **Hub access token (optional)** | the upstream | a token of a Hub account, for gated and private models |
+| **Largest file in bytes** | **Upstream details** | `50000000000` # default; a larger file is refused before it is fetched |
+| The cache periods | **Upstream details** | how long a branch's commit and an answer "not found" are kept before the Hub is asked again |
+| **Start the download when a version is asked for** | **Upstream details** | on # default: a client that reads a model's information starts the download of its files in the background |
+| **Files to download ahead** | **Advanced settings**, **Hugging Face settings** | `*.json`, `*.safetensors`, `*.txt`, `*.model`, `*.jinja` # default |
+
+The token is the remote's one Hub account. **Everyone who may read the repository reads what that account may**: a gated model the account was granted, a private model it can see. Once Quader holds a file, its members and the repository's visibility alone decide who reads it.
+
+## Configure the client
+
+**Set up client** writes the variables for the repository you look at. Use a Quader token with read access to the repository, not a token of the Hub.
+
+```sh
+# example: the remote hf-models of the project platform
+export HF_ENDPOINT=https://quader.example.com/api/huggingface/platform/hf-models
+export HF_TOKEN="${QUADER_TOKEN}"
+hf download Qwen/Qwen2.5-0.5B-Instruct
+```
+
+llama.cpp reads `MODEL_ENDPOINT`, with a trailing slash, before `HF_ENDPOINT`, and loads the commit the default branch names:
+
+```sh
+export MODEL_ENDPOINT=https://quader.example.com/api/huggingface/platform/hf-models/
+export HF_TOKEN="${QUADER_TOKEN}"
+llama-cli -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF
+```
+
+## A model's commits and files
+
+A model's page lists the commits the repository holds, each by the first twelve characters of its hash, with the branches and tags that resolve to it now and when the repository stored its first file. It also shows how much of the commit the repository holds: **1.9 GiB of 5.4 GiB** while files of the commit's listing are not stored, the size alone once every file is. The filter finds a commit by its hash or by a branch's or a tag's name.
+
+A commit's **Files** tab lists every file of its listing with its size and digest (the SHA-256 of a large file, the git blob ID of a small one) and whether Quader stores it. A stored file's path is its download; a file not stored is listed without a link: a client that asks for it makes Quader fetch it. The tab lists the first 1,000 files by path and says how many the listing names.
+
+Both pages read only what the repository stored, never the Hub, and read themselves again every few seconds while a background download of the model runs.
+
+## Limits
+
+- A file larger than the repository's **Largest file in bytes** is refused before a byte of it is fetched. Quader does not offer Xet, so `huggingface_hub` cannot download a single file larger than 50 GB through it.
+- Datasets and Spaces are not served.
+- Desktop apps that take no endpoint variable (LM Studio, Jan, GPT4All) cannot use the repository; they can load a file downloaded through it.
