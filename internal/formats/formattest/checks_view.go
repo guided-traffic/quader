@@ -346,6 +346,45 @@ func (r *run) viewStored(a formats.ViewAdapter, v *ViewFixture) {
 		r.failf("Withheld over a repository whose versions are all served = %v, %v, want nothing and no error", ids, err)
 	}
 	r.viewSizes(h, v)
+	r.viewLatest(h, v)
+}
+
+// viewLatest checks the optional ViewLatestNamer of a format that has one (ADR-370): over the seeded package it answers in one call,
+// only for the id it was asked for, with versions that are no empty string and named once each; it answers nothing, without an error,
+// when asked for nothing. Which version it names is the format's own tests' (a named version the repository does not hold is the core's
+// to pass over).
+func (r *run) viewLatest(h *Host, v *ViewFixture) {
+	ln := formats.CapabilitiesOf(r.f).ViewLatest
+	if ln == nil {
+		return
+	}
+	ctx := context.Background()
+	rows, _, err := h.Packages().Versions(ctx, h.Ref(), v.Package)
+	if err != nil || len(rows) == 0 {
+		r.failf("the versions of the seeded package could not be read for ViewLatest: %d rows, %v", len(rows), err)
+		return
+	}
+	asked := formats.ViewVersion{ID: rows[0].ID, Repo: h.Ref(), Package: v.Package, Version: rows[0].Version}
+	got, err := ln.ViewLatest(ctx, h, []formats.ViewVersion{asked})
+	if err != nil {
+		r.failf("ViewLatest of the seeded package: %v", err)
+		return
+	}
+	for id, named := range got {
+		if id != asked.ID {
+			r.failf("ViewLatest answered for the version id %d, which it was not asked for", id)
+		}
+		seen := map[string]bool{}
+		for _, n := range named {
+			if n == "" || seen[n] {
+				r.failf("ViewLatest named %q for the version id %d: every named version is a version, named once", named, id)
+			}
+			seen[n] = true
+		}
+	}
+	if none, err := ln.ViewLatest(ctx, h, nil); err != nil || len(none) != 0 {
+		r.failf("ViewLatest of no version = %v, %v, want nothing and no error", none, err)
+	}
 }
 
 // viewSizes checks the optional ViewSizer of a format that has one (ADR-177): over the seeded package it answers in one call, only

@@ -2,9 +2,11 @@ package huggingface
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
@@ -70,4 +72,52 @@ func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q format
 	}
 	vs, err := st.Stored(ctx, q.Repo.ID, q.Package, q.Limit)
 	return formats.Stored{Versions: vs}, err
+}
+
+var _ formats.ViewLatestNamer = Format{}
+
+// ViewLatest names a model's latest commit (R-HF-014, Q-HF-53): the commit its default branch names now, by the newest stored document
+// that names main (the refs, the model info, the model info at revision main), and then the stored commit with the newest upstream date
+// (committedAt, Q-HF-42), for a repository that holds no commit of the branch. The core shows the first of them the caller may read and
+// keeps the order of the versions where none is. One read of the port for every model of the page; no listing.
+func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion) (map[formats.VersionID][]string, error) {
+	if len(vs) == 0 {
+		return nil, nil
+	}
+	st, err := storeOf(ports)
+	if err != nil {
+		return nil, err
+	}
+	qs := make([]rows.LatestQuery, len(vs))
+	for i, v := range vs {
+		qs[i] = rows.LatestQuery{
+			VersionID: int64(v.ID), Info: ModelInfoPath(v.Package), Refs: RefsPath(v.Package), Main: RevisionInfoPath(v.Package, defaultBranch),
+		}
+	}
+	facts, err := st.LatestFacts(ctx, qs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[formats.VersionID][]string, len(vs))
+	for _, v := range vs {
+		if named := latestCommits(facts[int64(v.ID)]); len(named) > 0 {
+			out[v.ID] = named
+		}
+	}
+	return out, nil
+}
+
+// latestCommits are the commits that are a model's latest, the preferred first: the one its default branch names by the newest stored
+// document that names the branch, then the stored commit with the newest upstream date.
+func latestCommits(f rows.LatestFacts) []string {
+	var out []string
+	for _, r := range refsFrom(f.Documents) {
+		if r.name == defaultBranch && r.kind == refBranch && r.commit != "" {
+			out = append(out, r.commit)
+		}
+	}
+	if f.Newest != "" && !slices.Contains(out, f.Newest) {
+		out = append(out, f.Newest)
+	}
+	return out
 }

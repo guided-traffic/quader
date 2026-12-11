@@ -56,6 +56,14 @@ type Sizer interface {
 	Sizes(ctx context.Context, vs []Version) (map[int64]Size, error)
 }
 
+// LatestNamer is the optional part of an Adapter whose format names which stored version of a package is its latest
+// (formats.ViewLatestNamer, R-API-029, formats/huggingface.md R-HF-014): LatestOf is given the version the order chose for each package
+// row and answers by its id the versions the format names the latest, the first preferred; an id absent, or a format that answers nil,
+// keeps the order's choice. The core asks it once per page and format.
+type LatestNamer interface {
+	LatestOf(ctx context.Context, vs []Version) (map[int64][]string, error)
+}
+
 // RangeReader is the optional part of an Adapter whose format's versions name dependencies (formats.DependencyRanges, R-API-086,
 // Q-API-490): RangeHolds reads a dependency's range as the format's client does and says whether it holds the version v (v "" a name
 // provided without a version).

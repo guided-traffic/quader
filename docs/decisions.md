@@ -4619,6 +4619,46 @@ format mapping the header in its handler: the stage runs before the handler and 
 [architecture.md](spec/architecture.md) R-ARCH-008; [bastion.md](spec/bastion.md) R-BAS-019; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-009, R-HF-013,
 [Q-HF-49](spec/formats/huggingface.md#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format).
 
+### ADR-370 · The format contract gains the format's own choice of a package's latest version
+
+**Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
+([Q-HF-53](spec/formats/huggingface.md#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names)), built by package
+HF-LATEST. An addition: `ContractVersion` stays 21.
+
+**Context.** The package view chose every package's latest version by the format's order of versions (R-API-029). A Hugging Face model's
+versions are commits, ordered by their hash's text so that a range can be built over them (R-CUR-026), and that order says nothing of
+which commit is current: the model's Latest was a commit no ref names any more
+([H-3073](spec/api-and-ui.md#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)).
+
+**Decision.** `formats.ViewLatestNamer` (`ViewLatest`) is an optional interface of a `Format`, found by `CapabilitiesOf`
+(`Capabilities.ViewLatest`) and asked by the host's view bridge (`view.LatestNamer`). One question, once per page and format: given the
+version the order chose for each package row, the format answers by its id the versions that are the package's latest, the preferred
+first, read from what its summary reads. The core reads the rows of every named version in one statement through the caller's scope and
+shows the first the caller may read in that package row; the order's choice stands for a format without the hook, for a pick the format
+names nothing for, and where the caller may read none of the named versions. The list, the search, the package's page and the version a
+package's page opens on (`NewestOf`) ask it.
+
+```mermaid
+flowchart LR
+  o["order of versions: the latest candidate"] --> h{"format has ViewLatest?"}
+  h -- no --> s["shown"]
+  h -- yes --> n["named versions, preferred first"] --> r["one read of their rows in the caller's scope"]
+  r -- "first readable" --> s
+  r -- "none readable" --> o2["the order's choice"] --> s
+```
+
+**Consequences.** Hugging Face has it (the commit `main` names, then the newest upstream date). No format changes code to keep building;
+every other format keeps its order. A page with a format that names another version costs that format's question and one read of the
+named rows; `internal/formats/testdata/contract.txt` records the method, and the kit checks that the hook answers only for the ids it is
+asked.
+
+**Alternatives considered.** A member of the summary's metadata that names the latest: the API's metadata would carry it and the chosen
+version would still need its own description. A second stored sort key per format: a migration and a key written at every move of a
+branch, which is a document the remote refreshes, not a version row.
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008;
+[formats/huggingface.md](spec/formats/huggingface.md) R-HF-014.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -13616,10 +13656,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-28 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+30 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 28 questions</summary>
+<summary>Q-HF: 30 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13651,6 +13691,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-47](spec/formats/huggingface.md#q-hf-47--the-model-card-is-fetched-with-the-commit) | The model card is fetched with the commit | Decided by the development agent on 2026-12-11 | (a) Fetched with the commit: the last file of every probe of the commit, verified and stored | — |
 | [Q-HF-48](spec/formats/huggingface.md#q-hf-48--a-models-page-shows-the-card-of-the-commit-main-names) | A model's page shows the card of the commit `main` names | Decided by the development agent on 2026-12-11 | (a) The commit the branch `main` names, else the latest commit; the heading names the branch | — |
 | [Q-HF-49](spec/formats/huggingface.md#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format) | A Quader token in the Hub's spelling on every route of the format | Decided by the owner on 2026-12-11 | (b) The Hub spelling of the same token on the format's routes | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it) |
+| [Q-HF-53](spec/formats/huggingface.md#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names) | A model's latest commit is the one its default branch names | Decided by the development agent on 2026-12-11 | (a) The commit `main` names by the newest stored document that names it; where the remote holds none, the stored commit with the newest upstream date; else the order of the versions | [ADR-370](#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
+| [Q-HF-54](spec/formats/huggingface.md#q-hf-54--a-stored-documents-content-is-kept-in-the-replicas-cache-by-its-blob) | A stored document's content is kept in the replica's cache by its blob | Decided by the development agent on 2026-12-11 | (a) The data port keeps the content of a document of at most 1 MiB by its blob's SHA-256 in the registered cache `huggingface_documents` (32 MiB, an hour's safety period) | — |
 
 </details>
 

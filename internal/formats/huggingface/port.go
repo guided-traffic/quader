@@ -33,6 +33,10 @@ type Store interface {
 	// VersionAttributes reads the attributes of the given versions (their row ids), as OnCommit recorded them; a version without a row
 	// is absent.
 	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)
+	// LatestFacts reads, in one statement for all of them, what names the latest commit of the model of each queried version in the
+	// repository that holds it (R-HF-014): the documents of the query the repository stores, read as Documents reads them, and its stored
+	// commit with the newest recorded upstream date. A version without a row, and one of a model that has neither, is absent.
+	LatestFacts(ctx context.Context, qs []rows.LatestQuery) (map[int64]rows.LatestFacts, error)
 }
 
 // storeOf is the format's port among the bound ports.

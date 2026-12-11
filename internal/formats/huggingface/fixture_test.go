@@ -142,6 +142,8 @@ type memStore struct {
 	files map[string][]byte
 	// attrs are the attributes of versions by row id that VersionAttributes reads; a test of the screens sets them.
 	attrs map[int64][]byte
+	// commits are the commits of the versions of attrs by row id, which LatestFacts reads the newest of.
+	commits map[int64]string
 }
 
 func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]byte, bool, error) {
@@ -172,6 +174,29 @@ func (m *memStore) VersionAttributes(_ context.Context, ids []int64) (map[int64]
 		if a, ok := m.attrs[id]; ok {
 			out[id] = a
 		}
+	}
+	return out, nil
+}
+
+// LatestFacts reads the queried documents of every repository, and the commit of commits with the newest committedAt of its
+// attributes: a test of the latest commit sets the documents, the attributes and the commits of one model.
+func (m *memStore) LatestFacts(_ context.Context, qs []rows.LatestQuery) (map[int64]rows.LatestFacts, error) {
+	out := map[int64]rows.LatestFacts{}
+	newest, at := "", ""
+	for id, c := range m.commits {
+		var va versionAttributes
+		if json.Unmarshal(m.attrs[id], &va) == nil && va.CommittedAt > at {
+			newest, at = c, va.CommittedAt
+		}
+	}
+	for _, x := range qs {
+		f := rows.LatestFacts{Newest: newest}
+		for _, d := range m.docs {
+			if d.Variant == "" && (d.Path == x.Info || d.Path == x.Refs || d.Path == x.Main) {
+				f.Documents = append(f.Documents, d)
+			}
+		}
+		out[x.VersionID] = f
 	}
 	return out, nil
 }

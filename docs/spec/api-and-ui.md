@@ -1818,7 +1818,11 @@ remain as their owners define them.)
   [R-DEB-037](formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)); the order of versions and the pre-release rule are the
   format's (SemVer precedence for npm). `latestVersion` is the highest visible stable version, or the highest visible
   pre-release while no stable version is visible, or, while the format ranks none of the visible versions, the newest of them by its time
-  (an image whose tags are `latest` and `sha-5ccfd1a` alone).
+  (an image whose tags are `latest` and `sha-5ccfd1a` alone). A format whose order says nothing of which version is current names its
+  latest itself (`formats.ViewLatestNamer`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)):
+  the list, the search, the package's page and the version the page opens on show the first version it names that the caller may read in
+  the package row the order chose, else the order's choice. Hugging Face names the commit its default branch names
+  ([formats/huggingface.md](formats/huggingface.md) Q-HF-53). One question per format and one read of the named rows per page.
 - **A format says which of its versions is a pre-release where it says its order**, in its view adapter
   ([Q-API-433](#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order)): npm and NuGet a version with a
   SemVer pre-release label, Ansible Galaxy a semantic version with a pre-release part (`1.0.0-beta.1`, [formats/ansible.md](formats/ansible.md)
@@ -38418,8 +38422,9 @@ twelve of them, or whole in the lists (which put the package list into blocks at
 
 **Choice:** (a), [commit-name.ts](../../web/src/app/views/packages/commit-name.ts). The lists of packages (the project's, a repository's
 content, a name's page, the search) and the model's Latest name the latest commit by the package's `latestRefs` and `latestCommittedAt`
-(R-API-029), which the server reads with the latest version's description. Which commit is the latest stays the format's order, the
-highest hash ([H-3073](#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)). **Applied:** R-UI-283, formats/huggingface.md R-HF-014.
+(R-API-029), which the server reads with the latest version's description. The latest commit is the one the default branch names
+(formats/huggingface.md Q-HF-53, which closed [H-3073](#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)).
+**Applied:** R-UI-283, formats/huggingface.md R-HF-014.
 
 ### Q-UI-1961 · A request ID is no hash: it stays beside the failure, marked data-not-hash
 
@@ -39006,11 +39011,12 @@ generic repository with a rule that schedules its deletions.
 
 ### H-3073 · A model's latest commit is the highest hash, not the default branch's
 
-Stage: R-UI-283, Q-UI-1960, formats/huggingface.md R-HF-014. The lists, the model's page and its Latest name a model's latest commit by its
-branches and tags, but which commit is the latest is the format's order of versions, the highest hash by its text: a model whose `main`
-and `quantized` the remote holds shows **Latest quantized** where `quantized`'s hash sorts after `main`'s. Live for every Hugging Face
-model with more than one stored commit. What would end it is an adapter's own choice of the latest version (the commit the default branch
-resolves to), which the package list asks no format for today.
+Stage: R-UI-283, Q-UI-1960, formats/huggingface.md R-HF-014. **Closed on 2026-12-11** by the format's own choice of the latest version
+(`formats.ViewLatestNamer`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version),
+formats/huggingface.md Q-HF-53): a model's latest commit is the one its default branch names, else the stored commit with the newest
+upstream date, no longer the highest hash. Shown by `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`
+([latest_test.go](../../test/integration/huggingfaceremote/latest_test.go)): after `main` moved to a commit whose hash sorts first, the
+package's page, the list and the search name it **Latest main**, not the commit before it ("formerly main").
 
 ### H-3074 · Keys, stored blobs and builds are still named by their hash
 

@@ -23,11 +23,17 @@ import (
 // CacheListings is the registered name of the replica's cache of commit listings.
 const CacheListings = "huggingface_listings"
 
-// The bounds of the cache: what the listings' pages held in sum, and the safety period (R-ARCH-018). A commit's listing never changes,
-// so the period only bounds how long a listing nobody reads stays in memory.
+// CacheDocuments is the registered name of the replica's cache of stored documents' content by their blob (Q-HF-54).
+const CacheDocuments = "huggingface_documents"
+
+// The bounds of the caches: what the listings' pages held in sum, what the documents held, the largest document kept, and the safety
+// period (R-ARCH-018). A commit's listing never changes and a blob's content is its digest's, so the period only bounds how long a value
+// nobody reads stays in memory.
 const (
-	listingsBytes = 128 << 20
-	listingsTTL   = time.Hour
+	listingsBytes     = 128 << 20
+	listingsTTL       = time.Hour
+	documentsBytes    = 32 << 20
+	maxCachedDocument = 1 << 20
 )
 
 // listing is a cached listing: the format's value and its weight.
@@ -47,6 +53,9 @@ type Store struct {
 	pkgs     *packages.Store
 	blobs    BlobReader
 	listings *cache.Cache[string, listing]
+	// docCache is the content of stored documents by their blob's digest: the summary of a page of models and the question of their
+	// latest commits read the same model infos and refs (Q-HF-54).
+	docCache *cache.Cache[[32]byte, []byte]
 }
 
 // New creates the store over the database. caches is the replica's registry, which holds the cache of listings; nil keeps none (an
@@ -64,6 +73,10 @@ func New(db meta.Runner, caches *cache.Registry, blobs BlobReader) (*Store, erro
 		s.listings = cache.Register(caches, CacheListings, cache.Options[string, listing]{
 			MaxBytes: listingsBytes, SafetyTTL: listingsTTL,
 			Weigh: func(k string, l listing) int64 { return int64(len(k)) + l.bytes },
+		})
+		s.docCache = cache.Register(caches, CacheDocuments, cache.Options[[32]byte, []byte]{
+			MaxBytes: documentsBytes, SafetyTTL: listingsTTL,
+			Weigh: func(_ [32]byte, b []byte) int64 { return 32 + int64(len(b)) },
 		})
 	}
 	return s, nil
@@ -170,6 +183,62 @@ func (s *Store) VersionAttributes(ctx context.Context, versionIDs []int64) (map[
 	return out, nil
 }
 
+// LatestFacts implements the port: one statement reads the queried documents each version's repository stores and its model's commit
+// with the newest recorded date (HuggingFaceLatestFacts); the documents' content is read as Documents reads it. A model whose documents
+// exceed the bounds of the screens' read keeps its newest commit and names no document.
+func (s *Store) LatestFacts(ctx context.Context, lq []rows.LatestQuery) (map[int64]rows.LatestFacts, error) {
+	if len(lq) == 0 {
+		return nil, nil
+	}
+	p := q.HuggingFaceLatestFactsParams{
+		VersionIds: make([]int64, len(lq)), InfoPaths: make([]string, len(lq)), RefsPaths: make([]string, len(lq)), MainPaths: make([]string, len(lq)),
+	}
+	for i, x := range lq {
+		p.VersionIds[i], p.InfoPaths[i], p.RefsPaths[i], p.MainPaths[i] = x.VersionID, x.Info, x.Refs, x.Main
+	}
+	var found []q.HuggingFaceLatestFactsRow
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		found, err = qs.HuggingFaceLatestFacts(ctx, p)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: what names the latest commit of %d models: %w", len(lq), err)
+	}
+	out := make(map[int64]rows.LatestFacts, len(lq))
+	docs := map[int64][]q.HuggingFaceStoredDocumentsRow{}
+	for _, r := range found {
+		f := out[r.VersionID]
+		if r.Path == "" {
+			f.Newest = r.Newest
+		} else {
+			docs[r.VersionID] = append(docs[r.VersionID], q.HuggingFaceStoredDocumentsRow{
+				Path: r.Path, ValidatedAt: r.ValidatedAt, BlobSha256: r.BlobSha256, Size: r.Size,
+			})
+		}
+		out[r.VersionID] = f
+	}
+	if s.blobs == nil {
+		return out, nil
+	}
+	for id, rs := range docs {
+		got, err := s.documents(ctx, rs[0].Path, rs, func(string, string) bool { return true })
+		switch {
+		case errs.KindOf(err) == errs.TooLarge:
+			continue
+		case err != nil:
+			return nil, err
+		}
+		f := out[id]
+		f.Documents = got
+		out[id] = f
+	}
+	return out, nil
+}
+
 // documents reads the content of the listed documents that want keeps, within the bounds of the screens' read.
 func (s *Store) documents(ctx context.Context, prefix string, found []q.HuggingFaceStoredDocumentsRow, want func(path, variant string) bool) ([]rows.Document, error) {
 	if len(found) > rows.MaxDocuments {
@@ -186,7 +255,7 @@ func (s *Store) documents(ctx context.Context, prefix string, found []q.HuggingF
 		if read += r.Size; read > rows.MaxDocumentBytes || len(r.BlobSha256) != 32 {
 			return nil, tooLarge(prefix)
 		}
-		body, err := s.read(ctx, [32]byte(r.BlobSha256), r.Size)
+		body, err := s.document(ctx, [32]byte(r.BlobSha256), r.Size)
 		if err != nil {
 			return nil, fmt.Errorf("huggingface: read the stored document %s: %w", r.Path, err)
 		}
@@ -223,6 +292,21 @@ func (s *Store) File(ctx context.Context, versionID int64, path string, max int6
 		return nil, false, fmt.Errorf("huggingface: read the stored file %s: %w", path, err)
 	}
 	return body, true, nil
+}
+
+// document reads a stored document's content through the replica's cache of documents (Q-HF-54): a blob's content is fixed by its
+// digest, so a kept copy is the blob's and no change invalidates it. A document over maxCachedDocument is read each time.
+func (s *Store) document(ctx context.Context, sum [32]byte, size int64) ([]byte, error) {
+	if s.docCache != nil {
+		if b, ok := s.docCache.Get(sum); ok {
+			return b, nil
+		}
+	}
+	b, err := s.read(ctx, sum, size)
+	if err == nil && s.docCache != nil && size <= maxCachedDocument {
+		s.docCache.Set(sum, b)
+	}
+	return b, err
 }
 
 // read reads a stored blob whole.

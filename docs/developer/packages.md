@@ -76,7 +76,11 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
    `remote_cache_entries_tag_latest_prerelease`; the package rows themselves by their names in `packages_repo_id_name_key`), and the newest visible version the format does not rank, by its time, of the version rows and of a
    remote's tags (`package_versions_unranked`, `remote_cache_entries_tag_unranked`, Q-API-431). `latestOf` takes the latest among them: a release before a
    pre-release before an unranked version, the adapter's order within the first two, the time within the third; it names the
-   repositories whose rows gave a candidate, and asks the adapter for the description and keywords of that version.
+   repositories whose rows gave a candidate. A format that names its latest itself (`view.LatestNamer`, the bridge's answer from
+   `formats.ViewLatestNamer`, ADR-370; Hugging Face's commit of `main`) is asked once for the page's picks of that format, and
+   `namedLatest` ([latest.go](../../internal/packages/view/latest.go)) reads the rows of every named version in one `PackageViewVersions`
+   through the scope and takes the first the caller may read in the picked row. Then it asks the adapter for the description and
+   keywords of the chosen version. `NewestOf`, the version a package's page opens on, takes the same step.
 6. On an installation that verifies signatures the API reads the badge of the page's latest versions in one statement (`PackageViewVerified`,
    `addVerifiedBadges`): `signature` of an entry is `verified_internal` or `verified_public`, absent otherwise.
 

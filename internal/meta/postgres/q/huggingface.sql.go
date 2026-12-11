@@ -11,6 +11,81 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const huggingFaceLatestFacts = `-- name: HuggingFaceLatestFacts :many
+SELECT x.version_id::bigint AS version_id, d.path::text AS path, d.validated_at, d.blob_sha256, d.size::bigint AS size,
+       d.newest::text AS newest
+  FROM (SELECT unnest($1::bigint[]) AS version_id, unnest($2::text[]) AS info_path,
+               unnest($3::text[]) AS refs_path, unnest($4::text[]) AS main_path) x
+  JOIN package_versions pv ON pv.id = x.version_id
+  JOIN packages p ON p.id = pv.package_id
+  CROSS JOIN LATERAL (
+       SELECT e.path, e.validated_at, e.blob_sha256, b.size, ''::text AS newest
+         FROM remote_cache_entries e
+         JOIN blobs b ON b.sha256 = e.blob_sha256
+        WHERE e.repo_id = p.repo_id AND e.kind = 'metadata' AND e.variant = ''
+          AND e.path IN (x.info_path, x.refs_path, x.main_path)
+       UNION ALL
+       (SELECT ''::text, NULL::timestamptz, NULL::bytea, 0::bigint, v.version
+          FROM package_versions v
+         WHERE v.package_id = p.id AND v.trashed_at IS NULL AND v.attributes ->> 'committedAt' IS NOT NULL
+         ORDER BY (v.attributes ->> 'committedAt') COLLATE "C" DESC, v.created_at DESC, v.id DESC
+         LIMIT 1)
+  ) d
+`
+
+type HuggingFaceLatestFactsParams struct {
+	VersionIds []int64
+	InfoPaths  []string
+	RefsPaths  []string
+	MainPaths  []string
+}
+
+type HuggingFaceLatestFactsRow struct {
+	VersionID   int64
+	Path        string
+	ValidatedAt pgtype.Timestamptz
+	BlobSha256  []byte
+	Size        int64
+	Newest      string
+}
+
+// What names a model's latest commit (formats/huggingface.md R-HF-014, Q-HF-53), for each given version (by id) and its model's paths
+// of the documents that name the default branch's commit (the model info, the refs and the model info of revision main): those of them
+// the version's repository stores, with their blobs, found by their key; and, as a row without a path, the live version of the version's
+// package with the newest recorded upstream date (the attribute committedAt, Q-HF-42; RFC 3339 in UTC, so its text sorts as its time).
+// One statement for the models of a page of packages.
+func (q *Queries) HuggingFaceLatestFacts(ctx context.Context, arg HuggingFaceLatestFactsParams) ([]HuggingFaceLatestFactsRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLatestFacts,
+		arg.VersionIds,
+		arg.InfoPaths,
+		arg.RefsPaths,
+		arg.MainPaths,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLatestFactsRow{}
+	for rows.Next() {
+		var i HuggingFaceLatestFactsRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Path,
+			&i.ValidatedAt,
+			&i.BlobSha256,
+			&i.Size,
+			&i.Newest,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceRepoDocuments = `-- name: HuggingFaceRepoDocuments :many
 SELECT e.path::text AS path,
        e.variant::text AS variant,

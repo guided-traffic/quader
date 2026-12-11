@@ -219,3 +219,85 @@ func TestR_HF_014_ACommitNoRefNamesAnyMoreIsNamedByTheRefItWasStoredThrough(t *t
 		}
 	}
 }
+
+// TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames: the hook of the package view names a model's latest commit
+// (Q-HF-53): the commit main names by the newest stored document that names it, then the stored commit with the newest upstream date,
+// and nothing where neither is recorded, so the order of the versions stands. Unit tier, in memory, milliseconds; documents of bytes.
+func TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames(t *testing.T) {
+	older, newer := time.Now().Add(-time.Hour), time.Now().Add(-time.Minute)
+	refs := func(main string) []byte {
+		return []byte(`{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + main + `"},` +
+			`{"name":"quantized","ref":"refs/heads/quantized","targetCommit":"` + screenTag + `"}],"tags":[],"converts":[]}`)
+	}
+	attr := func(at string) []byte {
+		b, err := json.Marshal(versionAttributes{Kind: "commit", CommittedAt: at})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	// Three stored commits: screenTag (quantized, the newest upstream date), screenRelease (main once), screenMain (main now).
+	attrs := map[int64][]byte{1: attr("2026-12-01T10:00:00Z"), 2: attr("2026-11-20T09:00:00Z"), 3: attr("2026-12-05T08:00:00Z")}
+	commits := map[int64]string{1: screenMain, 2: screenRelease, 3: screenTag}
+	for _, tc := range []struct {
+		name  string
+		docs  []rows.Document
+		attrs map[int64][]byte
+		want  []string
+	}{
+		{
+			name:  "the default branch's commit, then the newest by date",
+			docs:  []rows.Document{{Path: RefsPath(testModel), ValidatedAt: newer, Body: refs(screenMain)}},
+			attrs: attrs,
+			want:  []string{screenMain, screenTag},
+		},
+		{
+			name: "a commit the branch named once is not chosen: the newest document wins",
+			docs: []rows.Document{
+				{Path: ModelInfoPath(testModel), ValidatedAt: older, Body: modelInfoDoc(testModel, screenRelease)},
+				{Path: RefsPath(testModel), ValidatedAt: newer, Body: refs(strings.ToUpper(screenMain))},
+			},
+			attrs: attrs,
+			want:  []string{screenMain, screenTag},
+		},
+		{
+			name: "the model info at revision main, newer than the refs",
+			docs: []rows.Document{
+				{Path: RefsPath(testModel), ValidatedAt: older, Body: refs(screenRelease)},
+				{Path: RevisionInfoPath(testModel, "main"), ValidatedAt: newer, Body: modelInfoDoc(testModel, screenMain)},
+			},
+			attrs: attrs,
+			want:  []string{screenMain, screenTag},
+		},
+		{
+			name: "no document names the default branch: the newest commit date",
+			docs: []rows.Document{
+				{Path: RevisionInfoPath(testModel, "quantized"), ValidatedAt: newer, Body: modelInfoDoc(testModel, screenTag)},
+			},
+			attrs: attrs,
+			want:  []string{screenTag},
+		},
+		{name: "nothing recorded: the order of the versions", want: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := &memStore{docs: tc.docs, attrs: tc.attrs, commits: commits}
+			if tc.attrs == nil {
+				st.commits = nil
+			}
+			repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
+			got, err := Format{}.ViewLatest(context.Background(), portsOf{st}, []formats.ViewVersion{{ID: 2, Repo: repo, Package: testModel, Version: screenRelease}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got[2], tc.want) {
+				t.Errorf("named %v, want %v", got[2], tc.want)
+			}
+		})
+	}
+	if got, err := (Format{}).ViewLatest(context.Background(), portsOf{&memStore{}}, nil); err != nil || got != nil {
+		t.Errorf("no package: %v, %v", got, err)
+	}
+	if formats.CapabilitiesOf(Format{}).ViewLatest == nil {
+		t.Error("the format's capabilities lack the hook")
+	}
+}

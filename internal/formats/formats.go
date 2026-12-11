@@ -382,6 +382,9 @@ type Capabilities struct {
 	RawDeployer RawDeployer
 	// ViewRanker ranks what the format's package search finds (R-ANS-057, ADR-287); nil for a format whose matches all rank 0.
 	ViewRanker ViewRanker
+	// ViewLatest names which stored version of a package is its latest (formats/huggingface.md R-HF-014, ADR-370); nil for a format whose
+	// latest version is the last by the order of its versions.
+	ViewLatest ViewLatestNamer
 	// SignatureCoverage answers which signed documents name a stored file (signatures.md R-SIG-030); nil for a format whose signatures
 	// cover the artifact itself.
 	SignatureCoverage SignatureCoverage
@@ -450,6 +453,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if rk, ok := f.(ViewRanker); ok {
 		c.ViewRanker = rk
+	}
+	if ln, ok := f.(ViewLatestNamer); ok {
+		c.ViewLatest = ln
 	}
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc

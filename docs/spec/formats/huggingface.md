@@ -127,7 +127,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Package document | `api/models/{org}/{name}`, the model info |
 | `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified`, `ChecksumRequireUnsupported` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9); a file in git announces no SHA-256 (Q-HF-34) |
 | `DownloadUnit` | `DownloadUnitVersion`: the files of one commit that one caller fetches at once (R-OPS-049) |
-| Data port | [internal/formatdata/huggingface](../../../internal/formatdata/huggingface): no table of its own; it reads the generic rows of the commits a remote holds for the view, and holds the replica's cache of commit listings `huggingface_listings` ([Q-HF-18](#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache)) |
+| Data port | [internal/formatdata/huggingface](../../../internal/formatdata/huggingface): no table of its own; it reads the generic rows of the commits a remote holds for the view, and holds the replica's cache of commit listings `huggingface_listings` ([Q-HF-18](#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache)) and of stored documents' content `huggingface_documents` ([Q-HF-54](#q-hf-54--a-stored-documents-content-is-kept-in-the-replicas-cache-by-its-blob)) |
 | Settings | the member `huggingface` of the repository document: `downloadFiles` (R-HF-012) |
 | Error shape | `npm` (`{"error": "<message>"}`) with the Hub's headers (R-HF-010) |
 | Signatures | none: `formats.NoSignatures`, the clients check no signature |
@@ -497,7 +497,9 @@ and the commit's files ([model-files.ts](../../../web/src/app/views/packages/mod
 ([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)). The naming of a commit (UI-HASH): the ref and the date
 recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hooks.go) `OnCommit`, `origin` of screens.go, Q-HF-42), the
 names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
-[hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). Unit `TestR_HF_014_*`; the web unit tests of
+[hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). The latest commit (Q-HF-53): `ViewLatest` of
+[view.go](../../../internal/formats/huggingface/view.go) over the port's `LatestFacts`, one statement for a page's models, and the
+replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. Unit `TestR_HF_014_*`; the web unit tests of
 `package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts`, `model-files.spec.ts`
 and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingface`, `package-huggingface-versions`,
 `package-version-huggingface-files`, `package-version-huggingface-held`, `package-version-huggingface-details`,
@@ -524,6 +526,16 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   | stored through `main`, which names another commit now | formerly main |
   | fetched by its hash, model info of 3 Dec 2026 10:00 | Commit of 3 Dec 2026, 10:00 |
   | neither ref nor date recorded | Commit stored 5 Dec 2026, 14:20 |
+
+- **The latest commit is the one the default branch names** ([Q-HF-53](#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names)):
+  a commit's hash says nothing of its age, and `main` is what `hf download` and llama.cpp load. The format names it to the package view
+  (`ViewLatest`, [ADR-370](../../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)):
+
+  | The remote holds | Latest |
+  |---|---|
+  | the commit `main` names by the newest stored refs, model info or model info at `main` | that commit |
+  | no commit of `main` (a client fetched by a hash or another branch) | the stored commit with the newest upstream date (`committedAt`) |
+  | no date either, or the caller may read none of these | the highest hash, the order of the versions |
 
 - **Model page** (the package view): the model ID; **Latest** names the package's latest commit by its name, as the package list, a
   repository's content and the search do (`latestRefs`, `latestCommittedAt` of the package, which the adapter's summary describe reads
@@ -1139,7 +1151,8 @@ A model's versions are commits; the "latest version" of the package list is the 
 | (b) The latest version | Every format's rule | A hash chosen by its letters, possibly an old commit |
 | (c) The newest commit by the date it was stored | A recent card | Not what a client loads; a date of the store, not of the model |
 
-**Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018.
+**Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018. Since [Q-HF-53](#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names)
+the latest commit is the one `main` names wherever the remote holds it, so (a) and (b) name the same commit there.
 
 ### Q-HF-49 · A Quader token in the Hub's spelling on every route of the format
 
@@ -1159,6 +1172,42 @@ llama.cpp sends it on `refs`, `tree` and `resolve` and `hf` may hold it from `hf
 
 **Applied in the spec:** R-HF-009, R-HF-013, H-3068; [R-AUTH-001](../identity-and-authentication.md#r-auth-001--credential-sources-and-precedence),
 [R-AUTH-022](../identity-and-authentication.md#r-auth-022--token-types-and-format), [R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion).
+
+### Q-HF-53 · A model's latest commit is the one its default branch names
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-LATEST; it stands until the owner objects.
+
+The lists, the model's page and its Latest named the highest hash the latest commit
+([H-3073](../api-and-ui.md#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)): a commit no ref names any more
+("formerly preview") could be the model's Latest. The Hub's model info resolves the default branch and names no other, and the Hub's default
+branch is `main`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The commit `main` names by the newest stored document that names it; where the remote holds none, the stored commit with the newest upstream date; else the order of the versions (chosen) | What a client loads by default; read from the documents and dates the remote stored, no request upstream; a moved branch names its new commit | Two statements per page beside the summary, the format's and the read of the named rows (Q-HF-54 keeps the documents' content from being read twice) |
+| (b) The newest commit by the upstream's date | One attribute | A commit of another branch pushed later is the Latest though `main` is what a client loads |
+| (c) The commit stored last | Nothing to read | A client that fetches an old commit by its hash makes it the Latest |
+
+**Choice:** (a). The format names both commits, `main`'s first, and the package view shows the first the caller may read in the
+repository the order chose (ADR-370). **Applied in the spec:** R-HF-014; [api-and-ui.md](../api-and-ui.md) R-API-029, Q-UI-1960.
+
+### Q-HF-54 · A stored document's content is kept in the replica's cache by its blob
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-LATEST; it stands until the owner objects.
+
+The summary of a page of models and the question of their latest commits (Q-HF-53) read the same model infos and refs; each read of a
+document's content is a read of its blob (one statement and the object store), two per model and question.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The data port keeps the content of a document of at most 1 MiB by its blob's SHA-256 in the registered cache `huggingface_documents` (32 MiB, an hour's safety period) (chosen) | A blob's content is fixed by its digest: no change invalidates an entry and no replica answers differently; a page read again reads no blob | 32 MiB per replica |
+| (b) One read per request shared by the summary and the question | No memory beyond the request | The format would hand state between two calls of the view, which a format package keeps none of (R-ARCH-032) |
+| (c) Read twice | Nothing to build | Two blob reads per model on every page |
+
+**Choice:** (a). Measured once on a page of 50 models with two stored commits each (the integration stack, 2026-12-11, 60 reads, two
+rounds, a shared machine): 160 statements and a median of 0.55 s per read before HF-LATEST, 63 statements and 0.13 s after
+(`HuggingFaceLatestFacts` and `PackageViewVersions` added, the 100 blob reads gone once the documents are kept; the summary's 50
+`HuggingFaceStoredDocuments` stay). **Applied in the spec:** R-HF-014, the data port's row of the format's parts.
 
 ## What this does not cover
 

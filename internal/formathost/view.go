@@ -38,6 +38,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 			b := viewBridge{
 				a: a, ports: ports, fetch: f.Descriptor().VersionFetch, dep: formats.CapabilitiesOf(f).Deprecations, rank: formats.CapabilitiesOf(f).ViewRanker,
 				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
+				latest: formats.CapabilitiesOf(f).ViewLatest,
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -93,12 +94,32 @@ type viewBridge struct {
 	// ranges reads a dependency's range as the format's client does (formats.DependencyRanges), nil for a format whose versions name no
 	// dependencies.
 	ranges formats.DependencyRanges
+	// latest names a package's latest version (formats.ViewLatestNamer), nil for a format whose latest is the last by its order.
+	latest formats.ViewLatestNamer
 }
 
 var (
 	_ view.Embedder    = viewBridge{}
 	_ view.RangeReader = viewBridge{}
+	_ view.LatestNamer = viewBridge{}
 )
+
+// LatestOf asks the format which stored versions it names the latest of each package, by the id of the version the order chose
+// (formats.ViewLatestNamer, R-HF-014); a format without the hook names none and reads nothing.
+func (b viewBridge) LatestOf(ctx context.Context, vs []view.Version) (map[int64][]string, error) {
+	if b.latest == nil || len(vs) == 0 {
+		return nil, nil
+	}
+	got, err := b.latest.ViewLatest(ctx, b.ports, viewVersions(vs))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64][]string, len(got))
+	for id, names := range got {
+		out[int64(id)] = names
+	}
+	return out, nil
+}
 
 // RangeHolds says whether a dependency's range holds a version as the format's client reads it (R-API-086, Q-API-490); a format whose
 // versions name no dependencies reads no range.
@@ -155,14 +176,7 @@ type sizedBridge struct {
 var _ view.Sizer = sizedBridge{}
 
 func (b sizedBridge) Sizes(ctx context.Context, vs []view.Version) (map[int64]view.Size, error) {
-	in := make([]formats.ViewVersion, len(vs))
-	for i, v := range vs {
-		in[i] = formats.ViewVersion{
-			ID: formats.VersionID(v.ID), Repo: formats.RepoRef{Name: nameOf(v.Repo), Format: formats.ID(v.Format)},
-			Package: v.Package, Version: v.Version,
-		}
-	}
-	got, err := b.z.ViewSizes(ctx, b.ports, in)
+	got, err := b.z.ViewSizes(ctx, b.ports, viewVersions(vs))
 	if err != nil {
 		return nil, err
 	}
@@ -178,13 +192,7 @@ func (b viewBridge) SortKey(v string) []byte  { return b.a.SortKey(v) }
 func (b viewBridge) Prerelease(v string) bool { return b.a.Prerelease(v) }
 
 func (b viewBridge) Describe(ctx context.Context, vs []view.Version, want view.Fields, visible func(string) bool) (map[int64]view.Data, error) {
-	in := make([]formats.ViewVersion, len(vs))
-	for i, v := range vs {
-		in[i] = formats.ViewVersion{
-			ID: formats.VersionID(v.ID), Repo: formats.RepoRef{Name: nameOf(v.Repo), Format: formats.ID(v.Format)},
-			Package: v.Package, Version: v.Version,
-		}
-	}
+	in := viewVersions(vs)
 	var f formats.ViewFields
 	if want&view.FieldSummary != 0 {
 		f |= formats.ViewSummary
@@ -252,6 +260,18 @@ func deprecationOf(d *formats.Deprecation) *view.Deprecation {
 	out := &view.Deprecation{Package: d.Package, Message: d.Message, Reasons: d.Reasons}
 	if a := d.Alternate; a != nil {
 		out.Alternate = &view.Alternate{Package: a.Package, Range: a.Range}
+	}
+	return out
+}
+
+// viewVersions are the read model's versions in the terms of the format contract.
+func viewVersions(vs []view.Version) []formats.ViewVersion {
+	out := make([]formats.ViewVersion, len(vs))
+	for i, v := range vs {
+		out[i] = formats.ViewVersion{
+			ID: formats.VersionID(v.ID), Repo: formats.RepoRef{Name: nameOf(v.Repo), Format: formats.ID(v.Format)},
+			Package: v.Package, Version: v.Version,
+		}
 	}
 	return out
 }

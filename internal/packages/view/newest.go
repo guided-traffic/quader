@@ -33,8 +33,9 @@ func SystemScope(topo Topology) Scope {
 
 // NewestOf returns, for each package row asked that a physical repository of the scope holds, the version the package's page opens on
 // (R-UI-218): the highest visible release by the format's order, else the highest pre-release, else the newest version the format does
-// not rank (latestOf). Two statements whatever the number of rows: the withheld versions and the candidates
-// (PackageViewLatestOfPackages, each row reached by its key, one index walk per row and kind). Ordered by repository and name.
+// not rank (latestOf), unless the format names the latest itself (namedLatest). Two statements whatever the number of rows: the withheld
+// versions and the candidates (PackageViewLatestOfPackages, each row reached by its key, one index walk per row and kind); a format that
+// names another version adds its question and one read of the named rows. Ordered by repository and name.
 func (s *Service) NewestOf(ctx context.Context, sc Scope, format string, pkgs []PackageKey) ([]Newest, error) {
 	a, ok := s.adapters.For(format)
 	repos := sc.Repos()
@@ -63,6 +64,7 @@ func (s *Service) NewestOf(ctx context.Context, sc Scope, format string, pkgs []
 		name string
 	}
 	cands := map[key][]q.PackageViewVersionsRow{}
+	pkgOf := map[key]int64{}
 	var order []key
 	for _, r := range rows {
 		k := key{r.RepoID, r.Name}
@@ -72,12 +74,23 @@ func (s *Service) NewestOf(ctx context.Context, sc Scope, format string, pkgs []
 		cands[k] = append(cands[k], q.PackageViewVersionsRow{
 			VersionID: r.VersionID, Format: r.Format, Name: r.Name, Version: r.Version, CreatedAt: r.CreatedAt, RepoID: r.RepoID,
 		})
+		pkgOf[k] = r.PackageID
 	}
-	out := make([]Newest, 0, len(order))
+	picks := make([]latestPick, 0, len(order))
 	for _, k := range order {
 		if l, ok := latestOf(a, cands[k]); ok {
-			out = append(out, Newest{RepoID: k.repo, Repo: sc.topo.Name(k.repo), Name: k.name, Version: l.Version})
+			picks = append(picks, latestPick{pkgID: pkgOf[k], row: l})
 		}
+	}
+	// A format that names its package's latest version names the one the page opens on (namedLatest, R-HF-014).
+	if err := namedLatest(ctx, s.adapters, sc.topo, picks, func(ctx context.Context, pkgIDs []int64, versions []string) ([]q.PackageViewVersionsRow, error) {
+		return s.versionRows(ctx, sc, pkgIDs, versions, false, withheld)
+	}); err != nil {
+		return nil, err
+	}
+	out := make([]Newest, 0, len(picks))
+	for _, p := range picks {
+		out = append(out, Newest{RepoID: p.row.RepoID, Repo: sc.topo.Name(p.row.RepoID), Name: p.row.Name, Version: p.row.Version})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].RepoID != out[j].RepoID {

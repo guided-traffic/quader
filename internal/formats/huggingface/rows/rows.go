@@ -19,3 +19,17 @@ type Document struct {
 	ValidatedAt   time.Time
 	Body          []byte
 }
+
+// LatestQuery names, for a version of a model (its row id), the paths of the model's documents that name its default branch's commit:
+// the model info, the refs and the model info at revision main (formats/huggingface.md R-HF-014).
+type LatestQuery struct {
+	VersionID        int64
+	Info, Refs, Main string
+}
+
+// LatestFacts is what names a model's latest commit in the repository that holds a version of it: the stored documents of its
+// LatestQuery, and the stored commit with the newest recorded upstream date ("" when none records one).
+type LatestFacts struct {
+	Documents []Document
+	Newest    string
+}

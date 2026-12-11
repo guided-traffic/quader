@@ -738,20 +738,18 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 	// The candidates of each package row: its highest release, its highest pre-release and a remote OCI repository's highest tag
 	// (PackageViewLatest); a row with a candidate is a repository that holds a visible version.
 	byPkg := map[string][]q.PackageViewVersionsRow{}
+	pkgOf := map[int64]int64{}
 	for _, v := range vrows {
 		k := v.Format + "\x1f" + v.Name
 		byPkg[k] = append(byPkg[k], q.PackageViewVersionsRow{
 			VersionID: v.VersionID, Format: v.Format, Name: v.Name, Version: v.Version, CreatedAt: v.CreatedAt, RepoID: v.RepoID,
 		})
+		pkgOf[v.VersionID] = v.PackageID
 	}
-	// The latest version of each package, by the format's order, and the row to
-	// describe it by.
-	type latest struct {
-		version string
-		row     q.PackageViewVersionsRow
-	}
-	latests := make([]latest, len(pkgs))
-	byFormat := map[string][]Version{}
+	// The latest version of each package, by the format's order or as its format names it (namedLatest), and the row to describe it by.
+	latests := make([]q.PackageViewVersionsRow, len(pkgs))
+	var picks []latestPick
+	var picked []int
 	for i := range pkgs {
 		vs := byPkg[keys[i]]
 		a, _ := s.adapters.For(pkgs[i].Format)
@@ -759,13 +757,23 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 		if !ok {
 			continue
 		}
-		latests[i] = latest{version: l.Version, row: l}
-		pkgs[i].LatestVersion, pkgs[i].LatestVersionID, pkgs[i].LatestRepo = l.Version, l.VersionID, sc.topo.Name(l.RepoID)
+		picks, picked = append(picks, latestPick{pkgID: pkgOf[l.VersionID], row: l}), append(picked, i)
 		held := make([]int64, 0, len(vs))
 		for _, v := range vs {
 			held = append(held, v.RepoID)
 		}
 		pkgs[i].Repositories = sc.topo.Names(sc.holders(held))
+	}
+	if err := namedLatest(ctx, s.adapters, sc.topo, picks, func(ctx context.Context, pkgIDs []int64, versions []string) ([]q.PackageViewVersionsRow, error) {
+		return s.versionRows(ctx, sc, pkgIDs, versions, false, withheld)
+	}); err != nil {
+		return nil, err
+	}
+	byFormat := map[string][]Version{}
+	for j, i := range picked {
+		l := picks[j].row
+		latests[i] = l
+		pkgs[i].LatestVersion, pkgs[i].LatestVersionID, pkgs[i].LatestRepo = l.Version, l.VersionID, sc.topo.Name(l.RepoID)
 		byFormat[pkgs[i].Format] = append(byFormat[pkgs[i].Format], Version{
 			ID: l.VersionID, Format: l.Format, Repo: sc.topo.Name(l.RepoID).String(), Package: l.Name, Version: l.Version,
 		})
@@ -782,7 +790,7 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 		}
 	}
 	for i := range pkgs {
-		if d, ok := data[latests[i].row.VersionID]; ok {
+		if d, ok := data[latests[i].VersionID]; ok {
 			pkgs[i].Keywords, pkgs[i].Deprecation = d.Keywords, d.Deprecation
 			if kind, ok := d.Metadata["kind"].(string); ok {
 				pkgs[i].Kind = kind

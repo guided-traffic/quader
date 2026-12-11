@@ -258,6 +258,18 @@ type ViewRanker interface {
 	FindRanked(ctx context.Context, ports DataPorts, f ViewFind, limit int) ([]RankedVersion, error)
 }
 
+// ViewLatestNamer is the optional hook of a format whose package's latest version is not the one the order of its versions puts last
+// (api-and-ui.md R-API-029, formats/huggingface.md R-HF-014, ADR-370): a model's commits have no order a person reads as "newer", and its
+// latest commit is the one its default branch names. ViewLatest is given, for each package row of a page, the version the order of the
+// versions chose (its id names the repository and the package), and answers by that id the stored versions the format names the
+// package's latest, the one it prefers first; the core takes the first of them the caller may read in that repository, and keeps the
+// order's choice where the format names none or the caller may read none of them. One call per page however many packages it holds,
+// reading what the format's summary reads ([ViewSummary]) and nothing per version: no file listing. [CapabilitiesOf] finds it; a format
+// without it keeps the order of its versions.
+type ViewLatestNamer interface {
+	ViewLatest(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
+}
+
 // RankedVersion is a version a [ViewRanker] found, with its rank.
 type RankedVersion struct {
 	ID   VersionID

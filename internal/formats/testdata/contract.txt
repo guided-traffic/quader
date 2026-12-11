@@ -54,6 +54,7 @@ formats.Capabilities: field SignatureCoverage SignatureCoverage
 formats.Capabilities: field SourceSpeller SourceSpeller
 formats.Capabilities: field VersionLine VersionLiner
 formats.Capabilities: field ViewEmbedder ViewEmbedder
+formats.Capabilities: field ViewLatest ViewLatestNamer
 formats.Capabilities: field ViewRanker ViewRanker
 formats.Capabilities: field ViewSizer ViewSizer
 formats.Capabilities: field Vulnerability VulnerabilityAdapter
@@ -739,6 +740,7 @@ formats.ViewFields: type uint8
 formats.ViewFind: field Keyword string
 formats.ViewFind: field Repos []string
 formats.ViewFind: field Text string
+formats.ViewLatestNamer: method ViewLatest(context.Context, DataPorts, []ViewVersion) (map[VersionID][]string, error)
 formats.ViewRanker: method FindRanked(context.Context, DataPorts, ViewFind, int) ([]RankedVersion, error)
 formats.ViewSize: field Bytes int64
 formats.ViewSize: field Partial bool
