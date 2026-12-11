@@ -224,6 +224,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: 'modules', format: 'terraform', class: 'local', description: 'Terraform modules of the platform team.' },
   // A remote of the Terraform Registry (formats/terraform.md R-TF-015): its setup writes the network mirror, not a host's address.
   { project: otherProject, key: 'terraform-registry', format: 'terraform', class: 'remote', description: 'Providers of the Terraform Registry, cached.' },
+  // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
+  { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
   { project: longProject, key: 'signed-release-artifacts', format: 'generic', class: 'local', description: 'Signed release archives of the customer portal.' },
   // The public npm registry cached for the customer portal: its cache takes the project over its storage quota (quotas.ts, sizes.ts).

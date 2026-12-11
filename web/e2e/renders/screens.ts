@@ -2543,11 +2543,14 @@ const createStates: Screen[] = [
 
 /**
  * The creation form of a Terraform repository (formats/terraform.md R-TF-013): the plain path, a local repository asks nothing else; a
- * remote offers the two public registries, the Terraform Registry with the sentence of its terms (R-TF-018).
+ * remote offers the two public registries, the Terraform Registry with the sentence of its terms (R-TF-018); a virtual asks its members
+ * and the repository that takes publishes (R-TF-020).
  */
 const terraformCreate: Screen[] = [
   { id: 'new-terraform-local', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-terraform-remote', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Remote'), de: true },
+  // In the project of the seeded Terraform repositories, so the members offered are its local repository and its remote.
+  { id: 'new-terraform-virtual', path: `/ui/projects/${otherProject}/repositories/new/terraform`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -5028,6 +5031,8 @@ export const screens: readonly Screen[] = [
   { id: 'setup-terraform-bound', path: `${O}/repositories/modules/setup`, kinds: ['power'], walk: boundSetup, de: true },
   // A remote of the Terraform Registry: the network mirror and the credentials of its host, a provider by its origin address (R-TF-015).
   { id: 'setup-terraform-remote', path: `${O}/repositories/terraform-registry/setup`, kinds: ['power'], de: true },
+  // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).
+  { id: 'setup-terraform-virtual', path: `${O}/repositories/terraform/setup`, kinds: ['power'], de: true },
   // The top bar's search ends on a page of the main area, never in the admin area (Q-UI-390); the field shows the text.
   { id: 'search', path: '/ui/search?q=npm', kinds: all },
   // The registries of upstream and its two system repositories, each of these with the badge System (R-UI-193, Q-UI-902).
