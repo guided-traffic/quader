@@ -1,6 +1,6 @@
 # Hugging Face L1 · a remote of the Hub's read API
 
-> **State (2026-12-10):** open, not started. Specified in this change: [formats/huggingface.md](../../spec/formats/huggingface.md)
+> **State (2026-12-11):** building since 2026-12-11 (the owner's "Block L starten"): P-STOR, P-REPO, HF-1 and HF-6 in work. Specified in this change: [formats/huggingface.md](../../spec/formats/huggingface.md)
 > (R-HF-001 to R-HF-017, Q-HF-1 to Q-HF-15, H-2921 to H-2924, H-2930) and the platform work L1 needs on the owning pages: R-REPO-078 with
 > Q-REPO-510 to Q-REPO-513 and H-2927, H-2928 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-STOR-114 with
 > Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../../spec/storage.md)), H-2929 ([malware-scanning.md](../../spec/malware-scanning.md)).

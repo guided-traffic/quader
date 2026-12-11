@@ -5,6 +5,12 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-11 · Block L starts now
+
+Block T landed in full on 2026-12-11 (v0.250.0). Asked whether block L starts in the same session, whose leave had named block T only, the
+owner chose "Block L starten": Hugging Face L1 is built after its [plan](plans/huggingface-plan.md), at most four builders at a time,
+landed as block T was.
+
 ## 2026-12-10 · Block T is built now
 
 The owner, in the next session of the same day: "Die Einschränkung der Session vom 2026-12-10 ("nur analysieren und planen, keine
