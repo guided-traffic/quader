@@ -33,6 +33,39 @@ func TestR_CUR_011_ARateLimitKeepsOnlyTheHeadersOfTheLimit(t *testing.T) {
 	}
 }
 
+// The wait of a rate limit is read from the parameter t of the structured field RateLimit too, as huggingface.co sends it, and
+// Retry-After wins where both are present (R-REPO-078 rule 4, Q-REPO-513). Unit tier, microseconds, no data.
+func TestR_REPO_078_TheWaitOfARateLimitIsReadFromTheFieldRateLimit(t *testing.T) {
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name      string
+		retry, rl string
+		wait      time.Duration
+		hinted    bool
+	}{
+		{"the Hub's field alone", "", `"resolvers";r=0;t=135`, 135 * time.Second, true},
+		{"Retry-After beside it wins", "10", `"resolvers";r=0;t=135`, 10 * time.Second, true},
+		{"the spent policy's t of two", "", `"api";r=12;t=30, "resolvers";r=0;t=135`, 135 * time.Second, true},
+		{"the longest t when no policy is spent", "", `"a";r=3;t=20, "b";r=1;t=40`, 40 * time.Second, true},
+		{"a comma inside the policy's name", "", `"a,b";r=0;t=5`, 5 * time.Second, true},
+		{"a wait beyond six hours is capped", "", `"x";r=0;t=99999999`, MaxRateLimitWait, true},
+		{"a t that is no integer names no wait", "", `"x";r=0;t=soon`, 0, false},
+		{"a field without t names no wait", "", `"x";r=0`, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := http.Header{}
+			if tc.retry != "" {
+				h.Set("Retry-After", tc.retry)
+			}
+			h.Set("RateLimit", tc.rl)
+			rl, ok := RateLimitOf(http.StatusTooManyRequests, h, nil, now)
+			if !ok || rl.Wait != tc.wait || rl.Hinted != tc.hinted {
+				t.Fatalf("RateLimitOf = %+v, %v; want wait %v, hinted %v", rl, ok, tc.wait, tc.hinted)
+			}
+		})
+	}
+}
+
 // Contract test of R-REPO-054 (the mirror mode, not built yet): the IDs stay out of the test names, so the
 // coverage evidence does not count a requirement whose engine is missing (Q-ROAD-5).
 func TestRateLimitOf(t *testing.T) {

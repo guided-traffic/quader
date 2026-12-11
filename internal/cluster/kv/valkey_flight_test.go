@@ -158,6 +158,40 @@ func TestFlightLockAcquire(t *testing.T) {
 			t.Fatalf("the holder's token changed from %q to %q", before, after)
 		}
 	})
+	t.Run("R-REPO-078 a background hold names its holder in the token, a waiter reads it, and the hold extends and releases as any", func(t *testing.T) {
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg {
+			t.Fatalf("HeldInBackground of a free flight = %v, %v", bg, err)
+		}
+		h, ok, err := fx.lock.Acquire(t.Context(), testFlight)
+		if err != nil || !ok {
+			t.Fatalf("Acquire = %v, %v", ok, err)
+		}
+		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg {
+			t.Fatalf("HeldInBackground of a client's hold = %v, %v", bg, err)
+		}
+		_ = h.Release(t.Context(), OutcomeStored, "")
+		h, ok, err = fx.lock.AcquireBackground(t.Context(), testFlight)
+		if err != nil || !ok {
+			t.Fatalf("AcquireBackground = %v, %v", ok, err)
+		}
+		token, _ := fx.srv.value(lockKeyName(testFlight))
+		if !regexp.MustCompile(`^test-pod\.[A-Za-z0-9_-]{22}\.bg$`).MatchString(token) {
+			t.Fatalf("token = %q, want <instance uid>.<16 random bytes, base64url>.bg", token)
+		}
+		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || !bg {
+			t.Fatalf("HeldInBackground of a background hold = %v, %v", bg, err)
+		}
+		if _, ok, _ := fx.lock.Acquire(t.Context(), testFlight); ok {
+			t.Fatal("a client acquired a flight a background fetch holds")
+		}
+		if err := h.Release(t.Context(), OutcomeFailed, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, found := fx.srv.value(lockKeyName(testFlight)); found {
+			t.Fatal("the release left the background hold's key")
+		}
+	})
 	t.Run("R-ARCH-033 the token differs for every acquisition", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		tokens := map[string]bool{}

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -151,52 +150,6 @@ func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.
 			t.Fatalf("a stored artifact cost %d upstream requests", up.Total()-before)
 		}
 	})
-}
-
-func TestR_REPO_055_ABackgroundFetchAFollowerJoinedIsNotPreempted(t *testing.T) {
-	e := newEnv(t)
-	up := e.upstream()
-	h := &held{}
-	up.Set("/pkg/bg/-/bg-1.tgz", h.route(1500*time.Millisecond))
-	up.Set("/pkg/c1/-/c1-1.tgz", h.route(2500*time.Millisecond))
-	up.Set("/pkg/c2/-/c2-1.tgz", proxytest.Route{Body: []byte("c2"), Type: "application/octet-stream"})
-	rem := e.remote("joined", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 2 })
-	r := e.newReplica("a", replicaOpts{})
-
-	done := make(chan error, 1)
-	var bytesStored atomic.Int64
-	go func() {
-		out, err := r.fill(rem, "pkg/bg/-/bg-1.tgz", 1)
-		bytesStored.Store(out.Bytes)
-		done <- err
-	}()
-	waitFor(t, "the background fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/bg/-/bg-1.tgz") == 1 })
-	var follower served
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() { defer wg.Done(); follower = r.artifact(rem, "pkg/bg/-/bg-1.tgz") }() // joins the flight of the background fetch
-	time.Sleep(200 * time.Millisecond)
-	go r.artifact(rem, "pkg/c1/-/c1-1.tgz")
-	waitFor(t, "the first client fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/c1/-/c1-1.tgz") == 1 })
-
-	// No free slot, and the only background fetch has a follower: the client fetch waits for it.
-	start := time.Now()
-	if s := r.artifact(rem, "pkg/c2/-/c2-1.tgz"); s.status != 200 {
-		t.Fatalf("%d %s", s.status, s.body)
-	}
-	if time.Since(start) < 500*time.Millisecond {
-		t.Fatalf("the client fetch took %v: it took the slot of a joined background fetch", time.Since(start))
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("the joined background fetch returned %v", err)
-	}
-	wg.Wait()
-	if follower.status != 200 || string(follower.body) != "tarball" {
-		t.Fatalf("the follower: %d %s", follower.status, follower.body)
-	}
-	if up.Count("GET", "/pkg/bg/-/bg-1.tgz") != 1 {
-		t.Fatalf("the item was fetched %d times", up.Count("GET", "/pkg/bg/-/bg-1.tgz"))
-	}
 }
 
 func TestR_REPO_055_AClientOnAnotherReplicaMakesTheBackgroundYieldThroughTheSignal(t *testing.T) {

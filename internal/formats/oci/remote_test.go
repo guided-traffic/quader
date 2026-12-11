@@ -29,6 +29,18 @@ func rctx(t *testing.T, upstream string) formats.RemoteContext {
 
 func adapter() remoteAdapter { return New().Remote().(remoteAdapter) }
 
+// R-REPO-078 rule 2: a manifest by digest and a blob are addressed by their digest, a tag and the tags list are not.
+func TestR_REPO_078_AManifestByDigestAndABlobAreAddressedByTheirDigest(t *testing.T) {
+	d := sha([]byte("x"))
+	for path, want := range map[string]bool{
+		"app/_manifests/" + d: true, "app/_blobs/" + d: true, "app/_tags/1": false, "app/_tags/list": false, "app/_blobs/sha256:short": false,
+	} {
+		if got := adapter().AddressedByDigest(formats.Path{Path: path}); got != want {
+			t.Errorf("%s: %t, want %t", path, got, want)
+		}
+	}
+}
+
 // Mechanism of R-OCI-021, not a proof of its criteria: it checks a parser or the shape of one handshake request; the criteria are
 // the credential sent to the realm only, the refused foreign realm and the token reuse per replica.
 func TestTheUpstreamRequestCarriesTheNamespacePrefixOfTheURL(t *testing.T) {
