@@ -12103,8 +12103,12 @@ paths:
       summary: Read a ready-to-paste CI snippet
       description: |
         A `.gitlab-ci.yml` fragment, a GitHub Actions workflow or a `bitbucket-pipelines.yml` fragment for a mapping of the
-        issuer: the request of the ID token with the issuer's audience, the exchange call and the client configuration for npm
-        or NuGet, ending in the self-revocation of the token (R-API-035, R-UI-035, R-CI-027). It holds no secret.
+        issuer: the request of the ID token with the issuer's audience, the exchange call and the client configuration for npm,
+        NuGet or Terraform, ending in the self-revocation of the token (R-API-035, R-UI-035, R-CI-027). With
+        `tier=provisioning` it is the job of a provisioning choice (R-CI-040, terraform-provider.md R-TFP-012): the exchange asks
+        for `admin read` and the choice's `maxTtlSeconds`, the job exports `QUADER_ENDPOINT`, `QUADER_TOKEN` and the registry's
+        `TF_TOKEN_<host>`, shows the state's `s3` backend with the bucket as a placeholder and runs `terraform init`, `plan` and
+        `apply`. It holds no secret.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
@@ -12112,16 +12116,22 @@ paths:
         - name: mapping
           in: query
           required: true
-          description: The mapping the snippet is for.
+          description: The mapping the snippet is for; with `tier=provisioning` the provisioning choice.
           schema:
             type: string
         - name: format
           in: query
-          description: The package client the snippet configures.
+          description: The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`.
           schema:
             type: string
             enum: [npm, nuget, terraform]
             default: npm
+        - name: tier
+          in: query
+          description: "`provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140). Without it the mapping is of the system tier."
+          schema:
+            type: string
+            enum: [provisioning]
       responses:
         "200":
           description: The snippet.

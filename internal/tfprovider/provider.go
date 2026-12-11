@@ -186,7 +186,8 @@ func (p *quaderProvider) Resources(context.Context) []func() resource.Resource {
 
 func (p *quaderProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
-		newProjectDataSource, newRepositoryDataSource, newRepositoryDefaultsDataSource, newCIIssuerDataSource,
+		newProjectDataSource, newRepositoryDataSource, newRepositoryDefaultsDataSource, newCIIssuerDataSource, newCIPickDataSource,
+		newFormatDataSource,
 	}
 }
 

@@ -1003,6 +1003,18 @@ export class FakeCiApi extends CiApi {
     );
   }
 
+  /** As the server: the choice of the issuer, else 404; the text is a short stand-in of the job unless a test set one. */
+  override async provisioningSnippet(issuer: string, choice: string, kind: string): Promise<string> {
+    this.gate();
+    this.calls.push(`provisioning snippet ${issuer}/${choice} ${kind}`);
+    this.issuer(issuer);
+    if (!this.mappings.some((x) => x.issuer === issuer && x.name === choice && x.tier === 'provisioning')) throw problem(404, 'not_found');
+    return (
+      this.snippets.get(`${issuer}/${choice}/provisioning`) ??
+      `# Quader: CI snippet for the provisioning choice "${choice}" of the CI issuer "${issuer}" (${kind}).\nprovision:\n  script:\n    - terraform init -input=false\n    - terraform plan -input=false -out=quader.tfplan\n    - terraform apply -input=false quader.tfplan\n`
+    );
+  }
+
   override async listDelegations(issuer: string): Promise<readonly CiDelegation[]> {
     this.gate();
     this.issuer(issuer);

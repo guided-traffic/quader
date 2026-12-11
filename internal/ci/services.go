@@ -57,6 +57,10 @@ type SnippetRequest struct {
 	// Project is the key of the project whose tier holds the mapping (a name is unique within an issuer's
 	// tier, R-CI-009); empty for a mapping of the system tier.
 	Project string
+	// Tier is TierProvisioning for the job of a provisioning choice (terraform-provider.md R-TFP-012, Q-CI-140): the
+	// exchange asks for admin, the job runs Terraform's init, plan and apply; empty for a mapping of the system or the
+	// project's tier.
+	Tier string
 	// Registry names the host the request's endpoint binds to a repository and the variable a Terraform client
 	// reads that host's token from (formats/terraform.md R-TF-009, ADR-346): "" for a repository bound to no host,
 	// and no variable for a host with a port. The handler sets it; nil binds nothing.

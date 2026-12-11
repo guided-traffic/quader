@@ -12,8 +12,9 @@ import (
 )
 
 // The CI snippet operation (R-API-035, R-UI-035; R-CI-027 is the broader P1 requirement), work package W3. The
-// answer is text/plain (writeSnippet) and holds no secret; the format parameter is npm, nuget or terraform. A project
-// administrator reads the snippet of a mapping of its own tier through the project route (Q-CI-26).
+// answer is text/plain (writeSnippet) and holds no secret; the format parameter is npm, nuget or terraform, and tier=provisioning
+// names a provisioning choice, whose job runs Terraform (R-TFP-012). A project administrator reads the snippet of a mapping of its
+// own tier through the project route (Q-CI-26).
 
 // terraformTokenPrefix is the prefix of the variable Terraform and OpenTofu read a host's token from (formats/terraform.md
 // R-TF-009): the protocol's name, which the format's setup templates write as well.
@@ -49,7 +50,11 @@ func (s *Server) GetCiSnippet(w http.ResponseWriter, r *http.Request, issuer, ki
 			f := string(*params.Format)
 			format = &f
 		}
-		text, err = svc.Snippet(r.Context(), issuer, snippetRequest(r.Context(), kind, params.Mapping, format))
+		req := snippetRequest(r.Context(), kind, params.Mapping, format)
+		if params.Tier != nil {
+			req.Tier = string(*params.Tier)
+		}
+		text, err = svc.Snippet(r.Context(), issuer, req)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

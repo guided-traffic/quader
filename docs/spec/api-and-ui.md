@@ -38225,6 +38225,25 @@ system mapping of the same name, or none.
 [ci-view-dialogs.ts](../../web/src/app/features/ci/ci-view-dialogs.ts). Tests: `provisioning.spec.ts`
 (`R-CI-040 the CI view replaces a choice through its own route and keeps what it administers`).
 
+### Q-UI-1921 · A provisioning choice's job opens in its row
+
+Status: **Decided by the development agent on 2026-12-11** (TFP-7) — selected from the options below; it stands until the owner objects.
+
+Context: R-CI-040 and R-TFP-012: the provisioning page shows the job of each choice beside it. A job is some sixty lines of YAML; four
+choices are a short list, and a plain user wants to know where the job goes, not read it first.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A chevron in the row opens a region under it: one line (the file it goes in, and the state's block for `backend.tf`) and the job as `<quader-code-window>` named after that file (chosen) | the expansion row of the CI view's pipeline list; the job is read when the row opens | the list stays a list; the shared window's copy and download; nothing is read for a row nobody opens | the job is one click away |
+| (b) The job always shown under each row | | nothing to open | four jobs of sixty lines push the list apart |
+| (c) A dialog per row | | | a dialog for something that is read and copied, not decided |
+
+**Choice:** (a). The chevron is there where the issuer's CI system has a snippet and the reader holds `ci:read`; the file is
+`.gitlab-ci.yml`, `.github/workflows/provision.yml` or `bitbucket-pipelines.yml`, named whole in the line and without its folders in the window's tab. The window wraps a run of spaces with its line
+(`white-space: break-spaces` in `code-window.scss`), so a column of aligned values does not hang past its edge at 390 px.
+**Applied:** R-UI-035, R-CI-040; [provisioning-list.ts](../../web/src/app/features/ci/provisioning-list.ts). Tests:
+`provisioning.spec.ts` (`R-TFP-012 a row opens its job for the issuer's CI system: …`).
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search

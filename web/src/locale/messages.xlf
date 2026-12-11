@@ -16132,7 +16132,7 @@
     <unit id="ci.provisioning.branch">
       <notes>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:111</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:92</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:111</note>
       </notes>
       <segment>
         <source>branch</source>
@@ -16141,7 +16141,7 @@
     <unit id="ci.provisioning.environment">
       <notes>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:116</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:95</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:114</note>
       </notes>
       <segment>
         <source>environment</source>
@@ -16150,7 +16150,7 @@
     <unit id="ci.provisioning.no-environment">
       <notes>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:124,126</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:102,105</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:121,124</note>
       </notes>
       <segment>
         <source>Every job of this branch provisions. Pin an environment to let only the deployment job do it.</source>
@@ -16167,7 +16167,7 @@
     <unit id="ci.provisioning.all">
       <notes>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:153,154</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:113,115</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:134,136</note>
       </notes>
       <segment>
         <source>All configuration</source>
@@ -16375,7 +16375,7 @@
     </unit>
     <unit id="ci.provisioning.heading">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:37,38</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:40,41</note>
       </notes>
       <segment>
         <source>Provisioning pipelines</source>
@@ -16383,7 +16383,7 @@
     </unit>
     <unit id="ci.provisioning.description">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:40,44</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:43,47</note>
       </notes>
       <segment>
         <source>The pipelines whose CI token administers this installation when their job asks for admin.</source>
@@ -16391,7 +16391,7 @@
     </unit>
     <unit id="ci.provisioning.choose">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:53,55</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:56,58</note>
       </notes>
       <segment>
         <source> Choose a pipeline </source>
@@ -16399,7 +16399,7 @@
     </unit>
     <unit id="ci.provisioning.may">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:62,64</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:65,67</note>
       </notes>
       <segment>
         <source>Such a pipeline creates and changes projects, repositories, members, policies, CI mappings and settings. It never reads artifacts beyond what its choice reads, issues a token, binds a role or runs maintenance.</source>
@@ -16407,7 +16407,7 @@
     </unit>
     <unit id="ci.provisioning.manual">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:64,67</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:67,70</note>
       </notes>
       <segment>
         <source>How a pipeline provisions Quader</source>
@@ -16415,7 +16415,7 @@
     </unit>
     <unit id="ci.provisioning.loading">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:75,76</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:78,79</note>
       </notes>
       <segment>
         <source>Loading the provisioning pipelines.</source>
@@ -16423,7 +16423,7 @@
     </unit>
     <unit id="ci.provisioning.empty">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:79,81</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:82,84</note>
       </notes>
       <segment>
         <source>No pipeline provisions this installation.</source>
@@ -16431,7 +16431,7 @@
     </unit>
     <unit id="ci.provisioning.disabled">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:86,88</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:105,107</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -16439,7 +16439,7 @@
     </unit>
     <unit id="ci.provisioning.projects">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:109</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:130</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -16447,7 +16447,7 @@
     </unit>
     <unit id="ci.provisioning.never">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:120,122</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:141,143</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -16455,15 +16455,47 @@
     </unit>
     <unit id="ci.provisioning.remove">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:131</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:152</note>
       </notes>
       <segment>
         <source>Remove</source>
       </segment>
     </unit>
+    <unit id="ci.provisioning.job-line">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:166,168</note>
+      </notes>
+      <segment>
+        <source>Add this job to <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ job.file }}"/></pc> of the repository with the Terraform files, and the state&apos;s block from its comment to <pc id="2" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">backend.tf</pc>.</pc></source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.job-manual">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:168,170</note>
+      </notes>
+      <segment>
+        <source>What the job does</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.job-loading">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:175,177</note>
+      </notes>
+      <segment>
+        <source>Loading the pipeline&apos;s job.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.job-copy">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:263</note>
+      </notes>
+      <segment>
+        <source>Copy the job</source>
+      </segment>
+    </unit>
     <unit id="ci.provisioning.caption">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:190</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:269</note>
       </notes>
       <segment>
         <source>Pipelines that provision this installation</source>
@@ -16471,7 +16503,7 @@
     </unit>
     <unit id="ci.provisioning.col.pipeline">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:192</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:271</note>
       </notes>
       <segment>
         <source>Pipeline</source>
@@ -16479,7 +16511,7 @@
     </unit>
     <unit id="ci.provisioning.col.scope">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:195</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:274</note>
       </notes>
       <segment>
         <source>Administers</source>
@@ -16487,7 +16519,7 @@
     </unit>
     <unit id="ci.provisioning.col.scope-help">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:197</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:276</note>
       </notes>
       <segment>
         <source>All configuration, or only the projects whose key matches; a choice of projects creates only such a project and changes no setting of the installation.</source>
@@ -16495,7 +16527,7 @@
     </unit>
     <unit id="ci.provisioning.col.last">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:199</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:278</note>
       </notes>
       <segment>
         <source>Last exchange</source>
@@ -16503,15 +16535,23 @@
     </unit>
     <unit id="ci.provisioning.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:200</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:279</note>
       </notes>
       <segment>
         <source>Actions</source>
       </segment>
     </unit>
+    <unit id="ci.provisioning.job-of">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:345</note>
+      </notes>
+      <segment>
+        <source>Pipeline job of <ph id="0" equiv="pipeline" disp="pipeline"/></source>
+      </segment>
+    </unit>
     <unit id="ci.provisioning.remove-title">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:286</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:404</note>
       </notes>
       <segment>
         <source>Stop <ph id="0" equiv="pipeline" disp="name"/> provisioning this installation?</source>
@@ -16519,7 +16559,7 @@
     </unit>
     <unit id="ci.provisioning.remove-text">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:288</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:406</note>
       </notes>
       <segment>
         <source>Its tokens end at once, also the token of a job that runs now. From then on its exchange that asks for admin is refused.</source>
@@ -16527,7 +16567,7 @@
     </unit>
     <unit id="ci.provisioning.remove-confirm">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:290</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:408</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -16535,7 +16575,7 @@
     </unit>
     <unit id="ci.provisioning.removed">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:299</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:417</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="pipeline" disp="name"/> no longer provisions this installation.</source>

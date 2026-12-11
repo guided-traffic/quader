@@ -12,6 +12,9 @@ which package brings each. Requirements:
 mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`; and
 the release and the documentation (TFP-6). The module and the marker are not built; the spec's status line says which package brings
 each. Requirements:
+mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`; the
+module `quader-project` with the data sources `quader_ci_pick` and `quader_format`, its release archive, and the provisioning snippet
+(TFP-7). The release and the marker are not built; the spec's status line says which package brings each. Requirements:
 [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
@@ -54,6 +57,10 @@ flowchart LR
 | [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets |
 | [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
 | [ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go) | data source `quader_ci_issuer` |
+| [ci_pick_data.go](../../internal/tfprovider/ci_pick_data.go) | data source `quader_ci_pick`: `conditions:from-pick` of the project's route with `project`, else the system's; `match` in the server's form |
+| [format_data.go](../../internal/tfprovider/format_data.go) | data source `quader_format`: one format of `GET /api/v1/formats` (public, Q-AUTHZ-450) |
+| [terraform/modules/quader-project](../../terraform/modules/quader-project/README.md) | the module (R-TFP-011): `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf` with the development address |
+| [hack/release/terraform-module.sh](../../hack/release/terraform-module.sh) | the module's release archive: the published address and the release's lower bound written into `versions.tf`, a `.tar.gz` of the same bytes for the same commit (`make terraform-module-archive`) |
 | [values.go](../../internal/tfprovider/values.go) | the lists and sets of a policy or a mapping (none reads as null where the code left it out) and the plan modifiers that keep the state's value when the code's is the same in the server's form |
 | [fields.go](../../internal/tfprovider/fields.go), [fields_schema.go](../../internal/tfprovider/fields_schema.go), [fields_map.go](../../internal/tfprovider/fields_map.go) | the descriptor `field`; the schema and validators of a table; document to values (`valuesOf`), values to document (`documentOf`), the merge patch (`patchOf`), a problem's pointer to the attribute (`pathOf`), the server's normal forms (`normalForms`) |
 | [blockgen/main.go](../../internal/tfprovider/blockgen/main.go), [repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go) | the generator of the repository's members and its output (below) |
@@ -149,6 +156,31 @@ flowchart LR
 A resource of a new kind adds a column with its cascading key, a unique index, an upsert and a `MarkTx` call in its service's write;
 its read answers `managedBy` through `markerOf`.
 
+## The module
+
+```mermaid
+flowchart LR
+  vars["key, members, formats, publisher"] --> p["quader_project"]
+  p --> m["quader_project_member<br/>for_each principal"]
+  f["data quader_format<br/>classes, address"] --> r["quader_repository<br/>f-local, f-remote, f"]
+  d["data quader_repository_defaults<br/>default preset"] --> r
+  pick["data quader_ci_pick<br/>the server's condition"] --> cm["quader_project_ci_mapping<br/>publish"]
+  r --> out["outputs: keys, address"]
+```
+
+The module asks the server for what is the server's rule (Q-TFP-41): the pick's condition, a format's classes and address, the default
+preset. A data source that names `quader_project.this.id` is read at apply on a first run, since the ID is unknown at plan. The
+mapping's `enabled` is not set (Q-TFP-43). `versions.tf` names `terraform.local/quader/quader`, the default `-address` of
+`cmd/terraform-provider-quader`; the release archive writes the published one (Q-TFP-40):
+
+```sh
+make terraform-module-archive VERSION=0.250.0 PROVIDER_SOURCE=quader.example.com/platform/quader   # example
+curl -fsS -T .out/terraform-module/quader-project-0.250.0.tar.gz -H "Authorization: Bearer $QUADER_TOKEN" \
+  "<repository URL>upload/modules/<namespace>/quader-project/quader/0.250.0"                  # example
+```
+
+On a release tag `VERSION` is the tag's; without one it is `dev`, which the script refuses.
+
 ## How to add a resource
 
 1. Add its operations to `include-operation-ids` in [gen/cfg.yaml](../../internal/tfprovider/gen/cfg.yaml), run `go generate
@@ -215,6 +247,8 @@ platforms is named after the directory; `QUADER_PROVIDER_STAND_IN=<file>` copies
 | Unit, the documentation | [convert_test.go](../../internal/tools/tfdocs/convert_test.go) (Terraform's JSON form); `make generate-check` (the pages) | `go test ./internal/tools/tfdocs/` | 0.01 s; the generate about 1 s |
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |
 | Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 30 s for eight tests: 11 s the two repository tests, 7 s the policy and the CI mapping |
+| Integration, the module | [module_test.go](../../test/integration/tfprovider/module_test.go): `TestR_TFP_011_…` runs the pinned CLI itself (`init`, `apply`, `plan -detailed-exitcode`, `destroy`) with the provider served in process and attached by `TF_REATTACH_PROVIDERS`; terraform-plugin-testing runs `init` before a step's configuration names a module, and its state checks refuse child modules and `for_each` instances | as the area | 4.4 s; the area 36 s with it |
+| Unit, the snippet | `TestR_TFP_012_TheProvisioningSnippetOfEachKind` in [mappings_snippet_test.go](../../internal/ci/mappings_snippet_test.go) | `go test ./internal/ci/` | under 0.1 s |
 | Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 29 s |
 | Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 29 s for six tests, 13 s of them the two repository tests; 2.7 s for the provisioning token's |
 | Integration, area `projects` | [managed_test.go](../../test/integration/projects/managed_test.go): the marker of R-TFP-013 with the real exchange's tokens | `test/integration/run.sh ./test/integration/projects/` | 6.8 s for the two tests |

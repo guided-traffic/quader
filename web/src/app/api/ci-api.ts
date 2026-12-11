@@ -142,6 +142,8 @@ export abstract class CiApi {
    * route (`getProjectCiSnippet`, readable by the project's administrators) with a project key.
    */
   abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind?: string): Promise<string>;
+  /** The job of a provisioning choice (R-TFP-012, Q-CI-140): Terraform's init, plan and apply with the choice's exchange. */
+  abstract provisioningSnippet(issuer: string, choice: string, kind: string): Promise<string>;
 
   /** The delegations of an issuer, oldest first, each with its number of mappings (R-CI-023). */
   abstract listDelegations(issuer: string): Promise<readonly CiDelegation[]>;
@@ -308,6 +310,14 @@ export class HttpCiApi extends CiApi {
     return (
       await this.client.getText(`${base}/${seg(issuer)}/snippets/${seg(kind)}`, {
         params: { mapping, format },
+      })
+    ).body;
+  }
+
+  override async provisioningSnippet(issuer: string, choice: string, kind: string): Promise<string> {
+    return (
+      await this.client.getText(`/api/v1/ci/issuers/${seg(issuer)}/snippets/${seg(kind)}`, {
+        params: { tier: 'provisioning', mapping: choice, format: 'terraform' },
       })
     ).body;
   }

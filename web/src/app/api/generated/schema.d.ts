@@ -4434,8 +4434,12 @@ export interface paths {
         /**
          * Read a ready-to-paste CI snippet
          * @description A `.gitlab-ci.yml` fragment, a GitHub Actions workflow or a `bitbucket-pipelines.yml` fragment for a mapping of the
-         *     issuer: the request of the ID token with the issuer's audience, the exchange call and the client configuration for npm
-         *     or NuGet, ending in the self-revocation of the token (R-API-035, R-UI-035, R-CI-027). It holds no secret.
+         *     issuer: the request of the ID token with the issuer's audience, the exchange call and the client configuration for npm,
+         *     NuGet or Terraform, ending in the self-revocation of the token (R-API-035, R-UI-035, R-CI-027). With
+         *     `tier=provisioning` it is the job of a provisioning choice (R-CI-040, terraform-provider.md R-TFP-012): the exchange asks
+         *     for `admin read` and the choice's `maxTtlSeconds`, the job exports `QUADER_ENDPOINT`, `QUADER_TOKEN` and the registry's
+         *     `TF_TOKEN_<host>`, shows the state's `s3` backend with the bucket as a placeholder and runs `terraform init`, `plan` and
+         *     `apply`. It holds no secret.
          */
         get: operations["getCiSnippet"];
         put?: never;
@@ -35920,10 +35924,12 @@ export interface operations {
     getCiSnippet: {
         parameters: {
             query: {
-                /** @description The mapping the snippet is for. */
+                /** @description The mapping the snippet is for; with `tier=provisioning` the provisioning choice. */
                 mapping: string;
-                /** @description The package client the snippet configures. */
+                /** @description The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`. */
                 format?: "npm" | "nuget" | "terraform";
+                /** @description `provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140). Without it the mapping is of the system tier. */
+                tier?: "provisioning";
             };
             header?: never;
             path: {

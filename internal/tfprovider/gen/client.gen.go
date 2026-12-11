@@ -270,6 +270,66 @@ func (e DeliverySettingsMode) Valid() bool {
 	}
 }
 
+// Defines values for FormatDescriptorClasses.
+const (
+	FormatDescriptorClassesLocal   FormatDescriptorClasses = "local"
+	FormatDescriptorClassesRemote  FormatDescriptorClasses = "remote"
+	FormatDescriptorClassesVirtual FormatDescriptorClasses = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the FormatDescriptorClasses enum.
+func (e FormatDescriptorClasses) Valid() bool {
+	switch e {
+	case FormatDescriptorClassesLocal:
+		return true
+	case FormatDescriptorClassesRemote:
+		return true
+	case FormatDescriptorClassesVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FormatDescriptorPatternSubject.
+const (
+	FormatDescriptorPatternSubjectName FormatDescriptorPatternSubject = "name"
+	FormatDescriptorPatternSubjectPath FormatDescriptorPatternSubject = "path"
+)
+
+// Valid indicates whether the value is a known member of the FormatDescriptorPatternSubject enum.
+func (e FormatDescriptorPatternSubject) Valid() bool {
+	switch e {
+	case FormatDescriptorPatternSubjectName:
+		return true
+	case FormatDescriptorPatternSubjectPath:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FormatNamespacesKind.
+const (
+	FormatNamespacesKindNamespace FormatNamespacesKind = "namespace"
+	FormatNamespacesKindPath      FormatNamespacesKind = "path"
+	FormatNamespacesKindScope     FormatNamespacesKind = "scope"
+)
+
+// Valid indicates whether the value is a known member of the FormatNamespacesKind enum.
+func (e FormatNamespacesKind) Valid() bool {
+	switch e {
+	case FormatNamespacesKindNamespace:
+		return true
+	case FormatNamespacesKindPath:
+		return true
+	case FormatNamespacesKindScope:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobErrorCode.
 const (
 	JobErrorCodeAttemptsExhausted JobErrorCode = "attempts_exhausted"
@@ -918,6 +978,30 @@ func (e SecretFieldSet) Valid() bool {
 	}
 }
 
+// Defines values for SignatureRole.
+const (
+	Attestation SignatureRole = "attestation"
+	Provenance  SignatureRole = "provenance"
+	Publisher   SignatureRole = "publisher"
+	Registry    SignatureRole = "registry"
+)
+
+// Valid indicates whether the value is a known member of the SignatureRole enum.
+func (e SignatureRole) Valid() bool {
+	switch e {
+	case Attestation:
+		return true
+	case Provenance:
+		return true
+	case Publisher:
+		return true
+	case Registry:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VisibilityLevel.
 const (
 	VisibilityLevelInternal VisibilityLevel = "internal"
@@ -1311,6 +1395,37 @@ type CiPatternSet struct {
 	Include *[]string `json:"include,omitempty"`
 }
 
+// CiPick What the picker picked at the provider (R-CI-038): a tenant, or a repository with a branch and an environment.
+type CiPick struct {
+	// Branch The branch's name; the condition writes it in the profile's ref form.
+	Branch      *string `json:"branch,omitempty"`
+	Environment *string `json:"environment,omitempty"`
+	Repository  *struct {
+		// Id The repository's immutable ID as the job's token carries it.
+		Id   string `json:"id"`
+		Path string `json:"path"`
+	} `json:"repository,omitempty"`
+	Tenant *struct {
+		// Id The tenant's immutable ID as the job's token carries it.
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"tenant,omitempty"`
+
+	// Write The mapping's grants write: the protection claim is pinned where the CI system confirms protection.
+	Write *bool `json:"write,omitempty"`
+}
+
+// CiPickCondition defines model for CiPickCondition.
+type CiPickCondition struct {
+	// Labels The display texts of the IDs the condition compares (Q-CI-84).
+	Labels map[string]string `json:"labels"`
+
+	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
+	Match CiCondition `json:"match"`
+}
+
 // CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
 type CiProvisioning struct {
 	Projects CiProvisioning_Projects `json:"projects"`
@@ -1440,6 +1555,135 @@ type FieldError struct {
 	// Repository On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
 	// (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
 	Repository *string `json:"repository,omitempty"`
+}
+
+// FormatClient defines model for FormatClient.
+type FormatClient struct {
+	// DisplayName The client's name (`Docker CLI (with Buildx)`); the UI names a client it knows by its `id` in the reader's words (R-UI-272).
+	DisplayName string `json:"displayName"`
+
+	// Id The value of `client` of the client setup and the guide (`npm`, `pnpm`, `yarn`, `yarn-classic`).
+	Id string `json:"id"`
+}
+
+// FormatDescriptor defines model for FormatDescriptor.
+type FormatDescriptor struct {
+	// ChecksumSidecars Whether the format answers a checksum file beside a file, its path plus `.sha256`, `.sha512`, `.sha1` or `.md5`, from the
+	// digest Quader computed of the file, and checks an uploaded one against it (R-STOR-010). `true` for the generic format;
+	// `false` for a format whose clients read their digests from its documents.
+	ChecksumSidecars bool `json:"checksumSidecars"`
+
+	// Classes The classes the implementation accepts.
+	Classes []FormatDescriptorClasses `json:"classes"`
+
+	// Clients The native clients of the format (FMT-002), in the format's order. A format with clients ships a
+	// guide for every class and client (R-UI-049, `GET /api/v1/formats/{format}/guide`); empty for a format
+	// without one. generic, addressed with any HTTP client, names curl (R-GENERIC-016).
+	Clients                   []FormatClient `json:"clients"`
+	DefaultMetadataTtlSeconds *int           `json:"defaultMetadataTtlSeconds"`
+	DefaultNotFoundTtlSeconds *int           `json:"defaultNotFoundTtlSeconds"`
+	DisplayName               *string        `json:"displayName,omitempty"`
+	Layout                    string         `json:"layout"`
+
+	// Mirror Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
+	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.
+	Mirror bool   `json:"mirror"`
+	Name   string `json:"name"`
+
+	// Namespaces How the format's package names group into namespaces, each of which has a page (R-UI-220, Q-UI-1290): Ansible Galaxy's
+	// namespace (`acme` of `acme.tools`), npm's scope (`@acme` of `@acme/ui`), every path prefix of an OCI image (`team` and
+	// `team/app` of `team/app/image`). `null` for a format whose names have no such part (NuGet, Debian, generic files).
+	Namespaces *FormatNamespaces `json:"namespaces"`
+
+	// PathPatterns Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no
+	// path (Debian, the ClamAV definitions; R-AUTHZ-005, Q-AUTHZ-343): a grant, a token scope, a CI inline grant or an exposure
+	// rule refuses a path pattern that restricts on such a repository, and a form that edits one for a single repository does
+	// not offer the paths.
+	PathPatterns    bool                           `json:"pathPatterns"`
+	PatternSubject  FormatDescriptorPatternSubject `json:"patternSubject"`
+	PinsAndClaims   bool                           `json:"pinsAndClaims"`
+	PriorityMembers bool                           `json:"priorityMembers"`
+
+	// ProtocolBasePath The client address template; `{project}` and `{key}` are the project and the repository key. `/api/<format>/{project}/{key}/`, or `/v2/{project}/{key}/` for the format that serves the registry root (R-OCI-001).
+	ProtocolBasePath string `json:"protocolBasePath"`
+
+	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
+	// after the format, R-REPO-004), which the create form renders and the service validates a document
+	// against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
+	// a setting of another class answers `not_applicable`. A property with an `enum` carries `x-quader-enum-titles`,
+	// the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
+	// in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
+	// reader. `null` for a format without settings.
+	SettingsSchema *map[string]interface{} `json:"settingsSchema"`
+
+	// SignatureKinds The kinds of signature the format declares (R-SIG-002, R-SIG-022), in the format's order: what a version or a file without a
+	// signature names in its details ("Signatures this format knows: Notation, cosign.", R-SIG-009). Empty for a format that has no
+	// signatures (the ClamAV definitions). `name` is the format's own word for the kind and is not translated.
+	SignatureKinds []FormatSignatureKind `json:"signatureKinds"`
+
+	// SystemOnly Whether the format's only repository is one Quader declares in the project `upstream` (`clamav`, R-CLAMAV-001, ADR-225): no
+	// repository of it is created (`422 validation_failed` with `format_system_only` at `/format`), and the create form does
+	// not offer it.
+	SystemOnly bool `json:"systemOnly"`
+
+	// Unlistable Whether the format's clients fetch every file by its exact address and read no listing (the generic format): a repository of
+	// it may be `unlisted` (R-GENERIC-018). `false` for a format whose clients read a listing (a packument, a tag list, a
+	// `Packages` index), where hiding it would break them.
+	Unlistable bool `json:"unlistable"`
+
+	// UpstreamPresets The well-known public registries of the format's ecosystem, in the format's order (R-REPO-062): the one-click choices of a
+	// remote repository's upstream. Exactly one is the `default`, the upstream an omitted `remote.url` takes; a create whose
+	// `url` equals a preset's and that omits `extraHosts` stores that preset's hosts. Empty for a format without a well-known
+	// upstream, whose remote repositories need a `url`, and for a format without the class `remote`.
+	UpstreamPresets []UpstreamPreset `json:"upstreamPresets"`
+
+	// VulnerabilityScanning Whether stored versions of the format are matched against advisories (the format has the vulnerability adapter, R-VULN-009); a format without it has no vulnerability counts anywhere (R-UI-052).
+	VulnerabilityScanning bool `json:"vulnerabilityScanning"`
+
+	// Wiki Whether the format has wiki content, the documentation Quader serves or shows apart from the files (R-AUTHZ-034):
+	// a repository of such a format has a wiki level of its own that is worth setting. `false` for a format whose
+	// repository serves no documentation; its wiki level then changes nothing.
+	Wiki bool `json:"wiki"`
+}
+
+// FormatDescriptorClasses defines model for FormatDescriptor.Classes.
+type FormatDescriptorClasses string
+
+// FormatDescriptorPatternSubject defines model for FormatDescriptor.PatternSubject.
+type FormatDescriptorPatternSubject string
+
+// FormatList defines model for FormatList.
+type FormatList struct {
+	// BaseUrl The base URL of the endpoint the request arrived on (`server.base_url`, or the base URL of the
+	// endpoint), an origin without a trailing slash; the address a client of a repository is
+	// configured with is this origin plus a format's `protocolBasePath`. `null` when none is
+	// configured: the address is never taken from the `Host` of the request. It is no secret and is
+	// readable by every caller that may call this operation, so a screen needs no other permission
+	// to show a client address (Q-UI-75).
+	BaseUrl *string            `json:"baseUrl"`
+	Formats []FormatDescriptor `json:"formats"`
+}
+
+// FormatNamespaces The rule of a format's namespaces (R-UI-220): a namespace is a prefix of a package name that ends before `separator`, starts
+// with `marker` (`@` of an npm scope, empty for none), and is the first such prefix only unless `nested` (every path prefix of an
+// image). `kind` is the word the screens use.
+type FormatNamespaces struct {
+	Kind      FormatNamespacesKind `json:"kind"`
+	Marker    string               `json:"marker"`
+	Nested    bool                 `json:"nested"`
+	Separator string               `json:"separator"`
+}
+
+// FormatNamespacesKind defines model for FormatNamespaces.Kind.
+type FormatNamespacesKind string
+
+// FormatSignatureKind defines model for FormatSignatureKind.
+type FormatSignatureKind struct {
+	// Name The format's word for the kind ("Notation", "Sigstore bundle", "registry signature").
+	Name string `json:"name"`
+
+	// Role The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
+	Role SignatureRole `json:"role"`
 }
 
 // Job defines model for Job.
@@ -2665,6 +2909,9 @@ type SecretReference struct {
 	File string `json:"file"`
 }
 
+// SignatureRole The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
+type SignatureRole string
+
 // SyncSettings The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which
 // `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the
 // holders of `manage`.
@@ -2678,6 +2925,26 @@ type SyncSettings struct {
 
 	// Paused No sync of the repository starts a run; a run in progress goes on.
 	Paused *bool `json:"paused,omitempty"`
+}
+
+// UpstreamPreset defines model for UpstreamPreset.
+type UpstreamPreset struct {
+	// Default The format's default upstream; exactly one preset of a format has it.
+	Default bool `json:"default"`
+
+	// DisplayName The name of the preset's well-known repository (`Docker Hub`, `Debian security updates`) in English; the UI names it by the preset's `id` in the reader's language (R-UI-272).
+	DisplayName string `json:"displayName"`
+
+	// ExtraHosts The `remote.extraHosts` a repository of this upstream needs, stored with a create whose `url` is this preset's and that
+	// omits `extraHosts` (Q-REPO-322). A host with `sendCredentials: true` runs the registry's token service and receives the
+	// repository's credential (R-OCI-021, R-REPO-033).
+	ExtraHosts []UpstreamPresetHost `json:"extraHosts"`
+
+	// Id Stable within the format (`docker-hub`, `ghcr`).
+	Id string `json:"id"`
+
+	// Url The upstream URL, written as `remote.url` is stored (R-REPO-024), so it compares equal to a stored URL.
+	Url string `json:"url"`
 }
 
 // UpstreamPresetHost defines model for UpstreamPresetHost.
@@ -3010,6 +3277,9 @@ type SetProjectVisibilityParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// CiConditionFromPickJSONRequestBody defines body for CiConditionFromPick for application/json ContentType.
+type CiConditionFromPickJSONRequestBody = CiPick
+
 // CreateCiMappingJSONRequestBody defines body for CreateCiMapping for application/json ContentType.
 type CreateCiMappingJSONRequestBody = CiMappingInput
 
@@ -3021,6 +3291,9 @@ type CreateProjectJSONRequestBody = ProjectInput
 
 // ReplaceProjectJSONRequestBody defines body for ReplaceProject for application/json ContentType.
 type ReplaceProjectJSONRequestBody = ProjectInput
+
+// ProjectCiConditionFromPickJSONRequestBody defines body for ProjectCiConditionFromPick for application/json ContentType.
+type ProjectCiConditionFromPickJSONRequestBody = CiPick
 
 // CreateProjectCiMappingJSONRequestBody defines body for CreateProjectCiMapping for application/json ContentType.
 type CreateProjectCiMappingJSONRequestBody = CiMappingInput
@@ -3306,6 +3579,32 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// CiConditionFromPickWithBody Turn a pick at the provider into a mapping's condition
+	//
+	// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+	// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+	// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+	// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+	// answers `422 pick_not_supported`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+	CiConditionFromPickWithBody(ctx context.Context, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CiConditionFromPick Turn a pick at the provider into a mapping's condition
+	//
+	// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+	// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+	// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+	// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+	// answers `422 pick_not_supported`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+	CiConditionFromPick(ctx context.Context, issuer string, body CiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateCiMappingWithBody Create a mapping
 	//
 	// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
@@ -3380,6 +3679,18 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
 	GetCiIssuer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListFormats List the package formats
+	//
+	// The format catalog (R-REPO-003): for each format the classes the implementation accepts, its
+	// layout, the client address template, the upstream presets of a remote repository (R-REPO-062),
+	// the cache periods and the facts that decide which members of a repository document apply. The list of classes is the single source of truth
+	// for the create form: a class that is not listed answers `422 unsupported_class`. The answer also
+	// carries the `baseUrl` of the endpoint the request arrived on. Any caller; an anonymous caller
+	// only while some repository's artifacts are `public` (`publicContent`, R-AUTH-037), else `401`.
+	//
+	// Corresponds with GET /api/v1/formats (the `ListFormats` operationId).
+	ListFormats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateProjectWithBody Create a project
 	//
@@ -3466,6 +3777,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/projects/{projectKey} (the `ReplaceProject` operationId).
 	ReplaceProject(ctx context.Context, projectKey string, params *ReplaceProjectParams, body ReplaceProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ProjectCiConditionFromPickWithBody Turn a pick at the provider into a condition of the project's mapping
+	//
+	// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+	ProjectCiConditionFromPickWithBody(ctx context.Context, projectKey string, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ProjectCiConditionFromPick Turn a pick at the provider into a condition of the project's mapping
+	//
+	// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+	ProjectCiConditionFromPick(ctx context.Context, projectKey string, issuer string, body ProjectCiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateProjectCiMappingWithBody Create a CI mapping of a project
 	//
@@ -3855,6 +4184,52 @@ type ClientInterface interface {
 	GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
+// CiConditionFromPickWithBody Turn a pick at the provider into a mapping's condition
+//
+// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+// answers `422 pick_not_supported`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+func (c *Client) CiConditionFromPickWithBody(ctx context.Context, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCiConditionFromPickRequestWithBody(c.Server, issuer, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CiConditionFromPick Turn a pick at the provider into a mapping's condition
+//
+// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+// answers `422 pick_not_supported`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+func (c *Client) CiConditionFromPick(ctx context.Context, issuer string, body CiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCiConditionFromPickRequest(c.Server, issuer, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CreateCiMappingWithBody Create a mapping
 //
 // Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
@@ -3990,6 +4365,28 @@ func (c *Client) ReplaceCiMapping(ctx context.Context, issuer string, name strin
 // Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
 func (c *Client) GetCiIssuer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCiIssuerRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFormats List the package formats
+//
+// The format catalog (R-REPO-003): for each format the classes the implementation accepts, its
+// layout, the client address template, the upstream presets of a remote repository (R-REPO-062),
+// the cache periods and the facts that decide which members of a repository document apply. The list of classes is the single source of truth
+// for the create form: a class that is not listed answers `422 unsupported_class`. The answer also
+// carries the `baseUrl` of the endpoint the request arrived on. Any caller; an anonymous caller
+// only while some repository's artifacts are `public` (`publicContent`, R-AUTH-037), else `401`.
+//
+// Corresponds with GET /api/v1/formats (the `ListFormats` operationId).
+func (c *Client) ListFormats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFormatsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -4136,6 +4533,44 @@ func (c *Client) ReplaceProjectWithBody(ctx context.Context, projectKey string, 
 // Corresponds with PUT /api/v1/projects/{projectKey} (the `ReplaceProject` operationId).
 func (c *Client) ReplaceProject(ctx context.Context, projectKey string, params *ReplaceProjectParams, body ReplaceProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReplaceProjectRequest(c.Server, projectKey, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ProjectCiConditionFromPickWithBody Turn a pick at the provider into a condition of the project's mapping
+//
+// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+func (c *Client) ProjectCiConditionFromPickWithBody(ctx context.Context, projectKey string, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProjectCiConditionFromPickRequestWithBody(c.Server, projectKey, issuer, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ProjectCiConditionFromPick Turn a pick at the provider into a condition of the project's mapping
+//
+// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+func (c *Client) ProjectCiConditionFromPick(ctx context.Context, projectKey string, issuer string, body ProjectCiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProjectCiConditionFromPickRequest(c.Server, projectKey, issuer, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4803,6 +5238,53 @@ func (c *Client) GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) 
 	return c.Client.Do(req)
 }
 
+// NewCiConditionFromPickRequest calls the generic CiConditionFromPick builder with application/json body
+func NewCiConditionFromPickRequest(server string, issuer string, body CiConditionFromPickJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCiConditionFromPickRequestWithBody(server, issuer, "application/json", bodyReader)
+}
+
+// NewCiConditionFromPickRequestWithBody constructs an http.Request for the CiConditionFromPick method, with any body, and a specified content type
+func NewCiConditionFromPickRequestWithBody(server string, issuer string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ci/issuers/%s/conditions:from-pick", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCreateCiMappingRequest calls the generic CreateCiMapping builder with application/json body
 func NewCreateCiMappingRequest(server string, issuer string, params *CreateCiMappingParams, body CreateCiMappingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -5171,6 +5653,33 @@ func NewGetCiIssuerRequest(server string, name string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListFormatsRequest constructs an http.Request for the ListFormats method
+func NewListFormatsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/formats")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateProjectRequest calls the generic CreateProject builder with application/json body
 func NewCreateProjectRequest(server string, params *CreateProjectParams, body CreateProjectJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -5365,6 +5874,60 @@ func NewReplaceProjectRequestWithBody(server string, projectKey string, params *
 		req.Header.Set("If-Match", headerParam0)
 
 	}
+
+	return req, nil
+}
+
+// NewProjectCiConditionFromPickRequest calls the generic ProjectCiConditionFromPick builder with application/json body
+func NewProjectCiConditionFromPickRequest(server string, projectKey string, issuer string, body ProjectCiConditionFromPickJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewProjectCiConditionFromPickRequestWithBody(server, projectKey, issuer, "application/json", bodyReader)
+}
+
+// NewProjectCiConditionFromPickRequestWithBody constructs an http.Request for the ProjectCiConditionFromPick method, with any body, and a specified content type
+func NewProjectCiConditionFromPickRequestWithBody(server string, projectKey string, issuer string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/ci/issuers/%s/conditions:from-pick", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -6546,6 +7109,32 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CiConditionFromPickWithBodyWithResponse Turn a pick at the provider into a mapping's condition
+	//
+	// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+	// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+	// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+	// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+	// answers `422 pick_not_supported`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+	CiConditionFromPickWithBodyWithResponse(ctx context.Context, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CiConditionFromPickResponse, error)
+
+	// CiConditionFromPickWithResponse Turn a pick at the provider into a mapping's condition
+	//
+	// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+	// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+	// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+	// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+	// answers `422 pick_not_supported`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+	CiConditionFromPickWithResponse(ctx context.Context, issuer string, body CiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*CiConditionFromPickResponse, error)
+
 	// CreateCiMappingWithBodyWithResponse Create a mapping
 	//
 	// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
@@ -6626,6 +7215,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
 	GetCiIssuerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetCiIssuerResponse, error)
+
+	// ListFormatsWithResponse List the package formats
+	//
+	// The format catalog (R-REPO-003): for each format the classes the implementation accepts, its
+	// layout, the client address template, the upstream presets of a remote repository (R-REPO-062),
+	// the cache periods and the facts that decide which members of a repository document apply. The list of classes is the single source of truth
+	// for the create form: a class that is not listed answers `422 unsupported_class`. The answer also
+	// carries the `baseUrl` of the endpoint the request arrived on. Any caller; an anonymous caller
+	// only while some repository's artifacts are `public` (`publicContent`, R-AUTH-037), else `401`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/formats (the `ListFormats` operationId).
+	ListFormatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFormatsResponse, error)
 
 	// CreateProjectWithBodyWithResponse Create a project
 	//
@@ -6716,6 +7319,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/projects/{projectKey} (the `ReplaceProject` operationId).
 	ReplaceProjectWithResponse(ctx context.Context, projectKey string, params *ReplaceProjectParams, body ReplaceProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceProjectResponse, error)
+
+	// ProjectCiConditionFromPickWithBodyWithResponse Turn a pick at the provider into a condition of the project's mapping
+	//
+	// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+	ProjectCiConditionFromPickWithBodyWithResponse(ctx context.Context, projectKey string, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ProjectCiConditionFromPickResponse, error)
+
+	// ProjectCiConditionFromPickWithResponse Turn a pick at the provider into a condition of the project's mapping
+	//
+	// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+	ProjectCiConditionFromPickWithResponse(ctx context.Context, projectKey string, issuer string, body ProjectCiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*ProjectCiConditionFromPickResponse, error)
 
 	// CreateProjectCiMappingWithBodyWithResponse Create a CI mapping of a project
 	//
@@ -7125,6 +7746,140 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/system/version (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
+}
+
+// CiConditionFromPickResponse401Headers the declared response headers of an HTTP 401 response for CiConditionFromPick
+type CiConditionFromPickResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// CiConditionFromPickResponse429Headers the declared response headers of an HTTP 429 response for CiConditionFromPick
+type CiConditionFromPickResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// CiConditionFromPickResponse503Headers the declared response headers of an HTTP 503 response for CiConditionFromPick
+type CiConditionFromPickResponse503Headers struct {
+	RetryAfter *int
+}
+
+type CiConditionFromPickResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiPickCondition
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CiConditionFromPickResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CiConditionFromPickResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CiConditionFromPickResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CiConditionFromPickResponse) GetJSON200() *CiPickCondition {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CiConditionFromPickResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CiConditionFromPickResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CiConditionFromPickResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CiConditionFromPickResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CiConditionFromPickResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // CreateCiMappingResponse201Headers the declared response headers of an HTTP 201 response for CreateCiMapping
@@ -7791,6 +8546,98 @@ func (r GetCiIssuerResponse) ContentType() string {
 	return ""
 }
 
+// ListFormatsResponse401Headers the declared response headers of an HTTP 401 response for ListFormats
+type ListFormatsResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ListFormatsResponse429Headers the declared response headers of an HTTP 429 response for ListFormats
+type ListFormatsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// ListFormatsResponse503Headers the declared response headers of an HTTP 503 response for ListFormats
+type ListFormatsResponse503Headers struct {
+	RetryAfter *int
+}
+
+type ListFormatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FormatList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListFormatsResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListFormatsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ListFormatsResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFormatsResponse) GetJSON200() *FormatList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListFormatsResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListFormatsResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListFormatsResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListFormatsResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFormatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFormatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFormatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFormatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CreateProjectResponse201Headers the declared response headers of an HTTP 201 response for CreateProject
 type CreateProjectResponse201Headers struct {
 	ETag                *string
@@ -8367,6 +9214,140 @@ func (r ReplaceProjectResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReplaceProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ProjectCiConditionFromPickResponse401Headers the declared response headers of an HTTP 401 response for ProjectCiConditionFromPick
+type ProjectCiConditionFromPickResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ProjectCiConditionFromPickResponse429Headers the declared response headers of an HTTP 429 response for ProjectCiConditionFromPick
+type ProjectCiConditionFromPickResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// ProjectCiConditionFromPickResponse503Headers the declared response headers of an HTTP 503 response for ProjectCiConditionFromPick
+type ProjectCiConditionFromPickResponse503Headers struct {
+	RetryAfter *int
+}
+
+type ProjectCiConditionFromPickResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiPickCondition
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ProjectCiConditionFromPickResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ProjectCiConditionFromPickResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ProjectCiConditionFromPickResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ProjectCiConditionFromPickResponse) GetJSON200() *CiPickCondition {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ProjectCiConditionFromPickResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ProjectCiConditionFromPickResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ProjectCiConditionFromPickResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ProjectCiConditionFromPickResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ProjectCiConditionFromPickResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10963,6 +11944,44 @@ func (r GetVersionResponse) ContentType() string {
 	return ""
 }
 
+// CiConditionFromPickWithBodyWithResponse Turn a pick at the provider into a mapping's condition
+//
+// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+// answers `422 pick_not_supported`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+func (c *ClientWithResponses) CiConditionFromPickWithBodyWithResponse(ctx context.Context, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CiConditionFromPickResponse, error) {
+	rsp, err := c.CiConditionFromPickWithBody(ctx, issuer, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCiConditionFromPickResponse(rsp)
+}
+
+// CiConditionFromPickWithResponse Turn a pick at the provider into a mapping's condition
+//
+// Turns what the picker picked at the provider into a condition (R-CI-038): top-level `equals` leaves on the claims the
+// issuer's profile names, the repository's ID (or without a repository the tenant's), the branch in the profile's ref form
+// with `ref_type` `branch` where the profile has it, the protection claim `true` for `write` where the CI system confirms
+// protection, the environment; and the `labels` of the IDs. It stores nothing. A role the CI system's tokens do not carry
+// answers `422 pick_not_supported`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/conditions:from-pick (the `CiConditionFromPick` operationId).
+func (c *ClientWithResponses) CiConditionFromPickWithResponse(ctx context.Context, issuer string, body CiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*CiConditionFromPickResponse, error) {
+	rsp, err := c.CiConditionFromPick(ctx, issuer, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCiConditionFromPickResponse(rsp)
+}
+
 // CreateCiMappingWithBodyWithResponse Create a mapping
 //
 // Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
@@ -11084,6 +12103,26 @@ func (c *ClientWithResponses) GetCiIssuerWithResponse(ctx context.Context, name 
 		return nil, err
 	}
 	return ParseGetCiIssuerResponse(rsp)
+}
+
+// ListFormatsWithResponse List the package formats
+//
+// The format catalog (R-REPO-003): for each format the classes the implementation accepts, its
+// layout, the client address template, the upstream presets of a remote repository (R-REPO-062),
+// the cache periods and the facts that decide which members of a repository document apply. The list of classes is the single source of truth
+// for the create form: a class that is not listed answers `422 unsupported_class`. The answer also
+// carries the `baseUrl` of the endpoint the request arrived on. Any caller; an anonymous caller
+// only while some repository's artifacts are `public` (`publicContent`, R-AUTH-037), else `401`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/formats (the `ListFormats` operationId).
+func (c *ClientWithResponses) ListFormatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFormatsResponse, error) {
+	rsp, err := c.ListFormats(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFormatsResponse(rsp)
 }
 
 // CreateProjectWithBodyWithResponse Create a project
@@ -11210,6 +12249,36 @@ func (c *ClientWithResponses) ReplaceProjectWithResponse(ctx context.Context, pr
 		return nil, err
 	}
 	return ParseReplaceProjectResponse(rsp)
+}
+
+// ProjectCiConditionFromPickWithBodyWithResponse Turn a pick at the provider into a condition of the project's mapping
+//
+// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+func (c *ClientWithResponses) ProjectCiConditionFromPickWithBodyWithResponse(ctx context.Context, projectKey string, issuer string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ProjectCiConditionFromPickResponse, error) {
+	rsp, err := c.ProjectCiConditionFromPickWithBody(ctx, projectKey, issuer, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseProjectCiConditionFromPickResponse(rsp)
+}
+
+// ProjectCiConditionFromPickWithResponse Turn a pick at the provider into a condition of the project's mapping
+//
+// As `ciConditionFromPick`, for a mapping of the project's tier: an issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick (the `ProjectCiConditionFromPick` operationId).
+func (c *ClientWithResponses) ProjectCiConditionFromPickWithResponse(ctx context.Context, projectKey string, issuer string, body ProjectCiConditionFromPickJSONRequestBody, reqEditors ...RequestEditorFn) (*ProjectCiConditionFromPickResponse, error) {
+	rsp, err := c.ProjectCiConditionFromPick(ctx, projectKey, issuer, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseProjectCiConditionFromPickResponse(rsp)
 }
 
 // CreateProjectCiMappingWithBodyWithResponse Create a CI mapping of a project
@@ -11781,6 +12850,149 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetVersionResponse(rsp)
+}
+
+// ParseCiConditionFromPickResponse parses an HTTP response from a CiConditionFromPickWithResponse call
+func ParseCiConditionFromPickResponse(rsp *http.Response) (*CiConditionFromPickResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CiConditionFromPickResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiPickCondition
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers CiConditionFromPickResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers CiConditionFromPickResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CiConditionFromPickResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseCreateCiMappingResponse parses an HTTP response from a CreateCiMappingWithResponse call
@@ -12519,6 +13731,107 @@ func ParseGetCiIssuerResponse(rsp *http.Response) (*GetCiIssuerResponse, error) 
 	return response, nil
 }
 
+// ParseListFormatsResponse parses an HTTP response from a ListFormatsWithResponse call
+func ParseListFormatsResponse(rsp *http.Response) (*ListFormatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFormatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FormatList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListFormatsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ListFormatsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ListFormatsResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseCreateProjectResponse parses an HTTP response from a CreateProjectWithResponse call
 func ParseCreateProjectResponse(rsp *http.Response) (*CreateProjectResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -13172,6 +14485,149 @@ func ParseReplaceProjectResponse(rsp *http.Response) (*ReplaceProjectResponse, e
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers ReplaceProjectResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseProjectCiConditionFromPickResponse parses an HTTP response from a ProjectCiConditionFromPickWithResponse call
+func ParseProjectCiConditionFromPickResponse(rsp *http.Response) (*ProjectCiConditionFromPickResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ProjectCiConditionFromPickResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiPickCondition
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ProjectCiConditionFromPickResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ProjectCiConditionFromPickResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ProjectCiConditionFromPickResponse503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

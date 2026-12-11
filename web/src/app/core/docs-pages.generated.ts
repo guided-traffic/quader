@@ -255,9 +255,11 @@ export interface DocPages {
     | 'which-ci-issuer-searches-where'
     | 'who-does-what';
   'administer/provisioning-pipelines':
+    | 'a-project-in-one-block'
     | 'choose-the-pipeline'
     | 'remove-a-choice'
     | 'the-jobs-exchange'
+    | 'the-pipelines-job'
     | 'what-the-token-may-do';
   'administer/terraform-provider':
     | 'plan-and-apply'

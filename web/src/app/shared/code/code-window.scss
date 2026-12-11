@@ -134,7 +134,9 @@ quader-code-window {
     min-block-size: 1lh;
     padding-inline-start: calc(var(--code-gutter) + 2ch);
     text-indent: -2ch;
-    white-space: pre-wrap;
+    // break-spaces, not pre-wrap: a run of spaces where the line wraps (a column of aligned values, the spaces before a comment)
+    // wraps with it instead of hanging past the window's edge.
+    white-space: break-spaces;
     overflow-wrap: anywhere;
     counter-increment: code-line;
 

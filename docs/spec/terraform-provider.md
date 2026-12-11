@@ -5,6 +5,9 @@ R-TFP-002, the data source `quader_project` of R-TFP-010) and the repositories (
 sources of R-TFP-010), the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010), and the
 release and the documentation (TFP-6: R-TFP-002); the rest is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17, Q-TFP-21 to
 Q-TFP-27 and Q-TFP-35 to Q-TFP-38 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
+sources of R-TFP-010), the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010), and the module
+and the provisioning snippet (TFP-7: R-TFP-011, R-TFP-012, the data sources `quader_ci_pick` and `quader_format` of R-TFP-010); the rest
+is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17, Q-TFP-21 to Q-TFP-27 and Q-TFP-40 to Q-TFP-43 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
 [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
@@ -391,12 +394,18 @@ level and owners), read in `TestR_TFP_005_AProjectsLifeCycle`; (TFP-4) for `quad
 ([repository_data.go](../../internal/tfprovider/repository_data.go), the members of the resource's table, every one computed; the
 defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_LocalRemoteAndVirtual`; (TFP-5) for
 `quader_ci_issuer` ([ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go): kind, recipe, `issuer`, audiences, pin claims,
-whether it is public and available to projects, its source), read in `TestR_TFP_009_AProjectCiMappingFromAPick`.
+whether it is public and available to projects, its source), read in `TestR_TFP_009_AProjectCiMappingFromAPick`; (TFP-7) for
+`quader_ci_pick` ([ci_pick_data.go](../../internal/tfprovider/ci_pick_data.go)) and `quader_format`
+([format_data.go](../../internal/tfprovider/format_data.go)), read in `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories`.
 
 `quader_project` and `quader_repository` by key; `quader_ci_issuer` by name with its profile, audiences and whether it is public;
 `quader_repository_defaults` by project, format and class, the answer of `GET …/repository-defaults` (R-REPO-063): the suggested key,
 the defaults a create would store (for a remote the default preset's URL) and the installation's registry presets (R-REPO-076), the
-values the module uses.
+values the module uses. `quader_ci_pick` by issuer, the repository's ID and label, the branch, the environment and `write`, with
+`project` the project's route: the answer of `conditions:from-pick` (R-CI-038), the condition as `match` in the server's form and its
+`labels`; it stores nothing. `quader_format` by name: the format's classes, the installation's `base_url`, its `protocol_base_path`
+and `pattern_subject` from `GET /api/v1/formats`, which every token may read, a provisioning token narrowed to projects too
+([Q-TFP-41](#q-tfp-41--the-module-takes-the-condition-and-the-addresses-from-the-server)).
 
 Acceptance criteria:
 
@@ -426,6 +435,29 @@ module "web" {
 It lives under `terraform/modules/quader-project` and is published with the provider's release to Quader's Terraform repository
 through the Terraform format's module upload. Its outputs are the repositories' addresses for a client.
 
+Built (TFP-7, 2026-12-11): [main.tf](../../terraform/modules/quader-project/main.tf),
+[variables.tf](../../terraform/modules/quader-project/variables.tf), [outputs.tf](../../terraform/modules/quader-project/outputs.tf),
+[versions.tf](../../terraform/modules/quader-project/versions.tf), its [README](../../terraform/modules/quader-project/README.md); the
+release archive [hack/release/terraform-module.sh](../../hack/release/terraform-module.sh) (`make terraform-module-archive`); area
+`tfprovider` `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories`, which runs the pinned CLI itself against the provider in
+process: terraform-plugin-testing runs `init` before a step's configuration names a module, and its state checks refuse child modules
+and `for_each` instances.
+
+| Per format `f` | Key | Created |
+|---|---|---|
+| local | `f-local` | always |
+| remote | `f-remote` | where the format has remotes: from `upstreams[f]` (a preset by its display name, or a URL), else the default preset of `quader_repository_defaults`; a password only through the ephemeral `upstream_passwords` into `remote_password_wo` |
+| virtual | `f` | where the format has virtual repositories: over `f-local` and `f-remote`, deploying to `f-local` |
+| CI mapping `publish` | | with `publisher`: the condition of `quader_ci_pick` with `write = true`; one inline grant per format, `read` and `deploy` on `f-local`, every package or path; `enabled` left to the server ([Q-TFP-43](#q-tfp-43--the-modules-mapping-leaves-enabled-to-the-server)) |
+
+- Members are `owners`, `maintainers`, `developers` and `readers`, each `user:<name>` or `group:<name>`; a principal in two lists keeps
+  the higher role. Principals are named by name ([Q-TFP-42](#q-tfp-42--the-module-names-principals-by-name), H-3029).
+- The outputs: `project`; `repositories`, per format the three keys and `address`, the catalog's base URL and protocol base path with
+  the project and the virtual's key (the local's where the format has no virtual); `publisher`, the mapping's ID.
+- The repository's `versions.tf` names the provider's development address `terraform.local/quader/quader`; the release archive writes
+  the published address and that release's version as the provider's lower bound
+  ([Q-TFP-40](#q-tfp-40--the-modules-provider-address-is-written-into-its-release-archive)).
+
 Acceptance criteria:
 
 - The example above with `formats = ["npm"]` creates the project, two members, three repositories and one mapping; a second plan
@@ -439,6 +471,24 @@ provisioning choice: the ID token block or GitHub's permission, the exchange wit
 export of `QUADER_ENDPOINT`, `QUADER_TOKEN` and `TF_TOKEN_<host>`, the `s3` backend block with `use_lockfile = true` and the bucket
 as a placeholder ([formats/terraform.md](formats/terraform.md) Q-TF-19), `terraform init`, `plan` and `apply`, and the closing
 revocation of the token. It holds no secret. The screen of R-CI-040 shows it beside the choice.
+
+Built (TFP-7, 2026-12-11): `tier` on the route ([ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go)), `Snippet` of
+[mappings_snippet.go](../../internal/ci/mappings_snippet.go) and `provisioningScript` of
+[mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)
+([Q-CI-140](ci-federation.md#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route)); unit
+`TestR_TFP_012_TheProvisioningSnippetOfEachKind`; the screen's row in
+[provisioning-list.ts](../../web/src/app/features/ci/provisioning-list.ts) (Q-UI-1921) with its component spec in
+`provisioning.spec.ts`.
+
+- The job pins what the choice pins: GitLab's and GitHub's job name the pinned `environment` and run only on the pinned branch and a
+  protected ref; Bitbucket's step runs on the pinned branch.
+- The backend block is comment lines for the configuration's `backend.tf`, the bucket and the object store's URL as placeholders,
+  the bucket's keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as the CI system's masked variables (GitHub: secrets, passed to the
+  step by name).
+- `plan -out` and `apply` of that plan: the apply does what the log's plan shows.
+- Not verified: that Bitbucket Pipelines starts the step's script in `hashicorp/terraform`, whose entrypoint is `terraform`; GitLab's
+  job clears it with `entrypoint: [""]`, and Bitbucket's step names no entrypoint. Bitbucket installs `curl` and `jq` with `apk` or
+  `apt-get` where the image lacks them, for every format.
 
 Acceptance criteria:
 
@@ -509,6 +559,9 @@ Acceptance criteria:
 | Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document; a condition and a preset in the server's form, against its own code | in-memory structs | 1 to 2; 0.5 measured for the package |
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 30 measured for the eight tests of TFP-3 to TFP-5 (7 the two of TFP-5), plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `tfprovider`, the module | `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories`: the module from its path with `formats = ["npm"]` and a publisher, through the pinned CLI with the provider in process (reattached), then a second plan with `-detailed-exitcode` and the destroy | bytes: one project, two members, three repositories, one mapping; the remote fetches nothing | 4.4 measured; the area 36 measured with it |
+| Unit (`internal/ci`) | `TestR_TFP_012_TheProvisioningSnippetOfEachKind`: the three kinds parse as YAML, name the first audience, the environment, the scope and ttl, the exports, the backend, init, plan, apply and the revocation in that order; the three refusals | strings | under 0.1 |
+| Component (`web`) | the job beside a choice on the provisioning page, read on opening, its failure and Retry | the fakes | under 0.1 |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
 | Unit (`internal/formats/terraform`) | R-TFP-002: the release script with a stand-in executable for two platforms; the publish script against a TLS stand-in of GitHub's ID-token endpoint and of the installation, whose upload the format's own handler answers: `201`, Quader's sums equal the release's, the same files again `200`, the token revoked; without the variables no request | bytes: a stand-in of 28 bytes, zips of a few hundred | under 1; 0.6 and 0.2 measured |
 | Unit (`internal/tools/tfdocs`) | R-TFP-002: the documentation's schema in Terraform's JSON form; `make generate-check` compares the generated pages | in-memory schema | 0.01 measured; the generate about 1 |
@@ -1031,6 +1084,76 @@ the namespace is free, the type is the executable's `terraform-provider-<type>`.
 
 **Applied in the spec:** R-TFP-002.
 
+### Q-TFP-40 · The module's provider address is written into its release archive
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: a module names its provider's source address in `required_providers`. The provider is published to the installation's own
+Terraform repository (Q-TFP-10), whose host and namespace are the installation's; the development address of
+`cmd/terraform-provider-quader` is `terraform.local/quader/quader`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The repository holds the development address; the release archive writes the published one and `version = ">= <release>"` (chosen) | `hack/release/terraform-module.sh <version> <address> <archive>` rewrites exactly one line and fails otherwise | the module is tested from its path against the provider in process; one archive per installation's address | the archive differs from the tree by one line |
+| (b) No `required_providers` in the module; the root module names the provider | | no rewrite | Terraform takes `hashicorp/quader` for an unnamed source and fails at init |
+| (c) A fixed public address | | one archive for every installation | no such registry while Quader is on major version 0 (Q-TFP-10) |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-011.
+
+### Q-TFP-41 · The module takes the condition and the addresses from the server
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: the publisher's mapping needs the condition the screen's pick writes (the CI system's claims for the repository's ID, the
+branch, its protection and the environment), and an output needs a repository's client address. Both are the server's rules: the
+profiles of R-CI-038 and the formats' address templates.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Two data sources: `quader_ci_pick` asks `conditions:from-pick`, `quader_format` reads `GET /api/v1/formats` (chosen) | the module holds neither claims nor templates | one rule, the server's, as the screen uses it; a new CI system or format needs no module release | two reads per plan; the pick needs the project's ID, so a first plan reads it at apply |
+| (b) The claims of each CI system and each format's address in HCL | | no read | a second copy of the server's rules, wrong after the first change of a profile |
+| (c) The caller passes the condition | | | the plain path asks a team for a condition in the server's JSON |
+
+**Choice:** (a). `listFormats` is public, so a provisioning token narrowed to projects reads it too (Q-AUTHZ-450).
+
+**Applied in the spec:** R-TFP-010, R-TFP-011.
+
+### Q-TFP-42 · The module names principals by name
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: H-3029: a principal deleted and created again under its name gets back what the code grants. The module writes members and,
+through the mapping, nothing by principal; its members are the case.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) By name, as the resources (chosen) | `owners = ["group:web-leads"]` | the plain path names what a team knows; the re-grant shows as an add in the plan and in the audit log with the job as actor | H-3029 stays open for the module's members |
+| (b) By the principal's ID from a data source | | a new principal of an old name gets nothing | a lookup per member; no data source reads a group or a user yet; the plain path names IDs |
+| (c) Refuse a principal created after the member | | | the server keeps no creation time a plan could compare |
+
+**Choice:** (a). **Rationale:** what protects is the review of the plan; an ID in the code moves the problem to whoever writes the ID.
+
+**Applied in the spec:** R-TFP-011, H-3029.
+
+### Q-TFP-43 · The module's mapping leaves `enabled` to the server
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: a CI mapping's `enabled` is optional and kept from the server when the code leaves it out (Q-TFP-25). The builder of TFP-5
+left open whether it should default to `true`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `enabled` stays optional and computed; the module does not set it (chosen) | a new mapping is enabled, the server's default | an Owner who disables a compromised pipeline's mapping in the screen keeps it disabled through the next apply | a mapping disabled by mistake shows no drift |
+| (b) Default `true` | | the code is the whole mapping | the next run of the pipeline it should stop enables it again |
+| (c) A module input `enabled` | | | a second switch beside the screen's emergency stop on the plain path |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-009, R-TFP-011.
+
 
 ## What this does not cover
 
@@ -1128,3 +1251,6 @@ commit, so such a person decides what is uploaded, and the next pipeline that ra
 owner sets up the issuer and the mapping; live from then on. What closes it: a tag ruleset on `v*` that lets only the release job create
 tags, and a `ref_protected: true` leaf in the mapping instead of `allow_unprotected_refs`. What shows it: the audit event of the
 exchange and of the upload, whose actor is the job.
+whose actor is the job (Q-AUTHZ-447). The module `quader-project` writes its members the same way (R-TFP-011,
+[Q-TFP-42](#q-tfp-42--the-module-names-principals-by-name)): a group of its `owners` deleted and created again is an Owner again after
+the next apply.

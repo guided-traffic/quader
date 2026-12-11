@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CiApi, CiMapping } from '../../api/ci-api';
+import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { FakeCiApi, sampleIssuer, sampleMapping, sampleProfiles } from '../../api/testing/fakes-ci';
@@ -83,7 +84,7 @@ describe('Provisioning pipelines (R-CI-040, R-UI-035)', () => {
       },
     });
     expect(text(root.querySelector('h1')!)).toBe('Provisioning pipelines 2');
-    const rows = [...root.querySelectorAll('tbody tr')];
+    const rows = [...root.querySelectorAll('tbody tr:not(.expansion)')];
     // Sorted by issuer: gh before gitlab-com.
     expect(rows.map((r) => text(r.querySelector('th .name')!))).toEqual(['acme-corp/infra-terraform', 'acme/customer-portal']);
     expect(rows.map((r) => [...r.querySelectorAll('th .pins .dot-separated > *')].map((e) => text(e)))).toEqual([
@@ -168,6 +169,48 @@ describe('Provisioning pipelines (R-CI-040, R-UI-035)', () => {
     await answerOf(fixture, () => buttonByText(ask, 'Remove').click());
     expect(ci(get).calls).toEqual(['deleteProvisioning gh/infra-terraform-production']);
     expect(text(root)).toContain('No pipeline provisions this installation.');
+  });
+
+  it('R-TFP-012 a row opens its job for the issuer\'s CI system: one line of what to do with it and the file, read on opening', async () => {
+    const { root, fixture, get } = await renderScreen(ProvisioningList, {
+      capabilities: ADMIN,
+      setup: (g) => {
+        ci(g).issuers.push(github);
+        ci(g).mappings = [ghChoice(), glChoice()];
+        ci(g).snippets.set('gh/infra-terraform-production/provisioning', 'name: provision\njobs:\n  provision:\n    environment: production\n');
+      },
+    });
+    const toggles = [...root.querySelectorAll<HTMLButtonElement>('[data-testid="provisioning-job-toggle"]')];
+    expect(toggles.map((b) => b.getAttribute('aria-label'))).toEqual(['Pipeline job of acme-corp/infra-terraform', 'Pipeline job of acme/customer-portal']);
+    expect(toggles.map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+    // Closed, nothing is read and nothing of the job is shown.
+    expect(ci(get).calls).toEqual([]);
+    expect(root.querySelector('[data-testid="provisioning-job"]')).toBeNull();
+
+    await answerOf(fixture, () => toggles[0]!.click());
+    expect(toggles[0]!.getAttribute('aria-expanded')).toBe('true');
+    expect(ci(get).calls).toEqual(['provisioning snippet gh/infra-terraform-production github-actions']);
+    const job = root.querySelector('[data-testid="provisioning-job"]')!;
+    expect(text(job.querySelector('.job-line')!)).toContain('Add this job to .github/workflows/provision.yml of the repository with the Terraform files');
+    const window = job.querySelector('quader-code-window')!;
+    expect(text(window.querySelector('.tab-title')!)).toBe('provision.yml');
+    expect(text(window.querySelector('pre')!)).toContain('environment: production');
+    expect(document.getElementById(toggles[0]!.getAttribute('aria-controls')!)!.classList.contains('open')).toBe(true);
+
+    // The GitLab issuer's job is the .gitlab-ci.yml fragment; a failure says so and reads again on Retry.
+    ci(get).failure = new ApiError(500, { code: 'internal' }, 'r', null, { call: { method: 'GET', path: '/api/v1/ci/issuers/gitlab-com/snippets/gitlab-ci' } });
+    await answerOf(fixture, () => toggles[1]!.click());
+    const second = root.querySelectorAll('[data-testid="provisioning-job"]')[1]!;
+    expect(second.querySelector('quader-error-notice')).not.toBeNull();
+    await answerOf(fixture, () => buttonByText(second as HTMLElement, 'Retry').click());
+    expect(text(second.querySelector('.tab-title')!)).toBe('.gitlab-ci.yml');
+    expect(text(second.querySelector('pre')!)).toContain('terraform apply -input=false quader.tfplan');
+    await expectAccessible(root);
+
+    // Closed again, the region hides it.
+    await answerOf(fixture, () => toggles[0]!.click());
+    expect(toggles[0]!.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelectorAll('[data-testid="provisioning-job"]').length).toBe(1);
   });
 
   it('R-CI-040 a reader without roles:write sees the choices and why it cannot choose or remove one', async () => {

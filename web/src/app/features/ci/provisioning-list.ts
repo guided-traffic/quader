@@ -11,9 +11,11 @@ import { Needs } from '../../shared/access/needs';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
+import { CodeWindow } from '../../shared/code/code-window';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
+import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { factsOf } from './ci-profiles';
@@ -26,11 +28,12 @@ import { choiceWords } from './provisioning-words';
  * repository, the branch, the environment and the issuer), what it administers and its last exchange, read again while the page is seen
  * (R-UI-213); **Choose a pipeline** opens the dialog, whose pipeline comes from the picker; **Remove** asks first and says that the
  * choice's tokens end (Q-CI-128). A connect at the provider leaves the page and comes back with `?choose=<issuer>&connect=…`, which
- * opens the dialog again for that issuer.
+ * opens the dialog again for that issuer. A row's chevron opens the choice's job for its CI system (R-TFP-012, Q-UI-1921): one line
+ * of what to do with it, and the job as the file it belongs in, read when it opens.
  */
 @Component({
   selector: 'quader-ci-provisioning-list',
-  imports: [Busy, DataTable, ErrorNotice, Needs, PageHeader, TimeAgo],
+  imports: [Busy, CodeWindow, DataTable, ErrorNotice, Loading, Needs, PageHeader, TimeAgo],
   template: `
     <quader-page-header
       i18n-heading="@@ci.provisioning.heading"
@@ -81,6 +84,22 @@ import { choiceWords } from './provisioning-words';
       @for (c of rows(); track c.mapping.issuer + '/' + c.mapping.name) {
         <tr>
           <th scope="row">
+            <div class="name-cell">
+              @if (c.job; as job) {
+                <button
+                  type="button"
+                  class="btn btn-tertiary btn-icon on-line"
+                  data-testid="provisioning-job-toggle"
+                  [attr.aria-expanded]="isOpen(c.key)"
+                  [attr.aria-controls]="job.id"
+                  [attr.aria-label]="jobLabel(c.words.pipeline)"
+                  [title]="jobLabel(c.words.pipeline)"
+                  (click)="toggle(c.key, c.mapping.issuer, c.mapping.name, job.kind)"
+                >
+                  <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
+                </button>
+              }
+              <span class="name-text">
             <span class="name" translate="no">{{ c.words.pipeline }}</span>
             @if (!c.mapping.enabled) {
               &ngsp;<span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.provisioning.disabled">Disabled</ng-container></span>
@@ -102,6 +121,8 @@ import { choiceWords } from './provisioning-words';
                 ><span i18n="@@ci.provisioning.no-environment">Every job of this branch provisions. Pin an environment to let only the deployment job do it.</span></span
               >
             }
+              </span>
+            </div>
           </th>
           <td class="scope wrap">
             @if (c.projects; as ps) {
@@ -133,6 +154,33 @@ import { choiceWords } from './provisioning-words';
             </td>
           }
         </tr>
+        @if (c.job; as job) {
+          <tr class="expansion">
+            <td [attr.colspan]="columns().length">
+              <div [id]="job.id" class="collapse-region" [class.open]="isOpen(c.key)">
+                <div>
+                  @if (isOpen(c.key)) {
+                    <div class="fold" data-testid="provisioning-job">
+                      <p class="job-line">
+                        <ng-container i18n="@@ci.provisioning.job-line"
+                          >Add this job to <code translate="no">{{ job.file }}</code> of the repository with the Terraform files, and the
+                          state's block from its comment to <span class="with-stop"><code translate="no">backend.tf</code>.</span></ng-container
+                        >&ngsp;<a [href]="jobManual" target="_blank" rel="noopener" i18n="@@ci.provisioning.job-manual">What the job does</a>
+                      </p>
+                      @if (jobError(c.key); as e) {
+                        <quader-error-notice [error]="e" (retry)="readJob(c.key, c.mapping.issuer, c.mapping.name, job.kind)" />
+                      } @else if (jobText(c.key); as text) {
+                        <quader-code-window [content]="text" language="yaml" [fileName]="job.name" [copyLabel]="copyJob" />
+                      } @else {
+                        <quader-loading i18n="@@ci.provisioning.job-loading">Loading the pipeline's job.</quader-loading>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </td>
+          </tr>
+        }
       }
     </quader-data-table>
   `,
@@ -144,6 +192,31 @@ import { choiceWords } from './provisioning-words';
     }
     .name {
       overflow-wrap: anywhere;
+    }
+    .name-cell {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-1);
+    }
+    .name-cell > .btn {
+      flex: none;
+    }
+    .name-text {
+      min-inline-size: 0;
+    }
+    tr.expansion > td {
+      padding: 0;
+      border-block-end: 0;
+    }
+    .fold {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-3);
+      padding: var(--quader-space-2) var(--quader-space-4) var(--quader-space-4);
+    }
+    .job-line {
+      margin: 0;
+      max-inline-size: var(--quader-settings-measure);
     }
     .pins {
       display: block;
@@ -183,13 +256,19 @@ export class ProvisioningList {
   protected readonly error = signal<ApiError | null>(null);
   protected readonly removing = signal<string | null>(null);
   protected readonly opening = signal(false);
+  /** The rows whose job is open, and the jobs and failures read for them, by `issuer/name`. */
+  private readonly open = signal<ReadonlySet<string>>(new Set());
+  private readonly jobs = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly jobErrors = signal<ReadonlyMap<string, ApiError>>(new Map());
+  protected readonly copyJob = $localize`:@@ci.provisioning.job-copy:Copy the job`;
 
   /** A choice's writes declare `roles:write` and ask `ci:write` besides (R-CI-040): the role `admin` holds both. */
   protected readonly writable = computed(() => this.session.has('ci:write') && this.session.has('roles:write'));
   protected readonly manual = docHref('administer/provisioning-pipelines');
+  protected readonly jobManual = docHref('administer/provisioning-pipelines', 'the-pipelines-job');
   protected readonly caption = $localize`:@@ci.provisioning.caption:Pipelines that provision this installation`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'pipeline', label: $localize`:@@ci.provisioning.col.pipeline:Pipeline`, width: '12rem', prefer: true },
+    { id: 'pipeline', label: $localize`:@@ci.provisioning.col.pipeline:Pipeline`, width: '14rem', prefer: true },
     {
       id: 'scope',
       label: $localize`:@@ci.provisioning.col.scope:Administers`,
@@ -206,9 +285,13 @@ export class ProvisioningList {
       const facts = factsOf(this.profiles(), this.issuers().find((i) => i.name === m.issuer) ?? null);
       const words = choiceWords(m, facts);
       const projects = m.provisioning?.projects ?? 'all';
+      const kind = facts.profile?.snippet ?? null;
+      const key = `${m.issuer}/${m.name}`;
       return {
-        key: `${m.issuer}/${m.name}`,
+        key,
         mapping: m,
+        // The job where the issuer's CI system has a snippet and the reader reads CI settings (the route asks ci:read).
+        job: kind && this.session.has('ci:read') ? jobOf(kind, this.choices().indexOf(m)) : null,
         words,
         projects: projects === 'all' ? null : projects,
         // Only where the CI system names an environment (Q-CI-125): elsewhere there is none to pin.
@@ -247,6 +330,41 @@ export class ProvisioningList {
     this.profiles.set(profiles);
     this.choices.set(choices);
     this.loaded.set(true);
+  }
+
+  protected isOpen(key: string): boolean {
+    return this.open().has(key);
+  }
+  protected jobText(key: string): string | null {
+    return this.jobs().get(key) ?? null;
+  }
+  protected jobError(key: string): ApiError | null {
+    return this.jobErrors().get(key) ?? null;
+  }
+  protected jobLabel(pipeline: string): string {
+    return $localize`:@@ci.provisioning.job-of:Pipeline job of ${pipeline}:pipeline:`;
+  }
+
+  /** Opens or closes a row's job; an opening reads it, so it follows a choice changed since. */
+  protected toggle(key: string, issuer: string, name: string, kind: string): void {
+    const opening = !this.open().has(key);
+    this.open.update((s) => {
+      const next = new Set(s);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+    if (opening) void this.readJob(key, issuer, name, kind);
+  }
+
+  protected async readJob(key: string, issuer: string, name: string, kind: string): Promise<void> {
+    this.jobErrors.update((m) => without(m, key));
+    try {
+      const text = await this.api.provisioningSnippet(issuer, name, kind);
+      this.jobs.update((m) => new Map(m).set(key, text));
+    } catch (e) {
+      this.jobs.update((m) => without(m, key));
+      this.jobErrors.update((m) => new Map(m).set(key, asApiError(e)));
+    }
   }
 
   /** Back from a connect at the provider: the dialog opens again for the issuer, and the query of the bounce is removed. */
@@ -303,4 +421,27 @@ export class ProvisioningList {
       this.removing.set(null);
     }
   }
+}
+
+/** The file a CI system's job belongs in, by the snippet's kind (R-CI-027). File names: not translated. */
+const JOB_FILES: Readonly<Record<string, string>> = {
+  'gitlab-ci': '.gitlab-ci.yml',
+  'github-actions': '.github/workflows/provision.yml',
+  'bitbucket-pipelines': 'bitbucket-pipelines.yml',
+};
+
+/**
+ * A row's job: the snippet's kind, the file's path in the repository for the line above the window, its name for the window's tab and
+ * its download (a path in the tab is cut by the window's buttons at 390 px), and the region's id.
+ */
+function jobOf(kind: string, index: number): { kind: string; file: string; name: string; id: string } {
+  const file = JOB_FILES[kind] ?? kind;
+  return { kind, file, name: file.slice(file.lastIndexOf('/') + 1), id: `provisioning-job-${index}` };
+}
+
+function without<V>(m: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> {
+  if (!m.has(key)) return m;
+  const next = new Map(m);
+  next.delete(key);
+  return next;
 }

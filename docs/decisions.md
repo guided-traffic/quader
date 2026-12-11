@@ -4327,6 +4327,41 @@ token as a secret: a long-lived credential. A failing step without the variables
 **Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-002; [formats/terraform.md](spec/formats/terraform.md) R-TF-006,
 Q-TF-8; [ci-federation.md](spec/ci-federation.md) R-CI-007.
 
+### ADR-350 · The module quader-project asks the server for its condition and addresses, and a choice's job is a tier of the snippet
+
+**Status:** Decided by the development agent on 2026-12-11, building the module and the provisioning snippet
+([Q-TFP-40](spec/terraform-provider.md#q-tfp-40--the-modules-provider-address-is-written-into-its-release-archive) to
+[Q-TFP-43](spec/terraform-provider.md#q-tfp-43--the-modules-mapping-leaves-enabled-to-the-server),
+[Q-CI-140](spec/ci-federation.md#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route),
+[Q-UI-1921](spec/api-and-ui.md#q-ui-1921--a-provisioning-choices-job-opens-in-its-row)).
+
+**Context.** The module gives a team the plain path in one block: a project, its members, per format a local, a remote and a virtual
+repository, and a CI mapping for the pipeline that publishes. The mapping's condition is the CI system's claims for a repository, a
+branch and an environment, which the screen's pick derives on the server (R-CI-038); a repository's client address is a template of
+the format's catalog. A provisioning choice (R-CI-040) needs its own pipeline job, which no snippet wrote.
+
+**Decision.**
+- Two data sources ask the server: `quader_ci_pick` for the pick's condition and labels, `quader_format` for a format's classes and
+  address. The module holds no claim and no template.
+- The module names principals by name, as the resources do (H-3029 stays open for it), and leaves a mapping's `enabled` to the server,
+  so the screen's emergency stop outlives the next apply.
+- The repository's module names the provider's development address; `hack/release/terraform-module.sh` writes the published address
+  and the release as its lower bound into the archive the module upload takes.
+- The job of a choice is `tier=provisioning` on the snippet route: the exchange with `scope=admin read` and the choice's lifetime, the
+  provider's endpoint, the `s3` backend as comment lines for `backend.tf`, `plan -out` and `apply`, the choice's environment and
+  branch on the job. The provisioning page opens it in the choice's row as the shared code window.
+
+**Consequences.** A new CI system or format needs no module release. A first plan reads the pick at apply, since it names the project's
+ID. The module's test runs the CLI itself: terraform-plugin-testing neither installs a module nor reads a state with child modules or
+`for_each`. Bitbucket's start of a script in `hashicorp/terraform` is not verified.
+
+**Alternatives considered.** Claims and address templates in HCL: a second copy of the server's rules. A default `enabled = true`: the
+next run enables what an Owner stopped. A route of its own for a choice's job: a second declaration of the same answer. A job assembled
+in the screen: a second copy of each CI system's exchange.
+
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-010 to R-TFP-012, [ci-federation.md](spec/ci-federation.md)
+R-CI-027, R-CI-040, [api-and-ui.md](spec/api-and-ui.md) R-UI-035.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -12406,10 +12441,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-109 questions on [spec/ci-federation.md](spec/ci-federation.md).
+110 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 109 questions</summary>
+<summary>Q-CI: 110 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12522,6 +12557,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-133](spec/ci-federation.md#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager) | The hidden job installs curl and jq with the image's own package manager | Decided by the development agent on 2026-12-10 | (a) `apk add` when the image has `apk`, else `apt-get` as before | — |
 | [Q-CI-136](spec/ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path) | What a choice administers is chosen in the plain path | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The pipeline and what it administers in the form, "All configuration" the value of the field; name, reads, lifetime and description behind **More settings** | — |
 | [Q-CI-137](spec/ci-federation.md#q-ci-137--the-screen-fills-in-a-choices-name-priority-and-reads) | The screen fills in a choice's name, priority and reads | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The screen fills them in, editable behind **More settings** | — |
+| [Q-CI-140](spec/ci-federation.md#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route) | The snippet of a provisioning choice is a tier of the snippet route | Decided by the development agent on 2026-12-11 | (a) `tier=provisioning` on the instance route | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
 
 </details>
 
@@ -14950,10 +14986,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-31 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+35 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 31 questions</summary>
+<summary>Q-TFP: 35 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14988,15 +15024,19 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-36](spec/terraform-provider.md#q-tfp-36--the-release-job-signs-in-with-its-id-token-and-reads-the-installation-from-two-variables) | The release job signs in with its ID token and reads the installation from two variables | Decided by the development agent on 2026-12-11 | (a) GitHub's ID token, exchanged at the installation for a CI token (R-CI-007); `QUADER_URL` and `QUADER_TERRAFORM_REPOSITORY` as repository variables; without them a notice and no publish | [ADR-349](#adr-349--the-providers-release-is-built-from-the-tag-uploaded-unsigned-with-the-jobs-id-token-and-documented-from-its-own-schema) |
 | [Q-TFP-37](spec/terraform-provider.md#q-tfp-37--the-documentation-is-written-from-the-providers-schema-read-in-process) | The documentation is written from the provider's schema, read in process | Decided by the development agent on 2026-12-11 | (a) `internal/tools/tfdocs` reads the schema from the provider in process, writes it in the form of `terraform providers schema -json` and hands it to `tfplugindocs` | [ADR-349](#adr-349--the-providers-release-is-built-from-the-tag-uploaded-unsigned-with-the-jobs-id-token-and-documented-from-its-own-schema) |
 | [Q-TFP-38](spec/terraform-provider.md#q-tfp-38--the-providers-namespace-and-type-are-both-quader) | The provider's namespace and type are both quader | Decided by the development agent on 2026-12-11 | (a) Namespace `quader`, type `quader` | [ADR-349](#adr-349--the-providers-release-is-built-from-the-tag-uploaded-unsigned-with-the-jobs-id-token-and-documented-from-its-own-schema) |
+| [Q-TFP-40](spec/terraform-provider.md#q-tfp-40--the-modules-provider-address-is-written-into-its-release-archive) | The module's provider address is written into its release archive | Decided by the development agent on 2026-12-11 | (a) The repository holds the development address; the release archive writes the published one and `version = ">= <release>"` | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
+| [Q-TFP-41](spec/terraform-provider.md#q-tfp-41--the-module-takes-the-condition-and-the-addresses-from-the-server) | The module takes the condition and the addresses from the server | Decided by the development agent on 2026-12-11 | (a) Two data sources: `quader_ci_pick` asks `conditions:from-pick`, `quader_format` reads `GET /api/v1/formats` | — |
+| [Q-TFP-42](spec/terraform-provider.md#q-tfp-42--the-module-names-principals-by-name) | The module names principals by name | Decided by the development agent on 2026-12-11 | (a) By name, as the resources | — |
+| [Q-TFP-43](spec/terraform-provider.md#q-tfp-43--the-modules-mapping-leaves-enabled-to-the-server) | The module's mapping leaves `enabled` to the server | Decided by the development agent on 2026-12-11 | (a) `enabled` stays optional and computed; the module does not set it | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
 
 </details>
 
 ### Q-UI
 
-978 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+979 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 978 questions</summary>
+<summary>Q-UI: 979 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15978,6 +16018,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1913](spec/api-and-ui.md#q-ui-1913--a-choice-saved-with-a-warning-keeps-the-dialog-open-with-it) | A choice saved with a warning keeps the dialog open with it | Decided by the development agent on 2026-12-10 | (a); the row says the same under the pipeline while the choice has no environment. | — |
 | [Q-UI-1914](spec/api-and-ui.md#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route) | A provisioning choice is managed on its own page and addressed by its own route | Decided by the development agent on 2026-12-10 | (a) The Mappings tab leaves the choices out; the CI view's **Edit** of a choice opens Provisioning pipelines, its enable and delete use the choice's own route | — |
 | [Q-UI-1915](spec/api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline) | A marked object says so in one line, and each act that takes its access away names the pipeline | Decided by the development agent | (a) One muted line under the heading, the member's in its row; the pipeline's sentence added to the act's confirmation; a confirmation of its own only where the act had none | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
+| [Q-UI-1921](spec/api-and-ui.md#q-ui-1921--a-provisioning-choices-job-opens-in-its-row) | A provisioning choice's job opens in its row | Decided by the development agent on 2026-12-11 | (a) A chevron in the row opens a region under it: one line (the file it goes in, and the state's block for `backend.tf`) and the job as `<quader-code-window>` named after that file | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
 
 </details>
 

@@ -16,30 +16,49 @@
       - columnheader "Last exchange"
       - columnheader "Actions"
   - rowgroup:
-    - row "acme-corp/infra-terraform · github-acme · branch main · environment production All configuration <time> Remove acme-corp/infra-terraform":
-      - rowheader "acme-corp/infra-terraform · github-acme · branch main · environment production"
-      - cell "All configuration"
-      - cell "<time>":
+    - row "Pipeline job of acme-corp/infra-terraform acme-corp/infra-terraform · github-acme · branch main · environment production Administers All configuration Last exchange <time> Remove acme-corp/infra-terraform":
+      - rowheader "Pipeline job of acme-corp/infra-terraform acme-corp/infra-terraform · github-acme · branch main · environment production":
+        - button "Pipeline job of acme-corp/infra-terraform"
+        - text: acme-corp/infra-terraform · github-acme · branch main · environment production
+      - cell "Administers All configuration"
+      - cell "Last exchange <time>":
+        - text: Last exchange
         - time: <time>
       - cell "Remove acme-corp/infra-terraform":
         - button "Remove acme-corp/infra-terraform"
-    - row "acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required Projects platform-shared-services, landing-zone-*, team-payments-*, team-checkout-*, observability-stack <time> Remove acme-corp/platform-infrastructure-landing-zones-eu-central":
-      - rowheader "acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required"
-      - cell "Projects platform-shared-services, landing-zone-*, team-payments-*, team-checkout-*, observability-stack"
-      - cell "<time>":
+    - row:
+      - cell
+    - row "Pipeline job of acme-corp/platform-infrastructure-landing-zones-eu-central acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required Administers Projects platform-shared-services, landing-zone-*, team-payments-*, team-checkout-*, observability-stack Last exchange <time> Remove acme-corp/platform-infrastructure-landing-zones-eu-central":
+      - rowheader "Pipeline job of acme-corp/platform-infrastructure-landing-zones-eu-central acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required":
+        - button "Pipeline job of acme-corp/platform-infrastructure-landing-zones-eu-central"
+        - text: acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required
+      - cell "Administers Projects platform-shared-services, landing-zone-*, team-payments-*, team-checkout-*, observability-stack"
+      - cell "Last exchange <time>":
+        - text: Last exchange
         - time: <time>
       - cell "Remove acme-corp/platform-infrastructure-landing-zones-eu-central":
         - button "Remove acme-corp/platform-infrastructure-landing-zones-eu-central"
-    - row "acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it. Projects customer-portal, team-* Never Remove acme/customer-portal/web-frontend":
-      - rowheader "acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it."
-      - cell "Projects customer-portal, team-*"
-      - cell "Never"
+    - row:
+      - cell
+    - row "Pipeline job of acme/customer-portal/web-frontend acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it. Administers Projects customer-portal, team-* Last exchange Never Remove acme/customer-portal/web-frontend":
+      - rowheader "Pipeline job of acme/customer-portal/web-frontend acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it.":
+        - button "Pipeline job of acme/customer-portal/web-frontend"
+        - text: acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it.
+      - cell "Administers Projects customer-portal, team-*"
+      - cell "Last exchange Never"
       - cell "Remove acme/customer-portal/web-frontend":
         - button "Remove acme/customer-portal/web-frontend"
-    - row "platform/quader-config · gitlab-onprem · branch main · environment quader Projects build-* <time> Remove platform/quader-config":
-      - rowheader "platform/quader-config · gitlab-onprem · branch main · environment quader"
-      - cell "Projects build-*"
-      - cell "<time>":
+    - row:
+      - cell
+    - row "Pipeline job of platform/quader-config platform/quader-config · gitlab-onprem · branch main · environment quader Administers Projects build-* Last exchange <time> Remove platform/quader-config":
+      - rowheader "Pipeline job of platform/quader-config platform/quader-config · gitlab-onprem · branch main · environment quader":
+        - button "Pipeline job of platform/quader-config"
+        - text: platform/quader-config · gitlab-onprem · branch main · environment quader
+      - cell "Administers Projects build-*"
+      - cell "Last exchange <time>":
+        - text: Last exchange
         - time: <time>
       - cell "Remove platform/quader-config":
         - button "Remove platform/quader-config"
+    - row:
+      - cell

@@ -2878,7 +2878,10 @@ mapping that names none (patterns, classes, templates, policies) gets a placehol
 `~/.terraformrc` for a host with a port, and says how a host is bound when none is; its GitLab job is the stage `provision` on the image
 `hashicorp/terraform` with its entrypoint cleared, and the hidden job `.quader` installs curl and jq with `apk` on an Alpine image
 ([Q-CI-133](#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager)). The UI shows it on the CI identity screen
-([api-and-ui.md](api-and-ui.md), UI-049) with a copy button.
+([api-and-ui.md](api-and-ui.md), UI-049) with a copy button. With `tier=provisioning`, `mapping` names a provisioning choice of the
+issuer (R-CI-040) and the snippet is its Terraform job ([terraform-provider.md](terraform-provider.md) R-TFP-012,
+[Q-CI-140](#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route)), built on 2026-12-11 (TFP-7). Bitbucket's
+step installs curl and jq where its image lacks them, for every format.
 
 **Acceptance criteria**
 
@@ -3427,8 +3430,9 @@ of a person or a service account.
   of this branch provisions. Pin an environment to let only the deployment job do it." Behind **More settings**: its name, what it
   also reads (the installation's Terraform repositories filled in), the token's maximum lifetime, a description
   ([Q-CI-137](#q-ci-137--the-screen-fills-in-a-choices-name-priority-and-reads)). A choice is not edited: it is removed and chosen
-  again. Removing a choice says that its tokens end. The snippet per row
-  ([terraform-provider.md](terraform-provider.md) R-TFP-012) is not built.
+  again. Removing a choice says that its tokens end. A row's chevron opens the choice's job for its issuer's CI system
+  ([terraform-provider.md](terraform-provider.md) R-TFP-012, [Q-UI-1921](api-and-ui.md#q-ui-1921--a-provisioning-choices-job-opens-in-its-row)):
+  one line of where it goes and the file.
 
 Built: the tier and its routes ([mappings_provisioning.go](../../internal/ci/mappings_provisioning.go),
 [ci_provisioning_api.go](../../internal/api/v1/ci_provisioning_api.go)), the save rules
@@ -3440,7 +3444,7 @@ audit events (`actor.ci`, [event.go](../../internal/audit/event.go)), the end of
 ([revoke.go](../../internal/ci/revoke.go)), the screen ([provisioning-list.ts](../../web/src/app/features/ci/provisioning-list.ts),
 [provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts),
 [provisioning-words.ts](../../web/src/app/features/ci/provisioning-words.ts),
-[provisioning.spec.ts](../../web/src/app/features/ci/provisioning.spec.ts)). Missing: the snippet per row (R-TFP-012).
+[provisioning.spec.ts](../../web/src/app/features/ci/provisioning.spec.ts)), the snippet per row (TFP-7, 2026-12-11, R-TFP-012).
 
 **Acceptance criteria**
 
@@ -6683,6 +6687,34 @@ The Terraform job's image, `hashicorp/terraform`, is Alpine, which has no `apt-g
 between the two families of images, and it runs only when a tool is missing.
 
 **Applied in the spec:** R-CI-027, the reference pipeline of the [Examples](#examples); [mappings_snippet.go](../../internal/ci/mappings_snippet.go) `renderSnippet`.
+
+### Q-CI-140 · The snippet of a provisioning choice is a tier of the snippet route
+
+Status: **Decided by the development agent on 2026-12-11** (TFP-7) — selected from the options below; it stands until the owner objects.
+
+R-TFP-012 asks for the job of a provisioning choice. The snippet route names a mapping of the system tier, the project route one of the
+project's tier; a choice is a mapping of the tier `provisioning` (R-CI-040).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `tier=provisioning` on the instance route (chosen) | `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}?tier=provisioning&mapping=<choice>`; the format is `terraform`, its default; another format, or the tier with a project, is `422` on `/format` or `/tier` | one route and one renderer for every snippet; the permission is the route's (`ci:read`) | one query parameter more |
+| (b) `GET /api/v1/ci/provisioning/{issuer}/{name}/snippets/{kind}` | | beside the choice's own routes | a second route and declaration of the same answer |
+| (c) The screen assembles the job | | | a second copy of each CI system's exchange in TypeScript |
+
+The job of a choice differs from a mapping's Terraform job where a choice needs it:
+
+- the exchange asks `scope=admin read` (Q-CI-121) and the choice's `maxTtlSeconds` as `ttl`;
+- the job exports `QUADER_ENDPOINT` for the provider beside `QUADER_TOKEN` and `TF_TOKEN_<host>`;
+- the `s3` backend is comment lines for the configuration's `backend.tf`, not part of the pipeline file;
+- `plan -out` then `apply` of that plan;
+- the job names the environment the choice pins and runs on its branch, protected (GitLab: `rules`, GitHub: `environment` and
+  `if: github.ref_protected`), so a job that runs is a job the choice admits;
+- GitHub passes the bucket's keys from the repository's secrets to Terraform's step by name.
+
+**Choice:** (a).
+
+**Applied in the spec:** R-CI-027, R-CI-040, [terraform-provider.md](terraform-provider.md) R-TFP-012;
+[mappings_snippet.go](../../internal/ci/mappings_snippet.go) `Snippet`.
 
 ## What this does not cover
 

@@ -53,13 +53,27 @@ func protocolBase(tmpl string, r qname.Repo) string {
 }
 
 // Snippet renders the CI snippet of a mapping as text/plain. The mapping must exist on the issuer, in the
-// tier of req.Project (the system tier when it is empty); a project's form is the handler's call of GetIn first.
+// tier of req.Project (the system tier when it is empty) or, with req.Tier, among the issuer's provisioning choices; a
+// project's form is the handler's call of GetIn first.
 func (s *MappingService) Snippet(ctx context.Context, issuer string, req SnippetRequest) (string, error) {
+	provisioning := req.Tier == TierProvisioning
 	format := req.Format
-	if format == "" {
+	switch {
+	case format == "" && provisioning:
+		format = FormatTerraform
+	case format == "":
 		format = FormatNPM
 	}
 	var bad []errs.FieldError
+	switch {
+	case req.Tier != "" && !provisioning:
+		bad = append(bad, field("/tier", "invalid_value", "The one tier a snippet names is provisioning; without it the snippet is of the system tier's mapping."))
+	case provisioning && req.Project != "":
+		bad = append(bad, field("/tier", "invalid_value", "A project has no provisioning choice."))
+	case provisioning && format != FormatTerraform:
+		// Q-CI-140: a provisioning choice's job runs Terraform or OpenTofu with Quader's provider.
+		bad = append(bad, field("/format", "invalid_value", "The job of a provisioning choice runs Terraform: format=terraform."))
+	}
 	if !slices.Contains(SnippetKinds(), req.Kind) {
 		bad = append(bad, field("/kind", "invalid_value", "The snippet kinds are gitlab-ci, github-actions and bitbucket-pipelines."))
 	}
@@ -73,14 +87,16 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		return "", err
 	}
 	tier := TierSystem
-	if req.Project != "" {
+	switch {
+	case provisioning:
+		tier = TierProvisioning
+	case req.Project != "":
 		tier = ProjectTier(req.Project)
 	}
 	m, err := s.get(ctx, issuer, tier, req.Mapping)
 	if err != nil {
 		return "", err
 	}
-	var audience string
 	var is Issuer
 	var formats map[qname.Repo]string
 	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
@@ -113,25 +129,37 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		if is.Profile().Snippet != req.Kind {
 			return mappingViolation([]errs.FieldError{field("/kind", "kind_not_available", "The snippet "+req.Kind+" is not offered for this issuer: each CI system has its own, and a generic issuer's job side is a page of the manual.")})
 		}
-		if len(is.AllowedAudiences) > 0 {
-			audience = is.AllowedAudiences[0]
-		}
 		return nil
 	})
 	if err != nil {
 		return "", err
 	}
-	in := snippetInput{
-		BaseURL: strings.TrimRight(s.o.BaseURL, "/"), Audience: audience, Issuer: issuer, Mapping: m, Format: format, Formats: formats,
-		Roles: is.Profile().Roles, Registry: req.Registry,
+	req.Format = format
+	return renderKind(req.Kind, snippetInputOf(s.o.BaseURL, is, m, formats, req)), nil
+}
+
+// snippetInputOf is what a snippet is rendered from: the issuer's first allowed audience, the one a job asks for, and its profile's
+// roles; the mapping; the formats of the repositories its grants name.
+func snippetInputOf(baseURL string, is Issuer, m Mapping, formats map[qname.Repo]string, req SnippetRequest) snippetInput {
+	var audience string
+	if len(is.AllowedAudiences) > 0 {
+		audience = is.AllowedAudiences[0]
 	}
-	switch req.Kind {
+	return snippetInput{
+		BaseURL: strings.TrimRight(baseURL, "/"), Audience: audience, Issuer: is.Name, Mapping: m, Format: req.Format, Formats: formats,
+		Roles: is.Profile().Roles, Registry: req.Registry, Provisioning: req.Tier == TierProvisioning,
+	}
+}
+
+// renderKind renders the snippet of the kind: GitLab's, GitHub's or Bitbucket's file.
+func renderKind(kind string, in snippetInput) string {
+	switch kind {
 	case SnippetGitHubActions:
-		return renderGitHubSnippet(in), nil
+		return renderGitHubSnippet(in)
 	case SnippetBitbucketPipelines:
-		return renderBitbucketSnippet(in), nil
+		return renderBitbucketSnippet(in)
 	}
-	return renderSnippet(in), nil
+	return renderSnippet(in)
 }
 
 type snippetInput struct {
@@ -147,6 +175,9 @@ type snippetInput struct {
 	Roles claims.Roles
 	// Registry is SnippetRequest.Registry: the bound host of a Terraform repository and its token variable.
 	Registry func(qname.Repo) (host, tokenVariable string)
+	// Provisioning is the job of a provisioning choice (terraform-provider.md R-TFP-012, Q-CI-140): the exchange asks for
+	// admin read and the choice's lifetime, the job exports the provider's endpoint and runs init, plan and apply.
+	Provisioning bool
 }
 
 // literalRepositories are the repositories the mapping's inline grants name literally, in the order of the
@@ -182,7 +213,7 @@ func renderSnippet(in snippetInput) string {
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
-	w("# Quader: CI snippet for the mapping %q of the CI issuer %q (%s).", in.Mapping.Name, in.Issuer, in.Format)
+	w("# Quader: CI snippet for %s %q of the CI issuer %q (%s).", in.what(), in.Mapping.Name, in.Issuer, in.Format)
 	w("# It holds no secret. The ID token and the CI token exist only inside the job; the CI token is revoked as its last step.")
 	w("stages: [%s]", in.stage())
 	w("")
@@ -196,18 +227,9 @@ func renderSnippet(in snippetInput) string {
 	w("      aud: %s", in.Audience)
 	w("  before_script:")
 	w("    - |")
-	w("      if ! command -v jq >/dev/null || ! command -v curl >/dev/null; then")
-	w("        if command -v apk >/dev/null; then apk add -q --no-cache curl jq ca-certificates >/dev/null")
-	w("        else apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates >/dev/null; fi")
-	w("      fi")
+	lines(&b, "      ", installTools())
 	w("    - |")
-	w(`      response="$(printf '%%s' "$QUADER_ID_TOKEN" | curl -sS --retry 3 \`)
-	w(`        --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \`)
-	w(`        --data-urlencode 'subject_token_type=urn:ietf:params:oauth:token-type:id_token' \`)
-	w(`        --data-urlencode 'subject_token@-' \`)
-	w(`        "$QUADER_URL/api/v1/auth/oidc/token")"`)
-	w(`      QUADER_TOKEN="$(printf '%%s' "$response" | jq -er '.access_token // empty')" \`)
-	w(`        || { printf '%%s\n' "$response" | jq '{error, error_description, reason, requestId}' >&2; exit 1; }`)
+	lines(&b, "      ", exchangeScript("$QUADER_ID_TOKEN", in.exchangeParams()))
 	w("      export QUADER_TOKEN")
 	w("      unset response QUADER_ID_TOKEN")
 	w("")
@@ -228,6 +250,21 @@ func (in snippetInput) stage() string {
 		return "provision"
 	}
 	return "publish"
+}
+
+// what names the mapping in the snippet's first line: a provisioning choice is called so on its screen (R-CI-040).
+func (in snippetInput) what() string {
+	if in.Provisioning {
+		return "the provisioning choice"
+	}
+	return "the mapping"
+}
+
+// lines writes each line with the indent, unformatted: a line of the shell may hold a %.
+func lines(b *strings.Builder, indent string, ls []string) {
+	for _, l := range ls {
+		b.WriteString(indent + l + "\n")
+	}
 }
 
 // publishTarget is the repository the job publishes to: the first literal repository a grant writes to,
@@ -262,6 +299,23 @@ func (in snippetInput) host() string {
 		return u.Host
 	}
 	return in.BaseURL
+}
+
+// provisioningRules runs the job of a provisioning choice only where its token can match: on the branch the choice pins, and
+// protected where the choice requires it.
+func provisioningRules(in snippetInput, w func(string, ...any)) {
+	var cond []string
+	if branch := pinnedBranch(in); branch != "" {
+		cond = append(cond, fmt.Sprintf("$CI_COMMIT_BRANCH == %q", branch))
+	}
+	if in.Mapping.Match.RequiresTrue(in.Roles.Protection) {
+		cond = append(cond, `$CI_COMMIT_REF_PROTECTED == "true"`)
+	}
+	if len(cond) == 0 {
+		return
+	}
+	w("  rules:")
+	w("    - if: %s   # the choice's pins", strings.Join(cond, " && "))
 }
 
 func jobRules(in snippetInput, w func(string, ...any)) {
@@ -339,7 +393,8 @@ func writeNuGetJob(w func(string, ...any), in snippetInput, host string, keys []
 }
 
 // writeTerraformJob is the job of a Terraform configuration (formats/terraform.md R-TF-009, R-TF-012, Q-TF-10): the token of the
-// exchange for the bound host, then init. The image's entrypoint is terraform, so the job clears it for the shell.
+// exchange for the bound host, then init; a provisioning choice's job (terraform-provider.md R-TFP-012) runs plan and apply after it,
+// in the environment and on the branch the choice pins. The image's entrypoint is terraform, so the job clears it for the shell.
 func writeTerraformJob(w func(string, ...any), in snippetInput) {
 	w("provision-terraform:")
 	w("  stage: provision")
@@ -347,9 +402,18 @@ func writeTerraformJob(w func(string, ...any), in snippetInput) {
 	w("    name: hashicorp/terraform:1.17   # example")
 	w("    entrypoint: [\"\"]")
 	w("  extends: .quader")
-	jobRules(in, w)
+	script := terraformScript(in)
+	if in.Provisioning {
+		if env := pinnedEnvironment(in); env != "" {
+			w("  environment: %s   # the choice pins it; the ID token names it", env)
+		}
+		provisioningRules(in, w)
+		script = provisioningScript(in)
+	} else {
+		jobRules(in, w)
+	}
 	w("  script:")
-	for _, step := range terraformScript(in) {
+	for _, step := range script {
 		switch {
 		case strings.HasPrefix(step, "#"):
 			w("    %s", step)

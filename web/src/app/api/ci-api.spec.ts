@@ -87,6 +87,18 @@ describe('The CI service (R-API-035, R-UI-036)', () => {
     expect(await pending).toContain('id_tokens');
   });
 
+  it('R-TFP-012 the job of a provisioning choice is read on the system route with the tier and the format terraform', async () => {
+    const { api, http } = setup();
+    const pending = api.provisioningSnippet('gitlab-com', 'platform', 'github-actions');
+    const req = http.expectOne((r) => r.url === '/api/v1/ci/issuers/gitlab-com/snippets/github-actions');
+    expect(req.request.params.get('tier')).toBe('provisioning');
+    expect(req.request.params.get('mapping')).toBe('platform');
+    expect(req.request.params.get('format')).toBe('terraform');
+    expect(req.request.responseType).toBe('text');
+    req.flush('jobs:\n');
+    expect(await pending).toBe('jobs:\n');
+  });
+
   it('R-UI-035 a problem answer to the text read is still an ApiError with its code', async () => {
     const { api, http } = setup();
     const pending = api.snippet('gitlab-com', 'm', 'npm', null);

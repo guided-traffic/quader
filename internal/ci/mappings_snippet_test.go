@@ -1,12 +1,15 @@
 package ci
 
 import (
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -239,4 +242,164 @@ func TestR_TF_009_TheCISnippetOfATerraformRepository(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestR_TFP_012_TheProvisioningSnippetOfEachKind: the job of a provisioning choice (terraform-provider.md R-TFP-012, Q-CI-140) in each
+// CI system's file asks for the issuer's first audience, exchanges with scope "admin read" and the choice's lifetime, exports the
+// provider's endpoint, the token and the registry's TF_TOKEN_<host>, shows the s3 backend with use_lockfile and the bucket as a
+// placeholder, runs init, plan and apply of the saved plan, and revokes the token last; it runs in the environment the choice pins, is
+// YAML and holds no secret. A tier other than provisioning, a project's provisioning and a format other than terraform are refused
+// before anything is read.
+//
+// Unit: the renderers and the request's checks, no store; milliseconds.
+func TestR_TFP_012_TheProvisioningSnippetOfEachKind(t *testing.T) {
+	eq := func(claim, v string) claims.Node { return claims.Node{Claim: claim, Equals: []byte(`"` + v + `"`)} }
+	protected := func(claim string) claims.Node { return claims.Node{Claim: claim, Equals: []byte(`true`)} }
+	ttl := int64(5400)
+	const aud, second = "https://quader.example.com", "quader-provisioning"
+	for _, tc := range []struct {
+		kind, snippet string
+		match         claims.Node
+		environment   string // the environment the job names, "" where the CI system has none
+		audience      func(doc map[string]any) any
+		script        func(doc map[string]any) string
+	}{
+		{
+			kind: KindGitLab, snippet: SnippetGitLabCI, environment: "production",
+			match: claims.Node{All: []claims.Node{eq("project_id", "4711"), eq("ref", "main"), eq("ref_type", "branch"), protected("ref_protected"), eq("environment", "production")}},
+			audience: func(doc map[string]any) any {
+				return doc[".quader"].(map[string]any)["id_tokens"].(map[string]any)["QUADER_ID_TOKEN"].(map[string]any)["aud"]
+			},
+			script: func(doc map[string]any) string {
+				job := doc["provision-terraform"].(map[string]any)
+				if job["environment"] != "production" {
+					t.Errorf("gitlab-ci: the job's environment %v, want the pinned production", job["environment"])
+				}
+				return joined(doc[".quader"].(map[string]any)["before_script"]) + joined(job["script"])
+			},
+		},
+		{
+			kind: KindGitHub, snippet: SnippetGitHubActions, environment: "production",
+			match: claims.Node{All: []claims.Node{eq("repository_id", "659921004"), eq("ref", "refs/heads/main"), protected("ref_protected"), eq("environment", "production")}},
+			audience: func(doc map[string]any) any {
+				// The audience is the query of the ID token's request, in the first step's script.
+				steps := doc["jobs"].(map[string]any)["provision"].(map[string]any)["steps"].([]any)
+				m := regexp.MustCompile(`&audience=([^"]+)"`).FindStringSubmatch(steps[2].(map[string]any)["run"].(string))
+				if m == nil {
+					return nil
+				}
+				v, _ := url.QueryUnescape(m[1])
+				return v
+			},
+			script: func(doc map[string]any) string {
+				job := doc["jobs"].(map[string]any)["provision"].(map[string]any)
+				if job["environment"] != "production" {
+					t.Errorf("github-actions: the job's environment %v, want the pinned production", job["environment"])
+				}
+				var all strings.Builder
+				for _, s := range job["steps"].([]any) {
+					if run, ok := s.(map[string]any)["run"].(string); ok {
+						all.WriteString(run)
+					}
+				}
+				// The state bucket's keys reach Terraform's step from the repository's secrets, by name and never by value.
+				env, _ := job["steps"].([]any)[3].(map[string]any)["env"].(map[string]any)
+				if env["AWS_ACCESS_KEY_ID"] != "${{ secrets.AWS_ACCESS_KEY_ID }}" || env["AWS_SECRET_ACCESS_KEY"] != "${{ secrets.AWS_SECRET_ACCESS_KEY }}" {
+					t.Errorf("github-actions: Terraform's step does not take the bucket's keys from the secrets: %v", env)
+				}
+				return all.String()
+			},
+		},
+		{
+			kind: KindBitbucket, snippet: SnippetBitbucketPipelines,
+			match: claims.Node{All: []claims.Node{eq("repositoryUuid", "{4f1c}"), eq("branchName", "main")}},
+			audience: func(doc map[string]any) any {
+				return doc["options"].(map[string]any)["oidc"].(map[string]any)["audiences"].([]any)[0]
+			},
+			script: func(doc map[string]any) string {
+				step := doc["pipelines"].(map[string]any)["branches"].(map[string]any)["main"].([]any)[0].(map[string]any)["step"].(map[string]any)
+				return joined(step["script"])
+			},
+		},
+	} {
+		t.Run(tc.snippet, func(t *testing.T) {
+			is := Issuer{Name: "ci", Kind: tc.kind, AllowedAudiences: []string{aud, second}}
+			choice := Mapping{
+				Name: "platform", Tier: TierProvisioning, Issuer: "ci", Match: tc.match, MaxTTLSeconds: &ttl,
+				Grants: claims.Spec{Inline: []claims.InlineGrant{grantOn("platform/tf-local", claims.Read)}},
+			}
+			in := snippetInputOf("https://quader.example.com/", is, choice,
+				map[qname.Repo]string{{Project: "platform", Key: "tf-local"}: FormatTerraform},
+				SnippetRequest{Kind: tc.snippet, Format: FormatTerraform, Tier: TierProvisioning, Registry: func(qname.Repo) (string, string) {
+					return "tf.example.com", "TF_TOKEN_tf_example_com"
+				}})
+			text := renderKind(tc.snippet, in)
+			var doc map[string]any
+			if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+				t.Fatalf("not YAML: %v\n%s", err, text)
+			}
+			if got := tc.audience(doc); got != aud {
+				t.Errorf("the ID token's audience %v, want the issuer's first %s", got, aud)
+			}
+			script := tc.script(doc)
+			// The order of the file: the exchange with its scope and lifetime, the exports, the backend block (comment lines in GitLab's
+			// file, where it is no command), init, plan, apply, the revocation. Every command is a command of the job, not a comment.
+			order := []string{
+				"--data-urlencode 'scope=admin read'", "--data-urlencode 'ttl=5400'", "/api/v1/auth/oidc/token",
+				`export QUADER_ENDPOINT="$QUADER_URL"`, `export TF_TOKEN_tf_example_com="$QUADER_TOKEN"`,
+				`backend "s3" {`, `bucket                      = "<state-bucket>"`, "use_lockfile                = true",
+				"terraform init -input=false", "terraform plan -input=false -out=quader.tfplan", "terraform apply -input=false quader.tfplan",
+				"DELETE", "/api/v1/tokens/current",
+			}
+			backend := map[string]bool{order[5]: true, order[6]: true, order[7]: true}
+			at := 0
+			for _, want := range order {
+				i := strings.Index(text[at:], want)
+				if i < 0 {
+					t.Fatalf("the snippet lacks %q after position %d:\n%s", want, at, text)
+				}
+				at += i + len(want)
+				if !backend[want] && !strings.Contains(script, want) {
+					t.Errorf("%q is no command of the job:\n%s", want, text)
+				}
+			}
+			if strings.Contains(text[at:], "terraform ") {
+				t.Errorf("Terraform runs after the revocation:\n%s", text)
+			}
+			if tc.kind != KindGitHub && !strings.Contains(script, "export QUADER_TOKEN") ||
+				tc.kind == KindGitHub && !strings.Contains(script, `echo "QUADER_TOKEN=${QUADER_TOKEN}" >> "$GITHUB_ENV"`) {
+				t.Errorf("the token is not handed to the job's later commands:\n%s", text)
+			}
+			if !strings.Contains(text, "provisioning choice \"platform\"") {
+				t.Errorf("the first line does not name the choice:\n%s", text)
+			}
+			for _, secret := range []string{"qdr_", "eyJ"} {
+				if strings.Contains(text, secret) {
+					t.Errorf("the snippet holds %q", secret)
+				}
+			}
+		})
+	}
+
+	svc := &MappingService{}
+	for name, req := range map[string]SnippetRequest{
+		"/tier":   {Kind: SnippetGitLabCI, Mapping: "platform", Tier: "every-job"},
+		"/tier ":  {Kind: SnippetGitLabCI, Mapping: "platform", Tier: TierProvisioning, Project: "web"},
+		"/format": {Kind: SnippetGitLabCI, Mapping: "platform", Tier: TierProvisioning, Format: FormatNPM},
+	} {
+		_, err := svc.Snippet(t.Context(), "ci", req)
+		e, ok := errs.As(err)
+		if !ok || e.Status() != 422 || len(e.Fields) != 1 || e.Fields[0].Pointer != strings.TrimSpace(name) {
+			t.Errorf("%+v: the refusal %v, want 422 naming %s", req, err, strings.TrimSpace(name))
+		}
+	}
+}
+
+// joined is a YAML list of script lines as one text.
+func joined(v any) string {
+	var b strings.Builder
+	for _, l := range v.([]any) {
+		b.WriteString(l.(string) + "\n")
+	}
+	return b.String()
 }

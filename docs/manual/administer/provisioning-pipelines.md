@@ -40,6 +40,57 @@ The job exchanges its ID token as every CI job does ([CI jobs](../use/ci-jobs.md
 The job ends by revoking its token (`DELETE /api/v1/tokens/current`). Quader's [Terraform provider](terraform-provider.md) takes the
 token from `QUADER_TOKEN` or `TF_TOKEN_<host>` and the address from `QUADER_ENDPOINT`.
 
+## The pipeline's job
+
+Open a choice's row with its chevron: the job for its CI system, ready to paste, with **Copy** and **Download**.
+
+| CI system | File |
+|---|---|
+| GitLab | `.gitlab-ci.yml` |
+| GitHub | `.github/workflows/provision.yml` |
+| Bitbucket | `bitbucket-pipelines.yml` |
+
+```mermaid
+flowchart LR
+  accTitle: The job of a provisioning pipeline
+  accDescr: The job exchanges its ID token with the scope admin read and the choice's lifetime, exports the Quader token, the endpoint and the registry token, runs terraform init, plan and apply, and revokes the token.
+  A[ID token] --> B[exchange<br/>scope admin read, the choice's ttl]
+  B --> C[QUADER_TOKEN<br/>QUADER_ENDPOINT<br/>TF_TOKEN_host]
+  C --> D[terraform init, plan, apply]
+  D --> E[DELETE /api/v1/tokens/current]
+```
+
+1. Put the job into the file of the repository that holds the Terraform files.
+2. Copy the `backend "s3"` block from the job's comment into `backend.tf`, with your state bucket and object store in place of
+   `<state-bucket>` and `<object-store-url>`.
+3. Store the bucket's keys as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`: masked CI/CD variables in GitLab, secrets in GitHub,
+   secured repository variables in Bitbucket.
+
+The job holds no secret. It runs on the choice's branch, and where the choice pins an environment, in that environment. The state
+lock is the bucket's own (`use_lockfile = true`). Not verified: that Bitbucket starts the step's script in the image
+`hashicorp/terraform`, whose entrypoint is `terraform`; if it does not, use an image with a shell entrypoint that has Terraform.
+
+## A project in one block
+
+The module `quader-project`, published with the provider to the installation's Terraform repository, creates a project, its members
+and per format a local, a remote and a virtual repository, and with `publisher` the CI mapping that lets that pipeline deploy:
+
+```hcl
+module "web" {
+  source  = "quader.example.com/platform/quader-project/quader" # example
+  version = "~> 0.250"                                          # example
+
+  key        = "web"
+  owners     = ["group:web-leads"]
+  developers = ["group:web"]
+  formats    = ["npm", "oci"]
+  publisher  = { issuer = "gitlab-com", repository_id = "4711", branch = "main" } # optional
+}
+```
+
+Its output `repositories` holds each format's repository keys and client address. A mapping it creates that is disabled on the screen
+stays disabled through the next apply.
+
 ## What the token may do
 
 | | With **All configuration** | With **Only these projects** |

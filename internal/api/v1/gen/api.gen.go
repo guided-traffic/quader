@@ -10543,6 +10543,21 @@ func (e GetCiSnippetParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for GetCiSnippetParamsTier.
+const (
+	Provisioning GetCiSnippetParamsTier = "provisioning"
+)
+
+// Valid indicates whether the value is a known member of the GetCiSnippetParamsTier enum.
+func (e GetCiSnippetParamsTier) Valid() bool {
+	switch e {
+	case Provisioning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListCleanupRunItemsParamsStatus.
 const (
 	ListCleanupRunItemsParamsStatusFailed    ListCleanupRunItemsParamsStatus = "failed"
@@ -28865,15 +28880,21 @@ type PutCiProvisioningParams struct {
 
 // GetCiSnippetParams defines parameters for GetCiSnippet.
 type GetCiSnippetParams struct {
-	// Mapping The mapping the snippet is for.
+	// Mapping The mapping the snippet is for; with `tier=provisioning` the provisioning choice.
 	Mapping string `form:"mapping" json:"mapping"`
 
-	// Format The package client the snippet configures.
+	// Format The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`.
 	Format *GetCiSnippetParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Tier `provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140). Without it the mapping is of the system tier.
+	Tier *GetCiSnippetParamsTier `form:"tier,omitempty" json:"tier,omitempty"`
 }
 
 // GetCiSnippetParamsFormat defines parameters for GetCiSnippet.
 type GetCiSnippetParamsFormat string
+
+// GetCiSnippetParamsTier defines parameters for GetCiSnippet.
+type GetCiSnippetParamsTier string
 
 // DeleteCiIssuerParams defines parameters for DeleteCiIssuer.
 type DeleteCiIssuerParams struct {
@@ -38520,6 +38541,19 @@ func (siw *ServerInterfaceWrapper) GetCiSnippet(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
 		}
 		return
 	}

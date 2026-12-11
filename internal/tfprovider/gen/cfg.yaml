@@ -43,3 +43,7 @@ output-options:
     - deleteCiMapping
     # The data source quader_ci_issuer (R-TFP-010).
     - getCiIssuer
+    # The data sources quader_ci_pick and quader_format, which the module quader-project reads (R-TFP-010, R-TFP-011, Q-TFP-41).
+    - ciConditionFromPick
+    - projectCiConditionFromPick
+    - listFormats

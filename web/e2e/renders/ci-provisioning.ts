@@ -99,6 +99,77 @@ const choices: Schema<'CiMapping'>[] = [
   }),
 ];
 
+/**
+ * The job of the first choice as the server writes it for a GitHub issuer (R-TFP-012): the render database holds no choice, so the
+ * walk answers its snippet in the browser with the text of internal/ci for this choice.
+ */
+const githubJob = [
+  "# Quader: CI snippet for the provisioning choice \"infra-terraform-production\" of the CI issuer \"github-acme\" (terraform), a GitHub Actions workflow.",
+  "# It holds no secret. The ID token and the CI token exist only inside the job; the CI token is revoked as its last step.",
+  "name: provision",
+  "on:",
+  "  push:",
+  "    branches: [main]",
+  "permissions:",
+  "  id-token: write",
+  "  contents: read",
+  "env:",
+  "  QUADER_URL: \"https://quader.acme.example\"",
+  "jobs:",
+  "  provision:",
+  "    runs-on: ubuntu-latest",
+  "    environment: production   # the choice pins it; the ID token names it",
+  "    if: github.ref_protected   # the mapping requires a protected ref",
+  "    steps:",
+  "      - uses: actions/checkout@v5   # example",
+  "      - uses: hashicorp/setup-terraform@v3   # example",
+  "      - name: Exchange the GitHub ID token for a Quader token",
+  "        run: |",
+  "          id_token=\"$(curl -sS -H \"Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}\" \\",
+  "            \"${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https%3A%2F%2Fquader.acme.example\" | jq -er .value)\"",
+  "          response=\"$(printf '%s' \"$id_token\" | curl -sS --retry 3 \\",
+  "            --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \\",
+  "            --data-urlencode 'subject_token_type=urn:ietf:params:oauth:token-type:id_token' \\",
+  "            --data-urlencode 'subject_token@-' \\",
+  "            --data-urlencode 'scope=admin read' \\",
+  "            --data-urlencode 'ttl=900' \\",
+  "            \"$QUADER_URL/api/v1/auth/oidc/token\")\"",
+  "          QUADER_TOKEN=\"$(printf '%s' \"$response\" | jq -er '.access_token // empty')\" \\",
+  "            || { printf '%s\\n' \"$response\" | jq '{error, error_description, reason, requestId}' >&2; exit 1; }",
+  "          echo \"::add-mask::${QUADER_TOKEN}\"",
+  "          echo \"QUADER_TOKEN=${QUADER_TOKEN}\" >> \"$GITHUB_ENV\"",
+  "      - name: Provision Quader with Terraform",
+  "        env:   # the state bucket's keys, secrets of these names",
+  "          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}",
+  "          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}",
+  "        run: |",
+  "          export QUADER_ENDPOINT=\"$QUADER_URL\"",
+  "          export TF_TOKEN_terraform_acme_example=\"$QUADER_TOKEN\"",
+  "          # The state lives in an s3 bucket beside Quader. Put this block into backend.tf of the configuration, replace the two",
+  "          # placeholders and give the bucket's keys as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, masked variables of the CI system:",
+  "          #",
+  "          #   terraform {",
+  "          #     backend \"s3\" {",
+  "          #       bucket                      = \"<state-bucket>\"",
+  "          #       key                         = \"quader/terraform.tfstate\"",
+  "          #       region                      = \"us-east-1\"   # example",
+  "          #       endpoints                   = { s3 = \"<object-store-url>\" }",
+  "          #       use_path_style              = true",
+  "          #       use_lockfile                = true",
+  "          #       skip_credentials_validation = true",
+  "          #       skip_region_validation      = true",
+  "          #       skip_requesting_account_id  = true",
+  "          #     }",
+  "          #   }",
+  "          terraform init -input=false",
+  "          terraform plan -input=false -out=quader.tfplan",
+  "          terraform apply -input=false quader.tfplan",
+  "      - name: Revoke the Quader token",
+  "        if: always() && env.QUADER_TOKEN != ''",
+  "        run: |",
+  "          printf 'Authorization: Bearer %s\\n' \"$QUADER_TOKEN\" | curl -sS -X DELETE -H @- \"$QUADER_URL/api/v1/tokens/current\"",
+].join('\n') + '\n';
+
 const dialog = (page: Page) => page.locator('quader-ci-provisioning-dialog');
 const picker = (page: Page) => page.locator('quader-ci-pipeline-picker');
 
@@ -108,7 +179,7 @@ async function settled(page: Page): Promise<void> {
 }
 
 /**
- * The page as the seed opens it, without a choice; the list with its four choices; the dialog as it opens, of several issuers; the GitHub issuer's pick of a branch without an
+ * The page as the seed opens it, without a choice; the list with its four choices; the first choice's job opened; the dialog as it opens, of several issuers; the GitHub issuer's pick of a branch without an
  * environment, with the warning before the save and the suggested name; More settings opened with a choice of projects; and the save's
  * answer with the server's warning.
  */
@@ -125,8 +196,20 @@ export async function* provisioningRows(page: Page): AsyncGenerator<string> {
   );
   await answerPicker(page, { provider: githubProvider });
   await page.reload();
-  await expect(page.locator('main quader-ci-provisioning-list tbody tr')).toHaveCount(choices.length);
+  await expect(page.locator('main quader-ci-provisioning-list tbody tr:not(.expansion)')).toHaveCount(choices.length);
   yield 'rows';
+
+  await page.route(`**/api/v1/ci/issuers/${githubIssuer}/snippets/github-actions**`, (route) =>
+    // answer-untyped: the snippet is text/yaml, which no schema of the API describes as JSON.
+    route.fulfill({ status: 200, contentType: 'text/yaml; charset=utf-8', body: githubJob }),
+  );
+  const toggle = page.locator('main [data-testid="provisioning-job-toggle"]').first();
+  await toggle.click();
+  await expect(page.locator('main [data-testid="provisioning-job"] quader-code-window')).toBeVisible();
+  await settled(page);
+  yield 'job';
+  await toggle.click();
+  await expect(page.locator('main [data-testid="provisioning-job"]')).toHaveCount(0);
 
   await page.locator('main [data-testid="provisioning-choose"]').click();
   await expect(dialog(page)).toBeVisible();

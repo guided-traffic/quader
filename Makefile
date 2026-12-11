@@ -751,6 +751,11 @@ terraform: $(TERRAFORM_BIN) ## Fetch Terraform at its pin into .bin (the accepta
 .PHONY: tofu
 tofu: $(TOFU_BIN) ## Fetch OpenTofu at its pin into .bin (the acceptance tests of the Terraform provider with TF_ACC_TERRAFORM_PATH=.bin/tofu-<pin>)
 
+.PHONY: terraform-module-archive
+terraform-module-archive: ## The release archive of the module quader-project (R-TFP-011) at .out/terraform-module/quader-project-<VERSION>.tar.gz; on a release tag, PROVIDER_SOURCE=<host>/<namespace>/quader
+	@test -n "$(PROVIDER_SOURCE)" || { echo "terraform-module-archive: PROVIDER_SOURCE=<host>/<namespace>/quader is required"; exit 2; }
+	hack/release/terraform-module.sh "$(VERSION)" "$(PROVIDER_SOURCE)" ".out/terraform-module/quader-project-$(VERSION).tar.gz"
+
 # The analyser's binary out of TRIVY_IMAGE, by its index digest, for the host's architecture (R-HA-070): the binary every scanner pod
 # runs, so the container scan of the release image runs the scanner's own analyser, one version in the repository. Linux only: the
 # image's binary is a Linux one; on another system the analyser runs as the image itself. Docker pulls the image (CI: logged in to
