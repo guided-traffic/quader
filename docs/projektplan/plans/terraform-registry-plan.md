@@ -1,6 +1,6 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-11):** TF-1 to TF-4 landed (the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key) and TF-5's leg with the module surface (setup, guide, CI snippet, the e2e set `terraform`); TF-5's provider part is building. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-11):** TF-1 to TF-4 landed (the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key) and TF-5's leg with the module surface (setup, guide, CI snippet, the e2e set `terraform`); TF-5's provider part is built and lands next; phase B's TF-6 and TF-9 are building, TF-7 starts on TF-6's stub. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
 > Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.

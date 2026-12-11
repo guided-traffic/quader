@@ -1,6 +1,6 @@
 # Plan: Quader's Terraform provider and module
 
-> **State (2026-12-11):** TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen), TFP-3 (the provider core, projects and members), TFP-4 (repositories) and TFP-5 (policies and CI mappings) landed; TFP-8 is building, TFP-3's provisioning case with it; TFP-6 and TFP-7 start now that TF-4 has landed. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
+> **State (2026-12-11):** TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen), TFP-3 (the provider core, projects and members, with its provisioning case), TFP-4 (repositories), TFP-5 (policies and CI mappings), TFP-6 (the release and the generated docs) and TFP-8 (the marker of what a pipeline writes) landed; TFP-7 (the module and the snippet) is built and lands next. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
 > (R-TFP-001 to R-TFP-012) and, for the pipeline chosen in the admin panel, on [ci-federation.md](../../spec/ci-federation.md)
 > (R-CI-040, R-CI-041) and [authorization.md](../../spec/authorization.md) (Q-AUTHZ-445 to Q-AUTHZ-447). The owner answered both
 > questions on 2026-12-10 ([below](#the-owners-answers)). The registry that serves the provider and the module to `terraform init` is
@@ -32,26 +32,12 @@ Written on 2026-12-10 against `main` at `4c8c1271d`. Marks: **[V]** read in the 
 
 | Id | Content | Requirements | Builder-days [I] | Depends on |
 |---|---|---|---|---|
-| TFP-3 | The rest: `TestR_TFP_003_AProvisioningTokenCreatesAProject`, written with TFP-8 | R-TFP-003 | 0.1 | none |
-| TFP-6 | Release: zips, sums, signature, manifest from the tag in `build.yml`; publish to Quader's Terraform repository; `tfplugindocs` docs and their check; the manual page and the developer page | R-TFP-002 | 1.5 | TFP-3 to TFP-5; the registry's provider protocol and upload (S1), who signs (S3) |
 | TFP-7 | The module `quader-project` and the snippet `format=terraform` | R-TFP-011, R-TFP-012 | 1 | TFP-4, TFP-5, TFP-1; the registry's module protocol and upload (S2) |
-| TFP-8 | The marker of what a pipeline writes: its record, the member `managedBy` of five reads, the header, the screens' notice and the restricting acts' confirmation | R-TFP-013, Q-TFP-12 | 1.5 | TFP-1 |
 | | **First cut** | | **17.5** | |
 
 Later, each its own package when asked: L1 R-CI-041, a project's provisioning pipeline (2); L2 the platform resources of the table on
 the spec page (cleanup rules, identities, global policies, role bindings for a static token, limits, endpoints, webhooks, settings;
 about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for plan-time checks by the server (a requirement first).
-
-### TFP-6 · Release and documentation
-
-- Files: `hack/release/terraform-provider.sh` (zips, sums, manifest, signature), a job in `.github/workflows/build.yml` on
-  `release: published`, `terraform/provider/docs/` (generated), `terraform/provider/examples/`, a page under
-  `docs/manual/administer/`, `docs/developer/terraform-provider.md`.
-- Tests: the docs' generate check (about 3 s in the lint job); the release job builds five zips (about 1 to 2 min, after the release,
-  gating nothing).
-- The generated docs take the attribute descriptions from `api/openapi.yaml`, so TFP-6 first corrects the 204 text of
-  `deleteRepository` ("for a repository without content"): a virtual repository answers 204, a local or remote one 202 with a job,
-  and the provider follows the code (the builder of TFP-4, 2026-12-10). The provider's page names H-3022.
 
 ### TFP-7 · Module and snippet
 
@@ -63,15 +49,6 @@ about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for 
   back what the code grants) for what the module writes, and whether a CI mapping's `enabled` stays computed (a mapping disabled in
   the screen shows as drift only when the code sets `enabled`) or defaults to `true`.
 
-### TFP-8 · The marker
-
-- Files: one migration for the record of the writing principal and time per object (one table keyed by the kind and the id of the
-  object is the expected shape; the builder decides against the five writers), the member `managedBy` in `api/openapi.yaml` and the
-  five reads, the header in the provider's client (TFP-3), deleting a choice's markers with the choice (TFP-1), the notice on the
-  detail and edit views of projects, members, repositories, policies and CI mappings, and the restricting acts' confirmations.
-- Tests: integration in the area `projects`: `TestR_TFP_013_AProvisioningWriteMarksAndAScreenWriteKeepsIt` and
-  `TestR_TFP_013_TheHeaderMarksWithTheWriter` (tokens of `test/cistub`, no artifact, about 3 s); a component spec of the notice and
-  of one restricting confirmation (about 2 s); the renders of the changed views, both schemes, wide and narrow, before it lands.
 
 ## Dependencies on the registry's plan
 

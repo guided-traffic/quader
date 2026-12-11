@@ -11,18 +11,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    provider and module ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; TFP-6 and TFP-7
    wait for TF-4 and TF-3. The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
    - **Landed:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules), TF-4 (local providers and the
-     signing key), TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen **Provisioning pipelines**), TFP-3 (the
-     provider core, projects and members), TFP-4 (repositories in the provider), TFP-5 (policies and CI mappings in the provider),
-     TF-5's leg and module surface.
-   - **In work:** TF-5's provider part (the key panel, the provider screens, the provider cases of the e2e set), TFP-6 (release and
-     documentation), TFP-7 (module and snippet), TFP-8 (the marker of what a pipeline writes, with TFP-3's provisioning case).
-   - **Next, as a slot frees:** phase B (TF-6, TF-9, TF-7, TF-8) after TF-5.
+     signing key), TF-5's leg and module surface; TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen **Provisioning
+     pipelines**), TFP-3 (the provider core, projects and members), TFP-4 (repositories), TFP-5 (policies and CI mappings), TFP-6 (the
+     provider's release and generated docs), TFP-8 (the marker of what a pipeline writes).
+   - **Built, landing next:** TF-5's provider part (the key panel, the provider screens, the provider cases of the e2e set), TFP-7
+     (module and snippet).
+   - **In work:** phase B: TF-6 (remote providers, the stub), TF-9 (key rotation, the provider reindex).
+   - **Next, as a slot frees:** TF-7 on TF-6's stub, then TF-8 after TF-6 and TF-7.
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## 2 · Open work
 
+- **The marker's notice wraps the principal mid-word at 390 px** (`ci:gitlab-internal/provisioning:platform-infrastructure`): the
+  notice should show the choice's name and keep the whole principal for the details (the builder of TFP-8, 2026-12-11).
 - **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI identity's pages are taken by a page
   (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
 
@@ -59,7 +62,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   job; a second time makes the image a cache entry of the runners); in shard c of 48514465934 the build of the OCI conformance
   suite could not verify `github.com/onsi/ginkgo/v2` at sum.golang.org ("stream error … INTERNAL_ERROR"; green on a rerun, a second
   time makes the conformance build a cache entry); locally, `TestReplicas` of the area `server` under host load 23 to 47 (Postgres,
-  Valkey and the store timed out together; green on the next run, the builder of TF-1, 2026-12-10).
+  Valkey and the store timed out together; green on the next run, the builder of TF-1, 2026-12-10); locally,
+  `TestR_CI_003_AFetchHoldsNoTransactionOpen` of the area `ci` in an area run under load (green alone; if it recurs, its 15 s wait
+  for the run's end is the place to look, the builder of TFP-7, 2026-12-11); locally, the render `admin-ci-mapping-terraform` timed
+  out once in the gate under load (9.3 s alone, the lander, 2026-12-11).
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
@@ -69,11 +75,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)):
 
+- **Who may tag a release that publishes the provider** ([H-3034](../spec/terraform-provider.md#h-3034--whoever-may-create-a-release-tag-in-the-github-repository-publishes-a-provider-into-the-installation)): once the release's mapping
+  exists, whoever may push a `v*` tag and publish a release decides the binary the pipelines run with their provisioning token. The
+  builder of TFP-6 recommends a tag ruleset on `v*` that only the release App may create, and the mapping's `ref_protected: true` in
+  place of `allow_unprotected_refs` (a repository setting: his word).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 
 Acts only he can do:
 
+- **The provider's publish to his installation** (TFP-6; until then the release job attaches the files to the GitHub release and
+  skips the publish with a notice): the Actions variables `QUADER_URL` and `QUADER_TERRAFORM_REPOSITORY` (`<project>/<repository>`);
+  in his installation a CI issuer of kind `github` (`https://token.actions.githubusercontent.com`), a local Terraform repository and a
+  mapping that grants `deploy` on it to the release job of `build.yml` on a `v*` tag (the conditions are in
+  [releasing.md](../developer/releasing.md#secrets-and-settings)). The issuer can come from his Helm values, which the lander prepares
+  in his Flux checkout on his word.
 - **A person on Windows** for the NuGet rows nobody ran: nuget.exe and the .NET SDK on Windows, the Visual Studio 2022 checklist
   ([R-NUGET-027](../spec/formats/nuget.md#r-nuget-027--acceptance-test-suite)), Visual Studio and WinDbg against the symbol server
   ([H-2855](../spec/formats/nuget.md#h-2855--visual-studio-and-windbg-were-not-run-against-the-symbol-server)).
