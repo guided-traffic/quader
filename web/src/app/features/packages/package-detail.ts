@@ -3,6 +3,7 @@ import { PackageSummary } from '../../api/packages-api';
 import { Breadcrumbs } from '../../core/breadcrumbs';
 import { SessionStore } from '../../core/session-store';
 import { PackageDetailView } from '../../views/packages/package-detail-view';
+import { modelDownloads } from './model-downloads';
 import { cleanupKeepAct, packageOwnersAct } from './package-acts';
 import { PackageMemory } from './package-memory';
 
@@ -14,8 +15,8 @@ import { PackageMemory } from './package-memory';
   selector: 'quader-package-detail',
   imports: [PackageDetailView],
   // Keep beside a version's Deletion scheduled (R-STOR-041), at the place of the view's versions table; the owners in its Details
-  // (R-API-048).
-  providers: [cleanupKeepAct(), packageOwnersAct()],
+  // (R-API-048); the read of a model's background downloads (formats/huggingface.md R-HF-014).
+  providers: [cleanupKeepAct(), packageOwnersAct(), modelDownloads()],
   template: `
     <quader-package-detail-view
       [project]="project()"

@@ -70,6 +70,7 @@ import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './re
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation } from './terraform';
+import { model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
@@ -2414,6 +2415,28 @@ function createForm(cls: 'Local' | 'Remote' | 'Virtual'): Screen['walk'] {
 }
 
 /**
+ * The creation form of a Hugging Face repository (formats/huggingface.md R-HF-014): a remote alone, so it opens on its upstream, the
+ * preset Hugging Face pressed and the field of the optional access token; then its Upstream details with the largest file, the format
+ * default in it, the cache periods and the background download; then the Advanced settings with the files a background download
+ * fetches; then a token typed. Nothing is created; the Advanced settings are found by their message ID, so the German pass walks it.
+ */
+async function* modelCreateForm(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main h1')).toBeVisible();
+  await chooseProject(page);
+  await expect(page.locator('main #f-remote-url')).toHaveValue('https://huggingface.co/');
+  yield 'opened';
+  await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
+  await expect(page.locator('main #f-remote-limits-maxArtifactBytes')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'upstream-details';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  yield 'advanced';
+  await page.locator('main #f-remote-password').fill('hf_render_example_token');
+  yield 'token';
+}
+
+/**
  * The errors of the creation form (R-UI-086, R-UI-083): a key that a repository of the project already holds, named once the server
  * answered; then a create the server refuses with an error at an include pattern, routed in the browser, which opens the closed
  * Advanced settings and lists the field in the summary. Nothing is created.
@@ -2551,6 +2574,8 @@ const terraformCreate: Screen[] = [
   { id: 'new-terraform-remote', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Remote'), de: true },
   // In the project of the seeded Terraform repositories, so the members offered are its local repository and its remote.
   { id: 'new-terraform-virtual', path: `/ui/projects/${otherProject}/repositories/new/terraform`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
+  // A Hugging Face repository is a remote alone (formats/huggingface.md R-HF-014): the Hub, the token and the largest file.
+  { id: 'new-huggingface-remote', path: `/ui/projects/${mainProject}/repositories/new/huggingface`, kinds: ['power'], walk: modelCreateForm, de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -4171,6 +4196,8 @@ const table = (base: string, p: { readonly format: string; readonly name: string
  * "#114: Option e"), the version's marks and badges wrapping in its cell, its size under it, the grade over the malware scan's word.
  */
 const versionList = 'quader-data-table.versions-table';
+/** The model of the Hugging Face remote (models.ts). */
+const hfModel = { format: 'huggingface', name: model.id, key: model.key } as const;
 /**
  * The search results' packages and documentation, which say where each hit is in one column (R-UI-098): tables from 1,024 px with the
  * side bar pinned, the packages with the format after the name and the time under the version (Option e, as `packageList`).
@@ -4588,6 +4615,12 @@ export const screens: readonly Screen[] = [
   { id: 'package-ansible-versions', path: table(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], tables: versionList },
   // A Terraform module's versions and the newest one's details: its archive, size and SHA-256 (R-TF-013).
   { id: 'package-terraform-versions', path: pkg(O, terraformModule), kinds: ['plain'], tables: versionList },
+  // A Hugging Face model's commits (formats/huggingface.md R-HF-014, models.ts): each with its branches and tags and the size held of its
+  // declared size, the newest held in part; its files, stored or not, with the longest name of a quantiser; the setup of its remote.
+  { id: 'package-huggingface-versions', path: pkg(O, hfModel), kinds: ['plain'], tables: versionList, de: true },
+  { id: 'package-version-huggingface-files', path: `${ver(O, hfModel, modelCommits.main)}?tab=files`, kinds: ['plain'], de: true },
+  { id: 'package-version-huggingface-held', path: `${ver(O, hfModel, modelCommits.quantized)}?tab=files`, kinds: ['plain'] },
+  { id: 'package-version-huggingface-details', path: `${ver(O, hfModel, modelCommits.main)}?tab=details`, kinds: ['plain'] },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // A Terraform provider's version: its protocols and the key ID of Quader's signature, and its platforms with both hashes (R-TF-013).
@@ -5036,6 +5069,8 @@ export const screens: readonly Screen[] = [
   { id: 'setup-terraform-bound', path: `${O}/repositories/modules/setup`, kinds: ['power'], walk: boundSetup, de: true },
   // A remote of the Terraform Registry: the network mirror and the credentials of its host, a provider by its origin address (R-TF-015).
   { id: 'setup-terraform-remote', path: `${O}/repositories/terraform-registry/setup`, kinds: ['power'], de: true },
+  // A Hugging Face remote: the endpoint and the token in the environment of hf, huggingface_hub and llama.cpp (formats/huggingface.md R-HF-013).
+  { id: 'setup-huggingface', path: `${O}/repositories/${hfModel.key}/setup`, kinds: ['power'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).
   { id: 'setup-terraform-virtual', path: `${O}/repositories/terraform/setup`, kinds: ['power'], de: true },
   // The top bar's search ends on a page of the main area, never in the admin area (Q-UI-390); the field shows the text.

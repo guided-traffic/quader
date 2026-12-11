@@ -28,8 +28,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],
-  // The screens of the format are package HF-4's (formats/huggingface.md R-HF-014).
-  huggingface: [],
+  huggingface: ['new-huggingface-remote', 'setup-huggingface', 'package-huggingface-versions', 'package-version-huggingface-files'],
   npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],

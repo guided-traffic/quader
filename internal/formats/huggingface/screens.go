@@ -1,0 +1,237 @@
+package huggingface
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// What the screens show of a commit (R-HF-014), read from the documents the remote stores, without a request to the upstream: the
+// branches and tags that resolve to it now, the size its listing declares, and with the version's own page its files.
+//
+// The branches and tags come from three kinds of stored document, the newest confirmation of a name winning: the refs (llama.cpp reads
+// them), the model info of a revision a client named (huggingface_hub reads the model info at its revision), and the model info of the
+// default branch, which is main on the Hub. A name that only a revision's model info names is a "revision": the stored documents do not
+// say whether it is a branch or a tag.
+
+// The kinds of a ref on the screens.
+const (
+	refBranch   = "branch"
+	refTag      = "tag"
+	refRevision = "revision"
+	// defaultBranch is the Hub's default branch, which the model info of api/models/{id} resolves.
+	defaultBranch = "main"
+)
+
+// MaxViewFiles bounds the files of one commit its page lists (Q-HF-39): a model holds tens of files; one of more lists the first by
+// path and says how many it has.
+const MaxViewFiles = 1_000
+
+// screenRef is a branch or a tag of a model and the commit it resolves to, as of its document's confirmation.
+type screenRef struct {
+	name, kind, commit string
+	at                 time.Time
+}
+
+// describe is the format's metadata of the given commits: refs and declaredSizeBytes with ViewDetails, and with ViewFacts the files of
+// the commit's listing (filePrefix, files, fileCount). A commit whose listing the remote does not store has no declared size and no files.
+func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want formats.ViewFields) (map[formats.VersionID]formats.ViewData, error) {
+	out := make(map[formats.VersionID]formats.ViewData, len(vs))
+	refsOf := map[string]map[string][]map[string]any{}
+	for _, v := range vs {
+		// The host names a version's repository by its name alone: the documents are read through the version's row, the refs once per
+		// repository and model.
+		key := v.Repo.Name.String() + "\x00" + v.Package
+		refs, ok := refsOf[key]
+		if !ok {
+			rs, err := modelRefs(ctx, st, int64(v.ID), v.Package)
+			if err != nil {
+				return nil, err
+			}
+			refs = refsByCommit(rs)
+			refsOf[key] = refs
+		}
+		md := map[string]any{"refs": orEmpty(refs[v.Version])}
+		l, err := storedListing(ctx, st, int64(v.ID), v.Package, v.Version)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			md["declaredSizeBytes"] = l.declaredSize()
+			if want.Has(formats.ViewFacts) {
+				files, count := l.screenFiles(MaxViewFiles)
+				md["filePrefix"], md["files"], md["fileCount"] = FilePath(v.Package, v.Version, ""), files, count
+			}
+		}
+		out[v.ID] = formats.ViewData{Metadata: md}
+	}
+	return out, nil
+}
+
+// modelRefs reads the branches and tags of a model from the stored refs and model infos of the remote that holds the version, each name
+// once, at the commit its newest stored document names. A stored document that does not parse names nothing.
+func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]screenRef, error) {
+	docs, err := st.Documents(ctx, versionID, ModelInfoPath(id), func(p, variant string) bool {
+		s, ok := parseStored(p)
+		return ok && variant == "" && s.id == id &&
+			(s.kind == kindModelInfo || s.kind == kindRefs || (s.kind == kindRevisionInfo && s.commit == ""))
+	})
+	if err != nil {
+		return nil, unreadable(err)
+	}
+	byName := map[string]screenRef{}
+	kinds := map[string]string{}
+	put := func(r screenRef) {
+		if old, ok := byName[r.name]; !ok || r.at.After(old.at) {
+			byName[r.name] = r
+		}
+	}
+	for _, d := range docs {
+		s, _ := parseStored(d.Path)
+		switch s.kind {
+		case kindRefs:
+			r, err := parseRefs(d.Body)
+			if err != nil {
+				continue
+			}
+			for _, b := range r.Branches {
+				kinds[b.Name] = refBranch
+				put(screenRef{name: b.Name, kind: refBranch, commit: commitText(b.TargetCommit), at: d.ValidatedAt})
+			}
+			for _, t := range r.Tags {
+				kinds[t.Name] = refTag
+				put(screenRef{name: t.Name, kind: refTag, commit: commitText(t.TargetCommit), at: d.ValidatedAt})
+			}
+		case kindModelInfo, kindRevisionInfo:
+			commit, err := infoCommit(d.Body)
+			if err != nil {
+				continue
+			}
+			name, kind := s.rev, refRevision
+			if s.kind == kindModelInfo || name == defaultBranch {
+				name, kind = defaultBranch, refBranch
+			}
+			put(screenRef{name: name, kind: kind, commit: commit, at: d.ValidatedAt})
+		}
+	}
+	out := make([]screenRef, 0, len(byName))
+	for _, r := range byName {
+		if k, ok := kinds[r.name]; ok {
+			r.kind = k
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// refsByCommit groups the refs by their commit, branches before tags before revisions, each kind by name.
+func refsByCommit(rs []screenRef) map[string][]map[string]any {
+	rank := map[string]int{refBranch: 0, refTag: 1, refRevision: 2}
+	slices.SortFunc(rs, func(a, b screenRef) int {
+		if c := cmp.Compare(rank[a.kind], rank[b.kind]); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.name, b.name)
+	})
+	out := map[string][]map[string]any{}
+	for _, r := range rs {
+		out[r.commit] = append(out[r.commit], map[string]any{"name": r.name, "kind": r.kind})
+	}
+	return out
+}
+
+// storedListing reads a commit's listing from the pages the remote that holds the version stores, through the replica's cache of
+// listings under a key of the version's row; nil when a page is missing or does not parse: the remote has not read the whole listing.
+func storedListing(ctx context.Context, st Store, versionID int64, id, commit string) (*Listing, error) {
+	key := listingKey("version "+strconv.FormatInt(versionID, 10), id, commit)
+	if l, ok := cachedListing(st, key); ok {
+		return l, nil
+	}
+	path := ListingPath(id, commit)
+	docs, err := st.Documents(ctx, versionID, path, func(p, variant string) bool {
+		_, ok := cursorOf(variant)
+		return p == path && ok
+	})
+	if err != nil {
+		return nil, unreadable(err)
+	}
+	pages := make(map[string][]byte, len(docs))
+	for _, d := range docs {
+		pages[d.Variant] = d.Body
+	}
+	b := newListingBuilder(commit)
+	for cursor := ""; ; {
+		page, ok := pages[pageVariant(cursor)]
+		if !ok {
+			return nil, nil
+		}
+		if cursor, err = b.add(page); err != nil {
+			return nil, nil //nolint:nilerr // a stored page that does not parse is a listing the screens do not show
+		}
+		if cursor == "" {
+			break
+		}
+	}
+	cacheListing(st, key, b.l)
+	return b.l, nil
+}
+
+// unreadable keeps an error of the bounds out of the page: a model whose stored documents exceed what the screens read shows nothing
+// of them; any other error fails the read.
+func unreadable(err error) error {
+	if errs.KindOf(err) == errs.TooLarge {
+		return nil
+	}
+	return err
+}
+
+// declaredSize is the sum of the sizes the listing declares of its files.
+func (l *Listing) declaredSize() int64 {
+	var n int64
+	for _, e := range l.Entries {
+		if e.IsFile() {
+			n += e.FileSize()
+		}
+	}
+	return n
+}
+
+// screenFiles are the listing's files by path, at most limit, each with its size and its digest: the SHA-256 of an LFS file, the git
+// blob SHA-1 of a file in git (R-HF-007); count is how many files the listing has.
+func (l *Listing) screenFiles(limit int) (files []map[string]any, count int) {
+	es := make([]Entry, 0, len(l.Entries))
+	for _, e := range l.Entries {
+		if e.IsFile() {
+			es = append(es, e)
+		}
+	}
+	slices.SortFunc(es, func(a, b Entry) int { return cmp.Compare(a.Path, b.Path) })
+	files = make([]map[string]any, 0, min(len(es), limit))
+	for _, e := range es[:min(len(es), limit)] {
+		f := map[string]any{"path": e.Path, "sizeBytes": e.FileSize(), "digest": e.OID, "digestKind": "git-sha1"}
+		if e.LFS != nil {
+			f["digest"], f["digestKind"] = e.LFS.OID, "sha256"
+		}
+		files = append(files, f)
+	}
+	return files, len(es)
+}
+
+// orEmpty is a list that encodes as [] when it holds nothing.
+func orEmpty(refs []map[string]any) []map[string]any {
+	if refs == nil {
+		return []map[string]any{}
+	}
+	return refs
+}
+
+// commitText is a ref's target as the versions name it: in lower case.
+func commitText(target string) string {
+	c, _ := CommitOf(target)
+	return c
+}

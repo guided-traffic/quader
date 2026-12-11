@@ -100,7 +100,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
   { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
   // The format pages (docs/manual/formats/): each shows Set up client of one of its repositories as it opens, the client, the token
-  // and the first step. A new format adds its own entry here and at most one more.
+  // and the first step, or for a format whose repository is a remote alone its creation form's upstream. A new format adds its own
+  // entry here and at most one more.
   { id: 'setup-npm', screen: 'setup-npm-virtual', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-nuget', screen: 'setup-nuget', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-oci', screen: 'setup-oci-local', kind: 'power', state: '', region: 'main quader-client-setup' },
@@ -108,6 +109,9 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-ansible', screen: 'setup-ansible-virtual', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-generic', screen: 'setup-generic', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-terraform', screen: 'setup-terraform-bound', kind: 'power', state: 'terraform', region: 'main quader-client-setup' },
+  // A Hugging Face remote's upstream as it is created: the Hub, the optional token and the largest file in Upstream details (R-HF-014),
+  // which sits below the further hosts and the cache periods, so the picture is taller than the default.
+  { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
   // Its one more: the key rotation of a Terraform repository with a next key that has three versions left to sign. The seed generates
   // the primary key per run, so its fingerprint and key ID are masked.
   {

@@ -2,12 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
-import { FakePackagesApi, ansibleDocsFixture, ansibleFixture, debFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
+import { FakePackagesApi, ansibleDocsFixture, ansibleFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
+import { FakeRemoteDownloadsApi, downloadRow } from '../../api/testing/fakes-remote-downloads';
+import { RemoteDownloadsApi } from '../../api/remote-downloads-api';
+import { LIVE_FAST_MS } from '../../core/live-refresh';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { malwareSummary } from '../../api/testing/fakes-malware';
 import { FakeVulnerabilitiesApi, sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 import { VulnerabilitiesApi, VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { buttonByText, expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
+import { vi } from 'vitest';
 import { ClientSetupReads } from '../../api/package-reads';
 import { FakeClientSetupReads } from '../../api/testing/fakes-packages';
 import { spokenText } from '../../testing/axe';
@@ -402,5 +406,97 @@ describe('The package page: its versions (R-UI-110)', () => {
     ]);
     expect(r.fake.versionFilters.at(-1)).toMatchObject({ include: ['state'] });
     await expectAccessible(r.root);
+  });
+});
+
+describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => {
+  async function model(running = false) {
+    const r = await renderScreen(
+      PackageDetail,
+      inProject({
+        inputs: { format: 'huggingface', name: 'acme/tiny-llm' },
+        setup: (get) => {
+          modelFixture(get(PackagesApi) as FakePackagesApi);
+          if (running) (get(RemoteDownloadsApi) as FakeRemoteDownloadsApi).rows = [downloadRow({ name: 'acme/tiny-llm', origin: 'probe', state: 'running' })];
+        },
+      }),
+    );
+    return { ...r, fake: r.get(PackagesApi) as FakePackagesApi, downloads: r.get(RemoteDownloadsApi) as FakeRemoteDownloadsApi };
+  }
+  const versionCells = (root: ParentNode) => [...root.querySelectorAll('.versions-table tbody th[scope="row"]')];
+
+  it('R-HF-014 the commits stand by their first twelve hex digits with the refs that resolve to them and the size held of the declared size', async () => {
+    const r = await model();
+    expect(r.fake.versionFilters.at(-1)).toMatchObject({ include: ['refs', 'declaredSize'] });
+    expect(text(r.root.querySelector('.pkg-meta')!)).toContain('2 commits');
+    expect(text(r.root.querySelector('.versions-table thead th')!)).toMatch(/^Commit/);
+    const [first, second] = versionCells(r.root);
+    const link = first!.querySelector('a')!;
+    expect(text(link)).toBe('a'.repeat(12));
+    expect(link.getAttribute('title')).toBe('a'.repeat(40));
+    expect([...first!.querySelectorAll('.ref')].map((b) => [text(b), b.className])).toEqual([
+      ['main', 'badge info ref'],
+      ['v1.0', 'badge ref'],
+    ]);
+    // Three of the four files are stored: the size held of the size the listing declares, in bytes as its title.
+    const held = first!.querySelector('quader-held-size span')!;
+    expect(text(held)).toBe('1.9 GiB of 5.4 GiB');
+    expect(held.getAttribute('title')).toBe('2019378331\u00a0B of 5804627099\u00a0B are stored: a file is stored once a client or a background download fetched it.');
+    // Every file stored: the size alone.
+    expect(text(second!.querySelector('.size-line')!)).toBe('5.4 GiB');
+    expect(text(second!.querySelector('.ref')!)).toBe('gguf');
+    await expectAccessible(r.root);
+  });
+
+  it('R-HF-014 the filter finds a commit by its branch', async () => {
+    const r = await model();
+    const filter = r.root.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(filter.getAttribute('aria-label') ?? text(r.root.querySelector(`label[for="${filter.id}"]`)!)).toBe('Filter commits');
+    filter.value = 'GGUF';
+    filter.dispatchEvent(new Event('input'));
+    await settle(r.fixture);
+    expect(versionCells(r.root).map((c) => text(c.querySelector('a')!))).toEqual(['b'.repeat(12)]);
+  });
+
+  it('R-HF-014 R-UI-213 while a background download of the model runs, its commits are read again every few seconds, and not once it ended', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const r = await model(true);
+      expect(r.downloads.listCalls.at(-1)).toEqual({ repository: 'web/hf-remote', filters: { name: 'acme/tiny-llm' }, cursor: null, limit: 1 });
+      const tick = async (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        await settle(r.fixture);
+      };
+      const before = r.fake.versionFilters.length;
+      await tick(LIVE_FAST_MS);
+      expect(r.fake.versionFilters.length).toBe(before + 1);
+      r.downloads.rows = [downloadRow({ name: 'acme/tiny-llm', origin: 'probe', state: 'done' })];
+      // The read that sees the end reads the commits once more, with the last file stored; then the page waits its idle minute.
+      await tick(LIVE_FAST_MS);
+      expect(r.fake.versionFilters.length).toBe(before + 2);
+      await tick(LIVE_FAST_MS * 3);
+      expect(r.fake.versionFilters.length).toBe(before + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('R-HF-014 a reader who may not read the queue gets the page at its idle cadence', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const r = await model(true);
+      r.downloads.listError = new ApiError(403, { code: 'forbidden', detail: 'no' }, 'rid-403');
+      const tick = async (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        await settle(r.fixture);
+      };
+      // The first read saw the running row; the next is refused, and reads the commits once more as the end of a download.
+      await tick(LIVE_FAST_MS);
+      const before = r.fake.versionFilters.length;
+      await tick(LIVE_FAST_MS * 3);
+      expect(r.fake.versionFilters.length).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

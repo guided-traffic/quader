@@ -580,6 +580,8 @@ func versionListQuery(r *http.Request, cfg config.API) (ListQuery, view.VersionF
 	f.WithDigest = includes(lq, "digest")
 	f.WithState = includes(lq, "state")
 	f.WithKind = includes(lq, "kind")
+	f.WithRefs = includes(lq, "refs")
+	f.WithDeclaredSize = includes(lq, "declaredSize")
 	grouped := false
 	if g, ok := lq.Filter["group"]; ok {
 		switch {
@@ -614,6 +616,14 @@ func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.Packa
 		kind := v.Kind
 		summary.Kind = &kind
 	}
+	if v.Refs != nil {
+		refs := make([]gen.PackageVersionRef, 0, len(v.Refs))
+		for _, r := range v.Refs {
+			refs = append(refs, gen.PackageVersionRef{Name: r.Name, Kind: gen.PackageVersionRefKind(r.Kind)})
+		}
+		summary.Refs = &refs
+	}
+	summary.DeclaredSizeBytes = v.DeclaredSizeBytes
 	if v.Aliases != nil {
 		aliases, more := v.Aliases, v.AliasesMore
 		summary.Aliases, summary.AliasesMore = &aliases, &more

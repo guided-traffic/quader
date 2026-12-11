@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, ociFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -1158,5 +1158,36 @@ describe('The page of a version (R-UI-111)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () => {
+  it('R-HF-014 the Files list every file of the listing with its size and digest; a stored file links to its download, one not stored is listed, not linked', async () => {
+    const r = await open({ format: 'huggingface', version: 'a'.repeat(40), tab: 'files' }, (fake) => modelFixture(fake), 'acme/tiny-llm');
+    expect([...r.root.querySelectorAll('.version-files thead th')].map((th) => text(th))).toEqual(['File', 'In Quader']);
+    const rows = [...r.root.querySelectorAll('.version-files tbody tr')];
+    expect(rows.map((tr) => text(tr.querySelector('.file-path')!))).toEqual(['.gitattributes', 'config.json', 'model-q4.gguf', 'model-q8.gguf']);
+    // The icon of Stored is its ligature's name to a test's text, and hidden from assistive technology.
+    expect(rows.map((tr) => text(tr.querySelector('td')!).replace('check_circle ', ''))).toEqual(['Stored', 'Stored', 'Stored', 'Not stored']);
+    const q4 = rows[2]!.querySelector('a.file-path')!;
+    expect(q4.getAttribute('href')).toBe(`/api/v1/projects/web/repositories/hf-remote/content/models/acme/tiny-llm/${'a'.repeat(40)}/model-q4.gguf`);
+    expect(q4.hasAttribute('download')).toBe(true);
+    expect(rows[3]!.querySelector('a')).toBeNull();
+    // A small file's digest is its git blob ID, a large file's the SHA-256 of its content, as the Hub names them.
+    expect(text(rows[1]!.querySelector('.file-hash')!)).toContain('Git blob 3f1e5b2c9d0a');
+    expect(text(rows[3]!.querySelector('.file-hash')!)).toContain('SHA-256 000000000000');
+    expect(rows[1]!.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy git blob ID');
+    expect(text(rows[3]!)).toContain('3.5 GiB');
+    expect(r.root.querySelector('.model-files-more')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
+  it('R-HF-014 a listing of more files than the page lists says how many of them it shows', async () => {
+    const r = await open({ format: 'huggingface', version: 'a'.repeat(40), tab: 'files' }, (fake) => {
+      modelFixture(fake);
+      const v = fake.versionList.find((x) => x.version === 'a'.repeat(40))!;
+      v.metadata = { ...v.metadata, fileCount: 1_204 };
+    }, 'acme/tiny-llm');
+    expect(text(r.root.querySelector('.model-files-more')!)).toBe('The first 4 of 1,204 files, by path.');
   });
 });

@@ -984,6 +984,9 @@ type VersionFilter struct {
 	WithState bool
 	// WithKind asks for the kind of each listed version from the format's metadata (an OCI artifact's, formats/oci.md R-OCI-041).
 	WithKind bool
+	// WithRefs asks for the branches and tags that resolve to each listed version, WithDeclaredSize for the size its upstream declares,
+	// from the format's metadata (a Hugging Face commit's, formats/huggingface.md R-HF-014).
+	WithRefs, WithDeclaredSize bool
 }
 
 // VersionOrder is the sort of the version list: publishedAt or version.
@@ -1502,10 +1505,10 @@ func sizeOf(n Size) (*int64, bool) {
 }
 
 // fillFromMetadata sets the deprecation and the unlisted mark of the listed versions from the format's summary (R-API-085), and their
-// digest, state and kind from the format's metadata (the members `digest`, `state` and `kind` of Describe's details, R-UI-052,
-// R-UI-194, R-OCI-041): the adapter is asked once for the page, after the cut; a version absent from the answer, or a format whose
-// metadata has no such member, has none. The details are read only for a caller that asks for them (VersionFilter.WithDigest,
-// VersionFilter.WithState, VersionFilter.WithKind); the summary always.
+// digest, state, kind, refs and declared size from the format's metadata (the members `digest`, `state`, `kind`, `refs` and
+// `declaredSizeBytes` of Describe's details, R-UI-052, R-UI-194, R-OCI-041, formats/huggingface.md R-HF-014): the adapter is asked once
+// for the page, after the cut; a version absent from the answer, or a format whose metadata has no such member, has none. The details
+// are read only for a caller that asks for them (the With members of VersionFilter); the summary always.
 func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, format string, groupOf map[string]versionGroup, page []VersionSummary, f VersionFilter) error {
 	if len(page) == 0 {
 		return nil
@@ -1516,7 +1519,7 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		vs = append(vs, Version{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: v.Version})
 	}
 	fields := FieldSummary
-	if f.WithDigest || f.WithState {
+	if f.WithDigest || f.WithState || f.WithRefs || f.WithDeclaredSize {
 		fields |= FieldDetails
 	}
 	got, err := a.Describe(ctx, vs, fields, func(version string) bool { _, ok := groupOf[version]; return ok })
@@ -1535,8 +1538,28 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		if kind, ok := md["kind"].(string); ok && f.WithKind {
 			page[i].Kind = kind
 		}
+		if f.WithRefs {
+			page[i].Refs = refsOf(md["refs"])
+		}
+		if n, ok := md["declaredSizeBytes"].(int64); ok && f.WithDeclaredSize {
+			page[i].DeclaredSizeBytes = &n
+		}
 	}
 	return nil
+}
+
+// refsOf reads the member `refs` of a format's metadata: a list of objects with a name and a kind; nil for none.
+func refsOf(v any) []Ref {
+	list, _ := v.([]map[string]any)
+	var out []Ref
+	for _, m := range list {
+		name, _ := m["name"].(string)
+		kind, _ := m["kind"].(string)
+		if name != "" && kind != "" {
+			out = append(out, Ref{Name: name, Kind: kind})
+		}
+	}
+	return out
 }
 
 // Version returns the details of one version, found false when the scope does not

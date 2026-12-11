@@ -5735,6 +5735,8 @@ export interface paths {
          *     has no `digest`. `include=kind` reads each version's `kind` the same way (an OCI artifact's: `image`, `helm-chart`, …, R-OCI-041).
          *     `include=state` reads each version's `state` from the format's metadata the same way (the ClamAV
          *     definitions: `in_use`, `previous`, `superseded`, `files_removed`, R-UI-194); a format without one has no `state`.
+         *     `include=refs` reads the branches and tags that resolve to each version now, and `include=declaredSize` the size its upstream
+         *     declares of all its files, the same way (a Hugging Face commit's, formats/huggingface.md R-HF-014).
          *     `group=content` lists one entry per content (an image's manifest digest) with the content's other versions as `aliases`; its
          *     `downloadCount`, `lastDownloadedAt` and `repositories` are the content's (Q-API-432).
          *     `downloadCount` and `lastDownloadedAt` count the fetches of the version by clients
@@ -18450,6 +18452,19 @@ export interface components {
              *     leading version; absent for a format without kinds and for a NuGet library.
              */
             kind?: string;
+            /**
+             * @description With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
+             *     `refs` of its details): a Hugging Face commit's, branches before tags, each by name (formats/huggingface.md R-HF-014);
+             *     absent for a format without them.
+             */
+            refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: int64
+             * @description With `include=declaredSize` only, the size the version's upstream declares of all its files, from the format's metadata (the
+             *     member `declaredSizeBytes` of its details): a Hugging Face commit's listing, of which `sizeBytes` is what the repositories
+             *     hold (formats/huggingface.md R-HF-014). Absent where the repository has not read the declaration.
+             */
+            declaredSizeBytes?: number;
             /** @description The keys of the repositories that hold this version and that the caller may read. */
             repositories: string[];
             /**
@@ -18477,6 +18492,15 @@ export interface components {
              *     narrowed to one repository, that repository's row.
              */
             cleanup?: components["schemas"]["VersionCleanup"];
+        };
+        /**
+         * @description A branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): `revision` is a name a client asked for that
+         *     the stored branches and tags do not list.
+         */
+        PackageVersionRef: {
+            name: string;
+            /** @enum {string} */
+            kind: "branch" | "tag" | "revision";
         };
         PackageVersionList: {
             items: components["schemas"]["PackageVersionSummary"][];
@@ -39126,8 +39150,8 @@ export interface operations {
                 prerelease?: boolean;
                 /** @description Repeat the parameter for several repository keys. */
                 repository?: string[];
-                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's). */
-                include?: ("digest" | "state" | "kind")[];
+                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`). */
+                include?: ("digest" | "state" | "kind" | "refs" | "declaredSize")[];
                 sort?: "-publishedAt" | "publishedAt" | "-version" | "version";
                 /**
                  * @description `content`: one entry per content instead of per version, for a format whose version names a content (an OCI image: one

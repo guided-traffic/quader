@@ -146,3 +146,11 @@ export interface PackageOwnersActInputs extends Readonly<Record<string, unknown>
   /** `<project>/<key>` of the repositories that hold a visible version. */
   readonly repositories: readonly string[];
 }
+
+/**
+ * Whether a background download of a model waits or runs in one of the repositories that hold it (formats/huggingface.md R-HF-014,
+ * R-UI-213): the model's page and its commit's page read themselves again every few seconds while one does. The main installation reads
+ * its remote repositories' download queues; an application without them (the Bastion's web interface) provides nothing, and the pages
+ * read at their idle cadence.
+ */
+export const MODEL_DOWNLOADING = new InjectionToken<(repositories: readonly string[], name: string) => Promise<boolean>>('MODEL_DOWNLOADING');

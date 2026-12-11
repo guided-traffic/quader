@@ -6,12 +6,17 @@ package huggingface
 import (
 	"cmp"
 	"context"
+	"fmt"
+	"io"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages"
 )
 
@@ -31,15 +36,22 @@ type listing struct {
 	bytes int64
 }
 
+// BlobReader opens a stored blob whole, verified as it is read: the content of a stored document the screens read (R-HF-014).
+type BlobReader interface {
+	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+}
+
 // Store implements the data port of the format.
 type Store struct {
+	db       meta.Runner
 	pkgs     *packages.Store
+	blobs    BlobReader
 	listings *cache.Cache[string, listing]
 }
 
 // New creates the store over the database. caches is the replica's registry, which holds the cache of listings; nil keeps none (an
-// administrator's command, a restore).
-func New(db meta.Runner, caches *cache.Registry) (*Store, error) {
+// administrator's command, a restore). blobs reads the stored documents the screens show (R-HF-014); nil reads none.
+func New(db meta.Runner, caches *cache.Registry, blobs BlobReader) (*Store, error) {
 	if db == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: the data port needs a database")
 	}
@@ -47,7 +59,7 @@ func New(db meta.Runner, caches *cache.Registry) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{pkgs: pkgs}
+	s := &Store{db: db, pkgs: pkgs, blobs: blobs}
 	if caches != nil {
 		s.listings = cache.Register(caches, CacheListings, cache.Options[string, listing]{
 			MaxBytes: listingsBytes, SafetyTTL: listingsTTL,
@@ -91,4 +103,62 @@ func (s *Store) CacheListing(key string, v any, bytes int64) {
 	if s.listings != nil {
 		s.listings.Set(key, listing{v: v, bytes: bytes})
 	}
+}
+
+// Documents implements the port: the stored metadata documents of the repository that holds the version whose path starts with prefix
+// and that want keeps, read from the remote's cache entries and the blob store; a document whose blob cannot be read fails the call.
+func (s *Store) Documents(ctx context.Context, versionID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
+	if s.blobs == nil {
+		return nil, nil
+	}
+	var found []q.HuggingFaceStoredDocumentsRow
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		found, err = qs.HuggingFaceStoredDocuments(ctx, q.HuggingFaceStoredDocumentsParams{
+			VersionID: versionID, Lower: prefix, Upper: prefix + string(utf8.MaxRune), MaxRows: rows.MaxDocuments + 1,
+		})
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: stored documents of %q: %w", prefix, err)
+	}
+	if len(found) > rows.MaxDocuments {
+		return nil, tooLarge(prefix)
+	}
+	var (
+		out  []rows.Document
+		read int64
+	)
+	for _, r := range found {
+		if !want(r.Path, r.Variant) {
+			continue
+		}
+		if read += r.Size; read > rows.MaxDocumentBytes || len(r.BlobSha256) != 32 {
+			return nil, tooLarge(prefix)
+		}
+		body, err := s.read(ctx, [32]byte(r.BlobSha256), r.Size)
+		if err != nil {
+			return nil, fmt.Errorf("huggingface: read the stored document %s: %w", r.Path, err)
+		}
+		out = append(out, rows.Document{Path: r.Path, Variant: r.Variant, ValidatedAt: r.ValidatedAt.Time, Body: body})
+	}
+	return out, nil
+}
+
+// read reads a stored blob whole.
+func (s *Store) read(ctx context.Context, sum [32]byte, size int64) ([]byte, error) {
+	rc, err := s.blobs.Open(ctx, sum, size)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	return io.ReadAll(io.LimitReader(rc, size))
+}
+
+// tooLarge refuses a read of more documents than the screens look at.
+func tooLarge(prefix string) error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, "huggingface: the stored documents under "+prefix+" exceed what the screens read")
 }

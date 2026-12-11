@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
 // Store is the data port of the format (Q-ARCH-193): the format has no side tables, and the port reads the generic rows a remote's fill
@@ -18,6 +19,11 @@ type Store interface {
 	CachedListing(key string) (any, bool)
 	// CacheListing keeps v under key, weighed at bytes; a port without a cache keeps nothing.
 	CacheListing(key string, v any, bytes int64)
+	// Documents reads the metadata documents that the remote repository holding the version (its row id) stores, whose path starts
+	// with prefix and that want keeps, without a request to the upstream (R-HF-014): at most rows.MaxDocuments paths and variants are
+	// looked at, and the content of those kept is read up to rows.MaxDocumentBytes in sum; past either bound it fails with
+	// errs.TooLarge.
+	Documents(ctx context.Context, versionID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error)
 }
 
 // storeOf is the format's port among the bound ports.

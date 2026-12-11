@@ -10,6 +10,7 @@ import { asApiError, valueOf } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { PackageVersionView } from '../../views/packages/package-version-view';
 import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
+import { modelDownloads } from './model-downloads';
 import { providePackageActs } from './package-acts';
 import { PackageMemory } from './package-memory';
 
@@ -22,7 +23,8 @@ import { PackageMemory } from './package-memory';
 @Component({
   selector: 'quader-package-version',
   imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, PackageVersionView],
-  providers: providePackageActs(),
+  // The acts of the view, and the read of a model's background downloads (formats/huggingface.md R-HF-014).
+  providers: [...providePackageActs(), modelDownloads()],
   template: `
     <quader-package-version-view
       [project]="project()"

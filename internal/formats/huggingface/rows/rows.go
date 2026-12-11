@@ -1,0 +1,21 @@
+// Package rows holds the values of the huggingface format's data port (Q-ARCH-193): a metadata document a remote stores, as the
+// screens read it (formats/huggingface.md R-HF-014), and the bounds of that read. The format (internal/formats/huggingface) and its data
+// package (internal/formatdata/huggingface) share them; the package imports nothing but the standard library.
+package rows
+
+import "time"
+
+// The bounds of what the screens read of a model's stored documents: a model of a few hundred commits, each with the pages of its
+// listing, and its branches and tags; and the content of those kept, the bound of one commit's listing (R-HF-016).
+const (
+	MaxDocuments     = 10_000
+	MaxDocumentBytes = 64 << 20
+)
+
+// Document is a metadata document a remote repository stores: its canonical path and variant, when the upstream last confirmed it,
+// and its content.
+type Document struct {
+	Path, Variant string
+	ValidatedAt   time.Time
+	Body          []byte
+}

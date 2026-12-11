@@ -6,6 +6,7 @@ import {
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
+  HUGGINGFACE_FORMAT,
   NUGET_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
@@ -85,6 +86,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         cache: {},
         availability: {},
         downloadOnProbe: true,
+        limits: { maxArtifactBytes: null },
       });
     });
 
@@ -144,9 +146,25 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         unusedRetentionDays: null,
         offline: true,
         downloadOnProbe: true,
+        maxArtifactBytes: null,
       });
       const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'registry.npmjs.org/npm-token' } } } } as unknown as Repository;
       expect(formOf(reference).upstream.passwordStored).toBe('reference');
+    });
+
+    it('R-HF-014 the largest file holds the format default; it is written only where it differs, and always on the edit form', () => {
+      const hf = upstreamDefaultsOf(HUGGINGFACE_FORMAT);
+      expect(hf.maxArtifactBytes).toBe(50_000_000_000);
+      const hub = (over: Partial<UpstreamForm>): UpstreamForm => ({ ...initialUpstream(HUGGINGFACE_FORMAT), ...over });
+      expect(upstreamOf(hub({}), hf, 'sparse')).toEqual({});
+      expect(upstreamOf(hub({ maxArtifactBytes: 50_000_000_000 }), hf, 'sparse')).toEqual({});
+      expect(upstreamOf(hub({ maxArtifactBytes: 2_000_000_000 }), hf, 'sparse')).toEqual({ limits: { maxArtifactBytes: 2_000_000_000 } });
+      // The edit form names the member, an emptied field as the format default, so the merge patch carries only a change.
+      expect(upstreamOf(hub({ maxArtifactBytes: null }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: 50_000_000_000 });
+      // The test of the connection sends no limit: it fetches nothing.
+      expect(upstreamTestBody(hub({ maxArtifactBytes: 2_000_000_000 }), HUGGINGFACE_FORMAT)['remote']).not.toHaveProperty('limits');
+      const stored = { key: 'hf', class: 'remote', format: 'huggingface', remote: { url: 'https://huggingface.co/', limits: { maxArtifactBytes: 7 } } };
+      expect(formOf(stored as unknown as Repository).upstream.maxArtifactBytes).toBe(7);
     });
 
     it('R-REPO-024 the test body carries the format and the URL the repository would use', () => {
@@ -660,6 +678,42 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       });
       expect(control(r.root, 'f-remote-cache-metadataTtlSeconds').value).toBe('900');
       expect(control(r.root, 'f-remote-cache-notFoundTtlSeconds').value).toBe('60');
+    });
+
+    it('R-HF-014 a Hugging Face remote offers the Hub, an optional access token in place of the authentication, and the largest file', async () => {
+      const r = await section(HUGGINGFACE_FORMAT);
+      expect(presetButtons(r.root).map((b) => text(b))).toEqual(['Hugging Face']);
+      expect(control(r.root, 'f-remote-url').value).toBe('https://huggingface.co/');
+      // One token and nothing else: no choice of authentication, no user name; the sentence says whose reads the readers get (Q-HF-15).
+      expect(r.root.querySelector('#f-remote-authMode')).toBeNull();
+      expect(r.root.querySelector('#f-remote-username')).toBeNull();
+      expect(text(r.root.querySelector('label[for="f-remote-password"]')!)).toBe('Hub access token (optional)');
+      expect(text(r.root)).toContain('Everyone who may read this repository reads what this Hugging Face account may');
+      expect(created(r, HUGGINGFACE_FORMAT)).toEqual({});
+      type(control(r.root, 'f-remote-password'), SECRET);
+      await settle(r.fixture);
+      expect(created(r, HUGGINGFACE_FORMAT)).toEqual({ authMode: 'bearer', password: { value: SECRET } });
+      type(control(r.root, 'f-remote-password'), '');
+      await settle(r.fixture);
+      expect(created(r, HUGGINGFACE_FORMAT)).toEqual({});
+      // The largest file stands in Upstream details with the format default in it, as wide as eleven digits.
+      const limit = r.root.querySelector<HTMLInputElement>('.upstream-details #f-remote-limits-maxArtifactBytes')!;
+      expect(limit.value).toBe('50000000000');
+      expect(limit.classList).toContain('field-w-bytes');
+      r.root.querySelector<HTMLButtonElement>('.upstream-details .inline-toggle')!.click();
+      await settle(r.fixture);
+      type(limit, '2000000000');
+      await settle(r.fixture);
+      expect(created(r, HUGGINGFACE_FORMAT)).toEqual({ limits: { maxArtifactBytes: 2_000_000_000 } });
+      await expectAccessible(r.root);
+    });
+
+    it('R-HF-014 a format without an artifact limit of its own shows the field empty, the installation\'s limit', async () => {
+      const r = await section(NPM);
+      const limit = control(r.root, 'f-remote-limits-maxArtifactBytes');
+      expect(limit.value).toBe('');
+      expect(text(r.root.querySelector('.upstream-details')!)).toContain("Empty: the installation's limit.");
+      expect(created(r, NPM)).toEqual({});
     });
 
     it('R-UI-085 each field takes the width of its kind of input', async () => {

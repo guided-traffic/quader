@@ -1,8 +1,8 @@
 import { CleanupBadge } from './cleanup-badge';
 import { DecimalPipe, NgComponentOutlet } from '@angular/common';
 import { NamespaceOf } from './namespace-of';
-import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
-import { Component, computed, effect, inject, input, linkedSignal, output, resource, untracked } from '@angular/core';
+import { LIVE_IDLE_MS, live, refreshResource, slowingWhile } from '../../core/live-refresh';
+import { Component, computed, effect, inject, input, linkedSignal, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { PackageSummary, VersionFilters } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
@@ -52,7 +52,8 @@ import { ClientCommandMenu } from './client-command-menu';
 import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
-import { PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
+import { MODEL_DOWNLOADING, PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
+import { CommitRefs, HeldSize, MODEL_FORMAT, shortCommit } from './model-commit';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
 
 /**
@@ -103,6 +104,8 @@ const MARKS_EVERY = 5;
     ImageTags,
     DistTags,
     PackageTags,
+    CommitRefs,
+    HeldSize,
   ],
   templateUrl: './package-detail-view.html',
   styleUrl: './package-detail-view.scss',
@@ -162,14 +165,21 @@ export class PackageDetailView {
   protected readonly clamav = computed(() => this.format() === CLAMAV_FORMAT);
   /** The rows are images, each with all its tags (`group=content`, Q-UI-1130): the words say tags and images. */
   protected readonly images = computed(() => listsByContent(this.format()));
-  /** The query of the version list: the format's order, a ClamAV database's states, an image's list by content. */
+  /**
+   * The rows are a model's commits (formats/huggingface.md R-HF-014): each with its refs and the size held of its declared size, the
+   * words say commits.
+   */
+  protected readonly model = computed(() => this.format() === MODEL_FORMAT);
+  /** The query of the version list: the format's order, a ClamAV database's states, a commit's refs and size, an image's list by content. */
   private versionQuery(): VersionFilters {
     return {
       sort: '-version',
       ...(this.clamav() ? { include: ['state'] } : {}),
+      ...(this.model() ? { include: ['refs', 'declaredSize'] } : {}),
       ...(this.images() ? { group: 'content' as const } : {}),
     };
   }
+  protected readonly shortCommit = shortCommit;
   /** The latest version's details: its distribution tags, which are the package's, and whether it has a README. */
   /** The latest version by value: reading the package again (R-UI-213) is no new latest version unless it changed. */
   private readonly latestKey = computed(
@@ -267,7 +277,11 @@ export class PackageDetailView {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     {
       id: 'version',
-      label: this.images() ? $localize`:@@pkg.ver.tag:Tag` : $localize`:@@pkg.ver.version:Version`,
+      label: this.images()
+        ? $localize`:@@pkg.ver.tag:Tag`
+        : this.model()
+          ? $localize`:@@repo.content.hf.version:Commit`
+          : $localize`:@@pkg.ver.version:Version`,
       sortable: true,
     },
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708), sorted by the grade; a table
@@ -303,9 +317,19 @@ export class PackageDetailView {
     return digest.slice(digest.indexOf(':') + 1, digest.indexOf(':') + 13);
   }
   protected readonly imagesText = $localize`:@@pkg.ver.images:Images`;
-  protected readonly caption = computed(() => (this.images() ? this.imagesText : $localize`:@@pkg.ver.caption:Versions`));
+  protected readonly caption = computed(() =>
+    this.images()
+      ? this.imagesText
+      : this.model()
+        ? $localize`:@@repo.content.hf.versions:Commits`
+        : $localize`:@@pkg.ver.caption:Versions`,
+  );
   protected readonly filterLabel = computed(() =>
-    this.images() ? $localize`:@@pkg.ver.filter-tags:Filter tags` : $localize`:@@pkg.ver.filter:Filter versions`,
+    this.images()
+      ? $localize`:@@pkg.ver.filter-tags:Filter tags`
+      : this.model()
+        ? $localize`:@@pkg.ver.filter-commits:Filter commits`
+        : $localize`:@@pkg.ver.filter:Filter versions`,
   );
   protected readonly detailsHeading = $localize`:@@pkg.details:Details`;
   /** The package's owners in its Details, where the page provides them (the main installation's, R-API-048). */
@@ -337,7 +361,9 @@ export class PackageDetailView {
   protected readonly emptyText = computed(() =>
     this.images()
       ? $localize`:@@pkg.ver.none-matching-tags:No image has a tag that matches “${this.draft().trim()}:text:”.`
-      : $localize`:@@pkg.ver.none-matching:No version matches “${this.draft().trim()}:text:”.`,
+      : this.model()
+        ? $localize`:@@pkg.ver.none-matching-commits:No commit or ref matches “${this.draft().trim()}:text:”.`
+        : $localize`:@@pkg.ver.none-matching:No version matches “${this.draft().trim()}:text:”.`,
   );
 
   protected readonly neverTitle = $localize`:@@pkg.ver.never-title:No client has downloaded this version through Quader yet.`;
@@ -379,6 +405,31 @@ export class PackageDetailView {
   /** After Keep: the versions are read again at once, so the badge goes. */
   protected readonly kept = (): void => void this.reread.now();
 
+  /** The main installation's read of a model's background downloads; null where the application has none (the Bastion's). */
+  private readonly modelDownloading = inject(MODEL_DOWNLOADING, { optional: true });
+  /** A background download of the model waits or runs (formats/huggingface.md R-HF-014): its commits are read every few seconds. */
+  private readonly downloading = signal(false);
+  /** The package read, by its ID: a new read of the same package is no new package. */
+  private readonly packageId = computed(() => this.pkg()?.id);
+  /**
+   * While a background download of a model runs, its package and commits are read again fast, slower the longer it runs (R-UI-213):
+   * the size held of each commit grows as its files are stored, and a commit appears once its first file is.
+   */
+  private readonly modelWatch = live({
+    reload: async () => {
+      const p = this.pkg();
+      if (!p || !this.modelDownloading) return;
+      const running = await this.modelDownloading(p.repositories, p.name);
+      if (running || this.downloading()) {
+        await refreshResource(this.summary, () => this.api.lookup(this.format(), this.name()));
+        await refreshResource(this.versions, () => collectAll(this.api.versions(p.id, this.versionQuery())));
+      }
+      this.downloading.set(running);
+    },
+    every: slowingWhile(() => this.downloading()),
+    when: () => this.model() && this.modelDownloading !== null,
+  });
+
   constructor() {
     // The package is read again every minute while the page is seen (R-UI-213): its summary and the grades, one request each, and
     // its versions (a request per 500) only when the summary says a version was added, removed or downloaded.
@@ -406,6 +457,10 @@ export class PackageDetailView {
     effect(() => {
       const s = valueOf(this.summary);
       if (s) untracked(() => this.packageOpened.emit(s));
+    });
+    // A model's page asks at once whether a background download of it runs (formats/huggingface.md R-HF-014), not a minute later.
+    effect(() => {
+      if (this.packageId() !== undefined && this.model()) untracked(() => void this.modelWatch.now());
     });
   }
 

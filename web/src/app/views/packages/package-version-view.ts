@@ -92,10 +92,13 @@ import {
   GateActInputs,
   SIGNATURE_ADD_ACT,
   SignatureAddActInputs,
+  MODEL_DOWNLOADING,
   VERSION_IMPORT_LOG,
   VERSION_PROPERTIES,
   VersionPropertiesInputs,
 } from '../acts';
+import { MODEL_FORMAT } from './model-commit';
+import { ModelFileRow, modelFiles } from './model-files';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -927,6 +930,32 @@ export class PackageVersionView {
 
   protected readonly externalRel = EXTERNAL_REL;
   protected readonly size = formatSize;
+
+  /**
+   * A Hugging Face commit's files from its listing, stored or not (formats/huggingface.md R-HF-014): a file the remote holds links to
+   * its download, one it does not is listed, not linked. Null for every other version, and for a commit whose listing is not stored.
+   */
+  protected readonly modelFiles = computed(() => {
+    const d = this.detail();
+    return d && this.format() === MODEL_FORMAT ? modelFiles(d.metadata, d.files) : null;
+  });
+  protected readonly modelFileColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
+    { id: 'stored', label: $localize`:@@pkg.file.held:In Quader`, width: '8rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+  ]);
+  protected readonly tableCaptionModelFiles = $localize`:@@pkg.file.model-caption:Files of this commit`;
+  /** The word of a file's digest: a large file's SHA-256, a small file's git blob ID, as the Hub names them. */
+  protected digestLabel(f: ModelFileRow): string {
+    return f.digestKind === 'sha256' ? $localize`:@@pkg.file.sha256:SHA-256` : $localize`:@@pkg.file.git-blob:Git blob`;
+  }
+  protected copyDigest(f: ModelFileRow): string {
+    return f.digestKind === 'sha256' ? this.copySha : $localize`:@@pkg.file.copy-git-blob:Copy git blob ID`;
+  }
+  /** The main installation's read of a model's background downloads; null where the application has none (the Bastion's). */
+  private readonly modelDownloading = inject(MODEL_DOWNLOADING, { optional: true });
+  /** A background download of the model waits or runs (formats/huggingface.md R-HF-014): the commit's files are read every few seconds. */
+  protected readonly downloading = signal(false);
   /** A repository's page, inside its own project. */
   protected repositoryLink(qualified: string): string[] {
     const i = qualified.indexOf('/');
@@ -1185,6 +1214,7 @@ export class PackageVersionView {
     if (this.debContentsValue()?.state === 'pending') return true;
     if (d.files.some((f) => f.malware?.waiting === 'queued' || signaturePending(f.signatures))) return true;
     if (this.parts().some((p) => p.configuration?.state === 'not-read')) return true;
+    if (this.downloading()) return true;
     return (this.vulnerabilityReport()?.repositories ?? []).some((r) => checkWaits(r.grade.state));
   });
 
@@ -1219,6 +1249,20 @@ export class PackageVersionView {
       // Fast while something has just started, slower while it waits long (a scan in a long queue, a signature check that failed and
       // reads not_checked), the idle cadence after ten minutes (R-UI-213).
       every: slowingWhile(() => this.inFlight()),
+    });
+    // Whether a background download of a model runs (formats/huggingface.md R-HF-014): at once when the model's page opens, then every
+    // minute, and as often as the commit is read while one runs; the commit's read above follows it through inFlight.
+    const modelWatch = live({
+      reload: async () => {
+        const p = this.pkg();
+        if (p && this.modelDownloading) this.downloading.set(await this.modelDownloading(p.repositories, p.name));
+      },
+      every: slowingWhile(() => this.downloading()),
+      when: () => this.format() === MODEL_FORMAT && this.modelDownloading !== null,
+    });
+    const packageId = computed(() => this.pkg()?.id);
+    effect(() => {
+      if (packageId() !== undefined && this.format() === MODEL_FORMAT) untracked(() => void modelWatch.now());
     });
     // The page records the package it opened in "recently opened" (R-UI-007) and names it in the trail.
     effect(() => {

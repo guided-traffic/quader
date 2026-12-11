@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
 // The fixture's upstream: one model of two commits, each of three files of a few bytes. Of each commit, config.json alone matches the
@@ -134,6 +136,18 @@ type memStore struct {
 	h        *formattest.Host
 	mu       sync.Mutex
 	listings map[string]any
+	// docs are the stored documents Documents reads, those of every repository; a test of the screens sets them.
+	docs []rows.Document
+}
+
+func (m *memStore) Documents(_ context.Context, _ int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
+	var out []rows.Document
+	for _, d := range m.docs {
+		if strings.HasPrefix(d.Path, prefix) && want(d.Path, d.Variant) {
+			out = append(out, d)
+		}
+	}
+	return out, nil
 }
 
 func (m *memStore) CachedListing(key string) (any, bool) {

@@ -11,6 +11,8 @@ import { Schema } from './types';
 
 export type PackageSummary = Schema<'PackageSummary'>;
 export type PackageVersionSummary = Schema<'PackageVersionSummary'>;
+/** A branch, tag or other revision of a Hugging Face model that resolves to the version's commit now (formats/huggingface.md R-HF-014). */
+export type PackageVersionRef = Schema<'PackageVersionRef'>;
 export type PackageVersion = Schema<'PackageVersion'>;
 export type PackageFile = Schema<'PackageFile'>;
 export type PackageReadme = Schema<'PackageReadme'>;
@@ -85,7 +87,10 @@ export interface VersionFilters {
   readonly prerelease?: boolean;
   readonly repository?: readonly string[];
   readonly sort?: '-publishedAt' | 'publishedAt' | '-version' | 'version';
-  /** `digest` adds each version's content digest from the format (R-UI-052), `state` its state, `kind` its kind (R-OCI-041). */
+  /**
+   * `digest` adds each version's content digest from the format (R-UI-052), `state` its state, `kind` its kind (R-OCI-041), `refs` and
+   * `declaredSize` a Hugging Face commit's refs and the size its listing declares (formats/huggingface.md R-HF-014).
+   */
   readonly include?: readonly string[];
   /**
    * `content`: one entry per content, led by its highest version, with the other versions that name it as `aliases` (an image and

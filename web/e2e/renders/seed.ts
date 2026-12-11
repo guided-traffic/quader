@@ -18,6 +18,7 @@ import {
   zipArchive,
 } from './advisories';
 import { edge, root, stateDir } from './paths';
+import { hubUrl, model, seedModels } from './models';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
 /**
@@ -37,7 +38,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -224,6 +225,9 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: 'modules', format: 'terraform', class: 'local', description: 'Terraform modules of the platform team.' },
   // A remote of the Terraform Registry (formats/terraform.md R-TF-015): its setup writes the network mirror, not a host's address.
   { project: otherProject, key: 'terraform-registry', format: 'terraform', class: 'remote', description: 'Providers of the Terraform Registry, cached.' },
+  // A remote of a stub of the Hugging Face Hub on this machine (models.ts, formats/huggingface.md R-HF-014): its model's commits are what
+  // the seed fetched, and it starts no background download, since the stub answers only while the seed runs.
+  { project: otherProject, key: model.key, format: 'huggingface', class: 'remote', description: 'Models of the Hugging Face Hub, cached.', url: hubUrl, downloadOnProbe: false },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -833,6 +837,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   for (const image of images) await pushImage(ctx, edge, token, image);
   await seedImageFacts(ctx, edge, token);
   await seedRemoteImages(ctx, edge, token);
+  await seedModels(ctx, otherProject, token);
 }
 
 /**

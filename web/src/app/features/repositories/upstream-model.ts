@@ -56,6 +56,11 @@ export interface UpstreamForm {
   readonly offline: boolean;
   /** `remote.downloadOnProbe`: a request for one version without its content starts the download in the background (R-REPO-065). */
   readonly downloadOnProbe: boolean;
+  /**
+   * `remote.limits.maxArtifactBytes` (R-REPO-040, Q-UI-1950): null follows the default, the format's own limit or else the
+   * installation's. A text that is no number stays text for the server to reject.
+   */
+  readonly maxArtifactBytes: number | string | null;
 }
 
 export const EMPTY_UPSTREAM: UpstreamForm = {
@@ -72,6 +77,7 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   unusedRetentionDays: null,
   offline: false,
   downloadOnProbe: true,
+  maxArtifactBytes: null,
 };
 
 /** What a format proposes for its remote repositories (`FormatDescriptor`): the values a form leaves unwritten. */
@@ -79,6 +85,11 @@ export interface UpstreamDefaults {
   readonly url: string | null;
   readonly metadataTtlSeconds: number | null;
   readonly notFoundTtlSeconds: number | null;
+  /**
+   * The artifact limit a create stores when the form names none: the format's own (`defaultMaxArtifactBytes`, Q-HF-11); null for the
+   * installation's limit, which the web does not know.
+   */
+  readonly maxArtifactBytes: number | null;
   /** The format's presets, whose hosts a create of a preset's URL stores without being told (R-REPO-062). */
   readonly presets: readonly UpstreamPreset[];
   /**
@@ -103,10 +114,12 @@ export function upstreamDefaultsOf(
   own: readonly RegistryPresetChoice[] = [],
 ): UpstreamDefaults {
   const cache = (remote?.['cache'] ?? null) as { metadataTtlSeconds?: number; notFoundTtlSeconds?: number } | null;
+  const limits = (remote?.['limits'] ?? null) as { maxArtifactBytes?: number | null } | null;
   return {
     url: defaultPreset(format)?.url ?? null,
     metadataTtlSeconds: cache?.metadataTtlSeconds ?? format?.defaultMetadataTtlSeconds ?? null,
     notFoundTtlSeconds: cache?.notFoundTtlSeconds ?? format?.defaultNotFoundTtlSeconds ?? null,
+    maxArtifactBytes: limits?.maxArtifactBytes ?? format?.defaultMaxArtifactBytes ?? null,
     presets: format?.upstreamPresets ?? [],
     own,
   };
@@ -258,6 +271,11 @@ export function upstreamOf(
   // On by default (R-REPO-065): a create writes the switch only when it is off, the settings page always, so that turning it back on
   // is a patch of its own.
   if (!form.downloadOnProbe || write === 'structural') out['downloadOnProbe'] = form.downloadOnProbe;
+  // The artifact limit (R-REPO-040, Q-UI-1950): a create writes it only where it differs from the default, which the server stores
+  // itself; the settings page always, a field that follows the default as the default, so that the patch names every change.
+  const limit = form.maxArtifactBytes === '' ? null : form.maxArtifactBytes;
+  if (write === 'structural') out['limits'] = { maxArtifactBytes: limit ?? defaults.maxArtifactBytes };
+  else if (limit !== null && limit !== defaults.maxArtifactBytes) out['limits'] = { maxArtifactBytes: limit };
   return out;
 }
 
@@ -276,8 +294,9 @@ export function upstreamTestBody(
   const url = effectiveUrl(form, defaults);
   if (url !== null) remote['url'] = url;
   if (remote['password'] === null) delete remote['password'];
-  // What a probe starts is no part of the connection the test checks.
+  // What a probe starts and how large a file may be are no part of the connection the test checks.
   delete remote['downloadOnProbe'];
+  delete remote['limits'];
   for (const name of ['cache', 'availability']) {
     const member = remote[name] as JsonObject | undefined;
     if (member && Object.keys(member).length === 0) delete remote[name];

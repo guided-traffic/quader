@@ -18,7 +18,7 @@ describe('A setting that follows the installation, and the cache\'s expiry of a 
   });
 
   it('R-UI-084 keeps every cached file unless a period is chosen, and sends a period in hours', () => {
-    const defaults = { url: null, metadataTtlSeconds: null, notFoundTtlSeconds: null, presets: [], own: [] };
+    const defaults = { url: null, metadataTtlSeconds: null, notFoundTtlSeconds: null, maxArtifactBytes: null, presets: [], own: [] };
     expect((upstreamOf(EMPTY_UPSTREAM, defaults, 'sparse')['cache'] as object | undefined) ?? {}).toEqual({});
     expect(upstreamOf({ ...EMPTY_UPSTREAM, unusedRetentionDays: 90 }, defaults, 'sparse')['cache']).toEqual({ unusedRetentionHours: 2160 });
   });

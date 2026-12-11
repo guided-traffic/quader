@@ -1,6 +1,6 @@
 import type { VersionCleanup } from '../../api/cleanup-api';
 import { MalwareSummary } from '../../api/malware-api';
-import { PackageDeprecation, PackageVersionSummary } from '../../api/packages-api';
+import { PackageDeprecation, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
 import { SignatureStatus } from '../../api/signatures-api';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { SortDirection, TableSort } from '../../shared/ui/data-table';
@@ -54,6 +54,13 @@ export interface VersionRow {
   readonly malware: MalwareSummary | null;
   /** The mark of a cleanup rule that scheduled it for deletion (storage.md R-STOR-041); null for none. */
   readonly cleanup: VersionCleanup | null;
+  /**
+   * The branches, tags and other revisions that resolve to it now (a Hugging Face commit, `include=refs`, formats/huggingface.md
+   * R-HF-014), branches first; empty for a format without them.
+   */
+  readonly refs: readonly PackageVersionRef[];
+  /** The size its listing declares, of which `sizeBytes` is held (a Hugging Face commit, `include=declaredSize`); null when not known. */
+  readonly declaredSizeBytes: number | null;
 }
 
 /** The sortable columns, by the name the address carries (`?sort=-published`). */
@@ -96,6 +103,8 @@ export function versionRows(
     unlisted: v.unlisted ?? false,
     malware: v.malware ?? null,
     cleanup: v.cleanup ?? null,
+    refs: v.refs ?? [],
+    declaredSizeBytes: v.declaredSizeBytes ?? null,
   }));
 }
 
@@ -114,14 +123,15 @@ export function versionSortParam(sort: TableSort): string | null {
 }
 
 /**
- * The rows whose version, one of whose distribution tags or one of whose aliases holds the text, case-insensitive: `4.0` finds every
- * 4.0.x, `rc` the release candidates, `latest` the version the tag points at, and an image by any of its tags (`sha-5ccf`, Q-UI-1130).
+ * The rows whose version, one of whose distribution tags, one of whose aliases or one of whose refs holds the text, case-insensitive:
+ * `4.0` finds every 4.0.x, `rc` the release candidates, `latest` the version the tag points at, an image by any of its tags
+ * (`sha-5ccf`, Q-UI-1130) and a model's commit by its branch (`main`, formats/huggingface.md R-HF-014).
  */
 export function filterVersions(rows: readonly VersionRow[], text: string): readonly VersionRow[] {
   const needle = text.trim().toLowerCase();
   if (needle === '') return rows;
   const holds = (t: string): boolean => t.toLowerCase().includes(needle);
-  return rows.filter((r) => holds(r.version) || r.tags.some(holds) || (r.aliases ?? []).some(holds));
+  return rows.filter((r) => holds(r.version) || r.tags.some(holds) || (r.aliases ?? []).some(holds) || r.refs.some((ref) => holds(ref.name)));
 }
 
 function key(r: VersionRow, column: string): number {

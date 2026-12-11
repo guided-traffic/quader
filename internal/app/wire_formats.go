@@ -333,7 +333,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: terraform data port: %w", err)
 	}
 	bindTerraformCreateHook(terraform)
-	hf, err := hfdata.New(db, caches)
+	hf, err := hfdata.New(db, caches, ansibleBlobs(blobs))
 	if err != nil {
 		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
 	}

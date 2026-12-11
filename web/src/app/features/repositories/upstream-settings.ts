@@ -2,7 +2,7 @@ import { ValueList, aroundValue } from '../../shared/value-list';
 import { Component, LOCALE_ID, computed, inject, input, model, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
-import { presetTermsText } from './upstream/upstream-words';
+import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
 import { ApiError, FieldProblem } from '../../api/problem';
 import {
   FormatDescriptor,
@@ -46,12 +46,13 @@ const MEMBER_POINTERS = [
   '/remote/cache/metadataTtlSeconds',
   '/remote/cache/notFoundTtlSeconds',
   '/remote/cache/unusedRetentionHours',
+  '/remote/limits/maxArtifactBytes',
   '/remote/availability/mode',
   '/remote/downloadOnProbe',
 ];
 
 /** The pointers whose controls sit in the region Upstream details: an error at one of them opens it (R-UI-083). */
-const DETAIL_POINTERS = ['/remote/extraHosts', '/remote/cache', '/remote/availability', '/remote/downloadOnProbe'];
+const DETAIL_POINTERS = ['/remote/extraHosts', '/remote/cache', '/remote/limits', '/remote/availability', '/remote/downloadOnProbe'];
 
 /**
  * The control a field error of the upstream settings belongs to (`/remote/url`, `/remote/password/value`),
@@ -83,6 +84,7 @@ export function upstreamPointerLabel(pointer: string): string | null {
   if (pointer.startsWith('/remote/cache/unusedRetentionHours')) {
     return $localize`:@@upstream.unused:Remove cached files no client used`;
   }
+  if (pointer.startsWith('/remote/limits/maxArtifactBytes')) return $localize`:@@upstream.max-artifact:Largest file in bytes`;
   if (pointer.startsWith('/remote/availability')) return $localize`:@@upstream.offline:Offline`;
   if (pointer.startsWith('/remote/downloadOnProbe')) {
     return $localize`:@@upstream.download-on-probe:Start the download when a version is asked for`;
@@ -205,24 +207,28 @@ export function upstreamAuthLabel(mode: string): string {
           }
         </div>
 
-        <div class="field">
-          <label class="field-label" for="f-remote-authMode" i18n="@@upstream.auth">Authentication</label>
-          <select
-            id="f-remote-authMode"
-            class="select-input field-w-name"
-            [attr.aria-invalid]="invalid('/remote/authMode')"
-            (change)="set({ authMode: $any($event.target).value })"
-          >
-            @for (m of authModes; track m) {
-              <option [value]="m" [selected]="upstream().authMode === m">{{ authLabel(m) }}</option>
+        <!-- A format whose upstream takes a token alone offers that token as one optional field, under the upstream's name for it
+             (formats/huggingface.md R-HF-014): typing it chooses bearer authentication, an empty field none. -->
+        @if (!token()) {
+          <div class="field">
+            <label class="field-label" for="f-remote-authMode" i18n="@@upstream.auth">Authentication</label>
+            <select
+              id="f-remote-authMode"
+              class="select-input field-w-name"
+              [attr.aria-invalid]="invalid('/remote/authMode')"
+              (change)="set({ authMode: $any($event.target).value })"
+            >
+              @for (m of authModes; track m) {
+                <option [value]="m" [selected]="upstream().authMode === m">{{ authLabel(m) }}</option>
+              }
+            </select>
+            @for (e of problems('/remote/authMode'); track $index) {
+              <p class="field-error">{{ message(e) }}</p>
             }
-          </select>
-          @for (e of problems('/remote/authMode'); track $index) {
-            <p class="field-error">{{ message(e) }}</p>
-          }
-        </div>
+          </div>
+        }
 
-        @if (upstream().authMode === 'basic') {
+        @if (upstream().authMode === 'basic' && !token()) {
           <div class="field">
             <label class="field-label" for="f-remote-username" i18n="@@upstream.username">Username</label>
             <input
@@ -241,9 +247,13 @@ export function upstreamAuthLabel(mode: string): string {
           </div>
         }
 
-        @if (upstream().authMode !== 'none') {
+        @if (upstream().authMode !== 'none' || token()) {
           <div class="field">
-            <label class="field-label" for="f-remote-password" i18n="@@upstream.password">Password or token</label>
+            @if (token(); as t) {
+              <label class="field-label" for="f-remote-password">{{ t.label }}</label>
+            } @else {
+              <label class="field-label" for="f-remote-password" i18n="@@upstream.password">Password or token</label>
+            }
             <input
               id="f-remote-password"
               class="text-input field-w-name"
@@ -253,7 +263,7 @@ export function upstreamAuthLabel(mode: string): string {
               [value]="upstream().password"
               [attr.aria-invalid]="invalid('/remote/password')"
               aria-describedby="d-remote-password d-remote-credential-hosts"
-              (input)="set({ password: $any($event.target).value })"
+              (input)="setPassword($any($event.target).value)"
             />
             <p id="d-remote-password" class="hint">
               @switch (upstream().passwordStored) {
@@ -275,13 +285,19 @@ export function upstreamAuthLabel(mode: string): string {
                   >
                 }
                 @default {
-                  <ng-container i18n="@@upstream.password.hint"
-                    >Sealed when you save, then never shown again. With bearer authentication this is the token.</ng-container
-                  >
+                  @if (token(); as t) {
+                    {{ t.hint }}
+                  } @else {
+                    <ng-container i18n="@@upstream.password.hint"
+                      >Sealed when you save, then never shown again. With bearer authentication this is the token.</ng-container
+                    >
+                  }
                 }
               }
             </p>
-            @if (credentialLine(); as line) {
+            @if (upstream().authMode === 'none') {
+              <p id="d-remote-credential-hosts" class="hint credential-hosts"></p>
+            } @else if (credentialLine(); as line) {
               <p id="d-remote-credential-hosts" class="hint credential-hosts">{{ line.before }}<quader-value-list [values]="line.hosts" [stop]="line.stop" />{{ line.after }}</p>
             } @else {
               <p id="d-remote-credential-hosts" class="hint credential-hosts"></p>
@@ -292,7 +308,7 @@ export function upstreamAuthLabel(mode: string): string {
                   id="f-remote-clearPassword"
                   type="checkbox"
                   [checked]="upstream().clearPassword"
-                  (change)="set({ clearPassword: $any($event.target).checked })"
+                  (change)="clearPassword($any($event.target).checked)"
                 />
                 <span i18n="@@upstream.password.clear">Remove the stored password</span>
               </label>
@@ -443,6 +459,40 @@ export function upstreamAuthLabel(mode: string): string {
               How long a "not found" answer of the upstream is remembered.
             </p>
             @for (e of problems('/remote/cache/notFoundTtlSeconds'); track $index) {
+              <p class="field-error">{{ message(e) }}</p>
+            }
+          </div>
+
+          <!-- The artifact limit (R-REPO-040, Q-UI-1950): the format's own as the value in the field (Q-HF-11); a format without one
+               leaves it empty, which is the installation's limit. -->
+          <div class="field">
+            <label class="field-label" for="f-remote-limits-maxArtifactBytes" i18n="@@upstream.max-artifact"
+              >Largest file in bytes</label
+            >
+            <input
+              id="f-remote-limits-maxArtifactBytes"
+              class="text-input field-w-bytes"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="shown(upstream().maxArtifactBytes, periodDefaults().maxArtifactBytes)"
+              [attr.aria-invalid]="invalid('/remote/limits/maxArtifactBytes')"
+              aria-describedby="d-remote-max-artifact"
+              (input)="set({ maxArtifactBytes: number($any($event.target).value) })"
+              (focus)="periodFocused.set(true)"
+              (blur)="periodFocused.set(false); leavePeriod('maxArtifactBytes')"
+            />
+            <p id="d-remote-max-artifact" class="hint">
+              @if (periodDefaults().maxArtifactBytes === null) {
+                <ng-container i18n="@@upstream.max-artifact.hint-installation"
+                  >A larger file of the upstream is refused before it is fetched. Empty: the installation's limit.</ng-container
+                >
+              } @else {
+                <ng-container i18n="@@upstream.max-artifact.hint">A larger file of the upstream is refused before it is fetched.</ng-container>
+              }
+            </p>
+            @for (e of problems('/remote/limits/maxArtifactBytes'); track $index) {
               <p class="field-error">{{ message(e) }}</p>
             }
           </div>
@@ -783,8 +833,30 @@ export class UpstreamSettings {
     return v === undefined ? '' : (v as number | string);
   }
 
-  protected leavePeriod(member: 'metadataTtl' | 'notFoundTtl'): void {
+  protected leavePeriod(member: 'metadataTtl' | 'notFoundTtl' | 'maxArtifactBytes'): void {
     if (this.upstream()[member] === '') this.set({ [member]: null });
+  }
+
+  /** The token field of a format whose upstream takes a token alone (R-HF-014); null for the choice of Authentication. */
+  protected readonly token = computed(() => upstreamTokenWords(this.format().name));
+
+  /** A typed password; of a token-only format a typed token chooses bearer authentication and an empty field none, unless one is stored. */
+  protected setPassword(password: string): void {
+    if (!this.token()) {
+      this.set({ password });
+      return;
+    }
+    const kept = this.upstream().passwordStored !== 'none' && !this.upstream().clearPassword;
+    this.set({ password, authMode: password !== '' || kept ? 'bearer' : 'none' });
+  }
+
+  /** Remove the stored password; of a token-only format the repository then authenticates no more. */
+  protected clearPassword(clear: boolean): void {
+    if (!this.token()) {
+      this.set({ clearPassword: clear });
+      return;
+    }
+    this.set({ clearPassword: clear, authMode: clear && this.upstream().password === '' ? 'none' : 'bearer' });
   }
 
   protected setHost(i: number, change: Partial<UpstreamHost>): void {

@@ -202,6 +202,12 @@ type Package struct {
 	LatestRepo      qname.Repo
 }
 
+// Ref is a branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): its name and its kind, branch, tag or
+// revision.
+type Ref struct {
+	Name, Kind string
+}
+
 // VersionSummary is one entry of the version list.
 type VersionSummary struct {
 	Version     string
@@ -219,9 +225,15 @@ type VersionSummary struct {
 	State string
 	// Kind is what the version is in the format's words (an OCI artifact's kind, R-OCI-041), read when the caller asks
 	// (VersionFilter.WithKind); "" for none.
-	Kind          string
-	Repositories  []qname.Repo
-	DownloadCount int64
+	Kind string
+	// Refs are the branches and tags that resolve to the version now (a Hugging Face commit's, formats/huggingface.md R-HF-014), read
+	// from the format's metadata when the caller asks (VersionFilter.WithRefs); nil for none.
+	Refs []Ref
+	// DeclaredSizeBytes is the size the version's upstream declares of all its files (a Hugging Face commit's listing), read when the
+	// caller asks (VersionFilter.WithDeclaredSize); nil when it is not known.
+	DeclaredSizeBytes *int64
+	Repositories      []qname.Repo
+	DownloadCount     int64
 	// LastDownloadedAt is the latest fetch of the version by a client, by its format's rule, in any repository that holds it (R-API-065,
 	// R-API-079); nil when no client fetched it.
 	LastDownloadedAt *time.Time

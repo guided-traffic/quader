@@ -313,6 +313,38 @@ export function sectionExample(format: string): string {
   return perFormat(SECTION_EXAMPLES, format, SECTION_EXAMPLES.npm);
 }
 
+/**
+ * The upstream credential of a format whose upstream takes one token and nothing else (formats/huggingface.md R-HF-014): the form offers
+ * that token as one optional field in place of **Authentication**, under the upstream's own name for it, with the sentence of what it
+ * gives every reader (Q-HF-15).
+ */
+export interface UpstreamTokenWords {
+  readonly label: string;
+  readonly hint: string;
+}
+
+/** Which remote formats take a token alone; the others offer the choice of **Authentication**. */
+const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
+  npm: false,
+  nuget: false,
+  oci: false,
+  ansible: false,
+  deb: false,
+  terraform: false,
+  huggingface: true,
+};
+
+/** The token field of a format that takes a token alone; null for every other format. */
+export function upstreamTokenWords(format: string): UpstreamTokenWords | null {
+  if (!perFormat(TOKEN_ONLY, format, false)) return null;
+  // A remote's restrictions end where the data is stored (formats/huggingface.md Q-HF-15, the owner on 2026-12-10): the sentence says
+  // so where the token is entered.
+  return {
+    label: $localize`:@@upstream.token.huggingface:Hub access token (optional)`,
+    hint: $localize`:@@upstream.token.huggingface.hint:For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.`,
+  };
+}
+
 /** The time of day `seconds` from now in the reader's form of a time (R-UI-250): "10:42:07". */
 export function clockAfter(seconds: number, now: number = Date.now()): string {
   return formatTime(now + seconds * 1000, { part: 'time' });

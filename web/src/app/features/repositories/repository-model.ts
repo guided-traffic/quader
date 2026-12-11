@@ -136,6 +136,7 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     unusedRetentionDays: r.cache?.unusedRetentionHours ? r.cache.unusedRetentionHours / 24 : null,
     offline: r.availability?.mode === 'offline',
     downloadOnProbe: r.downloadOnProbe ?? true,
+    maxArtifactBytes: r.limits?.maxArtifactBytes ?? null,
   };
 }
 

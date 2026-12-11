@@ -5458,6 +5458,27 @@ func (e PackageVersionDocsState) Valid() bool {
 	}
 }
 
+// Defines values for PackageVersionRefKind.
+const (
+	Branch   PackageVersionRefKind = "branch"
+	Revision PackageVersionRefKind = "revision"
+	Tag      PackageVersionRefKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PackageVersionRefKind enum.
+func (e PackageVersionRefKind) Valid() bool {
+	switch e {
+	case Branch:
+		return true
+	case Revision:
+		return true
+	case Tag:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageVersionRepositoryClass.
 const (
 	PackageVersionRepositoryClassLocal   PackageVersionRepositoryClass = "local"
@@ -10887,17 +10908,23 @@ func (e ListPackagesParamsSort) Valid() bool {
 
 // Defines values for ListPackageVersionsParamsInclude.
 const (
-	ListPackageVersionsParamsIncludeDigest ListPackageVersionsParamsInclude = "digest"
-	ListPackageVersionsParamsIncludeKind   ListPackageVersionsParamsInclude = "kind"
-	ListPackageVersionsParamsIncludeState  ListPackageVersionsParamsInclude = "state"
+	ListPackageVersionsParamsIncludeDeclaredSize ListPackageVersionsParamsInclude = "declaredSize"
+	ListPackageVersionsParamsIncludeDigest       ListPackageVersionsParamsInclude = "digest"
+	ListPackageVersionsParamsIncludeKind         ListPackageVersionsParamsInclude = "kind"
+	ListPackageVersionsParamsIncludeRefs         ListPackageVersionsParamsInclude = "refs"
+	ListPackageVersionsParamsIncludeState        ListPackageVersionsParamsInclude = "state"
 )
 
 // Valid indicates whether the value is a known member of the ListPackageVersionsParamsInclude enum.
 func (e ListPackageVersionsParamsInclude) Valid() bool {
 	switch e {
+	case ListPackageVersionsParamsIncludeDeclaredSize:
+		return true
 	case ListPackageVersionsParamsIncludeDigest:
 		return true
 	case ListPackageVersionsParamsIncludeKind:
+		return true
+	case ListPackageVersionsParamsIncludeRefs:
 		return true
 	case ListPackageVersionsParamsIncludeState:
 		return true
@@ -21202,6 +21229,16 @@ type PackageVersionList struct {
 	NextCursor *string                 `json:"nextCursor"`
 }
 
+// PackageVersionRef A branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): `revision` is a name a client asked for that
+// the stored branches and tags do not list.
+type PackageVersionRef struct {
+	Kind PackageVersionRefKind `json:"kind"`
+	Name string                `json:"name"`
+}
+
+// PackageVersionRefKind defines model for PackageVersionRef.Kind.
+type PackageVersionRefKind string
+
 // PackageVersionRepository defines model for PackageVersionRepository.
 type PackageVersionRepository struct {
 	// Available A client gets the version through this repository. False where the repository is disabled, where it is a remote repository whose delivery rules do not deliver the version (remote-curation.md R-CUR-014, Q-CUR-26: stored, listed and not delivered), and where it is a virtual repository whose members that hold and deliver the version are all disabled, since a virtual repository leaves a disabled member out (R-REPO-019): the version page offers no install command and no download through it (Q-UI-965).
@@ -21242,6 +21279,11 @@ type PackageVersionSummary struct {
 	// narrowed to one repository, that repository's row.
 	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
 
+	// DeclaredSizeBytes With `include=declaredSize` only, the size the version's upstream declares of all its files, from the format's metadata (the
+	// member `declaredSizeBytes` of its details): a Hugging Face commit's listing, of which `sizeBytes` is what the repositories
+	// hold (formats/huggingface.md R-HF-014). Absent where the repository has not read the declaration.
+	DeclaredSizeBytes *int64 `json:"declaredSizeBytes,omitempty"`
+
 	// Deprecation The version's deprecation, its own or its package's (R-API-085); absent when it is not deprecated.
 	Deprecation *PackageDeprecation `json:"deprecation,omitempty"`
 
@@ -21274,6 +21316,11 @@ type PackageVersionSummary struct {
 	// Prerelease By the format's version rules.
 	Prerelease  bool      `json:"prerelease"`
 	PublishedAt time.Time `json:"publishedAt"`
+
+	// Refs With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
+	// `refs` of its details): a Hugging Face commit's, branches before tags, each by name (formats/huggingface.md R-HF-014);
+	// absent for a format without them.
+	Refs *[]PackageVersionRef `json:"refs,omitempty"`
 
 	// Repositories The keys of the repositories that hold this version and that the caller may read.
 	Repositories []string `json:"repositories"`
@@ -29588,7 +29635,7 @@ type ListPackageVersionsParams struct {
 	// Repository Repeat the parameter for several repository keys.
 	Repository *[]string `form:"repository,omitempty" json:"repository,omitempty"`
 
-	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's).
+	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`).
 	Include *[]ListPackageVersionsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
 	Sort    *ListPackageVersionsParamsSort      `form:"sort,omitempty" json:"sort,omitempty"`
 

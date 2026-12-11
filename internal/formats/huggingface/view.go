@@ -8,10 +8,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
-// View is the format's part of the package screens (R-HF-002): a model is a package, each stored commit a version. A commit has no
-// place in an order of releases; the format ranks commits by their text, which is a total order the delivery rules can build a range
-// over (R-CUR-026) and nothing more: "newer" means nothing between two commits. A commit is no pre-release, and the format reads nothing
-// beyond the generic rows: the model card is a file of the commit like any other.
+// View is the format's part of the package screens (R-HF-002, R-HF-014): a model is a package, each stored commit a version. A commit
+// has no place in an order of releases; the format ranks commits by their text, which is a total order the delivery rules can build a
+// range over (R-CUR-026) and nothing more: "newer" means nothing between two commits. A commit is no pre-release; the model card is a
+// file of the commit like any other.
 func (Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -35,9 +35,17 @@ func (viewAdapter) SortKey(v string) []byte { return versionkey.Of(nil, IsCommit
 // Prerelease is false: a commit is no pre-release.
 func (viewAdapter) Prerelease(string) bool { return false }
 
-// Describe has nothing beyond the generic rows.
-func (viewAdapter) Describe(context.Context, formats.DataPorts, []formats.ViewVersion, formats.ViewFields, func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
-	return nil, nil //nolint:nilnil // no data beyond the generic rows
+// Describe reads, with ViewDetails, the branches and tags that resolve to each commit and the size its listing declares, and with
+// ViewFacts the files of its listing (R-HF-014, screens.go). A summary has nothing beyond the generic rows.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+	if !want.Has(formats.ViewDetails) || len(vs) == 0 {
+		return nil, nil //nolint:nilnil // a summary has no data beyond the generic rows
+	}
+	st, err := storeOf(ports)
+	if err != nil {
+		return nil, err
+	}
+	return describe(ctx, st, vs, want)
 }
 
 // Find has nothing to search beyond the name, which the generic rows answer.

@@ -395,6 +395,94 @@ function debVersion(v: string, metadata: Record<string, unknown>, over: Partial<
   };
 }
 
+/** The Hugging Face model `acme/tiny-llm` (formats/huggingface.md R-HF-014): a remote's commits. */
+export const MODEL_PACKAGE: PackageSummary = {
+  id: 'pkg_01JBQ9MODELHF',
+  format: 'huggingface',
+  name: 'acme/tiny-llm',
+  description: '',
+  latestVersion: 'a'.repeat(40),
+  keywords: [],
+  repositories: ['web/hf-remote'],
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-08T00:00:00.000Z',
+  versionCount: 2,
+  downloadCount: 0,
+};
+
+/**
+ * A commit of `acme/tiny-llm` as the view adapter describes it (internal/formats/huggingface/screens.go): its refs, the size its listing
+ * declares and every file of the listing; the remote holds the files `stored` names.
+ */
+function modelVersion(commit: string, refs: readonly { name: string; kind: string }[], stored: readonly string[], publishedAt: string): FakeVersion {
+  const listing = [
+    { path: '.gitattributes', sizeBytes: 1_519, digest: 'a6344aac8c09253b3b630fb776ae94478aa0275b', digestKind: 'git-sha1' },
+    { path: 'config.json', sizeBytes: 684, digest: '3f1e5b2c9d0a7e8f6b4c2a1d0e9f8a7b6c5d4e3f', digestKind: 'git-sha1' },
+    { path: 'model-q4.gguf', sizeBytes: 2_019_376_128, digest: sha(0x9a4), digestKind: 'sha256' },
+    { path: 'model-q8.gguf', sizeBytes: 3_785_248_768, digest: sha(0x9a8), digestKind: 'sha256' },
+  ];
+  const prefix = `models/acme/tiny-llm/${commit}/`;
+  const files = listing
+    .filter((f) => stored.includes(f.path))
+    .map((f) => ({
+      path: prefix + f.path,
+      sizeBytes: f.sizeBytes,
+      sha256: sha(f.sizeBytes),
+      downloadUrl: `${BASE}/api/huggingface/web/hf-remote/acme/tiny-llm/resolve/${commit}/${f.path}`,
+      contentUrl: `/api/v1/projects/web/repositories/hf-remote/content/${prefix}${f.path}`,
+    }));
+  return {
+    packageId: MODEL_PACKAGE.id,
+    format: 'huggingface',
+    name: 'acme/tiny-llm',
+    version: commit,
+    prerelease: false,
+    publishedAt,
+    licenses: [],
+    keywords: [],
+    sizeBytes: files.reduce((n, f) => n + f.sizeBytes, 0),
+    sizePartial: false,
+    downloadCount: 0,
+    lastDownloadedAt: null,
+    hasReadme: false,
+    metadata: {
+      refs,
+      declaredSizeBytes: listing.reduce((n, f) => n + f.sizeBytes, 0),
+      filePrefix: prefix,
+      files: listing,
+      fileCount: listing.length,
+    },
+    repositories: [{ key: 'web/hf-remote', class: 'remote', publishedAt, available: true, badge: false }],
+    files,
+    readme: null,
+  };
+}
+
+/**
+ * Adds the model `acme/tiny-llm` with two commits: `aaaa…`, which `main` and the tag `v1.0` resolve to and of which the remote holds the
+ * small files and one quantisation, and `bbbb…`, the branch `gguf`, every file held.
+ */
+export function modelFixture(fake: FakePackagesApi): void {
+  fake.packages.push(MODEL_PACKAGE);
+  fake.versionList.push(
+    modelVersion(
+      'a'.repeat(40),
+      [
+        { name: 'main', kind: 'branch' },
+        { name: 'v1.0', kind: 'tag' },
+      ],
+      ['.gitattributes', 'config.json', 'model-q4.gguf'],
+      '2026-11-08T00:00:00.000Z',
+    ),
+    modelVersion(
+      'b'.repeat(40),
+      [{ name: 'gguf', kind: 'branch' }],
+      ['.gitattributes', 'config.json', 'model-q4.gguf', 'model-q8.gguf'],
+      '2026-11-02T00:00:00.000Z',
+    ),
+  );
+}
+
 /** Adds the Debian package `hello` with `2.10-3` (full control data, two architectures, one coordinate) and `2.9-1` (a bare version). */
 export function debFixture(fake: FakePackagesApi): void {
   fake.packages.push(DEB_PACKAGE);
@@ -859,6 +947,13 @@ export class FakePackagesApi extends PackagesApi {
             ...(withDigest && digest ? { digest } : {}),
             ...(filters.include?.includes('state') && typeof v.metadata['state'] === 'string' ? { state: v.metadata['state'] } : {}),
             ...(filters.include?.includes('kind') && typeof v.metadata['kind'] === 'string' ? { kind: v.metadata['kind'] } : {}),
+            // A Hugging Face commit's refs and declared size, from the members of its metadata (formats/huggingface.md R-HF-014).
+            ...(filters.include?.includes('refs') && Array.isArray(v.metadata['refs'])
+              ? { refs: v.metadata['refs'] as PackageVersionSummary['refs'] }
+              : {}),
+            ...(filters.include?.includes('declaredSize') && typeof v.metadata['declaredSizeBytes'] === 'number'
+              ? { declaredSizeBytes: v.metadata['declaredSizeBytes'] }
+              : {}),
             ...(v.deprecation ? { deprecation: v.deprecation } : {}),
             ...(v.unlisted ? { unlisted: true } : {}),
             ...(v.listMalware ? { malware: v.listMalware } : {}),

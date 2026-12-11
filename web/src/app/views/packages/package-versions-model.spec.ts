@@ -157,3 +157,37 @@ describe('The versions table of a package (R-UI-110)', () => {
     expect(gradeSummaryText(sampleGrade('C', { high: 1234 }, { fixable: 1000 }), 'de')).toBe('1.234\u00a0vulnerabilities · 1.000\u00a0fixable');
   });
 });
+
+describe('The commits of a Hugging Face model (formats/huggingface.md R-HF-014)', () => {
+  const commit = (c: string) => c.repeat(40);
+  const commits = versionRows(
+    [
+      summary(commit('a'), {
+        sizeBytes: 1_000,
+        declaredSizeBytes: 4_000,
+        refs: [
+          { name: 'main', kind: 'branch' },
+          { name: 'v1.0', kind: 'tag' },
+        ],
+      }),
+      summary(commit('b'), { sizeBytes: 2_000, declaredSizeBytes: 2_000, refs: [{ name: 'gguf', kind: 'branch' }] }),
+      summary(commit('c'), { sizeBytes: 5 }),
+    ],
+    new Map(),
+    [],
+  );
+
+  it('R-HF-014 a row carries the refs that resolve to the commit now and the size its listing declares; a commit without them has none', () => {
+    expect(commits.map((r) => [r.refs.map((x) => x.name), r.sizeBytes, r.declaredSizeBytes])).toEqual([
+      [['main', 'v1.0'], 1_000, 4_000],
+      [['gguf'], 2_000, 2_000],
+      [[], 5, null],
+    ]);
+  });
+
+  it('R-HF-014 the search finds a commit by a ref, case-insensitive, and by a part of its hash', () => {
+    expect(order(filterVersions(commits, 'MAIN'))).toEqual([commit('a')]);
+    expect(order(filterVersions(commits, 'v1.'))).toEqual([commit('a')]);
+    expect(order(filterVersions(commits, 'bbbb'))).toEqual([commit('b')]);
+  });
+});

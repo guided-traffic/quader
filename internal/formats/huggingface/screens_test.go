@@ -1,0 +1,126 @@
+package huggingface
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
+)
+
+// portsOf binds one data port, as the composition root binds the format's.
+type portsOf struct{ s Store }
+
+func (p portsOf) FormatData(formats.ID) any { return p.s }
+
+// The commits of the screens' fixture: main is the newest, release a branch the refs and a later model info disagree about, v1 a tag.
+var (
+	screenMain    = strings.Repeat("c", 40)
+	screenRelease = strings.Repeat("b", 40)
+	screenTag     = strings.Repeat("a", 40)
+)
+
+func pageDoc(t *testing.T, next string, entries ...Entry) []byte {
+	t.Helper()
+	b, err := json.Marshal(listingPage{Next: next, Entries: entries})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// screenDocs are what a remote stores of acme/tiny: the refs of an hour ago, a model info of release a minute ago that names main's
+// commit, the model info of exp (a name the refs do not list), the default branch's model info, the listing of main in two pages, and a
+// model of another name whose documents share the prefix.
+func screenDocs(t *testing.T) []rows.Document {
+	t.Helper()
+	hour, minute := time.Now().Add(-time.Hour), time.Now().Add(-time.Minute)
+	refs := `{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + strings.ToUpper(screenMain) + `"},` +
+		`{"name":"release","ref":"refs/heads/release","targetCommit":"` + screenRelease + `"}],` +
+		`"tags":[{"name":"v1","ref":"refs/tags/v1","targetCommit":"` + screenTag + `"}],"converts":[]}`
+	weights := Entry{
+		Type: entryFile, OID: strings.Repeat("1", 40), Size: 134, Path: "model-00001-of-00002.safetensors",
+		LFS: &LFS{OID: strings.Repeat("e", 64), Size: 4_976_698_672, PointerSize: 134},
+	}
+	return []rows.Document{
+		{Path: RefsPath(testModel), ValidatedAt: hour, Body: []byte(refs)},
+		{Path: ModelInfoPath(testModel), ValidatedAt: hour, Body: modelInfoDoc(testModel, screenMain)},
+		{Path: RevisionInfoPath(testModel, "release"), ValidatedAt: minute, Body: modelInfoDoc(testModel, screenMain)},
+		{Path: RevisionInfoPath(testModel, "exp"), ValidatedAt: minute, Body: modelInfoDoc(testModel, screenTag)},
+		{Path: RevisionInfoPath(testModel, screenTag), ValidatedAt: minute, Body: modelInfoDoc(testModel, screenTag)},
+		{Path: ListingPath(testModel, screenMain), ValidatedAt: hour, Body: pageDoc(t, "p2",
+			Entry{Type: entryFile, OID: strings.Repeat("2", 40), Size: 700, Path: "config.json"},
+			Entry{Type: entryDirectory, OID: strings.Repeat("3", 40), Path: "onnx"})},
+		{Path: ListingPath(testModel, screenMain), Variant: pageVariant("p2"), ValidatedAt: hour, Body: pageDoc(t, "", weights)},
+		{Path: ModelInfoPath(testModel) + "-2", ValidatedAt: minute, Body: modelInfoDoc(testModel+"-2", screenRelease)},
+	}
+}
+
+func TestR_HF_014_TheScreensShowTheRefsTheDeclaredSizeAndTheFilesOfACommit(t *testing.T) {
+	st := &memStore{docs: screenDocs(t)}
+	repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
+	vs := []formats.ViewVersion{
+		{ID: 1, Repo: repo, Package: testModel, Version: screenMain},
+		{ID: 2, Repo: repo, Package: testModel, Version: screenRelease},
+		{ID: 3, Repo: repo, Package: testModel, Version: screenTag},
+	}
+	a := Format{}.View()
+
+	if got, err := a.Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary, nil); err != nil || got != nil {
+		t.Fatalf("a summary reads nothing: %v %v", got, err)
+	}
+	got, err := a.Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := func(name, kind string) map[string]any { return map[string]any{"name": name, "kind": kind} }
+	// The newest confirmation of a name wins: release's model info of a minute ago moves it to main's commit, which the refs of an hour
+	// ago name for main as well. exp is no branch or tag of the refs: a revision. The tag keeps its commit.
+	want := map[formats.VersionID]map[string]any{
+		1: {"refs": []map[string]any{ref("main", refBranch), ref("release", refBranch)}, "declaredSizeBytes": int64(700 + 4_976_698_672)},
+		2: {"refs": []map[string]any{}},
+		3: {"refs": []map[string]any{ref("v1", refTag), ref("exp", refRevision)}},
+	}
+	for id, md := range want {
+		if !reflect.DeepEqual(got[id].Metadata, md) {
+			t.Errorf("version %d: metadata %v, want %v", id, got[id].Metadata, md)
+		}
+	}
+
+	facts, err := a.Describe(context.Background(), portsOf{st}, vs[:1], formats.ViewDetails|formats.ViewFacts, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := facts[1].Metadata
+	files := []map[string]any{
+		{"path": "config.json", "sizeBytes": int64(700), "digest": strings.Repeat("2", 40), "digestKind": "git-sha1"},
+		{"path": "model-00001-of-00002.safetensors", "sizeBytes": int64(4_976_698_672), "digest": strings.Repeat("e", 64), "digestKind": "sha256"},
+	}
+	if !reflect.DeepEqual(md["files"], files) || md["fileCount"] != 2 || md["filePrefix"] != FilePath(testModel, screenMain, "") {
+		t.Errorf("the files of main: %v, %v, %v", md["files"], md["fileCount"], md["filePrefix"])
+	}
+}
+
+func TestR_HF_014_AListingWithAPageMissingShowsNoSize(t *testing.T) {
+	docs := screenDocs(t)
+	docs = docs[:len(docs)-2] // the second page of main's listing is not stored
+	st := &memStore{docs: docs}
+	l, err := storedListing(context.Background(), st, 7, testModel, screenMain)
+	if err != nil || l != nil {
+		t.Fatalf("a listing of a missing page: %v, %v", l, err)
+	}
+}
+
+func TestR_HF_014_ACommitOfManyFilesListsTheFirstByPath(t *testing.T) {
+	l := &Listing{Entries: []Entry{
+		{Type: entryFile, Path: "b.json", Size: 1}, {Type: entryFile, Path: "a.json", Size: 2}, {Type: entryFile, Path: "c.json", Size: 3},
+	}}
+	files, count := l.screenFiles(2)
+	if count != 3 || len(files) != 2 || files[0]["path"] != "a.json" || files[1]["path"] != "b.json" {
+		t.Errorf("files %v, count %d", files, count)
+	}
+}

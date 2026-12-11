@@ -11,13 +11,18 @@
         <!-- An image's count is its tags, while its table lists its images (R-UI-007, Q-UI-1130). -->
         @if (images()) {
           <span i18n="@@pkg.tag-count">{p.versionCount, plural, =1 {1&nbsp;tag} other {{{ p.versionCount | number }}&nbsp;tags}}</span>
+        } @else if (model()) {
+          <span i18n="@@pkg.commit-count">{p.versionCount, plural, =1 {1&nbsp;commit} other {{{ p.versionCount | number }}&nbsp;commits}}</span>
         } @else {
           <span i18n="@@pkg.version-count">{p.versionCount, plural, =1 {1&nbsp;version} other {{{ p.versionCount | number }}&nbsp;versions}}</span>
         }
         <span
-          ><ng-container i18n="@@pkg.latest">Latest</ng-container>&ngsp;<a [routerLink]="versionLink(p.latestVersion)" translate="no">{{
-            p.latestVersion
-          }}</a></span
+          ><ng-container i18n="@@pkg.latest">Latest</ng-container>&ngsp;<a
+            [routerLink]="versionLink(p.latestVersion)"
+            translate="no"
+            [attr.title]="model() ? p.latestVersion : null"
+            >{{ model() ? shortCommit(p.latestVersion) : p.latestVersion }}</a
+          ></span
         >
       </span>
     }
@@ -104,8 +109,13 @@
               </span>
             } @else {
               <span class="version-cell">
-                <a [routerLink]="versionLink(v.version)" translate="no">{{ v.version }}</a>
+                <!-- A model's commit by its first twelve hex digits, the whole as its title, with the branches and tags that resolve to it
+                     now (formats/huggingface.md R-HF-014). -->
+                <a [routerLink]="versionLink(v.version)" translate="no" [attr.title]="model() ? v.version : null">{{
+                  model() ? shortCommit(v.version) : v.version
+                }}</a>
                 <quader-dist-tags [tags]="v.tags" [package]="name()" />
+                <quader-commit-refs [refs]="v.refs" />
                 @if (v.prerelease) {
                   <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
                 }
@@ -124,7 +134,14 @@
                 <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
               </span>
               <!-- Its size under it, muted, as a file's size stands under its path (H-2173, Q-UI-1002): no column of its own. -->
-              <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" /></span>
+              <!-- A model's commit says the size held of the size its listing declares (formats/huggingface.md R-HF-014). -->
+              <span class="secondary size-line">
+                @if (model()) {
+                  <quader-held-size [held]="v.sizeBytes" [declared]="v.declaredSizeBytes" />
+                } @else {
+                  <quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />
+                }
+              </span>
             }
           </th>
           <!-- The version's grade and malware scan, each with its details: with both, a cell each and one for the two in the column
