@@ -8,7 +8,8 @@ the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm a
 node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
 nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
 are npm, NuGet and Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)); Ansible Galaxy and every other format
-without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-trivy`
+without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
+installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058))
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
 R-VULN-037, R-VULN-041 to R-VULN-046, R-VULN-048, R-VULN-049), and a version's grade with its count of fixable findings is built
 ([R-VULN-038 to R-VULN-040](#the-grade-of-a-version-r-vuln-038-r-vuln-039)).
@@ -814,8 +815,9 @@ gap H-494. Nothing in `internal` changed for it; what it found about the product
 
 ## Container images (R-VULN-033 to R-VULN-037, R-VULN-041 to R-VULN-043, R-VULN-048, R-VULN-049)
 
-A scan is two steps, and both run in a replica of the role `scanner`, the unit `vuln-scanner-trivy` ([the role scanner](#the-role-scanner)
-below; ADR-212, ADR-229): the analysis of the layers once per digest (kept in `vuln_image_sbom`, one row per digest with the analyser version
+A scan is two steps, and both run in a replica of the role `scanner`, the unit `vuln-scanner-<tool>` of the installation's one tool,
+Grype by default or Trivy ([the role scanner](#the-role-scanner) and [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058)
+below; ADR-212, ADR-229, R-VULN-057): the analysis of the layers once per digest (kept in `vuln_image_sbom`, one row per digest with the analyser version
 that made it, Q-VULN-199, and whether the layers hold Java archives the analysis skipped, which `checkLayer` notes on its walk, Q-VULN-303),
 and a detection per database of that stored analysis, against the copy of the database the scanner's pod holds
 read-only ([the detection in the scanner](#the-detection-in-the-scanner-and-the-loader-r-vuln-048-r-vuln-049) below). The worker runs no
@@ -823,8 +825,8 @@ tool: [internal/vuln/imagescan](../../internal/vuln/imagescan) calls the scanner
 answered (`CheckAnalysis`, Q-VULN-198), and reads the report in Go under limits (`ParseReport`). The seam `imagescan.Database` names the
 database in use for a run and checks that its repository holds the layer (`databaseInUse` in
 [wire_vuln_database.go](../../internal/app/wire_vuln_database.go)); the worker reads no byte of it. The job `vuln-image-scan` (queue `vuln`,
-`coalesce`) reads its work from `vuln_image_scan`; a push only wakes it (`imagescan.Hooks`), and `vuln-sync-trivy-db` makes the database's
-repository hold the database ([the database's repository](#the-databases-repository-r-vuln-044-r-vuln-045) below). The rows without a
+`coalesce`) reads its work from `vuln_image_scan`; a push only wakes it (`imagescan.Hooks`), and `vuln-sync-grype-db` or `vuln-sync-trivy-db` (the tool's; the other one skips) makes the
+database's repository hold the database ([the database's repository](#the-databases-repository-r-vuln-044-r-vuln-045) below). The rows without a
 detection come before the re-detections of a new database (`VulnImageDue`, Q-VULN-200). A run that finds nothing due while a manifest it
 discovered waits out `scan_delay` enqueues itself for the moment that manifest is due (`Service.ended`, `VulnImageNextNew`, Q-VULN-268);
 a manifest pushed while a run goes is discovered by the next run, which the push's wake-up queues behind it. Every path that stores a manifest
@@ -854,8 +856,8 @@ to its disk, and the chart checks no worker spool for the image scanning (Q-HA-3
 
 Tests: `internal/vuln/imagescan` (bounds and report parsing, the check of an analysis, both calls' clients and their tables of answers, the
 job's decisions over stand-in rows: `database_loading`, a second `analysis_outdated`, a refused analysis, the run that wakes itself for
-a manifest's scan delay; the unpack of a database; a run of
-the real binary when `QUADER_TEST_TRIVY_BIN`, `QUADER_TEST_TRIVY_CACHE` and `QUADER_TEST_IMAGE_LAYOUT` name them), `internal/vuln/scanner`
+a manifest's scan delay; the unpack of a database; the real Grype and the real Trivy on the Alpine image the test builds, when `QUADER_TEST_GRYPE_BIN` and `QUADER_TEST_TRIVY_BIN` name them,
+`make test-analysers`), `internal/vuln/scanner`
 (the handlers of both calls, slots, drain, pull, reaper, the process not dumpable on Linux), `internal/vuln/dbloader` (the loader),
 [test/integration/vulnimage](../../test/integration/vulnimage) (push to findings through a scanner replica, a push scanned when its scan delay ends with the schedule off, a download
 ahead and a client's fill of a remote scanned and checked for malware with both schedules off (`fill_test.go`), the selection of an index's
@@ -864,7 +866,8 @@ the handshake of both links, a blocked private image analysed again without a do
 a new database, the block of a pull, the order of work after a new database, the loader's database and a run that waits for it in
 `detection_test.go`, the role `all` without a scanner, and in `database_test.go` the database's repository: a local one, a remote of a stub
 registry and `upstream/scanner-trivy`), and the case of the set `vuln` in [vuln_scanner_test.go](../../test/e2e/vuln_scanner_test.go)
-against the fixture database.
+with Grype, the chart's default, against Grype's fixture database. The integration tier runs Trivy's layout
+(`testenv` sets the tool `trivy`): its stand-in analyser writes Trivy's report, and what differs for Grype is tested in the unit tier.
 
 | File | Responsibility |
 |---|---|
@@ -964,7 +967,7 @@ worker: CheckAnalysis ── store.Images.PutSBOM (gzip as answered, the version
 | The exemptions | [formathost/system_read.go](../../internal/formathost/system_read.go), [limits/subject.go](../../internal/limits/subject.go) | No block gate, no download, no probe; the subject `system`, limited by nothing (Q-OCI-230, Q-LIM-66) |
 | The links' TLS | [httpserver/link_tls.go](../../internal/httpserver/link_tls.go), [outbound/link.go](../../internal/outbound/link.go) | A listener that requires a client certificate of the internal CA listing the one kind's name it admits; the client side that presents the first pair of `server.tls`, checks its `client auth` usage and requires the server's kind name (R-ARCH-038, Q-ARCH-552); the link names (`LinkVulnScannerTrivy`, `LinkMalwareScannerClamav`, `LinkScan`) are the label `listener` of the material at both ends (Q-HA-373) |
 | The report of itself | [wire_scanner_report.go](../../internal/app/wire_scanner_report.go), [internal/scanreport](../../internal/scanreport/report.go), [scanlisten/replicas.go](../../internal/api/scanlisten/replicas.go), [cluster/scanner_replicas.go](../../internal/cluster/scanner_replicas.go) | Every `system.heartbeat_interval` the scanner puts its state, reason, Trivy's version (`Service.AnalyserVersion`), its slots and the newest database its directory holds (`Service.Database`) to `/scan/v1/replicas/{uid}` on the scan listener, `draining` at `SIGTERM`, `DELETE` at its end; `packages` takes the kind from the client certificate (`vulnerabilities.images.registry.client_name` is `trivy`), checks the shape and writes `scanner_replica`; `GET /api/v1/system/scanners` lists it (R-OPS-048, Q-OPS-223, Q-OPS-225). The loader reports nothing |
-| The chart | [vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml), [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl) | The Deployment `<fullname>-vuln-scanner-trivy` with its init container `trivy` (the analyser from `trivy.image`, [below](#the-analyser-from-its-own-image-r-ha-070)), its containers `quader` and `database` and the volumes `trivy-bin` and `trivy-db`, its two Services, its policy, the managed keys, the checks of Q-HA-318 and Q-HA-380 ([helm-chart.md](helm-chart.md)) |
+| The chart | [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml), [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl) | The Deployment `<fullname>-vuln-scanner-trivy` with its init container `trivy` (the analyser from `trivy.image`, [below](#the-analyser-from-its-own-image-r-ha-070)), its containers `quader` and `database` and the volumes `trivy-bin` and `trivy-db`, its two Services, its policy, the managed keys, the checks of Q-HA-318 and Q-HA-380 ([helm-chart.md](helm-chart.md)) |
 
 **Run it locally.** `make ui-dev-backend` runs the role `all`, which builds no image scanner: with `vulnerabilities.images.scanner.url`
 empty the job ends at once with the result "no image scanner is configured" and touches no row, the images show `pending_scan` and
@@ -1058,9 +1061,47 @@ It could read those of a `sleep` it started itself. `/metrics` of both container
 resident while idle). Not measured: a detection against the real database in a pod (the planner measured 0.06 to 0.32 s per detection in
 containers, R-VULN-046), the worker's transaction that applies one, anything on amd64 or on the runners.
 
+### Grype, the default tool (R-VULN-057, R-VULN-058)
+
+An installation scans with one tool, `vulnerabilities.images.scanner.tool`: `grype` (the default) or `trivy` (ADR-371 to ADR-373, the
+owner's choice of 2026-12-11). Everything above the analyser is the same for both: the job, the queue, `vuln_image_sbom` and
+`vuln_image_detection` (each row names its tool, migration 00238), the scanner's two routes, the loader, the report of itself. What differs:
+
+```
+quader-grype (cmd/quader-grype, its own module; Syft and Grype as libraries; in the release image at /usr/local/bin/quader-grype)
+  analyse --layout <dir> --out <file>      one process per analysis: Syft's CycloneDX of the image layout
+  detect --db <root>                       one long-lived detector per database directory, one detection per line of its input
+  import --archive <file> --db <root>      Grype's own import, run by the loader (container database, kind grype-db)
+
+vuln-sync-grype-db (worker, every 6 h at :53)
+  fetch <url> (v6/latest.json) ── the archive beside it ── SHA-256 against the listing ── write both into upstream/scanner-grype
+  read the listing back from the repository ── the repository holds the archive with that digest ── row of the source grype (etag = checksum)
+
+loader (container database, kind grype-db)
+  GET /scan/v1/grype-database[/<digest>]  ── scan listener of packages ── the archive ── quader-grype import ── <dir>/<64 hex>/
+```
+
+| Piece | File | What |
+|---|---|---|
+| The program | [cmd/quader-grype](../../cmd/quader-grype/main.go) | `version`, `analyse`, `detect`, `import`; an empty environment, no network, not dumpable on Linux |
+| The analyser in Quader | [grype.go](../../internal/vuln/imagescan/grype.go) | the process per analysis, the detector kept open (opening the database costs 7 to 13 s, R-VULN-046), killed with its process group on an overrun, a cancel, a removed directory and the scanner's stop |
+| The report | [report_grype.go](../../internal/vuln/imagescan/report_grype.go) | Grype's JSON read as Trivy's: untrusted, bounded, into the same detection |
+| The database format | [database_grype.go](../../internal/vuln/imagescan/database_grype.go) | the import into `<dir>/<64 hex of the archive>`; the room held before it, `GrypeExpansion` (20) times the archive |
+| The task | [grypedb.go](../../internal/vuln/sync/grypedb.go) | fetch, check, write, record; the older archives pruned after a fetch; without `url` it reads what an operator uploaded into their own repository |
+| The wiring | [wire_vuln_grype.go](../../internal/app/wire_vuln_grype.go), [wire_vuln_tool.go](../../internal/app/wire_vuln_tool.go) | the repository port over the item store, the archive in use for the scan listener; the unit's, check's and tool's names |
+| The fixture database | [dbfixture](../../cmd/quader-grype/dbfixture/main.go), [testdata/grype/db](../../internal/vuln/imagescan/testdata/grype/db) | written by Grype's own build package: two advisories for Alpine 3.12, 4,594 bytes; `cd cmd/quader-grype && go run ./dbfixture -out ../../internal/vuln/imagescan/testdata/grype/db` writes it again |
+
+Tests: [grype_test.go](../../internal/vuln/imagescan/grype_test.go) reads the analysis and the report the real tools wrote of the Alpine
+fixture image; [grypedb_test.go](../../internal/vuln/sync/grypedb_test.go) the listing and the fetch against a test server;
+[real_test.go](../../internal/vuln/imagescan/real_test.go) the pinned `quader-grype` and the pinned Trivy each analyse the Alpine image the
+test builds and detect its two vulnerabilities (`make test-analysers`, a few seconds; the container scan job runs it);
+[TestR_VULN_057_AGrypeScannersDatabaseIsInUseByTheSourceGrype](../../test/integration/coordination/scanner_grype_test.go) the scanner row's
+database against the source `grype`; the chart's `TestR_VULN_057_OneScannerToolPerInstallationGrypeByDefault`; the end-to-end set `vuln`
+with the chart's default.
+
 ### The analyser from its own image (R-HA-070)
 
-The release image holds the binary of Quader alone. The analyser reaches a scanner pod through its init container `trivy`, which runs the
+This is Trivy's way; Grype's program is in the release image (above). Trivy reaches a scanner pod through its init container `trivy`, which runs the
 publisher's image `trivy.image` (the pin `TRIVY_IMAGE` of [tools/versions.env](../../tools/versions.env), by its index digest) with the
 image's own `cp` and copies `/usr/local/bin/trivy` into the volume `trivy-bin`; the container `quader` mounts it read-only at `/opt/trivy`,
 where `vulnerabilities.images.binary` points by default ([vulnerabilities.go](../../internal/config/vulnerabilities.go)). One version of the
@@ -1077,7 +1118,7 @@ tools/versions.env  TRIVY_IMAGE=docker.io/aquasec/trivy:<tag>@sha256:<index dige
 
 | Part | File | What it does |
 |---|---|---|
-| The init container and the volume | [vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml) | `trivy` with the restricted security context of every container, `trivy.resources`, the one mount `trivy-bin` read-write; `trivy-bin` an `emptyDir` of 256Mi; `quader` requests 1280Mi of ephemeral storage, 256 MiB of it for the copy (Q-HA-378) |
+| The init container and the volume | [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml) | `trivy` with the restricted security context of every container, `trivy.resources`, the one mount `trivy-bin` read-write; `trivy-bin` an `emptyDir` of 256Mi; `quader` requests 1280Mi of ephemeral storage, 256 MiB of it for the copy (Q-HA-378) |
 | The values | [values.yaml](../../deploy/helm/quader/values.yaml), [values.schema.json](../../deploy/helm/quader/values.schema.json) | `trivy.image`, `trivy.pullPolicy`, `trivy.resources` |
 | The pin and its updates | [tools/versions.env](../../tools/versions.env), [renovate.json](../../renovate.json) | `TRIVY_IMAGE`; the group `trivy`, a digest merges by itself, a version is a pull request labelled `trivy-version` |
 | The release image | [Containerfile](../../Containerfile), `make image`, [build.yml](../../.github/workflows/build.yml) | no stage and no build argument of the analyser |

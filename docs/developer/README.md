@@ -33,7 +33,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
   listener. `web` is `api` and `packages` in one process and `all` every role but the Bastion, both for development and tests and
   never rendered by the chart. `bastion` is the read-only cache of phase 5b with a configuration tree of its own and
   no PostgreSQL ([bastion.md](bastion.md)). `scanner` wraps one third-party tool for the worker, chosen by `process.scanner_kind`
-  (`trivy`, `trivy-db`, `clamav`, `freshclam`), and holds no secret of the database, the object store, Valkey or the key ring
+  (`grype`, `grype-db`, `trivy`, `trivy-db`, `clamav`, `freshclam`), and holds no secret of the database, the object store, Valkey or the key ring
   ([vulnerabilities.md](vulnerabilities.md#the-role-scanner), [malware.md](malware.md)). `backup` is a command
   of the binary, not a serving role ([backup.md](backup.md)).
 - **PostgreSQL decides, Valkey accelerates.** State whose loss would corrupt data lives in PostgreSQL,

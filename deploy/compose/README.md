@@ -18,8 +18,8 @@ flowchart LR
   quader -- TLS --> pg[("postgres")]
   quader -- TLS --> vk[("valkey")]
   quader -- TLS --> s3[("s3 (Silo)")]
-  quader -- "mTLS :8080" --> trivy["vuln-scanner-trivy<br/>+ -database"]
-  trivy -- "mTLS :8082 scan listener" --> quader
+  quader -- "mTLS :8080" --> grype["vuln-scanner-grype<br/>+ -database"]
+  grype -- "mTLS :8082 scan listener" --> quader
   quader -. "mTLS, profile malware-scan" .-> clam["malware-scanner-clamav + clamd<br/>malware-updater-freshclam + freshclam"]
 ```
 
@@ -83,6 +83,44 @@ off.
 To turn it off again, remove the line from `.env`, stop with the profile, and start without it:
 `COMPOSE_PROFILES=malware-scan docker compose down && docker compose up -d`.
 
+## Scan images with Trivy instead of Grype
+
+The image scanning runs Grype, Quader's default tool. Its database is 218 MB to download and 3.78 GB once imported, and its import
+holds about 810 MiB of memory for a minute or two (measured on 2026-12-11). Trivy is the other tool: its database is smaller (1.8 GB
+unpacked) and its binary comes from Trivy's own image. One tool scans at a time. To switch a stopped stack to Trivy:
+
+```shell
+perl -pi -e 's/vuln-scanner-grype/vuln-scanner-trivy/g' quader.yaml init.sh compose.yaml
+```
+
+Then, in `quader.yaml`, add `tool: trivy` under `vulnerabilities.images.scanner`; in `compose.yaml`, set `QUADER_PROCESS_SCANNER_KIND`
+of `vuln-scanner-trivy` to `trivy` and of `vuln-scanner-trivy-database` to `trivy-db`, and give the scanner Trivy's binary: a service
+that copies it into a volume of its own, that volume mounted at `/opt/trivy` in `vuln-scanner-trivy`, and the volume declared.
+
+```yaml
+services:
+  vuln-scanner-trivy-bin:
+    image: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36   # TRIVY_IMAGE of tools/versions.env
+    entrypoint: ["cp", "/usr/local/bin/trivy", "/opt/trivy/trivy"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - vuln-scanner-trivy-bin:/opt/trivy
+  vuln-scanner-trivy:
+    volumes:                                   # added to the service's list
+      - vuln-scanner-trivy-bin:/opt/trivy:ro
+    depends_on:                                # added to the service's list
+      vuln-scanner-trivy-bin: {condition: service_completed_successfully}
+volumes:
+  vuln-scanner-trivy-bin:
+```
+
+`docker compose up -d` then starts Trivy's scanner and loader; the next run of `vuln-sync-trivy-db` fetches Trivy's database, and every
+stored image is scanned again with Trivy. The volumes of Grype's scanner (`vuln-scanner-grype-spool`, `vuln-scanner-grype-db`) are no
+longer used: `docker volume rm quader_vuln-scanner-grype-spool quader_vuln-scanner-grype-db`.
+
 ## Stop, upgrade, back up
 
 ```shell
@@ -96,8 +134,8 @@ migrates the schema before the server starts. Read the [release notes](https://g
 before the first stable release, a release may need a change to `quader.yaml`.
 
 **Back up:** stop the stack and save the volumes `secrets`, `postgres-data` and `s3-data` together. `secrets` holds the CA, every
-password and the key ring: without it, Quader cannot decrypt the secrets it stored in the database. Valkey, the spools, Trivy's
-database and ClamAV's volumes are filled again on their own.
+password and the key ring: without it, Quader cannot decrypt the secrets it stored in the database. Valkey, the spools, the image
+scanner's database and ClamAV's volumes are filled again on their own.
 
 ```shell
 docker compose down
@@ -134,7 +172,7 @@ has renewed one: `docker compose restart postgres valkey s3`.
 | `s3`, `s3-setup` | Silo (MinIO fork) | 256 MiB | One bucket `quader-blobs`, and an access key for Quader that may use only that bucket |
 | `migrate` | Quader | | One-shot, at each start: the schema |
 | `quader` | Quader | 512 MiB | `serve --role all`: the UI, the API, every package protocol, the jobs |
-| `vuln-scanner-trivy`, `vuln-scanner-trivy-database`, `vuln-scanner-trivy-bin` | Quader, Trivy | 1 GiB, 256 MiB | The image scanning: the scanner, the loader of Trivy's database, the copy of Trivy's binary |
+| `vuln-scanner-grype`, `vuln-scanner-grype-database` | Quader | 2 GiB, 1.5 GiB | The image scanning with Grype, which Quader's image carries: the scanner and the loader of Grype's database |
 | `malware-scanner-clamav`, `-clamd` | Quader, ClamAV | 512 MiB, 1.5 GiB | Profile `malware-scan`: the scanner and clamd beside it |
 | `malware-updater-freshclam`, `-freshclam` | Quader, ClamAV | 256 MiB, 512 MiB | Profile `malware-scan`: freshclam and the updater that hands its signatures to Quader |
 
@@ -144,7 +182,8 @@ non-root users with a read-only root file system and no capabilities. Only `quad
 ## Footprint
 
 Measured on 2026-12-04 with `docker stats` on Docker Desktop (arm64, 20 CPUs) with Quader 0.216.1, about ten minutes after the start,
-with one npm package and one small image stored. CPU is the mean share of one CPU over a minute:
+with one npm package and one small image stored, while the image scanning still ran Trivy. Grype's scanner and loader have not been
+measured in this setup; what is known of Grype is in the volumes below. CPU is the mean share of one CPU over a minute:
 
 | Service | Idle memory | Idle CPU |
 |---|---|---|
@@ -170,9 +209,10 @@ On disk, after the first start:
 
 | Volume | Size | Holds |
 |---|---|---|
-| `vuln-scanner-trivy-db` | 1.8 GB | Trivy's database, unpacked; replaced when a new one arrives |
+| `vuln-scanner-grype-db` | 3.78 GB (Grype's import, measured on 2026-12-11 outside this setup); two while a new one is imported | Grype's database, imported; replaced when a new one arrives |
+| `vuln-scanner-trivy-db` | 1.8 GB, with Trivy only | Trivy's database, unpacked |
 | `postgres-data` | 0.65 GB | the metadata, mostly the advisories, and up to 256 MB of write-ahead log |
-| `s3-data` | 0.17 GB, 0.27 GB with the malware scan | the artifacts, Trivy's database as Quader downloaded it (143 MB) and ClamAV's signatures |
-| `vuln-scanner-trivy-bin` | 0.16 GB | Trivy's binary |
+| `s3-data` | 0.17 GB, 0.27 GB with the malware scan, measured with Trivy | the artifacts, the image scanning's database as Quader downloaded it (Grype's archive 218 MB, Trivy's 143 MB) and ClamAV's signatures |
+| `vuln-scanner-trivy-bin` | 0.16 GB, with Trivy only | Trivy's binary |
 
 The images take about 1.0 GB, and 1.25 GB with ClamAV's.

@@ -22,7 +22,7 @@ whose policy denies nothing:
 | `ci_provider` | on | the provider connections of `ci.providers`, which an administrator declares in the values: the token exchange, revocation and user endpoint of a connected account (R-AUTH-047) and the picker's reads of R-CI-038 ([browse](../../internal/ci/browse/browse.go)), at the connection's `api_url` only; https only, direct unless `use_outbound_proxy`, the connection's `ca_bundle_ref` beside the roots ([account/clients.go](../../internal/ci/account/clients.go)) |
 | `remote` | on | addresses that a repository's upstream, its redirects and its upstream metadata name, and the advisory provider of an npm audit forward (`Engine.Exchange`, [exchange.go](../../internal/proxy/exchange.go)); the clients are built in [proxy/upstream](../../internal/proxy/upstream/clients.go) |
 | `remote` (the import command) | on | `quader admin import` builds its two clients, to the source registry and to the target repository, with the purpose `remote` and the policy of the process's `proxy.outbound`; the source's address and every file address it names are checked in the dialer ([import.md](import.md)) |
-| `vuln_source` | on | the advisory sources of the vulnerability scanning, at the base URL of `vulnerabilities.sources` ([vuln/sync/service.go](../../internal/vuln/sync/service.go), `Purpose`; [wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go)) |
+| `vuln_source` | on | the advisory sources of the vulnerability scanning, at the base URL of `vulnerabilities.sources`, and Grype's database, the listing at `vulnerabilities.images.database.url` (`https://grype.anchore.io/databases/v6/latest.json` by default) and the archive it names beside it, from the worker while the image scanning runs Grype ([vuln/sync/grypedb.go](../../internal/vuln/sync/grypedb.go), R-VULN-057; [vuln/sync/service.go](../../internal/vuln/sync/service.go), `Purpose`; [wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go)) |
 | `bastion_main` | **in effect off**: the Bastion builds its own factory with an empty deny list, so only a zoned IPv6 address is refused ([bastion/mainclient/client.go](../../internal/bastion/mainclient/client.go), `factoryClient`) | the main installation a Bastion asks is operator configuration (`bastion.main.url`) and may sit in a private range; see [H-446](../spec/bastion.md#h-446--the-connection-to-the-main-installation-is-not-under-the-egress-address-policy) |
 | `objectstore` | **off** ([factory.go](../../internal/outbound/factory.go), `defaults`) | the endpoint is operator configuration and, in development, a local service; see [H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy) |
 
@@ -152,7 +152,9 @@ The advisory provider of an npm audit forward is reached through the same client
 Built ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-066 to R-REPO-070; the image scanning's reading of
 `scanner-trivy` is [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-044's and built too). The built-in project
 `upstream` holds a remote repository per well-known public registry of the format catalog (Docker Hub, Quay, `ghcr.io`, GitLab's
-registry, the npm registry, nuget.org, the Debian and Ubuntu archives, Ansible Galaxy) and `scanner-trivy` for the analyser's database.
+registry, the npm registry, nuget.org, the Debian and Ubuntu archives, Ansible Galaxy) and `scanner-trivy` for Trivy's database. Grype's
+database lies in `scanner-grype`, a generic local repository that connects nowhere: the task `vuln-sync-grype-db` fetches into it
+with the purpose `vuln_source` above, only while the installation scans with Grype (R-VULN-057).
 
 - **Nothing reaches out unasked.** Every preset repository is created off and stays off until an administrator switches it on; a new
   release's new registries arrive off. An off repository answers `404 repository_disabled` and opens no connection; the reconcile in

@@ -117,7 +117,7 @@ deploy/helm/quader/
     ├── _vuln.tpl           the image scanning's links and checks, the scan listener both scannings read through
     ├── _malware.tpl        the malware scanning's links and checks, clamd.conf, freshclam.conf, the updater's checks
     ├── _signatures.tpl     the anchors of signatures.anchors rendered into the configuration, their material mounted into the migration Job
-    ├── vuln-scanner-trivy.yaml      the image scanning's scanner (Trivy) and its database's loader: Deployment, budget, autoscaler, Service, policy
+    ├── vuln-scanner.yaml            the image scanning's scanner of the installation's tool (Grype or Trivy) and its database's loader: Deployment, budget, autoscaler, Service, policy
     ├── _signing.tpl        the signing identity's source, its Secret, its three files in the configuration, its checks (R-HA-071)
     ├── _upstream_accounts.tpl  the accounts of the upstream registries: the projected volume, its mount, the configuration's paths, the checks (R-HA-073)
     ├── _bastions.tpl       the Bastion registrations of bastions.declared: the configuration's entries, the token Secrets mounted into the migration Job, the checks (R-BAS-127)
@@ -161,13 +161,13 @@ deploy/helm/quader/
 |---|---|---|
 | Deployment | `<fullname>-api`, `<fullname>-packages` | `quader serve --role api` / `--role packages`; ports `http` 8080 and `ops` 8081 (and the ports of the further endpoints they serve) |
 | Deployment | `<fullname>-worker` | `quader serve --role worker`; port `ops` 8081 only |
-| Deployment, PodDisruptionBudget, autoscaler (optional), NetworkPolicy | `<fullname>-vuln-scanner-trivy` | `quader serve --role scanner` (the kind `trivy`), while `config.vulnerabilities.enabled` and `config.vulnerabilities.images.enabled` (the defaults); ports `https` 8080 (the scanner's listener) and `ops` 8081; [The scanner](#the-scanner) below (R-HA-065) |
-| Service | `<fullname>-vuln-scanner-trivy`, `<fullname>-packages-scan` | the links of the image scanning, always `ClusterIP`: 8080 of the scanner pods, 8082 (the scan listener) of the main `packages` pods (R-HA-066, Q-HA-319); `<fullname>-packages-scan` while either scanning is on |
+| Deployment, PodDisruptionBudget, autoscaler (optional), NetworkPolicy | `<fullname>-vuln-scanner-grype` or `<fullname>-vuln-scanner-trivy` | `quader serve --role scanner` (the kind `grype`, the default, or `trivy`, as `config.vulnerabilities.images.scanner.tool` names; one of the two, never both), while `config.vulnerabilities.enabled` and `config.vulnerabilities.images.enabled` (the defaults); ports `https` 8080 (the scanner's listener) and `ops` 8081; [The scanner](#the-scanner) below (R-HA-065) |
+| Service | `<fullname>-vuln-scanner-<tool>`, `<fullname>-packages-scan` | the links of the image scanning, always `ClusterIP`: 8080 of the scanner pods, 8082 (the scan listener) of the main `packages` pods (R-HA-066, Q-HA-319); `<fullname>-packages-scan` while either scanning is on |
 | Deployment, PodDisruptionBudget, autoscaler (optional), NetworkPolicy, Service, ConfigMap | `<fullname>-malware-scanner-clamav`, `<fullname>-clamd` | the role `scanner` of the kind `clamav` with `clamd` beside it, while `config.malware.enabled` (the default); ports `https` 8080 and `ops` 8081; [The malware scanner](#the-malware-scanner) below (R-HA-068) |
 | Deployment, NetworkPolicy, Service, ConfigMap | `<fullname>-malware-updater-freshclam` | the role `scanner` of the kind `freshclam` with `freshclam` beside it, one replica, while `config.malware.enabled` and `config.malware.database.source` is `updater` (the defaults); ports `https` 8080 and `ops` 8081; the ConfigMap holds `freshclam.conf`; [The updater](#the-updater) below (R-HA-069) |
 | Deployment, Service (path pools only) | `<fullname>-api-<pool>`, `<fullname>-packages-<pool>`, `<fullname>-worker-<pool>` | per entry of `api.pools`, `packages.pools`, `worker.pools` |
 | Service | `<fullname>-api`, `<fullname>-packages` | port `http` 8080, select the main pods of their role only, `sessionAffinity: None` |
-| Service | `<fullname>-ops` | port `ops` 8081, selects every pod labelled `quader/serve: "true"` (`api`, `packages`, `worker`, `vuln-scanner-trivy`, `malware-scanner-clamav`, `malware-updater-freshclam`) |
+| Service | `<fullname>-ops` | port `ops` 8081, selects every pod labelled `quader/serve: "true"` (`api`, `packages`, `worker`, `vuln-scanner-grype` or `vuln-scanner-trivy`, `malware-scanner-clamav`, `malware-updater-freshclam`) |
 | ConfigMap | `<fullname>-config` | `quader.yaml`, mounted at `/etc/quader/quader.yaml` |
 | ServiceAccount | `<fullname>` | `automountServiceAccountToken: false` |
 | PodDisruptionBudget | one per Deployment, named as it | `maxUnavailable: 1`, `unhealthyPodEvictionPolicy: AlwaysAllow` |
@@ -295,7 +295,7 @@ cert-manager's Secret carries `ca.crt` for a CA issuer, which the mount requires
 ## TLS
 
 Requirement: R-HA-063 (Q-HA-32, the owner's Q-HA-345, ADR-215); the binary's side is R-ARCH-035 and R-ARCH-038. Every kind of pod
-(`api`, `packages`, `worker`, `vuln-scanner-trivy`, `malware-scanner-clamav`, `malware-updater-freshclam`) has a pair and a name of its own, `<fullname>-<kind>.<namespace>.svc`, plus
+(`api`, `packages`, `worker`, `vuln-scanner-grype` or `vuln-scanner-trivy`, `malware-scanner-clamav`, `malware-updater-freshclam`) has a pair and a name of its own, `<fullname>-<kind>.<namespace>.svc`, plus
 `<fullname>-ops.<namespace>.svc` for the scrape ([_tls.tpl](../../deploy/helm/quader/templates/_tls.tpl)). With
 `tls.certManager.issuerRef.name` the chart renders a cert-manager `Certificate` per kind ([certificates.yaml](../../deploy/helm/quader/templates/certificates.yaml));
 without it, `tls.existingSecrets.<kind>` names an existing Secret per kind. The value names follow the Bastion's chart. `tls.enabled`
@@ -312,7 +312,7 @@ carries its own `tls` block.
 | `tls.certManager.duration`, `.renewBefore` | `2160h`, `720h` | the Certificates' lifetime |
 | `tls.certManager.privateKey.algorithm`, `.size` | `ECDSA`, `256` | the key; `rotationPolicy: Always`; RSA adds the usage `key encipherment` |
 | `tls.certManager.extraDnsNames`, `.extraIpAddresses` | `[]`, `[]` | names every pair carries besides its own (the local profile: `localhost`, `127.0.0.1` for port-forwarded tests); no check relies on them |
-| `tls.existingSecrets.api`, `.packages`, `.worker`, `.vuln-scanner-trivy`, `.malware-scanner-clamav`, `.malware-updater-freshclam` | `""` | a Secret per kind with `tls.crt`, `tls.key`, `ca.crt`; refused together with the issuer, when a rendered kind has none, and when two kinds name one Secret |
+| `tls.existingSecrets.api`, `.packages`, `.worker`, `.vuln-scanner-grype`, `.vuln-scanner-trivy`, `.malware-scanner-clamav`, `.malware-updater-freshclam` | `""` | a Secret per kind with `tls.crt`, `tls.key`, `ca.crt`; refused together with the issuer, when a rendered kind has none, and when two kinds name one Secret |
 | `tls.minVersion` | `"1.2"` | `server.tls.min_version` (and `ops_tls` when rendered) |
 | `tls.reloadInterval` | `10s` | `server.tls.reload_interval` |
 | `tls.clientCA.secretName`, `.key`, `.auth` | `""`, `ca.crt`, `require` | mutual TLS on `:8080`: `server.tls.client_ca_file` and `client_auth` (`require` or `verify_if_given`) |
@@ -327,9 +327,9 @@ carries its own `tls` block.
 
 What the chart does with them:
 
-- **Certificates.** One per kind the release renders (`quader.tlsKinds`: `vuln-scanner-trivy` only while the image scanning is on,
+- **Certificates.** One per kind the release renders (`quader.tlsKinds`: `vuln-scanner-grype` or `vuln-scanner-trivy`, the tool's, only while the image scanning is on,
   `malware-scanner-clamav` only while the malware scanning is on, `malware-updater-freshclam` only while the updater renders), named and
-  written into `<fullname>-tls-<kind>`, with `server auth`, and `client auth` for `worker`, `vuln-scanner-trivy`, `malware-scanner-clamav`
+  written into `<fullname>-tls-<kind>`, with `server auth`, and `client auth` for `worker`, `vuln-scanner-grype`, `vuln-scanner-trivy`, `malware-scanner-clamav`
   and `malware-updater-freshclam`. They are ordinary objects of
   the release, applied after the Deployments by Helm's order for custom resources: on a first install the pods wait in
   `ContainerCreating` until cert-manager has written their Secret.
@@ -339,7 +339,7 @@ What the chart does with them:
   swaps the certificate without a restart. The migration Job and the backup and restore pods serve no listener and mount none (R-HA-030).
 - <a id="mounts-follow-the-kinds"></a>**Mounts follow the kinds.** A pod mounts the Secret of its own kind and no other
   (`quader.secretMounts`, `_secrets.tpl`): the main Deployment, the path pools and the endpoint pools of `api` the `api` pair, those of
-  `packages` the `packages` pair, the worker and its pools the `worker` pair, each kind of the role scanner its own (`vuln-scanner-trivy.yaml`,
+  `packages` the `packages` pair, the worker and its pools the `worker` pair, each kind of the role scanner its own (`vuln-scanner.yaml`,
   `malware-scanner-clamav.yaml`, `malware-updater-freshclam.yaml`). A pod that serves a
   further endpoint with a pair of its own mounts that pair beside its kind's (the residual credentials of a pool are H-57 in
   [endpoints.md](../spec/endpoints.md)). The client CA (`tls.clientCA`) mounts into the main `api` and `packages` pods and their path
@@ -358,11 +358,12 @@ What the chart does with them:
 
 <a id="adding-a-kind-of-pod"></a>**Adding a kind of pod with a pair of its own** (the malware scanner of R-HA-068 was added this way):
 
-1. Its name: a kind that exists to run one third-party tool is `<purpose>-scanner-<tool>` (`vuln-scanner-trivy`,
+1. Its name: a kind that exists to run one third-party tool is `<purpose>-scanner-<tool>` (`vuln-scanner-grype`, `vuln-scanner-trivy`,
    `malware-scanner-clamav`), or `<purpose>-<function>-<tool>` when it scans nothing (`malware-updater-freshclam`,
    [Q-HA-375](../spec/ha-and-helm.md#q-ha-375--the-updater-is-malware-updater-freshclam)), by the owner's rule
-   ([Q-HA-372](../spec/ha-and-helm.md#q-ha-372--a-unit-that-runs-a-tool-carries-the-tools-name) and [CLAUDE.md](../../CLAUDE.md)); its value block is the name in camel case (`vulnScannerTrivy`), its template file the name
-   (`vuln-scanner-trivy.yaml`). A second tool for a purpose is a kind beside the first, and what both share (the job, the queue, the
+   ([Q-HA-372](../spec/ha-and-helm.md#q-ha-372--a-unit-that-runs-a-tool-carries-the-tools-name) and [CLAUDE.md](../../CLAUDE.md)); its value block is the name in camel case (`vulnScannerGrype`, `vulnScannerTrivy`), its template file the name
+   (`malware-scanner-clamav.yaml`). A second tool for a purpose is a kind beside the first (the two image scanners share one template,
+   `vuln-scanner.yaml`, whose names follow the tool, R-VULN-057), and what both share (the job, the queue, the
    configuration key of the worker's link, the gate) keeps the purpose's name.
 2. One entry in `quader.tlsKindTable` ([_tls.tpl](../../deploy/helm/quader/templates/_tls.tpl)): `kind` (its name
    `<fullname>-<kind>.<namespace>.svc`, its Secret `<fullname>-tls-<kind>`), `client` (true when it calls a link, so its pair gets
@@ -371,7 +372,7 @@ What the chart does with them:
 3. A key `tls.existingSecrets.<kind>` in [values.yaml](../../deploy/helm/quader/values.yaml), `values.schema.json`, the values block of
    [ha-and-helm.md](../spec/ha-and-helm.md) and the README.
 4. Its Deployment mounts `quader.tlsSecret (dict "root" $ "kind" "<kind>")` at `/var/run/secrets/quader/tls/` with `tls.crt`, `tls.key` and,
-   when it verifies a link, `ca.crt`, as [vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml) does.
+   when it verifies a link, `ca.crt`, as [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml) does.
 5. A listener it serves to one caller names that caller's kind (`quader.tlsName`) in its configuration; a route of the scan listener that
    serves this kind alone narrows the listener's names with `httpserver.PeerName`
    ([link_tls.go](../../internal/httpserver/link_tls.go)).
@@ -473,8 +474,9 @@ new key ([Q-HA-395](../spec/ha-and-helm.md#q-ha-395--the-values-of-the-one-store
 
 ## The scanner
 
-[vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml) renders `<fullname>-vuln-scanner-trivy`, the role
-`scanner` of the kind `trivy`, beside the units of `_units.tpl`, from the helpers of [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl)
+[vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml) renders `<fullname>-vuln-scanner-<tool>` of the tool
+`config.vulnerabilities.images.scanner.tool` names (`quader.vulnTool`): `<fullname>-vuln-scanner-grype`, the role `scanner` of the kind
+`grype`, by default, or `<fullname>-vuln-scanner-trivy` of the kind `trivy`; never both (R-VULN-057). It renders beside the units of `_units.tpl`, from the helpers of [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl)
 (R-HA-065, R-HA-066). It shares the pod pieces (probes, topology
 spread, the security context) and none of the secrets, the shared extras (`extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts`,
 `initContainers`, `sidecars`, Q-HA-321) or the service account of the other Deployments: it runs under an account of its own that holds nothing (`quader.unitServiceAccount`, Q-HA-343).
@@ -482,17 +484,19 @@ spread, the security context) and none of the secrets, the shared extras (`extra
 | Piece | Where | What |
 |---|---|---|
 | when | `quader.imageScanOn` | `config.vulnerabilities.enabled` and `config.vulnerabilities.images.enabled`, both default `true`; off renders no object of the scanner, no scan listener, no internal CA |
-| the image of the analyser | `trivy.image`, `trivy.pullPolicy`, `trivy.resources` | the publisher's `aquasec/trivy` by its index digest; `TestR_HA_070_*` holds it to `TRIVY_IMAGE` of `tools/versions.env`, and Renovate moves both lines in one pull request, a new digest by itself and a new version for review (Q-HA-381); a mirror sets its own name with the same digest (Q-HA-383) |
-| init container | `vuln-scanner-trivy.yaml` | `trivy` of `trivy.image`: the command `cp /usr/local/bin/trivy /opt/trivy/trivy` in place of the image's entry point, the restricted security context of every container (the pod's user 65532, which the image does not set), `trivy.resources`, the one volume `trivy-bin` read-write, no environment, Secret or configuration (R-HA-070, Q-HA-378) |
-| containers | `vuln-scanner-trivy.yaml` | `quader` (`--role scanner`, the kind `trivy`, `:8080` and `:8081`; its ephemeral-storage request 1280Mi, 256 MiB of it for the analyser's copy; `vulnerabilities.images.binary` defaults to `/opt/trivy/trivy`) and `database` (`--role scanner` with `QUADER_PROCESS_SCANNER_KIND=trivy-db`, the loader of the database, `QUADER_SERVER_OPS_LISTEN=:8083`, a liveness probe on `db-ops` and no readiness probe, `vulnScannerTrivy.database.resources`, Q-HA-379) |
-| volumes | `vuln-scanner-trivy.yaml` | `config`, `spool` (an `emptyDir` of `vulnScannerTrivy.spool.sizeLimit`, 6Gi, or with `spool.type: ephemeral` a claim of `spool.ephemeral.size`, as every role's), `tmp`, `secret-tls` (`tls.crt`, `tls.key` and `ca.crt` of the scanner's own Secret, `quader.tlsSecret`, in both containers), `trivy-db` (`vulnScannerTrivy.database.sizeLimit`, 5Gi, following `spool.type`; read-write in `database`, read-only in `quader`, R-HA-070, Q-HA-380), `database-tmp` (the loader's `/tmp`), `trivy-bin` (an `emptyDir` of 256Mi on the node's disk; read-write in the init container, read-only at `/opt/trivy` in `quader`, Q-HA-378) |
-| environment | `vuln-scanner-trivy.yaml` | the downward API, the runtime and spool variables, `vulnScannerTrivy.extraEnv` (the container `quader` only); the loader's kind, operations listener and budget (`QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET` from `database.sizeLimit`); nothing from a Secret |
-| managed keys | `quader.scannerManagedConfig`, `quader.scannerManagedPaths` | `vulnerabilities.images.scanner.url` = `https://<fullname>-vuln-scanner-trivy.<namespace>.svc:8080`, `vulnerabilities.images.registry.url` = `https://<fullname>-packages-scan.<namespace>.svc:8082`, the names of the kinds (`quader.tlsName`: the worker requires the scanner, the scanner admits the worker, the scanner requires `packages`, and `vulnerabilities.images.registry.client_name`, the name by which the scan listener records the image scanner's report of itself, R-OPS-048), `server.scan_clients` (`quader.scanClients`: every kind of scanner of `quader.tlsKindTable`), `server.internal_tls.ca_file` = `/var/run/secrets/quader/tls/ca.crt`; set by hand they fail the render |
+| the tool | `quader.vulnTool`, `quader.vulnUnit`, `quader.vulnValuesKey` | `grype` (the default) or `trivy`; the unit `vuln-scanner-<tool>`, its values block `vulnScannerGrype` or `vulnScannerTrivy`; another value fails the render |
+| Grype's analyser | the release image | `quader-grype` at `/usr/local/bin/quader-grype`, built by the Containerfile's stage `grype-build` from its own module (ADR-373); no init container, no image of its own, no binary volume |
+| Trivy's analyser | `trivy.image`, `trivy.pullPolicy`, `trivy.resources` | only while the tool is `trivy`: the publisher's `aquasec/trivy` by its index digest; `TestR_HA_070_*` holds it to `TRIVY_IMAGE` of `tools/versions.env`, and Renovate moves both lines in one pull request, a new digest by itself and a new version for review (Q-HA-381); a mirror sets its own name with the same digest (Q-HA-383) |
+| init container | `vuln-scanner.yaml` | Trivy's unit only: `trivy` of `trivy.image`: the command `cp /usr/local/bin/trivy /opt/trivy/trivy` in place of the image's entry point, the restricted security context of every container (the pod's user 65532, which the image does not set), `trivy.resources`, the one volume `trivy-bin` read-write, no environment, Secret or configuration (R-HA-070, Q-HA-378) |
+| containers | `vuln-scanner.yaml` | `quader` (`--role scanner`, the kind `<tool>`, `:8080` and `:8081`; Grype's ephemeral-storage request 4Gi for an image and its unpacked layers and `vulnerabilities.images.binary` defaulting to `/usr/local/bin/quader-grype`, Trivy's 1280Mi, 256 MiB of it for the analyser's copy, and `/opt/trivy/trivy`) and `database` (`--role scanner` with `QUADER_PROCESS_SCANNER_KIND=<tool>-db`, the loader of the database, `QUADER_SERVER_OPS_LISTEN=:8083`, a liveness probe on `db-ops` and no readiness probe, `<block>.database.resources`, Q-HA-379; Grype's limit 1536Mi for the import, Q-HA-550) |
+| volumes | `vuln-scanner.yaml` | `config`, `spool` (an `emptyDir` of `<block>.spool.sizeLimit`, Grype's 16Gi, Trivy's 6Gi, or with `spool.type: ephemeral` a claim of `spool.ephemeral.size`, as every role's), `tmp`, `secret-tls` (`tls.crt`, `tls.key` and `ca.crt` of the scanner's own Secret, `quader.tlsSecret`, in both containers), `<tool>-db` at `/var/lib/quader/scanner-db` (`<block>.database.sizeLimit`, Grype's 10Gi, Trivy's 5Gi, following `spool.type`; read-write in `database`, read-only in `quader`, R-HA-070, Q-HA-380, Q-HA-550), `database-tmp` (the loader's `/tmp`), and for Trivy `trivy-bin` (an `emptyDir` of 256Mi on the node's disk; read-write in the init container, read-only at `/opt/trivy` in `quader`, Q-HA-378) |
+| environment | `vuln-scanner.yaml` | the downward API, the runtime and spool variables, `<block>.extraEnv` (the container `quader` only); the loader's kind, operations listener and budget (`QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET` from `database.sizeLimit`); nothing from a Secret |
+| managed keys | `quader.scannerManagedConfig`, `quader.scannerManagedPaths` | `vulnerabilities.images.scanner.url` = `https://<fullname>-vuln-scanner-<tool>.<namespace>.svc:8080`, `vulnerabilities.images.registry.url` = `https://<fullname>-packages-scan.<namespace>.svc:8082`, the names of the kinds (`quader.tlsName`: the worker requires the scanner, the scanner admits the worker, the scanner requires `packages`, and `vulnerabilities.images.registry.client_name`, the name by which the scan listener records the image scanner's report of itself, R-OPS-048), `server.scan_clients` (`quader.scanClients`: every kind of scanner of `quader.tlsKindTable`), `server.internal_tls.ca_file` = `/var/run/secrets/quader/tls/ca.crt`; set by hand they fail the render |
 | the other pods | `quader.linkNeedsCA`, `quader.scanListenEnv`, `quader.scanListenPort` | the item `ca.crt` of the pod's own Secret in every `worker` pod and the main `packages` pods; `QUADER_SERVER_SCAN_LISTEN=:8082` and the port `scan` on the main `packages` Deployment only |
-| checks | `quader.validateVulnScannerTrivy`, `quader.validateRoles`, `quader.validate` | the scanner's spool of Q-HA-318 (the worker's spool is no longer checked for the image scanning, ADR-229), the database volume of at least 4Gi (Q-HA-380), the replicas; the scanner's Secret with `tls.existingSecrets` |
-| alert | [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl) | `QuaderVulnerabilityImageScannerUnavailable`; `QuaderReplicasNotReady` covers `<fullname>-vuln-scanner-trivy` (Q-HA-341) |
+| checks | `quader.validateVulnScanner`, `quader.validateRoles`, `quader.validate` | the tool, the scanner's spool of Q-HA-318 (the worker's spool is no longer checked for the image scanning, ADR-229), the database volume of at least 8Gi for Grype (Q-HA-550) and 4Gi for Trivy (Q-HA-380), the replicas; the scanner's Secret with `tls.existingSecrets` |
+| alert | [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl) | `QuaderVulnerabilityImageScannerUnavailable`; `QuaderReplicasNotReady` covers `<fullname>-vuln-scanner-grype` and `<fullname>-vuln-scanner-trivy` (Q-HA-341) |
 
-The tests are [vuln_scanner_trivy_test.go](../../test/chart/vuln_scanner_trivy_test.go) (about 2 s together on a quiet machine, measured on 2026-11-20; the init container's assertions of R-HA-070 added about 0.2 s on 2026-11-21) and the scanner's rows of
+The tests are [vuln_scanner_test.go](../../test/chart/vuln_scanner_test.go) (about 2 s together on a quiet machine, measured on 2026-11-20; the init container's assertions of R-HA-070 added about 0.2 s on 2026-11-21; `TestR_VULN_057_OneScannerToolPerInstallationGrypeByDefault` holds the default, Grype's unit and the choice of Trivy; most render Trivy's unit by `config.vulnerabilities.images.scanner.tool=trivy` where they assert its init container) and the scanner's rows of
 `roles_test.go`, `chart_test.go`, `tls_test.go`, `trustedca_test.go` and `prometheusrule_test.go`; the rule tests of the alert are in
 `tests/rules_test.yaml`.
 
@@ -519,7 +523,7 @@ No worker carries anything of ClamAV: the worker reaches the malware scanner and
 
 The tests are [malware_test.go](../../test/chart/malware_test.go) (`TestR_HA_068_*` 0.9 s, `TestR_HA_069_*` 1.7 s, measured on
 2026-11-21 on a shared machine) and the malware scanner's and the updater's rows of `roles_test.go`, `chart_test.go`, `tls_test.go`,
-`vuln_scanner_trivy_test.go`, `trustedca_test.go`, `endpoints_test.go` and `prometheusrule_test.go`.
+`vuln_scanner_test.go`, `trustedca_test.go`, `endpoints_test.go` and `prometheusrule_test.go`.
 
 ## The updater
 
@@ -561,7 +565,7 @@ exactly one port.
 | each endpoint pool (`<fullname>-packages-ep-<name>`, `<fullname>-api-ep-<name>`) | the endpoint's port as above and 8081; no 8080 |
 | `<fullname>-worker`, each worker pool | TCP 8081 as above; a worker listens on no client port |
 | `<fullname>-packages` (the main Deployment), one rule more while either scanning is on | TCP 8082, the scan listener, from the pods of the kinds of the role scanner the release renders, the updater's included (`quader.scanListenRule` of [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl)) |
-| `<fullname>-vuln-scanner-trivy` | TCP 8080 from the pods of the worker Deployment that claims the queue `vuln` (the pool that lists it, else the main worker; `quader.vulnWorkerPool`); TCP 8081 as above |
+| `<fullname>-vuln-scanner-<tool>` | TCP 8080 from the pods of the worker Deployment that claims the queue `vuln` (the pool that lists it, else the main worker; `quader.vulnWorkerPool`); TCP 8081 as above |
 | `<fullname>-malware-scanner-clamav`, `<fullname>-malware-updater-freshclam` | TCP 8080 from the pods of the worker Deployment that claims the queue `malware` (`quader.malwareWorkerPool`); TCP 8081 as above |
 | `<fullname>-migrate` | nothing; `ingress: []` |
 
@@ -613,8 +617,8 @@ tests in `chart_test.go` assert both, row by row.
 | `spool.headroom` not smaller than the spool; sizes that are not quantities | implemented |
 | the spool budget of a worker Deployment that claims the queue `vuln` (the main worker unless a pool lists it, or that pool) below `config.vulnerabilities.sources.osv.max_archive_size` while `config.vulnerabilities.enabled` (default true) and the OSV mode (default `online`) is not `off` (R-VULN-025) | implemented, naming the archive limit and `worker.spool.sizeLimit` |
 | the spool budget of a worker Deployment that claims the queue `vuln` below 2 GiB (the unpacked database) + 512 MiB while `config.vulnerabilities.enabled` and `config.vulnerabilities.images.enabled` (both default true) (Q-HA-318) | implemented, naming the Deployment, `worker.spool.sizeLimit` and `spool.headroom` |
-| the spool budget of `vuln-scanner-trivy` (`vulnScannerTrivy.spool.sizeLimit` minus `spool.headroom`) below `config.vulnerabilities.images.scanner.slots` × (`max_image_size` + 64 MiB) while the image scanning is on (Q-HA-318) | implemented, naming the three values |
-| `vulnScannerTrivy.replicaCount` below 1, or below 2 with `highAvailability.enforce` (R-HA-065); `malwareScannerClamav.replicaCount` likewise (R-HA-068) | implemented |
+| the spool budget of `vuln-scanner-<tool>` (`<block>.spool.sizeLimit` minus `spool.headroom`) below `config.vulnerabilities.images.scanner.slots` × (`max_image_size` + 64 MiB) while the image scanning is on (Q-HA-318) | implemented, naming the three values |
+| `vulnScannerGrype.replicaCount` (or `vulnScannerTrivy.replicaCount`, the tool's) below 1, or below 2 with `highAvailability.enforce` (R-HA-065); `malwareScannerClamav.replicaCount` likewise (R-HA-068) | implemented |
 | `malwareUpdaterFreshclam.replicaCount` below 1 while the updater renders (no minimum of 2 under `enforce`, Q-HA-376); `malwareUpdaterFreshclam.privateMirror` that is no `http(s)` URL or names `clamav.net` (R-HA-069); the shape of `privateMirror` and `proxy` (Q-HA-384) | implemented, naming the key; the shape is the schema's |
 | a chart-managed key of the malware scanning's links under `config`: `malware.scanner.*`, `malware.scan_listener.url`, `.server_name`, `.client_name`, `.updater_client_name`, `malware.updater.url`, `.server_name`, `.client_name` (R-HA-068, R-HA-069) | implemented, naming the key |
 | a chart-managed key of the links set under `config`: `vulnerabilities.images.scanner.url`, `.server_name`, `.client_name`, `vulnerabilities.images.registry.url`, `.server_name`, `.client_name`, `server.internal_tls`, `server.scan_listen`, `server.scan_clients` (R-HA-066) | implemented, naming the key |
@@ -859,7 +863,7 @@ The package runs in 16 to 22 s on the development machine (measured 2026-12-10),
 | `R-ARCH-006` (`TestTrustedProxiesExample`) | the `trusted_proxies` example is no pod-wide range and the default list is empty |
 | `R-HA-035`, `R-HA-036` | spool `sizeLimit` and budget; `GOMAXPROCS` rule; default resources |
 | `R-VULN-025` (`TestR_VULN_025_SpoolHoldsOneArchive`) | the worker spool must hold one archive: the defaults pass, a larger `max_archive_size` fails naming both values (also in mode `repository`), the headroom counts, mode `off` and a disabled scanning are not checked, the worker's `QUADER_STORAGE_SPOOL_MAX_BYTES` follows its own `sizeLimit` |
-| `R-HA-070` (`TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly`) | the init container `trivy` of `trivy.image`, equal to `TRIVY_IMAGE` of `tools/versions.env`, with the copy's command, the restricted security context, its resources and the one volume `trivy-bin` read-write; `trivy-bin` (256Mi) and `trivy-db` read-only in `quader` and its request of 1280Mi; a mirrored image with another pull policy and `global.imagePullSecrets` on the pod; an image without a tag refused; the container `database` of the kind `trivy-db` with `:8083`, liveness only, its mounts (`trivy-db` read-write, the scanner's Secret, its own `/tmp`), the volume following `spool.type`, the budget from `sizeLimit`, a `sizeLimit` below 4Gi refused; nothing of it with the image scanning off, and no init container, `trivy-bin` or `trivy-db` in another pod |
+| `R-HA-070` (`TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly`, Trivy's unit) | the init container `trivy` of `trivy.image`, equal to `TRIVY_IMAGE` of `tools/versions.env`, with the copy's command, the restricted security context, its resources and the one volume `trivy-bin` read-write; `trivy-bin` (256Mi) and `trivy-db` read-only in `quader` and its request of 1280Mi; a mirrored image with another pull policy and `global.imagePullSecrets` on the pod; an image without a tag refused; the container `database` of the kind `trivy-db` with `:8083`, liveness only, its mounts (`trivy-db` read-write, the scanner's Secret, its own `/tmp`), the volume following `spool.type`, the budget from `sizeLimit`, a `sizeLimit` below 4Gi refused; nothing of it with the image scanning off, and no init container, `trivy-bin` or `trivy-db` in another pod |
 | `R-VULN-025` (`TestR_VULN_025_ConfigurationPassesThrough`) | the `vulnerabilities` section reaches `quader.yaml` as set; `ci/monitoring.yaml` passes `quader admin config validate` with the other sets |
 | `R-VULN-024` (`TestR_VULN_024_PrometheusRuleValues`) | no rule by default; the alerts (the three of the vulnerability scanning, the two of the mirror, `QuaderBlobMissing`) and their severities; the `labels`; the threshold follows `stale_after`; every selector is scoped to the namespace; `disabledAlerts` and `extraRules`; a misspelt alert name fails; all alerts disabled renders nothing |
 | `R-HA-045` (`TestR_HA_045_PrometheusRule`) | the rule is rendered with `enabled` and carries the `labels`, none by default or with `enabled: false`; the 67 alerts and their severities, `for` durations, summaries and descriptions; the role regex follows `<fullname>`; the expressions of the three rows with a special shape; every `quader_*` name an expression reads is registered by code under `internal/`; `disabledAlerts` |
@@ -1110,8 +1114,8 @@ topology spreading, the pooler, Ingress and HTTPRoute, ingress policies, Service
 ### Images from a mirror
 
 Images from a mirror of your own, or nodes without a registry ([Q-HA-383](../spec/ha-and-helm.md#q-ha-383--a-private-mirror-changes-one-value-per-image-and-nodes-without-a-registry-load-the-images-beforehand)).
-The chart runs up to three images: the Quader image, `trivy.image` while the image scanning is on and `clamav.image` while the malware
-scanning is on; the defaults are the pins `TRIVY_IMAGE` and `CLAMAV_IMAGE` of [tools/versions.env](../../tools/versions.env). Copy each by its
+The chart runs up to three images: the Quader image (which carries Grype, the image scanning's default tool), `trivy.image` while the
+image scanning is on with the tool `trivy` and `clamav.image` while the malware scanning is on; the defaults are the pins `TRIVY_IMAGE` and `CLAMAV_IMAGE` of [tools/versions.env](../../tools/versions.env). Copy each by its
 index digest, so that the digest stays (for example `skopeo copy --all docker://docker.io/aquasec/trivy@sha256:<digest> docker://registry.example.com/mirror/aquasec/trivy:0.77.0`
 or `crane copy`), and set the mirror's names with the same digests:
 

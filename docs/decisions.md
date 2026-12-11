@@ -4659,6 +4659,75 @@ branch, which is a document the remote refreshes, not a version row.
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008;
 [formats/huggingface.md](spec/formats/huggingface.md) R-HF-014.
 
+### ADR-371 · Grype's detector keeps its database open and answers one detection per line
+
+**Status:** Decided by the development agent on 2026-12-11, building package VULN-GRYPE
+([vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-057).
+
+**Context.** Grype opens its database by hashing the whole SQLite file, 3.78 GB on 2026-12-11: 7 to 13 s per process (measured with
+Grype v0.122.1 on the development machine), against 68 ms for the matching itself. A process per detection, as Trivy runs, would spend that
+on every image.
+
+**Decision.** `quader-grype detect --db <root>` opens the database once, answers its build time and schema on its first line, then reads
+one detection per line of its standard input (the stored analysis, where the report goes, the distribution) and answers one line each.
+The scanner keeps one detector per database directory, started at the first detection, killed when its database is replaced or the
+scanner stops; the reaper of Q-ARCH-530 spares its process group ([architecture.md](spec/architecture.md) Q-ARCH-1166).
+
+**Consequences.** A detection costs the matching, not the opening. A detector holds the database's pages while the pod lives; the memory
+limit of `vulnScannerGrype` counts it ([ha-and-helm.md](spec/ha-and-helm.md) Q-HA-550). A detector that dies is started again at the
+next detection.
+
+**Alternatives considered.** A process per detection: 7 to 13 s per image. Grype's own server mode: Grype has none. Linking Grype into
+Quader's binary: its dependencies would reach every role (ADR-373).
+
+**Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-048, R-VULN-057.
+
+### ADR-372 · Grype's database lies in a generic local repository as its listing and its archive
+
+**Status:** Decided by the development agent on 2026-12-11, building package VULN-GRYPE
+([vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-058).
+
+**Context.** Grype's publisher writes the database as a zstd archive with a listing beside it (`latest.json`: schema, build time, archive
+name, SHA-256), not as an OCI artifact; Trivy's is an OCI image that a remote repository caches (R-REPO-070).
+
+**Decision.** A generic local repository holds the two files, `v6/latest.json` and `v6/<archive>`: the system repository
+`upstream/scanner-grype` by default, written by the task `vuln-sync-grype-db`, which fetches both from
+`vulnerabilities.images.database.url`, checks the archive against the listing's checksum while it stores it, writes the archive before the
+listing, and removes the archives it wrote before. An installation without the internet names a generic local repository of its own and an
+empty URL, and uploads the two files. The checksum is the database in use (the row of the source `grype`); the loaders read the archive
+through the scan listener, as Trivy's layer is read.
+
+**Consequences.** One way for both tools from the repository to the scanner pods; the archive is stored once per installation, not per
+pod. The publisher's archive is not signed beyond TLS and its checksum from the same host
+([H-3098](security/image-scanning.md#h-3098--grypes-database-is-as-trustworthy-as-the-publishers-host)).
+
+**Alternatives considered.** A remote of the generic format over the publisher's host: its cache would keep every archive the listing
+ever named, and a fill is a client's request, not the task's. Each loader fetching from the publisher: every pod would reach the internet.
+
+**Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-058; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-070.
+
+### ADR-373 · Syft and Grype are one program of Quader's release image, in a module of their own
+
+**Status:** Decided by the development agent on 2026-12-11, building package VULN-GRYPE
+([vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-057).
+
+**Context.** Trivy comes from its publisher's image through an init container (ADR-229). Grype's image ships `grype` alone; Syft is a second
+image, and the detector of ADR-371 is a command neither has.
+
+**Decision.** `cmd/quader-grype` is a Go module of its own that links Syft's and Grype's libraries (the versions its `go.mod` pins; the
+Makefile's `versions-check` holds Syft's to `SYFT_VERSION`), built by the Containerfile's stage `grype-build` and copied into the release
+image at `/usr/local/bin/quader-grype`. A scanner pod of Grype has no init container and no second image.
+
+**Consequences.** The release image grows by the program, about 80 MB for linux/arm64 (measured 2026-12-11), in every pod that runs it,
+though only the scanner of the kind `grype` and its loader run it
+([H-3099](security/image-scanning.md#h-3099--every-pod-of-quader-carries-syfts-and-grypes-code)). The container scan of the release image
+covers its dependencies. Renovate groups Syft and Grype, and a new version is reviewed.
+
+**Alternatives considered.** Grype's and Syft's images as two init containers: two third-party images per pod and no detector. Linking
+them into Quader's binary: their dependency tree would reach every role's binary and its build.
+
+**Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-057; [ha-and-helm.md](spec/ha-and-helm.md) R-HA-065.
+
 ### ADR-380 · Ollama is a format of its own that reads its manifests itself
 
 **Status:** Decided by the development agent on 2026-12-11, planning L2 of block L — it stands until the owner objects
@@ -11732,10 +11801,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-324 questions on [spec/architecture.md](spec/architecture.md).
+326 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 324 questions</summary>
+<summary>Q-ARCH: 326 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11979,7 +12048,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-527](spec/architecture.md#q-arch-527--the-scanner-builds-no-infrastructure-area-and-resolves-no-secret-file) | The scanner builds no infrastructure area and resolves no secret file | Decided by the development agent | (a) One area `scanner` and a configuration load that reads only the keys the role uses | [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret) |
 | [Q-ARCH-528](spec/architecture.md#q-arch-528--the-scanners-pull-enters-packages-through-a-listener-of-its-own) | The scanner's pull enters `packages` through a listener of its own | Decided by the development agent | (a) A scan listener `:8082` with an endpoint `scan` that accepts scan tokens only | [ADR-213](#adr-213--a-scan-token-is-a-registry-token-a-worker-issues-for-one-manifest-used-only-on-the-scan-listener) |
 | [Q-ARCH-529](spec/architecture.md#q-arch-529--the-links-between-quaders-pods-authenticate-both-ends-with-the-listeners-pair-against-the-charts-ca) | The links between Quader's pods authenticate both ends with the listener's pair against the chart's CA | Decided by the development agent | (a) The listener's pair as the identity, `ca.crt` of the chart's Secret as the one trust anchor `server.internal_tls.ca_file` | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port), [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret), [ADR-215](#adr-215--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-which-the-chart-issues) |
-| [Q-ARCH-530](spec/architecture.md#q-arch-530--the-scanner-ends-every-other-process-of-its-container-when-no-analysis-runs) | The scanner ends every other process of its container when no analysis runs | Decided by the development agent | (a) After an analysis, while no other one runs, the scanner sends `SIGKILL` to every other process of its container (`kill(-1)`: it is the container's first process, and every other process runs as its user), and it reaps orphans | [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret) |
+| [Q-ARCH-530](spec/architecture.md#q-arch-530--the-scanner-ends-every-other-process-of-its-container-when-no-analysis-runs) | The scanner ends every other process of its container when no analysis runs | Decided by the development agent | (a) After an analysis, while no other one runs, the scanner sends `SIGKILL` to every other process of its container (`kill(-1)`: it is the container's first process, and every other process runs as its user), and it reaps orphans | [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret), [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 | [Q-ARCH-531](spec/architecture.md#q-arch-531--in-the-role-all-the-worker-calls-the-scanner-of-its-own-process-over-loopback) | In the role `all` the worker calls the scanner of its own process over loopback | Decided by the development agent | (a) `all` opens the scanner's listener and the scan listener, and the worker calls itself over loopback through the same client | [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret) |
 | [Q-ARCH-540](spec/architecture.md#q-arch-540--a-formats-e2e-leg-runs-on-a-push-only-when-that-formats-own-code-changed) | A format's e2e leg runs on a push only when that format's own code changed | Decided by the owner | (b) A format's leg only for its own code; shared code runs the tiers below and the reference leg npm; every format's client in the nightly | — |
 | [Q-ARCH-541](spec/architecture.md#q-arch-541--npm-is-the-reference-leg-of-shared-code) | npm is the reference leg of shared code | Decided by the development agent | (a) npm | — |
@@ -12063,6 +12132,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1115](spec/architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes) | The unit tests' window draws its animation frames on the host's clock, whatever a spec fakes | Decided by the development agent | (d) `test-setup.ts` draws the window's frames itself on the host's `setTimeout`, taken once before any spec of the worker ran, about every 16 ms as jsdom does; a spec file that leaves the test's clock on fails in its own `afterAll` | — |
 | [Q-ARCH-1118](spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there) | A row every publish writes is taken in the pre-commit step, and a decision on it is checked there | Decided by the development agent | (a) Such a row is taken in the transaction's pre-commit step (`tx.Before`); a decision the step must keep is made in the body without a lock and checked again under the lock in the step; one that a commit overtook returns `meta.ErrConcurrentChange`, and `meta.InTx` runs the transaction again, as after a serialization failure | — |
 | [Q-ARCH-1129](spec/architecture.md#q-arch-1129--the-terraform-provider-builds-its-own-http-client) | The Terraform provider builds its own HTTP client | Decided by the development agent on 2026-12-10 | (a) The provider builds its client from the standard library; the grep and `CheckOutbound` leave its tree out | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-ARCH-1165](spec/architecture.md#q-arch-1165--the-kinds-grype-and-grype-db-of-the-role-scanner) | The kinds `grype` and `grype-db` of the role `scanner` | Decided by the development agent | (a) Two kinds of their own beside `trivy` and `trivy-db`, refused when they are not the tool's | — |
+| [Q-ARCH-1166](spec/architecture.md#q-arch-1166--the-scanners-reaper-spares-grypes-detectors) | The scanner's reaper spares Grype's detectors | Decided by the development agent | (a) The reaper spares the process groups of the detectors the scanner started | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 
 </details>
 
@@ -13527,10 +13598,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-279 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+282 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 279 questions</summary>
+<summary>Q-HA: 282 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13739,7 +13810,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-331](spec/ha-and-helm.md#q-ha-331--an-answer-is-the-login-or-its-refusal-and-the-first-connection-also-writes-the-probe-key-and-runs-the-take-script) | An answer is the login or its refusal, and the first connection also writes the probe key and runs the take script | Decided by the development agent | (b) The login, and on the first connection one write of the replica's probe key and the take script with no key, as `EVAL` and then `EVALSHA` | — |
 | [Q-HA-332](spec/ha-and-helm.md#q-ha-332--the-bound-is-the-setting-valkeystartup_answer_timeout-30-s-by-default) | The bound is the setting `valkey.startup_answer_timeout`, 30 s by default | Decided by the development agent | (b) A setting `valkey.startup_answer_timeout`, default 30 s, 0 to 5 min, 0 = no wait | — |
 | [Q-HA-333](spec/ha-and-helm.md#q-ha-333--the-bastion-does-not-wait-for-valkeys-first-answer) | The Bastion does not wait for Valkey's first answer | Decided by the development agent | (b) The Bastion keeps its start; its client checks the probe write at the first connection like every client, without the script | — |
-| [Q-HA-340](spec/ha-and-helm.md#q-ha-340--with-tlsops-the-scanner-mounts-the-pair-of-its-operations-listener) | With `tls.ops`, the scanner mounts the pair of its operations listener | Decided by the development agent | (a) ([vuln-scanner-trivy.yaml](../deploy/helm/quader/templates/vuln-scanner-trivy.yaml), `TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation` in `test/chart`). | — |
+| [Q-HA-340](spec/ha-and-helm.md#q-ha-340--with-tlsops-the-scanner-mounts-the-pair-of-its-operations-listener) | With `tls.ops`, the scanner mounts the pair of its operations listener | Decided by the development agent | (a) ([vuln-scanner.yaml](../deploy/helm/quader/templates/vuln-scanner.yaml), `TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation` in `test/chart`). | — |
 | [Q-HA-341](spec/ha-and-helm.md#q-ha-341--quaderreplicasnotready-covers-the-scanner-deployment) | `QuaderReplicasNotReady` covers the scanner Deployment | Decided by the development agent | (a) ([_rules.tpl](../deploy/helm/quader/templates/_rules.tpl), `TestR_HA_045_PrometheusRule`). | — |
 | [Q-HA-342](spec/ha-and-helm.md#q-ha-342--the-end-to-end-case-reads-the-scanner-pods-files-from-its-live-spec) | The end-to-end case reads the scanner pod's files from its live spec | Decided by the development agent | (a) (`TestVuln_R_VULN_041_AnImagePushedToALocalRepositoryIsAnalysedByAScannerPod`, `test/e2e/vuln_scanner_test.go`). | — |
 | [Q-HA-343](spec/ha-and-helm.md#q-ha-343--a-scanner-units-pod-runs-under-an-account-of-its-own-that-holds-nothing) | A scanner unit's pod runs under an account of its own that holds nothing | Decided by the development agent | (c), for `vuln-scanner-trivy`, `malware-scanner-clamav` and `malware-updater-freshclam` (`quader.unitServiceAccount` of [_helpers.tpl](../deploy/helm/quader/templates/_helpers.tpl), `unitAccount` and `TestR_HA_065_AScannerUnitsAccountTakesNoCommonAnnotation`). | — |
@@ -13813,6 +13884,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover) | How the endpoint mode follows a failover | Decided by the development agent on 2026-12-06 | (a) Rebind on `READONLY`: a new client to the same address, checked by `HELLO`'s `mode` and `role`, swapped in; the Pub/Sub connection checks `ROLE` | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-HA-542](spec/ha-and-helm.md#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s) | The documents' bound of the drain per role is at least 1 s | Decided by the development agent on 2026-12-09 | (a) The documents' bound is twice the baseline, at least 1 s | — |
 | [Q-HA-544](spec/ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own) | The revocation journal's shipper has a queue of its own | Decided by the development agent on 2026-12-09 | (a) A queue `journal` for `revocation-journal-ship` alone, one slot per worker by default. | — |
+| [Q-HA-550](spec/ha-and-helm.md#q-ha-550--the-sizes-of-a-pod-of-grype-are-the-measurements) | The sizes of a pod of Grype are the measurements | Decided by the development agent | (a) `grype-db` 10 Gi, refused below 8 Gi; the loader's limit 1,536 Mi; the scanner 1 Gi requested, 2 Gi limit, 4 Gi of ephemeral storage, a spool of 16 Gi | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
+| [Q-HA-551](spec/ha-and-helm.md#q-ha-551--the-unit-carries-the-tool-and-the-database-volume-is-mounted-at-a-path-of-no-tool) | The unit carries the tool, and the database volume is mounted at a path of no tool | Decided by the development agent | (a) One template for both tools, the unit `vuln-scanner-<tool>`, the volume `<tool>-db` at `/var/lib/quader/scanner-db` | — |
+| [Q-HA-552](spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed) | Syft and Grype are pinned in the program's module, one Renovate group, a new version reviewed | Decided by the development agent | (a) `cmd/quader-grype/go.mod` pins both; `SYFT_VERSION` in `tools/versions.env` is held to it by `make versions-check`; Renovate groups them and a new version needs a review | — |
 
 </details>
 
@@ -16679,10 +16753,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-228 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+236 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 228 questions</summary>
+<summary>Q-VULN: 236 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16913,6 +16987,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-344](spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own) | An ecosystem the installation does not import is not covered, by a reason of its own | Decided by the development agent on 2026-12-09 | (a) A not-covered state of its own, `ecosystem_not_imported`, decided right after the installation's switch; the gate's `Policy.Covered` is false for it | — |
 | [Q-VULN-345](spec/vulnerability-scanning.md#q-vuln-345--a-reason-of-the-repositorys-own-settings-names-its-first-three-repositories) | A reason of the repository's own settings names its first three repositories | Decided by the development agent on 2026-12-09, revisiting option (c) of [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) as that decision foresaw | (a) `notCoveredReasons[].repositories`: for a reason of the repository's settings the qualified names of the first three of its repositories in byte order, empty for every other reason | — |
 | [Q-VULN-346](spec/vulnerability-scanning.md#q-vuln-346--a-repository-none-of-whose-versions-is-matched-is-counted-not-covered-by-why) | A repository none of whose versions is matched is counted not covered, by why | Decided by the development agent on 2026-12-10 | (b) A repository that holds versions and none of whose versions is matched for what it holds counts not covered by that state, and names itself; one that holds anything matched counts as before | — |
+| [Q-VULN-350](spec/vulnerability-scanning.md#q-vuln-350--one-scanner-tool-per-installation-grype-by-default-trivy-by-choice) | One scanner tool per installation, Grype by default, Trivy by choice | Decided by the owner | (a), with `grype` the default. | — |
+| [Q-VULN-351](spec/vulnerability-scanning.md#q-vuln-351--a-switch-of-the-tool-scans-every-image-again-and-the-findings-stay-until-replaced) | A switch of the tool scans every image again, and the findings stay until replaced | Decided by the development agent | (a) The rows of the other tool are due again at once for the new tool, its analyses dropped, the findings kept until replaced | — |
+| [Q-VULN-352](spec/vulnerability-scanning.md#q-vuln-352--a-distribution-grypes-database-does-not-hold-fails-the-scan-as-distribution_unsupported) | A distribution Grype's database does not hold fails the scan as `distribution_unsupported` | Decided by the development agent | (c) The scan fails as in (a), terminal under the database in use | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
+| [Q-VULN-353](spec/vulnerability-scanning.md#q-vuln-353--grypes-fixture-database-is-written-by-grypes-own-writer) | Grype's fixture database is written by Grype's own writer | Decided by the development agent | (a) A generator of the module `quader-grype` writes it with Grype's writer and archiver, committed | — |
+| [Q-VULN-354](spec/vulnerability-scanning.md#q-vuln-354--grypes-database-is-the-row-of-the-source-grype) | Grype's database is the row of the source `grype` | Decided by the development agent | (a) `vuln_source_state` source `grype`, ecosystem `OCI`, as Trivy's | — |
+| [Q-VULN-355](spec/vulnerability-scanning.md#q-vuln-355--an-installation-without-the-internet-names-a-generic-local-repository-of-its-own) | An installation without the internet names a generic local repository of its own | Decided by the development agent | (a) The operator names an own generic local repository and an empty URL, and uploads the archive and the listing | — |
+| [Q-VULN-356](spec/vulnerability-scanning.md#q-vuln-356--e2e-vuln-runs-grype-and-each-real-analyser-is-tested-once-below-it) | `e2e (vuln)` runs Grype, and each real analyser is tested once below it | Decided by the planner of the package on 2026-12-11 ("e2e (vuln) runs Grype. Trivy keeps one real-binary test at the cheapest tier. No second e2e installation and no new leg") | (a) The end-to-end case runs the default tool; both real analysers run in `container-scan` | — |
+| [Q-VULN-357](spec/vulnerability-scanning.md#q-vuln-357--grypes-identifiers-are-normalized-to-the-cve) | Grype's identifiers are normalized to the CVE | Decided by the development agent | (a) The detection normalizes to the CVE where Grype knows one (its option `--by-cve`) | — |
 | [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: `not_covered`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 
 </details>

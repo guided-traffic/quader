@@ -104,9 +104,10 @@ records `repository.upstream_account.credential_changed` in the audit trail, wit
 
 ## The image scanning's database
 
-`scanner-trivy`, under **System repositories**, is the repository through which the image scanning reads its database, the image
-`aquasec/trivy-db`. It has no switch, is always Private, and answers no client. Its address and account can be changed like any
-registry's ([Advisory sources](../security/vulnerability-sources.md#container-images)).
+Under **System repositories**, `scanner-grype` holds Grype's database, which Quader fetches itself; `scanner-trivy` is the registry
+through which Trivy's database, `aquasec/trivy-db`, is read, its address and account changeable like any registry's. The installation's
+tool uses one. Both have no switch, are always Private, and answer no client
+([Advisory sources](../security/vulnerability-sources.md#container-images)).
 
 ## ClamAV's definitions
 
@@ -123,7 +124,7 @@ of `malware-updater-freshclam` with the definitions each holds.
 
 ## Where the system repositories show
 
-While they answer no client (`scanner-trivy` always, `clamav` while its updates are off), both answer `404` to everyone, administrators
+While they answer no client (`scanner-grype` and `scanner-trivy` always, `clamav` while its updates are off), they answer `404` to everyone, administrators
 included. Lists and the search show them with the badge **System** and without **Set up client**, an address, **Pull** or **Download**,
 and nothing offers them where you pick a repository to work with.
 

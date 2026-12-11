@@ -10,7 +10,7 @@ stops. Requirements: [R-ARCH-001](../spec/architecture.md), [R-ARCH-005](../spec
 Quader is one Go binary with an embedded Angular UI, deployed with a Helm chart in three roles, `api`, `packages` and `worker`.
 `api` replicas answer the UI and the management API, `packages` replicas the package protocols and raw files; the edge splits each
 host by path between their Services, which spread requests at random, without session affinity. `worker` replicas run
-background jobs; the pods of `vuln-scanner-trivy` and `malware-scanner-clamav` run the third-party scanners for them and are left out
+background jobs; the pods of `vuln-scanner-grype` (or `vuln-scanner-trivy`, the installation's tool) and `malware-scanner-clamav` run the third-party scanners for them and are left out
 of the diagram. No replica keeps state between requests. PostgreSQL is the system of record; Valkey with Sentinel holds shared
 ephemeral state. Every connection can run TLS, Quader's own listeners included, and certificates are reloaded without a
 restart.
@@ -179,7 +179,7 @@ scanner's listener on `server.listen`, and no main pool, Valkey, registry row or
 file and validates only the keys it reads (`config.ScannerReads`, Q-ARCH-527). It is the first seam between roles: the worker calls it
 over mutual TLS, and it pulls from the scan listener that `packages`, `web` and `all` open on `server.scan_listen` (the reserved endpoint
 `scan`, R-ARCH-037). The role `all` builds no scanner of any kind and opens the scan listener only when `server.scan_listen` names it
-(Q-ARCH-563). A pod of `vuln-scanner-trivy` runs a second process of the role, the loader of the kind `trivy-db`, which opens no listener
+(Q-ARCH-563). A pod of `vuln-scanner-grype` or `vuln-scanner-trivy` runs a second process of the role, the loader of the kind `grype-db` or `trivy-db`, which opens no listener
 but its operations listener (Q-ARCH-564). The request path and the files are in [vulnerabilities.md](vulnerabilities.md#the-role-scanner); the TLS of the links is
 [TLS between Quader's pods](#tls-between-quaders-pods) below.
 

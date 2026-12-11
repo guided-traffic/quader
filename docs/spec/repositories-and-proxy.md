@@ -1964,8 +1964,8 @@ Priority: **MVP** · Covers: quader-only
     (Q-REPO-379); today fifteen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face). A new format's presets appear with the release that brings the format (R-REPO-067);
-  - the **system repositories** the product declares for its own work, today two: `scanner-trivy` (R-REPO-070), a remote of the
-    format `oci`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
+  - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
+    format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
     declaration's ([Q-REPO-411](#q-repo-411--a-declaration-names-its-class)); a preset repository is always `remote`.
 - **Nothing else.** No caller creates, moves, renames or deletes a repository in it (R-REPO-069): its repositories are maintained by
@@ -2272,6 +2272,14 @@ off unless an administrator wants it; there is no second way that falls back to 
   for a registry that publishes the database under another name is [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044's.
 - **No fallback.** When it cannot fetch, the scanning reads nothing from elsewhere; what the scanning then does is
   [vulnerability-scanning.md](vulnerability-scanning.md)'s.
+- **`scanner-grype`, Grype's database** (2026-12-11, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057, R-VULN-058,
+  [ADR-372](../decisions.md#adr-372--grypes-database-lies-in-a-generic-local-repository-as-its-listing-and-its-archive)). Declared beside
+  `scanner-trivy` (`wellknown.ScannerGrype`, kind `system`): the key `scanner-grype`, the format `generic`, the class `local`, no address,
+  both levels `private`, the scanning of its content off, described as "Image scanning database (Grype)". It holds the listing
+  `v6/latest.json` and the archive it names, written by the task `vuln-sync-grype-db` with the actor `system:image-database`, and is the
+  default of `vulnerabilities.images.database.repository` while the tool is Grype (the default). Like `scanner-trivy` it answers no client:
+  every request to `/files/upstream/scanner-grype/…` is `404` for every caller, so an installation without the internet names a generic
+  local repository of its own (R-VULN-058). It is in use while the image scanning runs Grype and reads its database there.
 
 Acceptance criteria (integration area `upstream`, about 2 s, a stub registry serving a 1 KiB artifact under `aquasec/trivy-db:2`):
 

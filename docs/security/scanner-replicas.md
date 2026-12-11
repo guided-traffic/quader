@@ -3,18 +3,18 @@
 Status: built ([operations-and-observability.md](../spec/operations-and-observability.md) R-OPS-048,
 [Q-OPS-223](../spec/operations-and-observability.md#q-ops-223--a-scanner-reports-itself-on-the-scan-listener-and-packages-records-it-under-the-kind-its-certificate-names),
 [ADR-224](../decisions.md#adr-224--a-scanner-reports-itself-through-the-scan-listener-and-packages-keeps-its-row)). The perspective of this
-page is what the replicas of `vuln-scanner-trivy` and `malware-scanner-clamav` report about themselves, what of it an administrator reads on
+page is what the replicas of `vuln-scanner-grype` (or `vuln-scanner-trivy`) and `malware-scanner-clamav` report about themselves, what of it an administrator reads on
 the System page, **Settings › Malware scanning** and **Advisory sources**, and what of it can be believed when a scanner is taken over.
 
 ## The boundary
 
-A scanner is the pod that parses hostile content (an image's layers with Trivy, every stored file with `clamd`) and holds no secret of the
+A scanner is the pod that parses hostile content (an image's layers with Syft or Trivy, every stored file with `clamd`) and holds no secret of the
 installation ([image-scanning.md](image-scanning.md), [malware-scanning.md](malware-scanning.md), ADR-212). It cannot write the replica
 registry and is given no means to. It reports itself to the one peer it already reaches, the scan listener of `packages`, and `packages`
 writes the row:
 
 ```
- scanner pod (vuln-scanner-trivy or malware-scanner-clamav)
+ scanner pod (vuln-scanner-grype, vuln-scanner-trivy or malware-scanner-clamav)
    PUT /scan/v1/replicas/<uid>, DELETE at its end ──HTTPS, mutual TLS, the certificate of its kind──▶ packages: scan listener
                                                                                                     kind := the name the certificate lists
                                                                                                     bounds, then one statement into
@@ -25,7 +25,7 @@ writes the row:
 ## What is taken from what is verified
 
 - **The kind** is the name the client certificate lists, which the handshake verified against the internal CA:
-  `vulnerabilities.images.registry.client_name` is `trivy`, `malware.scan_listener.client_name` is `clamav`
+  `vulnerabilities.images.registry.client_name` is `grype` or `trivy`, the installation's tool, `malware.scan_listener.client_name` is `clamav`
   ([wire_scanner_report.go](../../internal/app/wire_scanner_report.go) `scannerKindOf`). The stage of the scan listener admits the route for
   such a certificate and no token, and refuses a token, the worker's certificate and a request without TLS with `401`
   ([scan.go](../../internal/auth/scan.go) `byScannerCertificate`). The body names no kind; a member it does not know is refused.

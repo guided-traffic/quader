@@ -40,7 +40,7 @@ defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the n
 | `objectStore` | the start check has not passed on a connection without `drain: true`; later only with `health.require_object_store: true`, otherwise a failing connection is degraded (`unavailable: <id>`) |
 | `valkey` | never, but for a configuration error at start (`auth_failed`, `config_error`); otherwise degraded with a reason such as `connecting`, `no_sentinel` or `circuit_open` |
 | `draining` | a shutdown has begun |
-| `vulnScannerTrivy`, `malwareScannerClamav`, `malwareUpdaterFreshclam` | on a scanner pod: its certificate or its tool has not loaded (ClamAV: also its first signature database), or it drains. A worker reports a missing scanner as degraded |
+| `vulnScannerGrype` or `vulnScannerTrivy`, `malwareScannerClamav`, `malwareUpdaterFreshclam` | on a scanner pod: its certificate or its tool has not loaded (ClamAV: also its first signature database), or it drains. A worker reports a missing scanner as degraded |
 
 ## Metrics
 
@@ -107,7 +107,7 @@ stops that, **Refresh now** reloads.
 | Summary line | The worst first: **No ready replica of the role …**, **Replicas unready**, **Lost without draining**, **Degraded**, **No ready replica of** a scanner; else **All roles ready**. **Not drain-safe** when a role has fewer than two ready replicas or all on one node |
 | **Installation**, **Database** | Version, **Base URL** and its source, the replica that answered; the server and schema version |
 | **Replicas by role** | Each replica's node, version, state (ready, starting, draining, unready, lost) with failing checks, heartbeat and Valkey state |
-| **scanner** | Each pod of `vuln-scanner-trivy` and `malware-scanner-clamav` with its tool and version; a Trivy pod also with its advisory database (**Database in use**, **Older database**) |
+| **scanner** | Each pod of `vuln-scanner-grype` (or `vuln-scanner-trivy`) and `malware-scanner-clamav` with its tool and version; an image scanner pod also with its advisory database (**Database in use**, **Older database**) |
 | **Valkey**, **Stored-secret keys** | Mode, primary, Sentinels, disagreement between replicas; the active key ID, compatible key rings and **Re-encrypt now** |
 | Scheduled tasks, **Recent jobs** | Each task's schedule (UTC), next and last run, **Run now**; the last ten jobs |
 

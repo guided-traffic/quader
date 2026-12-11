@@ -30,7 +30,7 @@ The built-in project **Upstream**, first in the list of projects, holds the publ
 `upstream/npmjs` and `upstream/docker-hub`. You see those an administrator switched on whose level admits you, and use them like any
 remote repository; a virtual repository skips one until it is switched on.
 
-**System repositories**, closed below the registries, holds `scanner-trivy` and `clamav`, the databases of Quader's scanners. They
+**System repositories**, closed below the registries, holds `scanner-grype`, `scanner-trivy` and `clamav`, the databases of Quader's scanners. They
 are always Private, offer no **Set up client**, and answer `404` to every client.
 
 ## Keys and addresses

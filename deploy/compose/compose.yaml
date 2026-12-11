@@ -196,7 +196,8 @@ services:
   # ── vuln-scanner-grype: the image scanning ──────────────────────────────────
   # Grype is the default tool (R-VULN-057): Syft's analysis and Grype's detection run in quader-grype, which Quader's image ships. Trivy
   # is chosen with vulnerabilities.images.scanner.tool: trivy in quader.yaml, a service vuln-scanner-trivy of the kind trivy with the
-  # binary of TRIVY_IMAGE copied into /opt/trivy, and the loader of the kind trivy-db; deploy/compose/README.md shows it.
+  # binary of TRIVY_IMAGE copied into /opt/trivy, and the loader of the kind trivy-db; deploy/compose/README.md ("Scan images with Trivy
+  # instead of Grype") shows the change.
   vuln-scanner-grype:
     <<: *quader
     command: ["serve", "--role", "scanner"]
@@ -360,7 +361,7 @@ volumes:
   s3-data:
   quader-spool:                  # uploads in flight; nothing to back up
   vuln-scanner-grype-spool:
-  vuln-scanner-grype-db:         # Grype's database, imported (3.6 GB), fetched again when missing
+  vuln-scanner-grype-db:         # Grype's database, imported (3.78 GB), fetched again when missing
   clamd-run:
   clamd-db:
   clamd-tmp:

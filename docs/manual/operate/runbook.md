@@ -161,19 +161,19 @@ The alerts of the chart `quader-bastion` are in [Run a Bastion](../bastion/run-a
 
 ## An image scanner that does not answer
 
-The worker calls a pod of `vuln-scanner-trivy` per image; the pod pulls the image and the advisory database from the scan listener of
+The worker calls a pod of `vuln-scanner-<tool>` per image; the pod pulls the image and the advisory database from the scan listener of
 the `packages` pods, both over mutual TLS. A scan put off spends no attempt and is tried again after a minute.
 `quader_vuln_image_scans_total` counts the codes:
 
 | Code | Cause | Do |
 |---|---|---|
-| `scanner_unavailable` | No ready scanner pod, or the worker's certificate lacks `client auth` or its Service name | `kubectl describe pod`: an `Init:ImagePullBackOff` cannot pull `trivy.image`; the check `vulnScannerTrivy` names the reason |
+| `scanner_unavailable` | No ready scanner pod, or the worker's certificate lacks `client auth` or its Service name | `kubectl describe pod`: Trivy's `Init:ImagePullBackOff` cannot pull `trivy.image`; the check `vulnScanner…` names the reason |
 | `registry_unavailable` | The scanner cannot reach port 8082 of `packages`, or its certificate is refused there | NetworkPolicies, the `packages` pods, the scanner's certificate names |
 | `pull_refused` | The scan token was refused | The key rings of worker and `packages`, the nodes' clocks |
-| `database_loading` | No pod holds the database in use yet | Seconds after a new database; for long, `kubectl logs <pod> -c database` |
-| `scanner_busy` | Every slot is taken | Raise `vulnScannerTrivy.replicaCount` |
+| `database_loading` | No pod holds the database in use yet | Minutes after a new database; for long, `kubectl logs <pod> -c database` |
+| `scanner_busy` | Every slot is taken | Raise `vulnScanner<Tool>.replicaCount` |
 | `scanner_disk_failed` | A pod could not write its spool | The pod's `spool` volume and node |
-| `scanner_versions_differ` | Two Trivy versions answer during a rollout | Nothing; images are analysed again after it |
+| `scanner_versions_differ` | Two analyser versions answer during a rollout | Nothing; images are analysed again after it |
 
 A certificate refused on a link must list `TLS Web Client Authentication` beside server authentication
 ([TLS](tls-and-certificates.md#the-links-of-the-image-scanning)).
@@ -194,7 +194,7 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | A pod `Terminating` past its grace period | The node or kubelet does not act | Force-delete only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
 | A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, raise its memory limit |
-| Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScannerTrivy.spool.sizeLimit` and `database.sizeLimit` |
+| Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScanner<Tool>.spool.sizeLimit` and `database.sizeLimit` |
 | `502 upstream_item_too_large` naming the spool | The file exceeds the spool | [Large files](storage.md#large-files) |
 | A new certificate in the Secret, the old one served | The kubelet has not synced, or the file does not load | Wait for the sync; `quader_tls_reload_errors_total` and the error log name the file. Stored-secret key files need a restart |
 | Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; other connections rewrite the copies |

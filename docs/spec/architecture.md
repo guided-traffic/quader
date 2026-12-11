@@ -633,7 +633,15 @@ nothing worth taking.
   [scanner/detect.go](../../internal/vuln/scanner/detect.go), [wire_scanner.go](../../internal/app/wire_scanner.go) (no scanner in `all`),
   [cmd/quader/serve.go](../../cmd/quader/serve.go), the default of `vulnerabilities.images.binary` in
   [vulnerabilities.go](../../internal/config/vulnerabilities.go) and the init container in
-  [vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml).
+  [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml).
+- **Grype's kinds** (2026-12-11, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057,
+  [Q-ARCH-1165](#q-arch-1165--the-kinds-grype-and-grype-db-of-the-role-scanner)). `grype` is the image scanner of an installation whose tool
+  is Grype, the default since that day: what `trivy` does, with `quader-grype` of the release image as its analyser (no init container)
+  and one detector per database kept open ([ADR-371](../decisions.md#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line)),
+  which the reaper spares ([Q-ARCH-1166](#q-arch-1166--the-scanners-reaper-spares-grypes-detectors)). `grype-db` is its database's loader,
+  what `trivy-db` is for Trivy, importing the archive with `quader-grype import`. The default of `process.scanner_kind` is `grype`; a
+  scanner of the kinds of the tool the installation does not run refuses to start. The template is
+  [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml) for both tools.
 
 Acceptance criteria:
 
@@ -15091,6 +15099,33 @@ only URL is its operator's own endpoint, and the architecture test of R-TFP-001 
 **Applied in the spec:** R-ARCH-002 (its grep), R-ARCH-022. Code: `CheckOutbound` in
 [source.go](../../internal/archtest/source.go) and `TestNoOtherClients` in [outbound_test.go](../../internal/outbound/outbound_test.go) leave the
 provider's tree out; `transportFor` in [api.go](../../internal/tfprovider/api.go).
+
+### Q-ARCH-1165 · The kinds `grype` and `grype-db` of the role `scanner`
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Two kinds of their own beside `trivy` and `trivy-db`, refused when they are not the tool's (chosen) | `process.scanner_kind` names the tool | A pod's kinds say its tool, as its unit does (Q-HA-372); a stray pod of the other tool does not start | Two values more |
+| (b) The kinds `image` and `image-db`, the tool from `vulnerabilities.images.scanner.tool` | Kinds of purpose | Fewer values | A process's logs and checks would not say the tool |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-036; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057. **Built:**
+[process.go](../../internal/config/process.go), [vulnerabilities_scanner.go](../../internal/config/vulnerabilities_scanner.go) (`validateScannerTool`).
+
+### Q-ARCH-1166 · The scanner's reaper spares Grype's detectors
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: Q-ARCH-530's reaper ends every other process of the scanner's container when no analysis runs; Grype's detectors
+([ADR-371](../decisions.md#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line)) live between detections.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The reaper spares the process groups of the detectors the scanner started (chosen) | `Grype.PIDs` is the list the reaper reads | A detector keeps its open database; anything else is still ended | A process that joins a detector's group survives with it |
+| (b) No reaper for Grype | — | Simple | A process an analysis left behind survives |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-036. **Built:** [scanner/reaper.go](../../internal/vuln/scanner/reaper.go),
+`TestR_VULN_057_TheReaperSparesGrypesDetectors`.
 
 ## What this does not cover
 

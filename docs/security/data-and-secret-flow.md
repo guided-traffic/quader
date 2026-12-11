@@ -46,10 +46,11 @@ The chart mounts each Secret into the pods that need it and nowhere else ([_secr
 - the TLS pair of each kind of pod (`api`, `packages`, `worker`, `scanner`; Secret `<fullname>-tls-<kind>`, which the chart's Certificate
   makes, or `tls.existingSecrets.<kind>`) in the pods of that kind only, and its `ca.crt` beside it where a link verifies with it
   ([R-HA-063](../spec/ha-and-helm.md#r-ha-063--chart-tls-wiring)); a pod holds no other kind's pair;
-- in the `vuln-scanner-trivy` pods, the scanner's own pair and the internal CA, and nothing else: no key ring, no database, Valkey or object-store file, no shared `extraEnvFrom` or
-  `extraVolumes` ([R-HA-065](../spec/ha-and-helm.md#r-ha-065--the-scanner-deployment), [vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml));
-  the same pair in their container `database` too, and nothing of the installation in their init container `trivy`, which mounts the volume
-  `trivy-bin` alone ([R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)); the same in the container `quader` of the `malware-scanner-clamav` pods, and nothing
+- in the pods of `vuln-scanner-grype` or `vuln-scanner-trivy` (the installation's tool, R-VULN-057), the scanner's own pair and the
+  internal CA, and nothing else: no key ring, no database, Valkey or object-store file, no shared `extraEnvFrom` or
+  `extraVolumes` ([R-HA-065](../spec/ha-and-helm.md#r-ha-065--the-scanner-deployment), [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml));
+  the same pair in their container `database` too, and, with Trivy, nothing of the installation in their init container `trivy`, which
+  mounts the volume `trivy-bin` alone ([R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)); the same in the container `quader` of the `malware-scanner-clamav` pods, and nothing
   of the installation in its container `clamd` or in the container `freshclam` of the updater `malware-updater-freshclam` (whose
   `quader` container holds its own pair and the CA and nothing else, [malware-updater-freshclam.yaml](../../deploy/helm/quader/templates/malware-updater-freshclam.yaml)), which hold no credential at all
   ([R-HA-068](../spec/ha-and-helm.md#r-ha-068--the-malware-scanner-deployment), [R-HA-069](../spec/ha-and-helm.md#r-ha-069--the-updater-deployment-malware-updater-freshclam));
@@ -69,7 +70,7 @@ The chart mounts each Secret into the pods that need it and nowhere else ([_secr
   and `quader admin break-glass status` show their names, credential IDs and algorithms. Whoever can change the values can declare a key
   of their own, as they can replace the password Secret;
 - the listener certificate (`tls.crt` and `tls.key`) only in the pods whose process serves a listener, and `ca.crt` only in the
-  `worker`, `packages`, `vuln-scanner-trivy` and `malware-scanner-clamav` pods while a scanning is on, where the links of R-HA-066 and
+  `worker`, `packages`, `vuln-scanner-grype` or `vuln-scanner-trivy` and `malware-scanner-clamav` pods while a scanning is on, where the links of R-HA-066 and
   R-HA-068 verify with it.
 
 The Valkey and PostgreSQL files are mounted with `defaultMode: 0440`, read-only, without `subPath`, so a rotated Secret reaches

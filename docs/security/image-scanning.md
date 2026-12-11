@@ -10,8 +10,13 @@ The database in a repository of Quader ([R-VULN-044, R-VULN-045](../spec/vulnera
 in the scanner, the worker runs no tool, and each scanner pod holds the database read-only. The analyser from its own image
 ([R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)) is built: the release
 image of Quader carries no analyser, and only the scanner pods hold one, copied by their init container into a volume they mount
-read-only. The perspective of this page is what an attacker who can push an image, or influence the database, can do to the pods that
-analyse and detect it.
+read-only. The tool is one per installation
+([R-VULN-057](../spec/vulnerability-scanning.md#r-vuln-057--one-scanner-tool-per-installation-grype-by-default-trivy-by-choice)): Grype by
+default, whose program `quader-grype` is part of the release image and runs only in the pods of `vuln-scanner-grype`, whose database is
+Grype's archive in a generic local repository ([R-VULN-058](../spec/vulnerability-scanning.md#r-vuln-058--grypes-database-its-listing-its-archive-and-its-repository));
+or Trivy, as described above, when an installation chooses it. What the page says of "the analyser" holds for both; where it names Trivy's
+init container, its image or its OCI database, it holds for Trivy alone. The perspective of this page is what an attacker who can push an
+image, or influence the database, can do to the pods that analyse and detect it.
 
 ## The boundary
 
@@ -206,7 +211,8 @@ A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable 
 
 Reading a JAR needs a second database, of Java artifacts, which Quader does not keep, and without it the analyser refuses to work offline on
 an image that contains one. The analysis skips `*.jar`, `*.war`, `*.ear` and `*.par`, so vulnerabilities in Java libraries inside an image are
-not reported. Narrowed on 2026-12-03: an image whose layers hold such a file says so on its version's tab, in the details of its grade and in the version report
+not reported. This holds for Trivy only: Grype's analysis catalogues Java archives and its database matches them, so an installation
+of the default tool reads them (R-VULN-057). Narrowed on 2026-12-03: an image whose layers hold such a file says so on its version's tab, in the details of its grade and in the version report
 (`javaArchives`, Q-VULN-303), so "no findings" no longer reads as clean there; its grade still counts only what was read, and the
 statement is the scanner's own (H-2406). Keeping the Java database in a repository as the main database is kept would close this.
 
@@ -251,6 +257,11 @@ images after a new analyser version is worked off at the pace of that one job an
 analysis, only detections in the scanners' slots, which analyses share (R-VULN-048 says how long a cycle takes).
 
 ### H-872 · The database allowance of the chart is a constant
+
+For Grype (the default) the volume is `vulnScannerGrype.database.sizeLimit`, 10 Gi by default and checked against at least 8 Gi: two imported
+databases of 3.78 GB each (2026-12-11) and the archive while it is imported; the loader holds twenty times the archive's size before it
+writes a byte ([Q-HA-550](../spec/ha-and-helm.md#q-ha-550--the-sizes-of-a-pod-of-grype-are-the-measurements)). What follows holds for
+Trivy's volume in the same way.
 
 The chart checks the scanner pod's database volume (`vulnScannerTrivy.database.sizeLimit`) against 2 × 2 GiB for the newest database and the
 one before it (Q-HA-380); the database was 1.7 GiB on 2026-11-21 and changes with every update. At run time the loader holds the exact
@@ -398,7 +409,9 @@ same moment without either (H-1037). Nothing compares the detections of two pods
 
 Component: the init container `trivy` of [R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod).
 Subject: the availability of the image scanning, and the integrity of the analyser every scanner pod runs. Live with the defaults since
-2026-11-21 (the init container is built); dormant where the image scanning is off or the image comes from a mirror of the installation. The image is the publisher's, `docker.io/aquasec/trivy` by its index digest, so the bytes a node runs
+2026-11-21 (the init container is built) until 2026-12-11; since then dormant with the default tool, Grype, whose pods have no init
+container and run the program of Quader's own image (R-VULN-057); live where an installation chooses Trivy; dormant where the image
+scanning is off or the image comes from a mirror of the installation. The image is the publisher's, `docker.io/aquasec/trivy` by its index digest, so the bytes a node runs
 are the pinned ones whatever the registry serves (a tag that was replaced, as the publisher's malicious releases of 2026-03 were, does not
 reach a digest pin); the risk left is availability. A node without the image pulls it when a scanner pod is scheduled there (62.4 MB on
 arm64, 67.0 MB on amd64 at the pin 0.77.0; the 58.5 and 63.4 MB of 0.76.2 took 13.5 and 15.6 s by the nodes of a kind cluster of the development machine, measured 2026-11-21): a registry outage, a limit of anonymous pulls per address, or a node without a way to the registry keeps the pod in
@@ -417,3 +430,29 @@ analyser, as it can answer any report ([H-1181](#h-1181--a-scanner-pod-whose-own
 nothing decides on the version. What makes it real: a compromised pod of `vuln-scanner-trivy`, which then has worse to offer than a wrong
 version. The database a grade names is Quader's own record (the digest the job called with, and the build time its run recorded), not the
 scanner's statement; a Bastion carries neither (Q-VULN-296).
+
+### H-3097 · The task stores the publisher's archive past the upload limit
+
+Component: the task `vuln-sync-grype-db` of [R-VULN-058](../spec/vulnerability-scanning.md#r-vuln-058--grypes-database-its-listing-its-archive-and-its-repository).
+Subject: the object store and the worker's spool. Live with Grype and a database URL. The archive is stored as a remote's fill is, bounded by
+`vulnerabilities.images.database.max_archive_size` (2 GiB by default) and the spool, not by `storage.upload.max_size`; its digest is the
+listing's checksum, checked while it is stored. What makes it real: a listing host that serves an archive of up to the limit at every run
+with a new name and checksum, which the run stores and then prunes, every sixth hour.
+
+### H-3098 · Grype's database is as trustworthy as the publisher's host
+
+Component: the task `vuln-sync-grype-db` ([ADR-372](../decisions.md#adr-372--grypes-database-lies-in-a-generic-local-repository-as-its-listing-and-its-archive)).
+Subject: every finding of every image, and every block set on one. Live with Grype and a database URL. The archive is checked against the
+checksum of the listing, and both come over TLS from the same host (`grype.anchore.io` by default); nothing checks a signature by the
+publisher. With an empty URL, whoever may deploy to the repository the setting names decides, as
+[H-813](#h-813--the-integrity-of-the-database-is-that-of-its-repository) says for Trivy. What makes it real: a compromised publisher or
+host, an outbound proxy that intercepts TLS with a CA the workers trust, or a changed `database.url`, which is file configuration.
+
+### H-3099 · Every pod of Quader carries Syft's and Grype's code
+
+Component: the release image ([ADR-373](../decisions.md#adr-373--syft-and-grype-are-one-program-of-quaders-release-image-in-a-module-of-their-own)).
+Subject: every pod of every role. Live since 2026-12-11. `/usr/local/bin/quader-grype`, about 80 MB of Syft's and Grype's libraries for
+linux/arm64, is in the image of `api`, `packages` and `worker` too, which never run it; only the scanner of the kind `grype` and its loader
+start it. A vulnerability in its dependencies is a finding of the container scan of the release image, and is
+reachable only by a process that starts the program. What makes it real: an attacker with code execution in another pod, who finds one
+more program to start.

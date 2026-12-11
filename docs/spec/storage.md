@@ -7053,10 +7053,10 @@ Priority: **P1** · Covers: RET-036
   R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built on 2026-12-05 (W-82, the owner's O2 (b)):
   [cleanup.go](../../internal/remotecache/cleanup.go), [remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql).
 - The task never removes the item of the layer that is the image scanning's database in use: the item
-  `<image>/_blobs/<digest>` of the repository `vulnerabilities.images.database.repository` names, by the digest the source `trivy`
-  records ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044, [repositories-and-proxy.md](repositories-and-proxy.md)
+  `<image>/_blobs/<digest>` of the repository `vulnerabilities.images.database.repository` names, by the digest the source of the
+  installation's tool records (`trivy`; Grype's archive, the source `grype`, lies in a local repository this task does not reach) ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044, [repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-070). The workers read it through the item store, which is no download, so its last use would otherwise stay its creation. The
-  task's candidate statement applies the function `vuln_image_database_in_use(blob_sha256)` of migration 00089 to every candidate, which
+  task's candidate statement applies the function `vuln_image_database_in_use(blob_sha256)` of migrations 00089 and 00238 to every candidate, which
   answers from the scanning's own state ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-190). The image scanning's task
   keeps trimming the database's repository itself by the same period after each run that succeeded (Q-VULN-194), which also keeps the
   manifest the run read; the two remove the same files and never the layer in use: `upstream/scanner-trivy` holds the layer in use and

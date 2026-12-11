@@ -864,7 +864,8 @@ statement trigger releases the archive's blob reference and the collection remov
 in `vuln_source_state` (`etag` the layer's digest, `archive_sha256` its bytes; `VulnImageDBGet` in
 [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql)); the migration keeps that row, whose digest is the published
 layer's (Q-VULN-191). It also creates the function `vuln_image_database_in_use(sha256 bytea)`, the exemption the remote-cache cleanup
-applies to every candidate (storage.md R-STOR-045, Q-VULN-190): `STABLE`, one indexed read of the source's row.
+applies to every candidate (storage.md R-STOR-045, Q-VULN-190): `STABLE`, one indexed read of the source's row. Migration 00238 makes it
+read the row of either tool, `grype` or `trivy` (vulnerability-scanning.md R-VULN-057).
 
 ## The scanner replicas (00090)
 

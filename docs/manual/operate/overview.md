@@ -8,7 +8,7 @@ flowchart TD
   accDescr: The ingress controller sends the UI, the management API, sign-in and the documentation to the api pods and the package protocols and files to the packages pods. The worker pods run the background jobs and call the scanner pods, which read images and blobs from the scan listener of packages. Every role but the scanner keeps its state in PostgreSQL, Valkey and the object store; the migration Job reaches PostgreSQL only.
   E["Ingress controller"] -->|"/ui/ /api/v1/ /auth/ /docs/"| A["api · 2 pods"]
   E -->|"/api/&lt;format&gt;/ /v2/ /files/"| P["packages · 3 pods"]
-  W["worker · 2 pods"] -->|"mutual TLS"| S["scanner pods<br/>Trivy, ClamAV"]
+  W["worker · 2 pods"] -->|"mutual TLS"| S["scanner pods<br/>Grype or Trivy, ClamAV"]
   S -->|"scan listener :8082"| P
   A --> D[("PostgreSQL · Valkey · object store")]
   P --> D
@@ -26,7 +26,7 @@ Deployment.
 | `api` | The UI, the management API, sign-in, the CI token exchange and the documentation; holds the sessions and the sign-in secrets; queues background work but runs none | Deployment `<fullname>-api`, 2 pods |
 | `packages` | The package protocols and `/files/`, for tokens only (a session cookie counts as absent); fills remote repositories from their upstreams; the scan listener | Deployment `<fullname>-packages`, 3 pods |
 | `worker` | The background jobs: garbage collection, deletions, retention, the advisory sync, mirror passes, the scans; no client port | Deployment `<fullname>-worker`, 2 pods |
-| `scanner` | Wraps Trivy or ClamAV for the worker; holds no database, Valkey or object-store credential | `<fullname>-vuln-scanner-trivy`, `<fullname>-malware-scanner-clamav`, `<fullname>-malware-updater-freshclam`, while the scanning is on |
+| `scanner` | Wraps Grype, Trivy or ClamAV for the worker; holds no database, Valkey or object-store credential | `<fullname>-vuln-scanner-grype` (or `<fullname>-vuln-scanner-trivy`), `<fullname>-malware-scanner-clamav`, `<fullname>-malware-updater-freshclam`, while the scanning is on |
 | `web`, `all` | Several roles in one process, for development and tests; each logs a warning at start | Never |
 
 A path the role does not serve answers `404`, as any unknown path. A pool is a further Deployment of a role for some paths

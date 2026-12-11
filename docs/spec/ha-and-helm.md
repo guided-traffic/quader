@@ -435,9 +435,15 @@ the analysis of container images runs in a role `scanner` of the same binary and
 database, the object store or Valkey. What it serves and holds is [architecture.md](architecture.md) R-ARCH-036; what it does is
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-041 and R-VULN-042.
 
-- **When.** The chart renders `<fullname>-vuln-scanner-trivy` (the kind `vuln-scanner-trivy`, the image scanning's tool Trivy,
-  [Q-HA-372](#q-ha-372--a-unit-that-runs-a-tool-carries-the-tools-name)) while `config.vulnerabilities.enabled` and
-  `config.vulnerabilities.images.enabled` are `true` (the defaults), and nothing of it otherwise. Its container runs `quader serve --role scanner` and opens `:8080` (the scanner's
+- **When.** The chart renders the unit of the installation's one tool ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057,
+  `config.vulnerabilities.images.scanner.tool`): `<fullname>-vuln-scanner-grype` (the default, the kind `vuln-scanner-grype`, values
+  `vulnScannerGrype`) or `<fullname>-vuln-scanner-trivy` (the kind `vuln-scanner-trivy`, values `vulnScannerTrivy`), never both
+  ([Q-HA-372](#q-ha-372--a-unit-that-runs-a-tool-carries-the-tools-name),
+  [Q-HA-551](#q-ha-551--the-unit-carries-the-tool-and-the-database-volume-is-mounted-at-a-path-of-no-tool)), while
+  `config.vulnerabilities.enabled` and `config.vulnerabilities.images.enabled` are `true` (the defaults), and nothing of it otherwise. What
+  this page says of `vuln-scanner-trivy` holds for the unit of Grype with its own names, except for the init container and its volume,
+  which a pod of Grype does not have (`quader-grype` is part of the release image, ADR-373). A tool other than `grype` and `trivy` fails
+  the render. Its container runs `quader serve --role scanner` and opens `:8080` (the scanner's
   listener) and `:8081` (the operations listener).
 - **Pod.** The security context of R-HA-033: user and group 65532, `readOnlyRootFilesystem`, no privilege escalation, every capability
   dropped, seccomp `RuntimeDefault`; `automountServiceAccountToken: false`; no RBAC; an account of its own, `<fullname>-vuln-scanner-trivy`,
@@ -765,7 +771,7 @@ The owner's decisions of 2026-11-21 ([ADR-229](../decisions.md#adr-229--the-scan
 b": the analyser's own image as an init container that copies the binary into a volume of the scanner pod, not a second image built with
 every release, in the pattern of the ClamAV image. It changes the pod of R-HA-065 and the release image of R-HA-033. **Built on
 2026-11-21:** the container `database`, the volume `trivy-db`, its check and the values `vulnScannerTrivy.database.sizeLimit` and
-`.resources` ([vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml), `quader.validateVulnScannerTrivy` in
+`.resources` ([vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml), `quader.validateVulnScannerTrivy` in
 [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl)); the loader's budget reaches it as
 `QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET` ([Q-VULN-209](vulnerability-scanning.md#q-vuln-209--the-loaders-room-is-a-key-of-the-configuration-that-the-chart-sets-to-the-volumes-size)).
 **Built on 2026-11-21, the next step:** the init container `trivy`, the volume `trivy-bin`, the values `trivy.image`, `trivy.pullPolicy`
@@ -776,7 +782,11 @@ analyser (the image 246,494,610 bytes before and 83,309,810 after on arm64, the 
 its entry, and the test profiles of Q-HA-382 (`values-dev.yaml`, `values-vuln.yaml`, `deploy/dev/up.sh`, `values-restore.yaml` by
 Q-HA-387, the platform matrix by Q-HA-386).
 
-- **When.** Everything below renders with `<fullname>-vuln-scanner-trivy`, while the image scanning is on, and nothing of it otherwise.
+- **When.** Everything below renders with the unit of the tool, while the image scanning is on, and nothing of it otherwise. The init
+  container, `trivy-bin` and `trivy.image` render for Trivy only. The database's volume is `<tool>-db` (`grype-db` or `trivy-db`),
+  mounted at `/var/lib/quader/scanner-db` in both containers (read-only in `quader`), sized by `<values>.database.sizeLimit`: 10 Gi for
+  Grype, checked against at least 8 Gi ([Q-HA-550](#q-ha-550--the-sizes-of-a-pod-of-grype-are-the-measurements)), 5 Gi for Trivy,
+  checked against 4 Gi (Q-HA-380).
 - **The init container `trivy`** ([Q-HA-378](#q-ha-378--the-analysers-binary-is-copied-by-an-init-container-of-its-own-image-into-a-volume-the-scanner-mounts-read-only)):
   the image `trivy.image` (default `docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`,
   the pin `TRIVY_IMAGE`), `imagePullPolicy` `trivy.pullPolicy` (`IfNotPresent`), the command `["cp", "/usr/local/bin/trivy",
@@ -845,7 +855,7 @@ Acceptance criteria:
   has a liveness probe and no readiness probe; `trivy.image` equals `TRIVY_IMAGE` of `tools/versions.env`; `vulnScannerTrivy.database.sizeLimit:
   3Gi` fails and names the key; with `config.vulnerabilities.images.enabled: false` nothing of it renders; no other Deployment has an init
   container, `trivy-bin` or `trivy-db`; `global.imagePullSecrets` is on the pod. Built:
-  `TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly` in [vuln_scanner_trivy_test.go](../../test/chart/vuln_scanner_trivy_test.go)
+  `TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly` in [vuln_scanner_test.go](../../test/chart/vuln_scanner_test.go)
   (with a mirrored image, another pull policy and an image without a tag refused), and the volumes and the one init container in
   `TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation`.
 - Check (`make versions-check`, seconds): `TRIVY_IMAGE` carries a digest; no `TRIVY_SHA256_*` line and no `trivy` stage in the
@@ -12539,7 +12549,7 @@ Secret's CA under `<fullname>-ops.<namespace>.svc`; the scanner's pods are behin
 | (b) The scanner's operations listener inherits the client pair | Five volumes always | The list of R-HA-065 holds | The ServiceMonitor fails to verify the scanner's pods when the two pairs come from different CAs; the scanner needs a configuration file of its own |
 | (c) No scrape of the scanner | — | — | Its series (`quader_scanner_*`) and its alert's evidence are gone |
 
-**Choice:** (a) ([vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml), `TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation`
+**Choice:** (a) ([vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml), `TestR_HA_065_TheScannerHoldsNoSecretOfTheInstallation`
 in `test/chart`). **Rationale:** the pair of the operations listener is the one every pod serves to probes and scrapers; it grants nothing on
 the image scanning's links. The development agent would revisit this if the operations listener of the scanner moves to plain HTTP.
 
@@ -12974,7 +12984,7 @@ checks it since.
 **Applied in the spec:** R-HA-002, R-HA-011, R-HA-030 to R-HA-032, R-HA-035, R-HA-036, R-HA-042, R-HA-045, R-HA-061, R-HA-063, R-HA-065 to
 R-HA-068; [architecture.md](architecture.md) R-ARCH-001, R-ARCH-036, Q-ARCH-561. Chart:
 [_tls.tpl](../../deploy/helm/quader/templates/_tls.tpl) `quader.tlsKindTable`,
-[vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml),
+[vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml),
 [malware-scanner-clamav.yaml](../../deploy/helm/quader/templates/malware-scanner-clamav.yaml); the rule in the repository's
 [CLAUDE.md](../../CLAUDE.md).
 
@@ -13138,7 +13148,7 @@ for the init container of the analyser's own image; the read-only mount and the 
 The development agent would revisit this when image volumes are on by default in the oldest Kubernetes the chart supports.
 
 **Applied in the spec:** R-HA-065, R-HA-070; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033, R-VULN-036. **Built on
-2026-11-21** ([vuln-scanner-trivy.yaml](../../deploy/helm/quader/templates/vuln-scanner-trivy.yaml)); the copy as user 65532 on a read-only
+2026-11-21** ([vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml)); the copy as user 65532 on a read-only
 root file system without capabilities ran in a pod of the kind cluster (R-HA-070).
 
 ### Q-HA-379 · The loader is a regular container with a liveness probe on a port of its own and no readiness probe
@@ -13728,6 +13738,52 @@ profile issues the root once (one CertificateRequest `quader-dev-ca-1`) and ever
 
 **Applied in the spec:** none (development tooling). Code: [pki.yaml](../../deploy/dev/pki.yaml), `task_pki` of
 [up.sh](../../deploy/dev/up.sh). Elsewhere: [local-profile.md](../developer/local-profile.md#how-upsh-works).
+
+### Q-HA-550 · The sizes of a pod of Grype are the measurements
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The rule that it must
+work on a real cluster without extra values is the planner's (2026-12-11).
+
+Context: measured on 2026-12-11 with Grype v0.122.1 on the development machine: the published archive 218,320,681 bytes, the imported
+database 3,780,247,552 bytes, the import 91 to 122 s, its peak memory 808 MiB; opening the database 7 to 13 s; a detection of an analysis
+27 to 61 MiB beside the open database. Syft unpacks an image's layers for its analysis (RoomOf, the scanner's spool).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `grype-db` 10 Gi, refused below 8 Gi; the loader's limit 1,536 Mi; the scanner 1 Gi requested, 2 Gi limit, 4 Gi of ephemeral storage, a spool of 16 Gi (chosen) | Two databases and the archive while it imports; the import's peak with room | Installs and loads the real database on a cluster with no values set | Larger than Trivy's pod |
+| (b) Trivy's sizes | — | Smaller | The volume holds one database of Grype, not two; the import's peak meets the limit |
+| (c) No defaults, the operator sizes | — | No guess | Fails on a real cluster without values, against the rule |
+
+**Choice:** (a). The development agent would revisit this when the imported database passes 4.5 GB.
+
+**Applied in the spec:** R-HA-065, R-HA-070; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-049, R-VULN-057. **Built:**
+`vulnScannerGrype` in [values.yaml](../../deploy/helm/quader/values.yaml), the check in [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl),
+`TestR_VULN_057_OneScannerToolPerInstallationGrypeByDefault`.
+
+### Q-HA-551 · The unit carries the tool, and the database volume is mounted at a path of no tool
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One template for both tools, the unit `vuln-scanner-<tool>`, the volume `<tool>-db` at `/var/lib/quader/scanner-db` (chosen) | `vulnerabilities.images.database.dir` has one default for both | The unit and the volume say the tool (Q-HA-372); the configuration does not change with it | — |
+| (b) Two templates | — | Each reads alone | Every rule of the pod twice |
+| (c) The path names the tool | `/var/lib/quader/grype-db` | — | A default per tool for a path nobody reads |
+
+**Choice:** (a). **Applied in the spec:** R-HA-065, R-HA-070. **Built:** [vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml)
+and the helpers `quader.vulnTool`, `quader.vulnUnit` and `quader.vulnValuesKey` of [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl).
+
+### Q-HA-552 · Syft and Grype are pinned in the program's module, one Renovate group, a new version reviewed
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `cmd/quader-grype/go.mod` pins both; `SYFT_VERSION` in `tools/versions.env` is held to it by `make versions-check`; Renovate groups them and a new version needs a review (chosen) | The pattern of Q-HA-381 for a Go module | One place per version; a new Grype, which may need a new database schema, is read first | Fixes wait for a review |
+| (b) Every update merges by itself | — | Fastest | A schema change would stop every detection |
+
+**Choice:** (a). **Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057. **Built:** the group "syft and
+grype" of [renovate.json](../../renovate.json), `versions-check` of the [Makefile](../../Makefile).
 
 ## What this does not cover
 

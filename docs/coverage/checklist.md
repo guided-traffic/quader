@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,560 spec requirements:
-852 cover catalog features, 708 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,562 spec requirements:
+854 cover catalog features, 708 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -1260,9 +1260,9 @@ Catalog page: [security-scanning-and-curation.md](../features/security-scanning-
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| SEC-001 | Package risk data source | MVP | specified | [R-VULN-003](../spec/vulnerability-scanning.md), [R-VULN-006](../spec/vulnerability-scanning.md), [R-VULN-007](../spec/vulnerability-scanning.md), [R-VULN-008](../spec/vulnerability-scanning.md), [R-VULN-010](../spec/vulnerability-scanning.md), [R-VULN-035](../spec/vulnerability-scanning.md), [R-VULN-049](../spec/vulnerability-scanning.md), [R-VULN-044](../spec/vulnerability-scanning.md), [R-VULN-030](../spec/vulnerability-scanning.md) |
+| SEC-001 | Package risk data source | MVP | specified | [R-VULN-003](../spec/vulnerability-scanning.md), [R-VULN-006](../spec/vulnerability-scanning.md), [R-VULN-007](../spec/vulnerability-scanning.md), [R-VULN-008](../spec/vulnerability-scanning.md), [R-VULN-010](../spec/vulnerability-scanning.md), [R-VULN-035](../spec/vulnerability-scanning.md), [R-VULN-049](../spec/vulnerability-scanning.md), [R-VULN-044](../spec/vulnerability-scanning.md), [R-VULN-058](../spec/vulnerability-scanning.md), [R-VULN-030](../spec/vulnerability-scanning.md) |
 | SEC-002 | Online synchronization of the vulnerability database | MVP | specified | [R-VULN-004](../spec/vulnerability-scanning.md), [R-VULN-021](../spec/vulnerability-scanning.md), [R-VULN-035](../spec/vulnerability-scanning.md), [R-VULN-045](../spec/vulnerability-scanning.md) |
-| SEC-003 | Offline synchronization of the vulnerability database | MVP | specified | [R-VULN-005](../spec/vulnerability-scanning.md), [R-VULN-035](../spec/vulnerability-scanning.md), [R-VULN-049](../spec/vulnerability-scanning.md), [R-VULN-044](../spec/vulnerability-scanning.md) |
+| SEC-003 | Offline synchronization of the vulnerability database | MVP | specified | [R-VULN-005](../spec/vulnerability-scanning.md), [R-VULN-035](../spec/vulnerability-scanning.md), [R-VULN-049](../spec/vulnerability-scanning.md), [R-VULN-044](../spec/vulnerability-scanning.md), [R-VULN-058](../spec/vulnerability-scanning.md) |
 | SEC-004 | Malicious package intelligence | MVP | specified | [R-VULN-003](../spec/vulnerability-scanning.md), [R-VULN-006](../spec/vulnerability-scanning.md) |
 | SEC-005 | Package labels | P2 | open | – |
 | SEC-006 | Custom licenses | P2 | open | – |
@@ -1302,8 +1302,8 @@ Catalog page: [security-scanning-and-curation.md](../features/security-scanning-
 | SEC-039 | On-demand evaluation of uncovered packages | Later | open | – |
 | SEC-040 | Curation policy sharing across sites | Later | open | – |
 | SEC-041 | Redirect endpoint for intercepted public registry traffic | P2 | open | – |
-| SEC-042 | Indexing scope | MVP | specified | [R-MAL-001](../spec/malware-scanning.md), [R-VULN-001](../spec/vulnerability-scanning.md), [R-VULN-002](../spec/vulnerability-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md), [R-VULN-048](../spec/vulnerability-scanning.md) |
-| SEC-043 | Scanning on upload and on cache | MVP | specified | [R-MAL-001](../spec/malware-scanning.md), [R-MAL-004](../spec/malware-scanning.md), [R-MAL-015](../spec/malware-scanning.md), [R-VULN-001](../spec/vulnerability-scanning.md), [R-VULN-009](../spec/vulnerability-scanning.md), [R-VULN-011](../spec/vulnerability-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md), [R-VULN-048](../spec/vulnerability-scanning.md) |
+| SEC-042 | Indexing scope | MVP | specified | [R-MAL-001](../spec/malware-scanning.md), [R-VULN-001](../spec/vulnerability-scanning.md), [R-VULN-002](../spec/vulnerability-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md), [R-VULN-048](../spec/vulnerability-scanning.md), [R-VULN-057](../spec/vulnerability-scanning.md) |
+| SEC-043 | Scanning on upload and on cache | MVP | specified | [R-MAL-001](../spec/malware-scanning.md), [R-MAL-004](../spec/malware-scanning.md), [R-MAL-015](../spec/malware-scanning.md), [R-VULN-001](../spec/vulnerability-scanning.md), [R-VULN-009](../spec/vulnerability-scanning.md), [R-VULN-011](../spec/vulnerability-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md), [R-VULN-048](../spec/vulnerability-scanning.md), [R-VULN-057](../spec/vulnerability-scanning.md) |
 | SEC-044 | On-demand indexing and reindexing | MVP | specified | [R-VULN-011](../spec/vulnerability-scanning.md) |
 | SEC-045 | Scan data retention | Later | open | – |
 | SEC-046 | File-name exclusion from indexing | Later | open | – |

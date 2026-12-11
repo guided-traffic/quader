@@ -56,5 +56,5 @@ file in this folder**.
 **Who:** administrators of the installation
 
 The list also shows the pages of the admin area, users and groups, last and marked **Admin area**. Only such an entry opens the admin
-area; Enter and the results page stay where you work. The system repositories `scanner-trivy` and `clamav` of the project Upstream
+area; Enter and the results page stay where you work. The system repositories `scanner-grype`, `scanner-trivy` and `clamav` of the project Upstream
 show with the badge **System**; no client can use them ([The project Upstream](../use/repositories.md#the-project-upstream)).

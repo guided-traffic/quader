@@ -171,7 +171,8 @@ their `degraded` state.
 | `tls` | Every TLS material of the listeners that this process serves has loaded at least once (the pairs and the client CA of each listener; [architecture.md](architecture.md) R-ARCH-035). A rotation that does not load keeps the previous material and does not change the check | gating until the replica is first ready, then never again | A replica whose listeners cannot serve a handshake does not enter the Service; a later broken rotation is counted in `quader_tls_reload_errors_total` and does not make the replica unready |
 | `configBootstrap` | Startup configuration documents were applied (R-OPS-031); passes trivially when none are configured | gating | An invalid document stalls a rollout instead of breaking the service |
 | `draining` | No termination signal was received | gating | Removes a `web` replica from the Service and stops a `worker` from claiming before either stops |
-| `vulnScannerTrivy` | The image scanner, the unit `vuln-scanner-trivy`: its listener's pair and the internal CA have loaded, the pair allows client authentication, the analyser answers its version, the spool directory is writable, and it is not draining; reasons `certificate`, `analyser`, `spool`, `draining` ([ha-and-helm.md](ha-and-helm.md) R-HA-065) | gating in the role `scanner`; reported in the role `all`, which builds the same scanner ([architecture.md](architecture.md) Q-ARCH-551) | A scanner pod that cannot analyse takes no call; a development process without the analyser keeps serving everything else |
+| `vulnScannerGrype` | The image scanner of an installation that scans with Grype, the default (R-VULN-057), the unit `vuln-scanner-grype`: its listener's pair and the internal CA have loaded, the pair allows client authentication, the analyser answers its version, the spool directory is writable, and it is not draining; reasons `certificate`, `analyser`, `spool`, `draining` ([ha-and-helm.md](ha-and-helm.md) R-HA-065) | gating in the role `scanner`; reported in the role `all`, which builds the same scanner ([architecture.md](architecture.md) Q-ARCH-551) | A scanner pod that cannot analyse takes no call; a development process without the analyser keeps serving everything else |
+| `vulnScannerTrivy` | The image scanner of an installation that scans with Trivy, the unit `vuln-scanner-trivy`: its listener's pair and the internal CA have loaded, the pair allows client authentication, the analyser answers its version, the spool directory is writable, and it is not draining; reasons `certificate`, `analyser`, `spool`, `draining` ([ha-and-helm.md](ha-and-helm.md) R-HA-065) | gating in the role `scanner`; reported in the role `all`, which builds the same scanner ([architecture.md](architecture.md) Q-ARCH-551) | A scanner pod that cannot analyse takes no call; a development process without the analyser keeps serving everything else |
 | `malwareScannerClamav` | In the malware scanner, the unit `malware-scanner-clamav`: its TLS material has loaded, a signature database is loaded and `clamd` answers `PING`, and it is not draining; reasons `certificate`, `database`, `clamd`, `draining` ([ha-and-helm.md](ha-and-helm.md) R-HA-068). In a `worker` or `all` while the malware scanning is on: the worker has a malware scanner to call, reason `no_scanner` ([malware-scanning.md](malware-scanning.md) Q-MAL-60) | gating in the malware scanner; reported in `worker` and `all` | A malware scanner without its database takes no call; a worker without an address runs its job idle and says so |
 
 **Database outage grace** (Q-OPS-31). The `database` and `schema` checks read PostgreSQL, and a switchover takes
@@ -206,7 +207,8 @@ because every running replica reports the error as `degraded`.
 **Gating and reported checks** (Q-OPS-2, [ha-and-helm.md](ha-and-helm.md) Q-HA-13). Once the
 replica has been ready, two checks are reported instead of gating: `objectStore` (unless
 `health.require_object_store: true`) and `valkey` (always). The checks of the scanner units are reported from the start where the process
-only calls the unit or embeds it: `vulnScannerTrivy` in the role `all`, `malwareScannerClamav` in `worker` and `all` (Q-OPS-221). A check
+only calls the unit or embeds it: `vulnScannerGrype` or `vulnScannerTrivy` (the installation's tool) in the role `all`, `malwareScannerClamav` in `worker` and `all`
+(Q-OPS-221). A check
 of a scanner unit carries the unit's name in camel case, the same in the unit's own process and in the one that calls it. While one of
 the reported checks fails:
 
@@ -663,10 +665,11 @@ already reaches with the certificate of its kind ([ha-and-helm.md](ha-and-helm.m
   [Q-OPS-460](#q-ops-460--a-malware-scanners-report-names-the-calls-its-slots-hold)). At `SIGTERM` it reports `draining` at once; at its clean shutdown it signs off with
   `DELETE` on the same path, tried again while the scan listener cannot take it (no connection, `5xx`, `429`, `408`) for at most 10 s
   within its close phase ([ha-and-helm.md](ha-and-helm.md) Q-HA-495). Two processes may carry one name (both containers of a
-  `vuln-scanner-trivy` pod carry the pod's): a row's key is the UID, so they never share a row, and only the scanner of a pod reports
+  `vuln-scanner-grype` or `vuln-scanner-trivy` pod carry the pod's): a row's key is the UID, so they never share a row, and only the scanner of a pod reports
   (Q-HA-496).
 - **The kind is the certificate's.** The route takes no token and admits a request whose verified client certificate lists the name of a
-  kind exactly: `vulnerabilities.images.registry.client_name` is the kind `trivy`, `malware.scan_listener.client_name` the kind `clamav`,
+  kind exactly: `vulnerabilities.images.registry.client_name` is the kind of the installation's tool, `grype` or `trivy`
+  ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057), `malware.scan_listener.client_name` the kind `clamav`,
   `malware.scan_listener.updater_client_name` the kind `freshclam` (the chart sets them, [ha-and-helm.md](ha-and-helm.md) R-HA-066, R-HA-068,
   R-HA-069; [Q-OPS-224](#q-ops-224--the-updater-reports-as-the-kind-freshclam-with-the-newest-daily-it-holds)). A certificate of none, of
   more than one, and a request without TLS are refused with `401`; the body names no kind, and a member it does not know is refused. The
@@ -695,7 +698,7 @@ API: `GET /api/v1/system/scanners` → `200`. Requires `settings:read`, the perm
 ```json
 {
   "kinds": [
-    {"kind": "trivy", "deployment": "vuln-scanner-trivy", "purpose": "vuln", "tool": "Trivy", "replicas": "reporting"},
+    {"kind": "grype", "deployment": "vuln-scanner-grype", "purpose": "vuln", "tool": "Grype", "replicas": "reporting"},
     {"kind": "clamav", "deployment": "malware-scanner-clamav", "purpose": "malware", "tool": "ClamAV", "replicas": "reporting"},
     {"kind": "freshclam", "deployment": "malware-updater-freshclam", "purpose": "malware", "tool": "freshclam", "replicas": "reporting"}
   ],
@@ -711,7 +714,8 @@ API: `GET /api/v1/system/scanners` → `200`. Requires `settings:read`, the perm
 }
 ```
 
-*(example values)* `kinds` are the kinds whose scanning is on, the image scanning's first. `replicas` says whether their replicas report
+*(example values)* `kinds` are the kinds whose scanning is on, the image scanning's first: the kind of the installation's tool, `grype`
+(`vuln-scanner-grype`, the default) or `trivy` (`vuln-scanner-trivy`), never both (R-VULN-057). `replicas` says whether their replicas report
 here, from the answering replica's configuration (every role reads the same file, [ha-and-helm.md](ha-and-helm.md) R-HA-002): `reporting`
 while the installation calls scanner pods of the kind (`vulnerabilities.images.scanner.url`, `malware.scanner.url`) and the scan listener
 can tell their kind (TLS and the kind's name), so an empty list is a fault; `unverified` while it calls them but cannot tell their kind and
@@ -723,9 +727,10 @@ R-UI-038 (the System page), [malware-scanning.md](malware-scanning.md) R-MAL-023
 
 **Acceptance criteria:**
 
-- With the defaults of the chart, `GET /api/v1/system/scanners` lists every running pod of `quader-vuln-scanner-trivy` as a row of the
-  kind `trivy` and every pod of `quader-malware-scanner-clamav` as one of the kind `clamav`, by its pod name; an image scanner that
-  analysed an image is `ready` and names its Trivy's version (the end-to-end set `vuln`).
+- With the defaults of the chart, `GET /api/v1/system/scanners` lists every running pod of `quader-vuln-scanner-grype` as a row of the
+  kind `grype` and every pod of `quader-malware-scanner-clamav` as one of the kind `clamav`, by its pod name; an image scanner that
+  analysed an image is `ready` and names its Grype's version (the end-to-end set `vuln`). An installation that scans with Trivy lists
+  the pods of `quader-vuln-scanner-trivy` as rows of the kind `trivy` the same way.
 - A malware scanner before its first database is listed `starting` with the reason `database`, its row names `clamd`'s version, and once a
   database is loaded the row is `ready` with that version and its build time. Stopped cleanly, its row is gone at once (integration,
   `test/integration/malware`).
@@ -750,6 +755,10 @@ sources (R-UI-038, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN
 Q-UI-915): **Database in use** with "built" and the age of the build for the one in use, **Older database** for another, **No database
 yet** before the first, the digest the badge's title; the System page and the summary of the advisory sources count the ready pods that
 do not hold the database in use. The loader of the kind `trivy-db` does not report itself; it is part of the scanner's pod.
+A scanner of the kind `grype` reports the same way ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057, built on
+2026-12-11): `database.version` the 64 hexadecimal digits of its archive's digest, `database.builtAt` the build time its import read, and
+the list names the build time while the source `grype`'s checksum names that archive; the route checks both kinds by one rule
+(`Report.Validate` of [report.go](../../internal/scanreport/report.go)), and the loader of the kind `grype-db` does not report itself either.
 The value `inProcess` of `replicas` goes: the role `all` builds no image scanner
 ([architecture.md](architecture.md) Q-ARCH-563), so the UI development profile answers `none`.
 
@@ -1610,7 +1619,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_task_last_success_timestamp_seconds` | gauge | `task` | Last successful run of a scheduled task (R-OPS-019) |
 | `quader_lease_held` | gauge | `name` | 1 on the `worker` replica that holds a singleton lease (INV-12) |
 | `quader_lease_lost_total` | counter | `task` | Leases lost while held ([ha-and-helm.md](ha-and-helm.md) R-HA-006) |
-| `quader_health_check_passing` | gauge | `name` (check name) | 1 while the check passes, gating or reported (R-OPS-001); `valkey` and `objectStore` at 0 mean degraded, not unready, and so do `vulnScannerTrivy` and `malwareScannerClamav` where they are reported |
+| `quader_health_check_passing` | gauge | `name` (check name) | 1 while the check passes, gating or reported (R-OPS-001); `valkey` and `objectStore` at 0 mean degraded, not unready, and so do `vulnScannerGrype`, `vulnScannerTrivy` and `malwareScannerClamav` where they are reported |
 | `quader_cluster_poll_last_success_timestamp_seconds` | gauge | — | End of the last successful change-log poll; the `invalidation` check compares its age with `cluster.epoch_max_staleness` ([architecture.md](architecture.md) R-ARCH-018) |
 | `quader_cluster_changes_applied_total` | counter | `area`, `source` (`poll`, `message`) | Changes applied from the change log, and early evictions from Valkey messages; a `message` count near the `poll` count shows the fast path working |
 | `quader_cluster_signals_published_total`, `quader_cluster_signals_dropped_total` | counter | `area` | Signals sent to Valkey after the coalescer, and signals dropped while Valkey is unavailable (R-ARCH-018) |
@@ -7450,8 +7459,9 @@ day:**
   budget plus a headroom; with the volume backend they lie on the cache volume, whose default `cacheVolume.size` (25Gi) lies above the
   cache's `max_bytes` (20GiB) plus that budget (Q-BAS-131). With those sizes the volume cannot fill from the fills; a fill beyond the budget is passed
   through unkept and counted in `quader_bastion_cache_errors_total{op="spool"}`. Unchanged.
-- **The loader of the image scanner's database** (`vuln-scanner-trivy`, container `database`) keeps its own budget, `dir_budget`, in the
-  volume `trivy-db` (R-VULN-049); a database that does not fit beside the newest replaces it, and a pod's older database shows on the System
+- **The loader of the image scanner's database** (`vuln-scanner-grype` or `vuln-scanner-trivy`, container `database`) keeps its own
+  budget, `dir_budget`, in the volume `grype-db` or `trivy-db` (R-VULN-049, R-VULN-057; Grype's loader holds 20 times the archive before
+  its import); a database that does not fit beside the newest replaces it, and a pod's older database shows on the System
   page (Q-UI-915). Unchanged.
 
 **Applied in the spec:** R-STOR-004 (by the table of series above), [ha-and-helm.md](ha-and-helm.md) R-HA-045 (`QuaderSpoolNearlyFull`).

@@ -8,7 +8,7 @@ See which stored versions a known advisory or a malicious-package report affects
 |---|---|---|
 | npm and NuGet versions | By name and version, the files unopened, when a version is stored and again whenever the advisory data changes | The GitHub Advisory Database and OpenSSF malicious-packages through osv.dev, the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
-| Container images | The image's content analysed by `vuln-scanner-trivy`, again after each new database, about every six hours | Trivy's vulnerability database |
+| Container images | Its content, analysed by `vuln-scanner-grype` or `vuln-scanner-trivy`, again after each new database, about every six hours | Grype's or Trivy's database |
 | Ansible collections, generic files | Not checked: no public source lists collections by version, a file has no name and version | — |
 
 A match is a **finding**: one advisory affecting one stored version in one repository. You see the findings of the repositories you
@@ -91,7 +91,7 @@ count.
 A version whose runtime ended (a Helm chart's is the Kubernetes of its `kubeVersion`) says **runtime end of life** after its counts,
 also beside N/A, which it never changes. A NuGet target such as `net6.0` whose release ended runs on .NET 10, uncapped; its card says so.
 
-An image's details name the scanner and its Trivy version, the database of the scan and today's, and **How current** it is; of a
+An image's details name the scanner and its tool's version, the database of the scan and today's, and **How current** it is; of a
 multi-platform image, the platform scanned longest ago decides. A package's grade is computed from today's advisories whenever shown.
 A version in several repositories shows the worst grade; a package in a list shows its latest version's: check the versions table
 before pinning an old one.

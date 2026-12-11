@@ -46,8 +46,9 @@ const (
 var ScannerTrivy = qname.Repo{Project: ProjectKey, Key: ScannerTrivyKey}
 
 // The system repository of Grype's database (vulnerability-scanning.md R-VULN-057, R-REPO-070, ADR-372): a generic local repository
-// that the task vuln-sync-grype-db writes the published archive and its listing into, v6/latest.json and v6/<archive>, and that an
-// operator of an installation without internet access uploads the two files into.
+// that the task vuln-sync-grype-db writes the published archive and its listing into, v6/latest.json and v6/<archive>. No client reads
+// or writes it; an installation without internet access names a generic local repository of its own project instead and uploads the
+// two files there (vulnerabilities.images.database.repository, an empty url).
 const (
 	// ScannerGrypeKey is the key of the repository in the project upstream.
 	ScannerGrypeKey = "scanner-grype"
