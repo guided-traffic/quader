@@ -51,7 +51,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Generic files | `curl`, any HTTP client | ✅ local (remote, virtual planned) |
 | ClamAV signatures | `freshclam` | ✅ local |
 | Terraform and OpenTofu: modules and providers | `terraform`, `tofu` | ✅ local · remote · virtual |
-| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🚧 remote (the client tests next) |
+| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🚧 remote (the e2e leg with `hf` and llama.cpp next) |
 | Ollama models | `ollama` | 🔜 first after the beta |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | 🔜 first after the beta |
 | PyPI | pip, Twine, Poetry, uv | 🔜 next |

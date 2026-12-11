@@ -1877,3 +1877,17 @@ marked [I].
 
 The verification and the refusals are each tested once, in process, at the integration tier; the e2e case shows only what a client does
 differently through a mirror. With 25 formats the case stays in this leg, and the stub starts only for the set `terraform`.
+
+## 28. What the Hugging Face test upstream and integration area add (HF-3, 2026-12-11)
+
+The Hub stub `test/hfstub` and the integration area of a Hugging Face remote. Measured once on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/hfstub` | six tests: listings and files agree, a tree of three pages, the redirects and Xet signals, the 49 GB file, the Hub's refusals, a moved branch and the control API | the package 0.25 to 0.37 s, 1.5 s with `-race` [V] | six generated models of a few KB | the job `unit tests`: under a second |
+| Unit, `internal/formats/huggingface` | an anonymous 401 without a code, a 401 of a bad credential, an unknown model asked by a revision, the policy `require` refused | under 1 ms each; the package 0.26 to 0.31 s as before [V] | fixtures of a few hundred bytes | nothing measurable |
+| Integration, `huggingfaceremote` (shard c) | ten tests: the formats list; a branch names one commit, a dropped model answers its last; three listing pages in one; a file through the 307 and 302 with the token to the Hub alone, a range from the store; one wrong byte stored never; no Xet signal; a private model by the remote's token; the recorded `transformers` and gated sequences; the 49 GB file admitted, refused by the spool and by the artifact limit | 14.6 and 15.7 s for the package in two runs, 21.9 and 19.8 s with the start of the stack's lock [V]; the two TTL cases 2.0 to 3.5 s, the rest under 1.3 s each | the stub in process; files of bytes to KB, one declared size of 49 GB of which 128 KiB stream | shard c: about 15 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+
+Each criterion of R-HF-004 to R-HF-011 is tested once, in process; the client sequence of `transformers` is replayed as recorded, with
+no framework image. With 25 formats the area stays one package of shard c and the stub starts in it alone.

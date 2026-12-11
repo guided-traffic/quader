@@ -38,8 +38,9 @@ const (
 	LargeFile = "large-F16.gguf"
 	// LargeSize is what the listing declares of LargeFile: under the client's limit of 50,000,000,000 and above every spool.
 	LargeSize = 49_000_000_000
-	// LargeStream is how many bytes of LargeFile the CDN sends before it cuts the connection.
-	LargeStream = 64 << 10
+	// LargeStream is how many bytes of LargeFile the CDN sends before it cuts the connection: twice the 64 KiB a remote withholds
+	// from its client until a body is verified (internal/proxy withheldTail), so that the client receives bytes before the cut.
+	LargeStream = 128 << 10
 	// DefaultBranch is the branch a request without a revision reads.
 	DefaultBranch = "main"
 )
