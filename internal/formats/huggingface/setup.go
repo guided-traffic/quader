@@ -7,9 +7,9 @@ import (
 )
 
 // SetupTemplates are the snippets of R-HF-013 (Q-HF-13): the endpoint and the token in the environment, and one download. huggingface_hub
-// reads HF_ENDPOINT, which the snippet writes without a trailing slash; llama.cpp reads MODEL_ENDPOINT before HF_ENDPOINT and joins it
-// with the path without a slash of its own, so its snippet writes it with one. Both send HF_TOKEN as a Bearer token, which the snippet
-// writes only for a repository that is not anonymously readable.
+// reads HF_ENDPOINT and drops a trailing slash, llama.cpp reads MODEL_ENDPOINT before HF_ENDPOINT and adds one where it lacks it, so
+// either form works. huggingface_hub sends HF_TOKEN as a Bearer token; llama.cpp sends it only in the Hub's own form (hf_ and letters
+// and digits) and drops a Quader token (H-3068). The snippet writes the token only for a repository that is not anonymously readable.
 func (Format) SetupTemplates() []formats.SetupTemplate {
 	const token = `{{if .RequiresAuth}}export HF_TOKEN=` + formats.SetupTokenRef + `
 {{end}}`
