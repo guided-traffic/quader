@@ -8,11 +8,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
    ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
-   - **In work:** HF-12 (the format's frame and its remote: HF-1 and HF-2 as one package, since a format whose only class is remote
-     registers only with its remote; built, landing), HF-3 (the test upstream now, the integration area after HF-12), HF-4 (the
-     screens, on HF-12's final commit).
-   - **Next:** HF-5 (the e2e leg) after HF-12 and HF-3. P-STOR, P-REPO and HF-6 landed on 2026-12-11; the owner's answer on what the
-     model check counts as malware is in §4.
+   - **In work:** HF-3 (the test upstream, then the integration area), HF-4 (the screens; built, its inner scrollbar and the
+     version page's heading in work before it lands).
+   - **Next:** HF-5 (the e2e leg) after HF-3. P-STOR, P-REPO, HF-6 and HF-12 (the format and its remote, HF-1 and HF-2 as one package)
+     landed on 2026-12-11; the owner's answer on what the model check counts as malware is in §4.
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
@@ -37,6 +36,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3044](../security/terraform.md#h-3044--a-restore-of-a-backup-older-than-a-promotion-brings-the-retired-key-back-as-primary)):
   the operator's restore runbook should say to repeat the rotation (the builder of TF-9, 2026-12-11).
 
+- **A cleanup rule may remove the commit a stored branch or tag of a Hugging Face remote names**: the format has no
+  `CleanupProtector`; one needs the stored refs through the data port and a new kind of protection, a contract change with its ADR. The
+  remote fetches such a commit again (the builder of HF-12, 2026-12-11).
+- **The format kit does not tell a probe of one file apart** from a probe of a whole version (the builder of HF-12, 2026-12-11).
+- **The creation form's API request (`pre.code-block`) scrolls sideways by 137 px at 1024 px**, for every format (seen in the renders of
+  HF-4, 2026-12-11): the shared component wraps or contains it.
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
