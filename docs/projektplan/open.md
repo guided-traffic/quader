@@ -9,9 +9,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
    ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
    - **In work:** HF-12 (the format's frame and its remote: HF-1 and HF-2 as one package, since a format whose only class is remote
-     registers only with its remote), HF-3 (the test upstream now, the integration area after HF-12), HF-6 (the model check).
-   - **Next:** HF-4 (screens, the remote's artifact limit among the advanced settings) once HF-12's API enums are on `main`, then HF-5
-     (the e2e leg) after HF-12 and HF-3. P-STOR and P-REPO landed on 2026-12-11.
+     registers only with its remote; built, landing), HF-3 (the test upstream now, the integration area after HF-12), HF-4 (the
+     screens, on HF-12's final commit).
+   - **Next:** HF-5 (the e2e leg) after HF-12 and HF-3. P-STOR, P-REPO and HF-6 landed on 2026-12-11; the owner's answer on what the
+     model check counts as malware is in §4.
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
@@ -35,6 +36,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A restore of a backup older than a promotion brings the retired key back as primary**
   ([H-3044](../security/terraform.md#h-3044--a-restore-of-a-backup-older-than-a-promotion-brings-the-retired-key-back-as-primary)):
   the operator's restore runbook should say to repeat the rotation (the builder of TF-9, 2026-12-11).
+
+- **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
+  `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
+  before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **The model check holds a scanner slot on the call path until its walk ends**: a slow walk of a large pickle holds it; to be measured
+  with one real file of several GB, as is the walk's throughput (the builder of HF-6, 2026-12-11).
+- **A long file name breaks the file trail at 390 px** (the copy icon drops below its line; seen in the renders of HF-6, whose seed now
+  uses a shorter name): a fix of the trail component.
+- **`GET /api/v1/malware/blobs/{sha256}` carries neither `scanner` nor `modelCheck`**: the finds view names the model check's find only
+  by its signature `Pickle.Import.…` (the builder of HF-6, 2026-12-11).
 
 - **Owner's decision: a publish into an earlier member of a virtual repository under a version a later member already serves**
   ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
@@ -103,6 +114,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)):
 
+- **What the model check counts as malware** (asked 2026-12-11; [R-MAL-044](../spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)):
+  as built, every import outside the list makes a file `infected`, refused with or without the switch and alerted as malware, which
+  will hit transformers' `training_args.bin`, Lightning checkpoints and scikit-learn joblib files. Recommended: (a) imports that run
+  code (`os`, `posix`, `nt`, `subprocess`, `builtins.eval`/`exec`/`__import__`, `runpy`, `importlib`, `socket`, …) stay `infected`,
+  any other unknown import is `unscannable` under the switch; (b) as built; (c) the list widened by known library classes.
 - **Who may tag a release that publishes the provider** ([H-3034](../spec/terraform-provider.md#h-3034--whoever-may-create-a-release-tag-in-the-github-repository-publishes-a-provider-into-the-installation)): once the release's mapping
   exists, whoever may push a `v*` tag and publish a release decides the binary the pipelines run with their provisioning token. The
   builder of TFP-6 recommends a tag ruleset on `v*` that only the release App may create, and the mapping's `ref_protected: true` in
