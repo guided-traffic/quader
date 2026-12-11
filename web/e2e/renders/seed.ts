@@ -222,6 +222,8 @@ export const repositories: readonly RepoSeed[] = [
   // The Terraform modules of the platform team (formats/terraform.md R-TF-013): the profile binds no host to it, so its setup shows how
   // one is bound (setup-terraform-bound shows the snippets of a bound one).
   { project: otherProject, key: 'modules', format: 'terraform', class: 'local', description: 'Terraform modules of the platform team.' },
+  // A remote of the Terraform Registry (formats/terraform.md R-TF-015): its setup writes the network mirror, not a host's address.
+  { project: otherProject, key: 'terraform-registry', format: 'terraform', class: 'remote', description: 'Providers of the Terraform Registry, cached.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
   { project: longProject, key: 'signed-release-artifacts', format: 'generic', class: 'local', description: 'Signed release archives of the customer portal.' },
   // The public npm registry cached for the customer portal: its cache takes the project over its storage quota (quotas.ts, sizes.ts).

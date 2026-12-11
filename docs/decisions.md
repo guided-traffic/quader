@@ -4397,6 +4397,32 @@ cannot be erased. A reindex that signs whatever it renders: a changed bucket bec
 
 **Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-007, R-TF-008, R-TF-010, R-TF-011, R-TF-013, R-TF-021.
 
+### ADR-351 · Setup templates name the classes they are for, and a template reads a URL's host with its port
+
+**Status:** Decided by the development agent on 2026-12-11, building package TF-6 of the Terraform registry
+([Q-TF-45](spec/formats/terraform.md#q-tf-45--a-remotes-setup-writes-the-mirror-block-and-the-templates-name-their-classes)).
+An addition: `ContractVersion` stays 21.
+
+**Context.** A remote Terraform repository serves its upstream's providers through the network mirror, which a client enables in the
+`provider_installation` block of its CLI configuration, with the credentials block of the mirror's host. A local repository serves no
+mirror and a remote takes no publish, but every setup template was rendered for every class. The credentials block names the host
+with its port, which no template function gave.
+
+**Decision.**
+- `formats.SetupTemplate.Classes` names the classes a template is for, empty for every class, as `GuideSection.Classes` does.
+  `formats.SetupTemplatesOf(f, class)` is the templates of a format for a class; the API's client setup and the guide of a repository
+  or of a class render those.
+- `formats.HostPort(url)` gives a URL's host with its port; `formats.SetupFuncs()` gives it to every template as `hostport`.
+
+**Consequences.** A format that has class-specific snippets declares them without branching in a template. Kit check 8 still renders
+every template. `internal/formats/testdata/contract.txt` records the field and the two functions.
+
+**Alternatives considered.** A class in `SetupData`, read by `{{if}}` in each template: every template of the remote class would carry
+the branch, and a template rendered empty would hide a mistake. Debian's form, a remote's snippet beside the local ones on every page:
+a local Terraform repository would show a mirror it does not serve.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/terraform.md](spec/formats/terraform.md) R-TF-012.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -14988,10 +15014,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-30 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+35 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 30 questions</summary>
+<summary>Q-TF: 35 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15020,6 +15046,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-36](spec/formats/terraform.md#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core) | A provider's local name is the last segment of its address, written by a placeholder of the core | Decided by the development agent | (a) A placeholder of the core, `<package-leaf>`, which the API replaces with the last segment of what it writes for `<package>` | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
 | [Q-TF-37](spec/formats/terraform.md#q-tf-37--the-sets-case-of-the-download-limits-has-a-repository-and-a-bound-host-of-its-own) | The set's case of the download limits has a repository and a bound host of its own | Decided by the development agent | (a) A third name of the default endpoint, `tf-limits.quader.localhost`, bound to `e2e/terraform-limits` | — |
 | [Q-TF-38](spec/formats/terraform.md#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature) | The e2e set proves the clients' verification by the key they name, not by an altered signature | Decided by the development agent | (b) Each client names the repository's key ID, and the signature's own checks stay at the cheaper tiers | — |
+| [Q-TF-42](spec/formats/terraform.md#q-tf-42--a-remotes-documents-live-600-s-and-a-missing-version-300-s) | A remote's documents live 600 s and a missing version 300 s | Decided by the development agent | (a) 600 s for the discovery document, version lists and download answers, 300 s for a path the upstream does not have | — |
+| [Q-TF-43](spec/formats/terraform.md#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip) | The probe of the mirror is a HEAD of a zip | Decided by the development agent | (a) A `HEAD` of a zip starts its background download | — |
+| [Q-TF-44](spec/formats/terraform.md#q-tf-44--a-remote-answers-service-discovery-with-an-empty-document-until-it-serves-modules) | A remote answers service discovery with an empty document until it serves modules | Decided by the development agent | (a) The discovery route serves every class; a remote's document is `{}` until TF-7 adds `modules.v1` | — |
+| [Q-TF-45](spec/formats/terraform.md#q-tf-45--a-remotes-setup-writes-the-mirror-block-and-the-templates-name-their-classes) | A remote's setup writes the mirror block, and the templates name their classes | Decided by the development agent | (a) `SetupTemplate.Classes`, as `GuideSection.Classes`; the remote's templates write `provider_installation` and the credentials block of the mirror's host with its port | [ADR-351](#adr-351--setup-templates-name-the-classes-they-are-for-and-a-template-reads-a-urls-host-with-its-port) |
+| [Q-TF-46](spec/formats/terraform.md#q-tf-46--no-preset-offers-the-mirror-mode-yet) | No preset offers the mirror mode yet | Decided by the development agent | (a) Both presets `pullThrough` only, until a lister of an upstream's providers is designed | — |
 | [Q-TF-55](spec/formats/terraform.md#q-tf-55--a-signature-of-a-later-key-is-a-row-of-its-own-served-under-a-name-with-the-key-id) | A signature of a later key is a row of its own, served under a name with the key ID | Decided by the development agent | (a) A row in `tf_signatures` per version and key, served at `…_SHA256SUMS.<KEY ID>.sig` | [ADR-353](#adr-353--a-terraform-repository-rotates-its-key-through-an-overlap-stored-signatures-per-key-and-a-promotion-that-waits-for-them) |
 | [Q-TF-56](spec/formats/terraform.md#q-tf-56--a-publish-during-the-overlap-signs-with-both-keys-and-is-refused-if-the-keys-changed-meanwhile) | A publish during the overlap signs with both keys and is refused if the keys changed meanwhile | Decided by the development agent | (a) The publish signs with every key that signs now and checks at its commit that they are still the ones | — |
 | [Q-TF-57](spec/formats/terraform.md#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it) | The reindex rebuilds a provider version only from files that prove it | Decided by the development agent | (a), with one addition: a proven version that lacks the signature of a key that signs now gets it, as `terraform-resign` gives it. | — |

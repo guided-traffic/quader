@@ -5,8 +5,9 @@ the local class with modules (TF-3) and providers (TF-4): the publish of a modul
 bound to the repository and by path, the module and provider registry protocols with the download grant on every URL a client fetches
 without its credential, the repository's signing key, delete, restore and the reindex of modules; and the client surface of both (TF-5):
 the snippets on the bound host, the CI snippet, the bound host in the repository's read, the screens with the signing-key panel and a
-provider's platforms, and the e2e set with three clients. Remotes and virtual repositories (phase B) are not built yet; the status line
-of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+provider's platforms, and the e2e set with three clients; and the remote class for providers (TF-6): a remote of a registry serves its
+upstream's providers through the network mirror protocol, each version verified before a zip is fetched. A remote's modules (TF-7) and
+virtual repositories are not built yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
@@ -104,6 +105,31 @@ flowchart LR
 | [rotation.go](../../internal/formatdata/terraform/rotation.go), [resign.go](../../internal/formatdata/terraform/resign.go) | The changes of the keys (`CreateNext`, `Promote`, `RetireNext`, `Resign`) and the job `terraform-resign` |
 | [reindex.go](../../internal/formatdata/terraform/reindex.go), [reindex_providers.go](../../internal/formatdata/terraform/reindex_providers.go) | The job `terraform-reindex`: the modules, then the provider versions |
 | [internal/api/v1/terraform_keys.go](../../internal/api/v1/terraform_keys.go) | The management operations of a repository's keys: `listTerraformSigningKeys`, `createTerraformSigningKey`, `resignTerraformSigningKey`, `promoteTerraformSigningKey`, `retireTerraformSigningKey` |
+| [remote.go](../../internal/formats/terraform/remote.go) | The remote adapter: the upstream's discovery document, the stored paths and their upstream URLs, `BeforeArtifact` (the verified SHA-256 a fetched zip must have), `InspectFill` (a fetched zip checked as an uploaded one), the probe (a `HEAD` of a zip, Q-TF-43), the token sent only to the registry's host |
+| [mirror_handlers.go](../../internal/formats/terraform/mirror_handlers.go), [mirror_docs.go](../../internal/formats/terraform/mirror_docs.go) | The three routes of the network mirror below `mirror/v1/<hostname>/`: the version list (the upstream's and the held versions), a version's document with `zh:` and `h1:`, the zip; the upstream's documents read and the mirror's rendered |
+| [mirror_verify.go](../../internal/formats/terraform/mirror_verify.go) | `verifyRelease`: the signature over `SHA256SUMS` with the keys of the upstream's download answer, then the zip's line against its `shasum`; a refusal answers `502 terraform_upstream_unverified` |
+| [mirror_names.go](../../internal/formats/terraform/mirror_names.go) | The origin address of a mirrored provider (`<hostname>/<ns>/<type>`, R-TF-019) and its stored layout below `mirror/` |
+| [catalogue.go](../../internal/formats/terraform/catalogue.go) | The remote's catalogue (the upstream's version list of a provider) for the search of a remote |
+| [port_remote.go](../../internal/formats/terraform/port_remote.go), [internal/formatdata/terraform/remote.go](../../internal/formatdata/terraform/remote.go) | `RecordVerified`, the row of a verified version in a transaction of its own, and the remote's purge of its rows (R-BAK-008); migration [00233](../../internal/meta/postgres/migrations/00233_terraform_remote_versions.sql) lets a provider version carry no signer |
+
+## A remote's providers
+
+- **The client names the mirror, not the registry.** A remote answers the network mirror protocol at `<repo URL>mirror/v1/`; the
+  setup's snippet `<client>.mirror.configure` writes the `provider_installation` block with that URL and, for a repository that needs a
+  credential, the `credentials` block of the mirror's host. The setup templates are per class (`SetupTemplate.Classes`,
+  `formats.SetupTemplatesOf`, ADR-351): a remote shows the mirror's snippets, a local the registry's.
+- **Only the upstream's host.** The mirror's path names the provider's origin hostname; a remote answers only for its upstream's
+  (`mirrorProviderFor`), and stores the provider as `<hostname>/<ns>/<type>` below `mirror/`, so two upstreams' providers of the same
+  name never meet.
+- **Verified before fetched.** A version's document makes the remote read the upstream's download answer of one platform,
+  `SHA256SUMS` and its signature (as remote metadata the engine stores and revalidates), verify them with `verifyRelease` and write
+  the version's row through `RecordVerified`. The zip is fetched once, from the address the download answer named, and the engine
+  compares its bytes with the verified SHA-256 while it is fetched; `InspectFill` then runs the upload's zip check. A version that does
+  not verify answers `502 terraform_upstream_unverified` and stores nothing.
+- **What the remote holds stays listed.** The version list is the upstream's versions and the held ones; a version the upstream
+  dropped is served from the rows and files the remote holds.
+- **The token reaches the registry only.** A remote's credential goes to the upstream's registry host, never to the release hosts the
+  download answers name (`extraHosts` admits them as fetch targets).
 
 ## The signing key
 
@@ -200,6 +226,8 @@ package's revision when it changed anything. The result counts `providersRead`, 
 | Unit and kit | [internal/formats/terraform](../../internal/formats/terraform) | 1.2 s plain; the kit 0.68 s; each provider test at most 20 ms | the module fixtures of `testdata`, 2.3 KB together, made with bsdtar 3.5.3 and Info-ZIP 3.0 from a module `terraform validate` of Terraform 1.15.8 accepts; the two provider zips of `testdata/provider`, a few hundred bytes each; the crafted archives and zips; the RSA-3072 fixture key of `internal/openpgp/openpgptest` |
 | Unit | [internal/formatdata/terraform](../../internal/formatdata/terraform/reindex_test.go) | 0.36 s; the rotation's three tests ([rotation_test.go](../../internal/formatdata/terraform/rotation_test.go)) microseconds | paths; the fixture key sealed with a test ring; the states of the keys, the check before a re-signing, the grouping of a provider folder |
 | Unit | [internal/formats/terraform/rotation_test.go](../../internal/formats/terraform/rotation_test.go) | milliseconds | the two fixture zips and the two fixture keys of `openpgptest` (the second is the next key) |
+| Unit | [mirror_verify_test.go](../../internal/formats/terraform/mirror_verify_test.go), [remote_fixture_test.go](../../internal/formats/terraform/remote_fixture_test.go), the kit's remote checks | under 1 s | a generated release of a few hundred bytes signed by the fixture key and by a stray key |
+| Integration | [test/integration/terraformremote](../../test/integration/terraformremote) (shard c) | 10.95 s for the package | the stub registry of [test/terraformstub](../../test/terraformstub) in process: one provider, two platforms, zips of a few hundred bytes |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery
@@ -215,3 +243,20 @@ since a fingerprint is never imported twice), waits for `terraform-resign`, prom
 signatures before and after, then deletes the version's rows and lets `terraform-reindex` rebuild them. The e2e set `terraform` ([e2e.md](e2e.md#the-terraform-tests)) runs the rendered snippets with Terraform 1.5.7, the newest
 Terraform and the newest OpenTofu against `tf-registry.quader.localhost`: two modules and a two-platform provider, each client naming
 the repository's key ID; and the case of the download limits against `tf-limits.quader.localhost` (15.4 s of tests, under 3 KB).
+`TestTerraformMirror` of the same set installs a provider of the stub registry through a remote's mirror with the newest Terraform and
+OpenTofu (2.1 s); the remote's verification and refusals are the integration area `terraformremote`'s.
+
+## What TF-7 builds on
+
+- **The remote class is registered for the format.** The descriptor declares it, the adapter reads the upstream's discovery document
+  (both `providers.v1` and `modules.v1`), and `upstreamURL` maps every stored path to the upstream's address; a module's paths are the
+  next case of that map, not a second adapter.
+- **Discovery answers on a remote too.** `servicesOf` gives a remote an empty document today
+  ([Q-TF-44](../spec/formats/terraform.md#q-tf-44--a-remote-answers-service-discovery-with-an-empty-document-until-it-serves-modules));
+  TF-7 adds `modules.v1` there when the remote serves modules.
+- **The commit of a fetched file refuses what it does not know.** `commitFill` records what `InspectFill` found (`*mirrorZip` today) and
+  refuses any other file with `upstream_failed`; a module archive is one more case of `InspectFill`'s payload and of `commitFill`'s switch.
+- **The rows are shared.** A remote's versions are written to `tf_versions` and `tf_files` with the kind of the version; a module version
+  of a remote needs no migration (00233 left `signed_by` required for no module).
+- **The setup and the guide are per class.** A remote's snippets and guide sections carry `Classes: remote` and name providers through
+  the mirror; a module's snippets of a remote are added beside them.

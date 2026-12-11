@@ -594,7 +594,7 @@ Acceptance criteria:
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Partly built**: steps 1 to 4 and the CI snippet (TF-5); step 5 with TF-6.
+Status: **Built**: steps 1 to 4 and the CI snippet (TF-5); step 5 (TF-6).
 
 The setup of a Terraform repository, for the clients `terraform` and `tofu`, in the order a user needs it:
 
@@ -604,7 +604,8 @@ The setup of a Terraform repository, for the clients `terraform` and `tofu`, in 
 2. A module: `module "network" { source = "<host>/acme/network/aws" version = "~> 1.2" }`.
 3. A provider: `required_providers { inventory = { source = "<host>/acme/inventory", version = "0.3.0" } }`.
 4. Publish: the `curl` lines of a module and of a provider version.
-5. From TF-6: the `provider_installation` block with `network_mirror { url = "<repo URL>mirror/v1/" }` and `direct { exclude = […] }`.
+5. A remote: the `provider_installation` block with `network_mirror { url = "<repo URL>mirror/v1/" }` and the credentials block of the
+   mirror's host ([Q-TF-45](#q-tf-45--a-remotes-setup-writes-the-mirror-block-and-the-templates-name-their-classes)).
 
 - The snippets need the bound host: the setup data gains the host the repository is bound to on the endpoint the page is read on, and a
   template function makes the variable name from it. A repository bound on no host shows the sentence that an operator binds a host in
@@ -638,6 +639,14 @@ Acceptance criteria:
   `provider`, and a module version the module call. The guide's section of the token is one per client, so that its heading names the
   client the reader chose ("Give OpenTofu a token"). `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering with the
   version pages of both kinds), `TestR_TF_012_TheTokensHeadingNamesTheChosenClient` (unit).
+- **Built** (TF-6, step 5): the templates name their classes (`SetupTemplate.Classes`, ADR-351), so a remote's setup shows
+  `<client>.configure.mirror` (the `provider_installation` block and the credentials block of the mirror's host and port, written by the
+  template function `hostport`), `<client>.install.mirror-provider` (the requirement under the origin address; of the kind `provider`
+  on a version's page, `<client>.install.mirror-required-providers`) and `<client>.install.mirror-init`, and none of the local class's
+  token, module and publish snippets. The guide has sections of its own for a remote (`terraform.remote.*`: the mirror, its token, the
+  install through it and the answers of the mirror), and the local class's sections name the class local.
+  `TestR_TF_012_TheSetupOfATerraformRepository` (unit, a remote's case), the kit's guide check for both classes and
+  `TestTerraformMirror` (e2e `terraform`, which runs them unchanged).
 
 ### R-TF-013 · Screens
 Priority: **P2** · Covers: PKG-TF-001
@@ -722,7 +731,7 @@ Acceptance criteria:
 ### R-TF-015 · Remote providers through the network mirror
 Priority: **P2** · Covers: PKG-TF-008, PKG-TF-011
 
-Status: **Not built** (package TF-6).
+Status: **Built** (TF-6); the e2e case of OpenTofu through `infra/tf-opentofu` is the same mirror and runs with the newest OpenTofu.
 
 A remote repository serves the providers of its upstream through the network mirror protocol below `<repo URL>mirror/v1/`, with their
 origin addresses unchanged ([Q-TF-11](#q-tf-11--remote-providers-are-served-through-the-network-mirror-under-their-origin-address)):
@@ -746,10 +755,22 @@ Acceptance criteria:
 - `terraform init` with the mirror block installs `hashicorp/null` through `infra/tf-hashicorp` from the test upstream, and `tofu init`
   through `infra/tf-opentofu` (e2e `terraform`, nightly and on a push that changes the format).
 
+- **Built** (TF-6): the routes `terraform.mirror.index`, `terraform.mirror.version` and `terraform.mirror.archive` of
+  [mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go), on the class remote only; the documents of
+  [mirror_docs.go](../../../internal/formats/terraform/mirror_docs.go). `index.json` lists the upstream's versions and the versions the
+  remote holds, without those a delivery rule refuses; `<version>.json` verifies the version (R-TF-016) and names every platform of its
+  verified `SHA256SUMS`, `h1:` first for a stored zip; the zip goes through the remote engine with the SHA-256 of the verified
+  `SHA256SUMS` as its announced digest. Service discovery answers on every class; a remote's names no protocol until TF-7
+  ([Q-TF-44](#q-tf-44--a-remote-answers-service-discovery-with-an-empty-document-until-it-serves-modules)). Tested by the kit's remote,
+  delivery and held fixtures ([remote_fixture_test.go](../../../internal/formats/terraform/remote_fixture_test.go)),
+  `TestR_TF_015_TheMirrorDocuments` (unit), `TestR_TF_015_TheMirrorServesAVersionVerifiedAndFetchedOnce` (integration area
+  `terraformremote`) and `TestTerraformMirror` (e2e `terraform`: the newest Terraform and the newest OpenTofu through one remote of the
+  stub, [terraform_mirror_test.go](../../../test/e2e/terraform_mirror_test.go)).
+
 ### R-TF-016 · What a remote fetches and verifies for a provider
 Priority: **P2** · Covers: PKG-TF-011
 
-Status: **Not built** (package TF-6).
+Status: **Partly built** (TF-6): everything but the signature of the role `registry` (R-SIG-002) of a remote's version.
 
 - Version list: the upstream's `GET v1/providers/<ns>/<type>/versions`, stored and refreshed like every stored document of a remote
   (R-REPO-024); versions the remote holds stay listed after the upstream dropped them (held versions).
@@ -770,6 +791,24 @@ Acceptance criteria:
 - Against the test upstream: a valid version is stored with its hashes; an altered zip, an altered `SHA256SUMS` and a signature by an
   unreturned key each store nothing and answer `502` (integration area `terraformremote`, one test with four cases).
 - The kit's remote checks with the format's fixtures (unit).
+
+- **Built** (TF-6): the adapter of [remote.go](../../../internal/formats/terraform/remote.go) maps every stored path below
+  `mirror/<hostname>/<ns>/<type>/` to the upstream's provider protocol (the base its service discovery names, stored at
+  `upstream/terraform.json`) and the zip, `SHA256SUMS` and signature to the URLs of the download answer; `BeforeArtifact` reads the
+  download answer, `SHA256SUMS` and the signature through the engine (each stored as it came) and verifies them in
+  [mirror_verify.go](../../../internal/formats/terraform/mirror_verify.go), then announces the zip's SHA-256. A failure answers `502`
+  `terraform_upstream_unverified` with the reason. The version is recorded in `tf_versions` with the fingerprint of the key that
+  verified it (none for an upstream without keys, migration `00233`), and each stored zip, checked as an uploaded one is, in `tf_files`
+  with its `h1:` hash. Held versions are the rows with a live file. The declarations: `Probes` (a `HEAD` of a zip,
+  [Q-TF-43](#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)), `Catalogue`
+  ([catalogue.go](../../../internal/formats/terraform/catalogue.go): a lookup by address and the version list, no search),
+  `VersionCanon` (a semantic version, a leading `v` dropped), `DownloadUnitFile`, and the purger `terraform-remote` of
+  [internal/backup/fixup/terraform.go](../../../internal/backup/fixup/terraform.go). Tested by
+  `TestR_TF_016_AReleaseThatDoesNotVerifyIsRefused` and its neighbours (unit), and
+  `TestR_TF_016_AVersionThatDoesNotVerifyStoresNothing` (integration area `terraformremote`: an altered zip, an altered `SHA256SUMS`, a
+  signature by an unreturned key, and an upstream without keys). **Not built:** the upstream's signature as a stored signature of the role
+  `registry` (R-SIG-002): the version names its verifying key in `signed_by`, and the signature panel of a remote's version shows none
+  (H-3041 of [security/terraform.md](../../security/terraform.md)).
 
 ### R-TF-017 · Remote modules
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
@@ -796,7 +835,8 @@ Acceptance criteria:
 ### R-TF-018 · Upstreams: presets, terms and tokens
 Priority: **P2** · Covers: PKG-TF-011, PKG-TF-012
 
-Status: **Not built** (package TF-6).
+Status: **Built** (TF-6), without the mirror mode of the OpenTofu preset
+([Q-TF-46](#q-tf-46--no-preset-offers-the-mirror-mode-yet)).
 
 | Preset | Upstream URL | Extra hosts the fill may reach | Modes |
 |---|---|---|---|
@@ -816,10 +856,21 @@ Acceptance criteria:
 
 - The presets and the connection test against the test upstream (unit and integration area `terraformremote`).
 
+- **Built** (TF-6): both presets in the descriptor of [format.go](../../../internal/formats/terraform/format.go) with the extra hosts of
+  the table, none receiving the credential, and the well-known repositories `upstream/terraform-registry` and
+  `upstream/opentofu-registry` (R-REPO-066); the connection test reads `/.well-known/terraform.json` (`ProbePath`). The creation form
+  shows the terms' sentence under the presets while the Terraform Registry is chosen (`presetTermsText` of
+  [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts)). A token is the remote's bearer credential
+  through the stored-secret path. Metadata is cached 600 s and a missing version 300 s
+  ([Q-TF-42](#q-tf-42--a-remotes-documents-live-600-s-and-a-missing-version-300-s)). Tested by
+  `TestR_TF_018_TheTokenOfARemoteReachesTheRegistryAndNoReleaseHost` (integration area `terraformremote`: the connection test, and the token
+  at the registry and never at the release host) and the screen's unit test. The extra hosts of the live registries' answers are not
+  confirmed against a live answer (H-3040).
+
 ### R-TF-019 · Include and exclude patterns
 Priority: **P2** · Covers: PKG-TF-013
 
-Status: **Not built** (packages TF-6 and TF-7).
+Status: **Partly built**: the providers (TF-6); the modules TF-7.
 
 The patterns of a remote (R-REPO-024, R-AUTHZ-005) match package names: `<hostname>/<ns>/<type>` for a provider through the mirror,
 `<ns>/<name>/<system>` for a module; `registry.terraform.io/hashicorp/*` admits HashiCorp's providers, `*/*/kubernetes` excludes a type. A
@@ -828,6 +879,12 @@ name the patterns exclude is absent from the documents and its routes answer `40
 Acceptance criteria:
 
 - The pattern subject of each package kind (unit, `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`).
+
+- **Built** (TF-6, providers): a mirrored provider's package name is `<hostname>/<ns>/<type>` in lower case, the hostname as the clients
+  write it, with a `.` or a port ([mirror_names.go](../../../internal/formats/terraform/mirror_names.go)); the name rule normalizes
+  it, so a pattern matches it as any name, and a path pattern inside `mirror/<hostname>/<ns>/<type>/<version>/` is refused as inside a
+  package. Tested by `TestR_TF_019_AMirroredProviderIsNamedByItsOriginAddress` and the provider rows of
+  `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` (unit).
 
 ### R-TF-020 · Virtual repositories
 Priority: **P2** · Covers: PKG-TF-014
@@ -936,7 +993,7 @@ FULL.md; "Not offered" means Quader decided against it.
 | Entry | Decision | Where |
 |---|---|---|
 | PKG-TF-001 Registry repositories | Phase A (local), phase B (remote, virtual); one repository holds both kinds, no registry type | R-TF-001, Q-TF-1 |
-| PKG-TF-002 OpenTofu clients | Phase A; tested with the newest OpenTofu; the mirror snippet excludes `registry.opentofu.org` for `tofu` | R-TF-001, R-TF-012 |
+| PKG-TF-002 OpenTofu clients | Phase A; tested with the newest OpenTofu; the mirror snippet routes every provider of `tofu` through the remote | R-TF-001, R-TF-012 |
 | PKG-TF-003 State backend type | Deferred: the pipeline keeps its state in an `s3` bucket (Q-TF-19) | [Deferred](#deferred) |
 | PKG-TF-004 Module layout and deploy | Phase A as `PUT upload/modules/…` with a zip or tar.gz archive; the catalog's path `<version>.zip` is not offered | R-TF-004, Q-TF-6 |
 | PKG-TF-005 Module addresses | Phase A through a bound host; the repository key is never folded into the namespace | R-TF-002, R-TF-005, Q-TF-2 |
@@ -1502,6 +1559,71 @@ Status: **Decided by the development agent** (TF-9) — selected from the option
 **Choice:** (a). A version in the trash is not counted; restored after the promotion it is served under its publish's key until a
 reindex adds the primary key's signature (H-3045, [security page](../../security/terraform.md#what-this-does-not-cover)).
 **Applied in the spec:** R-TF-021.
+
+### Q-TF-42 · A remote's documents live 600 s and a missing version 300 s
+
+Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) 600 s for the discovery document, version lists and download answers, 300 s for a path the upstream does not have (chosen) | The format's `DefaultMetadataTTLSeconds` and `DefaultNotFoundTTLSeconds`, editable per remote | Two values | A provider's versions change rarely and a download answer of a version never; a new release shows within ten minutes; an `init` of many providers asks the upstream once per version | A release is visible up to ten minutes late |
+| (b) The platform's defaults | Nothing declared | None | One rule for every format | The platform's default revalidates the version lists more often than a registry's release rhythm needs |
+
+**Choice:** (a). **Rationale:** a version is immutable once listed, and the remote's stale entry is served while the upstream is down
+(R-REPO-024), so a longer period costs freshness only for a new release. **Applied in the spec:** R-TF-018.
+
+### Q-TF-43 · The probe of the mirror is a HEAD of a zip
+
+Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+
+R-TF-016 named the download answer as the probe. The network mirror has no download answer: a client reads `index.json`, then
+`<version>.json`, then the zip of its platform.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A `HEAD` of a zip starts its background download (chosen) | `Probes` names the route `terraform.mirror.archive` with `HEAD` | One declaration | The one request of the mirror that asks after a file without fetching it; the platform's probe answers it as for every format (R-REPO-065) | A client's `GET` of `<version>.json` starts nothing |
+| (b) `<version>.json` starts the download of every platform | A probe of a document | A probe of a document, which no format has | `init` gets every platform cached | A client asks for the document on every `init`: each would fetch every platform's zip, several megabytes per provider and platform |
+
+**Choice:** (a). **Applied in the spec:** R-TF-016.
+
+### Q-TF-44 · A remote answers service discovery with an empty document until it serves modules
+
+Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The discovery route serves every class; a remote's document is `{}` until TF-7 adds `modules.v1` (chosen) | `servicesOf` of [handlers.go](../../../internal/formats/terraform/handlers.go) names the protocols a class serves | None | A client that reads the host of a bound remote learns that it serves no registry protocol, and TF-7 adds one member | A document that names nothing |
+| (b) The route stays local until TF-7 | 405 on a remote | None | Nothing served that says nothing | TF-7 changes the route's classes and the kit's fixtures again |
+
+**Choice:** (a). A remote never names `providers.v1`: its providers keep their origin address and come through the mirror (R-TF-015).
+**Applied in the spec:** R-TF-002, R-TF-015.
+
+### Q-TF-45 · A remote's setup writes the mirror block, and the templates name their classes
+
+Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `SetupTemplate.Classes`, as `GuideSection.Classes`; the remote's templates write `provider_installation` and the credentials block of the mirror's host with its port (chosen) | A field and `formats.SetupTemplatesOf` in the core, the function `hostport`; the API renders a repository's templates of its class | An addition to the contract ([ADR-351](../../decisions.md#adr-351--setup-templates-name-the-classes-they-are-for-and-a-template-reads-a-urls-host-with-its-port)) | A remote's page shows what installs through it and no publish; a local one shows no mirror | One more field every format may set |
+| (b) Every template on every class, a comment naming the class | As Debian's remote snippet | None | No change of the core | A local repository's page shows a mirror it does not serve, and a remote's a publish it refuses |
+| (c) `TF_TOKEN_<host>` for the mirror's host | The variable of R-TF-009 | None | The same form as the local class | The mirror's host is the main host, usually with a port in a development setup, which no variable names |
+
+**Choice:** (a). **Applied in the spec:** R-TF-012; [architecture.md](../architecture.md) R-ARCH-008.
+
+### Q-TF-46 · No preset offers the mirror mode yet
+
+Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+
+R-TF-018 gave the OpenTofu Registry the modes `pullThrough` and `mirror`. A mirror mode lists every provider of the upstream; the
+provider registry protocol has no list of providers (the registry's own search API is not part of it), and the format declares no
+lister.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Both presets `pullThrough` only, until a lister of an upstream's providers is designed (chosen) | No `MirrorLister` | None | Nothing offered that cannot list | The OpenTofu Registry is not copied whole |
+| (b) A lister over the OpenTofu Registry's search API | An API outside the protocol | A client of a second API, per preset | Parity with other formats' mirror mode | Bound to one registry; any other upstream of the format has none |
+
+**Choice:** (a). **Applied in the spec:** R-TF-018.
 
 ## What this does not cover
 

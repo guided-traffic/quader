@@ -2541,8 +2541,14 @@ const createStates: Screen[] = [
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },
 ];
 
-/** The creation form of a Terraform repository (formats/terraform.md R-TF-013): the plain path, a local repository asks nothing else. */
-const terraformCreate: Screen[] = [{ id: 'new-terraform-local', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Local'), de: true }];
+/**
+ * The creation form of a Terraform repository (formats/terraform.md R-TF-013): the plain path, a local repository asks nothing else; a
+ * remote offers the two public registries, the Terraform Registry with the sentence of its terms (R-TF-018).
+ */
+const terraformCreate: Screen[] = [
+  { id: 'new-terraform-local', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-terraform-remote', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Remote'), de: true },
+];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
 const createForms: Screen[] = (['oci', 'npm', 'ansible', 'nuget', 'deb'] as const).flatMap((name) =>
@@ -5020,6 +5026,8 @@ export const screens: readonly Screen[] = [
   // A Terraform repository bound to no host: the sentence of how one is bound, and the publish (R-TF-012); then as a bound host answers.
   { id: 'setup-terraform-local', path: `${O}/repositories/modules/setup`, kinds: all, de: true },
   { id: 'setup-terraform-bound', path: `${O}/repositories/modules/setup`, kinds: ['power'], walk: boundSetup, de: true },
+  // A remote of the Terraform Registry: the network mirror and the credentials of its host, a provider by its origin address (R-TF-015).
+  { id: 'setup-terraform-remote', path: `${O}/repositories/terraform-registry/setup`, kinds: ['power'], de: true },
   // The top bar's search ends on a page of the main area, never in the admin area (Q-UI-390); the field shows the text.
   { id: 'search', path: '/ui/search?q=npm', kinds: all },
   // The registries of upstream and its two system repositories, each of these with the badge System (R-UI-193, Q-UI-902).

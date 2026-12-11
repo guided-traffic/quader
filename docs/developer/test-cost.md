@@ -1858,3 +1858,22 @@ and limits cases. Measured once on the development machine (`linux/arm64`, besid
 | Renders | `repository-terraform-details` and `package-version-terraform-provider` in the budget (9 pairs against 7), `setup-terraform-bound` one step more | about 16 s more in the job `ui-layout` (42 pictures at 0.378 s, section 3.5) [I] | a provider of two zips of about 200 bytes in the seed | the job `ui-layout`: about 16 s [I] |
 
 The limits case is the format's one case of R-LIM-039 and needs no client of another format; with 25 formats it stays in this leg.
+
+## 27. What a remote Terraform repository's providers add (TF-6, 2026-12-11)
+
+The remote class for providers: the verification, the network mirror, the purger, the remote's setup, a stub registry for the
+integration area and the e2e case. Measured once on the development machine (`linux/arm64`, beside other sessions' runs) [V] unless
+marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform` | `verifyRelease` signed, unsigned and six refusals, the download answer's zip, the two mirror documents, a version that does not verify answering `502` through the kit's host, the origin address | under 10 ms each [V]; the package 1.5 s against 1.2 s | a generated release of a few hundred bytes, the fixture key and one generated stray key | the job `unit tests`: nothing measurable |
+| Kit | the remote, delivery, catalogue and discovery checks of the remote class against the in-memory upstream | `TestR_ARCH_010_Conformance` 0.53 s against 0.26 s [V] | the same release | inside the line above |
+| Unit, `internal/api/v1` | the setup of an OpenTofu remote: the mirror's snippets, none of a local's | under 10 ms [V] | none | nothing measurable |
+| Unit, `web` | the remote's upstream offers both registries and the terms of the Terraform Registry | milliseconds [V] | fakes | the job `web`: nothing measurable |
+| Integration, `terraformremote` (shard c) | six tests: a version verified and fetched once; four refusals that store nothing (altered zip, altered `SHA256SUMS`, an unknown key, no keys asked for); a held version after the upstream dropped it; a `HEAD` of a zip that downloads in the background; the token to the registry and to no release host; the purger | 10.95 s for the package, about 28 s with the start of the stack's lock [V] | the stub of `test/terraformstub` in process: one provider, two platforms, zips of a few hundred bytes | shard c: about 11 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+| e2e, set `terraform` | `TestTerraformMirror`: one remote, two `init` through the mirror (newest Terraform and OpenTofu), the stub's count of zips | go test 2.1 s; the stub's image and its start 38 s; the step 88 s against 57 to 69 s [V] | one zip of a few hundred bytes and the stub's documents | only the leg `e2e (terraform)`, which starts on the format's own files |
+| Renders | `new-terraform-remote` and `setup-terraform-remote`, outside the budget: they render on a change of the format and in the nightly | 24 pictures (18 of the form in three states, 6 of the setup); locally 24.4 s and 8.2 s for the two screens [V], about 9 s in the job `ui-layout` at 0.378 s a picture [I] | the seed's remote `terraform-registry`, no file | nothing on a push that leaves the format alone |
+
+The verification and the refusals are each tested once, in process, at the integration tier; the e2e case shows only what a client does
+differently through a mirror. With 25 formats the case stays in this leg, and the stub starts only for the set `terraform`.

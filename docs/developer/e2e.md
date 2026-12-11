@@ -4611,6 +4611,7 @@ the first line of `<cli> version` with the pins.
 | `TestTerraformClients` | [terraform_clients_test.go](../../test/e2e/terraform_clients_test.go) | each pod runs the release its pin names, reaches the bound host on 443 and the edge's port with the edge's certificate verified, and starts every command in a clean home |
 | `TestTerraformModules` | [terraform_modules_test.go](../../test/e2e/terraform_modules_test.go) | the publish snippet uploads two modules with curl; Terraform 1.5.7 and the newest Terraform install both with the snippet of `TF_TOKEN_<host>`, the newest OpenTofu with the snippet of the credentials block of `~/.tofurc`; the second module is published as `Acme_Corp/Net-Work_2/aws` and asked for as `ACME_corp/net-WORK_2/aws`, so the path each client writes for upper case, `_` and `-` is folded by the registry (R-TF-003); each archive is read through the grant of `X-Terraform-Get` |
 | `TestTerraformProviders` | [terraform_providers_test.go](../../test/e2e/terraform_providers_test.go) | the publish snippet uploads the release directory of `acme/inventory` 0.3.0, unchanged (a zip for `linux_amd64` and one for `linux_arm64`, each a shell script of about 60 bytes, and the manifest); each client installs it with the snippet of its setup, names the key ID the publish answers and `listTerraformSigningKeys` lists as the signer, unpacks the zip of its own platform, and writes both `zh:` and that zip's `h1:` into its lock file; no case alters the signature ([Q-TF-38](../spec/formats/terraform.md#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature)) |
+| `TestTerraformMirror` | [terraform_mirror_test.go](../../test/e2e/terraform_mirror_test.go) | a remote of the Terraform registry test upstream (below); the newest Terraform and the newest OpenTofu each write the snippet `<client>.mirror.configure`, require `<stub host>/hashicorp/null` with the snippet `<client>.mirror-provider.install` and run `init`: each writes the provider, version 3.2.4 and its `h1:` into its lock file (the log shows `Installed … v3.2.4 (verified checksum)`); the stub served the zip once for both clients (R-TF-012 item 5, R-TF-015) |
 | `TestTerraformLimits_R_LIM_021_R_LIM_039_…` | [terraform_limits_test.go](../../test/e2e/terraform_limits_test.go) | the set's case of the download limits (R-LIM-039): a module in `e2e/terraform-limits`, a rule of one byte an hour for every technical token, the versions document and `awaitFlush`; each client's `init` is refused at the archive and prints `bad response code: 429.` without the reason, once, exit 1 (`noteRefusal`, a row of the manual's table) |
 
 Measured locally on `linux/arm64` on 2026-12-11 (`make e2e SET=terraform` on a fresh `make dev-up`, beside a lint run): the go test of
@@ -4620,6 +4621,17 @@ replica's index has the rule, 2.1 s for two rounds of the charge buffer, three r
 modules' is deleted, and the publish, 2.2 s; the cases 1.0 s, 0.2 to 0.3 s per `init` of the provider). The whole step with the driver and the three pods 57 s. A second run the same day, on the release
 `make dev-up` had upgraded to a newer image: the set 16.4 s (the clients 2.5 s, the limits 7.0 s, the modules 2.1 s, the providers 4.2 s),
 the step 69 s. Data under 3 KB (three module archives of about 200 bytes, two provider zips of about 200 bytes and the manifest).
+A run on 2026-12-11 with `TestTerraformMirror` (`make e2e SET=terraform` on a fresh `make dev-up` of the worktree's own cluster): the
+set 16.4 s, `TestTerraformMirror` 2.1 s (0.8 s Terraform, 0.5 s OpenTofu); the stub's image and its start before the tests 38 s, the
+step 88 s. The mirror case adds one zip of a few hundred bytes and the stub's documents of a few kilobytes.
+
+The remote's upstream is the Terraform registry test upstream of [test/terraformstub](../../test/terraformstub)
+(`make terraform-stub-image`, [deploy/dev/terraformstub.yaml](../../deploy/dev/terraformstub.yaml), started by the block `TF-6
+terraform-stub` of `e2e.sh` for the set `terraform`): the registry on `terraformstub.<namespace>.svc` and its release hosts on three
+Services of their own, so that the download answer names hosts other than the registry's, as the public registry's does. What the
+remote verifies and refuses is tested at the integration tier ([test/integration/terraformremote](../../test/integration/terraformremote));
+the case shows only that the clients install through the mirror.
+
 The CI token of a job reading through the grant is no client's behaviour and is tested once in the integration area `terraformlocal`
 (`TestR_TF_009_ACITokenReadsThroughTheGrant`, 3.3 s alone, 6.4 s in a run of the area).
 

@@ -1,12 +1,19 @@
 # Terraform and OpenTofu
 
-Install and publish Terraform modules and providers with Terraform and OpenTofu, and rotate the key that signs a repository's providers.
+Install and publish Terraform modules and providers with Terraform and OpenTofu, cache a public registry's providers, and rotate the key that signs a repository's providers.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the modules and providers you publish, each provider version signed with the repository's own key | by a host your operator binds to the repository: `<host>/<namespace>/<name>/<system>`, `<host>/<namespace>/<type>` |
+| Remote | the providers of a public registry, each version verified before it is fetched | through the network mirror of the CLI configuration; the provider keeps its address, such as `registry.terraform.io/hashicorp/null` |
+
+**Set up client** renders the snippets of both clients for the repository you look at. Terraform reads `~/.terraformrc`, OpenTofu `~/.tofurc`.
 
 ![Set up client of a Terraform repository bound to a host: the host as its address, the client, the token and the step Configure with the host's token variable](../shots/setup-terraform.light.png)
 
 ## Configure the client
 
-A module's or a provider's address starts with the host of its registry, so a local Terraform repository answers on a host the installation binds to it. One host serves one repository; **Set up client** names it, or says that none is bound yet. Terraform 1.5 and later and OpenTofu 1.6 and later are supported; Terraform 1.5.7, the newest Terraform and the newest OpenTofu are tested.
+A module's or a provider's address starts with the host of its registry, and the clients ask that host's root where the registry is. A local Terraform repository therefore answers on a host the installation binds to it (`endpoints.<name>.hostRoots` of the installation's values). One host serves one repository; **Set up client** names it, or says that none is bound yet. Terraform 1.5 and later and OpenTofu 1.6 and later are supported; Terraform 1.5.7, the newest Terraform and the newest OpenTofu are tested.
 
 The clients read the token of a host from the variable `TF_TOKEN_<host>`: dots become `_` and hyphens `__`.
 
@@ -35,7 +42,7 @@ A host with a port takes no variable; **Set up client** then shows the `credenti
 
 ## Install and publish
 
-`terraform init` (`tofu init`) asks the registry for the versions, picks the newest the constraint allows and fetches it. A provider comes as the zip of your platform with its `SHA256SUMS` and Quader's signature. The client checks both and prints the key ID beside the provider. `.terraform.lock.hcl` records the zips' hashes; commit it.
+`terraform init` (`tofu init`) asks the registry for the versions, picks the newest the constraint allows and fetches it. A provider comes as the zip of your platform with its `SHA256SUMS` and Quader's signature. The client checks both and prints the key ID beside the provider. `.terraform.lock.hcl` records the `zh:` hash of every platform and the `h1:` hash of the one installed; commit it.
 
 ```sh
 tar -czf network.tar.gz -C ./network .
@@ -43,7 +50,7 @@ curl -fsS -H "Authorization: Bearer ${QUADER_TOKEN}" -T network.tar.gz \
   "https://quader.example.com/api/terraform/infra/tf-local/upload/modules/acme/network/aws/1.2.0"   # example
 ```
 
-A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<namespace>/<type>/<version>`: the zip of every platform, the manifest and, where the release has them, its `SHA256SUMS` and signature. **Set up client** shows the loop over a goreleaser `dist` directory.
+A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<namespace>/<type>/<version>`: the zip of every platform, the manifest and, where the release has them, its `SHA256SUMS` and signature. **Set up client** shows the loop over a goreleaser `dist` directory. Quader writes and signs the version's `SHA256SUMS` itself.
 
 | What happens | Answer |
 |---|---|
@@ -53,6 +60,34 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
 
 Installing needs read, publishing deploy. The version's page lists a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+
+## A remote repository: providers of a public registry
+
+Create a remote and pick **Terraform Registry** or **OpenTofu Registry**; the form shows the Terraform Registry's terms beside it. Then point the clients at the remote's mirror:
+
+```shell
+cat >>~/.terraformrc <<EOF
+provider_installation {
+  network_mirror {
+    url = "https://quader.example.com/api/terraform/infra/terraform-registry/mirror/v1/"
+  }
+}
+credentials "quader.example.com" {
+  token = "${QUADER_TOKEN}"
+}
+EOF
+```
+
+A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line. A version that fails answers `502 terraform_upstream_unverified` and nothing of it is stored. A zip is fetched once, and served from Quader after the registry dropped the version.
+
+The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from. A remote serves no modules yet.
+
+| What happens | Why | What to do |
+|---|---|---|
+| `init` still asks the public registry | the CLI configuration has no `provider_installation` block, or the client reads another file | append the snippet's block to the file the client reads |
+| `401` from the mirror | no `credentials` block with a valid token for the mirror's host | write the block again as the snippet spells it |
+| `404` for a provider | its hostname is not the remote's registry | install it through a `direct` block or a remote of its registry |
+| `502 terraform_upstream_unverified` | the registry's release did not verify | pin another version and tell your administrator |
 
 ## The signing key
 
@@ -75,3 +110,4 @@ A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), wi
 - `terraform login` and `tofu login`: use the token variable.
 - A state backend: keep the state in a bucket of its own.
 - A reindex from the repository's page: use the API.
+- Modules through a remote repository.

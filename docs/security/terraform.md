@@ -1,8 +1,9 @@
 # Terraform: modules, providers, the signing key, discovery and the download grant
 
 Status: built for the local class's modules and providers ([R-TF-002 to R-TF-008, R-TF-010 and
-R-TF-011](../spec/formats/terraform.md)); the developer view is [terraform.md](../developer/terraform.md). Remotes, virtual repositories
-and key rotation are specified on the same spec page and are not built; this page covers what runs.
+R-TF-011](../spec/formats/terraform.md)), and the remote class's providers through the network mirror (R-TF-015 to R-TF-019); the
+developer view is [terraform.md](../developer/terraform.md). Remote modules, virtual repositories and key rotation are specified on the
+same spec page and are not built; this page covers what runs.
 
 Perspective: what a caller can put into a local Terraform repository through the two upload routes, what stands between an uploaded
 archive or provider release and the stored rows, what Quader signs and with which key, where that key lives, what a reader gets back on a
@@ -184,6 +185,28 @@ ones included ([Q-TF-57](../spec/formats/terraform.md#q-tf-57--the-reindex-rebui
 It never rewrites a stored file and never signs a `SHA256SUMS` it did not check; it adds only the signature of a key that signs now to a
 version it proved.
 
+## A remote's upstream
+
+A remote fetches a provider version from its upstream only through the verification of R-TF-016
+([mirror_verify.go](../../internal/formats/terraform/mirror_verify.go), called by `BeforeArtifact` of
+[remote.go](../../internal/formats/terraform/remote.go)), which does what Terraform does when it installs from a registry:
+
+```
+download answer ──keys──▶ signature over SHA256SUMS ──▶ line of the zip == shasum ──▶ zip's SHA-256 checked while it is fetched
+        │ (no keys: SHA256SUMS alone)        │ fails: 502, nothing stored          │ fails: 502          │ fails: nothing stored
+```
+
+- The answer must name the platform asked for and the zip by the name R-TF-006 gives it, so the file a client asks for is the file the
+  upstream signed; its URLs must be `http` or `https` without user information.
+- The remote's credential goes to the upstream's host only; the zips, `SHA256SUMS` and its signature come from the extra hosts of the
+  remote, which never receive it (`sendCredentials: false` in both presets). A path whose `<hostname>` is not the upstream's is `404`
+  before anything is fetched.
+- A stored zip is checked as an uploaded one ([provider_zip.go](../../internal/formats/terraform/provider_zip.go)) and is served with the
+  `h1:` and `zh:` hashes the client writes into its lock file. Once stored, Quader's members and visibility decide who reads it; the
+  upstream's terms bound only what the remote fetches.
+- The version's row names the fingerprint of the key that verified its `SHA256SUMS` (`tf_versions.signed_by`), none for an upstream that
+  returned no keys.
+
 ## What this does not cover
 
 ### H-2961 · A download grant works for whoever holds its URL until it expires
@@ -221,8 +244,37 @@ client installs it under that key ID. A reindex adds the primary key's signature
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 
-Live with TF-5, for a bound host with a port only. The snippet `terraform.configure.terraformrc` or `tofu.configure.tofurc` appends a
+Live with TF-5, for a bound host with a port only, and with TF-6 for every remote: its snippet `<client>.configure.mirror` writes the
+credentials block of the mirror's host in every case. The snippet `terraform.configure.terraformrc` or `tofu.configure.tofurc` appends a
 `credentials` block with the reader's token expanded to `~/.terraformrc` or `~/.tofurc`, mode `0600`. The file keeps the token after the
 shell ends, until the reader removes the block or the token expires; a backup of the home or a second user with the reader's rights reads
 it. A host on 443 takes `TF_TOKEN_<host>` instead and writes nothing. In a CI job the block is in the job's home and the token is revoked
 as the job's last step; a job that fails before that step leaves the token valid until its lifetime ends (R-CI-016).
+
+### H-3040 · The extra hosts of the two presets are not confirmed against the registries' live answers
+
+Live with R-TF-018 (TF-6), for a remote of either preset. The hosts are those the download answers were seen to name on 2026-12-10;
+the GitHub release-asset hosts a redirect reaches are not verified. A host the live answers name and the list lacks refuses the fill
+(the egress rule, a failure and not an exposure); a host the list names and the registry never uses lets a download answer of that
+registry send the remote there. The zip is still held to the verified `SHA256SUMS`.
+
+### H-3041 · The upstream's signature of a remote's version is not kept as a signature of the role registry
+
+Live with R-TF-016 (TF-6). The signature verifies at the fill and the key's fingerprint is recorded, but no stored signature of the role
+`registry` (signatures.md R-SIG-002) is attached: a remote version's signature panel shows none, and the signature gate of the
+repository judges its zips as it judges every item of the format (`GateNone`). What the panel or an audit of a remote's versions says
+about their origin rests on the fingerprint in the database alone.
+
+### H-3042 · An upstream that returns no keys is trusted on its TLS connection alone
+
+Live with R-TF-016 (TF-6), real for an upstream that signs nothing (registry.opentofu.org answers some providers without keys). The zip
+is held to the `SHA256SUMS` of the same upstream, which proves only that the two answers agree: whoever answers as the upstream on the
+remote's TLS connection (a compromised registry, an interception proxy whose CA the installation trusts through
+`proxy.outbound.tls.ca_files`) serves any provider. A client installing from that registry directly has the same exposure.
+
+### H-3043 · The keys a remote verifies with come from the answer they verify
+
+Live with R-TF-016 (TF-6). The keys are the download answer's own, as for a client that installs from the registry: the check proves
+that the upstream signed what it served, not who published the provider. A registry that is compromised or serves a provider under a
+publisher's name with its own key passes, and the version is stored and served to every reader of the remote. A remote pins no key of a
+publisher.

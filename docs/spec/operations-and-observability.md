@@ -1023,6 +1023,7 @@ this table before it lands:
 | NuGet | `DownloadUnitVersion` | a version's `.nupkg`, with its symbols package where one caller fetches both at once | the row's run | the version's package |
 | Ansible Galaxy | `DownloadUnitVersion` | a collection version's archive; a role's archive | the row's run | the version's archive |
 | Debian | `DownloadUnitVersion` | one binary package's file (an `apt install` of ten packages is ten downloads); a source package's `.dsc` with its tarballs, which classify as the source's name and version | the row's run | the version's file |
+| Terraform | `DownloadUnitFile` | one platform's zip of a provider version, the one a client installs (formats/terraform.md R-TF-016); the documents the remote verifies it by are metadata | the row's run | the version's zips |
 | generic | none (no class remote, R-GENERIC-001) | one file, if it ever gains the class | — | — |
 | the vulnerability database | (OCI) | — | — | the database task's run (origin `scanner_database`), one unit named as its image and tag |
 
