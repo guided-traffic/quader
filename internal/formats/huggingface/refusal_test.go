@@ -11,15 +11,22 @@ import (
 )
 
 // TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer: the Hub's 401 or 403 with GatedRepo is the format's own 403 GatedRepo, rendered in
-// the Hub's shape with the format's message and none of the upstream's; its 401 with RepoNotFound is missing (the engine's 404 with a
-// negative entry); every other 401 or 403, a 403 with RepoNotFound included, reads nothing and stays the engine's 502 (R-HF-010,
-// repositories-and-proxy.md R-REPO-078 rule 3). Unit tier, microseconds, no data.
+// the Hub's shape with the format's message and none of the upstream's; its 401 with RepoNotFound, or with the Hub's message and no code
+// (its answer to an anonymous request for an unknown model), is missing (the engine's 404 with a negative entry); every other 401 or
+// 403, a 403 with RepoNotFound, the 401 of a refused credential and a 401 without the Hub's headers included, reads nothing and stays the
+// engine's 502 (R-HF-010, repositories-and-proxy.md R-REPO-078 rule 3). Unit tier, microseconds, no data.
 func TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer(t *testing.T) {
 	file := formats.Path{Path: FilePath("acme/tiny", keptCommit, "model.safetensors")}
 	info := formats.Path{Path: ModelInfoPath("acme/tiny")}
 	hub := func(code string) http.Header {
 		h := http.Header{}
-		if code != "" {
+		switch code {
+		case "":
+		case "login": // the Hub's 401 to an anonymous request for an unknown model, without X-Error-Code
+			h.Set(headerErrorMessage, "Invalid username or password.")
+		case msgBadCredential: // its 401 to a credential it does not know
+			h.Set(headerErrorMessage, msgBadCredential)
+		default:
 			h.Set(headerErrorCode, code)
 			h.Set(headerErrorMessage, "Access to model acme/tiny is restricted. <script>")
 		}
@@ -37,6 +44,8 @@ func TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer(t *testing.T) {
 		{"gated 403 of the model info", info, http.StatusForbidden, codeGatedRepo, false, true},
 		{"gated without a path", formats.Path{}, http.StatusForbidden, codeGatedRepo, false, true},
 		{"anonymous 401 of a private model", info, http.StatusUnauthorized, codeRepoNotFound, true, false},
+		{"anonymous 401 of an unknown model, without a code", info, http.StatusUnauthorized, "login", true, false},
+		{"401 of a credential the Hub does not know", file, http.StatusUnauthorized, msgBadCredential, false, false},
 		{"403 with RepoNotFound", info, http.StatusForbidden, codeRepoNotFound, false, false},
 		{"refused credential", file, http.StatusUnauthorized, "", false, false},
 		{"another code", file, http.StatusForbidden, "EgressLimitReached", false, false},

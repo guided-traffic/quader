@@ -16,16 +16,26 @@ var (
 // codeGatedRepo is the Hub's X-Error-Code of a gated model the account has not accepted (R-HF-010).
 const codeGatedRepo = "GatedRepo"
 
+// msgBadCredential is the Hub's X-Error-Message of a 401 to a credential it does not know; huggingface_hub reads a 401 without
+// X-Error-Code as a missing repository unless it carries this message (hf_raise_for_status).
+const msgBadCredential = "Invalid credentials in Authorization header" //nolint:gosec // G101: the Hub's message of a refusal, not a credential
+
 // ReadRefusal reads the Hub's 401 and 403 (R-HF-010, repositories-and-proxy.md R-REPO-078 rule 3). GatedRepo, with either status, is the
-// format's own 403 GatedRepo; a 401 with RepoNotFound (the Hub's answer to an anonymous request for a private or unknown model) is the
-// upstream's 404, with a negative entry. Every other 401 or 403 is the engine's 502 upstream_auth_failed: a refused credential is the
-// administrator's to fix. Only the code is read from the upstream, never its message, so no upstream text reaches a client.
+// format's own 403 GatedRepo. A 401 with RepoNotFound, or with the Hub's X-Error-Message and no X-Error-Code (the Hub's answer to an
+// anonymous request for an unknown model, "Invalid username or password.", seen on 2026-12-11), is the upstream's 404, with a negative
+// entry. Every other 401 or 403, the Hub's 401 of a credential it does not know and a 401 without the Hub's headers among them, is the
+// engine's 502 upstream_auth_failed: a refused credential is the administrator's to fix. The upstream's message only tells the two 401
+// apart; no upstream text reaches a client.
 func (remoteAdapter) ReadRefusal(p formats.Path, status int, header http.Header) formats.UpstreamRefusal {
 	switch strings.TrimSpace(header.Get(headerErrorCode)) {
 	case codeGatedRepo:
 		return formats.UpstreamRefusal{Err: gatedRepo(modelOf(p))}
 	case codeRepoNotFound:
 		if status == http.StatusUnauthorized {
+			return formats.UpstreamRefusal{Missing: true}
+		}
+	case "":
+		if msg := strings.TrimSpace(header.Get(headerErrorMessage)); status == http.StatusUnauthorized && msg != "" && msg != msgBadCredential {
 			return formats.UpstreamRefusal{Missing: true}
 		}
 	}

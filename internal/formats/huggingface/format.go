@@ -99,13 +99,15 @@ func (Format) Descriptor() formats.Descriptor {
 			DefaultMetadataTTLSeconds: &metadataTTL,
 			DefaultNotFoundTTLSeconds: &notFoundTTL,
 			DefaultMaxArtifactBytes:   &maxArtifact,
-			// A file is verified against its commit's listing whatever integrity.checksumPolicy says (Q-HF-9).
-			ChecksumAlwaysVerified: true,
-			Layout:                 Layout,
-			ProtocolBasePath:       "/api/huggingface/{project}/{key}/",
-			PatternSubject:         formats.SubjectName,
-			PackageNames:           true,
-			SettingsSchema:         settingsSchema,
+			// A file is verified against its commit's listing whatever integrity.checksumPolicy says (Q-HF-9); require would refuse
+			// every file in git, whose listing names a git blob SHA-1 and no SHA-256, and with it every model (Q-HF-34).
+			ChecksumAlwaysVerified:     true,
+			ChecksumRequireUnsupported: true,
+			Layout:                     Layout,
+			ProtocolBasePath:           "/api/huggingface/{project}/{key}/",
+			PatternSubject:             formats.SubjectName,
+			PackageNames:               true,
+			SettingsSchema:             settingsSchema,
 			// huggingface_hub prints the member error of a refusal (R-HF-010); a Bastion answers in the same shape (Q-HF-10).
 			// The headers of the Hub's answers every reader of an answer may receive: the commit, a file's identity and size, and the
 			// code and message of a refusal, which huggingface_hub prints (R-HF-006, R-HF-010). paths-info reads with a form (R-HF-005),

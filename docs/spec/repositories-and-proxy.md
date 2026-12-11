@@ -4374,7 +4374,7 @@ Priority: **MVP** · Covers: RMT-022
 | `integrity.checksumPolicy` | Behavior |
 |---|---|
 | `verify-if-available` (default) | A mismatch refuses the artifact. Without an announced digest the computed digests are recorded and the artifact is accepted. |
-| `require` | Also refuses an artifact without an announced SHA-256 or stronger digest. A format whose upstream announces none (NuGet before R-NUGET-029) declares the policy unsupported in the catalog (`ChecksumRequireUnsupported`); creating or updating a remote repository of it with `require` answers 422 `not_applicable` at `/remote/integrity/checksumPolicy` (Q-ARCH-269). |
+| `require` | Also refuses an artifact without an announced SHA-256 or stronger digest. A format whose upstream announces none for some of its artifacts (NuGet before R-NUGET-029; Hugging Face, whose files in git carry a SHA-1 alone, [Q-HF-34](formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format)) declares the policy unsupported in the catalog (`ChecksumRequireUnsupported`); creating or updating a remote repository of it with `require` answers 422 `not_applicable` at `/remote/integrity/checksumPolicy` (Q-ARCH-269). |
 | `ignore` | Announced digests are not compared. |
 | `pass-through` | As `ignore`; for formats with separate checksum files, the upstream's checksum files are served unchanged. |
 

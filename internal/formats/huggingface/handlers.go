@@ -85,13 +85,25 @@ func resolveRevision(ctx context.Context, h formats.Host, rq *formats.Request, i
 	case !found && rev == "":
 		return revisionInfo{}, repoNotFound(id)
 	case !found:
-		return revisionInfo{}, revisionNotFound(id, rev)
+		return revisionInfo{}, missingRevision(ctx, h, rq, id, rev)
 	}
 	got, err := infoCommit(info)
 	if err != nil {
 		return revisionInfo{}, err
 	}
 	return revisionInfo{commit: got, info: info}, nil
+}
+
+// missingRevision is the answer to a revision the upstream does not have (R-HF-010): 404 RevisionNotFound when the model exists, 404
+// RepoNotFound when the upstream does not have the model either. The upstream's 404 of a revision reaches the format as a missing
+// document whatever its X-Error-Code said, so the model info of the default branch tells the two apart; huggingface_hub asks every model
+// by a revision (revision/main, resolve/main) and would otherwise report an unknown model as an unknown revision.
+func missingRevision(ctx context.Context, h formats.Host, rq *formats.Request, id, rev string) error {
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: ModelInfoPath(id)}, "")
+	if _, found, err := documentBytes(ctx, doc, err); err == nil && !found {
+		return repoNotFound(id)
+	}
+	return revisionNotFound(id, rev)
 }
 
 // readListing reads the listing of a commit (R-HF-005): from the replica's cache of listings, else every stored page in order, each

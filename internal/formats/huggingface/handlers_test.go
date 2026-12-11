@@ -206,6 +206,15 @@ func TestR_HF_012_DownloadFilesMatchesAsFromPretrainedReads(t *testing.T) {
 	}
 }
 
+// TestR_HF_007_NoChecksumPolicyButTheDefaultApplies: every file is verified whatever the policy says, so ignore and pass-through are not
+// applicable, and require is not either: a file in git announces no SHA-256 and would be refused, config.json of every model with it
+// (R-HF-007, Q-HF-9, Q-HF-34). The repository validation's 422 for each is its own test's. Unit tier, microseconds.
+func TestR_HF_007_NoChecksumPolicyButTheDefaultApplies(t *testing.T) {
+	if d := New().Descriptor(); !d.ChecksumAlwaysVerified || !d.ChecksumRequireUnsupported {
+		t.Errorf("ChecksumAlwaysVerified %t, ChecksumRequireUnsupported %t, want both", d.ChecksumAlwaysVerified, d.ChecksumRequireUnsupported)
+	}
+}
+
 // TestR_HF_007_AFileThatIsNotTheListingsIsNotStored: the fill inspection holds a git file to the git blob digest and every file to the
 // size the commit's listing names, and refuses a different file with upstream_integrity_mismatch; a listing no longer at hand refuses as
 // retryable (R-HF-007). Unit tier, microseconds; files of a few dozen bytes.
@@ -240,6 +249,27 @@ func TestR_HF_007_AFileThatIsNotTheListingsIsNotStored(t *testing.T) {
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Kind != errs.UpstreamFailed || e.Code == errs.CodeUpstreamIntegrityMismatch {
 		t.Errorf("a listing not at hand: %v", err)
+	}
+}
+
+// TestR_HF_010_AnUnknownModelIsNoUnknownRevision: a model the upstream does not have answers 404 RepoNotFound also when it is asked by a
+// revision, as huggingface_hub asks every model (revision/main, resolve/main); a revision a known model lacks answers 404
+// RevisionNotFound (R-HF-010). Unit tier, milliseconds, no data.
+func TestR_HF_010_AnUnknownModelIsNoUnknownRevision(t *testing.T) {
+	h := remoteHost(upstream(), formattest.HostOptions{})
+	for p, code := range map[string]string{
+		"api/models/acme/unknown/revision/main":      codeRepoNotFound,
+		"acme/unknown/resolve/main/config.json":      codeRepoNotFound,
+		"api/models/" + testModel + "/revision/nope": codeRevisionNotFound,
+		testModel + "/resolve/nope/config.json":      codeRevisionNotFound,
+	} {
+		resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != code {
+			t.Errorf("%s: %d %q, want 404 %s: %s", p, resp.Code, resp.Header().Get(headerErrorCode), code, resp.Body.String())
+		}
 	}
 }
 

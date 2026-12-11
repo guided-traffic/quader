@@ -301,14 +301,18 @@ Priority: **P2** · Covers: PKG-HF-007
 
 Status: **Built** (HF-12): [inspect.go](../../../internal/formats/huggingface/inspect.go); unit `TestR_HF_007_AFileThatIsNotTheListingsIsNotStored`.
 The fill inspection reads the listing from the replica's cache (Q-HF-18); a listing the cache no longer holds refuses the fill as
-retryable (502 `upstream_failed`). The integration criteria are HF-3's.
+retryable (502 `upstream_failed`). `require` is not applicable (HF-3, unit `TestR_HF_007_NoChecksumPolicyButTheDefaultApplies`); the
+integration criteria are HF-3's.
 
 - An LFS file is verified against the SHA-256 of its listing entry, as a strong announced digest (R-REPO-041): a mismatch stores nothing,
   cuts the leader's client before the withheld tail and answers its followers 502 `upstream_integrity_mismatch`.
 - A git file is verified against its git blob SHA-1 (`SHA-1("blob <size>\0" ‖ content)`) by the format's fill inspection
   (`InspectFill`), with the same outcome on a mismatch.
-- `integrity.checksumPolicy` `ignore` and `pass-through` are refused on the format (422 `not_applicable`, `ChecksumAlwaysVerified`);
-  `require` holds for every file ([Q-HF-9](#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1)).
+- `integrity.checksumPolicy` is `verify-if-available`: every file is verified whatever it says
+  ([Q-HF-9](#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1)), so `ignore` and `pass-through` are
+  refused (422 `not_applicable`, `ChecksumAlwaysVerified`), and so is `require` (`ChecksumRequireUnsupported`): a file in git announces no
+  SHA-256 and would be refused, the `config.json` of every model with it
+  ([Q-HF-34](#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format)).
 
 Acceptance criteria (unit for the git blob digest; integration, `huggingfaceremote`, for both mismatches: the stub serves one wrong byte,
 the client's connection is cut, nothing is stored, a second request fetches again).
@@ -351,16 +355,18 @@ Priority: **P2** · Covers: PKG-HF-018
 Status: **Built** (HF-12): the shape, `RepoNotFound`, `RevisionNotFound`, `EntryNotFound` with `X-Repo-Commit` and the rate limit's
 headers, Quader's and the upstream's ([errors.go](../../../internal/formats/huggingface/errors.go), unit
 `TestR_HF_010_ErrorsTakeTheHubsShape`); the two rows of an upstream refusal through the engine's reader of R-REPO-078 rule 3
-([refusal.go](../../../internal/formats/huggingface/refusal.go), unit `TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer`). Only the
-upstream's code is read, never its message. A 403 with `RepoNotFound` and every other 401 or 403 stay the engine's 502
-`upstream_auth_failed`. The integration criterion is HF-3's.
+([refusal.go](../../../internal/formats/huggingface/refusal.go), unit `TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer`). The
+upstream's message serves only to tell the Hub's 401 without a code from its 401 of a refused credential; no upstream text reaches a
+client. A 403 with `RepoNotFound`, a 401 of a refused credential and every other 401 or 403 stay the engine's 502 `upstream_auth_failed`.
+A model the upstream does not have answers `RepoNotFound` also when it is asked by a revision (unit
+`TestR_HF_010_AnUnknownModelIsNoUnknownRevision`). The integration criterion is HF-3's.
 
 Every error on a route of the format carries the body `{"error": "<message>"}` and the headers `X-Error-Message: <message>` and, where a
 row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer)):
 
 | Case | Status | `X-Error-Code` |
 |---|---|---|
-| No such model at the upstream, or a model the caller may not read in the Quader repository (R-AUTHZ-016) | 404 | `RepoNotFound` |
+| No such model at the upstream, also when it is asked by a revision, or a model the caller may not read in the Quader repository (R-AUTHZ-016) | 404 | `RepoNotFound` |
 | The upstream answers 401 to a model route without `X-Error-Code` and with a message other than `Invalid credentials in Authorization header`: an anonymous request for an unknown model, answered `Invalid username or password.` [V-live 2026-12-11]; for a private one the same is expected [NV] | 404 | `RepoNotFound` |
 | No such revision | 404 | `RevisionNotFound` |
 | No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
@@ -932,6 +938,23 @@ Xet signal (`X-Xet-Hash`, `X-Xet-Refresh-Route`, `Link rel="xet-auth"`), `siblin
 request that carries `Authorization` (400), and an account that has not accepted a gated model gets 403 `GatedRepo`.
 
 **Applied in the spec:** R-HF-017; R-HF-010's row of an anonymous 401; the client table.
+
+### Q-HF-34 · `checksumPolicy: require` is not applicable to the format
+
+Status: **Decided by the development agent** (HF-3) — selected from the options below; it stands until the owner objects.
+
+R-REPO-041's `require` refuses an artifact without an announced SHA-256 or stronger digest. The Hub announces a SHA-256 for an LFS file
+alone; a file in git carries its git blob SHA-1, which the format checks (R-HF-007). A remote with `require` would refuse `config.json`
+and every other file in git, so that no model loads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The catalog fact `ChecksumRequireUnsupported`, as NuGet's: creating or updating a remote with `require` answers 422 `not_applicable` (chosen) | One fact; the refusal at the setting names the cause; every file is verified whatever the policy (`ChecksumAlwaysVerified`) | `require` cannot be chosen, also for a model of LFS files alone |
+| (b) The engine counts the format's git blob check as meeting `require` | `require` usable | Weakens R-REPO-041's "SHA-256 or stronger" for one format; an engine change for a setting that adds nothing here |
+| (c) `require` left as it is | No change | A remote that serves no model, found at the first download |
+
+**Choice:** (a). Every file of the format is compared with its commit's listing before a client receives its last byte, so `require`
+would add nothing but the refusal. **Applied in the spec:** R-HF-007; R-REPO-041's `require` row.
 
 ## What this does not cover
 
