@@ -104,6 +104,7 @@ describe('Image facts', () => {
 
   it('R-OCI-041 the word for the kind, the digest cut in the middle, a duration as docker inspect writes it', () => {
     expect(kindWord('helm-chart')).toBe('Helm chart');
+    expect(kindWord('model')).toBe('Model');
     expect(kindWord('something')).toBe('Other artifact');
     expect(cutDigest(D(12))).toBe('sha256:1212121212…121212');
     expect(duration(90_000_000_000)).toBe('1m30s');

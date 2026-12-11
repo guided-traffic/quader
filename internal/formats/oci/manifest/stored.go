@@ -24,7 +24,8 @@ func ImageBlobs(m *Manifest) []byte {
 		return nil
 	}
 	desc := func(d Descriptor) rows.BlobDescriptor {
-		return rows.BlobDescriptor{Digest: d.Digest, MediaType: d.MediaType, Size: d.Size, Foreign: d.Foreign()}
+		path, cut := clipTo(d.Path, rows.MaxLayerPath)
+		return rows.BlobDescriptor{Digest: d.Digest, MediaType: d.MediaType, Size: d.Size, Foreign: d.Foreign(), Path: path, PathCut: cut}
 	}
 	out := rows.ImageBlobs{Layers: make([]rows.BlobDescriptor, 0, min(len(m.Layers), rows.MaxLayers))}
 	if m.Config != nil {
@@ -34,8 +35,9 @@ func ImageBlobs(m *Manifest) []byte {
 	used := 512
 	for i, l := range m.Layers {
 		d := desc(l)
-		// The JSON of a descriptor: its strings quoted (the parser admits no character json escapes) and its keys and number.
-		used += len(d.Digest) + len(d.MediaType) + 80
+		// The JSON of a descriptor: its strings quoted (the parser admits no character json escapes in a digest or a media type; a path
+		// may need them, up to six bytes a character) and its keys and number.
+		used += len(d.Digest) + len(d.MediaType) + 6*len(d.Path) + 100
 		if i >= rows.MaxLayers || used > maxBlobsJSON {
 			out.More = len(m.Layers) - i
 			break
@@ -58,10 +60,11 @@ func ConfigDigest(m *Manifest) (d [32]byte, ok bool) {
 	return ParseDigest(m.Config.Digest)
 }
 
-// ReadStoredConfig reads a stored configuration of the kind ConfigKind named, of the stored size: one larger than MaxConfigBytes is
+// ReadStoredConfig reads a stored configuration of the media type, of the stored size: one larger than MaxConfigBytes is
 // recorded as too large without a byte of it opened; open opens it otherwise. The error is that of open or of the read, which a caller
 // leaves unrecorded so that a later read tries again; a configuration the reader refuses is a ConfigFacts that says why.
-func ReadStoredConfig(kind string, size int64, open func() (io.ReadCloser, error)) (rows.ConfigFacts, error) {
+func ReadStoredConfig(mediaType string, size int64, open func() (io.ReadCloser, error)) (rows.ConfigFacts, error) {
+	kind := ConfigKind(mediaType)
 	if size > MaxConfigBytes {
 		return rows.ConfigFacts{Kind: kind, Unreadable: rows.UnreadableTooLarge}, nil
 	}
@@ -77,5 +80,5 @@ func ReadStoredConfig(kind string, size int64, open func() (io.ReadCloser, error
 	case err != nil:
 		return rows.ConfigFacts{}, err
 	}
-	return ReadConfig(kind, data), nil
+	return ReadConfig(mediaType, data), nil
 }

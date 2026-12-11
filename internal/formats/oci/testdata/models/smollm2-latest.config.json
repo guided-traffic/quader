@@ -1,0 +1,1 @@
+{"config":{"format":"gguf","quantization":"IQ2_XXS/Q4_K_M","parameters":"361.82 M","architecture":"llama","size":"256.35 MiB"},"descriptor":{"created":"2025-03-24T12:49:41.576435+01:00"},"rootfs":{"type":"rootfs","diff_ids":["sha256:bf6f20a603055433b4b998119e17928fc4a89b35c42855dd7eada105058cae0a","sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"]}}

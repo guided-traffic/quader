@@ -101,6 +101,8 @@ export function kindWord(kind: string): string {
       return $localize`:@@pkg.image.kind.image:Image`;
     case 'helm-chart':
       return $localize`:@@pkg.image.kind.helm-chart:Helm chart`;
+    case 'model':
+      return $localize`:@@pkg.image.kind.model:Model`;
     case 'signature':
       return $localize`:@@pkg.image.kind.signature:Signature`;
     case 'sbom':

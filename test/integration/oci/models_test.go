@@ -1,0 +1,168 @@
+//go:build integration
+
+package oci
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/vuln/store"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// modelFixture reads a fixture of the format's model tests (internal/formats/oci/testdata/models): Docker Hub's ai/smollm2 configs and a
+// GGUF of 112 bytes.
+func modelFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("../../../internal/formats/oci/testdata/models/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// modelImage is a model or an artifact of OCI 1.1: its config of the media type, its layers with their media types and paths, and the
+// manifest that names them.
+func modelImage(t *testing.T, artifactType, configType string, config []byte, layers ...modelLayer) image {
+	t.Helper()
+	ls := []any{}
+	bodies := [][]byte{}
+	for _, l := range layers {
+		d := map[string]any{"mediaType": l.mediaType, "digest": digestOf(l.body), "size": len(l.body)}
+		if l.path != "" {
+			d["annotations"] = map[string]string{l.pathKey: l.path}
+		}
+		ls = append(ls, d)
+		bodies = append(bodies, l.body)
+	}
+	doc := map[string]any{
+		"schemaVersion": 2, "mediaType": manifestType, "layers": ls,
+		"config": map[string]any{"mediaType": configType, "digest": digestOf(config), "size": len(config)},
+	}
+	if artifactType != "" {
+		doc["artifactType"] = artifactType
+	}
+	m, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return image{config: config, layers: bodies, manifest: m}
+}
+
+type modelLayer struct {
+	mediaType, pathKey, path string
+	body                     []byte
+}
+
+// TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage: a Docker model (Docker Hub's ai/smollm2:latest config, a GGUF of 112 bytes and a
+// licence), a ModelPack (ai/smollm2:360m's config, the GGUF under its path) and an ORAS file (the empty config) pushed in process are
+// stored as every artifact; the two models are of the kind model with their packaging, the ORAS file another artifact, and none is an
+// image (oci_manifests.image false): the image scanning's discovery makes no row for any, and each version grades N/A with the word
+// Not an image, as every artifact that is no image (R-VULN-059). The push reads a model's config: its facts stand for whoever may read the
+// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). One replica and one of the role api; three pushes of a few
+// hundred bytes; about 3 s.
+func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
+	p := newProto(t, protoOptions{replicas: 1, setup: func(p *proto) {
+		p.pathUser("noblobs", []string{"read"}, nil, []string{"**/_blobs/**"})
+	}})
+	gguf := modelFixture(t, "tiny.gguf")
+	if len(gguf) != 112 {
+		t.Fatalf("the GGUF fixture has %d bytes", len(gguf))
+	}
+	docker := modelImage(t, "", "application/vnd.docker.ai.model.config.v0.1+json", modelFixture(t, "smollm2-latest.config.json"),
+		modelLayer{mediaType: "application/vnd.docker.ai.gguf.v3", body: gguf},
+		modelLayer{mediaType: "application/vnd.docker.ai.license", body: []byte("Apache License 2.0")})
+	modelpack := modelImage(t, "application/vnd.cncf.model.manifest.v1+json", "application/vnd.cncf.model.config.v1+json",
+		modelFixture(t, "smollm2-360m.config.json"),
+		modelLayer{mediaType: "application/vnd.cncf.model.weight.v1.raw", pathKey: "org.cncf.model.filepath", path: "SmolLM2-360M-Instruct-Q4_K_M.gguf", body: gguf})
+	oras := modelImage(t, "application/vnd.unknown.artifact.v1", "application/vnd.oci.empty.v1+json", []byte("{}"),
+		modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar", pathKey: "org.opencontainers.image.title", path: "model.gguf", body: gguf})
+	want(t, p.pushImage(p.as("admin"), repoLocal, "ai/smollm2", "latest", docker), http.StatusCreated, "")
+	want(t, p.pushImage(p.as("admin"), repoLocal, "ai/smollm2", "360m", modelpack), http.StatusCreated, "")
+	want(t, p.pushImage(p.as("admin"), repoLocal, "files/model", "1.0", oras), http.StatusCreated, "")
+
+	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image`); n != 0 {
+		t.Errorf("%d of the models and artifacts are images", n)
+	}
+
+	apiRep := p.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
+	get := func(who, path string) map[string]any {
+		t.Helper()
+		tok := p.admin
+		if who != "admin" {
+			tok = p.quaderToken[who]
+		}
+		a := p.st.Do(apiRep, http.MethodGet, path, tok, nil)
+		if a.Status != http.StatusOK {
+			t.Fatalf("%s reads %s: %d %s", who, path, a.Status, a.Body)
+		}
+		return a.JSON(t)
+	}
+	version := func(who, name, tag string) map[string]any {
+		t.Helper()
+		md, _ := get(who, "/api/v1/packages/"+view.ID("oci", name)+"/versions/"+tag)["metadata"].(map[string]any)
+		return md
+	}
+	for _, tc := range []struct{ name, tag, kind, packaging string }{
+		{"ai/smollm2", "latest", "model", "docker"},
+		{"ai/smollm2", "360m", "model", "modelpack"},
+		{"files/model", "1.0", "other", ""},
+	} {
+		md := version("admin", tc.name, tc.tag)
+		if md["kind"] != tc.kind || (tc.packaging == "" && md["modelPackaging"] != nil) || (tc.packaging != "" && md["modelPackaging"] != tc.packaging) {
+			t.Errorf("%s:%s: kind %v, packaging %v, want %s %q", tc.name, tc.tag, md["kind"], md["modelPackaging"], tc.kind, tc.packaging)
+		}
+	}
+
+	// R-OCI-048: the push read the Docker model's config; its facts stand in the version's configs and modelFacts for whoever may read
+	// the config blob, and nowhere for a person whose grant excludes the blobs, who still reads the kind and the layers.
+	md := version("admin", "ai/smollm2", "latest")
+	cfg, _ := md["configs"].(map[string]any)[docker.digest()].(map[string]any)
+	if m, _ := cfg["model"].(map[string]any); m["parameters"] != "361.82 M" || m["quantization"] != "IQ2_XXS/Q4_K_M" || m["packaging"] != "docker" {
+		t.Errorf("the Docker model's config: %v", cfg)
+	}
+	if facts, _ := md["modelFacts"].([]any); len(facts) < 4 || facts[0].(map[string]any)["key"] != "parameters" || facts[0].(map[string]any)["plain"] != true {
+		t.Errorf("the Docker model's facts: %v", md["modelFacts"])
+	}
+	md = version("noblobs", "ai/smollm2", "latest")
+	if md["configs"] != nil || md["modelFacts"] != nil || md["kind"] != "model" || md["blobs"] == nil {
+		t.Errorf("a person who may not read the config blob: configs %v, facts %v, kind %v", md["configs"], md["modelFacts"], md["kind"])
+	}
+	// R-OCI-049: a layer keeps the path its annotation names.
+	md = version("admin", "ai/smollm2", "360m")
+	own, _ := md["blobs"].(map[string]any)[modelpack.digest()].(map[string]any)
+	if layers, _ := own["layers"].([]any); len(layers) != 1 || layers[0].(map[string]any)["path"] != "SmolLM2-360M-Instruct-Q4_K_M.gguf" {
+		t.Errorf("the ModelPack's layers: %v", own)
+	}
+
+	// The image scanning's discovery selects by oci_manifests.image: it queues none of them.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	db, err := postgres.Open(ctx, p.st.DatabaseConfig(), "ocimodels", "worker", testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := store.NewImages(db, store.SourceGrype).Discover(ctx, 0, 100); err != nil {
+		t.Fatal(err)
+	}
+	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan`); n != 0 {
+		t.Errorf("the discovery queued %d scans of models and artifacts", n)
+	}
+	for _, v := range []struct{ name, tag string }{{"ai/smollm2", "latest"}, {"ai/smollm2", "360m"}, {"files/model", "1.0"}} {
+		r := get("admin", "/api/v1/packages/"+view.ID("oci", v.name)+"/versions/"+v.tag+"/vulnerabilities")
+		repos, _ := r["repositories"].([]any)
+		if len(repos) != 1 {
+			t.Fatalf("%s:%s: the vulnerability report %v", v.name, v.tag, r)
+		}
+		if g, _ := repos[0].(map[string]any)["grade"].(map[string]any); g["state"] != "not_an_image" || g["grade"] != "N/A" {
+			t.Errorf("%s:%s: the grade %v, want N/A · Not an image", v.name, v.tag, g)
+		}
+	}
+}

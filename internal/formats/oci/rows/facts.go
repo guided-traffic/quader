@@ -14,7 +14,13 @@ type BlobDescriptor struct {
 	// Foreign says the layer is not distributed through a registry (urls, or a non-distributable media type, Q-OCI-10): the
 	// repository is not asked to hold it.
 	Foreign bool `json:"foreign,omitempty"`
+	// Path is the file the layer's annotations name (formats/oci.md R-OCI-049), at most MaxLayerPath bytes; PathCut says it was cut there.
+	Path    string `json:"path,omitempty"`
+	PathCut bool   `json:"pathCut,omitempty"`
 }
+
+// MaxLayerPath bounds the path a layer's annotations name (formats/oci.md R-OCI-049, Q-OCI-302).
+const MaxLayerPath = 512
 
 // MaxLayers bounds the layers a row keeps; an image with more says how many are left out. A runtime stacks at most a few hundred
 // layers, so the bound is never met by an image that runs.
@@ -34,6 +40,8 @@ const (
 	ConfigImage = "image"
 	// ConfigChart is a Helm chart's configuration: its Chart.yaml as JSON (formats/oci.md R-OCI-042).
 	ConfigChart = "chart"
+	// ConfigModel is a model's configuration, of one of the packagings of formats/oci.md R-OCI-047 (R-OCI-048).
+	ConfigModel = "model"
 )
 
 // The reasons a configuration was not read.
@@ -46,13 +54,59 @@ const (
 )
 
 // ConfigFacts is what the reader read of a manifest's configuration. Kind says which reader; Unreadable why it read nothing. Image is
-// set for an image's configuration, Chart for a Helm chart's (formats/oci.md R-OCI-042).
+// set for an image's configuration, Chart for a Helm chart's (formats/oci.md R-OCI-042), Model for a model's (R-OCI-048).
 type ConfigFacts struct {
 	Kind       string       `json:"kind"`
 	Unreadable string       `json:"unreadable,omitempty"`
 	Image      *ImageConfig `json:"image,omitempty"`
 	Chart      *ChartConfig `json:"chart,omitempty"`
+	Model      *ModelConfig `json:"model,omitempty"`
 }
+
+// ModelConfig is what a model's config says of the model (formats/oci.md R-OCI-048, Q-OCI-301), each fact where its packaging names it.
+// Every string is the config's text, at most 256 bytes; a list at most 16 items.
+type ModelConfig struct {
+	// Packaging is the packaging whose config it is: docker, modelpack or kitops (R-OCI-047).
+	Packaging    string             `json:"packaging"`
+	Parameters   string             `json:"parameters,omitempty"`
+	Quantization string             `json:"quantization,omitempty"`
+	Format       string             `json:"format,omitempty"`
+	Architecture string             `json:"architecture,omitempty"`
+	ContextSize  int64              `json:"contextSize,omitempty"`
+	Precision    string             `json:"precision,omitempty"`
+	Capabilities *ModelCapabilities `json:"capabilities,omitempty"`
+	Name         string             `json:"name,omitempty"`
+	Family       string             `json:"family,omitempty"`
+	Version      string             `json:"version,omitempty"`
+	Vendor       string             `json:"vendor,omitempty"`
+	Created      string             `json:"created,omitempty"`
+	Description  string             `json:"description,omitempty"`
+	Licenses     []string           `json:"licenses,omitempty"`
+	DocURL       string             `json:"docUrl,omitempty"`
+	SourceURL    string             `json:"sourceUrl,omitempty"`
+	// Files are the paths a KitOps config (the Kitfile) names for its layers, by the layer's digest (R-OCI-049); at most MaxModelFiles.
+	Files   []ModelFile `json:"files,omitempty"`
+	Omitted *Omitted    `json:"omitted,omitempty"`
+}
+
+// ModelCapabilities are what a ModelPack config says the model takes and gives. ToolUsage and Reasoning are nil where it says nothing.
+type ModelCapabilities struct {
+	InputTypes  []string `json:"inputTypes,omitempty"`
+	OutputTypes []string `json:"outputTypes,omitempty"`
+	ToolUsage   *bool    `json:"toolUsage,omitempty"`
+	Reasoning   *bool    `json:"reasoning,omitempty"`
+	Languages   []string `json:"languages,omitempty"`
+}
+
+// ModelFile is the path a config names for the layer of the digest; Cut says it was longer than MaxLayerPath.
+type ModelFile struct {
+	Digest string `json:"digest"`
+	Path   string `json:"path"`
+	Cut    bool   `json:"cut,omitempty"`
+}
+
+// MaxModelFiles bounds the files a model's config names that a row keeps; a layer past it is named by its role (R-OCI-049).
+const MaxModelFiles = 256
 
 // ChartConfig is what a Helm chart's Chart.yaml says, as `helm show chart` shows it. Every string is the chart's text, bounded.
 type ChartConfig struct {
@@ -189,10 +243,12 @@ type ManifestFacts struct {
 	// MediaType and ArtifactType are the manifest's media type and its artifact type (its own, else its config's), which name its kind.
 	MediaType    string
 	ArtifactType string
-	Annotations  json.RawMessage
-	ConfigDigest *[32]byte
-	Blobs        json.RawMessage
-	ConfigFacts  json.RawMessage
+	// ConfigMediaType is the media type of an image manifest's config, "" for an index; with ArtifactType it names a model (R-OCI-047).
+	ConfigMediaType string
+	Annotations     json.RawMessage
+	ConfigDigest    *[32]byte
+	Blobs           json.RawMessage
+	ConfigFacts     json.RawMessage
 	// ConfigStored is whether the repository holds the configuration's blob, asked only while the configuration is not read: a stored
 	// one waits for the job that reads it, one that is not stored is read once a client pulls the image through the repository.
 	ConfigStored bool

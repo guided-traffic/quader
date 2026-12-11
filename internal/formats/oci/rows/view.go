@@ -9,6 +9,8 @@ type TagView struct {
 	MediaType string
 	// ArtifactType is the manifest's own artifactType, else its config's media type; "" for none.
 	ArtifactType string
+	// ConfigMediaType is the media type of an image manifest's config, "" for an index; with ArtifactType it names a model (R-OCI-047).
+	ConfigMediaType string
 	// Size is the size of the manifest document; ContentSize the size of the image: the summed size of the config and layers of an image manifest, the sum of its
 	// children's ContentSize for an index (Q-OCI-130).
 	Size        int64

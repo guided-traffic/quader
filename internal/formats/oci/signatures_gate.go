@@ -124,8 +124,16 @@ func attachmentIndex(m *manifest.Manifest) bool {
 // types and of application/octet-stream, application/json and text/html, and a layer of any type under application/vnd.oci.image. or
 // application/vnd.docker. or of those three (its distribution/registry.go); containerd unpacks application/vnd.oci.image.layer.* and
 // Docker's rootfs types. What is left out holds neither (a Helm chart, a Flux artifact, a signature): nothing a runtime runs.
+//
+// A model (formats/oci.md R-OCI-047) and a manifest whose config is the empty descriptor (an ORAS artifact) are no image whatever their
+// layers (vulnerability-scanning.md R-VULN-059, Q-VULN-366): Docker's model layers (application/vnd.docker.ai.*) and ORAS's file layer
+// (application/vnd.oci.image.layer.v1.tar) begin like a runtime's, and no runtime starts either. A modelcar carries an image config and
+// stays an image.
 func IsImage(m *manifest.Manifest) bool {
-	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) {
+	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) || manifest.ModelPackaging(m) != "" {
+		return false
+	}
+	if m.Config != nil && baseType(m.Config.MediaType) == mediaTypeEmpty {
 		return false
 	}
 	if m.Config != nil && runtimeConfigType(m.Config.MediaType) {

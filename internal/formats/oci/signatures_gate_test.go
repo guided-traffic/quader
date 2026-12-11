@@ -97,7 +97,8 @@ func TestR_SIG_063_AnAttachmentIsRecognisedByItsContent(t *testing.T) {
 
 // TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment: a manifest that marks itself as a signature (cosign's artifact type, or a
 // simple-signing layer beside the image's) and carries a runnable layer of a type the former list of image layers did not name is an
-// artifact the gate judges and an image the scanning scans (Q-SIG-82, Q-VULN-269); so is one with a layer of a type nobody knows, an
+// artifact the gate judges and an image the scanning scans (Q-SIG-82, Q-VULN-269), unless its config is the empty descriptor, which no
+// runtime starts (R-VULN-059); so is one with a layer of a type nobody knows, an
 // image config under a signature's artifact type without signature layers, and an index whose entries name a platform. The real
 // carriers of every scheme R-SIG-023 reads stay attachments and are never an image to scan. Unit, milliseconds, manifests built by the
 // test.
@@ -124,8 +125,9 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 			if IsAttachment(m) {
 				t.Errorf("an image with a %s layer %s is recognised as an attachment", layerType, name)
 			}
-			if !IsImage(m) {
-				t.Errorf("an image with a %s layer %s is not an image to scan", layerType, name)
+			// Under the empty config no runtime starts it, whatever its layers: the gate judges it, the scanning leaves it (R-VULN-059).
+			if wantImage := name != "under a Sigstore bundle's type"; IsImage(m) != wantImage {
+				t.Errorf("an image with a %s layer %s: an image to scan %v, want %v", layerType, name, !wantImage, wantImage)
 			}
 		}
 	}

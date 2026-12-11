@@ -45642,7 +45642,7 @@
     <unit id="pkg.meta.homepage">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:29</note>
-        <note category="location">src/app/views/packages/image-facts.ts:295</note>
+        <note category="location">src/app/views/packages/image-facts.ts:297</note>
         <note category="location">src/app/views/packages/version-metadata.ts:531</note>
       </notes>
       <segment>
@@ -45661,7 +45661,7 @@
     <unit id="pkg.meta.documentation">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:31</note>
-        <note category="location">src/app/views/packages/image-facts.ts:296</note>
+        <note category="location">src/app/views/packages/image-facts.ts:298</note>
         <note category="location">src/app/views/packages/version-metadata.ts:533</note>
       </notes>
       <segment>
@@ -45671,7 +45671,7 @@
     <unit id="pkg.meta.source">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:33</note>
-        <note category="location">src/app/views/packages/image-facts.ts:297</note>
+        <note category="location">src/app/views/packages/image-facts.ts:299</note>
         <note category="location">src/app/views/packages/version-metadata.ts:534</note>
       </notes>
       <segment>
@@ -77926,9 +77926,17 @@
         <source>Helm chart</source>
       </segment>
     </unit>
-    <unit id="pkg.image.kind.signature">
+    <unit id="pkg.image.kind.model">
       <notes>
         <note category="location">src/app/views/packages/image-facts.ts:105</note>
+      </notes>
+      <segment>
+        <source>Model</source>
+      </segment>
+    </unit>
+    <unit id="pkg.image.kind.signature">
+      <notes>
+        <note category="location">src/app/views/packages/image-facts.ts:107</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -77936,7 +77944,7 @@
     </unit>
     <unit id="pkg.image.kind.sbom">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:107</note>
+        <note category="location">src/app/views/packages/image-facts.ts:109</note>
       </notes>
       <segment>
         <source>SBOM</source>
@@ -77944,7 +77952,7 @@
     </unit>
     <unit id="pkg.image.kind.attestation">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:109</note>
+        <note category="location">src/app/views/packages/image-facts.ts:111</note>
       </notes>
       <segment>
         <source>Attestation</source>
@@ -77952,7 +77960,7 @@
     </unit>
     <unit id="pkg.image.kind.other">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:113</note>
+        <note category="location">src/app/views/packages/image-facts.ts:115</note>
       </notes>
       <segment>
         <source>Other artifact</source>
@@ -77960,7 +77968,7 @@
     </unit>
     <unit id="pkg.config.interval">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:153</note>
+        <note category="location">src/app/views/packages/image-facts.ts:155</note>
       </notes>
       <segment>
         <source>interval</source>
@@ -77968,7 +77976,7 @@
     </unit>
     <unit id="pkg.config.timeout">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:154</note>
+        <note category="location">src/app/views/packages/image-facts.ts:156</note>
       </notes>
       <segment>
         <source>timeout</source>
@@ -77976,7 +77984,7 @@
     </unit>
     <unit id="pkg.config.start-period">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:155</note>
+        <note category="location">src/app/views/packages/image-facts.ts:157</note>
       </notes>
       <segment>
         <source>start period</source>
@@ -77984,7 +77992,7 @@
     </unit>
     <unit id="pkg.config.retries">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:156</note>
+        <note category="location">src/app/views/packages/image-facts.ts:158</note>
       </notes>
       <segment>
         <source>retries</source>
@@ -77992,7 +78000,7 @@
     </unit>
     <unit id="pkg.config.platform">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:164</note>
+        <note category="location">src/app/views/packages/image-facts.ts:166</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -78000,7 +78008,7 @@
     </unit>
     <unit id="pkg.config.created">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:165</note>
+        <note category="location">src/app/views/packages/image-facts.ts:167</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -78008,7 +78016,7 @@
     </unit>
     <unit id="pkg.config.author">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:166</note>
+        <note category="location">src/app/views/packages/image-facts.ts:168</note>
       </notes>
       <segment>
         <source>Author</source>
@@ -78016,7 +78024,7 @@
     </unit>
     <unit id="pkg.config.entrypoint">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:167</note>
+        <note category="location">src/app/views/packages/image-facts.ts:169</note>
       </notes>
       <segment>
         <source>Entrypoint</source>
@@ -78024,7 +78032,7 @@
     </unit>
     <unit id="pkg.config.cmd">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:168</note>
+        <note category="location">src/app/views/packages/image-facts.ts:170</note>
       </notes>
       <segment>
         <source>Command</source>
@@ -78032,7 +78040,7 @@
     </unit>
     <unit id="pkg.config.workdir">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:169</note>
+        <note category="location">src/app/views/packages/image-facts.ts:171</note>
       </notes>
       <segment>
         <source>Working directory</source>
@@ -78040,7 +78048,7 @@
     </unit>
     <unit id="pkg.config.user">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:170</note>
+        <note category="location">src/app/views/packages/image-facts.ts:172</note>
       </notes>
       <segment>
         <source>User</source>
@@ -78048,7 +78056,7 @@
     </unit>
     <unit id="pkg.config.ports">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:171</note>
+        <note category="location">src/app/views/packages/image-facts.ts:173</note>
       </notes>
       <segment>
         <source>Exposed ports</source>
@@ -78056,7 +78064,7 @@
     </unit>
     <unit id="pkg.config.volumes">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:172</note>
+        <note category="location">src/app/views/packages/image-facts.ts:174</note>
       </notes>
       <segment>
         <source>Volumes</source>
@@ -78064,7 +78072,7 @@
     </unit>
     <unit id="pkg.config.stop-signal">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:173</note>
+        <note category="location">src/app/views/packages/image-facts.ts:175</note>
       </notes>
       <segment>
         <source>Stop signal</source>
@@ -78072,7 +78080,7 @@
     </unit>
     <unit id="pkg.config.healthcheck">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:174</note>
+        <note category="location">src/app/views/packages/image-facts.ts:176</note>
       </notes>
       <segment>
         <source>Health check</source>
@@ -78080,7 +78088,7 @@
     </unit>
     <unit id="pkg.config.shell">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:175</note>
+        <note category="location">src/app/views/packages/image-facts.ts:177</note>
       </notes>
       <segment>
         <source>Shell</source>
@@ -78088,7 +78096,7 @@
     </unit>
     <unit id="pkg.config.onbuild">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:176</note>
+        <note category="location">src/app/views/packages/image-facts.ts:178</note>
       </notes>
       <segment>
         <source>On build</source>
@@ -78096,7 +78104,7 @@
     </unit>
     <unit id="pkg.image.fact.title">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:269</note>
+        <note category="location">src/app/views/packages/image-facts.ts:271</note>
       </notes>
       <segment>
         <source>Title</source>
@@ -78104,7 +78112,7 @@
     </unit>
     <unit id="pkg.image.fact.version">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:270</note>
+        <note category="location">src/app/views/packages/image-facts.ts:272</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -78112,7 +78120,7 @@
     </unit>
     <unit id="pkg.image.fact.revision">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:271</note>
+        <note category="location">src/app/views/packages/image-facts.ts:273</note>
       </notes>
       <segment>
         <source>Revision</source>
@@ -78120,7 +78128,7 @@
     </unit>
     <unit id="pkg.image.fact.created">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:272</note>
+        <note category="location">src/app/views/packages/image-facts.ts:274</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -78128,7 +78136,7 @@
     </unit>
     <unit id="pkg.image.fact.vendor">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:273</note>
+        <note category="location">src/app/views/packages/image-facts.ts:275</note>
       </notes>
       <segment>
         <source>Vendor</source>
@@ -78136,7 +78144,7 @@
     </unit>
     <unit id="pkg.image.fact.base">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:274</note>
+        <note category="location">src/app/views/packages/image-facts.ts:276</note>
       </notes>
       <segment>
         <source>Base image</source>
@@ -78144,7 +78152,7 @@
     </unit>
     <unit id="pkg.image.fact.base-digest">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:275</note>
+        <note category="location">src/app/views/packages/image-facts.ts:277</note>
       </notes>
       <segment>
         <source>Base image digest</source>
@@ -78152,7 +78160,7 @@
     </unit>
     <unit id="pkg.content.held-other">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:322</note>
+        <note category="location">src/app/views/packages/image-facts.ts:324</note>
       </notes>
       <segment>
         <source>A download of it would not be served to you now.</source>
@@ -78160,7 +78168,7 @@
     </unit>
     <unit id="pkg.chart.name">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:330</note>
+        <note category="location">src/app/views/packages/image-facts.ts:332</note>
       </notes>
       <segment>
         <source>Chart</source>
@@ -78168,7 +78176,7 @@
     </unit>
     <unit id="pkg.chart.version">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:331</note>
+        <note category="location">src/app/views/packages/image-facts.ts:333</note>
       </notes>
       <segment>
         <source>Chart version</source>
@@ -78176,7 +78184,7 @@
     </unit>
     <unit id="pkg.chart.app-version">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:332</note>
+        <note category="location">src/app/views/packages/image-facts.ts:334</note>
       </notes>
       <segment>
         <source>App version</source>
@@ -78184,7 +78192,7 @@
     </unit>
     <unit id="pkg.chart.type">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:333</note>
+        <note category="location">src/app/views/packages/image-facts.ts:335</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -78192,7 +78200,7 @@
     </unit>
     <unit id="pkg.chart.kube-version">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:334</note>
+        <note category="location">src/app/views/packages/image-facts.ts:336</note>
       </notes>
       <segment>
         <source>Kubernetes version</source>
@@ -78200,7 +78208,7 @@
     </unit>
     <unit id="pkg.chart.keywords">
       <notes>
-        <note category="location">src/app/views/packages/image-facts.ts:335</note>
+        <note category="location">src/app/views/packages/image-facts.ts:337</note>
       </notes>
       <segment>
         <source>Keywords</source>

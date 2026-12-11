@@ -1,0 +1,1 @@
+{"config":{"format":"gguf","quantization":"Q4_K_M","parameters":"135 M","architecture":"llama","size":"112 B","gguf":{"general.architecture":"llama","general.name":"quader-tiny"},"context_size":2048},"descriptor":{"created":"2026-12-11T10:00:00Z"},"rootfs":{"type":"rootfs","diff_ids":["sha256:755bd9a8d471f0577ab485586bd4bbb4a35dba2aad23b8691f364d29ab9f4720"]}}

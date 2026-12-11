@@ -133,7 +133,7 @@ func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest 
 // and has none yet.
 func (s *Store) describeConfig(ctx context.Context, repoID int64, name string, t q.OCIDescribeTargetRow) error {
 	config, _ := digestOf(t.ConfigDigest)
-	facts, err := manifest.ReadStoredConfig(manifest.ConfigKind(t.ConfigMediaType), t.ConfigSize, func() (io.ReadCloser, error) {
+	facts, err := manifest.ReadStoredConfig(t.ConfigMediaType, t.ConfigSize, func() (io.ReadCloser, error) {
 		return s.o.Blobs.Open(ctx, config, t.ConfigSize)
 	})
 	if err != nil {

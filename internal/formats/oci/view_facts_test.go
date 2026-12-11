@@ -69,7 +69,7 @@ func TestR_OCI_039_AnnotationsWinOverLabelsAndLabelsAreContent(t *testing.T) {
 	if c, _ := stored.Metadata[memberConfigs].(map[string]any)[digestText(arm)].(*rows.ConfigFacts); c == nil || c.Unreadable != configNotRead {
 		t.Errorf("a stored configuration the job did not read yet says so: %+v", c)
 	}
-	if !slices.Equal(d.ContentMetadata, []string{memberConfigs, memberLabeled}) || len(d.ContentPaths) != 2 ||
+	if !slices.Equal(d.ContentMetadata, []string{memberConfigs, memberLabeled, memberModelFacts}) || len(d.ContentPaths) != 2 ||
 		d.ContentPaths[0] != BlobPath("acme/app", digestText(cfg)) {
 		t.Errorf("content: %v %v", d.ContentMetadata, d.ContentPaths)
 	}
@@ -100,7 +100,7 @@ func TestR_OCI_041_KindOfArtifact(t *testing.T) {
 		{"application/vnd.oci.image.manifest.v1+json", "application/vnd.dev.sigstore.bundle.v0.3+json", "attestation"},
 		{"application/vnd.oci.image.manifest.v1+json", "application/vnd.example.thing", "other"},
 	} {
-		if got := artifactKind(tc.mediaType, tc.artifactType); got != tc.want {
+		if got := artifactKind(tc.mediaType, tc.artifactType, ""); got != tc.want {
 			t.Errorf("%s %s: %s, want %s", tc.mediaType, tc.artifactType, got, tc.want)
 		}
 	}

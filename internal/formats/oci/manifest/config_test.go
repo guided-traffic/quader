@@ -17,7 +17,7 @@ func TestR_OCI_040_ReadsTheConfigurationBuildxWrote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := ReadConfig(ConfigKind(MediaTypeImageConfig), data)
+	got := ReadConfig(MediaTypeImageConfig, data)
 	if got.Unreadable != "" || got.Image == nil {
 		t.Fatalf("unreadable: %+v", got)
 	}
@@ -64,7 +64,7 @@ func TestR_OCI_040_RefusesWhatTwoReadersCouldReadDifferently(t *testing.T) {
 		{"too large", `{"author":"` + strings.Repeat("a", MaxConfigBytes) + `"}`, rows.UnreadableTooLarge},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := ReadConfig(rows.ConfigImage, []byte(tc.doc)); got.Unreadable != tc.want || got.Image != nil {
+			if got := ReadConfig(MediaTypeImageConfig, []byte(tc.doc)); got.Unreadable != tc.want || got.Image != nil {
 				t.Errorf("got %+v, want unreadable %q", got, tc.want)
 			}
 		})
@@ -77,7 +77,7 @@ func TestR_OCI_040_RefusesWhatTwoReadersCouldReadDifferently(t *testing.T) {
 // R-OCI-040, Q-OCI-272: a key in another case is read as the runtime reads it; a single string is a command of one argument; an
 // unknown key is ignored.
 func TestR_OCI_040_ReadsKeysAsTheRuntimeDoes(t *testing.T) {
-	got := ReadConfig(rows.ConfigImage, []byte(`{"OS":"linux","config":{"cmd":"run","Unknown":{"x":[1]}}}`))
+	got := ReadConfig(MediaTypeImageConfig, []byte(`{"OS":"linux","config":{"cmd":"run","Unknown":{"x":[1]}}}`))
 	if got.Image == nil || got.Image.OS != "linux" || fmt.Sprint(got.Image.Cmd) != "[run]" {
 		t.Errorf("got %+v", got)
 	}
@@ -98,7 +98,7 @@ func TestR_OCI_040_BoundsWhatItKeeps(t *testing.T) {
 		history[i] = map[string]any{"created_by": "RUN " + strings.Repeat("x", 600)}
 	}
 	doc, _ := json.Marshal(map[string]any{"config": map[string]any{"Env": env}, "history": history})
-	got := ReadConfig(rows.ConfigImage, doc)
+	got := ReadConfig(MediaTypeImageConfig, doc)
 	img := got.Image
 	if img == nil {
 		t.Fatalf("unreadable: %+v", got)

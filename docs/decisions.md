@@ -9729,8 +9729,9 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 
 **Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
 ([Q-OCI-300](spec/formats/oci.md#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image),
-[Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)); to be built by
-package OM-1 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md).
+[Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)); the kind
+and the rule of no image built on 2026-12-12 (package OM-1 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md)), a model's
+facts and the paths of its files the same day (OM-2).
 
 **Context.** The OCI format stores Docker Model Runner's models, CNCF ModelPack (under its two spellings), KitOps ModelKits and ORAS
 artifacts as it stores any artifact. Its test for an image counts a layer of the `application/vnd.docker.` family as a runtime's, so a
@@ -16995,7 +16996,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-355](spec/vulnerability-scanning.md#q-vuln-355--an-installation-without-the-internet-names-a-generic-local-repository-of-its-own) | An installation without the internet names a generic local repository of its own | Decided by the development agent | (a) The operator names an own generic local repository and an empty URL, and uploads the archive and the listing | — |
 | [Q-VULN-356](spec/vulnerability-scanning.md#q-vuln-356--e2e-vuln-runs-grype-and-each-real-analyser-is-tested-once-below-it) | `e2e (vuln)` runs Grype, and each real analyser is tested once below it | Decided by the planner of the package on 2026-12-11 ("e2e (vuln) runs Grype. Trivy keeps one real-binary test at the cheapest tier. No second e2e installation and no new leg") | (a) The end-to-end case runs the default tool; both real analysers run in `container-scan` | — |
 | [Q-VULN-357](spec/vulnerability-scanning.md#q-vuln-357--grypes-identifiers-are-normalized-to-the-cve) | Grype's identifiers are normalized to the CVE | Decided by the development agent | (a) The detection normalizes to the CVE where Grype knows one (its option `--by-cve`) | — |
-| [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: `not_covered`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
+| [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: the state `not_an_image`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 
 </details>
 <!-- coverage-gen:end decisions -->

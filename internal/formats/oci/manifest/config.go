@@ -48,8 +48,8 @@ const (
 	configValues = 200_000
 )
 
-// ConfigKind is the kind of configuration a config of the media type is (rows.ConfigImage), "" for one no reader reads: a Helm chart's,
-// a signature's, an artifact's own.
+// ConfigKind is the kind of configuration a config of the media type is (rows.ConfigImage, rows.ConfigChart, rows.ConfigModel), "" for
+// one no reader reads: a signature's, an artifact's own.
 func ConfigKind(mediaType string) string {
 	switch mediaType {
 	case MediaTypeImageConfig, MediaTypeDockerConfig:
@@ -57,14 +57,18 @@ func ConfigKind(mediaType string) string {
 	case MediaTypeHelmConfig:
 		return rows.ConfigChart
 	}
+	if ModelConfigPackaging(mediaType) != "" {
+		return rows.ConfigModel
+	}
 	return ""
 }
 
-// ReadConfig reads a configuration blob of the kind ConfigKind named. It never fails: what it cannot read is a ConfigFacts that says
-// why.
-func ReadConfig(kind string, data []byte) rows.ConfigFacts {
+// ReadConfig reads a configuration blob of the media type, by the reader ConfigKind names. It never fails: what it cannot read is a
+// ConfigFacts that says why.
+func ReadConfig(mediaType string, data []byte) rows.ConfigFacts {
+	kind := ConfigKind(mediaType)
 	out := rows.ConfigFacts{Kind: kind}
-	if kind != rows.ConfigImage && kind != rows.ConfigChart {
+	if kind == "" {
 		out.Unreadable = rows.UnreadableInvalid
 		return out
 	}
@@ -81,7 +85,8 @@ func ReadConfig(kind string, data []byte) rows.ConfigFacts {
 		out.Unreadable = unreadable(err)
 		return out
 	}
-	if kind == rows.ConfigChart {
+	switch kind {
+	case rows.ConfigChart:
 		r := &configReader{left: chartBudget}
 		c, ok := r.chart(root)
 		if !ok {
@@ -93,6 +98,19 @@ func ReadConfig(kind string, data []byte) rows.ConfigFacts {
 			c.Omitted = &om
 		}
 		out.Chart = c
+		return out
+	case rows.ConfigModel:
+		r := &configReader{left: ConfigBudget}
+		m, ok := r.model(ModelConfigPackaging(mediaType), root)
+		if !ok {
+			out.Unreadable = rows.UnreadableInvalid
+			return out
+		}
+		if r.omitted != (rows.Omitted{}) {
+			om := r.omitted
+			m.Omitted = &om
+		}
+		out.Model = m
 		return out
 	}
 	r := &configReader{left: ConfigBudget}
@@ -160,17 +178,24 @@ func (r *configReader) take(ss ...string) bool {
 // clip bounds a string the configuration holds: at most MaxConfigString bytes, cut at a character boundary, and a NUL (which jsonb
 // cannot hold) replaced. cut reports that the end is missing.
 func (r *configReader) clip(s string) (out string, cut bool) {
+	out, cut = clipTo(s, MaxConfigString)
+	r.omitted.Cut = r.omitted.Cut || cut
+	return out, cut
+}
+
+// clipTo bounds a string at n bytes, cut at a character boundary, with a NUL (which jsonb cannot hold) replaced; cut reports that the end
+// is missing.
+func clipTo(s string, n int) (out string, cut bool) {
 	if strings.IndexByte(s, 0) >= 0 {
 		s = strings.ReplaceAll(s, "\x00", "�")
 	}
-	if len(s) <= MaxConfigString {
+	if len(s) <= n {
 		return s, false
 	}
-	end := MaxConfigString
+	end := n
 	for end > 0 && !utf8.RuneStart(s[end]) {
 		end--
 	}
-	r.omitted.Cut = true
 	return s[:end], true
 }
 

@@ -92,6 +92,14 @@ type Descriptor struct {
 	ArtifactType string
 	// Platform is set on an index entry that names one.
 	Platform *Platform
+	// Path is the file path the descriptor's annotations name (R-OCI-049): org.cncf.model.filepath, org.cnai.model.filepath, else
+	// org.opencontainers.image.title; "" for none. Untrusted text, never a file-system path.
+	Path string
+}
+
+// pathAnnotations are the annotations that name a layer's file, in the order they are read (formats/oci.md R-OCI-049, Q-OCI-302).
+func pathAnnotations() []string {
+	return []string{"org.cncf.model.filepath", "org.cnai.model.filepath", "org.opencontainers.image.title"}
 }
 
 // Foreign reports whether the descriptor names a layer the registry is not asked to hold: it has urls, or a media type of a layer
@@ -542,8 +550,15 @@ func (p *parser) descriptor(n node, where string, platform bool) (Descriptor, er
 		}
 	}
 	if a, ok := n.obj["annotations"]; ok {
-		if _, err := stringMap(a, where+" annotations"); err != nil {
+		annotations, err := stringMap(a, where+" annotations")
+		if err != nil {
 			return Descriptor{}, err
+		}
+		for _, k := range pathAnnotations() {
+			if p := annotations[k]; p != "" {
+				d.Path = p
+				break
+			}
 		}
 	}
 	if v, ok := n.obj["data"]; ok {

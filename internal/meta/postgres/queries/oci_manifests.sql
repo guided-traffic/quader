@@ -173,7 +173,7 @@ WITH tags AS (
    WHERE e.id = ANY(SELECT -x FROM unnest(sqlc.arg(version_ids)::bigint[]) AS x)
 )
 SELECT t.id AS version_id, t.version::text AS tag, m.digest, m.media_type, COALESCE(m.artifact_type, '')::text AS artifact_type,
-       m.size, m.content_size
+       COALESCE(m.blobs->'config'->>'mediaType', '')::text AS config_media_type, m.size, m.content_size
 FROM tags t
 JOIN packages p ON p.id = t.package_id
 JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
@@ -226,8 +226,9 @@ WHERE pv.trashed_at IS NULL AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::
 
 -- name: OCITagFacts :many
 -- The facts of the manifests the tags with the given version ids point at, for the package screens (R-OCI-039, R-OCI-040): the tag's own
--- manifest (child false) and, for an index, every child the repository holds, in platform order. The media types and the annotations are
--- read always (the kind and the description of a package list, R-OCI-041), and the flag `deprecated` of a Helm chart's Chart.yaml, one bit
+-- manifest (child false) and, for an index, every child the repository holds, in platform order. The media types (the config's among them,
+-- which names a model, R-OCI-047) and the annotations are read always (the kind and the description of a package list, R-OCI-041), and the
+-- flag `deprecated` of a Helm chart's Chart.yaml, one bit
 -- of the configuration that marks the version in every list (R-API-085); the blobs and the configuration only with with_facts, which the
 -- version page asks for: a configuration can hold what only a caller who may read its blob may see.
 WITH tags AS (
@@ -241,7 +242,7 @@ WITH tags AS (
    WHERE e.id = ANY(SELECT -x FROM unnest(sqlc.arg(version_ids)::bigint[]) AS x)
 ), facts AS (
   SELECT t.id AS version_id, p.repo_id, false AS child, ''::text AS platform, m.digest, m.media_type, COALESCE(m.artifact_type, '') AS artifact_type,
-         m.annotations, m.config_digest,
+         COALESCE(m.blobs->'config'->>'mediaType', '') AS config_media_type, m.annotations, m.config_digest,
          CASE WHEN sqlc.arg(with_facts)::boolean THEN m.blobs END AS blobs,
          CASE WHEN sqlc.arg(with_facts)::boolean THEN m.config_facts END AS config_facts,
          COALESCE(m.config_facts->'chart'->>'deprecated' = 'true', false) AS chart_deprecated,
@@ -253,7 +254,8 @@ WITH tags AS (
     JOIN packages p ON p.id = t.package_id
     JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
   UNION ALL
-  SELECT t.id, p.repo_id, true, COALESCE(r.platform, ''), c.digest, c.media_type, COALESCE(c.artifact_type, ''), c.annotations, c.config_digest,
+  SELECT t.id, p.repo_id, true, COALESCE(r.platform, ''), c.digest, c.media_type, COALESCE(c.artifact_type, ''),
+         COALESCE(c.blobs->'config'->>'mediaType', ''), c.annotations, c.config_digest,
          CASE WHEN sqlc.arg(with_facts)::boolean THEN c.blobs END,
          CASE WHEN sqlc.arg(with_facts)::boolean THEN c.config_facts END,
          false,
@@ -267,7 +269,8 @@ WITH tags AS (
     JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
 )
 SELECT version_id::bigint AS version_id, repo_id::bigint AS repo_id, child::boolean AS child, platform::text AS platform, digest,
-       media_type::text AS media_type, artifact_type::text AS artifact_type, annotations, config_digest, blobs::jsonb AS blobs,
+       media_type::text AS media_type, artifact_type::text AS artifact_type, config_media_type::text AS config_media_type, annotations,
+       config_digest, blobs::jsonb AS blobs,
        config_facts::jsonb AS config_facts, config_stored::boolean AS config_stored, chart_deprecated::boolean AS chart_deprecated
 FROM facts
 ORDER BY version_id, child, platform = '', platform, digest;

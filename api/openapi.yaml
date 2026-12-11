@@ -15920,7 +15920,7 @@ paths:
         every version, newest first by its time (push or fetch), and a cursor after it carries that time (Q-API-431);
         `version` is the reverse. `-publishedAt` and `publishedAt` order by publication. `include=digest` also reads each version's `digest` from
         the format's metadata (an OCI tag: `sha256:…` of its manifest, R-UI-052); a format without one
-        has no `digest`. `include=kind` reads each version's `kind` the same way (an OCI artifact's: `image`, `helm-chart`, …, R-OCI-041).
+        has no `digest`. `include=kind` reads each version's `kind` the same way (an OCI artifact's: `image`, `helm-chart`, `model`, …, R-OCI-041).
         `include=state` reads each version's `state` from the format's metadata the same way (the ClamAV
         definitions: `in_use`, `previous`, `superseded`, `files_removed`, R-UI-194); a format without one has no `state`.
         `include=refs` reads the branches and tags that resolve to each version now, and `include=declaredSize` the size its upstream
@@ -39723,9 +39723,9 @@ components:
           type: string
           description: |
             What `latestVersion` is in its format's words, from the format's metadata: an OCI artifact's kind (`image`, `helm-chart`,
-            `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041), a NuGet package's (`dotnet-tool`, `template`,
-            `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format without
-            kinds and for a NuGet library.
+            `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a NuGet package's (`dotnet-tool`,
+            `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format
+            without kinds and for a NuGet library.
         latestRefs:
           type: array
           description: |
@@ -39955,9 +39955,9 @@ components:
           type: string
           description: |
             With `include=kind` only, what the version is in its format's words (the member `kind` of its details): an OCI artifact's
-            kind (`image`, `helm-chart`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041), a NuGet package's
-            (`dotnet-tool`, `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037); with `group=content` the kind of the entry's
-            leading version; absent for a format without kinds and for a NuGet library.
+            kind (`image`, `helm-chart`, `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a
+            NuGet package's (`dotnet-tool`, `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037); with `group=content` the kind of
+            the entry's leading version; absent for a format without kinds and for a NuGet library.
         refs:
           type: array
           description: |
@@ -40192,11 +40192,14 @@ components:
             - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
               `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
               caller who may not read the wiki of the repository and for a version without documentation).
-            - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
-              `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
-              `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
-              image manifest's config and layers), and `configs` and `labeled` (the configurations and the facts of the labels), which
-              are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm chart's `chartFiles`.
+            - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
+              `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
+              facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
+              `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held image manifest's config and layers, a
+              layer with the `path` it names), and `configs`, `labeled` and a model's `modelFacts` (the configurations, a model's as
+              `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
+              facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
+              chart's `chartFiles`.
             - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
               the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
         repositories:

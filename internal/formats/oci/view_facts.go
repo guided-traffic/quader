@@ -148,6 +148,8 @@ func labelFacts(tf rows.TagFacts, given map[string]string) map[string]string {
 		}
 	case cf.Chart != nil:
 		labels = chartLabels(cf.Chart)
+	case cf.Model != nil:
+		labels = modelLabels(cf.Model)
 	default:
 		return nil
 	}
@@ -245,9 +247,27 @@ func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, 
 	d.ContentPaths = append(d.ContentPaths, path)
 }
 
-// artifactKind is the word for what a manifest holds (R-OCI-041): an image, a Helm chart, a signature, an SBOM, an attestation, or
-// another artifact. It reads the media type and the artifact type (the manifest's own, else its config's).
-func artifactKind(mediaType, artifactType string) string {
+// The kind of a model (R-OCI-047) and the member of the version's metadata that names its packaging.
+const (
+	kindModel            = "model"
+	memberModelPackaging = "modelPackaging"
+)
+
+// setKind writes the kind of a manifest into a version's metadata (R-OCI-041), and a model's packaging beside it (R-OCI-047).
+func setKind(md map[string]any, mediaType, artifactType, configMediaType string) {
+	md["kind"] = artifactKind(mediaType, artifactType, configMediaType)
+	if p := manifest.PackagingOf(artifactType, configMediaType); p != "" {
+		md[memberModelPackaging] = p
+	}
+}
+
+// artifactKind is the word for what a manifest holds (R-OCI-041, R-OCI-047): an image, a Helm chart, a model, a signature, an SBOM, an
+// attestation, or another artifact. It reads the media type, the artifact type (the manifest's own, else its config's) and the config's
+// media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300).
+func artifactKind(mediaType, artifactType, configMediaType string) string {
+	if manifest.PackagingOf(artifactType, configMediaType) != "" {
+		return kindModel
+	}
 	switch mediaType {
 	case manifest.MediaTypeImageIndex, manifest.MediaTypeDockerList:
 		if artifactType == "" {
@@ -284,7 +304,7 @@ func describeFacts(d *formats.ViewData, name string, tf rows.TagFacts, want form
 			if d.Metadata == nil {
 				d.Metadata = map[string]any{}
 			}
-			d.Metadata["kind"] = artifactKind(tf.Image.MediaType, tf.Image.ArtifactType)
+			setKind(d.Metadata, tf.Image.MediaType, tf.Image.ArtifactType, tf.Image.ConfigMediaType)
 		}
 		// A Helm chart its Chart.yaml marks deprecated is deprecated, that version only and without a message (R-API-085).
 		if tf.Image.ChartDeprecated {
@@ -318,7 +338,11 @@ func describeFacts(d *formats.ViewData, name string, tf rows.TagFacts, want form
 		}
 		cf := imageConfigOf(m.ConfigFacts)
 		if cf == nil {
-			cf = &rows.ConfigFacts{Kind: rows.ConfigImage, Unreadable: configNotStored}
+			kind := manifest.ConfigKind(m.ConfigMediaType)
+			if kind == "" {
+				kind = rows.ConfigImage
+			}
+			cf = &rows.ConfigFacts{Kind: kind, Unreadable: configNotStored}
 			if m.ConfigStored {
 				cf.Unreadable = configNotRead
 			}
@@ -336,6 +360,9 @@ func describeFacts(d *formats.ViewData, name string, tf rows.TagFacts, want form
 	if labeled := labelFacts(tf, given); len(labeled) > 0 {
 		d.Metadata[memberLabeled] = labeled
 	}
-	d.ContentMetadata = []string{memberConfigs, memberLabeled}
+	if facts := modelFactsOf(tf, given); len(facts) > 0 {
+		d.Metadata[memberModelFacts] = facts
+	}
+	d.ContentMetadata = []string{memberConfigs, memberLabeled, memberModelFacts}
 	d.ContentPaths = paths
 }

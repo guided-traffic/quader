@@ -2034,20 +2034,23 @@ Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 
 ### R-OCI-047 · What a model is, and that it is no image
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package OM-1).
+Status: **Built** (OM-1): `ModelPackaging` and `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
+`IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
+[view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_AModelIsNoImage`, integration
+`TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
 
 - **A model** is an image manifest (OCI or Docker, no index) that is no attachment ([signatures.md](../signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)
   R-SIG-063) and whose config is one of the five model configs of the table above, or whose `artifactType` is one of the three model
   manifest types; an index whose `artifactType` is KitOps' `application/vnd.kitops.modelkit.index.v1+json` is one too. Its kind
   (R-OCI-041) is `model`, the word "Model", and the version's `metadata.modelPackaging` names the packaging: `docker`, `modelpack`
   (both ModelPack spellings) or `kitops`
-  ([Q-OCI-300](#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image)).
+  ([Q-OCI-300](#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image)). A list reads the
+  row's `artifact_type` (the manifest's own, else its config's) and the config's media type its `blobs` keep, so either names a model.
 - **No image.** A model's manifest is never an image: `oci_manifests.image` is false (`IsImage`) whatever its layers' types, so no image
-  scanner pulls it ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059). Today Docker's `application/vnd.docker.ai.*`
-  layers begin like Docker's image layers and make a Docker model an image [V: `runtimeLayerType` of
-  [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go)]. The same holds for a manifest whose config is the empty
-  descriptor: no runtime runs it, so an ORAS artifact, whose file layer is `application/vnd.oci.image.layer.v1.tar`, is no image either; its
-  kind stays what its `artifactType` says (`other` unless known).
+  scanner pulls it ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059), though Docker's `application/vnd.docker.ai.*`
+  layers begin like Docker's image layers. The same holds for a manifest whose config is the empty descriptor: no runtime runs it, so an
+  ORAS artifact, whose file layer is `application/vnd.oci.image.layer.v1.tar`, is no image either; its kind stays what its `artifactType`
+  says (`other` unless known). A row stored before keeps the `image` it was given; a push of the manifest again does not change it.
 - **An image stays an image.** A modelcar (KServe), a RamaLama `car` or `raw` image and any image whose layers hold a model carry an image
   config: they are images and scanned as images ([vulnerability-scanning.md](../vulnerability-scanning.md#h-3143--a-modelcar-larger-than-the-image-bound-fails-its-vulnerability-scan)
   H-3143).
@@ -2059,23 +2062,25 @@ Status: **Not built** (package OM-1).
 
 Acceptance criteria:
 
-- Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_047_AModelIsNoImage`): the manifests and configs the real tools made
-  (`testdata/models/`: `docker model package` in both formats, `modctl` v0.2.3 and `main`, `kit pack`, `oras push` of a file and a folder,
-  Docker Hub's `ai/smollm2:latest` and `:360m`; each a few hundred bytes, no weights) are `model` with their packaging, or `other`, and
-  none is an image; a modelcar built `FROM busybox` and an image with a `application/vnd.docker.ai.gguf.v3` layer under an image config
-  stay images.
-- Integration (area `oci`, `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`, about 2 s, a GGUF of 112 bytes): a Docker model and a
-  ModelPack pushed in process are `model`, `oci_manifests.image` is false and no `vuln_image_scan` row is made.
+- Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_047_AModelIsNoImage`): Docker Hub's `ai/smollm2:latest` and `:360m` as Docker
+  Hub serves them (`testdata/models/`), and the shapes `docker model package` in both formats, `modctl` v0.2.3 and `main`, `kit pack` with
+  and without `--use-model-pack` and `oras push` of a file and a folder write (assembled by the test from the tools' sources; each a few
+  hundred bytes, a GGUF of 112 bytes, no weights) are `model` with their packaging, or `other`, and none is an image; a modelcar built
+  `FROM busybox` and an image with a `application/vnd.docker.ai.gguf.v3` layer under an image config stay images.
+- Integration (area `oci`, `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`, about 3 s, a GGUF of 112 bytes): a Docker model, a
+  ModelPack and an ORAS file pushed in process are `model` or `other`, `oci_manifests.image` is false and no `vuln_image_scan` row is made.
 
 ### R-OCI-048 · A model's facts
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OM-2).
+Status: **Built** (OM-2): the reader of [manifest/model_config.go](../../../internal/formats/oci/manifest/model_config.go),
+`modelFactsOf` of [model_facts.go](../../../internal/formats/oci/model_facts.go); unit `TestR_OCI_048_ReadsAModelsConfig`,
+`TestR_OCI_048_AModelsFactsStandForWhoMayReadItsConfig`, integration in `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
 
 A model's config is read as an image's is (R-OCI-040: the strict reader, its bounds, at the push and by the job `oci-describe`), as a
 third kind of `ConfigKind`, `model`, into `oci_manifests.config_facts` and the member `metadata.configs[<digest>].model`, content of the
 config blob for whoever may read it (Q-OCI-273); the version's `metadata.modelFacts` lists them for the screens as label and value, in the
-order of the table below, under the same gate. A config is at most 1 MiB; a string is cut at 256 bytes and marked, a list at 16 items;
+order of the table below (the four of the facts line marked `plain`), under the same gate. A config is at most 1 MiB; a string is cut at 256 bytes and marked, a list at 16 items;
 Docker's maps (`gguf`, `safetensors`, `diffusers`) are not read
 ([Q-OCI-301](#q-oci-301--a-models-facts-are-read-from-its-config-not-from-its-weights)).
 
@@ -2083,30 +2088,36 @@ Docker's maps (`gguf`, `safetensors`, `diffusers`) are not read
 |---|---|---|---|---|
 | Parameters | `config.parameters` (`361.82 M`) | `config.paramSize` (`8b`) | — | the facts line |
 | Quantisation | `config.quantization` (`IQ2_XXS/Q4_K_M`) | `config.quantization` | — | the facts line |
-| Format | `config.format` (`gguf`) | `config.format` | `model.framework` | the facts line |
+| Format | `config.format` (`gguf`) | `config.format` | `model.format`, else `model.framework` | the facts line |
 | Architecture | `config.architecture` (`llama`) | `config.architecture` | — | the facts line |
 | Context size | `config.context_size` | — | — | Details |
 | Precision | — | `config.precision` | — | Details |
 | Capabilities | — | `config.capabilities` (input and output types, tool usage, reasoning, languages) | — | Details |
-| Name, family, version, vendor | — | `descriptor.name`, `family`, `version`, `vendor` | `package.name`, `model.name`, `model.version` | Details |
-| Created | `descriptor.created` | `descriptor.createdAt` | — | the version's time where the push names none |
+| Name, family, version, vendor | — | `descriptor.name`, `family`, `version`, `vendor` | `model.name`, else `package.name`; `model.version`, else `package.version` | Details |
+| Created | `descriptor.created` | `descriptor.createdAt` | — | Details, where the manifest's annotation `org.opencontainers.image.created` names none |
 | Description, licence, links | a licence layer, listed as a file | `descriptor.description`, `licenses`, `docURL`, `sourceURL` | `package.description`, `package.license`, `model.license` | `labeled` for what the manifest's annotations leave (R-OCI-039) |
 
 Acceptance criteria:
 
 - Unit (`internal/formats/oci/manifest`, milliseconds, `TestR_OCI_048_ReadsAModelsConfig`): the facts of each fixture of R-OCI-047, a cut
   string, a list over its bound, a config of 2 MiB unread with `too-large`, a value of a type the producer would not write.
+- Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_048_AModelsFactsStandForWhoMayReadItsConfig`): the `modelFacts` of the Docker
+  model and the ModelPack, and a ModelPack's licence in `labeled`.
 - Integration (area `oci`, in `TestR_OCI_047_…`): the pushed Docker model's parameters and quantisation stand in the version's
-  `metadata.configs`; a reader whose grant excludes `**/_blobs/**` reads the version and none of them.
+  `metadata.configs` and `modelFacts`; a reader whose grant excludes `**/_blobs/**` reads the version, its kind and its layers, and none of
+  them.
 
 ### R-OCI-049 · A model's files are named by their path or their role
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages OM-2, OM-3).
+Status: **Partly built** (OM-2): the path in `Descriptor.Path` of [manifest/manifest.go](../../../internal/formats/oci/manifest/manifest.go)
+and `BlobDescriptor.Path` of [rows/facts.go](../../../internal/formats/oci/rows/facts.go), a KitOps layer's path in the config's `files`;
+the names of the tab Files are package OM-3.
 
 - **By path.** The tab Files lists a model's layers by the path a layer names: `org.cncf.model.filepath`, `org.cnai.model.filepath`,
   `org.opencontainers.image.title`, else the Kitfile's path of the layer. The path is kept with the layer in `oci_manifests.blobs`
-  (`path`, at most 512 bytes, cut and marked) ([Q-OCI-302](#q-oci-302--a-models-file-is-named-by-the-path-its-layer-names-else-by-its-role)).
+  (`path`, at most 512 bytes, cut and marked `pathCut`); the Kitfile's path is matched by the layer's digest the Kitfile stores and, as
+  content of the config, read only by whoever may read the config (`metadata.configs[<digest>].model.files`) ([Q-OCI-302](#q-oci-302--a-models-file-is-named-by-the-path-its-layer-names-else-by-its-role)).
 - **By role** where no path is named: Docker's types as "Weights (GGUF)", "Weights (safetensors)", "Weights (DDUF)", "Licence",
   "Multimodal projector", "Chat template", "Model file", "vLLM configuration", "Folder"; ModelPack's as "Weights", "Weight configuration",
   "Documentation", "Code", "Dataset"; KitOps' as "Model", "Model part", "Dataset", "Code", "Documentation", "MCP bundle"; a second layer of
@@ -2115,7 +2126,8 @@ Status: **Not built** (packages OM-2, OM-3).
   "Config" and "Manifest" as an image's; each row's digest opens from its checksums button.
 - A tar layer is one file; its entries are not listed (H-3141).
 
-Acceptance criteria: unit (`internal/formats/oci`, milliseconds, `TestR_OCI_049_ALayerKeepsThePathItNames`) for each fixture; web unit
+Acceptance criteria: unit (`internal/formats/oci`, milliseconds, `TestR_OCI_049_ALayerKeepsThePathItNames`) for each fixture and a path
+of 600 bytes cut; integration (in `TestR_OCI_047_…`) the ModelPack's layer path in `metadata.blobs`; web unit
 (`model-layers.spec.ts`, milliseconds) the names by path, by role and numbered; renders `package-version-oci-model*` with the check
 `hash-primary`.
 

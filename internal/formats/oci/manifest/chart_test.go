@@ -20,13 +20,13 @@ func TestR_OCI_042_ReadsAChartsConfiguration(t *testing.T) {
 		"keywords": []string{"web"}, "maintainers": []map[string]string{{"name": "Ops", "email": "ops@example.com"}},
 		"dependencies": deps, "annotations": map[string]string{"artifacthub.io/license": "MIT"},
 	})
-	got := ReadConfig(ConfigKind(MediaTypeHelmConfig), doc)
+	got := ReadConfig(MediaTypeHelmConfig, doc)
 	c := got.Chart
 	if got.Kind != rows.ConfigChart || c == nil || c.AppVersion != "2.4.1" || !c.Deprecated || len(c.Maintainers) != 1 ||
 		len(c.Dependencies) != maxChartDependencies || c.Omitted == nil || c.Omitted.Other != 2 || c.Annotations[0].Value != "MIT" {
 		t.Fatalf("%+v %+v", got, c)
 	}
-	if bad := ReadConfig(rows.ConfigChart, []byte(`{"deprecated":"yes"}`)); bad.Unreadable != rows.UnreadableInvalid {
+	if bad := ReadConfig(MediaTypeHelmConfig, []byte(`{"deprecated":"yes"}`)); bad.Unreadable != rows.UnreadableInvalid {
 		t.Errorf("a value of the wrong type: %+v", bad)
 	}
 }

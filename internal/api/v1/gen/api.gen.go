@@ -21098,9 +21098,9 @@ type PackageSummary struct {
 	Keywords []string `json:"keywords"`
 
 	// Kind What `latestVersion` is in its format's words, from the format's metadata: an OCI artifact's kind (`image`, `helm-chart`,
-	// `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041), a NuGet package's (`dotnet-tool`, `template`,
-	// `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format without
-	// kinds and for a NuGet library.
+	// `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a NuGet package's (`dotnet-tool`,
+	// `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format
+	// without kinds and for a NuGet library.
 	Kind *string `json:"kind,omitempty"`
 
 	// LatestCommittedAt A Hugging Face model's: the upstream's date of the commit `latestVersion` (Q-HF-42), where the remote recorded one. Absent
@@ -21216,11 +21216,14 @@ type PackageVersion struct {
 	// - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
 	//   `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
 	//   caller who may not read the wiki of the repository and for a version without documentation).
-	// - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
-	//   `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
-	//   `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
-	//   image manifest's config and layers), and `configs` and `labeled` (the configurations and the facts of the labels), which
-	//   are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm chart's `chartFiles`.
+	// - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
+	//   `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
+	//   facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
+	//   `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held image manifest's config and layers, a
+	//   layer with the `path` it names), and `configs`, `labeled` and a model's `modelFacts` (the configurations, a model's as
+	//   `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
+	//   facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
+	//   chart's `chartFiles`.
 	// - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
 	//   the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
 	Metadata     PackageVersion_Metadata    `json:"metadata"`
@@ -21277,11 +21280,14 @@ type PackageVersion struct {
 //   - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
 //     `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
 //     caller who may not read the wiki of the repository and for a version without documentation).
-//   - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
-//     `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
-//     `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
-//     image manifest's config and layers), and `configs` and `labeled` (the configurations and the facts of the labels), which
-//     are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm chart's `chartFiles`.
+//   - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
+//     `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
+//     facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
+//     `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held image manifest's config and layers, a
+//     layer with the `path` it names), and `configs`, `labeled` and a model's `modelFacts` (the configurations, a model's as
+//     `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
+//     facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
+//     chart's `chartFiles`.
 //   - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
 //     the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
 type PackageVersion_Metadata struct {
@@ -21437,9 +21443,9 @@ type PackageVersionSummary struct {
 	DownloadCount int64 `json:"downloadCount"`
 
 	// Kind With `include=kind` only, what the version is in its format's words (the member `kind` of its details): an OCI artifact's
-	// kind (`image`, `helm-chart`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041), a NuGet package's
-	// (`dotnet-tool`, `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037); with `group=content` the kind of the entry's
-	// leading version; absent for a format without kinds and for a NuGet library.
+	// kind (`image`, `helm-chart`, `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a
+	// NuGet package's (`dotnet-tool`, `template`, `msbuild-sdk`, formats/nuget.md R-NUGET-037); with `group=content` the kind of
+	// the entry's leading version; absent for a format without kinds and for a NuGet library.
 	Kind *string `json:"kind,omitempty"`
 
 	// LastDownloadedAt When a client last fetched the version through one of `repositories`, by the rule of `downloadCount` (R-API-065,
