@@ -383,6 +383,8 @@ under the same version. With `local.autoClaim` on, the default, the first versio
 repository answers that name from that member alone. A remote member that serves modules is such a later member: the shadowing check
 asks for `manage` only before the first version of a name its upstream serves, so a later version published into the local member that the
 upstream also has replaces the upstream's archive for every client of the virtual repository.
+The owner decided on 2026-12-11 to leave it so: `local.autoClaim`, on by default, is the protection
+([decisions.md](../projektplan/decisions.md#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes)).
 
 ### H-3049 · Over two remote members, a module version's archive can come from the later member's cache
 

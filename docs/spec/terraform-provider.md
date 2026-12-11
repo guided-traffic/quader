@@ -1249,6 +1249,8 @@ commit, so such a person decides what is uploaded, and the next pipeline that ra
 owner sets up the issuer and the mapping; live from then on. What closes it: a tag ruleset on `v*` that lets only the release job create
 tags, and a `ref_protected: true` leaf in the mapping instead of `allow_unprotected_refs`. What shows it: the audit event of the
 exchange and of the upload, whose actor is the job.
+The owner decided on 2026-12-11 to leave it so: write access to the repository is the boundary
+([decisions.md](../projektplan/decisions.md#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes)).
 whose actor is the job (Q-AUTHZ-447). The module `quader-project` writes its members the same way (R-TFP-011,
 [Q-TFP-42](#q-tfp-42--the-module-names-principals-by-name)): a group of its `owners` deleted and created again is an Owner again after
 the next apply.

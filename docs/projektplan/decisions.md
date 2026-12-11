@@ -5,6 +5,22 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-11 · Five answers: the model check, llama.cpp's token, the release tag, a Windows job, a module's bytes
+
+Asked one at a time, with options:
+
+- **What the model check counts as malware.** Shown that every pickle import outside the weights-only list made a file `infected`, so
+  that transformers' `training_args.bin` and scikit-learn files would be refused as malware, the owner: "WTF? Was soll das denn? Es ist
+  natürlich nur infected was auch infected ist." Package MAL-MC2: only an import that can run code, start a process, load code, reach the
+  network or touch the file system makes a file `infected`; any other import is recorded as a detail of the verdict, and the verdicts made
+  by the old rule are checked again.
+- **llama.cpp and a repository that is not public** (H-3068): "(b) Hub-Schreibweise". Package HF-TOK: Quader takes its own token in the
+  Hub's spelling (`hf_qdrpat…`) on the format's routes, and the setup prints it.
+- **Who may tag a release that publishes the provider** (H-3034): "(b) So lassen". Write access to the repository stays the boundary.
+- **A CI job for Windows clients:** "(a) Jetzt nicht". No Windows job before the beta; the Windows rows wait for a person on Windows.
+- **A module version's bytes through a virtual repository** (H-3048): "(a) So lassen". `local.autoClaim`, on by default, is the
+  protection; the gap stays documented for a member with it off and for a remote as the later member.
+
 ## 2026-12-11 · A model's card, a module's README and a provider's documentation
 
 The owner: "Hugging Faces hat zu den meinsten Modellen eine "Model Card", die ich als eine Art Doku verstehe. Ähnlich wie bei Ansible würde
