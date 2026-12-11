@@ -45,13 +45,13 @@ func (r *run) authzPaths() {
 	judged, acted := 0, 0
 	for _, c := range r.fx.Content {
 		fresh := func() (*Host, bool) {
-			h := r.host("")
+			h := r.contentHost(c, false, nil)
 			if c.Seed != nil && c.Seed(h) != nil {
 				return nil, false
 			}
 			return h, true
 		}
-		h := r.host("")
+		h := r.contentHost(c, false, nil)
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				r.failf("content case %q: the seed fails: %v", c.Name, err)

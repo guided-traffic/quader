@@ -75,11 +75,39 @@ var _ formats.Format = Format{}
 
 // Descriptor returns the catalog entry of R-TF-001.
 func (Format) Descriptor() formats.Descriptor {
+	metadataTTL, notFoundTTL := 600, 300
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "Terraform",
-			Classes:          []formats.Class{formats.Local},
+			Classes:          []formats.Class{formats.Local, formats.Remote},
+			// The public registries as one-click choices (R-TF-018): the hosts their download answers name for the zips, SHA256SUMS
+			// and its signature, which receive no credential of the remote. The Terraform Registry's terms bound it to a cache of what
+			// is installed (Q-TF-13); no format of Quader mirrors a provider registry whole.
+			UpstreamPresets: []catalog.UpstreamPreset{
+				{
+					ID: PresetTerraformRegistry, DisplayName: "Terraform Registry", URL: "https://registry.terraform.io/", Default: true,
+					ExtraHosts: []catalog.PresetHost{
+						{Pattern: "releases.hashicorp.com"}, {Pattern: "github.com"}, {Pattern: "objects.githubusercontent.com"},
+						{Pattern: "release-assets.githubusercontent.com"}, {Pattern: "codeload.github.com"},
+					},
+				},
+				{
+					ID: PresetOpenTofuRegistry, DisplayName: "OpenTofu Registry", URL: "https://registry.opentofu.org/",
+					ExtraHosts: []catalog.PresetHost{
+						{Pattern: "github.com"}, {Pattern: "objects.githubusercontent.com"}, {Pattern: "release-assets.githubusercontent.com"},
+						{Pattern: "codeload.github.com"},
+					},
+				},
+			},
+			// The connection test reads the upstream's service discovery document (R-TF-018).
+			ProbePath: DiscoveryPath,
+			// 600 s for the discovery document, the version lists and the download answers, 300 s for a version the upstream does not
+			// have (Q-TF-42).
+			DefaultMetadataTTLSeconds: &metadataTTL,
+			DefaultNotFoundTTLSeconds: &notFoundTTL,
+			// A zip is compared with the SHA-256 of the verified SHA256SUMS whatever integrity.checksumPolicy says (Q-TF-14).
+			ChecksumAlwaysVerified: true,
 			Layout:           Layout,
 			ProtocolBasePath: "/api/terraform/{project}/{key}/",
 			PatternSubject:   formats.SubjectName,
@@ -106,13 +134,42 @@ func (Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		// A module is small: a pass over its entries inflates at most 1 GiB, and no entry is read into memory.
 		Limits: untrusted.Limits{Entries: 10_000, Ratio: 100, StreamBytes: 1 << 30},
+		// A remote's zip is fetched against the SHA-256 its verified SHA256SUMS names (R-TF-016).
+		VerifyAnnouncedDigests: true,
+		// A HEAD of a zip names one platform's file and fetches none of it (R-REPO-065). The version document names every platform of a
+		// version and is read before every install, so it is no probe: a background download of all platforms would follow each.
+		Probes: []formats.ProbeRoute{{Route: RouteMirrorArchive, Method: http.MethodHead, What: "a HEAD of a provider zip"}},
+		// The upstream catalogue (remote-curation.md R-CUR-007): the lookup of a package's versions by its address; the registry
+		// protocols have neither a search nor levels.
+		Catalogue: formats.CatalogueDeclaration{
+			Lookup:   true,
+			NoSearch: "The registry protocols have no search; enter an address, such as registry.terraform.io/hashicorp/null.",
+			NoLevels: "An address names its host, namespace and type at once; enter all three.",
+		},
+		VersionCanon: versionCanon{},
+		// One platform's zip is what a person asked for (R-OPS-049).
+		DownloadUnit: formats.DownloadUnitFile,
 	}
+}
+
+// The ids of the upstream presets (R-TF-018), the keys of their well-known repositories in the project upstream (R-REPO-066).
+const (
+	PresetTerraformRegistry = "terraform-registry"
+	PresetOpenTofuRegistry  = "opentofu-registry"
+)
+
+// versionCanon is the canonical form of a version (R-CUR-006): the semantic version as the protocol writes it, a leading "v" dropped.
+type versionCanon struct{}
+
+func (versionCanon) Canonical(v string) (string, bool) {
+	v = strings.TrimPrefix(v, "v")
+	return v, version.Valid(v)
 }
 
 // Routes are the requests of the module registry protocol and of the publish (R-TF-002, R-TF-004, R-TF-005). A HEAD reaches the GET
 // route of its path.
 func (f Format) Routes() []formats.Route {
-	return []formats.Route{
+	routes := []formats.Route{
 		{
 			Name: RouteDiscovery, Method: http.MethodGet, Template: "/.well-known/terraform.json", Examples: []string{DiscoveryPath},
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.discovery,
@@ -171,6 +228,15 @@ func (f Format) Routes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.signingKey,
 		},
 	}
+	// Every class answers the service discovery, which names what the repository serves. The registry protocols, the publish and the
+	// signing key are a local repository's; a remote serves its upstream's providers through the network mirror, as they keep the
+	// upstream's host in their address (R-TF-015, Q-TF-11).
+	for i := range routes {
+		if routes[i].Name != RouteDiscovery {
+			routes[i].Classes = []formats.Class{formats.Local}
+		}
+	}
+	return append(routes, f.mirrorRoutes()...)
 }
 
 // providerParams reads v1/providers/<ns>/<type>/<rest…> with the grammars of R-TF-003: the parameters and the segments after the type.
@@ -343,6 +409,13 @@ func (Format) Classify(p formats.Path) formats.PathInfo {
 			return formats.PathInfo{Kind: formats.PathMetadata, Package: s.Package}
 		}
 	}
+	if s, ok := ParseMirrorPath(p.Path); ok && !p.Folder {
+		// A remote's zip is content; the upstream's documents are metadata of their provider, a version's of its version (R-TF-016).
+		if s.Kind == providerFileZip {
+			return formats.PathInfo{Kind: formats.Content, Package: s.Package, Version: s.Version}
+		}
+		return formats.PathInfo{Kind: formats.PathMetadata, Package: s.Package, Version: s.Version}
+	}
 	if s, ok := ParseProviderPath(p.Path); ok && !p.Folder {
 		switch {
 		case s.File != "":
@@ -359,6 +432,9 @@ func (Format) Classify(p formats.Path) formats.PathInfo {
 	pkg, ver := folderOf(p.Path)
 	if pkg == "" {
 		pkg, ver = providerFolderOf(p.Path)
+	}
+	if pkg == "" {
+		pkg, ver = mirrorFolderOf(p.Path)
 	}
 	// A rotation's signature (R-TF-021) is the content of its version as the version's own signature is, though no item holds it.
 	if seg := strings.Split(p.Path, "/"); ver != "" && len(seg) == 5 && !p.Folder {
@@ -397,6 +473,9 @@ func (Format) PackageDocumentPath(name string) (formats.Path, bool) {
 	if _, ok := SplitProvider(name); ok {
 		return formats.Path{Path: ProviderVersionsPath(name)}, true
 	}
+	if _, ok := SplitMirrorProvider(name); ok {
+		return formats.Path{Path: MirrorVersionsPath(name)}, true
+	}
 	return formats.Path{}, false
 }
 
@@ -406,6 +485,8 @@ func (Format) PackageDocumentRewrite() []catalog.Rewrite {
 		{Pattern: `(?s)^([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z]{1,64})$`, Replacement: dirModules + `/\1/\2/\3/` + fileVersions},
 		// A provider: the grammar's "no --" is left to the names, which never store one; the pattern only tells the two kinds apart.
 		{Pattern: `(?s)^([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z][0-9a-z-]{0,62}[0-9a-z]|[0-9a-z])$`, Replacement: dirProviders + `/\1/\2/` + fileVersions},
+		// A provider of a remote: its first segment holds a "." or a ":", which no module namespace holds (R-TF-019).
+		{Pattern: `(?s)^([0-9a-z.-]*[.:][0-9a-z.:-]*)/([0-9a-z][0-9a-z_-]{0,62}[0-9a-z]|[0-9a-z])/([0-9a-z][0-9a-z-]{0,62}[0-9a-z]|[0-9a-z])$`, Replacement: dirMirror + `/\1/\2/\3/` + fileVersions},
 	}
 }
 

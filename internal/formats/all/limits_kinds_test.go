@@ -122,6 +122,9 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"terraform.provider.file":     formats.Download,
 			"terraform.provider.upload":   formats.Upload,
 			"terraform.signing_key.get":   formats.Computed,
+			"terraform.mirror.index":      formats.Metadata,
+			"terraform.mirror.version":    formats.Metadata,
+			"terraform.mirror.archive":    formats.Download,
 		},
 	}
 	seen := map[formats.ID]bool{}

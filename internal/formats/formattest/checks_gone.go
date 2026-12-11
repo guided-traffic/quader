@@ -186,7 +186,7 @@ func (r *run) heldRequest(fx *DeliveryFixture, path string, hold bool) (*Respons
 	if r.fx.Host != nil {
 		o = r.fx.Host()
 	}
-	o.Class, o.Remote = formats.Remote, fx.Held.Dropped()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, fx.Upstream, fx.Held.Dropped()
 	h := NewHost(r.f, o)
 	if fx.Seed != nil {
 		if err := fx.Seed(h); err != nil {
@@ -215,7 +215,7 @@ func (r *run) goneRequest(fx *DeliveryFixture, path string, g *goneRemote) (*Res
 	if r.fx.Host != nil {
 		o = r.fx.Host()
 	}
-	o.Class, o.Remote = formats.Remote, fx.Remote()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, fx.Upstream, fx.Remote()
 	if g != nil {
 		g.MemRemote, g.f = fx.Remote(), r.f
 		o.Remote = g

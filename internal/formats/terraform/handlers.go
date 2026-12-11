@@ -18,10 +18,11 @@ import (
 
 // discoveryDocument is the service discovery document of R-TF-002: the service URLs are paths below the repository's address, which
 // the client resolves against the discovery URL, so that every later request stays on the host the client asked: modules.v1 for the
-// module protocol (R-TF-005), providers.v1 for the provider protocol (R-TF-007). login.v1 is not announced.
+// module protocol (R-TF-005), providers.v1 for the provider protocol (R-TF-007). login.v1 is not announced. A service a repository does
+// not serve is left out.
 type discoveryDocument struct {
-	Modules   string `json:"modules.v1"`
-	Providers string `json:"providers.v1"`
+	Modules   string `json:"modules.v1,omitempty"`
+	Providers string `json:"providers.v1,omitempty"`
 }
 
 // discovery is GET .well-known/terraform.json (R-TF-002): a read of the repository, decided like every read of it.
@@ -29,12 +30,21 @@ func (f Format) discovery(ctx context.Context, rq *formats.Request, w http.Respo
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: DiscoveryPath, Actions: readAction()}); err != nil {
 		return err
 	}
-	base := repositoryPath(rq.Host.Links(rq).Repository())
-	body, err := json.Marshal(discoveryDocument{Modules: base + protocolV1 + dirModules + "/", Providers: base + protocolV1 + dirProviders + "/"})
+	body, err := json.Marshal(servicesOf(rq.Repo.Class, repositoryPath(rq.Host.Links(rq).Repository())))
 	if err != nil {
 		return err
 	}
 	return writeDocument(rq, w, http.StatusOK, body)
+}
+
+// servicesOf names the services a repository of the class serves below its address base. A local repository serves both registry
+// protocols. A remote serves neither yet: its providers keep the upstream's host in their address and are installed through the network
+// mirror (R-TF-015, Q-TF-11), which a client's configuration names and no discovery document announces.
+func servicesOf(class formats.Class, base string) discoveryDocument {
+	if class != formats.Local {
+		return discoveryDocument{}
+	}
+	return discoveryDocument{Modules: base + protocolV1 + dirModules + "/", Providers: base + protocolV1 + dirProviders + "/"}
 }
 
 // repositoryPath is the path of the repository's address: "/api/terraform/infra/tf-local/".

@@ -126,10 +126,10 @@ func (g grantOf) URL(_ *formats.Request, raw string) (string, error) {
 }
 
 // TestR_TF_005_TheDownloadAnswerCarriesTheGrant: X-Terraform-Get is the URL the host's download grants return for the archive's address,
-// only the archive route takes a grant, and a refusal of the grants is the answer's (R-TF-005, endpoints.md R-EP-021).
+// only the archive routes take a grant (the mirror's zip among them, R-TF-015), and a refusal of the grants is the answer's (R-TF-005, endpoints.md R-EP-021).
 func TestR_TF_005_TheDownloadAnswerCarriesTheGrant(t *testing.T) {
 	for _, r := range (Format{}).Routes() {
-		if r.DownloadGrant != (r.Name == RouteModuleArchive || r.Name == RouteProviderFile) {
+		if r.DownloadGrant != (r.Name == RouteModuleArchive || r.Name == RouteProviderFile || r.Name == RouteMirrorArchive) {
 			t.Errorf("%s: DownloadGrant %v", r.Name, r.DownloadGrant)
 		}
 	}

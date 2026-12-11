@@ -628,7 +628,20 @@ func (r notingRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p 
 	return d, c, err
 }
 
+// Artifact serves a file the Host holds at the path as the remote engine serves its cache: through the Host's item store, with the
+// serve checks, the admission of a download and the content address (R-LIM-021, R-STOR-012). Any other file the fake engine answers.
 func (r notingRemote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) error {
+	r.h.mu.Lock()
+	rec, cached := r.h.items[p.Path]
+	cached = cached && !rec.removed
+	var it formats.Item
+	if cached {
+		it = r.h.itemOf(rec)
+	}
+	r.h.mu.Unlock()
+	if cached {
+		return itemStore{r.h}.Serve(ctx, rq, w, it, formats.ServeStored)
+	}
 	err := r.RemoteFetcher.Artifact(ctx, rq, p, d, w)
 	r.note(p, err)
 	return err

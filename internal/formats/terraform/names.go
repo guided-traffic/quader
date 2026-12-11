@@ -75,8 +75,8 @@ func SplitPackage(name string) (Module, bool) {
 // without a check of the grammar.
 const patternChars = `*?[]{},!\`
 
-// names is the package-name rule of the format (R-TF-003, R-AUTHZ-005): a module is "<ns>/<name>/<system>", a provider "<ns>/<type>",
-// both compared in lower case. A pattern is folded to lower case as well, which leaves its pattern characters as they are, so that it
+// names is the package-name rule of the format (R-TF-003, R-TF-019, R-AUTHZ-005): a module is "<ns>/<name>/<system>", a provider
+// "<ns>/<type>", a provider of a remote "<hostname>/<ns>/<type>", all compared in lower case. A pattern is folded to lower case as well, which leaves its pattern characters as they are, so that it
 // matches the folded names.
 type names struct{}
 
@@ -95,6 +95,14 @@ func (names) Normalize(s string) (string, bool) {
 	}
 	if len(p) != 3 {
 		return "", false
+	}
+	if strings.ContainsAny(p[0], ".:") {
+		// A provider of a remote is "<hostname>/<ns>/<type>", its origin address (R-TF-019).
+		mp, ok := ParseMirrorProvider(p[0], p[1], p[2])
+		if !ok {
+			return "", false
+		}
+		return mp.Package(), true
 	}
 	// The namespace and the name are compared case-folded; the target system is lower case as written (R-TF-003).
 	m, ok := ParseModule(p[0], p[1], p[2])

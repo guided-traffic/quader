@@ -43,6 +43,8 @@ type Store interface {
 	Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error)
 	// RecordPublished records package.published of a publish in tx (R-TF-004, R-TF-006).
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+
+	RemoteStore
 }
 
 // portOf asserts the data port a hook or a handler was handed.

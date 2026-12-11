@@ -143,7 +143,7 @@ func (r *run) shared() {
 		if want >= http.StatusBadRequest {
 			continue // an error has no document to share
 		}
-		h := r.host("")
+		h := r.contentHost(c, false, nil)
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				r.failf("content case %q: the seed fails: %v", c.Name, err)

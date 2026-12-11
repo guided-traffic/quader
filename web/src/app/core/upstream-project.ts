@@ -134,6 +134,8 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   galaxy: 'Ansible Galaxy',
   debian: 'Debian',
   ubuntu: 'Ubuntu',
+  'terraform-registry': 'Terraform Registry',
+  'opentofu-registry': 'OpenTofu Registry',
 };
 
 /**

@@ -42,9 +42,9 @@ func (r *run) absentAnswers() {
 		}
 		switch want := cmp.Or(c.Status, http.StatusOK); {
 		case want < http.StatusBadRequest:
-			notFound += r.judgeAbsent(fmt.Sprintf("content case %q on a repository that holds nothing", c.Name), r.host(""), method, c.Path)
+			notFound += r.judgeAbsent(fmt.Sprintf("content case %q on a repository that holds nothing", c.Name), r.contentHost(c, true, nil), method, c.Path)
 		case want == http.StatusNotFound:
-			h := r.host("")
+			h := r.contentHost(c, false, nil)
 			if c.Seed != nil {
 				if err := c.Seed(h); err != nil {
 					r.failf("content case %q: the seed fails: %v", c.Name, err)

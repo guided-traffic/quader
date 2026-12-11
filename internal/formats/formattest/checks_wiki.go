@@ -49,12 +49,7 @@ func (r *run) wiki() {
 	}
 	served := 0
 	for _, c := range r.fx.Content {
-		var o HostOptions
-		if r.fx.Host != nil {
-			o = r.fx.Host()
-		}
-		o.WikiDenied = true
-		h := NewHost(r.f, o)
+		h := r.contentHost(c, false, func(o *HostOptions) { o.WikiDenied = true })
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				r.failf("content case %q: the seed fails: %v", c.Name, err)

@@ -76,6 +76,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'ansible':
       case 'deb':
       case 'oci':
+      case 'terraform':
         return null;
       default:
         unnamedFormat(f);
@@ -95,6 +96,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   ansible: 'per-version',
   deb: 'none',
   oci: 'none',
+  terraform: 'none',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */

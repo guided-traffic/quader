@@ -1,0 +1,23 @@
+package terraform
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+)
+
+// RemoteStore is the part of the data port a remote repository uses (R-TF-016): the rows of tf_versions and tf_files record a version
+// of the upstream once its check passed, and its files once they are stored, so that the version stays served after the upstream
+// dropped it (held versions) and the package screens show it as a local version.
+type RemoteStore interface {
+	// RecordVerified writes the row of a version whose check passed, in a transaction of its own, before its first file is fetched: its
+	// kind, a provider's protocols and the key that signed its SHA256SUMS ("" for an upstream that returned no keys). A row that exists
+	// stays as it is.
+	RecordVerified(ctx context.Context, v rows.Version) error
+	// PutRemoteFile writes the row of a stored file of a checked version in tx; found is false when the version has no row, which
+	// refuses the file.
+	PutRemoteFile(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, f rows.File) (found bool, err error)
+	// Held reads the versions of a package a remote holds: those with a row and a live file, newest first, each with its live files.
+	Held(ctx context.Context, repoID int64, name string) ([]rows.Version, error)
+}

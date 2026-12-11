@@ -319,6 +319,46 @@ func (m *memStore) promote() {
 
 func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }
 
+func (m *memStore) RecordVerified(_ context.Context, v rows.Version) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := memKey(v.RepoID, v.Name, v.Version)
+	if _, ok := m.versions[k]; !ok {
+		v.Files = nil
+		m.versions[k] = v
+	}
+	return nil
+}
+
+func (m *memStore) PutRemoteFile(_ context.Context, _ formats.Tx, repoID int64, name, ver string, f rows.File) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := memKey(repoID, name, ver)
+	v, ok := m.versions[k]
+	if !ok {
+		return false, nil
+	}
+	v.Files = append(slices.DeleteFunc(slices.Clone(v.Files), func(o rows.File) bool { return o.Name == f.Name }), f)
+	m.versions[k] = v
+	return true, nil
+}
+
+// Held reads the twin's versions with a file; the twin has no trash, so every file it holds is live.
+func (m *memStore) Held(_ context.Context, repoID int64, name string) ([]rows.Version, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []rows.Version
+	for _, v := range m.versions {
+		if v.RepoID == repoID && v.Name == name && len(v.Files) > 0 {
+			v.Files = slices.Clone(v.Files)
+			slices.SortFunc(v.Files, func(a, b rows.File) int { return strings.Compare(a.Name, b.Name) })
+			out = append(out, v)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.Version) int { return bytes.Compare(b.SortKey, a.SortKey) })
+	return out, nil
+}
+
 // hostOptions is a fresh host over the twin.
 func hostOptions() formattest.HostOptions { return formattest.HostOptions{Data: newMem()} }
 

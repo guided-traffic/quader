@@ -16,6 +16,9 @@ func canonicalOf(example string) (string, bool) {
 	if example == DiscoveryPath || example == SigningKeyPath {
 		return example, true
 	}
+	if strings.HasPrefix(example, mirrorV1) {
+		return mirrorCanonical(example)
+	}
 	rest, ok := strings.CutPrefix(example, protocolV1)
 	if !ok {
 		return "", false
@@ -34,8 +37,9 @@ func canonicalOf(example string) (string, bool) {
 	return strings.Join(seg, "/"), true
 }
 
-// conformance is the fixture of the kit over the local class (R-TF-014): a publish goes through the upload route into the in-memory
-// twin of the data port; the checks of the remote and the virtual class are skipped with the reason until those classes join.
+// conformance is the fixture of the kit (R-TF-014): over the local class a publish goes through the upload route into the in-memory
+// twin of the data port; over the remote class the network mirror's routes read a fake upstream (remote_fixture_test.go). The checks of
+// the virtual class are skipped with the reason until it joins.
 func conformance() formattest.Fixture {
 	seed := func(vs ...string) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -95,6 +99,10 @@ func conformance() formattest.Fixture {
 			"v1/providers/acme/inv--entory/versions", "v1/providers/acme/inventory/0.3.0/download/Linux/amd64",
 			"v1/providers/acme/inventory/0.3.0/publisher/terraform-provider-inventory_0.3.0_SHA256SUMS",
 			"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.4.0_SHA256SUMS", "upload/providers/acme/../0.3.0",
+			"mirror/v1/localhost/acme/inventory/index.json", "mirror/v1/registry.upstream.test/acme/inv--entory/index.json",
+			"mirror/v1/registry.upstream.test:0/acme/inventory/index.json", "mirror/v1/registry.upstream.test/acme/inventory/0.3.0+b.json",
+			"mirror/v1/registry.upstream.test/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS",
+			"mirror/v1/registry.upstream.test/acme/inventory/0.3.0/terraform-provider-inventory_0.4.0_linux_amd64.zip",
 		},
 		Paths: []formattest.PathCase{
 			{Path: zip, Want: formats.PathInfo{Kind: formats.Content, Package: inventory, Version: "0.3.0"}},
@@ -112,19 +120,35 @@ func conformance() formattest.Fixture {
 			{Path: "modules/Acme/network/aws/versions", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: DiscoveryPath, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: "", Want: formats.PathInfo{Kind: formats.PathComputed}},
+			{Path: MirrorVersionsPath(upstreamPkg), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: upstreamPkg}},
+			{Path: MirrorDownloadPath(upstreamPkg, "0.3.0", "linux", "amd64"), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: upstreamPkg, Version: "0.3.0"}},
+			{Path: MirrorFilePath(upstreamPkg, "0.3.0", "terraform-provider-inventory_0.3.0_SHA256SUMS"), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: upstreamPkg, Version: "0.3.0"}},
+			{Path: MirrorFilePath(upstreamPkg, "0.3.0", "terraform-provider-inventory_0.3.0_linux_amd64.zip"), Want: formats.PathInfo{Kind: formats.Content, Package: upstreamPkg, Version: "0.3.0"}},
+			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
 		Canonical: canonicalOf,
-		Protocol:  func(canonical string) string { return protocolV1 + canonical },
+		Protocol: func(canonical string) string {
+			if pkg, ok := strings.CutSuffix(strings.TrimPrefix(canonical, dirMirror+"/"), "/"+fileVersions); ok && strings.HasPrefix(canonical, dirMirror+"/") {
+				return mirrorV1 + pkg + "/" + fileIndexJSON
+			}
+			return protocolV1 + canonical
+		},
 		Names: []formattest.NameCase{
 			{Spellings: []string{"acme/network/aws", "Acme/Network/aws", "ACME/NETWORK/aws"}},
 			{Spellings: []string{"hashicorp/consul/aws"}},
 			{Spellings: []string{"acme/inventory", "Acme/Inventory", "ACME/INVENTORY"}},
+			// A provider of a remote keeps its origin address (R-TF-019).
+			{Spellings: []string{"registry.terraform.io/hashicorp/null", "Registry.Terraform.IO/HashiCorp/Null"}},
 		},
+		Remote:    remoteFixture(),
+		Delivery:  deliveryFixture(),
+		Catalogue: catalogueFixture(),
+		Discovery: discoveryFixture(),
 		// The module beside every content case's own, for check 21 (R-BAS-086): one no case reads.
 		OtherPackage: &formattest.OtherPackage{Name: "acme/storage/aws", Seed: publishAs("acme", "storage", "aws", "3.0.0", "module.zip")},
 		OptionNames:  optionNames(),
 		Inspect:      append(formattest.InspectTarGz(archive, "main.tf"), formattest.InspectZip("modules/acme/network/aws/1.0.0/archive.zip", "main.tf")...),
-		Content: []formattest.ContentCase{
+		Content: append([]formattest.ContentCase{
 			{Name: "discovery", Path: DiscoveryPath},
 			{Name: "versions", Path: "v1/modules/acme/network/aws/versions", Seed: seed("1.0.0", "1.1.0")},
 			{Name: "versions of a module spelled in another case", Path: "v1/modules/Acme/Network/aws/versions", Seed: seed("1.0.0")},
@@ -143,7 +167,7 @@ func conformance() formattest.Fixture {
 			{Name: "provider SHA256SUMS.sig", Path: "v1/" + sums + ".sig", Seed: provider(true, "0.3.0")},
 			{Name: "provider zip of an unknown version", Path: "v1/providers/acme/inventory/9.9.9/terraform-provider-inventory_9.9.9_linux_amd64.zip", Status: http.StatusNotFound},
 			{Name: "signing key", Path: SigningKeyPath},
-		},
+		}, remoteContent()...),
 		Changes: []formattest.ChangeCase{
 			{Name: "a first publish (OnCommit)", Package: "acme/network/aws", Do: do(publishModule("1.0.0", "module.tar.gz"))},
 			{Name: "a later version (OnCommit)", Package: "acme/network/aws", Seed: seed("1.0.0"), Do: do(publishModule("1.1.0", "module.zip"))},
@@ -190,13 +214,8 @@ func conformance() formattest.Fixture {
 			Seed:           func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-TF-015 to R-TF-017",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-TF-020",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: Quader reads no README of a module (Q-TF-16)",
+			formattest.CheckMerge: "no virtual class: it joins with R-TF-020",
+			formattest.CheckWiki:  "no wiki content: Quader reads no README of a module (Q-TF-16)",
 		},
 	}
 }

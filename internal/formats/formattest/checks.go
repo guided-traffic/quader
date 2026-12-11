@@ -807,7 +807,7 @@ func (r *run) headers() {
 	served, checked := map[string]bool{}, map[string]bool{}
 	for _, c := range r.fx.Content {
 		for _, sameOrigin := range []bool{false, true} {
-			h := r.host("")
+			h := r.contentHost(c, false, nil)
 			if c.Seed != nil {
 				if err := c.Seed(h); err != nil {
 					r.failf("content case %q: the seed fails: %v", c.Name, err)

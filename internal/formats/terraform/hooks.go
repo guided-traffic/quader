@@ -27,6 +27,9 @@ func (f Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEve
 	if err != nil {
 		return err
 	}
+	if c.Origin == formats.OriginFill {
+		return commitFill(ctx, tx, st, c)
+	}
 	switch p := c.Payload.(type) {
 	case *publish:
 		return f.commitModule(ctx, tx, st, c, p)

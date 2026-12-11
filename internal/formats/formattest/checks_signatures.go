@@ -340,7 +340,7 @@ func (r *run) signaturesNone(sa formats.SignatureAdapter) {
 		r.failf("the format declares no signatures (%s) and its fixture has signature cases", sa.Declaration().None)
 	}
 	for _, c := range r.fx.Content {
-		h := r.host("")
+		h := r.contentHost(c, false, nil)
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				continue

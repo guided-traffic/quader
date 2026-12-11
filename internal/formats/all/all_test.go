@@ -58,8 +58,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"oci":     {"GET oci.manifest.get.tag", "HEAD oci.manifest.get.tag", "HEAD oci.manifest.get.digest", "HEAD oci.blob.get"},
 		"generic": nil, // no class remote (R-GENERIC-001)
 		"clamav":  nil, // no class remote (R-CLAMAV-001)
-		// No class remote yet (formats/terraform.md R-TF-001: the remote class is a later package).
-		"terraform": nil,
+		// A HEAD of a mirrored provider's zip; the version document names every platform and is no probe (R-TF-016).
+		"terraform": {"HEAD terraform.mirror.archive"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -140,7 +140,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"generic": formats.DownloadUnitUndeclared,
 		"clamav":  formats.DownloadUnitUndeclared,
 		// No class remote yet (R-TF-001).
-		"terraform": formats.DownloadUnitUndeclared,
+		"terraform": formats.DownloadUnitFile, // one platform's zip (R-TF-016)
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

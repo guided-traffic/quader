@@ -1002,6 +1002,8 @@ const (
 	CodeTerraformKeyInUse = "terraform_key_in_use"
 	// CodeTerraformKeyUnsupported: terraform_key_unsupported (Unprocessable), R-TF-021.
 	CodeTerraformKeyUnsupported = "terraform_key_unsupported"
+	// CodeTerraformUpstreamUnverified: terraform_upstream_unverified (UpstreamFailed).
+	CodeTerraformUpstreamUnverified = "terraform_upstream_unverified"
 )
 
 // CodeInfo documents one code for the problem catalog.
@@ -1481,6 +1483,7 @@ var registry = []CodeInfo{
 	{CodeTerraformResignIncomplete, Conflict, "Provider versions not re-signed", "Provider versions the repository serves have no signature by the next key yet, so promoting it would leave them without a signature by the primary key. Re-sign with the next key, wait for the job, and promote then. The detail names the number."},
 	{CodeTerraformKeyInUse, Conflict, "Terraform signing key known", "The key is known to a Terraform repository in some state; a key is imported once, so a retired key never comes back."},
 	{CodeTerraformKeyUnsupported, Unprocessable, "Unsupported Terraform signing key", "The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify."},
+	{CodeTerraformUpstreamUnverified, UpstreamFailed, "Terraform upstream release not verified", "A remote repository could not verify a provider version of its upstream: the signature over SHA256SUMS does not verify with the keys the upstream returned, SHA256SUMS does not name the zip with the SHA-256 the download answer gives, or the download answer names another file. The detail names the check. Nothing was stored."},
 }
 
 // Codes returns a copy of the registry in declaration order.

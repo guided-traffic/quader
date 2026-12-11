@@ -352,6 +352,43 @@ type ContentCase struct {
 	Status int
 	// Seed stores the rows, items and remote documents the request reads.
 	Seed func(h *Host) error
+	// Remote runs the case on a remote repository over a fake upstream, for a route that only the class remote serves; nil runs it on
+	// the repository of the fixture's Host.
+	Remote *ContentRemote
+}
+
+// ContentRemote is the remote repository a content case runs on.
+type ContentRemote struct {
+	// URL is the repository's remote.url.
+	URL string
+	// Upstream returns the fake upstream the case reads; a new one is made for every request a check sends.
+	Upstream func() *MemRemote
+}
+
+// contentHost is a fresh Host for a content case: the fixture's, or the remote repository the case names over its fake upstream. With
+// empty, the upstream of a remote case holds nothing.
+func (r *run) contentHost(c ContentCase, empty bool, edit func(*HostOptions)) *Host {
+	o := r.contentOptions(c, empty)
+	if edit != nil {
+		edit(&o)
+	}
+	return NewHost(r.f, o)
+}
+
+// contentOptions are the options of contentHost.
+func (r *run) contentOptions(c ContentCase, empty bool) HostOptions {
+	var o HostOptions
+	if r.fx.Host != nil {
+		o = r.fx.Host()
+	}
+	if c.Remote != nil {
+		up := &MemRemote{}
+		if !empty && c.Remote.Upstream != nil {
+			up = c.Remote.Upstream()
+		}
+		o.Class, o.RemoteURL, o.Remote = formats.Remote, c.Remote.URL, up
+	}
+	return o
 }
 
 // RouteAction is an entry of Fixture.Actions (check 13). A route is decided with the action its kind implies (read for the kinds

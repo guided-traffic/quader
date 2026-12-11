@@ -32,6 +32,9 @@ type DeliveryFixture struct {
 	// Remote returns the fake upstream: the package's documents and the files of both versions, by canonical path. A new one is made
 	// for every request the check sends.
 	Remote func() *MemRemote
+	// Upstream is the remote repository's remote.url, for a format whose handlers read it (a Terraform remote answers only for its
+	// upstream's host); empty builds a remote without a remote section.
+	Upstream string
 	// Package is the normalized name of the package; Refused the version the check's rule refuses, Kept one it keeps. The check reads
 	// a document's body for Refused as text, so it is chosen not to occur in the documents otherwise (no other version or digest
 	// contains it). Both are versions the format ranks (its view adapter's sort key of the class Version): the range of a package's
@@ -209,7 +212,7 @@ func (r *run) delivery() {
 		if r.fx.Host != nil {
 			o = r.fx.Host()
 		}
-		o.Class = formats.Remote
+		o.Class, o.RemoteURL = formats.Remote, fx.Upstream
 		rq, err := NewHost(r.f, o).NewRequest(context.Background(), http.MethodGet, p, nil)
 		if err != nil {
 			r.failf("the Delivery fixture's path %s matches no route: %v", p, err)
@@ -329,7 +332,7 @@ func (r *run) deliveryRequest(fx *DeliveryFixture, d *DeliveryRules, path string
 		o = r.fx.Host()
 	}
 	up := fx.Remote()
-	o.Class, o.Remote, o.Delivery = formats.Remote, up, d
+	o.Class, o.RemoteURL, o.Remote, o.Delivery = formats.Remote, fx.Upstream, up, d
 	h := NewHost(r.f, o)
 	if fx.Seed != nil {
 		if err := fx.Seed(h); err != nil {

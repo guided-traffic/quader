@@ -115,7 +115,7 @@ func (r *run) packageShapes() {
 		if (method != http.MethodGet && method != http.MethodHead) || (c.Status != 0 && c.Status >= http.StatusBadRequest) {
 			continue
 		}
-		h := r.host("")
+		h := r.contentHost(c, false, nil)
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				r.failf("content case %q: the seed fails: %v", c.Name, err)

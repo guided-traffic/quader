@@ -32,16 +32,13 @@ func (r *run) admission() {
 		if method != http.MethodGet || (c.Status != 0 && c.Status >= http.StatusBadRequest) {
 			continue
 		}
-		var o HostOptions
-		if r.fx.Host != nil {
-			o = r.fx.Host()
-		}
 		admitted := 0
-		o.Admit = func(context.Context, *formats.Request) error {
-			admitted++
-			return admissionRefusal()
-		}
-		h := NewHost(r.f, o)
+		h := r.contentHost(c, false, func(o *HostOptions) {
+			o.Admit = func(context.Context, *formats.Request) error {
+				admitted++
+				return admissionRefusal()
+			}
+		})
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				r.failf("content case %q: the seed fails: %v", c.Name, err)

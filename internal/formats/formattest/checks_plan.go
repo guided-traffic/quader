@@ -203,7 +203,7 @@ func (r *run) planWorld(fx *DeliveryFixture) (*planWorld, bool) {
 	}
 	up := fx.Remote()
 	rm := &planRemote{MemRemote: up, f: r.f}
-	o.Class, o.Remote = formats.Remote, rm
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, fx.Upstream, rm
 	h := NewHost(r.f, o)
 	rm.h = h
 	if fx.Seed != nil {

@@ -6084,11 +6084,12 @@ func (e RemoteDownloadSyncOutcome) Valid() bool {
 
 // Defines values for RemoteFormatName.
 const (
-	RemoteFormatNameAnsible RemoteFormatName = "ansible"
-	RemoteFormatNameDeb     RemoteFormatName = "deb"
-	RemoteFormatNameNpm     RemoteFormatName = "npm"
-	RemoteFormatNameNuget   RemoteFormatName = "nuget"
-	RemoteFormatNameOci     RemoteFormatName = "oci"
+	RemoteFormatNameAnsible   RemoteFormatName = "ansible"
+	RemoteFormatNameDeb       RemoteFormatName = "deb"
+	RemoteFormatNameNpm       RemoteFormatName = "npm"
+	RemoteFormatNameNuget     RemoteFormatName = "nuget"
+	RemoteFormatNameOci       RemoteFormatName = "oci"
+	RemoteFormatNameTerraform RemoteFormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the RemoteFormatName enum.
@@ -6103,6 +6104,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameNuget:
 		return true
 	case RemoteFormatNameOci:
+		return true
+	case RemoteFormatNameTerraform:
 		return true
 	default:
 		return false

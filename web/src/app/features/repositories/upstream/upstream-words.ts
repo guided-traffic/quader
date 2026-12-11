@@ -273,6 +273,7 @@ export function notCoveredText(format: string): string {
     case 'deb':
     case 'npm':
     case 'nuget':
+    case 'terraform':
       break;
     default:
       unnamedFormat(f);
@@ -287,6 +288,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   oci: 'library/*',
   ansible: 'community.*',
   deb: 'lib*',
+  terraform: 'registry.terraform.io/hashicorp/*',
 };
 
 export function sectionExample(format: string): string {
