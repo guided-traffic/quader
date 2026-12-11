@@ -22,8 +22,8 @@ type SessionService interface {
 	Start(ctx context.Context, target int64, sc uploads.Scope) (uploads.Session, error)
 	Lookup(ctx context.Context, id uuid.UUID, sc uploads.Scope) (uploads.Session, error)
 	Get(ctx context.Context, id uuid.UUID, sc uploads.Scope) (uploads.Session, error)
-	Append(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, body io.Reader, limit int64) (int64, error)
-	Finalize(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, sum [32]byte, last io.Reader, limit int64, commit uploads.CommitFunc) (uploads.Result, error)
+	Append(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, body io.Reader, declared, limit int64) (int64, error)
+	Finalize(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, sum [32]byte, last io.Reader, declared, limit int64, commit uploads.CommitFunc) (uploads.Result, error)
 	Abort(ctx context.Context, id uuid.UUID, sc uploads.Scope) error
 }
 
@@ -219,7 +219,7 @@ func (u sessions) Append(ctx context.Context, rq *formats.Request, ref formats.S
 	if err := u.h.admitQuota(ctx, rq, o.target, rq.ContentLength); err != nil {
 		return 0, err
 	}
-	return u.svc.Append(ctx, ref.ID, o.sc, offset, body, limit)
+	return u.svc.Append(ctx, ref.ID, o.sc, offset, body, rq.ContentLength, limit)
 }
 
 // Finalize implements [formats.UploadSessions]. The blob is committed as the item c names, with the target as the repository, in
@@ -263,7 +263,7 @@ func (u sessions) Finalize(ctx context.Context, rq *formats.Request, ref formats
 		out, cerr = ingestor{h: u.h}.commit(ctx, o.trq, sp, c, func(ctx context.Context, tx meta.Tx, it items.Ref) error { return markDone(ctx, tx, it.ID) })
 		return cerr
 	}
-	res, err := u.svc.Finalize(ctx, ref.ID, o.sc, offset, sum, last, limit, commit)
+	res, err := u.svc.Finalize(ctx, ref.ID, o.sc, offset, sum, last, rq.ContentLength, limit, commit)
 	if err != nil {
 		return formats.Committed{Received: res.Received}, err
 	}

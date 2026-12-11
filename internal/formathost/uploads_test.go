@@ -80,13 +80,13 @@ func (f *fakeSessions) Get(_ context.Context, _ uuid.UUID, sc uploads.Scope) (up
 	return f.session, f.err
 }
 
-func (f *fakeSessions) Append(_ context.Context, _ uuid.UUID, sc uploads.Scope, _ int64, _ io.Reader, limit int64) (int64, error) {
+func (f *fakeSessions) Append(_ context.Context, _ uuid.UUID, sc uploads.Scope, _ int64, _ io.Reader, _, limit int64) (int64, error) {
 	f.note("append", sc)
 	f.limit = limit
 	return f.appendTo, f.err
 }
 
-func (f *fakeSessions) Finalize(_ context.Context, _ uuid.UUID, sc uploads.Scope, _ int64, _ [32]byte, _ io.Reader, limit int64, commit uploads.CommitFunc) (uploads.Result, error) {
+func (f *fakeSessions) Finalize(_ context.Context, _ uuid.UUID, sc uploads.Scope, _ int64, _ [32]byte, _ io.Reader, _, limit int64, commit uploads.CommitFunc) (uploads.Result, error) {
 	f.note("finalize", sc)
 	f.limit = limit
 	if f.finalize != nil {

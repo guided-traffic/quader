@@ -153,7 +153,7 @@ default) both answer 429 `upload_staging_limit`
 ([R-STOR-011](../spec/storage.md#r-stor-011--multi-request-upload-sessions),
 [Q-STOR-561](../spec/storage.md#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). What
 stays: the sum is read before the body, so a principal stages beyond the bound what it has in flight at that moment, each body at most
-`storage.upload.max_size`; the bound is per key, and a CI identity gets a new key per token (several per job), so a person with several
+the rest of its session's bound (`storage.uploads.max_size`, R-STOR-117), though a body holds at most one part of the spool at a time; the bound is per key, and a CI identity gets a new key per token (several per job), so a person with several
 principals or tokens has a bound per key; the number of sessions is bounded per principal and repository, so principals times
 repositories times 100 sessions can be open, each holding a place for `session_ttl` (4 h) and, once continued, its staged bytes for up to
 `session_max_age`; and what is stored is bounded by the storage quota of R-STOR-029, which asks at a session's start, its appends and

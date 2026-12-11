@@ -46,8 +46,8 @@ func TestOCIRanges(t *testing.T) {
 		{"a writer lease at the session ttl", "storage:\n  uploads:\n    writer_lease: 4h\n", "storage.uploads.writer_lease", true},
 		{"a writer lease of 1s with the default part size is sendable at 22 MiB/s", "storage:\n  uploads:\n    writer_lease: 1s\n", "storage.uploads.writer_lease", false},
 		{"no open session per principal and repository", "storage:\n  uploads:\n    max_open_sessions: 0\n", "storage.uploads.max_open_sessions", true},
-		{"H-590 staged bytes below the largest upload", "storage:\n  uploads:\n    max_staged_bytes: 9GiB\n", "storage.uploads.max_staged_bytes", true},
-		{"H-590 staged bytes of the largest upload", "storage:\n  uploads:\n    max_staged_bytes: 10GiB\n", "storage.uploads.max_staged_bytes", false},
+		{"H-590 staged bytes below the largest session", "storage:\n  uploads:\n    max_staged_bytes: 149GiB\n", "storage.uploads.max_staged_bytes", true},
+		{"H-590 staged bytes of the largest session", "storage:\n  uploads:\n    max_staged_bytes: 150GiB\n", "storage.uploads.max_staged_bytes", false},
 		{"H-14 a principal's share of 0 percent", "storage:\n  spool:\n    max_principal_percent: 0\n", "storage.spool.max_principal_percent", true},
 		{"H-14 a principal's share above 100 percent", "storage:\n  spool:\n    max_principal_percent: 101\n", "storage.spool.max_principal_percent", true},
 		{"H-14 a principal's share of the whole spool", "storage:\n  spool:\n    max_principal_percent: 100\n", "storage.spool.max_principal_percent", false},
@@ -56,9 +56,9 @@ func TestOCIRanges(t *testing.T) {
 		{"a part size of 5GiB", "storage:\n  uploads:\n    part_size: 5GiB\n    writer_lease: 4m\n  upload:\n    max_size: 10GiB\n", "storage.uploads.writer_lease", false},
 		{"a part of 5GiB with the default lease cannot be sent in time", "storage:\n  uploads:\n    part_size: 5GiB\n  upload:\n    max_size: 10GiB\n", "storage.uploads.writer_lease", true},
 		{"a part size below 5MiB", "storage:\n  uploads:\n    part_size: 4MiB\n", "storage.uploads.part_size", true},
-		{"a maximum upload that needs more than 10,000 parts", "storage:\n  upload:\n    max_size: 200GiB\n", "storage.upload.max_size", true},
-		{"a maximum upload of 10,000 parts", "storage:\n  upload:\n    max_size: 160000MiB\n  spool:\n    max_bytes: 200000MiB\n", "storage.upload.max_size", false},
-		{"a larger part size lifts the cap", "storage:\n  upload:\n    max_size: 200GiB\n  spool:\n    max_bytes: 300GiB\n  uploads:\n    part_size: 32MiB\n", "storage.upload.max_size", false},
+		{"a session that needs more than 10,000 parts", "storage:\n  uploads:\n    max_size: 200GiB\n    max_staged_bytes: 400GiB\n", "storage.uploads.max_size", true},
+		{"a session of 10,000 parts", "storage:\n  uploads:\n    max_size: 160000MiB\n", "storage.uploads.max_size", false},
+		{"a larger part size lifts the cap", "storage:\n  uploads:\n    max_size: 200GiB\n    max_staged_bytes: 400GiB\n    part_size: 32MiB\n", "storage.uploads.max_size", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

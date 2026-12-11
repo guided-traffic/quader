@@ -230,7 +230,7 @@ func (x *sealedSessions) session(t *testing.T, s *Service, sizes ...int) ([]byte
 		}
 		off += n
 	}
-	if _, err := s.Finalize(context.Background(), sess.ID, x.sc, int64(off), sha256.Sum256(data), bytes.NewReader(data[off:]), 0, x.commit); err != nil {
+	if _, err := s.Finalize(context.Background(), sess.ID, x.sc, int64(off), sha256.Sum256(data), bytes.NewReader(data[off:]), 0, 0, x.commit); err != nil {
 		t.Fatal(err)
 	}
 	return data, sess.ID
@@ -256,7 +256,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 		if _, err := x.append(s, sess.ID, 64<<10, data[64<<10:138<<10]); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Finalize(ctx, sess.ID, x.sc, 138<<10, sha256.Sum256(data), bytes.NewReader(data[138<<10:]), 0, x.commit); err != nil {
+		if _, err := s.Finalize(ctx, sess.ID, x.sc, 138<<10, sha256.Sum256(data), bytes.NewReader(data[138<<10:]), 0, 0, x.commit); err != nil {
 			t.Fatal(err)
 		}
 		d := sha256.Sum256(data)
@@ -393,7 +393,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := s.Finalize(ctx, sess.ID, x.sc, 2<<10, sha256.Sum256(data), bytes.NewReader(same), 0, x.commit); err != nil {
+		if _, err := s.Finalize(ctx, sess.ID, x.sc, 2<<10, sha256.Sum256(data), bytes.NewReader(same), 0, 0, x.commit); err != nil {
 			t.Fatal(err)
 		}
 		seen := map[string]int{}

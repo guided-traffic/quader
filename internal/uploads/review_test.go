@@ -254,11 +254,11 @@ func TestR_STOR_011_ARepeatedClosingRequestIsAnsweredFromTheRecord(t *testing.T)
 		commits.Add(1)
 		return f.commit(ctx, st, md)
 	}
-	res, err := s.Finalize(context.Background(), sess.ID, f.sc, -1, sumOf(data), bytes.NewReader(data), 0, commit)
+	res, err := s.Finalize(context.Background(), sess.ID, f.sc, -1, sumOf(data), bytes.NewReader(data), 0, 0, commit)
 	if err != nil || res.Replayed || res.ItemID != 42 {
 		t.Fatalf("first: %+v, %v", res, err)
 	}
-	res, err = f.replica().Finalize(context.Background(), sess.ID, f.sc, -1, sumOf(data), nil, 0, commit)
+	res, err = f.replica().Finalize(context.Background(), sess.ID, f.sc, -1, sumOf(data), nil, 0, 0, commit)
 	if err != nil || !res.Replayed || res.ItemID != 42 || commits.Load() != 1 {
 		t.Fatalf("repeat: %+v, %v, %d commits", res, err, commits.Load())
 	}
@@ -304,7 +304,7 @@ func TestR_STOR_011_ABodyBeyondWhatThePartsCanHoldIsRefused(t *testing.T) {
 	s := f.replica()
 	sess, _ := s.Start(context.Background(), 3, f.sc)
 	// 10,000 parts of testPart bytes: the session cannot take more, whatever the configured maximum size says
-	_, err := s.Append(context.Background(), sess.ID, f.sc, 0, io.LimitReader(zeros{}, testPart*maxParts+1), 0)
+	_, err := s.Append(context.Background(), sess.ID, f.sc, 0, io.LimitReader(zeros{}, testPart*maxParts+1), 0, 0)
 	if errKind(err) != errs.TooLarge {
 		t.Fatalf("err = %v", err)
 	}
@@ -328,7 +328,7 @@ func TestR_STOR_011_SessionsAreCountedByHowTheyEnded(t *testing.T) {
 
 	done, _ := s.Start(context.Background(), 3, f.sc)
 	data := random(30)
-	if _, err := s.Finalize(context.Background(), done.ID, f.sc, -1, sumOf(data), bytes.NewReader(data), 0, f.commit); err != nil {
+	if _, err := s.Finalize(context.Background(), done.ID, f.sc, -1, sumOf(data), bytes.NewReader(data), 0, 0, f.commit); err != nil {
 		t.Fatal(err)
 	}
 	gone, _ := s.Start(context.Background(), 3, f.sc)
@@ -341,7 +341,7 @@ func TestR_STOR_011_SessionsAreCountedByHowTheyEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	big, _ := s.Start(context.Background(), 3, f.sc)
-	if _, err := s.Append(context.Background(), big.ID, f.sc, 0, bytes.NewReader(random(50)), 20); errKind(err) != errs.TooLarge {
+	if _, err := s.Append(context.Background(), big.ID, f.sc, 0, bytes.NewReader(random(50)), 0, 20); errKind(err) != errs.TooLarge {
 		t.Fatal(err)
 	}
 	if count("completed") != 1 || count("aborted") != 2 || count("expired") != 1 {

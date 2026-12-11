@@ -68,12 +68,12 @@ func (r *replica) commit(path string) uploads.CommitFunc {
 }
 
 func (r *replica) finalize(sc uploads.Scope, id uuid.UUID, whole, last []byte, path string) error {
-	_, err := r.svc.Finalize(context.Background(), id, sc, -1, sha256.Sum256(whole), bytes.NewReader(last), 0, r.commit(path))
+	_, err := r.svc.Finalize(context.Background(), id, sc, -1, sha256.Sum256(whole), bytes.NewReader(last), 0, 0, r.commit(path))
 	return err
 }
 
 func (r *replica) append(sc uploads.Scope, id uuid.UUID, offset int64, data []byte) (int64, error) {
-	return r.svc.Append(context.Background(), id, sc, offset, bytes.NewReader(data), 0)
+	return r.svc.Append(context.Background(), id, sc, offset, bytes.NewReader(data), 0, 0)
 }
 
 func random(n int) []byte {
@@ -327,7 +327,7 @@ func TestR_STOR_011_AZombieFinalizeIsRefusedWithTheReceivedCountOfTheSession(t *
 	}
 	done := make(chan result, 1)
 	go func() {
-		res, err := zombie.svc.Finalize(ctx, sess.ID, w.sc, -1, sha256.Sum256(data[:3*mib]), bytes.NewReader(data[:3*mib]), 0, zombie.commit("team/app/_blobs/zf"))
+		res, err := zombie.svc.Finalize(ctx, sess.ID, w.sc, -1, sha256.Sum256(data[:3*mib]), bytes.NewReader(data[:3*mib]), 0, 0, zombie.commit("team/app/_blobs/zf"))
 		done <- result{res, err}
 	}()
 	<-reached
@@ -396,7 +396,7 @@ func TestR_STOR_011_ADigestThatDiffersKeepsTheSessionOpenInPostgres(t *testing.T
 		t.Fatal(err)
 	}
 	wrong := sha256.Sum256([]byte("wrong"))
-	_, err = r.svc.Finalize(context.Background(), sess.ID, w.sc, -1, wrong, bytes.NewReader(data), 0, r.commit("team/app/_blobs/x"))
+	_, err = r.svc.Finalize(context.Background(), sess.ID, w.sc, -1, wrong, bytes.NewReader(data), 0, 0, r.commit("team/app/_blobs/x"))
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Code != errs.CodeOCIDigestInvalid {
 		t.Fatalf("err = %v", err)

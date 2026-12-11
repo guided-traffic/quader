@@ -34,6 +34,32 @@ func tooLarge(limit int64) error {
 	return errs.E(errs.TooLarge, errs.CodeOCISizeInvalid, fmt.Sprintf("The upload exceeds the maximum size of %d bytes.", limit), errs.WithCause(errTooLarge))
 }
 
+// bound is the most bytes the session may receive: storage.uploads.max_size, the repository's limit when it is smaller, and never more
+// than the session's parts can hold, whatever the configuration was when the session started (R-STOR-117).
+func (s *Service) bound(r row, limit int64) int64 {
+	effective := s.maxSize
+	if limit > 0 && (effective == 0 || limit < effective) {
+		effective = limit
+	}
+	if ceiling := r.PartSize * maxParts; effective == 0 || effective > ceiling {
+		effective = ceiling
+	}
+	return effective
+}
+
+// admitDeclared refuses a request whose declared length would raise the received count above the session's bound before a byte of its
+// body is read, and aborts the session as a body that crosses the bound does (R-STOR-117).
+func (s *Service) admitDeclared(ctx context.Context, r row, declared, limit int64) error {
+	if declared <= 0 {
+		return nil
+	}
+	if effective := s.bound(r, limit); declared > effective-r.Received {
+		s.abortAndClean(ctx, r, blob.SessionAborted)
+		return tooLarge(effective)
+	}
+	return nil
+}
+
 // recordCtx is the context of a record transaction: it ends neither with the request (a drain cancels the request, and a COMMIT that
 // was sent is not taken back by it: the outcome of the transaction is then unknown to the request, which is why nothing is deleted on
 // an error that is not errLostClaim) nor lasts longer than recordTimeout.
@@ -42,11 +68,12 @@ func recordCtx(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 // Append writes body at offset of the session of the scope (R-STOR-011, "A request that carries bytes"); an offset below zero
-// writes at the received count. limit is the effective maximum upload size, 0 for the system's. An offset other than the received
+// writes at the received count. declared is the body's declared length, 0 or less when unknown; limit is the repository's maximum
+// upload size, 0 for none (the session's bound, storage.uploads.max_size, applies either way). An offset other than the received
 // count and a claim another request holds are an *errs.Error of kind RangeNotSatisfiable, and the bytes the request had read are
 // not recorded beyond the parts that were. Whatever the outcome, received is the byte count the session has recorded after the
 // call.
-func (s *Service) Append(ctx context.Context, id uuid.UUID, sc Scope, offset int64, body io.Reader, limit int64) (received int64, err error) {
+func (s *Service) Append(ctx context.Context, id uuid.UUID, sc Scope, offset int64, body io.Reader, declared, limit int64) (received int64, err error) {
 	r, err := s.lookup(ctx, id, sc)
 	if err != nil {
 		return 0, err
@@ -56,6 +83,9 @@ func (s *Service) Append(ctx context.Context, id uuid.UUID, sc Scope, offset int
 	}
 	if offset >= 0 && offset != r.Received {
 		return r.Received, outOfOrder("The chunk does not start at the received count.")
+	}
+	if err := s.admitDeclared(ctx, r, declared, limit); err != nil {
+		return r.Received, err
 	}
 	if err := s.admitStaged(ctx, r.Principal); err != nil {
 		return r.Received, err
@@ -219,15 +249,8 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 		body = http.NoBody
 	}
 
-	// A body larger than the limit is refused as soon as the byte that crosses it arrives. The limit never exceeds what the session's
-	// parts can hold, whatever the configuration was when the session started.
-	effective := s.maxSize
-	if limit > 0 && (effective == 0 || limit < effective) {
-		effective = limit
-	}
-	if ceiling := r.PartSize * maxParts; effective == 0 || effective > ceiling {
-		effective = ceiling
-	}
+	// A body larger than the limit is refused as soon as the byte that crosses it arrives.
+	effective := s.bound(r, limit)
 	tee := func(p []byte) error {
 		if h.n+int64(len(p)) > effective {
 			return tooLarge(effective)

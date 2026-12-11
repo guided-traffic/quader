@@ -138,11 +138,11 @@ func errKind(err error) errs.Kind {
 }
 
 func (f *fixture) append(s *Service, id uuid.UUID, offset int64, data []byte) (int64, error) {
-	return s.Append(context.Background(), id, f.sc, offset, bytes.NewReader(data), 0)
+	return s.Append(context.Background(), id, f.sc, offset, bytes.NewReader(data), 0, 0)
 }
 
 func (f *fixture) finalize(s *Service, id uuid.UUID, data []byte, last []byte) error {
-	_, err := s.Finalize(context.Background(), id, f.sc, -1, sha256.Sum256(data), bytes.NewReader(last), 0, f.commit)
+	_, err := s.Finalize(context.Background(), id, f.sc, -1, sha256.Sum256(data), bytes.NewReader(last), 0, 0, f.commit)
 	return err
 }
 
@@ -362,7 +362,7 @@ func TestR_STOR_011_ADigestThatDiffersKeepsTheSessionOpen(t *testing.T) {
 	data := random(40)
 	sess, _ := s.Start(context.Background(), 3, f.sc)
 	wrong := sha256.Sum256([]byte("not the data"))
-	_, err := s.Finalize(context.Background(), sess.ID, f.sc, -1, wrong, bytes.NewReader(data), 0, f.commit)
+	_, err := s.Finalize(context.Background(), sess.ID, f.sc, -1, wrong, bytes.NewReader(data), 0, 0, f.commit)
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Code != errs.CodeOCIDigestInvalid {
 		t.Fatalf("err = %v", err)
@@ -434,7 +434,7 @@ func TestR_STOR_011_ARetriedFinalizeNeedsTheRecordedDigest(t *testing.T) {
 	}
 	_ = f.finalize(a, sess.ID, data, data)
 	other := sha256.Sum256([]byte("x"))
-	_, err := f.replica().Finalize(context.Background(), sess.ID, f.sc, -1, other, nil, 0, f.commit)
+	_, err := f.replica().Finalize(context.Background(), sess.ID, f.sc, -1, other, nil, 0, 0, f.commit)
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Code != errs.CodeOCIDigestInvalid {
 		t.Fatalf("err = %v", err)
@@ -489,10 +489,10 @@ func TestR_STOR_011_ASessionOfAnotherScopeDoesNotExist(t *testing.T) {
 			if _, err := s.Get(ctx, sess.ID, sc); errKind(err) != errs.NotFound {
 				t.Errorf("Get: %v", err)
 			}
-			if _, err := s.Append(ctx, sess.ID, sc, 0, strings.NewReader("x"), 0); errKind(err) != errs.NotFound {
+			if _, err := s.Append(ctx, sess.ID, sc, 0, strings.NewReader("x"), 0, 0); errKind(err) != errs.NotFound {
 				t.Errorf("Append: %v", err)
 			}
-			if _, err := s.Finalize(ctx, sess.ID, sc, -1, sha256.Sum256(nil), nil, 0, f.commit); errKind(err) != errs.NotFound {
+			if _, err := s.Finalize(ctx, sess.ID, sc, -1, sha256.Sum256(nil), nil, 0, 0, f.commit); errKind(err) != errs.NotFound {
 				t.Errorf("Finalize: %v", err)
 			}
 			if err := s.Abort(ctx, sess.ID, sc); errKind(err) != errs.NotFound {
@@ -533,7 +533,7 @@ func TestR_STOR_011_ARequestThatCrossesTheMaximumSizeAbortsTheSession(t *testing
 	f := newFixture(t)
 	s := f.replica()
 	sess, _ := s.Start(context.Background(), 3, f.sc)
-	got, err := s.Append(context.Background(), sess.ID, f.sc, 0, bytes.NewReader(random(50)), 40)
+	got, err := s.Append(context.Background(), sess.ID, f.sc, 0, bytes.NewReader(random(50)), 0, 40)
 	if errKind(err) != errs.TooLarge {
 		t.Fatalf("err = %v", err)
 	}
@@ -606,7 +606,7 @@ func TestR_STOR_011_ADrainReleasesTheClaimAtOnce(t *testing.T) {
 	sess, _ := s.Start(context.Background(), 3, f.sc)
 	ctx, cancel := context.WithCancel(context.Background())
 	body := io.MultiReader(bytes.NewReader(random(3*testPart)), &cancelThenFail{cancel: cancel})
-	if _, err := s.Append(ctx, sess.ID, f.sc, 0, body, 0); err == nil {
+	if _, err := s.Append(ctx, sess.ID, f.sc, 0, body, 0, 0); err == nil {
 		t.Fatal("a cut request succeeded")
 	}
 	// the parts it completed are recorded, and the next request continues at them with no wait for the lease
@@ -666,14 +666,14 @@ func TestR_STOR_011_AFinalizeWithAnOffsetIsHeldToTheReceivedCount(t *testing.T) 
 		t.Fatal(err)
 	}
 	fin := func(s *Service, offset int64, last []byte) error {
-		_, err := s.Finalize(context.Background(), sess.ID, f.sc, offset, sha256.Sum256(data), bytes.NewReader(last), 0, f.commit)
+		_, err := s.Finalize(context.Background(), sess.ID, f.sc, offset, sha256.Sum256(data), bytes.NewReader(last), 0, 0, f.commit)
 		return err
 	}
 	// a request between the client's check and its finalize moved the end: the offset the client knew is stale
 	if _, err := f.append(b, sess.ID, 600, data[600:700]); err != nil {
 		t.Fatal(err)
 	}
-	res, err := a.Finalize(context.Background(), sess.ID, f.sc, 600, sha256.Sum256(data), bytes.NewReader(data[600:]), 0, f.commit)
+	res, err := a.Finalize(context.Background(), sess.ID, f.sc, 600, sha256.Sum256(data), bytes.NewReader(data[600:]), 0, 0, f.commit)
 	if errKind(err) != errs.RangeNotSatisfiable || res.Received != 700 {
 		t.Fatalf("a stale offset: %v, received %d (want the count the session holds, 700)", err, res.Received)
 	}

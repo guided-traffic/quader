@@ -90,14 +90,16 @@ and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share
 
 ## Large files
 
-A remote's file is held whole on the spool of the pod that fetches it, `packages` for clients, `worker` for mirrors. One larger than that
-spool is refused at once with `502 upstream_item_too_large`, naming the value to raise.
+An upload session, a push in chunks, holds one part of the spool at a time. A single request and a remote's file are held whole; one
+larger than the spool is refused at once.
 
-| Bound | Default | Raise for files of tens of GB |
+| Transfer | Bounded by | Default |
 |---|---|---|
-| The remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB | In the remote's settings |
-| `packages.spool.sizeLimit` (empty: `spool.sizeLimit`) minus `spool.headroom` | 18 GiB | To the largest file times the fills at once |
-| `worker.spool.sizeLimit` minus `spool.headroom` | 3 GiB | The same |
+| Upload session | `config.storage.uploads.max_size`, at most 10,000 × `config.storage.uploads.part_size` | 150 GiB |
+| Single request | `config.storage.upload.max_size`, within the spool | 10 GiB |
+| Either push | the repository's upload limit, when lower | none |
+| Remote's file | the remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB |
+| The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
 
 ## Deletions paused
 

@@ -40,19 +40,26 @@ var errStale = errors.New("the upload session moved on")
 var errDone = errors.New("the upload session is done")
 
 // Finalize completes the session of the scope with the SHA-256 the client names, after the bytes of last (R-STOR-011 Finalize).
+// declared and limit are those of Append: a declared length above the session's bound is refused before last is read.
 // An offset of zero or more says where the bytes of last start, as for Append: any other received count is an error of kind
 // RangeNotSatisfiable, decided under the claim in the statement that takes it, so that a request between a client's check and its finalize
 // cannot move the end (an offset below zero appends at the end). A digest that is not the computed one is an error of kind Invalid and keeps the session open, with the bytes of last recorded.
 // A session that is completing, assembled or done is a finalize that was cut or is repeated: it continues at the recorded state
 // without a claim, its body is not read, and its digest must equal the recorded one. A session that is done answers from its record
 // (Result.Replayed) and commits nothing again.
-func (s *Service) Finalize(ctx context.Context, id uuid.UUID, sc Scope, offset int64, sum [32]byte, last io.Reader, limit int64, commit CommitFunc) (Result, error) {
+func (s *Service) Finalize(ctx context.Context, id uuid.UUID, sc Scope, offset int64, sum [32]byte, last io.Reader, declared, limit int64, commit CommitFunc) (Result, error) {
 	r, err := s.lookup(ctx, id, sc)
 	if err != nil {
 		return Result{}, err
 	}
 	switch r.State {
 	case StateOpen:
+		if offset >= 0 && offset != r.Received {
+			return Result{Received: r.Received}, outOfOrder("The chunk does not start at the received count.")
+		}
+		if err = s.admitDeclared(ctx, r, declared, limit); err != nil {
+			return Result{Received: r.Received}, err
+		}
 		var cur row
 		if cur, err = s.closeOpen(ctx, r, sc, offset, sum, last, limit); err != nil {
 			return Result{Received: cur.Received}, err

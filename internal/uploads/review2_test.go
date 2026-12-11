@@ -30,7 +30,7 @@ func TestR_STOR_011_ARequestThatLostItsClaimMustNotAbortTheLiveSessionWhenTheSeg
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := zombie.Append(context.Background(), sess.ID, f.sc, 5, bytes.NewReader(data[5:testPart+2]), 0)
+		_, err := zombie.Append(context.Background(), sess.ID, f.sc, 5, bytes.NewReader(data[5:testPart+2]), 0, 0)
 		done <- err
 	}()
 	<-reached
@@ -81,7 +81,7 @@ func TestR_STOR_011_AMergeByARequestThatLostItsClaimMustNotAbortTheLiveSession(t
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := zombie.Append(context.Background(), sess.ID, f.sc, maxTailSegments, bytes.NewReader(data[maxTailSegments:maxTailSegments+1]), 0)
+		_, err := zombie.Append(context.Background(), sess.ID, f.sc, maxTailSegments, bytes.NewReader(data[maxTailSegments:maxTailSegments+1]), 0, 0)
 		done <- err
 	}()
 	<-reached

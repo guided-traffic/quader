@@ -5623,7 +5623,7 @@
             },
             "max_size": {
               "default": "10GiB",
-              "description": "Largest upload; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads). A remote's fill is bounded by its limits.maxArtifactBytes instead (R-STOR-114).",
+              "description": "Largest upload of a single request; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads). An upload session is bounded by uploads.max_size, a remote's fill by its limits.maxArtifactBytes (R-STOR-114, R-STOR-117).",
               "type": [
                 "string",
                 "integer"
@@ -5645,9 +5645,20 @@
               "type": "integer",
               "x-quader-env": "QUADER_STORAGE_UPLOADS_MAX_OPEN_SESSIONS"
             },
+            "max_size": {
+              "default": "150GiB",
+              "description": "Largest blob an upload session receives; at most 10,000 parts of part_size. A session holds one part in the spool at a time, so this is not bounded by spool.max_bytes (R-STOR-117).",
+              "type": [
+                "string",
+                "integer"
+              ],
+              "x-quader-env": "QUADER_STORAGE_UPLOADS_MAX_SIZE",
+              "x-quader-minimum": "1MiB",
+              "x-quader-type": "bytes"
+            },
             "max_staged_bytes": {
               "default": "256GiB",
-              "description": "Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least upload.max_size (R-STOR-011, H-590).",
+              "description": "Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least uploads.max_size (R-STOR-011, H-590).",
               "type": [
                 "string",
                 "integer"

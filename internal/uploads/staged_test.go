@@ -35,7 +35,7 @@ func TestR_STOR_011_TheBytesAPrincipalStagesAreBoundedAcrossRepositories(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Append(ctx, two.ID, other, -1, bytes.NewReader(data[:20]), 0); err != nil {
+	if _, err := s.Append(ctx, two.ID, other, -1, bytes.NewReader(data[:20]), 0, 0); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestR_STOR_011_TheBytesAPrincipalStagesAreBoundedAcrossRepositories(t *test
 		t.Fatalf("another principal: %v", err)
 	}
 
-	if _, err := s.Finalize(ctx, one.ID, f.sc, -1, sha256.Sum256(data[:20]), nil, 0, f.commit); err != nil {
+	if _, err := s.Finalize(ctx, one.ID, f.sc, -1, sha256.Sum256(data[:20]), nil, 0, 0, f.commit); err != nil {
 		t.Fatalf("a finalize at the bound: %v", err)
 	}
 	if _, err := s.Start(ctx, 3, f.sc); err != nil {

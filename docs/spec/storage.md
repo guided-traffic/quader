@@ -683,23 +683,22 @@ Acceptance criteria:
 ### R-STOR-117 · An upload session is bounded by a size of its own
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OM-P1 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). Needed by
+Built (package OM-P1 of the OCI model artifacts): `StorageUploads.MaxSize` and `Validate` of
+[storage.go](../../internal/config/storage.go); `bound` and `admitDeclared` of [append.go](../../internal/uploads/append.go), asked by
+`Append` and `Finalize`, which take the request's declared length from the host ([uploads.go](../../internal/formathost/uploads.go)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 150 GiB, by [formats/ollama.md](formats/ollama.md) R-OLL-010, whose
 blobs do too, and by every format that receives blobs through sessions.
 
-A session holds at most one part in the spool (R-STOR-011 step 5), yet its blob is bounded by `storage.upload.max_size`, which must fit the
-spool because a single request spools its whole body (R-STOR-004). The two bounds part
-([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests)):
+A session holds at most one part in the spool (R-STOR-011 step 5); a single request spools its whole body (R-STOR-004). Each is bounded by
+what it holds ([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests)):
 
 | Upload | Bounded by | Default | Checked at the start |
 |---|---|---|---|
 | A single request (R-STOR-004) | `storage.upload.max_size` and the repository's `config.storage.maxUploadSize` | 10GiB | at most `storage.spool.max_bytes` |
 | An upload session (R-STOR-011) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` | 150GiB | at most 10,000 × `storage.uploads.part_size`; `storage.uploads.max_staged_bytes` at least this |
 
-- A session's request that would raise `received` above its bound answers `413` and aborts the session, as R-STOR-011 step 5 says of
-  today's bound; a closing `PUT` whose `Content-Length` is above it answers `413` before its body is read.
-- `storage.upload.max_size` no longer bounds a session; the check that it fits 10,000 parts and that `max_staged_bytes` holds it move to
-  `storage.uploads.max_size`.
+- A session's request that would raise `received` above its bound answers `413` and aborts the session (R-STOR-011 step 5); a request
+  whose `Content-Length` would, a closing `PUT` included, answers `413` and aborts it before its body is read.
 - The spool, the caller's share of it and the staged bytes per caller are unchanged: a session's chunk holds at most one part, and
   256 GiB of staged bytes hold one session of the largest blob beside smaller ones.
 - The closing request waits for the finalize's server-side copy, at most 2 minutes plus 1 second per 64 MiB (`copyBound` of
@@ -708,6 +707,8 @@ spool because a single request spools its whole body (R-STOR-004). The two bound
 - The default is the most 10,000 parts of the default 16 MiB hold (156.25 GiB), rounded down: it admits the models between 128 and
   150 GiB, such as `qwen3:235b`, whose one GGUF is 142,154,073,664 bytes (132.4 GiB, registry.ollama.ai on 2026-12-12); a larger model
   needs a larger `part_size`, which the operator raises with it.
+- An operator who lowers `storage.uploads.part_size` below 15.36 MiB lowers `storage.uploads.max_size` with it: the start refuses a bound the
+  parts cannot hold.
 
 ```yaml
 storage:
@@ -719,8 +720,9 @@ Acceptance criteria:
 
 - Unit (`internal/config`, milliseconds, `TestR_STOR_117_ASessionsBoundIsItsOwn`): the default; `uploads.max_size` above 10,000 parts and
   `max_staged_bytes` below it are refused naming the key; `upload.max_size` above `spool.max_bytes` stays refused.
-- Unit (`internal/uploads`, milliseconds): with `upload.max_size` 1 KiB and `uploads.max_size` 64 KiB a session takes 8 KiB in two chunks;
-  a closing `PUT` declaring 128 KiB answers `413` before its body.
+- Unit (`internal/uploads`, milliseconds, `TestR_STOR_117_ASessionIsBoundedByUploadsMaxSize`): with `upload.max_size` 1 KiB and
+  `uploads.max_size` 64 KiB a session takes 8 KiB in two chunks; a closing `PUT` declaring 128 KiB answers `413` before its body and aborts
+  the session.
 
 ### R-STOR-118 · A fill larger than one part is staged in the object store, not in the spool
 Priority: **P2** · Covers: quader-only
@@ -1201,8 +1203,8 @@ part hold:
    unknown whether it committed deletes nothing; it deletes its own segment only when the failure
    is certain, the claim being lost. The response reports the
    received range (OCI `Range: 0-<received − 1>`).
-5. **Limits.** A request that would raise `received` above the effective maximum upload size of
-   R-STOR-004 answers `413` and aborts the session. A request occupies in the spool at most the part it
+5. **Limits.** A request that would raise `received` above the session's bound (`storage.uploads.max_size` and the repository's
+   `config.storage.maxUploadSize`, R-STOR-117) answers `413` and aborts the session; one whose declared length would, before its body. A request occupies in the spool at most the part it
    completes (the tail joined with its own bytes) and the segment its own bytes made, and a request
    that completes no part occupies its own bytes only, whatever the chunk size.
 
@@ -1317,12 +1319,13 @@ Configuration:
 ```yaml
 storage:
   uploads:
-    part_size: 16MiB        # default (proposed); 5MiB to 5GiB (the largest part of an S3 upload); storage.upload.max_size must not exceed 10,000 parts
+    max_size: 150GiB        # default; the largest blob of a session, at most 10,000 parts (R-STOR-117)
+    part_size: 16MiB        # default (proposed); 5MiB to 5GiB (the largest part of an S3 upload)
     writer_lease: 60s       # default (proposed); renewed right before each part is sent and with every recorded part; below session_ttl, and above the time one part takes to send (a part upload is cut at three quarters of it)
     session_ttl: 4h         # default (proposed); idle time after which a session is aborted
     session_max_age: 20h    # default (proposed); must be < storage.orphans.multipart_max_age and the lifecycle rule
     max_open_sessions: 100  # default (proposed); open sessions one principal holds on one repository; a start above it answers 429 (Q-STOR-176)
-    max_staged_bytes: 256GiB  # default; the bytes the open sessions of one principal stage across every repository; at least storage.upload.max_size
+    max_staged_bytes: 256GiB  # default; the bytes the open sessions of one principal stage across every repository; at least uploads.max_size
 ```
 
 **Staged bytes per principal.** The bytes a principal's live sessions (`open`, `completing`, `assembled`) have received are summed
@@ -1330,10 +1333,10 @@ across every repository and replica in PostgreSQL, before a start and before eve
 `storage.uploads.max_staged_bytes` the start or the request answers `429` with `Retry-After` (30 s) and the problem code
 `upload_staging_limit`, whose members `stagedBytes` and `limitBytes` give both figures; OCI renders it as `TOOMANYREQUESTS`. A finalize
 is never refused here, since it is what frees the bytes. The key is the principal of the session: a CI job's token, and all anonymous
-callers together, as for the cap on open sessions (Q-STOR-176). The default is 25 times the default `storage.upload.max_size`, room for
-25 parallel pushes of the largest blob by one caller ([usage-and-limits.md](usage-and-limits.md) does not count these: they protect the
-installation, they are no figure of a limit profile). Startup refuses a value below `storage.upload.max_size`, at which a session of the
-largest blob would refuse its own last chunk. The sum is read before the body, so what one principal stages beyond the bound is the
+callers together, as for the cap on open sessions (Q-STOR-176). The default holds one session of the largest blob (`storage.uploads.max_size`)
+beside smaller ones ([usage-and-limits.md](usage-and-limits.md) does not count these: they protect the installation, they are no figure of a
+limit profile). Startup refuses a value below `storage.uploads.max_size`, at which a session of the largest blob would refuse its own last
+chunk. The sum is read before the body, so what one principal stages beyond the bound is the
 bodies it has in flight at that moment
 ([Q-STOR-561](#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). Built 2026-12-06 (W68-C,
 `admitStaged` of [service.go](../../internal/uploads/service.go), the query `UploadStagedBytes`, the index
@@ -7301,13 +7304,13 @@ storage:
     commit_deadline: 1h                  # default (proposed)
     blob_wait_timeout: 120s              # default (proposed)
   uploads:                               # multi-request upload sessions (R-STOR-011, P1)
+    max_size: 150GiB                     # default; R-STOR-117
     part_size: 16MiB                     # default (proposed)
     writer_lease: 60s                    # default (proposed)
     session_ttl: 4h                      # default (proposed)
     session_max_age: 20h                 # default (proposed); < storage.orphans.multipart_max_age
     max_open_sessions: 100               # default
-    max_staged_bytes: 256GiB             # default; R-STOR-011, H-590; at least storage.upload.max_size
-    max_size: 150GiB                     # default; R-STOR-117; a session's blob, at most 10,000 parts and max_staged_bytes
+    max_staged_bytes: 256GiB             # default; R-STOR-011, H-590; at least storage.uploads.max_size
   deploy_by_checksum:
     enabled: true                        # default (proposed)
     max_candidates: 100                  # default (proposed)
@@ -7374,8 +7377,8 @@ keep their own interval keys. There is no storage key for Valkey: storage uses i
 `storage.gc.handover_delay` not above `jobs.lease_duration` plus twice `storage.gc.delete_settle`,
 `storage.uploads.session_max_age` not below `storage.orphans.multipart_max_age`,
 `storage.upload.blob_wait_timeout` not above twice `storage.gc.delete_settle`, a
-`storage.upload.max_size` above 10,000 × `storage.uploads.part_size`, a `storage.uploads.max_staged_bytes` below
-`storage.upload.max_size`, the bounds of `storage.uploads.max_size` (R-STOR-117, not built), and the rules of R-STOR-050 and R-STOR-051 for the
+`storage.uploads.max_size` above 10,000 × `storage.uploads.part_size`, a `storage.uploads.max_staged_bytes` below
+`storage.uploads.max_size`, and the rules of R-STOR-050 and R-STOR-051 for the
 connections; each message names the keys.
 
 </details>

@@ -60,7 +60,7 @@ type Options struct {
 	Connections *blob.Connections
 	// Spool holds the segment of a part while it is sent.
 	Spool *blob.Spool
-	// Storage is the storage section: the maximum upload size, storage.uploads and the circuit breaker's open duration.
+	// Storage is the storage section: storage.uploads (its max_size bounds a session) and the circuit breaker's open duration.
 	Storage config.Storage
 	// Metrics counts the sessions by how they ended (quader_storage_upload_sessions_total); nil counts nothing.
 	Metrics *blob.Metrics
@@ -71,10 +71,12 @@ type Options struct {
 
 // Service is the session service of one replica. It holds no state of a session: every call reads the row.
 type Service struct {
-	rows    rows
-	conns   *blob.Connections
-	spool   *blob.Spool
-	cfg     config.StorageUploads
+	rows  rows
+	conns *blob.Connections
+	spool *blob.Spool
+	cfg   config.StorageUploads
+	// maxSize is storage.uploads.max_size: a session holds one part in the spool at a time, so its blob is bounded by a key of its own,
+	// not by storage.upload.max_size, which a single request's whole body must fit (R-STOR-117).
 	maxSize int64
 	// retry is the Retry-After of a session whose connection this replica does not configure: the circuit's open duration, as for
 	// one whose circuit is open (R-STOR-054).
@@ -104,7 +106,7 @@ func newService(r rows, o Options) *Service {
 	}
 	retry := max(5*time.Second, (o.Storage.ObjectStore.CircuitBreaker.OpenDuration+time.Second-1)/time.Second*time.Second)
 	return &Service{
-		rows: r, conns: o.Connections, spool: o.Spool, cfg: o.Storage.Uploads, maxSize: int64(o.Storage.Upload.MaxSize), retry: retry,
+		rows: r, conns: o.Connections, spool: o.Spool, cfg: o.Storage.Uploads, maxSize: int64(o.Storage.Uploads.MaxSize), retry: retry,
 		log: log, metrics: o.Metrics, keys: o.SessionKeys,
 	}
 }

@@ -63,6 +63,29 @@ func TestStorageSpoolRule(t *testing.T) {
 	})
 }
 
+// TestR_STOR_117_ASessionsBoundIsItsOwn: an upload session is bounded by storage.uploads.max_size, which the parts and the staged bytes
+// must hold; storage.upload.max_size bounds a single request and must still fit the spool.
+func TestR_STOR_117_ASessionsBoundIsItsOwn(t *testing.T) {
+	c := mustLoad(t, Options{Environ: servableEnv(), Command: CommandServe}).Config.Storage
+	if c.Uploads.MaxSize != 150*GiB || c.Upload.MaxSize != 10*GiB {
+		t.Fatalf("uploads.max_size = %s, upload.max_size = %s", c.Uploads.MaxSize, c.Upload.MaxSize)
+	}
+	for _, tc := range []struct {
+		name, yaml, key string
+		bad             bool
+	}{
+		{"a session above 10,000 parts", "storage:\n  uploads:\n    max_size: 157GiB\n    max_staged_bytes: 400GiB\n", "storage.uploads.max_size", true},
+		{"staged bytes below a session", "storage:\n  uploads:\n    max_staged_bytes: 100GiB\n", "storage.uploads.max_staged_bytes", true},
+		{"a single request of 200 GiB no longer counts parts", "storage:\n  upload:\n    max_size: 200GiB\n  spool:\n    max_bytes: 300GiB\n", "storage.upload.max_size", false},
+		{"a single request above the spool", "storage:\n  upload:\n    max_size: 20GiB\n  spool:\n    max_bytes: 16GiB\n", "storage.upload.max_size", true},
+		{"a session above the spool", "storage:\n  spool:\n    max_bytes: 16GiB\n", "storage.uploads.max_size", false},
+	} {
+		if got := hasIssue(loadStorage(t, tc.yaml, "web", CommandServe), tc.key); got != tc.bad {
+			t.Errorf("%s: issue on %s = %v, want %v", tc.name, tc.key, got, tc.bad)
+		}
+	}
+}
+
 func TestStorageHoldBackAndSettle(t *testing.T) {
 	t.Run("R-STOR-013 a download hold-back below 1 KiB is refused", func(t *testing.T) {
 		for _, v := range []string{"0", "1023B"} {

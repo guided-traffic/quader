@@ -347,7 +347,7 @@ type StorageSpool struct {
 
 // StorageUpload bounds one upload and its commit (R-STOR-005).
 type StorageUpload struct {
-	MaxSize         ByteSize      `yaml:"max_size" default:"10GiB" validate:"min=1MiB" doc:"Largest upload; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads). A remote's fill is bounded by its limits.maxArtifactBytes instead (R-STOR-114)."`
+	MaxSize         ByteSize      `yaml:"max_size" default:"10GiB" validate:"min=1MiB" doc:"Largest upload of a single request; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads). An upload session is bounded by uploads.max_size, a remote's fill by its limits.maxArtifactBytes (R-STOR-114, R-STOR-117)."`
 	CommitAttempts  int           `yaml:"commit_attempts" default:"5" validate:"min=1"`
 	CommitDeadline  time.Duration `yaml:"commit_deadline" default:"1h" validate:"min=1s"`
 	BlobWaitTimeout time.Duration `yaml:"blob_wait_timeout" default:"120s" validate:"min=1s"`
@@ -362,12 +362,15 @@ const minPartThroughput = 32 << 20
 
 // StorageUploads configures multi-request upload sessions (R-STOR-011, P1).
 type StorageUploads struct {
+	// MaxSize bounds the blob of one session: a session spools one part at a time, so it is bounded by the parts, not by the spool
+	// (R-STOR-117, Q-STOR-710).
+	MaxSize         ByteSize      `yaml:"max_size" default:"150GiB" validate:"min=1MiB" doc:"Largest blob an upload session receives; at most 10,000 parts of part_size. A session holds one part in the spool at a time, so this is not bounded by spool.max_bytes (R-STOR-117)."`
 	PartSize        ByteSize      `yaml:"part_size" default:"16MiB" validate:"min=5MiB,max=5GiB"`
 	WriterLease     time.Duration `yaml:"writer_lease" default:"60s" validate:"min=1s" doc:"Also the deadline of one part upload (below it): choose it above the time one part takes to send (R-STOR-011)."`
 	SessionTTL      time.Duration `yaml:"session_ttl" default:"4h" validate:"min=1m"`
 	SessionMaxAge   time.Duration `yaml:"session_max_age" default:"20h" validate:"min=1m"`
 	MaxOpenSessions int           `yaml:"max_open_sessions" default:"100" validate:"min=1" doc:"Most open upload sessions one principal holds on one repository; a start above it answers 429 (R-STOR-011, Q-STOR-176)."`
-	MaxStagedBytes  ByteSize      `yaml:"max_staged_bytes" default:"256GiB" validate:"min=1MiB" doc:"Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least upload.max_size (R-STOR-011, H-590)."`
+	MaxStagedBytes  ByteSize      `yaml:"max_staged_bytes" default:"256GiB" validate:"min=1MiB" doc:"Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least uploads.max_size (R-STOR-011, H-590)."`
 }
 
 // StorageDeployByChecksum configures checksum-based deploys.
@@ -450,12 +453,12 @@ func (s *Storage) Validate(r *Report) {
 	if window := s.Uploads.WriterLease - s.Uploads.WriterLease/4; window > 0 && int64(s.Uploads.PartSize)*1000 > minPartThroughput*window.Milliseconds() {
 		r.Add("uploads.writer_lease", "a part of uploads.part_size (%s) must be sent within three quarters of the lease at %s/s or more: raise the lease or lower the part size (R-STOR-011)", s.Uploads.PartSize, ByteSize(minPartThroughput))
 	}
-	if s.Uploads.MaxStagedBytes < s.Upload.MaxSize {
-		// a session that stages one upload of the largest size refuses its own next chunk at the bound
-		r.Add("uploads.max_staged_bytes", "must be at least upload.max_size (%s): one caller must be able to stage the largest upload (R-STOR-011)", s.Upload.MaxSize)
+	if s.Uploads.MaxStagedBytes < s.Uploads.MaxSize {
+		// a session that stages one blob of the largest size refuses its own next chunk at the bound
+		r.Add("uploads.max_staged_bytes", "must be at least uploads.max_size (%s): one caller must be able to stage the largest session (R-STOR-011, R-STOR-117)", s.Uploads.MaxSize)
 	}
-	if s.Uploads.PartSize > 0 && s.Upload.MaxSize > s.Uploads.PartSize*maxUploadParts {
-		r.Add("upload.max_size", "must not exceed %d parts of uploads.part_size (%s), the most an S3 multipart upload has (R-STOR-011)", maxUploadParts, s.Uploads.PartSize)
+	if s.Uploads.PartSize > 0 && s.Uploads.MaxSize > s.Uploads.PartSize*maxUploadParts {
+		r.Add("uploads.max_size", "must not exceed %d parts of uploads.part_size (%s), the most an S3 multipart upload has (R-STOR-117)", maxUploadParts, s.Uploads.PartSize)
 	}
 }
 

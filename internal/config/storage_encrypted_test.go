@@ -57,7 +57,7 @@ func TestR_STOR_075_AnEncryptedConnection(t *testing.T) {
 		})
 	}
 	t.Run("R-STOR-075 part sizes that are no multiple of 64 KiB load while no element is encrypted", func(t *testing.T) {
-		if _, err := loadConnections(t, "storage:\n  uploads:\n    part_size: 6000000\n  connections:\n    - {bucket: a}\n"); err != nil {
+		if _, err := loadConnections(t, "storage:\n  uploads:\n    part_size: 6000000\n    max_size: 50GiB\n  connections:\n    - {bucket: a}\n"); err != nil {
 			t.Fatal(err)
 		}
 	})

@@ -132,7 +132,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 		if !staged(x.a, sess.ID) || staged(x.b, sess.ID) {
 			t.Fatalf("the parts and tails lie on primary %v and secondary %v", x.a.Keys(""), x.b.Keys(""))
 		}
-		if _, err := s.Finalize(ctx, sess.ID, x.sc, -1, sha256.Sum256(data), bytes.NewReader(data[2*testPart+3:]), 0, x.commit); err != nil {
+		if _, err := s.Finalize(ctx, sess.ID, x.sc, -1, sha256.Sum256(data), bytes.NewReader(data[2*testPart+3:]), 0, 0, x.commit); err != nil {
 			t.Fatal(err)
 		}
 		d := blob.Digest(sha256.Sum256(data))
@@ -175,7 +175,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 		if _, err := x.append(s, sess.ID, testPart, data[testPart:2*testPart]); err != nil {
 			t.Fatalf("the same session after the fault: %v", err)
 		}
-		if _, err := s.Finalize(ctx, sess.ID, x.sc, -1, sha256.Sum256(data), bytes.NewReader(data[2*testPart:]), 0, x.commit); err != nil {
+		if _, err := s.Finalize(ctx, sess.ID, x.sc, -1, sha256.Sum256(data), bytes.NewReader(data[2*testPart:]), 0, 0, x.commit); err != nil {
 			t.Fatal(err)
 		}
 		if got, ok := x.a.Data(blob.Key("quader", sha256.Sum256(data))); !ok || !bytes.Equal(got, data) {
@@ -203,7 +203,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 		if got := x.rows.conn(sess.ID); got != "secondary" {
 			t.Fatalf("the session records %q, want secondary", got)
 		}
-		if _, err := s.Finalize(ctx, sess.ID, x.sc, -1, sha256.Sum256(data), bytes.NewReader(data[testPart+1:]), 0, x.commit); err != nil {
+		if _, err := s.Finalize(ctx, sess.ID, x.sc, -1, sha256.Sum256(data), bytes.NewReader(data[testPart+1:]), 0, 0, x.commit); err != nil {
 			t.Fatal(err)
 		}
 		d := blob.Digest(sha256.Sum256(data))
