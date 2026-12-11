@@ -18,7 +18,8 @@ import (
 //   - Otherwise one GET of the package document through the repository's client, with
 //     its egress rules, TLS verification, credentials, redirect rules, limits and
 //     fetch slots. 2xx is Served, 404 and 410 are NotServed, and every other outcome
-//     is Undetermined. The outcome counts toward the circuit like any upstream
+//     is Undetermined. A document the format names no upstream address for (its
+//     adapter answers NotFound without a request) is NotServed. The outcome counts toward the circuit like any upstream
 //     request. The probe stores nothing, neither an entry nor a negative entry (but for
 //     the discovery document of a format whose addressing follows one, which it resolves
 //     like any request does, as the system: the address of the package document is
@@ -66,7 +67,12 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	}
 	defer adm.release()
 	req, err := f.request(ctx)
-	if err != nil {
+	switch {
+	case errs.KindOf(err) == errs.NotFound:
+		// The format names no upstream address for the document: the upstream cannot serve the name (a Terraform remote asked for
+		// a module or a local provider's name, formats/terraform.md R-TF-020).
+		return ProbeResult{Outcome: NotServed}, nil
+	case err != nil:
 		return ProbeResult{Outcome: Undetermined}, nil //nolint:nilerr // a request the engine refuses to send decides nothing
 	}
 	pctx, cancel := context.WithTimeout(ctx, time.Duration(rem.Settings.ConnectTimeoutMs+rem.Settings.ReadTimeoutMs)*time.Millisecond+5*time.Second)

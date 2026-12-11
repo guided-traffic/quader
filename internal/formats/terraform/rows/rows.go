@@ -158,12 +158,24 @@ func RenderSHA256SUMS(sums map[string][]byte) []byte {
 func ResignedSigName(sums, keyID string) string { return sums + "." + keyID + ".sig" }
 
 // Published is what the audit event package.published of a publish names (R-TF-004, R-TF-006): the repository, the package, the
-// version and its files at their stored paths.
+// version and its files at their stored paths; for a first version the outcome of its auto claim and of its shadowing check
+// (R-REPO-023, R-REPO-048, R-TF-020).
 type Published struct {
 	RepoID           int64
 	Package, Version string
 	Actor            string
 	Files            []PublishedFile
+	// Claim is the auto claim's outcome for the event ("" when none was asked); ShadowUndetermined says that the shadowing check could
+	// not decide and the publish went on as manage allows; Shadowed are the pairs (virtual, remote) whose remote member serves the name,
+	// for repository.remote_package_shadowed.
+	Claim              string
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}
+
+// ShadowPair names a virtual repository and the remote member of it that serves a name a publish shadows (R-REPO-048).
+type ShadowPair struct {
+	Virtual, Remote string
 }
 
 // PublishedFile is one stored file of a publish.

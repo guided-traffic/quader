@@ -164,6 +164,7 @@ formats.EndpointFacts: field BoundRepo qname.Repo
 formats.EndpointFacts: field CacheFill bool
 formats.EndpointFacts: field Exposure ExposureView
 formats.EndpointFacts: field ExposureFingerprint string
+formats.EndpointFacts: field HostRoot func(string) qname.Repo
 formats.EndpointFacts: field Name string
 formats.EndpointFacts: field Rules bool
 formats.EntryState: field GoneAt time.Time

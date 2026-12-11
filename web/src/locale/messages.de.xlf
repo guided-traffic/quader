@@ -24923,9 +24923,18 @@
         <target>Was ein Remote-Repository ist</target>
       </segment>
     </unit>
-    <unit id="guide.title.terraform.remote.configure">
+    <unit id="guide.title.terraform.virtual.what">
       <notes>
         <note category="location">src/app/features/guides/guide-titles.ts:105</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.terraform.remote.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
       </notes>
       <segment>
         <source>Point the clients at the mirror</source>
@@ -24934,7 +24943,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
       </notes>
       <segment>
         <source>Give the client a token</source>
@@ -24943,7 +24952,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
       </notes>
       <segment>
         <source>Install a provider</source>
@@ -24952,7 +24961,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:109</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>

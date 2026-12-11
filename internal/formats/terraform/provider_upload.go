@@ -43,6 +43,8 @@ type providerPublish struct {
 	lead, leadH1 string
 	// files are every stored file of the publish, for package.published.
 	files []publishedFile
+	// guard is what the request found of a first version (R-TF-020).
+	guard publishGuard
 	// versionID is the generic version the lead's OnCommit inserted, at the time of the package's new revision.
 	versionID formats.VersionID
 	at        time.Time
@@ -144,6 +146,10 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 		}
 		return versionExists(pr.Display(), ver)
 	}
+	guard, err := checkShadowing(ctx, rq, pkg, len(live))
+	if err != nil {
+		return err
+	}
 	sums := make(map[string][]byte, len(zips))
 	for _, z := range zips {
 		sums[rel.ZipName(z.file.OS, z.file.Arch)] = z.sp.Digests().SHA256
@@ -155,7 +161,7 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	}
 	pub := &providerPublish{
 		provider: pr, version: ver, protocols: parts.Protocols, platforms: platforms, signedBy: sigs[0].Fingerprint, sigs: sigs,
-		lead: platforms[0].File, leadH1: platforms[0].H1,
+		lead: platforms[0].File, leadH1: platforms[0].H1, guard: guard,
 	}
 	companions, err := providerCompanions(ctx, rq, pub, rel, zips, parts, rendered, sigs[0].Signature)
 	if err != nil {

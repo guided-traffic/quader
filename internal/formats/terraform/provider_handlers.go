@@ -64,6 +64,9 @@ func (f Format) providerVersions(ctx context.Context, rq *formats.Request, w htt
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Path: ProviderVersionsPath(pkg), Actions: readAction()}); err != nil {
 		return err
 	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualList(ctx, rq, w, ProviderVersionsPath(pkg), notFound("No member of this repository has a version of the provider "+pr.Display()+"."))
+	}
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
 	if err != nil {
 		return err
@@ -95,6 +98,9 @@ func (f Format) providerDownload(ctx context.Context, rq *formats.Request, w htt
 	target := formats.Target{Package: pkg, Version: ver, Path: ProviderDownloadPath(pkg, ver, osName, arch), Actions: readAction()}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualProviderDownload(ctx, rq, w, pr, ver)
 	}
 	a, found, err := storedProvider(ctx, rq, pkg, ver)
 	if err != nil {
@@ -174,6 +180,9 @@ func (f Format) serveProviderFile(ctx context.Context, rq *formats.Request, w ht
 	path := ProviderFilePath(pkg, ver, file)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: path, Actions: readAction()}); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualProviderFile(ctx, rq, w, pr, ver, file)
 	}
 	if keyID, keyed := resignedKeyID(pr.Release(ver), file); keyed {
 		return serveResigned(ctx, rq, w, pr, ver, file, keyID)

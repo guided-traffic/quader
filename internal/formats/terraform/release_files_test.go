@@ -185,7 +185,7 @@ func TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts(t *testing.T) {
 		t.Fatalf("the release files %v, want %v (no signature: the installation signs, Q-TFP-35)", got, want)
 	}
 
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: grantOf{}})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}, Grants: grantOf{}})
 	in := newInstallation(t, h)
 	log := in.publish(t, dir, "v0.250.0", true)
 	if !slices.Equal(in.uploads, []int{http.StatusCreated}) || in.revoked != 1 || !strings.Contains(log, "Terraform provider published") {
@@ -233,7 +233,7 @@ func TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts(t *testing.T) {
 func TestR_TFP_002_WithoutTheVariablesThePublishSendsNothing(t *testing.T) {
 	needTools(t, "bash", "curl", "jq")
 	dir, _ := releaseFiles(t, "v0.250.0", "linux_amd64")
-	in := newInstallation(t, formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: grantOf{}}))
+	in := newInstallation(t, formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}, Grants: grantOf{}}))
 	log := in.publish(t, dir, "v0.250.0", false)
 	if !strings.Contains(log, "::notice title=Terraform provider not published::") || in.requests != 0 {
 		t.Errorf("%d requests, the log:\n%s", in.requests, log)

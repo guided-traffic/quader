@@ -36,13 +36,13 @@ func (f Format) discovery(ctx context.Context, rq *formats.Request, w http.Respo
 }
 
 // servicesOf names the services a repository of the class serves below its address base. A local repository serves both registry
-// protocols. A remote serves its upstream's modules through the module protocol (R-TF-017); its providers keep the upstream's host in
-// their address and are installed through the network mirror (R-TF-015, Q-TF-11), which a client's configuration names and no discovery
-// document announces.
+// protocols, and so does a virtual one, under its own address, from its members (R-TF-020). A remote serves its upstream's modules through
+// the module protocol (R-TF-017); its providers keep the upstream's host in their address and are installed through the network mirror
+// (R-TF-015, Q-TF-11), which a client's configuration names and no discovery document announces.
 func servicesOf(class formats.Class, base string) discoveryDocument {
 	modules := base + protocolV1 + dirModules + "/"
 	switch class {
-	case formats.Local:
+	case formats.Local, formats.Virtual:
 		return discoveryDocument{Modules: modules, Providers: base + protocolV1 + dirProviders + "/"}
 	case formats.Remote:
 		return discoveryDocument{Modules: modules}
@@ -90,6 +90,9 @@ func (f Format) versions(ctx context.Context, rq *formats.Request, w http.Respon
 	if rq.Repo.Class == formats.Remote {
 		return f.remoteModuleVersions(ctx, rq, w, m)
 	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualList(ctx, rq, w, VersionsDocumentPath(pkg), notFound("No member of this repository has a version of the module "+m.Display()+"."))
+	}
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
 	if err != nil {
 		return err
@@ -114,6 +117,9 @@ func (f Format) download(ctx context.Context, rq *formats.Request, w http.Respon
 	}
 	if rq.Repo.Class == formats.Remote {
 		return f.remoteModuleDownload(ctx, rq, w, m, ver)
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualDownload(ctx, rq, w, m, ver)
 	}
 	typ, found, err := storedArchive(ctx, rq, pkg, ver)
 	if err != nil {
@@ -174,6 +180,9 @@ func (f Format) archive(ctx context.Context, rq *formats.Request, w http.Respons
 	}
 	if rq.Repo.Class == formats.Remote {
 		return f.remoteArchive(ctx, rq, w, path)
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualArchive(ctx, rq, w, path)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {

@@ -16,6 +16,7 @@ type publish struct {
 	module  Module
 	version string
 	archive string
+	guard   publishGuard
 }
 
 // uploadAnswer is the body of a publish (R-TF-004).
@@ -31,7 +32,8 @@ type uploadAnswer struct {
 // upload is PUT upload/modules/<ns>/<name>/<system>/<version> (R-TF-004): the body is the archive, read once into the spool, checked as
 // untrusted input outside any transaction, and committed at its canonical path. What decides the version runs again inside the commit
 // (OnCommit): the package row lock, the tombstone and the immutability of the number. The same bytes again answer 200 with the stored
-// version, other bytes 409, a deleted number 409.
+// version, other bytes 409, a deleted number 409. The first version of a name passes the shadowing check first (R-TF-020). Sent to a
+// virtual repository, the publish reaches this handler on its deploy target (R-REPO-021).
 func (f Format) upload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	m, ok := ParseModule(rq.Params.Get(paramNamespace), rq.Params.Get(paramName), rq.Params.Get(paramSystem))
 	if !ok {
@@ -92,7 +94,11 @@ func (f Format) upload(ctx context.Context, rq *formats.Request, w http.Response
 		}
 		return versionExists(m.Display(), ver)
 	}
-	p := &publish{module: m, version: ver, archive: typ}
+	guard, err := checkShadowing(ctx, rq, pkg, len(live))
+	if err != nil {
+		return err
+	}
+	p := &publish{module: m, version: ver, archive: typ, guard: guard}
 	insp := &formats.Inspection{Package: pkg, Version: ver, Properties: properties(m, typ), Payload: p}
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 		Path: formats.Path{Path: path}, MediaType: MediaTypeOf(typ), CreateOnly: true, Inspection: insp, Payload: p,

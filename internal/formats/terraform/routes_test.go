@@ -59,7 +59,7 @@ func TestR_TF_005_TheRouteTable(t *testing.T) {
 // TestR_TF_002_TheDiscoveryDocument: the module service is a path below the repository's address, byte for byte, as JSON with no-cache
 // and a validator; a HEAD has the headers without the body (R-TF-002).
 func TestR_TF_002_TheDiscoveryDocument(t *testing.T) {
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local"})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}})
 	r, err := h.Serve(context.Background(), http.MethodGet, DiscoveryPath, nil, false)
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestR_TF_002_TheDiscoveryDocument(t *testing.T) {
 // TestR_TF_005_TheModuleDocuments: the version list newest first, byte for byte; the download answer 204 with the absolute address of
 // the archive of the stored type; the 404 problem of a module without versions (R-TF-005).
 func TestR_TF_005_TheModuleDocuments(t *testing.T) {
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local"})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}})
 	for _, p := range []func(*formattest.Host) error{
 		publishModule("1.1.0", "module.tar.gz"), publishModule("1.10.0", "module.zip"), publishModule("1.2.0-rc.1", "module.tar.gz"), publishModule("1.2.0", "module.tar.gz"),
 	} {
@@ -135,7 +135,7 @@ func TestR_TF_005_TheDownloadAnswerCarriesTheGrant(t *testing.T) {
 	}
 	ctx := context.Background()
 	const download = "v1/modules/acme/network/aws/1.0.0/download"
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: grantOf{}})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}, Grants: grantOf{}})
 	if err := publishModule("1.0.0", "module.tar.gz")(h); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestR_TF_005_TheDownloadAnswerCarriesTheGrant(t *testing.T) {
 		t.Errorf("download: %d %q, want %q", d.Code, d.Header().Get("X-Terraform-Get"), want)
 	}
 	no := grantOf{err: errs.E(errs.Internal, errs.CodeInternal, "A download grant needs an absolute URL.")}
-	refused := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: no})
+	refused := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}, Grants: no})
 	if err := publishModule("1.0.0", "module.tar.gz")(refused); err != nil {
 		t.Fatal(err)
 	}

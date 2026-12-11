@@ -281,7 +281,9 @@ func optionalTime(text string) *time.Time {
 }
 
 // RecordPublished implements the port: package.published of a publish in its transaction (R-TF-004, R-TF-006), the files at their
-// stored paths with their SHA-256 and size.
+// stored paths with their SHA-256 and size, with the guards of a first version (audit.PublishGuards: the auto claim's outcome, an
+// undetermined shadowing check); and repository.remote_package_shadowed when the first version shadows a remote member's name on the
+// strength of manage (R-REPO-048, R-TF-020).
 func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, p rows.Published) error {
 	qs, err := txQueries(tx)
 	if err != nil {
@@ -295,11 +297,23 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, p rows.Publishe
 	for _, f := range p.Files {
 		files = append(files, map[string]any{"path": f.Path, "sha256": fmt.Sprintf("%x", f.SHA256), "size": f.Size})
 	}
-	return s.record(ctx, tx, audit.Event{
+	details := map[string]any{"package": p.Package, "version": p.Version, "files": files, "format": "terraform"}
+	audit.PublishGuards(details, p.Claim, p.ShadowUndetermined)
+	subject := audit.Subject{Kind: "package", Name: repo.Ref + "/" + p.Package}
+	if err := s.record(ctx, tx, audit.Event{
 		Type: audit.EventPackagePublished, Outcome: audit.Success, Actor: s.actorOf(ctx, p.Actor),
-		Subject:    audit.Subject{Kind: "package", Name: repo.Ref + "/" + p.Package},
-		Repository: repo.Ref, Project: repo.Project,
-	}, map[string]any{"package": p.Package, "version": p.Version, "files": files, "format": "terraform"})
+		Subject: subject, Repository: repo.Ref, Project: repo.Project,
+	}, details); err != nil || len(p.Shadowed) == 0 {
+		return err
+	}
+	exposure := make([]map[string]string, len(p.Shadowed))
+	for i, x := range p.Shadowed {
+		exposure[i] = map[string]string{"virtual": x.Virtual, "remote": x.Remote}
+	}
+	return s.record(ctx, tx, audit.Event{
+		Type: audit.EventRepositoryRemotePackageShadowed, Outcome: audit.Success, Actor: s.actorOf(ctx, p.Actor),
+		Subject: subject, Repository: repo.Ref, Project: repo.Project,
+	}, map[string]any{"package": p.Package, "exposure": exposure})
 }
 
 // record writes an event in tx with its details; without a recorder (a tool that composes no audit) it writes none.

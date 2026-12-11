@@ -9630,11 +9630,12 @@ func (e VersionCleanupScope) Valid() bool {
 
 // Defines values for VirtualFormatName.
 const (
-	VirtualFormatNameAnsible VirtualFormatName = "ansible"
-	VirtualFormatNameDeb     VirtualFormatName = "deb"
-	VirtualFormatNameNpm     VirtualFormatName = "npm"
-	VirtualFormatNameNuget   VirtualFormatName = "nuget"
-	VirtualFormatNameOci     VirtualFormatName = "oci"
+	VirtualFormatNameAnsible   VirtualFormatName = "ansible"
+	VirtualFormatNameDeb       VirtualFormatName = "deb"
+	VirtualFormatNameNpm       VirtualFormatName = "npm"
+	VirtualFormatNameNuget     VirtualFormatName = "nuget"
+	VirtualFormatNameOci       VirtualFormatName = "oci"
+	VirtualFormatNameTerraform VirtualFormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the VirtualFormatName enum.
@@ -9649,6 +9650,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameNuget:
 		return true
 	case VirtualFormatNameOci:
+		return true
+	case VirtualFormatNameTerraform:
 		return true
 	default:
 		return false

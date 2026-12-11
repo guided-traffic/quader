@@ -44,10 +44,11 @@ func (f Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEve
 // commitModule stores the version of a module's archive.
 func (f Format) commitModule(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, p *publish) error {
 	pkgName := p.module.Package()
-	_, at, err := insertVersion(ctx, tx, st, c, pkgName, p.module.Display(), p.version, versionAttributes{Archive: p.archive})
+	ins, err := insertVersion(ctx, tx, st, c, p.guard, pkgName, p.module.Display(), p.version, versionAttributes{Archive: p.archive})
 	if err != nil {
 		return err
 	}
+	at := ins.at
 	if err := c.Packages.SetProperties(ctx, c.Item, properties(p.module, p.archive)); err != nil {
 		return err
 	}
@@ -59,51 +60,74 @@ func (f Format) commitModule(ctx context.Context, tx formats.Tx, st Store, c for
 	}); err != nil {
 		return err
 	}
-	return st.RecordPublished(ctx, tx, rows.Published{
+	pub := rows.Published{
 		RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor,
 		Files: []rows.PublishedFile{{Path: c.Path.Path, SHA256: sum, Size: c.Size}},
-	})
+	}
+	p.guard.guards(&pub, ins.claim, ins.first)
+	return st.RecordPublished(ctx, tx, pub)
+}
+
+// inserted is what insertVersion stored: the generic version, the time of the package's new revision, and for a name's first version
+// the auto claim's outcome.
+type inserted struct {
+	id    formats.VersionID
+	at    time.Time
+	first bool
+	claim string
 }
 
 // insertVersion stores the generic version of a publish's lead under the package row lock (R-TF-003): the lock first, so that the
 // number and tombstone checks read after it and a publish racing a deletion of the same number sees the version or its tombstone, never
-// neither; then the claim of the name, the version with its attributes, and the package's new revision.
-func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, pkgName, display, ver string, attributes any) (formats.VersionID, time.Time, error) {
+// neither; then the ownership claim of the name, for a first version the namespace auto claim (R-REPO-023, R-TF-020), the version with
+// its attributes, and the package's new revision.
+func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, g publishGuard, pkgName, display, ver string, attributes any) (inserted, error) {
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, pkgName, display)
 	if err != nil {
-		return 0, time.Time{}, err
+		return inserted{}, err
 	}
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
-		return 0, time.Time{}, err
+		return inserted{}, err
 	}
 	if dead, err := st.Tombstoned(ctx, tx, c.Repo.ID, pkgName, ver); err != nil {
-		return 0, time.Time{}, err
+		return inserted{}, err
 	} else if dead {
-		return 0, time.Time{}, versionDeleted(display, ver)
+		return inserted{}, versionDeleted(display, ver)
 	}
 	for _, v := range live {
 		if v.Version == ver {
 			// The path of the lead was free and the number is stored: another publish took the number meanwhile.
-			return 0, time.Time{}, versionExists(display, ver)
+			return inserted{}, versionExists(display, ver)
 		}
 	}
+	first, err := g.firstVersion(len(live), display)
+	if err != nil {
+		return inserted{}, err
+	}
 	target := formats.Target{Package: pkgName, Version: ver, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
-	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
-		return 0, time.Time{}, err
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+		return inserted{}, err
+	}
+	out := inserted{first: first}
+	if first {
+		res, err := c.Packages.AutoClaim(ctx, pkgName)
+		if err != nil {
+			return inserted{}, err
+		}
+		out.claim = res.String()
 	}
 	attrs, err := json.Marshal(attributes)
 	if err != nil {
-		return 0, time.Time{}, err
+		return inserted{}, err
 	}
-	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	if out.id, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: ver, DisplayVersion: ver, LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
-	})
-	if err != nil {
-		return 0, time.Time{}, err
+	}); err != nil {
+		return inserted{}, err
 	}
-	_, at, err := c.Packages.BumpRevision(ctx, pkg)
-	return id, at, err
+	_, out.at, err = c.Packages.BumpRevision(ctx, pkg)
+	return out, err
 }
 
 // commitProvider stores the version of a provider publish with its lead zip (R-TF-006): the generic version with the protocols,
@@ -113,11 +137,12 @@ func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.Commi
 func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, p *providerPublish) error {
 	pkgName := p.provider.Package()
 	attrs := providerAttributes{Kind: "provider", Protocols: p.protocols, Platforms: p.platforms, SignedBy: p.signedBy}
-	id, at, err := insertVersion(ctx, tx, st, c, pkgName, p.provider.Display(), p.version, attrs)
+	ins, err := insertVersion(ctx, tx, st, c, p.guard, pkgName, p.provider.Display(), p.version, attrs)
 	if err != nil {
 		return err
 	}
-	p.versionID, p.at = id, at
+	p.versionID, p.at = ins.id, ins.at
+	at := ins.at
 	if c.Inspection != nil {
 		if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
 			return err
@@ -133,7 +158,9 @@ func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c f
 	for _, f := range p.files {
 		files = append(files, rows.PublishedFile{Path: f.path, SHA256: f.sum, Size: f.size})
 	}
-	return st.RecordPublished(ctx, tx, rows.Published{RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor, Files: files})
+	pub := rows.Published{RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor, Files: files}
+	p.guard.guards(&pub, ins.claim, ins.first)
+	return st.RecordPublished(ctx, tx, pub)
 }
 
 // commitProviderFile links a further file of a provider publish to the version its lead stored and writes its row.

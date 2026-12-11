@@ -359,8 +359,17 @@ func (m *memStore) Held(_ context.Context, repoID int64, name string) ([]rows.Ve
 	return out, nil
 }
 
-// hostOptions is a fresh host over the twin.
-func hostOptions() formattest.HostOptions { return formattest.HostOptions{Data: newMem()} }
+// hostOptions is a fresh host over the twin, whose resolver finds no remote member a publish would shadow (R-REPO-048).
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newMem(), Resolver: noShadow{}}
+}
+
+// noShadow is a resolver that finds no remote member to shadow.
+type noShadow struct{ formattest.Resolver }
+
+func (noShadow) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
 
 // fixture reads an archive of testdata: made with the real tar (bsdtar 3.5) and zip (Info-ZIP 3.0) from a module that
 // `terraform validate` (Terraform 1.15.8) accepts; the crafted ones from the same files with a link, a traversal or an absolute name.

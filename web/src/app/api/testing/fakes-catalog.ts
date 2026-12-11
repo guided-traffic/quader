@@ -522,12 +522,14 @@ export const ANSIBLE_FORMAT: FormatDescriptor = {
   ],
 };
 
-/** Terraform as the catalog lists it: local and remote, Terraform and OpenTofu, and its two well-known registries (R-TF-001, R-TF-018). */
+/** Terraform as the catalog lists it: local, remote and virtual, Terraform and OpenTofu, and its two well-known registries (R-TF-001, R-TF-018, R-TF-020). */
 export const TERRAFORM_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'terraform',
   displayName: 'Terraform',
-  classes: ['local', 'remote'],
+  classes: ['local', 'remote', 'virtual'],
+  priorityMembers: true,
+  pinsAndClaims: true,
   namespaces: { kind: 'namespace', separator: '/', marker: '', nested: false },
   clients: [
     { id: 'terraform', displayName: 'Terraform' },

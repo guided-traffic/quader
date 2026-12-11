@@ -448,6 +448,11 @@ type EndpointFacts struct {
 	// client of a bound host means by an image name, which for a virtual repository is the virtual one and not the deployment target a write is
 	// redirected to (Request.Repo): a name the client sends that is relative to the binding (the `from` of a mount) is read against it.
 	BoundRepo qname.Repo
+	// HostRoot is the repository the request's endpoint binds a host to (host_roots, R-EP-006), the zero value for a host it does not
+	// bind, and nil where no endpoint accepted the request. The host is a name without its port. It reads configuration, never the
+	// request: Terraform's network mirror of a virtual repository serves a local member's providers only for a host bound to that
+	// member or to the virtual repository (formats/terraform.md R-TF-020).
+	HostRoot func(host string) qname.Repo
 }
 
 // Target is what a format asks the decision point inside the addressed

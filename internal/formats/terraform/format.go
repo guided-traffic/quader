@@ -80,7 +80,11 @@ func (Format) Descriptor() formats.Descriptor {
 		Facts: catalog.Facts{
 			ID:          ID,
 			DisplayName: "Terraform",
-			Classes:     []formats.Class{formats.Local, formats.Remote},
+			Classes:     []formats.Class{formats.Local, formats.Remote, formats.Virtual},
+			// A virtual repository orders its members and protects a name with pin rules and namespace claims, applied to module and
+			// provider names alike (R-TF-020, repositories-and-proxy.md R-REPO-022, R-REPO-023).
+			PriorityMembers: true,
+			PinsAndClaims:   true,
 			// The public registries as one-click choices (R-TF-018): the hosts their download answers name for the zips, SHA256SUMS
 			// and its signature, which receive no credential of the remote. The Terraform Registry's terms bound it to a cache of what
 			// is installed (Q-TF-13); no format of Quader mirrors a provider registry whole.
@@ -233,16 +237,20 @@ func (f Format) Routes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.signingKey,
 		},
 	}
-	// Every class answers the service discovery, which names what the repository serves. The provider protocol, the publish and the
-	// signing key are a local repository's; a remote serves its upstream's providers through the network mirror, as they keep the
-	// upstream's host in their address (R-TF-015, Q-TF-11), and its upstream's modules through the module protocol (R-TF-017).
+	// Every class answers the service discovery, which names what the repository serves. The module protocol is every class's: a remote
+	// serves its upstream's modules through it (R-TF-017). The provider protocol is a local and a virtual repository's, the publish and
+	// the signing key a local one's: a publish to a virtual repository goes to its deploy target (R-REPO-021), and a virtual repository
+	// holds no key (R-TF-020). A remote serves its upstream's providers through the network mirror, as they keep the upstream's host in
+	// their address (R-TF-015, Q-TF-11), and so does a virtual one by the provider's host.
 	for i := range routes {
 		switch routes[i].Name {
 		case RouteDiscovery:
 		case RouteModuleVersions, RouteModuleDownload, RouteModuleArchive:
-			routes[i].Classes = []formats.Class{formats.Local, formats.Remote}
-		default:
+			routes[i].Classes = []formats.Class{formats.Local, formats.Remote, formats.Virtual}
+		case RouteModuleUpload, RouteProviderUpload, RouteSigningKey:
 			routes[i].Classes = []formats.Class{formats.Local}
+		default:
+			routes[i].Classes = []formats.Class{formats.Local, formats.Virtual}
 		}
 	}
 	return append(routes, f.mirrorRoutes()...)

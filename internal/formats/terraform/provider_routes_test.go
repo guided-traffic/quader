@@ -29,7 +29,7 @@ func readFile(t *testing.T, path string) []byte {
 // leaves a zip out answers 422 terraform_checksums_mismatch and a zip without the executable 422 terraform_invalid_archive, and neither
 // stores anything (R-TF-003, R-TF-006). Milliseconds; the two fixture zips.
 func TestR_TF_006_AProviderVersionIsPublishedInOneRequest(t *testing.T) {
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local"})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}})
 	r, err := providerUpload{ver: "0.3.0", publisher: true}.send(h)
 	if err != nil || r.Code != http.StatusCreated {
 		t.Fatalf("publish: %v %d %s", err, r.Code, r.Body.String())
@@ -104,7 +104,7 @@ func TestR_TF_006_AProviderVersionIsPublishedInOneRequest(t *testing.T) {
 // signing-key.asc is the same key (R-TF-007, R-TF-008). Milliseconds; the two fixture zips and the fixture key.
 func TestR_TF_007_TheProviderDocumentsAndTheSignature(t *testing.T) {
 	ctx := context.Background()
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Grants: grantOf{}})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem(), RepoKey: "tf-local", Resolver: noShadow{}, Grants: grantOf{}})
 	if err := publishProvider("0.3.0", true)(h); err != nil {
 		t.Fatal(err)
 	}

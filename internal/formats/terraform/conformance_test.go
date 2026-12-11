@@ -39,7 +39,7 @@ func canonicalOf(example string) (string, bool) {
 
 // conformance is the fixture of the kit (R-TF-014): over the local class a publish goes through the upload route into the in-memory
 // twin of the data port; over the remote class the network mirror's routes read a fake upstream (remote_fixture_test.go). The checks of
-// the virtual class are skipped with the reason until it joins.
+// the virtual class merge the members' version lists (virtual_fixture_test.go).
 func conformance() formattest.Fixture {
 	seed := func(vs ...string) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -140,6 +140,7 @@ func conformance() formattest.Fixture {
 			// A provider of a remote keeps its origin address (R-TF-019).
 			{Spellings: []string{"registry.terraform.io/hashicorp/null", "Registry.Terraform.IO/HashiCorp/Null"}},
 		},
+		Merge:     mergeFixture(),
 		Remote:    remoteFixture(),
 		Delivery:  deliveryFixture(),
 		Catalogue: catalogueFixture(),
@@ -214,8 +215,7 @@ func conformance() formattest.Fixture {
 			Seed:           func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class: it joins with R-TF-020",
-			formattest.CheckWiki:  "no wiki content: Quader reads no README of a module (Q-TF-16)",
+			formattest.CheckWiki: "no wiki content: Quader reads no README of a module (Q-TF-16)",
 		},
 	}
 }

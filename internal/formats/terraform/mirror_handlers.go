@@ -28,22 +28,22 @@ const (
 	fileIndexJSON = "index.json"
 )
 
-// mirrorRoutes are the routes of the remote class.
+// mirrorRoutes are the routes of the remote class, which a virtual repository serves by the provider's host (R-TF-020).
 func (f Format) mirrorRoutes() []formats.Route {
-	remote := []formats.Class{formats.Remote}
+	classes := []formats.Class{formats.Remote, formats.Virtual}
 	return []formats.Route{
 		{
-			Name: RouteMirrorIndex, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/index.json", Classes: remote,
+			Name: RouteMirrorIndex, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/index.json", Classes: classes,
 			Examples: []string{"mirror/v1/registry.terraform.io/hashicorp/null/index.json", "mirror/v1/registry.terraform.io/HashiCorp/Null/index.json"},
 			Action:   formats.ActionRead, Kind: formats.Metadata, Handler: f.mirrorIndex, Match: matchMirrorIndex,
 		},
 		{
-			Name: RouteMirrorVersion, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/{version}.json", Classes: remote,
+			Name: RouteMirrorVersion, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/{version}.json", Classes: classes,
 			Examples: []string{"mirror/v1/registry.terraform.io/hashicorp/null/3.2.4.json"},
 			Action:   formats.ActionRead, Kind: formats.Metadata, Handler: f.mirrorVersion, Match: matchMirrorVersion,
 		},
 		{
-			Name: RouteMirrorArchive, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/{version}/{file}", Classes: remote,
+			Name: RouteMirrorArchive, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/{version}/{file}", Classes: classes,
 			Examples: []string{"mirror/v1/registry.terraform.io/hashicorp/null/3.2.4/terraform-provider-null_3.2.4_linux_amd64.zip"},
 			Action:   formats.ActionRead, Kind: formats.Download, Handler: f.mirrorArchive, Match: matchMirrorArchive,
 			// The clients fetch the archive URLs of the version document without their credential (R-TF-015, endpoints.md R-EP-021).
@@ -111,6 +111,9 @@ func mirrorProviderOf(p formats.Params) MirrorProvider {
 // mirrorProviderFor is the provider of a request to a remote, which answers only for its upstream's host (R-TF-015).
 func mirrorProviderFor(rq *formats.Request) (MirrorProvider, error) {
 	mp := mirrorProviderOf(rq.Params)
+	if rq.Repo.Class == formats.Virtual {
+		return mp, nil // a virtual repository answers every host by its members (R-TF-020)
+	}
 	r, ok := rq.Repo.Remote()
 	if !ok {
 		return MirrorProvider{}, notFound("The repository has no upstream.")
@@ -156,6 +159,9 @@ func (f Format) mirrorIndex(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Path: MirrorVersionsPath(pkg), Actions: readAction()}); err != nil {
 		return err
 	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualMirrorIndex(ctx, rq, w, mp)
+	}
 	up, _, err := upstreamVersions(ctx, rq, pkg)
 	if err != nil {
 		return err
@@ -199,6 +205,9 @@ func (f Format) mirrorVersion(ctx context.Context, rq *formats.Request, w http.R
 	pkg, ver := mp.Package(), rq.Params.Get(paramVersion)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: MirrorVersionsPath(pkg), Actions: readAction()}); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualMirrorVersion(ctx, rq, w, mp, ver)
 	}
 	if set := formats.Delivery(rq); set != nil {
 		if d := set.Decide(pkg, ver); !d.Delivered {
@@ -303,6 +312,9 @@ func (f Format) mirrorArchive(ctx context.Context, rq *formats.Request, w http.R
 	path := MirrorFilePath(pkg, ver, file)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: path, Actions: readAction()}); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualMirrorArchive(ctx, rq, w, mp, ver, file)
 	}
 	if err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, w); err != nil {
 		return err

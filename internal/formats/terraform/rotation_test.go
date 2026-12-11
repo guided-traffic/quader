@@ -20,7 +20,7 @@ import (
 func TestR_TF_021_TheDocumentsDuringARotation(t *testing.T) {
 	ctx := context.Background()
 	m := newMem()
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: m, RepoKey: "tf-local", Grants: grantOf{}})
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: m, RepoKey: "tf-local", Resolver: noShadow{}, Grants: grantOf{}})
 	get := func(path string) *formattest.Response {
 		t.Helper()
 		r, err := h.Serve(ctx, http.MethodGet, path, nil, false)

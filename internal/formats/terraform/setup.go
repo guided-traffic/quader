@@ -155,7 +155,10 @@ const exampleMirrorProvider = "registry.terraform.io/hashicorp/null"
 // out. A remote repository: the provider_installation block of its network mirror with the credentials of its host, a provider's
 // requirement under its origin address, and the init.
 func (Format) SetupTemplates() []formats.SetupTemplate {
-	local, remote := []formats.Class{formats.Local}, []formats.Class{formats.Remote}
+	local, remote := []formats.Class{formats.Local, formats.Virtual}, []formats.Class{formats.Remote}
+	// A virtual repository (R-TF-020) is configured both ways: by its bound host, as a local one, and by its network mirror for the
+	// providers of its remote members, as a remote one. Its init is the local one's, which runs once a host is bound.
+	mirror := []formats.Class{formats.Remote, formats.Virtual}
 	var out []formats.SetupTemplate
 	for _, c := range []struct{ client, rc string }{{ClientTerraform, "~/.terraformrc"}, {ClientTofu, "~/.tofurc"}} {
 		rc := "terraformrc"
@@ -180,7 +183,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 				Template: credentialsFile(c.rc),
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".mirror.configure", Client: c.client, Section: "configure", Lang: "shell", Classes: remote,
+				ID: c.client + ".mirror.configure", Client: c.client, Section: "configure", Lang: "shell", Classes: mirror,
 				Template: mirrorTemplate(c.rc),
 			},
 			formats.SetupTemplate{
@@ -193,7 +196,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 			},
 			formats.SetupTemplate{
 				ID: c.client + ".mirror-provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
-				Classes: remote, Template: mirrorProviderBlock, PackageExample: exampleMirrorProvider,
+				Classes: mirror, Template: mirrorProviderBlock, PackageExample: exampleMirrorProvider,
 			},
 			formats.SetupTemplate{
 				ID: c.client + ".init.install", Client: c.client, Section: "install", Lang: "shell", Classes: local,
@@ -242,12 +245,15 @@ var guideFiles embed.FS
 // Guide is the guide of both clients (R-TF-012, api-and-ui.md R-UI-049): what the repository is, the host a module's and a provider's
 // address names, the token, the init, the publish and the answers a client may meet. The token's section is one per client, so that its
 // heading names the client the reader chose; its text is the same for both. A remote has sections of its own (R-TF-015): the clients
-// reach it through the network mirror of their CLI configuration, not by a host in an address.
+// reach it through the network mirror of their CLI configuration, not by a host in an address. A virtual repository (R-TF-020) is
+// read both ways, so it has the sections of a local repository, the mirror's configuration and a "what" of its own.
 func (Format) Guide() []formats.GuideSection {
-	local := []formats.Class{formats.Local}
+	local := []formats.Class{formats.Local, formats.Virtual}
 	remote := []formats.Class{formats.Remote}
+	mirror := []formats.Class{formats.Remote, formats.Virtual}
 	return []formats.GuideSection{
-		{ID: "terraform.what", Topic: formats.GuideWhat, Title: "What this repository is", Markdown: guideText("what"), Classes: local},
+		{ID: "terraform.what", Topic: formats.GuideWhat, Title: "What this repository is", Markdown: guideText("what"), Classes: []formats.Class{formats.Local}},
+		{ID: "terraform.virtual.what", Topic: formats.GuideWhat, Title: "What a virtual repository is", Markdown: guideText("virtual-what"), Classes: []formats.Class{formats.Virtual}},
 		{ID: "terraform.configure", Topic: formats.GuideConfigure, Title: "Name the registry's host in an address", Markdown: guideText("configure"), Classes: local},
 		{ID: "terraform.authenticate", Topic: formats.GuideAuthenticate, Title: "Give Terraform a token", Markdown: guideText("authenticate"), Classes: local, Clients: []string{ClientTerraform}},
 		{ID: "terraform.authenticate-tofu", Topic: formats.GuideAuthenticate, Title: "Give OpenTofu a token", Markdown: guideText("authenticate"), Classes: local, Clients: []string{ClientTofu}},
@@ -255,7 +261,7 @@ func (Format) Guide() []formats.GuideSection {
 		{ID: "terraform.publish", Topic: formats.GuidePublish, Title: "Publish a module or a provider", Markdown: guideText("publish"), Classes: local},
 		{ID: "terraform.troubleshooting", Topic: formats.GuideTroubleshooting, Title: "Troubleshooting", Markdown: guideText("troubleshooting"), Classes: local},
 		{ID: "terraform.remote.what", Topic: formats.GuideWhat, Title: "What a remote repository is", Markdown: guideText("remote-what"), Classes: remote},
-		{ID: "terraform.remote.configure", Topic: formats.GuideConfigure, Title: "Point the clients at the mirror", Markdown: guideText("remote-configure"), Classes: remote},
+		{ID: "terraform.remote.configure", Topic: formats.GuideConfigure, Title: "Point the clients at the mirror", Markdown: guideText("remote-configure"), Classes: mirror},
 		{ID: "terraform.remote.authenticate", Topic: formats.GuideAuthenticate, Title: "Give the client a token", Markdown: guideText("remote-authenticate"), Classes: remote},
 		{ID: "terraform.remote.install", Topic: formats.GuideInstall, Title: "Install a provider", Markdown: guideText("remote-install"), Classes: remote},
 		{ID: "terraform.remote.troubleshooting", Topic: formats.GuideTroubleshooting, Title: "Troubleshooting", Markdown: guideText("remote-troubleshooting"), Classes: remote},

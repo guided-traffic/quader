@@ -475,6 +475,7 @@ func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, bound
 	if ep := httpserver.EndpointFrom(r.Context()); ep != nil {
 		facts.Rules = ep.ExposureMode() == config.ExposureRules
 		facts.CacheFill = ep.CacheFill()
+		facts.HostRoot = ep.HostRoot
 	}
 	if d.o.Ceiling != nil && facts.Name != "" {
 		facts.ExposureFingerprint = d.o.Ceiling.ExposureFingerprint(acc.Index(), facts.Name, key)
