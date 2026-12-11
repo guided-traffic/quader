@@ -180,13 +180,18 @@ type Package struct {
 	LatestVersion string
 	// Kind is what the latest version is in the format's words, from the summary's metadata (an OCI artifact's kind: image,
 	// helm-chart, …, formats/oci.md R-OCI-041); "" for a format without kinds.
-	Kind          string
-	Keywords      []string
-	Repositories  []qname.Repo
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	VersionCount  int64
-	DownloadCount int64
+	Kind string
+	// LatestRefs are a Hugging Face model's branches and tags that resolve to LatestVersion, or the ref it was stored through
+	// (formats/huggingface.md R-HF-014): the lists name the commit by them, never by its hash (R-UI-283); nil for every other format.
+	// LatestCommittedAt is the upstream's date of that commit, nil where none is recorded (Q-HF-42).
+	LatestRefs        []Ref
+	LatestCommittedAt *time.Time
+	Keywords          []string
+	Repositories      []qname.Repo
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	VersionCount      int64
+	DownloadCount     int64
 	// Deprecation is the deprecation of the package's latest version, which the row names (R-API-085); nil when it is not deprecated.
 	Deprecation *Deprecation
 	// Relevance is how well the package matches the list's text (R-ANS-057, Q-ANS-121): 3000 for its name, 2000 for a name that
@@ -229,6 +234,9 @@ type VersionSummary struct {
 	// Refs are the branches and tags that resolve to the version now (a Hugging Face commit's, formats/huggingface.md R-HF-014), read
 	// from the format's metadata when the caller asks (VersionFilter.WithRefs); nil for none.
 	Refs []Ref
+	// CommittedAt is when the upstream says the version was committed (a Hugging Face commit's lastModified, R-HF-014), read with
+	// Refs; nil when it is not known.
+	CommittedAt *time.Time
 	// DeclaredSizeBytes is the size the version's upstream declares of all its files (a Hugging Face commit's listing), read when the
 	// caller asks (VersionFilter.WithDeclaredSize); nil when it is not known.
 	DeclaredSizeBytes *int64

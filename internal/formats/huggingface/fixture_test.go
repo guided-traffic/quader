@@ -140,6 +140,8 @@ type memStore struct {
 	docs []rows.Document
 	// files are the stored files File reads, by their stored path, those of every version; a test of the model card sets them.
 	files map[string][]byte
+	// attrs are the attributes of versions by row id that VersionAttributes reads; a test of the screens sets them.
+	attrs map[int64][]byte
 }
 
 func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]byte, bool, error) {
@@ -155,6 +157,20 @@ func (m *memStore) Documents(_ context.Context, _ int64, prefix string, want fun
 	for _, d := range m.docs {
 		if strings.HasPrefix(d.Path, prefix) && want(d.Path, d.Variant) {
 			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+func (m *memStore) RepoDocuments(ctx context.Context, _ formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
+	return m.Documents(ctx, repoID, prefix, want)
+}
+
+func (m *memStore) VersionAttributes(_ context.Context, ids []int64) (map[int64][]byte, error) {
+	out := map[int64][]byte{}
+	for _, id := range ids {
+		if a, ok := m.attrs[id]; ok {
+			out[id] = a
 		}
 	}
 	return out, nil

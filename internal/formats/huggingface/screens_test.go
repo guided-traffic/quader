@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
@@ -60,7 +61,7 @@ func screenDocs(t *testing.T) []rows.Document {
 	}
 }
 
-func TestR_HF_014_TheScreensShowTheRefsTheDeclaredSizeAndTheFilesOfACommit(t *testing.T) {
+func TestR_HF_014_R_UI_283_TheScreensShowTheRefsTheDeclaredSizeAndTheFilesOfACommit(t *testing.T) {
 	st := &memStore{docs: screenDocs(t)}
 	repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
 	vs := []formats.ViewVersion{
@@ -70,14 +71,20 @@ func TestR_HF_014_TheScreensShowTheRefsTheDeclaredSizeAndTheFilesOfACommit(t *te
 	}
 	a := Format{}.View()
 
-	if got, err := a.Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary, nil); err != nil || got != nil {
-		t.Fatalf("a summary reads nothing: %v %v", got, err)
+	ref := func(name, kind string) map[string]any { return map[string]any{"name": name, "kind": kind} }
+	// A summary, as the lists of packages and the search read a model's latest commit, names it by its refs and reads no listing
+	// (R-UI-283).
+	summary, err := a.Describe(context.Background(), portsOf{st}, vs[:1], formats.ViewSummary, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md := summary[1].Metadata; !reflect.DeepEqual(md, map[string]any{"refs": []map[string]any{ref("main", refBranch), ref("release", refBranch)}}) {
+		t.Errorf("the summary of main: %v", md)
 	}
 	got, err := a.Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref := func(name, kind string) map[string]any { return map[string]any{"name": name, "kind": kind} }
 	// The newest confirmation of a name wins: release's model info of a minute ago moves it to main's commit, which the refs of an hour
 	// ago name for main as well. exp is no branch or tag of the refs: a revision. The tag keeps its commit.
 	want := map[formats.VersionID]map[string]any{
@@ -122,5 +129,93 @@ func TestR_HF_014_ACommitOfManyFilesListsTheFirstByPath(t *testing.T) {
 	files, count := l.screenFiles(2)
 	if count != 3 || len(files) != 2 || files[0]["path"] != "a.json" || files[1]["path"] != "b.json" {
 		t.Errorf("files %v, count %d", files, count)
+	}
+}
+
+// infoAt is a model info of commit whose lastModified is at, as the Hub writes it.
+func infoAt(commit, at string) []byte {
+	return []byte(`{"id":"` + testModel + `","sha":"` + commit + `","lastModified":"` + at + `"}`)
+}
+
+// TestR_HF_014_AStoredCommitRecordsTheRefItWasStoredThroughAndItsDate: the first file of a commit records, from what the remote stored
+// before it, the ref whose newest document named the commit (the revision the client had just resolved) and the commit's date from a
+// stored model info, the one at the commit first; a commit a client named by its hash records its date alone. Unit tier, milliseconds;
+// documents of a few hundred bytes.
+func TestR_HF_014_AStoredCommitRecordsTheRefItWasStoredThroughAndItsDate(t *testing.T) {
+	hour, minute := time.Now().Add(-time.Hour), time.Now().Add(-time.Minute)
+	refs := `{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + refusedCommit + `"}],` +
+		`"tags":[{"name":"v1","ref":"refs/tags/v1","targetCommit":"` + screenRelease + `"}],"converts":[]}`
+	docs := []rows.Document{
+		{Path: RefsPath(testModel), ValidatedAt: hour, Body: []byte(refs)},
+		{Path: ModelInfoPath(testModel), ValidatedAt: hour, Body: infoAt(refusedCommit, "2026-12-01T10:00:00.000Z")},
+		{Path: RevisionInfoPath(testModel, "quantized"), ValidatedAt: minute, Body: infoAt(refusedCommit, "2026-12-01T10:00:00.000Z")},
+		{Path: RevisionInfoPath(testModel, screenTag), ValidatedAt: hour, Body: infoAt(screenTag, "2026-11-03T08:30:00.000Z")},
+	}
+	for _, tc := range []struct {
+		commit string
+		want   versionAttributes
+	}{
+		// main and quantized name it; quantized's model info of a minute ago is the newer confirmation, the one a client just resolved.
+		{refusedCommit, versionAttributes{Kind: "commit", StoredAs: "quantized", CommittedAt: "2026-12-01T10:00:00Z"}},
+		// The tag names it in the refs; no stored model info names it, so its date is not known.
+		{screenRelease, versionAttributes{Kind: "commit", StoredAs: "v1"}},
+		// A client named the commit by its hash: its own model info dates it, no ref named it.
+		{screenTag, versionAttributes{Kind: "commit", CommittedAt: "2026-11-03T08:30:00Z"}},
+	} {
+		if got := origin(docs, tc.commit); got != tc.want {
+			t.Errorf("origin of %.12s: %+v, want %+v", tc.commit, got, tc.want)
+		}
+	}
+
+	// Through the fill: the first file of the commit records it on the version.
+	h := remoteHost(upstream(), formattest.HostOptions{Data: &memStore{docs: docs}})
+	if err := fillCommit(testModel, refusedCommit)(h); err != nil {
+		t.Fatal(err)
+	}
+	vs, _, err := h.Packages().Versions(context.Background(), h.Ref(), testModel)
+	if err != nil || len(vs) != 1 {
+		t.Fatalf("versions %v, %v", vs, err)
+	}
+	var got versionAttributes
+	if err := json.Unmarshal(vs[0].Attributes, &got); err != nil || got.StoredAs != "quantized" || got.CommittedAt != "2026-12-01T10:00:00Z" {
+		t.Errorf("the version's attributes %s: %v", vs[0].Attributes, err)
+	}
+}
+
+// TestR_HF_014_ACommitNoRefNamesAnyMoreIsNamedByTheRefItWasStoredThrough: a commit whose ref moved on is named by its recorded ref as
+// former; one a ref names now keeps only its current refs; each carries its recorded date. Unit tier, milliseconds.
+func TestR_HF_014_ACommitNoRefNamesAnyMoreIsNamedByTheRefItWasStoredThrough(t *testing.T) {
+	attr := func(storedAs, at string) []byte {
+		b, err := json.Marshal(versionAttributes{Kind: "commit", StoredAs: storedAs, CommittedAt: at})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	st := &memStore{docs: screenDocs(t), attrs: map[int64][]byte{
+		1: attr("main", "2026-12-01T10:00:00Z"),
+		2: attr("main", "2026-11-20T09:00:00Z"),
+		4: attr("", "2026-11-01T07:00:00Z"),
+	}}
+	repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
+	vs := []formats.ViewVersion{
+		{ID: 1, Repo: repo, Package: testModel, Version: screenMain},
+		{ID: 2, Repo: repo, Package: testModel, Version: screenRelease},
+		{ID: 4, Repo: repo, Package: testModel, Version: strings.Repeat("d", 40)},
+	}
+	got, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs, formats.ViewDetails, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := func(name, kind string) map[string]any { return map[string]any{"name": name, "kind": kind} }
+	for id, want := range map[formats.VersionID]map[string]any{
+		1: {"refs": []map[string]any{ref("main", refBranch), ref("release", refBranch)}, "committedAt": "2026-12-01T10:00:00Z"},
+		2: {"refs": []map[string]any{ref("main", refFormer)}, "committedAt": "2026-11-20T09:00:00Z"},
+		4: {"refs": []map[string]any{}, "committedAt": "2026-11-01T07:00:00Z"},
+	} {
+		md := got[id].Metadata
+		if !reflect.DeepEqual(md["refs"], want["refs"]) || md["committedAt"] != want["committedAt"] {
+			t.Errorf("version %d: refs %v, date %v; want %v", id, md["refs"], md["committedAt"], want)
+		}
 	}
 }

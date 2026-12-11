@@ -197,6 +197,8 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 // modelInfo is what the format reads of a model info.
 type modelInfo struct {
 	SHA string `json:"sha"`
+	// LastModified is the time of the revision's commit, as the Hub writes it (RFC 3339); the screens' date of a commit (R-HF-014).
+	LastModified string `json:"lastModified"`
 }
 
 // infoCommit reads the commit a model info names (R-HF-004): its sha, 40 hexadecimal characters; any other answer is refused with 502.

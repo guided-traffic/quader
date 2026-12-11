@@ -5461,6 +5461,7 @@ func (e PackageVersionDocsState) Valid() bool {
 // Defines values for PackageVersionRefKind.
 const (
 	Branch   PackageVersionRefKind = "branch"
+	Former   PackageVersionRefKind = "former"
 	Revision PackageVersionRefKind = "revision"
 	Tag      PackageVersionRefKind = "tag"
 )
@@ -5469,6 +5470,8 @@ const (
 func (e PackageVersionRefKind) Valid() bool {
 	switch e {
 	case Branch:
+		return true
+	case Former:
 		return true
 	case Revision:
 		return true
@@ -21040,8 +21043,17 @@ type PackageSummary struct {
 	// `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041), a NuGet package's (`dotnet-tool`, `template`,
 	// `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format without
 	// kinds and for a NuGet library.
-	Kind          *string `json:"kind,omitempty"`
-	LatestVersion string  `json:"latestVersion"`
+	Kind *string `json:"kind,omitempty"`
+
+	// LatestCommittedAt A Hugging Face model's: the upstream's date of the commit `latestVersion` (Q-HF-42), where the remote recorded one. Absent
+	// otherwise.
+	LatestCommittedAt *time.Time `json:"latestCommittedAt,omitempty"`
+
+	// LatestRefs A Hugging Face model's: the branches and tags that resolve to `latestVersion`, a commit, or the ref it was stored through
+	// (`former`), as `refs` of a version (formats/huggingface.md R-HF-014): the lists name the commit by them, never by its hash
+	// (R-UI-283). Absent for every other format.
+	LatestRefs    *[]PackageVersionRef `json:"latestRefs,omitempty"`
+	LatestVersion string               `json:"latestVersion"`
 
 	// Malware The malware state of `latestVersion` (R-MAL-039), in every answer while the scanning is on, as the grade's is with `include`:
 	// the word and its details on demand at every list (Q-MAL-130); absent while the scanning is off.
@@ -21294,7 +21306,7 @@ type PackageVersionList struct {
 }
 
 // PackageVersionRef A branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): `revision` is a name a client asked for that
-// the stored branches and tags do not list.
+// the stored branches and tags do not list; `former` the ref a version was stored through that names another version now.
 type PackageVersionRef struct {
 	Kind PackageVersionRefKind `json:"kind"`
 	Name string                `json:"name"`
@@ -21343,6 +21355,11 @@ type PackageVersionSummary struct {
 	// narrowed to one repository, that repository's row.
 	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
 
+	// CommittedAt With `include=refs` only, when the upstream says the version was committed, from the format's metadata (the member
+	// `committedAt` of its details): a Hugging Face commit's `lastModified` as the remote stored it before the commit's first
+	// file (formats/huggingface.md R-HF-014). Absent where no stored document carried it.
+	CommittedAt *time.Time `json:"committedAt,omitempty"`
+
 	// DeclaredSizeBytes With `include=declaredSize` only, the size the version's upstream declares of all its files, from the format's metadata (the
 	// member `declaredSizeBytes` of its details): a Hugging Face commit's listing, of which `sizeBytes` is what the repositories
 	// hold (formats/huggingface.md R-HF-014). Absent where the repository has not read the declaration.
@@ -21382,8 +21399,8 @@ type PackageVersionSummary struct {
 	PublishedAt time.Time `json:"publishedAt"`
 
 	// Refs With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
-	// `refs` of its details): a Hugging Face commit's, branches before tags, each by name (formats/huggingface.md R-HF-014);
-	// absent for a format without them.
+	// `refs` of its details): a Hugging Face commit's, branches before tags, each by name; a commit none names any more has the
+	// ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); absent for a format without them.
 	Refs *[]PackageVersionRef `json:"refs,omitempty"`
 
 	// Repositories The keys of the repositories that hold this version and that the caller may read.
@@ -29781,7 +29798,7 @@ type ListPackageVersionsParams struct {
 	// Repository Repeat the parameter for several repository keys.
 	Repository *[]string `form:"repository,omitempty" json:"repository,omitempty"`
 
-	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`).
+	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`) and when it was committed (`committedAt`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`).
 	Include *[]ListPackageVersionsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
 	Sort    *ListPackageVersionsParamsSort      `form:"sort,omitempty" json:"sort,omitempty"`
 

@@ -125,6 +125,53 @@ func (s *Store) Documents(ctx context.Context, versionID int64, prefix string, w
 	if err != nil {
 		return nil, fmt.Errorf("huggingface: stored documents of %q: %w", prefix, err)
 	}
+	return s.documents(ctx, prefix, found, want)
+}
+
+// RepoDocuments implements the port: the stored metadata documents of the repository repoID, read through tx, as Documents reads them.
+func (s *Store) RepoDocuments(ctx context.Context, tx meta.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
+	if s.blobs == nil {
+		return nil, nil
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	got, err := qs.HuggingFaceRepoDocuments(ctx, q.HuggingFaceRepoDocumentsParams{
+		RepoID: repoID, Lower: prefix, Upper: prefix + string(utf8.MaxRune), MaxRows: rows.MaxDocuments + 1,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: stored documents of %q: %w", prefix, err)
+	}
+	found := make([]q.HuggingFaceStoredDocumentsRow, 0, len(got))
+	for _, r := range got {
+		found = append(found, q.HuggingFaceStoredDocumentsRow(r))
+	}
+	return s.documents(ctx, prefix, found, want)
+}
+
+// VersionAttributes implements the port: the attributes of the given versions by their row id.
+func (s *Store) VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error) {
+	out := make(map[int64][]byte, len(versionIDs))
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		got, err := qs.HuggingFaceVersionAttributes(ctx, versionIDs)
+		for _, r := range got {
+			out[r.ID] = []byte(r.Attributes)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: the attributes of %d versions: %w", len(versionIDs), err)
+	}
+	return out, nil
+}
+
+// documents reads the content of the listed documents that want keeps, within the bounds of the screens' read.
+func (s *Store) documents(ctx context.Context, prefix string, found []q.HuggingFaceStoredDocumentsRow, want func(path, variant string) bool) ([]rows.Document, error) {
 	if len(found) > rows.MaxDocuments {
 		return nil, tooLarge(prefix)
 	}

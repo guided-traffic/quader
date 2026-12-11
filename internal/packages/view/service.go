@@ -787,6 +787,11 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 			if kind, ok := d.Metadata["kind"].(string); ok {
 				pkgs[i].Kind = kind
 			}
+			// A model's latest commit is named by its refs in the lists, never by its hash (R-UI-283).
+			if raw, ok := d.Metadata["refs"]; ok {
+				pkgs[i].LatestRefs = append([]Ref{}, refsOf(raw)...)
+				pkgs[i].LatestCommittedAt = committedAtOf(d.Metadata)
+			}
 			if d.Description != "" {
 				desc := d.Description
 				pkgs[i].Description = &desc
@@ -1540,6 +1545,7 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		}
 		if f.WithRefs {
 			page[i].Refs = refsOf(md["refs"])
+			page[i].CommittedAt = committedAtOf(md)
 		}
 		if n, ok := md["declaredSizeBytes"].(int64); ok && f.WithDeclaredSize {
 			page[i].DeclaredSizeBytes = &n
@@ -1549,6 +1555,19 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 }
 
 // refsOf reads the member `refs` of a format's metadata: a list of objects with a name and a kind; nil for none.
+// committedAtOf is the upstream's date of a model's commit from Describe's metadata (`committedAt`, Q-HF-42); nil where none is recorded.
+func committedAtOf(md map[string]any) *time.Time {
+	s, ok := md["committedAt"].(string)
+	if !ok {
+		return nil
+	}
+	at, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return nil
+	}
+	return &at
+}
+
 func refsOf(v any) []Ref {
 	list, _ := v.([]map[string]any)
 	var out []Ref

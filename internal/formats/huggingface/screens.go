@@ -3,6 +3,7 @@ package huggingface
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
 // What the screens show of a commit (R-HF-014), read from the documents the remote stores, without a request to the upstream: the
@@ -25,6 +27,8 @@ const (
 	refBranch   = "branch"
 	refTag      = "tag"
 	refRevision = "revision"
+	// refFormer is the ref a commit was stored through and that names another commit now (Q-HF-42): the screens say "formerly main".
+	refFormer = "former"
 	// defaultBranch is the Hub's default branch, which the model info of api/models/{id} resolves.
 	defaultBranch = "main"
 )
@@ -39,12 +43,20 @@ type screenRef struct {
 	at                 time.Time
 }
 
-// describe is the format's metadata of the given commits: refs and declaredSizeBytes with ViewDetails, and with ViewFacts the files of
-// the commit's listing (filePrefix, files, fileCount); the model card's part is addCard's. A commit whose listing the remote does not
-// store has no declared size and no files.
+// describe is the format's metadata of the given commits: refs and committedAt always, declaredSizeBytes with ViewDetails, and with
+// ViewFacts the files of the commit's listing (filePrefix, files, fileCount); the model card's part is addCard's. A commit whose listing
+// the remote does not store has no declared size and no files.
 func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want formats.ViewFields) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	refsOf := map[string]map[string][]map[string]any{}
+	ids := make([]int64, 0, len(vs))
+	for _, v := range vs {
+		ids = append(ids, int64(v.ID))
+	}
+	attrs, err := st.VersionAttributes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, v := range vs {
 		// The host names a version's repository by its name alone: the documents are read through the version's row, the refs once per
 		// repository and model.
@@ -59,6 +71,19 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 			refsOf[key] = refs
 		}
 		md := map[string]any{"refs": orEmpty(refs[v.Version])}
+		// A commit no ref names any more is named by the ref it was stored through (Q-HF-42); its date is the upstream's.
+		var a versionAttributes
+		_ = json.Unmarshal(attrs[int64(v.ID)], &a) // attributes that do not parse record nothing
+		if len(refs[v.Version]) == 0 && a.StoredAs != "" {
+			md["refs"] = []map[string]any{{"name": a.StoredAs, "kind": refFormer}}
+		}
+		if a.CommittedAt != "" {
+			md["committedAt"] = a.CommittedAt
+		}
+		if !want.Has(formats.ViewDetails) {
+			out[v.ID] = formats.ViewData{Metadata: md}
+			continue
+		}
 		l, err := storedListing(ctx, st, int64(v.ID), v.Package, v.Version)
 		if err != nil {
 			return nil, err
@@ -110,14 +135,25 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 // modelRefs reads the branches and tags of a model from the stored refs and model infos of the remote that holds the version, each name
 // once, at the commit its newest stored document names. A stored document that does not parse names nothing.
 func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]screenRef, error) {
-	docs, err := st.Documents(ctx, versionID, ModelInfoPath(id), func(p, variant string) bool {
-		s, ok := parseStored(p)
-		return ok && variant == "" && s.id == id &&
-			(s.kind == kindModelInfo || s.kind == kindRefs || (s.kind == kindRevisionInfo && s.commit == ""))
-	})
+	docs, err := st.Documents(ctx, versionID, ModelInfoPath(id), namingDocument(id, false))
 	if err != nil {
 		return nil, unreadable(err)
 	}
+	return refsFrom(docs), nil
+}
+
+// namingDocument keeps the stored documents of model id that name its commits: the refs, the default branch's model info and the
+// model info of a revision by name; with atCommit also the model info of a commit, which names no ref but carries the commit's date.
+func namingDocument(id string, atCommit bool) func(p, variant string) bool {
+	return func(p, variant string) bool {
+		s, ok := parseStored(p)
+		return ok && variant == "" && s.id == id &&
+			(s.kind == kindModelInfo || s.kind == kindRefs || (s.kind == kindRevisionInfo && (s.commit == "" || atCommit)))
+	}
+}
+
+// refsFrom are the branches and tags the given documents name, each name once, at the commit its newest document names.
+func refsFrom(docs []rows.Document) []screenRef {
 	byName := map[string]screenRef{}
 	kinds := map[string]string{}
 	put := func(r screenRef) {
@@ -142,6 +178,9 @@ func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]scr
 				put(screenRef{name: t.Name, kind: refTag, commit: commitText(t.TargetCommit), at: d.ValidatedAt})
 			}
 		case kindModelInfo, kindRevisionInfo:
+			if s.commit != "" {
+				continue // the model info at a commit names no ref
+			}
 			commit, err := infoCommit(d.Body)
 			if err != nil {
 				continue
@@ -160,7 +199,43 @@ func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]scr
 		}
 		out = append(out, r)
 	}
-	return out, nil
+	return out
+}
+
+// origin is what a commit's version records when the remote stores its first file (R-HF-014, Q-HF-42): the ref through which it was
+// stored, the one whose newest stored document named the commit last (the revision the client had just resolved), "" when none did (a
+// client asked for the commit itself); and the commit's date, the lastModified of a stored model info that names it, the one at the
+// commit first. Both are read from what the remote stored before, without a request to the upstream.
+func origin(docs []rows.Document, commit string) versionAttributes {
+	a := versionAttributes{Kind: "commit"}
+	var named screenRef
+	for _, r := range refsFrom(docs) {
+		if r.commit == commit && (named.name == "" || r.at.After(named.at) || (r.at.Equal(named.at) && r.name < named.name)) {
+			named = r
+		}
+	}
+	a.StoredAs = named.name
+	var dated time.Time
+	atCommit := false
+	for _, d := range docs {
+		s, _ := parseStored(d.Path)
+		if s.kind != kindModelInfo && s.kind != kindRevisionInfo {
+			continue
+		}
+		var mi modelInfo
+		if json.Unmarshal(d.Body, &mi) != nil || commitText(mi.SHA) != commit {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, mi.LastModified)
+		if err != nil {
+			continue
+		}
+		mine := s.commit == commit
+		if (mine && !atCommit) || (mine == atCommit && d.ValidatedAt.After(dated)) || a.CommittedAt == "" {
+			a.CommittedAt, dated, atCommit = at.UTC().Format(time.RFC3339), d.ValidatedAt, atCommit || mine
+		}
+	}
+	return a
 }
 
 // refsByCommit groups the refs by their commit, branches before tags before revisions, each kind by name.

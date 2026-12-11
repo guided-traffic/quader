@@ -15948,7 +15948,7 @@ paths:
           explode: true
         - name: include
           in: query
-          description: "`digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`)."
+          description: "`digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`) and when it was committed (`committedAt`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`)."
           schema:
             type: array
             items:
@@ -39720,6 +39720,20 @@ components:
             `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041), a NuGet package's (`dotnet-tool`, `template`,
             `msbuild-sdk`, formats/nuget.md R-NUGET-037), so that a list offers the commands of its kind; absent for a format without
             kinds and for a NuGet library.
+        latestRefs:
+          type: array
+          description: |
+            A Hugging Face model's: the branches and tags that resolve to `latestVersion`, a commit, or the ref it was stored through
+            (`former`), as `refs` of a version (formats/huggingface.md R-HF-014): the lists name the commit by them, never by its hash
+            (R-UI-283). Absent for every other format.
+          items:
+            $ref: "#/components/schemas/PackageVersionRef"
+        latestCommittedAt:
+          type: string
+          format: date-time
+          description: |
+            A Hugging Face model's: the upstream's date of the commit `latestVersion` (Q-HF-42), where the remote recorded one. Absent
+            otherwise.
         keywords:
           type: array
           items:
@@ -39942,10 +39956,17 @@ components:
           type: array
           description: |
             With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
-            `refs` of its details): a Hugging Face commit's, branches before tags, each by name (formats/huggingface.md R-HF-014);
-            absent for a format without them.
+            `refs` of its details): a Hugging Face commit's, branches before tags, each by name; a commit none names any more has the
+            ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); absent for a format without them.
           items:
             $ref: "#/components/schemas/PackageVersionRef"
+        committedAt:
+          type: string
+          format: date-time
+          description: |
+            With `include=refs` only, when the upstream says the version was committed, from the format's metadata (the member
+            `committedAt` of its details): a Hugging Face commit's `lastModified` as the remote stored it before the commit's first
+            file (formats/huggingface.md R-HF-014). Absent where no stored document carried it.
         declaredSizeBytes:
           type: integer
           format: int64
@@ -39988,14 +40009,14 @@ components:
       additionalProperties: false
       description: |
         A branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): `revision` is a name a client asked for that
-        the stored branches and tags do not list.
+        the stored branches and tags do not list; `former` the ref a version was stored through that names another version now.
       required: [name, kind]
       properties:
         name:
           type: string
         kind:
           type: string
-          enum: [branch, tag, revision]
+          enum: [branch, tag, revision, former]
     PackageVersionList:
       type: object
       required: [items, nextCursor]

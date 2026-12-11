@@ -209,6 +209,14 @@ func summaryOf(p view.Package) gen.PackageSummary {
 		kind := p.Kind
 		out.Kind = &kind
 	}
+	if p.LatestRefs != nil {
+		refs := make([]gen.PackageVersionRef, 0, len(p.LatestRefs))
+		for _, r := range p.LatestRefs {
+			refs = append(refs, gen.PackageVersionRef{Name: r.Name, Kind: gen.PackageVersionRefKind(r.Kind)})
+		}
+		out.LatestRefs = &refs
+	}
+	out.LatestCommittedAt = p.LatestCommittedAt
 	return out
 }
 
@@ -623,6 +631,7 @@ func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.Packa
 		}
 		summary.Refs = &refs
 	}
+	summary.CommittedAt = v.CommittedAt
 	summary.DeclaredSizeBytes = v.DeclaredSizeBytes
 	if v.Aliases != nil {
 		aliases, more := v.Aliases, v.AliasesMore

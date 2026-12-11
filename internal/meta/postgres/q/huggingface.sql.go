@@ -11,6 +11,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const huggingFaceRepoDocuments = `-- name: HuggingFaceRepoDocuments :many
+SELECT e.path::text AS path,
+       e.variant::text AS variant,
+       e.validated_at,
+       e.blob_sha256,
+       b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.kind = 'metadata'
+   AND e.path >= $2::text COLLATE "C" AND e.path < $3::text COLLATE "C"
+ ORDER BY e.path, e.variant
+ LIMIT $4::int
+`
+
+type HuggingFaceRepoDocumentsParams struct {
+	RepoID  int64
+	Lower   string
+	Upper   string
+	MaxRows int32
+}
+
+type HuggingFaceRepoDocumentsRow struct {
+	Path        string
+	Variant     string
+	ValidatedAt pgtype.Timestamptz
+	BlobSha256  []byte
+	Size        int64
+}
+
+// The metadata documents the repository repo_id stores whose path lies in [lower, upper), as HuggingFaceStoredDocuments lists them: the
+// commit of a commit's first file reads what the remote stored before it (R-HF-014).
+func (q *Queries) HuggingFaceRepoDocuments(ctx context.Context, arg HuggingFaceRepoDocumentsParams) ([]HuggingFaceRepoDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceRepoDocuments,
+		arg.RepoID,
+		arg.Lower,
+		arg.Upper,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceRepoDocumentsRow{}
+	for rows.Next() {
+		var i HuggingFaceRepoDocumentsRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.Variant,
+			&i.ValidatedAt,
+			&i.BlobSha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceStoredDocuments = `-- name: HuggingFaceStoredDocuments :many
 
 SELECT e.path::text AS path,
@@ -69,6 +131,38 @@ func (q *Queries) HuggingFaceStoredDocuments(ctx context.Context, arg HuggingFac
 			&i.BlobSha256,
 			&i.Size,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const huggingFaceVersionAttributes = `-- name: HuggingFaceVersionAttributes :many
+SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+  FROM package_versions pv
+ WHERE pv.id = ANY($1::bigint[])
+`
+
+type HuggingFaceVersionAttributesRow struct {
+	ID         int64
+	Attributes string
+}
+
+// The attributes of the given versions as the format recorded them: a commit's origin (R-HF-014).
+func (q *Queries) HuggingFaceVersionAttributes(ctx context.Context, ids []int64) ([]HuggingFaceVersionAttributesRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceVersionAttributes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceVersionAttributesRow{}
+	for rows.Next() {
+		var i HuggingFaceVersionAttributesRow
+		if err := rows.Scan(&i.ID, &i.Attributes); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

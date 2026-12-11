@@ -9,9 +9,10 @@ import (
 )
 
 // OnCommit records a file a remote stored (R-HF-002): the model is the package, the commit the version, and every file of the commit
-// is an item of that version. The first file of a commit raises the version, with the file as its lead item; every further one joins
-// it. Nothing else is committed: a Hugging Face repository takes no upload.
-func (Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEvent) error {
+// is an item of that version. The first file of a commit raises the version, with the file as its lead item and the commit's origin as
+// its attributes (the ref it was stored through and its date, R-HF-014); every further one joins it. Nothing else is committed: a
+// Hugging Face repository takes no upload.
+func (Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin != formats.OriginFill {
 		return errs.E(errs.Conflict, errs.CodeConflict, "A Hugging Face repository takes no uploads.")
 	}
@@ -32,7 +33,17 @@ func (Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEvent)
 			return c.Packages.LinkItem(ctx, c.Item, v.ID, false)
 		}
 	}
-	attrs, err := json.Marshal(versionAttributes{Kind: "commit"})
+	st, ok := c.Data.(Store)
+	if !ok || st == nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
+	}
+	docs, err := st.RepoDocuments(ctx, tx, c.Repo.ID, ModelInfoPath(s.id), namingDocument(s.id, true))
+	if err != nil {
+		if err = unreadable(err); err != nil {
+			return err
+		}
+	}
+	attrs, err := json.Marshal(origin(docs, s.commit))
 	if err != nil {
 		return err
 	}
@@ -45,7 +56,10 @@ func (Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEvent)
 	return err
 }
 
-// versionAttributes are the attributes of a stored commit.
+// versionAttributes are the attributes of a stored commit: its kind, the ref it was stored through ("" for a commit a client named by
+// its hash) and its date as the upstream gives it (RFC 3339, "" where no stored model info carried one).
 type versionAttributes struct {
-	Kind string `json:"kind"`
+	Kind        string `json:"kind"`
+	StoredAs    string `json:"storedAs,omitempty"`
+	CommittedAt string `json:"committedAt,omitempty"`
 }

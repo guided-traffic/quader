@@ -27,3 +27,24 @@ SELECT i.blob_sha256, b.size
   JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE i.version_id = sqlc.arg(version_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
  LIMIT 1;
+
+-- name: HuggingFaceRepoDocuments :many
+-- The metadata documents the repository repo_id stores whose path lies in [lower, upper), as HuggingFaceStoredDocuments lists them: the
+-- commit of a commit's first file reads what the remote stored before it (R-HF-014).
+SELECT e.path::text AS path,
+       e.variant::text AS variant,
+       e.validated_at,
+       e.blob_sha256,
+       b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata'
+   AND e.path >= sqlc.arg(lower)::text COLLATE "C" AND e.path < sqlc.arg(upper)::text COLLATE "C"
+ ORDER BY e.path, e.variant
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceVersionAttributes :many
+-- The attributes of the given versions as the format recorded them: a commit's origin (R-HF-014).
+SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+  FROM package_versions pv
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);

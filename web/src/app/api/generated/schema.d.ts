@@ -18355,6 +18355,18 @@ export interface components {
              *     kinds and for a NuGet library.
              */
             kind?: string;
+            /**
+             * @description A Hugging Face model's: the branches and tags that resolve to `latestVersion`, a commit, or the ref it was stored through
+             *     (`former`), as `refs` of a version (formats/huggingface.md R-HF-014): the lists name the commit by them, never by its hash
+             *     (R-UI-283). Absent for every other format.
+             */
+            latestRefs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description A Hugging Face model's: the upstream's date of the commit `latestVersion` (Q-HF-42), where the remote recorded one. Absent
+             *     otherwise.
+             */
+            latestCommittedAt?: string;
             keywords: string[];
             /** @description The keys of the repositories that hold a visible version. */
             repositories: string[];
@@ -18518,10 +18530,17 @@ export interface components {
             kind?: string;
             /**
              * @description With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
-             *     `refs` of its details): a Hugging Face commit's, branches before tags, each by name (formats/huggingface.md R-HF-014);
-             *     absent for a format without them.
+             *     `refs` of its details): a Hugging Face commit's, branches before tags, each by name; a commit none names any more has the
+             *     ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); absent for a format without them.
              */
             refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description With `include=refs` only, when the upstream says the version was committed, from the format's metadata (the member
+             *     `committedAt` of its details): a Hugging Face commit's `lastModified` as the remote stored it before the commit's first
+             *     file (formats/huggingface.md R-HF-014). Absent where no stored document carried it.
+             */
+            committedAt?: string;
             /**
              * Format: int64
              * @description With `include=declaredSize` only, the size the version's upstream declares of all its files, from the format's metadata (the
@@ -18559,12 +18578,12 @@ export interface components {
         };
         /**
          * @description A branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): `revision` is a name a client asked for that
-         *     the stored branches and tags do not list.
+         *     the stored branches and tags do not list; `former` the ref a version was stored through that names another version now.
          */
         PackageVersionRef: {
             name: string;
             /** @enum {string} */
-            kind: "branch" | "tag" | "revision";
+            kind: "branch" | "tag" | "revision" | "former";
         };
         PackageVersionList: {
             items: components["schemas"]["PackageVersionSummary"][];
@@ -39292,7 +39311,7 @@ export interface operations {
                 prerelease?: boolean;
                 /** @description Repeat the parameter for several repository keys. */
                 repository?: string[];
-                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`). */
+                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`) and when it was committed (`committedAt`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`). */
                 include?: ("digest" | "state" | "kind" | "refs" | "declaredSize")[];
                 sort?: "-publishedAt" | "publishedAt" | "-version" | "version";
                 /**

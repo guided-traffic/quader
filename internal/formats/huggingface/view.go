@@ -35,12 +35,12 @@ func (viewAdapter) SortKey(v string) []byte { return versionkey.Of(nil, IsCommit
 // Prerelease is false: a commit is no pre-release.
 func (viewAdapter) Prerelease(string) bool { return false }
 
-// Describe reads, with ViewDetails, the branches and tags that resolve to each commit and the size its listing declares, and with
-// ViewFacts the files of its listing and the facts of its model card, and with ViewReadme the card's body (R-HF-014, R-HF-018, R-HF-019,
-// screens.go). A summary has nothing beyond the generic rows.
+// Describe reads the branches and tags that resolve to each commit and its upstream date, which a list names a commit by even in a summary
+// (R-UI-283); with ViewDetails the size its listing declares, with ViewFacts the files of its listing and the facts of its model card,
+// and with ViewReadme the card's body (R-HF-014, R-HF-018, R-HF-019, screens.go).
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
-	if !want.Has(formats.ViewDetails) || len(vs) == 0 {
-		return nil, nil //nolint:nilnil // a summary has no data beyond the generic rows
+	if len(vs) == 0 {
+		return nil, nil //nolint:nilnil // nothing asked, nothing read
 	}
 	st, err := storeOf(ports)
 	if err != nil {
