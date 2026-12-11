@@ -2,7 +2,8 @@
 
 Status: built, R-OCI-038 (the upstream catalogue and the delivery rules of a remote, [remote-curation.md](../remote-curation.md)) among it; phase T-16, FULL.md block B F4:
 local, remote (modes `pullThrough` and `mirror`) and virtual repositories for container images and other OCI content, Docker CLI and
-Podman as tested clients; what stays is in [Deferred](#deferred) and in [What this does not cover](#what-this-does-not-cover)
+Podman as tested clients; what stays is in [Deferred](#deferred) and in [What this does not cover](#what-this-does-not-cover).
+The part [Model artifacts](#model-artifacts) (FULL.md block L4) is specified and not built
 
 This page specifies how Quader serves container images: the OCI distribution API under `/v2/` for local, remote and virtual
 repositories of the format `oci`, which serves Docker image manifests and OCI manifests alike; the registry's token service and
@@ -1733,7 +1734,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-014 Docker Buildx | Built for multi-platform push; registry build caches F4 | R-OCI-014, R-OCI-035 |
 | PKG-OCI-015 BuildKit and registry caches | F4 | Deferred |
 | PKG-OCI-016 WebAssembly modules | F4 | Deferred |
-| PKG-OCI-017 ORAS | F4 | Deferred |
+| PKG-OCI-017 ORAS | Specified with the model artifacts (L4), not built | R-OCI-050 |
 | PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; a Helm repository format (`index.yaml`) is not offered | R-OCI-042 |
 | PKG-OCI-019 Setup instructions | Built for Docker and Podman; the other clients F4 | R-OCI-030 |
 | PKG-OCI-020 Scanning limited to images | [vulnerability-scanning.md](../vulnerability-scanning.md#images) R-VULN-033 | Built |
@@ -2011,6 +2012,191 @@ Acceptance criteria:
   one (in process, no `helm` binary) is `helm-chart` with its facts, its README rendered and its values.
 - Renders (`package-version-oci-chart*`): the README with a table and code, values of 200 lines, the dependencies, a deprecated chart.
 
+## Model artifacts
+
+Status: specified, not built (FULL.md block L4, packages of [oci-models-plan.md](../../projektplan/plans/oci-models-plan.md)). A model
+artifact is stored, served, signed, mirrored and removed as every OCI artifact; this part says what differs: what makes a manifest a model,
+its facts and files on the screens, its clients, and its sizes. Read on 2026-12-11 from the clients' sources at their current release and
+from Docker Hub's `ai/smollm2` (manifests and configs only) [V]:
+
+| Packaging | Written by | `artifactType` | Config | Layers | A layer's path |
+|---|---|---|---|---|---|
+| Docker model | `docker model package` (Model Runner v1.2.11) | none | `application/vnd.docker.ai.model.config.v0.1+json`, `…v0.2+json` | `application/vnd.docker.ai.` + `gguf.v3`, `safetensors`, `dduf`, `license`, `mmproj`, `chat.template.jinja`, `model.file`, `vllm.config.tar`, `dir.tar` | `org.cncf.model.filepath` |
+| ModelPack | `modctl` on `main`, `docker model package --format cncf`, `kit pack --use-model-pack`; Docker Hub's `ai/smollm2:360m` and `:360m-safetensors` | `application/vnd.cncf.model.manifest.v1+json` | `application/vnd.cncf.model.config.v1+json` | `application/vnd.cncf.model.` + `weight`, `weight.config`, `doc`, `code`, `dataset` + `.v1.raw`, `.v1.tar`, `+gzip`, `+zstd` | `org.cncf.model.filepath` |
+| ModelPack, first names | `modctl` v0.2.1 to v0.2.3, every release so far | `application/vnd.cnai.model.manifest.v1+json` | `application/vnd.cnai.model.config.v1+json`, the same document | `application/vnd.cnai.model.` + `weight`, `weight.config`, `code`, `doc` + `.v1.raw`, `.v1.tar` | `org.cnai.model.filepath` |
+| KitOps ModelKit | `kit pack` v1.17.0 | `application/vnd.kitops.modelkit.manifest.v1+json` | `application/vnd.kitops.modelkit.config.v1+json`, the Kitfile in JSON | `application/vnd.kitops.modelkit.` + `model`, `modelpart`, `dataset`, `code`, `docs`, `mcpb` + `.v1.tar` (default, uncompressed) or `.v1.raw`, `+gzip`, `+zstd` | the Kitfile's path of the layer [I] |
+| ORAS artifact | `oras push` v1.4.0 | `--artifact-type`, else `application/vnd.unknown.artifact.v1` | the empty descriptor `application/vnd.oci.empty.v1+json` | a file `application/vnd.oci.image.layer.v1.tar` whatever it holds; a folder `…tar+gzip` | `org.opencontainers.image.title` |
+| Modelcar, RamaLama `car` and `raw` | `docker build`, `podman build`, `ramalama push --type car\|raw` | none | an image's | an image's | — (an image) |
+
+Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 bytes and a licence); its `:360m` (one GGUF) and
+`:360m-safetensors` are ModelPack with raw layers. No `ai/` tag read was an index; which packaging the other tags carry was not read.
+
+### R-OCI-047 · What a model is, and that it is no image
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package OM-1).
+
+- **A model** is an image manifest (OCI or Docker, no index) that is no attachment ([signatures.md](../signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)
+  R-SIG-063) and whose config is one of the five model configs of the table above, or whose `artifactType` is one of the three model
+  manifest types; an index whose `artifactType` is KitOps' `application/vnd.kitops.modelkit.index.v1+json` is one too. Its kind
+  (R-OCI-041) is `model`, the word "Model", and the version's `metadata.modelPackaging` names the packaging: `docker`, `modelpack`
+  (both ModelPack spellings) or `kitops`
+  ([Q-OCI-300](#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image)).
+- **No image.** A model's manifest is never an image: `oci_manifests.image` is false (`IsImage`) whatever its layers' types, so no image
+  scanner pulls it ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059). Today Docker's `application/vnd.docker.ai.*`
+  layers begin like Docker's image layers and make a Docker model an image [V: `runtimeLayerType` of
+  [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go)]. The same holds for a manifest whose config is the empty
+  descriptor: no runtime runs it, so an ORAS artifact, whose file layer is `application/vnd.oci.image.layer.v1.tar`, is no image either; its
+  kind stays what its `artifactType` says (`other` unless known).
+- **An image stays an image.** A modelcar (KServe), a RamaLama `car` or `raw` image and any image whose layers hold a model carry an image
+  config: they are images and scanned as images ([vulnerability-scanning.md](../vulnerability-scanning.md#h-3143--a-modelcar-larger-than-the-image-bound-fails-its-vulnerability-scan)
+  H-3143).
+- **What applies unchanged:** the push, the pull, mounts, the referrers and the signatures of a model, tags and their order, deletes and
+  the untagged sweep, the cleanup rules (a model's tag such as `360m` or `latest` is in no version line, so the version-line rules never
+  select it), virtual repositories, curation, quotas, replication, the Bastion, bound hosts and the Docker Hub preset: Docker Hub's
+  `ai/smollm2:360m` is `<image prefix of the remote>/ai/smollm2:360m`, two segments, so no `library/` is added (Q-OCI-14). The malware scan
+  reads a model's layers as every blob's, with the model check ([malware-scanning.md](../malware-scanning.md) R-MAL-044, R-MAL-046).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_047_AModelIsNoImage`): the manifests and configs the real tools made
+  (`testdata/models/`: `docker model package` in both formats, `modctl` v0.2.3 and `main`, `kit pack`, `oras push` of a file and a folder,
+  Docker Hub's `ai/smollm2:latest` and `:360m`; each a few hundred bytes, no weights) are `model` with their packaging, or `other`, and
+  none is an image; a modelcar built `FROM busybox` and an image with a `application/vnd.docker.ai.gguf.v3` layer under an image config
+  stay images.
+- Integration (area `oci`, `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`, about 2 s, a GGUF of 112 bytes): a Docker model and a
+  ModelPack pushed in process are `model`, `oci_manifests.image` is false and no `vuln_image_scan` row is made.
+
+### R-OCI-048 · A model's facts
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OM-2).
+
+A model's config is read as an image's is (R-OCI-040: the strict reader, its bounds, at the push and by the job `oci-describe`), as a
+third kind of `ConfigKind`, `model`, into `oci_manifests.config_facts` and the member `metadata.configs[<digest>].model`, content of the
+config blob for whoever may read it (Q-OCI-273); the version's `metadata.modelFacts` lists them for the screens as label and value, in the
+order of the table below, under the same gate. A config is at most 1 MiB; a string is cut at 256 bytes and marked, a list at 16 items;
+Docker's maps (`gguf`, `safetensors`, `diffusers`) are not read
+([Q-OCI-301](#q-oci-301--a-models-facts-are-read-from-its-config-not-from-its-weights)).
+
+| Fact | Docker model | ModelPack (both spellings) | KitOps | Where it stands (R-UI-287) |
+|---|---|---|---|---|
+| Parameters | `config.parameters` (`361.82 M`) | `config.paramSize` (`8b`) | — | the facts line |
+| Quantisation | `config.quantization` (`IQ2_XXS/Q4_K_M`) | `config.quantization` | — | the facts line |
+| Format | `config.format` (`gguf`) | `config.format` | `model.framework` | the facts line |
+| Architecture | `config.architecture` (`llama`) | `config.architecture` | — | the facts line |
+| Context size | `config.context_size` | — | — | Details |
+| Precision | — | `config.precision` | — | Details |
+| Capabilities | — | `config.capabilities` (input and output types, tool usage, reasoning, languages) | — | Details |
+| Name, family, version, vendor | — | `descriptor.name`, `family`, `version`, `vendor` | `package.name`, `model.name`, `model.version` | Details |
+| Created | `descriptor.created` | `descriptor.createdAt` | — | the version's time where the push names none |
+| Description, licence, links | a licence layer, listed as a file | `descriptor.description`, `licenses`, `docURL`, `sourceURL` | `package.description`, `package.license`, `model.license` | `labeled` for what the manifest's annotations leave (R-OCI-039) |
+
+Acceptance criteria:
+
+- Unit (`internal/formats/oci/manifest`, milliseconds, `TestR_OCI_048_ReadsAModelsConfig`): the facts of each fixture of R-OCI-047, a cut
+  string, a list over its bound, a config of 2 MiB unread with `too-large`, a value of a type the producer would not write.
+- Integration (area `oci`, in `TestR_OCI_047_…`): the pushed Docker model's parameters and quantisation stand in the version's
+  `metadata.configs`; a reader whose grant excludes `**/_blobs/**` reads the version and none of them.
+
+### R-OCI-049 · A model's files are named by their path or their role
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages OM-2, OM-3).
+
+- **By path.** The tab Files lists a model's layers by the path a layer names: `org.cncf.model.filepath`, `org.cnai.model.filepath`,
+  `org.opencontainers.image.title`, else the Kitfile's path of the layer. The path is kept with the layer in `oci_manifests.blobs`
+  (`path`, at most 512 bytes, cut and marked) ([Q-OCI-302](#q-oci-302--a-models-file-is-named-by-the-path-its-layer-names-else-by-its-role)).
+- **By role** where no path is named: Docker's types as "Weights (GGUF)", "Weights (safetensors)", "Weights (DDUF)", "Licence",
+  "Multimodal projector", "Chat template", "Model file", "vLLM configuration", "Folder"; ModelPack's as "Weights", "Weight configuration",
+  "Documentation", "Code", "Dataset"; KitOps' as "Model", "Model part", "Dataset", "Code", "Documentation", "MCP bundle"; a second layer of
+  one role is numbered ("Weights 2").
+- **A hash is a detail** ([api-and-ui.md](../api-and-ui.md#r-ui-283--a-hash-is-a-detail) R-UI-283): the config and the manifest are
+  "Config" and "Manifest" as an image's; each row's digest opens from its checksums button.
+- A tar layer is one file; its entries are not listed (H-3141).
+
+Acceptance criteria: unit (`internal/formats/oci`, milliseconds, `TestR_OCI_049_ALayerKeepsThePathItNames`) for each fixture; web unit
+(`model-layers.spec.ts`, milliseconds) the names by path, by role and numbered; renders `package-version-oci-model*` with the check
+`hash-primary`.
+
+### R-OCI-050 · The clients of models
+Priority: **P2** · Covers: PKG-OCI-017
+
+Status: **Not built** (package OM-4).
+
+| Client | `configure` | `install` | `publish` |
+|---|---|---|---|
+| `docker-model`: Docker Model Runner (`docker model`, standalone `dmr`) | `docker login <host> -u quader --password-stdin`; Model Runner reads `~/.docker/config.json` (or `DOCKER_USERNAME` and `DOCKER_PASSWORD`) [V] | `docker model pull <image prefix>/<name>:<version>` | `docker model package --gguf "$PWD/model.gguf" --push <image prefix>/<name>:<version>` (the path is absolute) |
+| `modctl` | `modctl login -u quader <host>` reading the token on standard input (its default) | `modctl pull <image prefix>/<name>:<version>` | `modctl build -f Modelfile -t <image prefix>/<name>:<version> .` and `modctl push …` |
+| `kit` | `kit login <host> -u quader --password-stdin` | `kit pull <image prefix>/<name>:<version>` and `kit unpack … -d ./model` | `kit pack . -t <image prefix>/<name>:<version>` and `kit push …` |
+| `oras` | `oras login <host> -u quader --password-stdin` | `oras pull <image prefix>/<name>:<version>` | `oras push <image prefix>/<name>:<version> ./model.gguf` |
+
+- **Registered** in `Descriptor.Clients` beside `docker`, `podman` and `helm` (R-OCI-030), with the templates above and the same rules
+  (the token only by reference, the Bastion's case). Only Model Runner runs in the e2e set (R-OCI-052); the others are registered for the
+  major their snippets are written for, as Helm is.
+- **The version's commands** (R-OCI-041) offer the clients of its packaging: a Docker model Model Runner; a ModelPack Model Runner and
+  `modctl`; KitOps `kit`; an artifact with the empty config `oras`; a model no `docker pull` and no pull by digest
+  ([Q-OCI-303](#q-oci-303--a-models-commands-are-its-packagings-clients)).
+- **Model Runner's realm guard** [V, `transport.go` of `pkg/distribution/oci/remote` at v1.2.10 and v1.2.11]: Model Runner refuses a
+  token realm on `localhost`, a Docker-internal name, or a host that resolves to a private, loopback or link-local address, and from
+  v1.2.11 allows one on the registry's own authority (host and port), cloud metadata addresses never. Quader's realm is on the authority the
+  request arrived on (R-OCI-003, "Realm"), so Model Runner v1.2.11 and later signs in to a Quader on a private network or `localhost`, also
+  anonymously; earlier versions do not
+  ([H-3140](#h-3140--docker-model-runner-before-v1211-cannot-sign-in-to-a-quader-on-a-private-network)).
+- **Model Runner's mirror**: `MODEL_RUNNER_REGISTRY_MIRRORS` sends Docker Hub's names to a mirror whose `/v2/` is the URL's path plus
+  `/v2` [V]; only a bound host of a Docker Hub remote ([R-OCI-029](#r-oci-029--bound-hosts-the-docker-engine-mirror)) serves `/v2/` at its
+  root, so the guide names that.
+- **The guide** (R-UI-049) gains a part "Models": the packagings, the four clients, Model Runner's minimum version and mirror, and that a
+  model is no image to the vulnerability scanning.
+- Not a client of this format: RamaLama reads a ModelPack artifact only from a public repository (H-3142); its `car` and `raw` images go
+  through Podman, which is one.
+
+Acceptance criteria: unit (`internal/formats/oci`, milliseconds, `TestR_OCI_050_TheModelClientsSnippets`) the snippets of the four
+clients on a host and a bound host, the Bastion's case; unit (`TestR_OCI_050_TheRealmIsOnTheAuthorityTheRequestArrivedOn`) the
+challenge's realm authority equals the request's for an endpoint and a bound host; kit check 8 with the guide's part; web unit
+(`clients.spec.ts`) the clients of each packaging.
+
+### R-OCI-051 · Large layers
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages OM-P1, OM-P2, OM-6).
+
+| Way in | What it is on the wire [V] | Bounded by |
+|---|---|---|
+| A push by Model Runner, `modctl`, `oras` | `POST`, then the whole layer in one `PUT` (containerd's pusher; oras-go's monolithic push), Model Runner 5 layers at once | an upload session: `storage.uploads.max_size`, 128 GiB, and the repository's limit ([storage.md](../storage.md) R-STOR-117) |
+| A push by `kit` | `POST`, then `PATCH` chunks of 100 MiB with `Content-Range: <start>-<end>` for a layer of 100 MiB or more (not toward ghcr.io and two cloud providers' registries), each answer's `Range` read as exactly `0-<end>`, `OCI-Chunk-Min-Length` ignored, a 416 not handled, a 401 answered by one new token | the same session; the session's answers (R-OCI-011, Q-OCI-111) are what `kit` reads |
+| A single-request upload (`POST …?digest=`) | none of the four uses it | `storage.upload.max_size` and the spool, unchanged |
+| A remote's fill (Docker Hub's `ai/`) | the engine's fetch of the blob | the remote's `limits.maxArtifactBytes`: a new OCI remote holds 128 GiB ([Q-OCI-305](#q-oci-305--a-models-layer-is-bounded-at-128-gib-on-the-way-in-and-through-a-remote)); a fill above one part is staged in the object store, not in the spool ([storage.md](../storage.md) R-STOR-118) |
+| A pull's resume (Model Runner) | `Range: bytes=<offset>-`, a 206 required with a `Content-Range` from that offset, a redirect followed with the header kept | a stored blob answers 206 (R-OCI-010, R-STOR-012); a blob a remote has not stored waits for the whole fill ([repositories-and-proxy.md](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928) |
+
+A push of 128 GiB at 50 MB/s takes about 46 minutes [I], longer than a registry token's 300 s: a request is decided when it starts, and
+`kit` asks for a new token when a chunk answers 401. The commit deadline (`storage.upload.commit_deadline`) runs from the object write,
+which for a session is the server-side copy of its finalize (R-STOR-011), not from the upload's start.
+
+Acceptance criteria: those of R-STOR-117 and R-STOR-118; integration (area `oci`, `TestR_OCI_051_KitsChunkedPushIsAnswered`, about
+1 s, three chunks of 1 KiB with `kit`'s headers): every answer's `Range` is `0-<end>`, a chunk after a token's expiry answers 401 and the
+same chunk with a new token is accepted; unit (`internal/formats/oci`) the default limit of a new remote.
+
+### R-OCI-052 · The model clients' tests
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OM-5).
+
+As few clients as show a difference on the wire, each at the cheapest tier that shows it
+([Q-OCI-304](#q-oci-304--model-runner-is-the-one-model-client-of-the-e2e-set-the-others-are-proven-by-their-fixtures)):
+
+| Client | What it does differently on the wire | Already answered [V] | Tier |
+|---|---|---|---|
+| Model Runner v1.2.11 (`dmr`) | containerd's resolver and pusher; a token asked ahead for `pull,push` with Basic; the realm guard; 5 layers at once; `Range` resume | the realm on the request's authority (R-OCI-003); sessions (R-OCI-011); 206 (R-OCI-010) | e2e set `oci`: one pod, `dmr serve` and the rendered snippets of `docker-model` with `dmr` for `docker model` (the same command tree [V]); a Docker model and a ModelPack (`--format cncf`) of a 112-byte GGUF pushed, pulled and listed through a private repository |
+| `kit` v1.17.0 | 100 MiB `PATCH` chunks only above 100 MiB; otherwise oras-go's | the strict `Content-Range` and the `Range` of each answer (Q-OCI-111) | fixture (unit) and the chunk sequence replayed in process (integration, R-OCI-051) |
+| `modctl` v0.2.3 and `main` | none: oras-go's `HEAD`, monolithic push, manifest by digest then by tag | the conformance suite's push and pull (R-OCI-035) | fixtures of both spellings (unit) |
+| `oras` v1.4.0 | none beyond OCI 1.1: the empty config, `artifactType`, referrers with `OCI-Subject` | the conformance suite | fixtures of a file and a folder (unit) |
+| Docker Hub `ai/` | — | the Docker Hub preset (R-OCI-021) | the closing run: the manifests and configs of `ai/smollm2:latest` and `:360m` through a Docker Hub remote, no weights (`TestOCIClosing…`) |
+| RamaLama, KServe | Podman's and the kubelet's pulls of images | the format's Podman and Kubernetes cases | none of their own |
+
+Acceptance criteria: the e2e case `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel` passes in the set `oci`; the closing run's case
+passes once on its dispatch.
+
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) selects tags. A tag is in a version line when it looks like a semantic version: two or three numbers with an
@@ -2033,7 +2219,7 @@ tag, and the manifest it pointed at stays pullable by digest until the untagged 
 | PKG-DOCKER-045 (Kaniko, OpenShift) | P2 | Further producers, no registry behaviour of their own. |
 | PKG-OCI-006 (extra tags in the query) | P2 | `PUT …/manifests/<digest>?tag=…`; answered 400 `UNSUPPORTED` until then. |
 | PKG-OCI-014 (build caches), PKG-OCI-015 | P1 | BuildKit registry caches as a tested client. |
-| PKG-OCI-016, PKG-OCI-017 | P1 | wasm-to-oci and ORAS as tested clients; the registry side is content-agnostic already. |
+| PKG-OCI-016 | P1 | wasm-to-oci as a tested client; the registry side is content-agnostic already. ORAS is a client of models (R-OCI-050). |
 | Cosign beyond referrers | P1 | Verification and display of Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), built; a policy that refuses is stage 3, built too. |
 | OCI on endpoints with exposure rules | P1 | The format has no exposure adapter yet, so an endpoint with `exposure: rules` does not serve it (R-EP-018, Q-OCI-23). |
 | OCI through the Bastion | — | *Superseded on 2026-11-22:* a Bastion serves the registry root and its token flow ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054, MVP; built). |
@@ -4861,6 +5047,108 @@ A Bastion's readers read version 3 alone, and the Bastion's own anonymous token 
 `registryTokenClaims` in [regtoken.go](../../../internal/bastion/iface/regtoken.go), `anonymousToken` in
 [registry.go](../../../internal/bastion/engine/registry.go).
 
+### Q-OCI-300 · A model is known by its config or its artifactType, and the empty config makes no image
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Its entry in the decision log: [ADR-391](../../decisions.md#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image).
+
+Context: `IsImage` counts a manifest as an image when one layer's type begins with `application/vnd.docker.` or
+`application/vnd.oci.image.`, so a Docker model (`application/vnd.docker.ai.gguf.v3`) and an ORAS file (`application/vnd.oci.image.layer.v1.tar`
+under the empty config) are scanned as images and fail there [V]. The screens call every model "Other artifact".
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A model by its config's media type or its `artifactType`, five configs and three manifest types; the empty config is no image whatever its layers (chosen) | Two fields every producer writes | Each packaging names itself in one field; a modelcar keeps its image config and stays an image; ORAS's artifacts stop failing a scan they never needed | A new packaging needs its types added |
+| (b) A model by its layers' media types | Read every layer | Catches a model under an image config | Ollama's layers sit under a Docker image config, a modelcar's model under image layers: the rule would have to guess which wins |
+| (c) By an annotation | `org.cncf.model.*` | — | Model Runner's v0.1 config and KitOps write none on the manifest |
+| (d) As today | — | Nothing to build | Every Docker model and ORAS artifact a failed scan; models unnamed on the screens |
+
+**Choice:** (a). The packaging is a fact of the version (`metadata.modelPackaging`), so the commands and the facts follow it without
+reading the config twice.
+
+**Rationale:** the config is what a runtime reads to decide what it holds; a manifest whose config is a model's or empty is nothing a
+container runtime starts, so it is nothing the image scanner can analyse. The development agent would revisit it if a packaging appears
+that writes an image config for a model and is no image either.
+
+**Applied in the spec:** R-OCI-047; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059.
+
+### Q-OCI-301 · A model's facts are read from its config, not from its weights
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: FULL.md L4 named the facts optional. Model Runner and ModelPack write architecture, parameters, quantisation and format into a
+config of a few hundred bytes that the push and `oci-describe` read already for an image (R-OCI-040); a GGUF file holds the same in its
+header, inside a layer of gigabytes.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Read the config as a third kind of `ConfigKind`, now (chosen) | One reader, the bounds and the gate of R-OCI-040 | About two builder-days; the screens can tell a model by more than its kind | KitOps' config names no parameters or quantisation |
+| (b) Read the GGUF header of the weights layer | Ranged reads of the layer | Facts where the config has none | A read of a blob of gigabytes per push; a remote's layer is often not stored |
+| (c) None now | The kind and the files only | Less work | A model page says nothing a person chooses a model by |
+
+**Choice:** (a). **Rationale:** the facts a person picks a model by are already in the config the registry reads, at no cost beyond the
+reader; (b) duplicates them for KitOps alone. **Applied in the spec:** R-OCI-048.
+
+### Q-OCI-302 · A model's file is named by the path its layer names, else by its role
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The layer's annotated path, else the Kitfile's, else a role word by the media type, numbered for a second layer of a role (chosen) | `model-q4.gguf`, "Weights (GGUF)", "Weights 2" | What a person recognises (R-UI-283); the path the client writes the file to | The path of a KitOps layer depends on the Kitfile's order [I] |
+| (b) "Layer n" as an image's part | As R-UI-283 names an image's part | One rule for all | A model's layers are files with names, which the rule throws away |
+
+**Choice:** (a). **Rationale:** a person recognises a model's file by the name its client writes it under, and the role word keeps a
+nameless layer readable without a hash. **Applied in the spec:** R-OCI-049; [api-and-ui.md](../api-and-ui.md) R-UI-287.
+
+### Q-OCI-303 · A model's commands are its packaging's clients
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The clients that read the packaging: Docker model → Model Runner; ModelPack → Model Runner and `modctl`; KitOps → `kit`; the empty config → `oras` (chosen) | `clientsOfKind` reads `modelPackaging` | Every command offered works on the artifact | Three more rules beside the chart's |
+| (b) Every OCI client on every artifact | No rule | — | `docker pull` of a model fails; four clients offered where one works |
+
+**Choice:** (a). **Rationale:** a command that fails on the artifact it is shown beside is worse than none; the packaging is already a
+fact of the version (Q-OCI-300), so the rule costs a lookup. **Applied in the spec:** R-OCI-050.
+
+### Q-OCI-304 · Model Runner is the one model client of the e2e set; the others are proven by their fixtures
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: CLAUDE.md, "Tests stay runnable": a behaviour once, at the cheapest tier; no more data than the assertion needs. The wire of the
+four clients was read at their current release (R-OCI-052).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Model Runner (`dmr` v1.2.11, built from its source) in one pod of the set `oci`; `kit`, `modctl`, `oras` and Docker Hub's `ai/` by fixtures the real tools made, `kit`'s chunks replayed in process (chosen) | One client image more, about 150 MB [I] | Model Runner's realm guard and containerd's pusher are behaviour of the client that only the client shows; the other three send what the conformance suite sends | `kit`'s 100 MiB chunks are replayed, not sent by `kit` |
+| (b) All four in the e2e set | Four binaries in the image | Every snippet run | Three cases that show nothing the conformance suite does not; `kit`'s chunk path needs a layer above 100 MiB |
+| (c) None | Fixtures only | Cheapest | The realm guard of the most used model client unproven |
+
+**Choice:** (a); about 45 s more in the OCI leg [I]. **Rationale:** a client earns a leg only for what its wire shows and nothing
+cheaper does; of the four, only Model Runner's realm guard and pusher are such behaviour. **Applied in the spec:** R-OCI-052, R-OCI-050.
+
+### Q-OCI-305 · A model's layer is bounded at 128 GiB on the way in and through a remote
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: Hugging Face enforces 500 GB a file and recommends less than 200 GB; `huggingface_hub` reads at most 50 GB a file over plain
+HTTP, so a remote of the format `huggingface` holds 50,000,000,000 bytes (Q-HF-11). Docker Hub's `ai/gpt-oss:120b-f16` is one GGUF
+layer of 65,369,017,728 bytes ([llm-models.md](../../projektplan/llm-models.md) §1). An OCI remote holds the system's 10 GiB and a push
+`storage.upload.max_size`, 10 GiB, so a 20 GB GGUF layer is refused both ways today.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 128 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote (chosen) | One number both ways, twice the largest layer Docker Hub's `ai/` serves, below the 156.25 GiB that 10,000 parts of 16 MiB hold | A model that one Quader takes, another Quader's remote of it fetches; the value stands in the field | A remote of images now admits a 128 GiB layer: the quota and the remote's field bound it; 256 GiB of staged bytes hold two such sessions |
+| (b) 64 GiB | — | Four sessions in the staged bytes | 5 % above the largest `ai/` layer of today: the next unquantised model is refused |
+| (c) The ceiling of the parts, 156.25 GiB | — | No new number | A value an operator cannot read as a decision; one session fills more than half the staged bytes |
+
+**Choice:** (a). **Rationale:** the bound must sit above the largest model a public registry serves today with room for the next, and
+below the parts' ceiling so it stays a decision an operator can lower. **Applied in the spec:** R-OCI-051;
+[storage.md](../storage.md) R-STOR-117.
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -4976,6 +5264,29 @@ external merge of 6.5 MB) and 0.2 ms the downloads. Live today; real for a mirro
 fill ([api-and-ui.md](../api-and-ui.md#h-1683--the-version-list-of-a-package-several-repositories-hold-in-the-order-of-publication-reads-every-version-and-the-package-list-counts-every-version) H-1683); it is not built.
 **Kept** (the development agent, 2026-12-03): 0.41 s for a list with 100,000 tags of one image is paid by that list alone, while a kept count
 would have to follow every rule of what a caller may see (H-1683), the listing rules of a remote's tags that change with a download included.
+
+### H-3140 · Docker Model Runner before v1.2.11 cannot sign in to a Quader on a private network
+
+Component: the client (R-OCI-050). Subject: a user of Model Runner v1.2.10 or earlier, which Docker Desktop may still bundle [I: its
+version was not read]. Model Runner refuses a token realm whose host is `localhost` or resolves to a private, loopback or link-local
+address [V, `transport.go` at v1.2.10], and every registry token, an anonymous one included, comes from the realm: such a Model Runner
+pulls nothing from a Quader inside a company network. v1.2.11 (2026-11-27, a tag and Docker Hub's `docker/model-runner:v1.2.11`; the last
+GitHub release is v1.2.10) allows a realm on the registry's own authority, which Quader's is. Live from L4 on. What makes it real: a team
+on an older Model Runner and a Quader reached by a private address. Nothing on Quader's side helps: the realm must be on the address the
+client resolves.
+
+### H-3141 · A tar layer's entries are not listed
+
+Component: the files of a model (R-OCI-049). Subject: a reader of a KitOps model, whose default layer is an uncompressed tar of the
+model's folder, and of Docker's `dir.tar`. Live from L4 on: the tab Files lists the tar by its path and size, not the files inside it; the
+model check reads them (R-MAL-046). What makes it real: a person who looks for one file of a model folder on the page.
+
+### H-3142 · RamaLama reads a ModelPack artifact only from a public repository
+
+Component: the client. Subject: a user of RamaLama v0.26.0 who pulls a ModelPack artifact: RamaLama's own reader of artifacts asks the
+realm for a token without a credential [V, `ramalama/transports/oci/oci_artifact.py`]. Live: a private repository answers 401 to it. Podman's
+pull of its `car` and `raw` images signs in as Podman does. What makes it real: a team that keeps its models private and uses RamaLama's
+artifact path.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 

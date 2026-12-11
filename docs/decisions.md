@@ -6930,6 +6930,33 @@ redirecting: exposes the object store to every client network.
 
 **Spec:** [R-STOR-012](spec/storage.md#r-stor-012--streaming-download-range-and-conditional-requests), [R-STOR-013](spec/storage.md#r-stor-013--download-integrity-verification), [R-STOR-014](spec/storage.md#r-stor-014--delivery-by-signed-links-of-the-object-store-the-installations-switch).
 
+### ADR-390 · A fill larger than one part is staged in the object store
+
+**Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
+([Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
+[R-STOR-118](spec/storage.md#r-stor-118--a-fill-larger-than-one-part-is-staged-in-the-object-store-not-in-the-spool)); to be built by
+package OM-P2 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md).
+
+**Context.** A remote's fill is spooled whole before it is verified and committed (R-STOR-004, R-STOR-114), so a replica's spool must hold
+the largest file a remote fetches times the fills at once ([H-2926](spec/storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
+The chart gives a `packages` replica 18 GiB and a worker 3 GiB. Hugging Face (50 GB a file), Ollama and Docker Hub's `ai/` models now
+fetch more; Q-STOR-701 kept the spool and named staging the way out.
+
+**Decision.** A fill whose length is above `storage.uploads.part_size`, declared or reached, writes its body as an upload session's request
+does (R-STOR-011): hashed in one pass, one part at a time through the spool into the multipart upload of a staging object, while the
+leader's client receives the bytes. After the last byte it is verified; a mismatch aborts the upload, a match runs the session's finalize
+(the last part, the completion, the server-side copy to the content address, the commit). The fill is a row of `upload_sessions` with
+`origin` `fill` and no principal, cleaned by the collection as a cut session. A fill of at most one part is spooled as before.
+
+**Consequences.** The spool holds a part per fill whatever the file, and the chart's spools stay. A large fill costs a server-side copy and
+its staging calls; the content address still receives only verified bytes. A fill cut by a drain starts again from the first byte
+([H-3144](spec/storage.md#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)).
+
+**Alternatives considered.** The operator sizes the spools (Q-STOR-701 (b)): each model remote fails on the defaults. The chart's spools at
+128 GiB: every installation reserves the disk. Every fill staged: a copy for a file of a few KiB.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-118, R-STOR-114, H-2926; [formats/oci.md](spec/formats/oci.md) R-OCI-051.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -9525,6 +9552,32 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 [Q-VULN-3](spec/vulnerability-scanning.md#q-vuln-3--which-stored-versions-public-advisories-apply-to).
 
 **Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-010, R-VULN-017, R-VULN-018.
+
+### ADR-391 · A model is a kind of OCI artifact, never an image
+
+**Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
+([Q-OCI-300](spec/formats/oci.md#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image),
+[Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)); to be built by
+package OM-1 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md).
+
+**Context.** The OCI format stores Docker Model Runner's models, CNCF ModelPack (under its two spellings), KitOps ModelKits and ORAS
+artifacts as it stores any artifact. Its test for an image counts a layer of the `application/vnd.docker.` family as a runtime's, so a
+Docker model (`application/vnd.docker.ai.gguf.v3`) and an ORAS file (`application/vnd.oci.image.layer.v1.tar` under the empty config) are
+pulled by the image scanner and fail there; the screens name every model "Other artifact".
+
+**Decision.** A manifest whose config is one of the five model configs, or whose `artifactType` is one of the three model manifest types,
+is a model: the kind `model` with its packaging (`docker`, `modelpack`, `kitops`), never an image. A manifest whose config is the empty
+descriptor is no image either. A model's config is read for its facts as an image's is; its files are named by the path its layers name.
+An image whose layers carry a model (a modelcar) stays an image.
+
+**Consequences.** No image scan, no failed scan and no `vulnerability_data_missing` for a model or an ORAS artifact (**N/A · Not an
+image**); the screens, the commands and the setup tell a model by its packaging. A new packaging needs its media types added.
+
+**Alternatives considered.** A model by its layers' types: Ollama's and a modelcar's models sit under image configs, so the rule would
+guess. Scanning and showing the failure: noise for every model.
+
+**Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-047 to R-OCI-050; [vulnerability-scanning.md](spec/vulnerability-scanning.md)
+R-VULN-059; [api-and-ui.md](spec/api-and-ui.md) R-UI-287.
 
 ## The format contract before the freeze
 
@@ -13812,10 +13865,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-125 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+126 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 125 questions</summary>
+<summary>Q-MAL: 126 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13944,6 +13997,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-150](spec/malware-scanning.md#q-mal-150--a-joblib-array-is-read-as-joblib-reads-it-and-as-pickle-reads-it) | A joblib array is read as joblib reads it, and as pickle reads it | Decided by the development agent on 2026-12-11 | (a) Read an array as joblib does where the stream is the one joblib writes, the stream as `pickle.load` reads it too where an array was read, and `unreadable` where joblib's reading could differ from the walk's | — |
 | [Q-MAL-151](spec/malware-scanning.md#q-mal-151--a-verdict-the-earlier-list-made-infected-is-corrected-by-its-next-scan) | A verdict the earlier list made infected is corrected by its next scan | Decided by the owner's rule for the stage before the first stable release (CLAUDE.md, "Stage: pre-alpha") | (a) The next scan corrects it: the cycle and the pressure of R-MAL-009 and R-MAL-037, or at once the administrator's **Scan everything again** (`POST /api/v1/malware/rescan`, R-MAL-022) | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
 | [Q-MAL-152](spec/malware-scanning.md#q-mal-152--a-pickle-that-unpickles-another-from-its-own-bytes-is-unreadable) | A pickle that unpickles another from its own bytes is unreadable | Decided by the development agent on 2026-12-11 | (a) `unreadable` `unsupported`; a malicious import elsewhere in the file still decides | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
+| [Q-MAL-157](spec/malware-scanning.md#q-mal-157--a-tar-is-split-the-model-check-reads-its-large-entries-clamav-its-small-ones) | A tar is split: the model check reads its large entries, ClamAV its small ones | Decided by the development agent on 2026-12-11 | (a) The model check walks an uncompressed tar's entries and takes those above `max_file_size`; the scanner gets the ranges of the rest | — |
 
 </details>
 
@@ -14210,10 +14264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-135 questions on [spec/formats/oci.md](spec/formats/oci.md).
+141 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 135 questions</summary>
+<summary>Q-OCI: 141 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14352,6 +14406,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-281](spec/formats/oci.md#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window) | An untagged manifest goes when its mark and its last pull are older than the window | Decided by the owner | (a) A mark the sweep writes, removal when the mark and the last pull by digest are both older than the window; the roots of the unreachable set go with the hook's cascade, only when everything below them is due | — |
 | [Q-OCI-282](spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation) | A registry token is bound to the installation's incarnation | Decided by the development agent on 2026-12-09 | (a) Payload version 3: the MAC and the seal key are derived with `quader registry token v3`, `… seal v3` and the incarnation | [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) |
 | [Q-OCI-283](spec/formats/oci.md#q-oci-283--payload-versions-1-and-2-are-refused) | Payload versions 1 and 2 are refused | Decided by the development agent on 2026-12-09 | (b) Refuse them | [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) |
+| [Q-OCI-300](spec/formats/oci.md#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image) | A model is known by its config or its artifactType, and the empty config makes no image | Decided by the development agent on 2026-12-11 | (a) A model by its config's media type or its `artifactType`, five configs and three manifest types; the empty config is no image whatever its layers | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
+| [Q-OCI-301](spec/formats/oci.md#q-oci-301--a-models-facts-are-read-from-its-config-not-from-its-weights) | A model's facts are read from its config, not from its weights | Decided by the development agent on 2026-12-11 | (a) Read the config as a third kind of `ConfigKind`, now | — |
+| [Q-OCI-302](spec/formats/oci.md#q-oci-302--a-models-file-is-named-by-the-path-its-layer-names-else-by-its-role) | A model's file is named by the path its layer names, else by its role | Decided by the development agent on 2026-12-11 | (a) The layer's annotated path, else the Kitfile's, else a role word by the media type, numbered for a second layer of a role | — |
+| [Q-OCI-303](spec/formats/oci.md#q-oci-303--a-models-commands-are-its-packagings-clients) | A model's commands are its packaging's clients | Decided by the development agent on 2026-12-11 | (a) The clients that read the packaging: Docker model → Model Runner; ModelPack → Model Runner and `modctl`; KitOps → `kit`; the empty config → `oras` | — |
+| [Q-OCI-304](spec/formats/oci.md#q-oci-304--model-runner-is-the-one-model-client-of-the-e2e-set-the-others-are-proven-by-their-fixtures) | Model Runner is the one model client of the e2e set; the others are proven by their fixtures | Decided by the development agent on 2026-12-11 | (a); about 45 s more in the OCI leg [I]. | — |
+| [Q-OCI-305](spec/formats/oci.md#q-oci-305--a-models-layer-is-bounded-at-128-gib-on-the-way-in-and-through-a-remote) | A model's layer is bounded at 128 GiB on the way in and through a remote | Decided by the development agent on 2026-12-11 | (a) 128 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote | — |
 
 </details>
 
@@ -15047,10 +15107,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-297 questions on [spec/storage.md](spec/storage.md).
+299 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 297 questions</summary>
+<summary>Q-STOR: 299 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15350,7 +15410,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-646](spec/storage.md#q-stor-646--a-link-is-shown-again-to-its-creator-only) | A link is shown again to its creator only | Decided by the development agent on 2026-12-09 | (a) The creator, through a session with a recent sign-in, with the creation's rights now; `POST …/links/{linkId}/reveal` | — |
 | [Q-STOR-647](spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access) | A link whose creator lost access stays and comes back with the access | Decided by the development agent on 2026-12-09 | (a) It stays, shown as `creatorWithoutAccess`, and opens again when the access returns | — |
 | [Q-STOR-700](spec/storage.md#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit) | A remote's fill is bounded by its artifact limit, not by the upload limit | Decided by the development agent | (b) A fill bounded by the remote's limit, an upload by the upload limit | — |
-| [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | — |
+| [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
+| [Q-STOR-710](spec/storage.md#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests) | A session is bounded by a key of its own, not by the single request's | Decided by the development agent on 2026-12-11 | (a) `storage.uploads.max_size`, 128 GiB, for sessions; `storage.upload.max_size` for single requests | — |
+| [Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is) | A fill larger than one part is staged as an upload session is | Decided by the development agent on 2026-12-11 | (c) Above one part, the session's staging: parts through the spool into a multipart upload, verified, then finalized as a session | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
 
 </details>
 
@@ -15470,10 +15532,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-991 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+993 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 991 questions</summary>
+<summary>Q-UI: 993 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16468,15 +16530,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1968](spec/api-and-ui.md#q-ui-1968--a-stored-blob-is-named-by-the-file-that-holds-it) | A stored blob is named by the file that holds it | Decided by the development agent on 2026-12-11 | (a), [blob-name.ts](../web/src/app/shared/blob-name.ts); (b) is the follow-up should two layers of one image need telling apart on these screens. | — |
 | [Q-UI-1969](spec/api-and-ui.md#q-ui-1969--a-build-is-named-by-its-version-and-build-date-the-analysers-image-and-database-by-theirs) | A build is named by its version and build date, the analyser's image and database by theirs | Decided by the development agent on 2026-12-11 | (a) The version and "built 11.12.2026" (the build time the binary carries), the revision behind the button; a failed image by its name, else "An image", the manifest's digest behind the button; the database in use as "The database of 11.12.2026" by its build date, its digest behind the button | — |
 | [Q-UI-1970](spec/api-and-ui.md#q-ui-1970--an-audit-entry-is-named-by-the-artifact-it-acts-on) | An audit entry is named by the artifact it acts on | Decided by the development agent on 2026-12-11 | (a), `pathWords` of [audit-target.ts](../web/src/app/features/audit/audit-target.ts). | — |
+| [Q-UI-2001](spec/api-and-ui.md#q-ui-2001--a-models-plain-path-shows-four-facts) | A model's plain path shows four facts | Decided by the development agent on 2026-12-11 | (a), the order of the table of R-UI-287. | — |
+| [Q-UI-2002](spec/api-and-ui.md#q-ui-2002--set-up-client-lists-the-model-clients-after-the-image-clients) | Set up client lists the model clients after the image clients | Decided by the development agent on 2026-12-11 | (a) Docker, Podman, Helm, then Docker Model Runner, modctl, KitOps and ORAS in the client choice the dialog has | — |
 
 </details>
 
 ### Q-VULN
 
-227 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+228 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 227 questions</summary>
+<summary>Q-VULN: 228 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16707,6 +16771,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-344](spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own) | An ecosystem the installation does not import is not covered, by a reason of its own | Decided by the development agent on 2026-12-09 | (a) A not-covered state of its own, `ecosystem_not_imported`, decided right after the installation's switch; the gate's `Policy.Covered` is false for it | — |
 | [Q-VULN-345](spec/vulnerability-scanning.md#q-vuln-345--a-reason-of-the-repositorys-own-settings-names-its-first-three-repositories) | A reason of the repository's own settings names its first three repositories | Decided by the development agent on 2026-12-09, revisiting option (c) of [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) as that decision foresaw | (a) `notCoveredReasons[].repositories`: for a reason of the repository's settings the qualified names of the first three of its repositories in byte order, empty for every other reason | — |
 | [Q-VULN-346](spec/vulnerability-scanning.md#q-vuln-346--a-repository-none-of-whose-versions-is-matched-is-counted-not-covered-by-why) | A repository none of whose versions is matched is counted not covered, by why | Decided by the development agent on 2026-12-10 | (b) A repository that holds versions and none of whose versions is matched for what it holds counts not covered by that state, and names itself; one that holds anything matched counts as before | — |
+| [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: `not_covered`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 
 </details>
 <!-- coverage-gen:end decisions -->

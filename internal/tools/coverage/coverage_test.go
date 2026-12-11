@@ -67,10 +67,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// RMT-027 and ART-044. The chart view of formats/oci.md (R-OCI-042) lists the P1 entry PKG-OCI-018. formats/huggingface.md (R-HF-001
 	// to R-HF-017, block L's L1) lists the P2 entries PKG-HF-001 to PKG-HF-004, PKG-HF-006 to PKG-HF-009, PKG-HF-012, PKG-HF-013 and
 	// PKG-HF-018. formats/terraform.md (R-TF-001 to R-TF-022, the Terraform registry's specification of 2026-12-10) lists 15 P2
-	// entries of PKG-TF-*. The model check of malware-scanning.md (R-MAL-044) lists the Later entry PKG-HF-017.
+	// entries of PKG-TF-*. The model check of malware-scanning.md (R-MAL-044) lists the Later entry PKG-HF-017. The clients of models of
+	// formats/oci.md (R-OCI-050, block L's L4) list the P1 entry PKG-OCI-017.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
-		prioP1:    {514, 350},
+		prioP1:    {514, 351},
 		prioP2:    {884, 86},
 		prioLater: {374, 3},
 		prioOut:   {72, 0},
@@ -93,11 +94,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 834 {
-			t.Errorf("listed entries: got %d, want 834", got)
+		if got := m.countSpecified(m.Features); got != 835 {
+			t.Errorf("listed entries: got %d, want 835", got)
 		}
-		if got := m.countOpen(m.Features); got != 1405 {
-			t.Errorf("not listed entries: got %d, want 1405", got)
+		if got := m.countOpen(m.Features); got != 1404 {
+			t.Errorf("not listed entries: got %d, want 1404", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -272,8 +273,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1520 since a Terraform provider's documentation is published with it and a remote's fetch of it is specified (R-TF-023 and
 		// R-TF-024, P2).
 		// 1521 since a hash is a detail (R-UI-283, one P1 requirement of UI-HASH; the owner, 2026-12-11): 1520 + 1.
-		if len(m.Reqs) != 1521 || count[prioMVP] != 753 || count[prioP1] != 683 || count[prioP2] != 84 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1521 (753, 683, 84)",
+		// 1532 since model artifacts in the OCI format are specified (R-OCI-047 to R-OCI-052, R-STOR-117, R-STOR-118, R-MAL-046,
+		// R-VULN-059, R-UI-287; two P1 and nine P2 requirements of FULL.md L4): 1521 + 11.
+		if len(m.Reqs) != 1532 || count[prioMVP] != 753 || count[prioP1] != 685 || count[prioP2] != 93 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1532 (753, 685, 93)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

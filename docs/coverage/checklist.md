@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 834 specified, 1,405 open. 1,521 spec requirements:
-850 cover catalog features, 671 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,532 spec requirements:
+852 cover catalog features, 680 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -50,7 +50,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [npm package format](#npm-package-format-pkg-npm) | `PKG-NPM` | 62 | 37 of 37 | 54 | 8 |
 | [NuGet](#nuget-pkg-nuget) | `PKG-NUGET` | 56 | 35 of 35 | 42 | 14 |
 | [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 33 | 19 |
-| [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 16 | 4 |
+| [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 17 | 3 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 0 | 25 |
 | [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 0 | 39 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 0 | 29 |
@@ -1967,10 +1967,10 @@ Catalog page: [formats/docker.md](../features/formats/docker.md) · specified by
 
 ## OCI images and artifacts (PKG-OCI)
 
-Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by priority: P1 13 of 15 · P2 2 of 4 · Later 1 of 1
+Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by priority: P1 14 of 15 · P2 2 of 4 · Later 1 of 1
 
 <details>
-<summary>20 features: 16 specified, 4 open</summary>
+<summary>20 features: 17 specified, 3 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -1990,10 +1990,10 @@ Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by prior
 | PKG-OCI-014 | Docker Buildx | P1 | specified | [R-OCI-030](../spec/formats/oci.md) |
 | PKG-OCI-015 | BuildKit and registry build caches | P2 | open | – |
 | PKG-OCI-016 | WebAssembly modules | P2 | open | – |
-| PKG-OCI-017 | ORAS | P1 | open | – |
+| PKG-OCI-017 | ORAS | P1 | specified | [R-OCI-050](../spec/formats/oci.md) |
 | PKG-OCI-018 | Helm charts in OCI repositories | P1 | specified | [R-OCI-042](../spec/formats/oci.md) |
 | PKG-OCI-019 | Client setup instructions | P1 | specified | [R-OCI-030](../spec/formats/oci.md) |
-| PKG-OCI-020 | Scanning limited to container images | Later | specified | [R-MAL-017](../spec/malware-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md) |
+| PKG-OCI-020 | Scanning limited to container images | Later | specified | [R-MAL-017](../spec/malware-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md), [R-VULN-059](../spec/vulnerability-scanning.md) |
 
 </details>
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>671 requirements</summary>
+<summary>680 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3146,6 +3146,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-280 | Connected accounts | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-281 | Picking a pipeline at the provider | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-283 | A hash is a detail | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-287 | A model is shown as a model | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-220 | The page of a name: a namespace, a scope or a path prefix, in every format that has one | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
@@ -3395,6 +3396,11 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OCI-038 | The upstream catalogue and the delivery rules of an OCI remote | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-039 | The description, the licence and the links from annotations and labels | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-041 | The version page's head, the commands and the files of an image | P1 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-047 | What a model is, and that it is no image | P1 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-048 | A model's facts | P2 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-049 | A model's files are named by their path or their role | P2 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-051 | Large layers | P2 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-052 | The model clients' tests | P2 | [formats/oci.md](../spec/formats/oci.md) |
 | R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-022 | The README of a module | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
@@ -3433,6 +3439,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-MAL-007 | The malware scanner: what it unpacks and what it hands to `clamd` | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-008 | Limits | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-038 | The scan controller | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
+| R-MAL-046 | A model in a tar layer: the model check reads its large entries, ClamAV the rest | P2 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-010 | The updater `malware-updater-freshclam`, and the task `malware-sync-db` that asks it | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-032 | The updater's `quader` container: the seed, the listing and the files | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-033 | Verifying a container before it is stored | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
@@ -3576,6 +3583,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-SIG-077 | Mirrors, the Bastion, stage 2, metadata documents, and what stage 3 does not do | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-078 | The tests of stage 3 and what they cost | P1 | [signatures.md](../spec/signatures.md) |
 | R-STOR-114 | A remote's fill is bounded by its artifact limit and the spool, not by the upload limit | P2 | [storage.md](../spec/storage.md) |
+| R-STOR-117 | An upload session is bounded by a size of its own | P2 | [storage.md](../spec/storage.md) |
+| R-STOR-118 | A fill larger than one part is staged in the object store, not in the spool | P2 | [storage.md](../spec/storage.md) |
 | R-STOR-011 | Multi-request upload sessions | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-013 | Download integrity verification | MVP | [storage.md](../spec/storage.md) |
 | R-STOR-071 | The format declares whether its clients check a digest | P1 | [storage.md](../spec/storage.md) |

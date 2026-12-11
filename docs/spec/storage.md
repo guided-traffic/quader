@@ -680,6 +680,89 @@ Acceptance criteria:
   refused `413`; a fill that declares 128 KiB is refused at once with the refusal that names the spool, not with `503`.
 - Unit (`internal/proxy`): that refusal reaches the client as 502 `upstream_item_too_large`.
 
+### R-STOR-117 · An upload session is bounded by a size of its own
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OM-P1 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). Needed by
+[formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 128 GiB, and by every format that receives blobs through sessions.
+
+A session holds at most one part in the spool (R-STOR-011 step 5), yet its blob is bounded by `storage.upload.max_size`, which must fit the
+spool because a single request spools its whole body (R-STOR-004). The two bounds part
+([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests)):
+
+| Upload | Bounded by | Default | Checked at the start |
+|---|---|---|---|
+| A single request (R-STOR-004) | `storage.upload.max_size` and the repository's `config.storage.maxUploadSize` | 10GiB | at most `storage.spool.max_bytes` |
+| An upload session (R-STOR-011) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` | 128GiB | at most 10,000 × `storage.uploads.part_size`; `storage.uploads.max_staged_bytes` at least this |
+
+- A session's request that would raise `received` above its bound answers `413` and aborts the session, as R-STOR-011 step 5 says of
+  today's bound; a closing `PUT` whose `Content-Length` is above it answers `413` before its body is read.
+- `storage.upload.max_size` no longer bounds a session; the check that it fits 10,000 parts and that `max_staged_bytes` holds it move to
+  `storage.uploads.max_size`.
+- The spool, the caller's share of it and the staged bytes per caller are unchanged: a session's chunk holds at most one part, and
+  256 GiB of staged bytes hold two sessions of the largest blob.
+
+```yaml
+storage:
+  uploads:
+    max_size: 128GiB  # default; the largest blob an upload session receives; at most 10,000 × part_size (156.25 GiB at 16MiB)
+```
+
+Acceptance criteria:
+
+- Unit (`internal/config`, milliseconds, `TestR_STOR_117_ASessionsBoundIsItsOwn`): the default; `uploads.max_size` above 10,000 parts and
+  `max_staged_bytes` below it are refused naming the key; `upload.max_size` above `spool.max_bytes` stays refused.
+- Unit (`internal/uploads`, milliseconds): with `upload.max_size` 1 KiB and `uploads.max_size` 64 KiB a session takes 8 KiB in two chunks;
+  a closing `PUT` declaring 128 KiB answers `413` before its body.
+
+### R-STOR-118 · A fill larger than one part is staged in the object store, not in the spool
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OM-P2 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). Needed by
+[formats/oci.md](formats/oci.md) R-OCI-051 and [formats/huggingface.md](formats/huggingface.md) R-HF-011, and by the Ollama format of
+FULL.md L2; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
+[ADR-390](../decisions.md#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store)).
+
+```mermaid
+flowchart LR
+  U["upstream body"] --> H["hash, one pass"]
+  H --> C["leader's client:<br/>bytes as they arrive"]
+  H --> P["spool: one part"]
+  P --> M["multipart upload of<br/>_uploads/&lt;id&gt;/data"]
+  M --> V{"size and digest<br/>verified?"}
+  V -- no --> A["abort: nothing stored"]
+  V -- yes --> F["finalize as a session:<br/>last part, complete, copy<br/>to the content address, commit"]
+```
+
+- **What is staged.** A fill (R-REPO-025) whose declared length is above `storage.uploads.part_size`, or whose body crosses it, writes its
+  body as a session's request does (R-STOR-011, "A request that carries bytes"): through the four hash states, into the spool one part at a
+  time, each part sent with `UploadPart` to the staging object's multipart upload. A fill of at most one part is spooled whole as today.
+- **The client.** The leader's client receives the body while it arrives and the withheld tail once the body is verified (R-REPO-041,
+  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 2), unchanged.
+- **Verify, then finalize.** After the last byte the size and every announced digest are compared (R-STOR-004 step 4); a mismatch aborts
+  the multipart upload and stores nothing. A verified fill runs the finalize of R-STOR-011 (the last part, `CompleteMultipartUpload`, the
+  server-side copy to the content address, the commit in the transaction that links the item), on an encrypted connection as a session's
+  (R-STOR-081).
+- **Its row.** A staged fill is a row of `upload_sessions` with `origin` `fill`, no principal, the remote as its repository and the
+  format's binding: no request can continue it, the collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean a cut one as a cut
+  session, and its bytes count toward no caller's `max_staged_bytes`. A remote's fills in flight are bounded by the engine's slots
+  (R-REPO-055) and each by the remote's `limits.maxArtifactBytes`.
+- **The spool's refusal** of R-STOR-114 (a body larger than the whole budget) applies to a fill of at most one part only, so the chart's
+  spools of 18 GiB and 3 GiB fill a 50 GB file. It closes
+  [H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it) once built.
+- **A cut fill** starts again from the first byte ([H-3144](#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)); a
+  `Range` of a fill in flight still waits for it
+  ([repositories-and-proxy.md](repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928).
+
+Acceptance criteria — "large" is a declared size and a few streamed parts, never a large body:
+
+- Unit (`internal/proxy`, `internal/uploads`, milliseconds, `TestR_STOR_118_AFillAboveOnePartIsStaged`): with `part_size` 5 MiB (S3's
+  smallest) a stub body of 12 MiB is staged in three parts, the client receives every byte, the item's SHA-256 is the body's and the spool
+  held at most one part; a body whose digest differs aborts the multipart upload and stores nothing; a fill of 1 KiB is spooled.
+- Integration (area `proxy`, `TestR_STOR_118_AFillOfDeclared49GBIsAdmittedOnTheChartsSpool`, about 3 s): a declared 49,000,000,000 bytes on
+  a replica whose spool budget is 1 GiB is admitted, one part and 64 KiB stream and the stub stops; the staged session is aborted by the next
+  collection run and no multipart upload is left (`aws s3api list-multipart-uploads`).
+
 ### R-STOR-005 · Blob commit protocol and deduplication
 Priority: **MVP** · Covers: STOR-001, STOR-002, STOR-019
 
@@ -12866,6 +12949,49 @@ gives a `packages` replica 18 GiB of budget (`spool.sizeLimit` 20Gi minus `spool
 
 **Applied in the spec:** R-STOR-114, H-2926.
 
+**Revisited on 2026-12-11:** a fill larger than one part takes option (d)
+([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is), R-STOR-118, not built); (b) stays for a fill
+of at most one part and for an upload.
+
+### Q-STOR-710 · A session is bounded by a key of its own, not by the single request's
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: `storage.upload.max_size` (10 GiB) bounds a single request, which spools its whole body, and a session, which spools one part; it
+must fit `storage.spool.max_bytes`. A model's layer runs to 128 GiB (Q-OCI-305) and arrives through a session.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `storage.uploads.max_size`, 128 GiB, for sessions; `storage.upload.max_size` for single requests (chosen) | Two keys, each bound by what it holds | No spool grows; the checks follow what each way of uploading holds | One key more |
+| (b) Raise `storage.upload.max_size` to 128 GiB | One key | — | It must fit the spool: every web replica's spool at 128 GiB, for the single requests no model client sends |
+| (c) No bound but the parts' 156 GiB | — | No key | An operator cannot lower it below the repository's own limit for every repository at once |
+
+**Choice:** (a). **Rationale:** the bound follows what the spool holds, and a session holds a part. **Applied in the spec:** R-STOR-117.
+
+### Q-STOR-711 · A fill larger than one part is staged as an upload session is
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects. It takes
+option (d) of [Q-STOR-701](#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay), which that
+decision named the way out once the spool's sizing proves a burden.
+
+Context: three remotes of models now fetch files of 50 GB and more: Hugging Face (R-HF-011, built), Ollama (FULL.md L2) and OCI's
+Docker Hub `ai/` (R-OCI-051). On the chart's spools (18 GiB and 3 GiB) each is refused at once until an operator gives every `packages`
+replica and every worker the largest file times the fills at once (H-2926).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As Q-STOR-701 (b) | The operator sizes the spools | Nothing to build | Each model remote fails on the defaults; the disk is reserved on every replica for the largest file |
+| (b) The chart's spools at 128 GiB | — | Works on the defaults | 128 GiB of ephemeral disk per pod on every installation, models or not; pods no longer fit small nodes |
+| (c) Above one part, the session's staging: parts through the spool into a multipart upload, verified, then finalized as a session (chosen) | The code of R-STOR-011, driven by the fill | The spool holds a part per fill whatever the file; encrypted connections, the collection and the orphan sweep already handle sessions | The verification ends after the bytes are in the object store (aborted on a mismatch); a server-side copy per large fill |
+| (d) Every fill staged | One path | — | A copy and three object-store calls for a file of a few KiB |
+
+**Choice:** (c). **Rationale:** the bytes of a large fill pass the spool once either way; staging them in the store bounds the spool by a
+part and reuses a path that already survives drains, encryption and collection. Nothing unverified reaches a content address: the staging
+object is no blob until its finalize. The development agent would revisit it if a store's server-side copy of 50 GB proves slower than
+`storage.upload.commit_deadline` allows.
+
+**Applied in the spec:** R-STOR-118, R-STOR-114, H-2926, H-3144.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -13017,4 +13143,13 @@ artifact a remote may fetch times the fills that run at once (the chart's budget
 is refused at once and for good, naming the value to raise (R-STOR-114, built); one that fits the budget but not what other fills leave of
 it waits (`503`, a mirror pass's spool wait). What makes it real: a Hugging Face remote with its default limit of 50 GB on the chart's
 defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011). Closed when a fill no longer passes through the spool (Q-STOR-701
-option (d)).
+option (d)). R-STOR-118 (package OM-P2 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)) specifies that way for a fill larger
+than one part.
+
+### H-3144 · A staged fill cut by a drain starts again from its first byte
+
+Component: the staged fill (R-STOR-118, not built). Subject: a client of a remote that fetches a file of tens of GB. Dormant until R-STOR-118
+is built; the same holds for a spooled fill today. A drain (R-ARCH-024) or a failed replica ends the fill; its staged parts are aborted by
+the collection, and the client's retry fetches again from the upstream's first byte, though the parts already lie in the object store. A
+resume would need the upstream's `Range` and a staged fill that a second replica continues. What makes it real: a rollout while a fill of
+50 GB runs, which costs the upstream's bandwidth twice.

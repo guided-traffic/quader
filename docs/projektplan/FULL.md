@@ -94,11 +94,16 @@ In the order of reach per unit of work:
 - ⚪ **L3 · Hugging Face, local and virtual,** to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
   with current clients, the Xet write path (without it every uploader sets `HF_HUB_DISABLE_XET=1`); the Xet read path comes with it
   and lifts the 50 GB limit.
-- 🟡 **L4 · OCI model artifacts in the existing OCI format, no new format:** Docker Model Runner (`application/vnd.docker.ai.*`), CNCF
-  ModelPack (Docker Hub's `ai/` namespace ships it), KitOps ModelKit, ORAS artifacts, KServe modelcars, RamaLama images. The OCI
-  format stores them already; what is missing: upload, part and spool sizes for models (`storage.upload.max_size` is 10 GiB by default,
-  a 65 GB GGUF layer is refused), the clients `docker model`, `modctl`, `kit` and `oras` among the format's tested clients, and
-  optionally a ModelPack config's architecture, parameter size and quantisation on the screens.
+- 🟡 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
+  artifacts"](../spec/formats/oci.md#model-artifacts), specified 2026-12-11, not built; [plans/oci-models-plan.md](plans/oci-models-plan.md)):
+  Docker Model Runner's own packaging (`application/vnd.docker.ai.*`), CNCF ModelPack (`vnd.cncf.model.*`; `modctl`'s releases still
+  write the first names `vnd.cnai.model.*`; Docker Hub's `ai/` namespace ships both packagings, GGUF included), KitOps ModelKit and ORAS
+  artifacts; KServe modelcars and RamaLama's `car` and `raw` are images and stay images. The OCI format stores them already; what is
+  missing: a model known as a model, never as an image (today a Docker model and an ORAS file are taken for images and their
+  vulnerability scan fails); a session bound of its own, 128 GiB, and a fill above one part staged in the object store instead of the
+  spool (`storage.upload.max_size` is 10 GiB, Docker Hub's `ai/gpt-oss:120b-f16` one layer of 65 GB); the model check through a tar
+  layer, KitOps' default; a model's facts, files and clients on the screens; Model Runner (`dmr`) as the one model client of the e2e set,
+  `kit`, `modctl` and `oras` by fixtures. Model Runner signs in to a Quader on a private network only from v1.2.11 (its realm guard).
 - ⚪ **L5 · Plain files: the generic format as it is,** for llamafile, KoboldCpp, `llama.cpp -mu`, and the files sideloaded into
   LM Studio, Jan and GPT4All.
 - ⚪ **L6 · ModelScope only on demand** (its own API, `MODELSCOPE_ENDPOINT`; it matters in China and as a source for vLLM and NIM).

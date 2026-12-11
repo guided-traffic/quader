@@ -14277,6 +14277,33 @@ Acceptance criteria:
 - Rendered (rule 11): every screen shows no finding `hash-primary`, both schemes, both languages where the screen has German; the
   renders hold no list of exempt screens.
 
+### R-UI-287 · A model is shown as a model
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages OM-P3 and OM-3 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). The block of
+facts is the platform's (OM-P3), for every format that holds models: the OCI format's model artifacts ([formats/oci.md](formats/oci.md)
+R-OCI-047 to R-OCI-050) and the Ollama format of FULL.md L2.
+
+By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R-UI-283), a model reads as a model wherever it stands:
+
+| Where | An image (today) | A model |
+|---|---|---|
+| A list's kind | Image | **Model** |
+| The version page's heading of the artifact | Image | Model |
+| The facts line beside the size | the platforms | four facts at most, each where the model names it: parameters, quantisation, format, architecture ("361.82 M · IQ2_XXS/Q4_K_M · GGUF · llama"), [Q-UI-2001](#q-ui-2001--a-models-plain-path-shows-four-facts) |
+| Details | the configuration, the layers, the history per platform | every other fact of the model (context size, precision, capabilities, name, family, version, vendor, created) and the layers |
+| The tab Files | by role ("Layer 2 of linux/arm64") | by the path the layer names, else by its role ("Weights (GGUF)"); each digest behind its checksums button |
+| The version's commands | Docker, Podman | the clients of its packaging, no pull by digest |
+| Set up client | Docker, Podman, Helm | after them Docker Model Runner, modctl, KitOps, ORAS ([Q-UI-2002](#q-ui-2002--set-up-client-lists-the-model-clients-after-the-image-clients)) |
+
+- The facts are the format's (`metadata.modelFacts`: an ordered list of a label's key and a value, the first four on the plain path), so the
+  block reads no packaging; a fact the model does not name is left out, never shown empty.
+- A model's facts are content of its config: who may not read the config reads the kind and the files, not the facts (Q-OCI-273).
+
+Acceptance criteria: web unit (`model-facts.spec.ts`, milliseconds) the plain four in their order, a missing fact left out, Details' rest;
+renders `package-version-oci-model-docker`, `-modelpack`, `-kitops` and `package-oci-models` (a list of images and models), both schemes,
+wide and narrow, with the check `hash-primary`; one manual shot pair of a model's version page.
+
 ## Deferred
 
 P2, Later and Out-of-scope entries of the three catalog pages this page draws on, plus P1 entries
@@ -38519,6 +38546,32 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — select
 
 **Choice:** (a), `pathWords` of [audit-target.ts](../../web/src/app/features/audit/audit-target.ts). The export and the API answer are
 unchanged. **Applied:** R-UI-283.
+
+### Q-UI-2001 · A model's plain path shows four facts
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Parameters, quantisation, format and architecture on the facts line, the rest in Details (chosen) | The four a person picks a local model by, as Docker Hub and the Hub show them; the line stays one line | Context size, which a runner needs, is one click away |
+| (b) Every fact the config names on the page | Nothing hidden | Up to twelve facts on the plain path, against R-UI-067 |
+| (c) None, the kind alone | Simplest | A list of models that differ only in size and quantisation reads alike |
+
+**Choice:** (a), the order of the table of R-UI-287. **Rationale:** the plain path shows what a person picks a model by and nothing
+more (R-UI-067); every other fact stays one click away. **Applied in the spec:** R-UI-287; [formats/oci.md](formats/oci.md) R-OCI-048.
+
+### Q-UI-2002 · Set up client lists the model clients after the image clients
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Docker, Podman, Helm, then Docker Model Runner, modctl, KitOps and ORAS in the client choice the dialog has (chosen) | One dialog per repository as today; a repository of models finds its client by name | Seven clients in an OCI repository's choice; rendered wide and narrow before it lands |
+| (b) A first question "Images, charts or models?" | A short list after it | A step more for the plain user of images, who is most users |
+| (c) Model clients only in a version's commands and the guide | The dialog unchanged | A new repository of models has no setup until its first model |
+
+**Choice:** (a). **Rationale:** it adds no step for the user of images and gives the user of models a client by its name in the dialog
+that already exists. **Applied in the spec:** R-UI-287; [formats/oci.md](formats/oci.md) R-OCI-050.
 
 ## What this does not cover
 
