@@ -22,10 +22,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      by its branches and tags); UI-HASH2 (keys, stored blobs, builds and audit entries named in a person's words, H-3074 closed, the
      render check without exemptions) and HF-LATEST (a model's Latest is the commit its default branch names, H-3073 closed) landed
      on 2026-12-11.
-   - **In work since 2026-12-11: HF-SORT** (named by HF-LATEST's builder): a model's commit list sorts by hash ("Commit ↓") by default, so a commit no
-     ref names ("formerly preview") can stand first while Latest is `main`; sort it by `committedAt`, newest first, with no visible sort
-     by hash (R-UI-283), and let the web model card (Q-HF-48) read its commit from the package's `latestVersion`/`latestRefs` instead of
-     working out `main` from the version list. Web unit tests and the renders of `package-version-huggingface*`.
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
      TF-DOC (a module's README), HF-7 (a model's card) and TF-PDOC (a provider's documentation published with it) landed on
      2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
@@ -136,6 +132,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   inline-block): readable, for a style pass (the builder of UI-HASH2, 2026-12-11).
 - **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
   it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
+- **A model opened in a repository's list shows only its held size** ("19.3 KiB"), not "held of declared" as the model's page does:
+  that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
+- **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
+  list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
