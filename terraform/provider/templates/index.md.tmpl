@@ -1,0 +1,40 @@
+---
+page_title: "{{.ProviderShortName}} Provider"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.ProviderShortName}} Provider
+
+{{ .Description | trimspace }} A pipeline keeps projects, members, repositories, policies and CI mappings in Git and applies them
+with Terraform or OpenTofu 1.11 and later.
+
+The provider is published with every Quader release to the Terraform repository of your installation, at the installation's own
+version: use the version your installation runs. Another server version gives one warning at `plan`, not an error.
+
+## Example Usage
+
+{{ tffile "examples/provider/provider.tf" }}
+
+## Authentication
+
+The provider reads its token from `token`, then `QUADER_TOKEN`, then `TF_TOKEN_<host>` of the endpoint (dots as `_`, hyphens as `__`),
+the variable `terraform init` reads for the same host. One variable thus serves `init` and the provider.
+
+| Token | Where it comes from |
+|---|---|
+| The CI token of a provisioning pipeline | the job exchanges its ID token at `/api/v1/auth/oidc/token` with `scope=admin read` before `init`; the administrator chose the pipeline in **Admin area › Identity › Provisioning pipelines** |
+| A personal or technical token with `admin` | a masked secret of the CI system |
+
+The token goes over `https` only (plain `http` to a loopback address alone) and to no host but the endpoint.
+
+## Known gaps
+
+- **A nullable member cannot be cleared from the code.** A member whose `null` means something (`virtual.deploy_target`,
+  `deb.upstream_keys`, `remote.source_network`, `npm.audit.provider_url`) keeps its stored value when the code removes it. Clear it in
+  the screen or through the API (H-3022 of the specification).
+- **An object is marked only when the provider writes it.** Quader marks an object as the pipeline's when the provider creates or
+  changes it. An object only imported or read stays unmarked until the provider's next write.
+- **A change in the screen is not locked.** The next `apply` writes the code's value again; `plan` shows the difference first.
+
+{{ .SchemaMarkdown | trimspace }}

@@ -309,7 +309,7 @@ WEB_GENERATED := web/src/app/api/generated web/public/brand web/public/favicon.s
 	web/src/app/shared/brand/mark-geometry.ts internal/statusbadge/drawing.json docs/images/banner-light.svg docs/images/banner-dark.svg
 
 .PHONY: generate
-generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list), then web-generate when web/node_modules is installed
+generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list, the Terraform provider's documentation), then web-generate when web/node_modules is installed
 	go generate $(PKGS)
 	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-generate; \
 	  else echo "generate: web/node_modules is not installed, so the web's generated files are not written: run make web-ci, then make generate"; fi
@@ -331,7 +331,7 @@ shipped-anchors: ## Refresh the release's snapshot of the public Sigstore TUF re
 .PHONY: generate-check
 generate-check: generate ## Generate, then fail when the tree differs from the committed files; with web/node_modules also the translation files (web-i18n-check) (CI: generate, the web's part in web)
 	git diff --exit-code
-	@untracked="$$( { git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/'; \
+	@untracked="$$( { git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/|^terraform/provider/docs/'; \
 	  git ls-files --others --exclude-standard -- $(WEB_GENERATED); } || true)"; \
 	  if [ -n "$$untracked" ]; then echo "generated files are not committed:"; echo "$$untracked"; exit 1; fi
 	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-i18n-check; \
