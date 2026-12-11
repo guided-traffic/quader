@@ -5,6 +5,20 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-11 · Grype beside Trivy, one scanner per installation
+
+The owner: "Ein sehr gut Ausgebildeter Kollege hat empfohlen für Vulnerability-Scans auf eine andere Software zu setzen. Ich will Trivy
+aber gar nicht vollständig droppen sondern nur verschiedene Optionen anbieten." The colleague's words: "für scan kann ich das Gespann aus
+syft und grype empfehlen". Shown the research (only OCI images go to a scanner; Grype's strengths: Java archives read offline, a binary
+catalog, malware advisories, EPSS and KEV; its costs: a database of 3.8 GB imported that is not published as OCI, a database open of
+seconds per process, a silent zero on a foreign analysis without a distro hint) and the options (a) an alternative per installation, (b)
+both at once, (c) one Syft analysis that both tools match, (d) a choice per repository, the owner: "Opton A: Alternative pro
+Installation". Asked then whether a scanner per format would be better, and shown that only OCI images go to a scanner, the owner: "grype
+wird neuer standard wenn der Nutzer nichts festlegt. Auch unser quader.k8s-main.wds18.net wechselt den scanner. trivy wird nicht
+gedroppt." Package VULN-GRYPE builds `vuln-scanner-grype` beside `vuln-scanner-trivy`; the operator picks one, Grype is the default,
+Trivy stays selectable, and scans are kept per tool so that both at once stays a configuration change. The owner's installation runs
+Grype after the release.
+
 ## 2026-12-11 · Five answers: the model check, llama.cpp's token, the release tag, a Windows job, a module's bytes
 
 Asked one at a time, with options:
@@ -13,7 +27,7 @@ Asked one at a time, with options:
   that transformers' `training_args.bin` and scikit-learn files would be refused as malware, the owner: "WTF? Was soll das denn? Es ist
   natürlich nur infected was auch infected ist." Package MAL-MC2: only an import that can run code, start a process, load code, reach the
   network or touch the file system makes a file `infected`; any other import is recorded as a detail of the verdict, and the verdicts made
-  by the old rule are checked again.
+  by the old rule are corrected by their next scan (no migration of stored verdicts, by the pre-alpha rule).
 - **llama.cpp and a repository that is not public** (H-3068): "(b) Hub-Schreibweise". Package HF-TOK: Quader takes its own token in the
   Hub's spelling (`hf_qdrpat…`) on the format's routes, and the setup prints it.
 - **Who may tag a release that publishes the provider** (H-3034): "(b) So lassen". Write access to the repository stays the boundary.

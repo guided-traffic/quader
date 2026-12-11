@@ -9,15 +9,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
    2026-12-11 (FULL.md L1 🟢). What comes after it in block L (L2 Ollama, L3) or block B waits for the owner's word, since his leave
    named L1.
-   - **Built, landing:** MAL-MC2, only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
-   - **Built, landing:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
-     spec, a render check that holds every screen to it, the screens that break it, a Hugging Face commit named by its branches and tags.
+   - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
+   - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
+     ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
+     by its branches and tags). **In work:** UI-HASH2, the screens it left
+     ([H-3074](../spec/api-and-ui.md#h-3074--keys-stored-blobs-and-builds-are-still-named-by-their-hash)), and HF-LATEST, a model's
+     Latest is its default branch's commit ([H-3073](../spec/api-and-ui.md#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)).
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
-     TF-DOC (a module's README) and HF-7 (a model's card) landed on 2026-12-11; TF-PDOC (a provider's documentation published
-     with it, the remote's fetch prepared) built, landing after a fix of its integration test and its docs shot.
+     TF-DOC (a module's README), HF-7 (a model's card) and TF-PDOC (a provider's documentation published with it) landed on
+     2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
+
+2. **A second image scanner** ([decisions.md](decisions.md#2026-12-11--grype-beside-trivy-one-scanner-per-installation)): **in work:**
+   VULN-GRYPE, Grype beside Trivy, the operator picks one per installation, Grype by default; after its release the owner's
+   installation switches to Grype.
 
 ## 2 · Open work
 
@@ -91,14 +98,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   blocks scroll sideways at 390 px (the builder of TF-DOC, 2026-12-11).
 - **The support bundle's grep pattern lacks a token in the Hub's spelling** (`hf_qdr…`, operations-and-observability.md): the log
   scrubber already covers it; add it with the next observability change (the builder of HF-TOK, 2026-12-11).
+- **The pages of a provider's documentation count against no quota**
+  ([H-3084](../security/terraform.md#h-3084--the-pages-of-a-providers-documentation-are-not-counted-against-the-repositorys-quota)):
+  count `octet_length(body)` into the repository's usage before a remote writes sets (the builder of TF-PDOC, 2026-12-11).
+- **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034), which
+  Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
+- **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
+  MAL-MC2, 2026-12-11).
 
 ## 3 · Findings of tests and CI
 
 - **The Hugging Face nightly set's minutes are derived** (about 9 from Terraform's leg of the same shape; the push leg measured 7 min 47 s
   in CI on 2026-12-11, its client images 1 min 52 s): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17.
-- **The UI layout checks are red since HF-4** (v0.253.0): the package list and the search show a Hugging Face model's latest version as
-  its full commit hash, which does not wrap (`packages-other-project`, `packages-malware-mark`, `search-results-kind-package`); UI-HASH
-  names a commit by its branches and tags and fixes them.
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).
 - **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
