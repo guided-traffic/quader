@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -39,7 +40,8 @@ type screenRef struct {
 }
 
 // describe is the format's metadata of the given commits: refs and declaredSizeBytes with ViewDetails, and with ViewFacts the files of
-// the commit's listing (filePrefix, files, fileCount). A commit whose listing the remote does not store has no declared size and no files.
+// the commit's listing (filePrefix, files, fileCount); the model card's part is addCard's. A commit whose listing the remote does not
+// store has no declared size and no files.
 func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want formats.ViewFields) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	refsOf := map[string]map[string][]map[string]any{}
@@ -68,9 +70,41 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 				md["filePrefix"], md["files"], md["fileCount"] = FilePath(v.Package, v.Version, ""), files, count
 			}
 		}
-		out[v.ID] = formats.ViewData{Metadata: md}
+		d := formats.ViewData{Metadata: md}
+		if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
+			addCard(ctx, st, &d, v, want)
+		}
+		out[v.ID] = d
 	}
 	return out, nil
+}
+
+// addCard adds what a stored commit's model card gives (R-HF-018, R-HF-019): whether there is a card to show, with ViewReadme its body
+// without the front matter, and with ViewFacts the licence, the base models (baseModels) and the task of its front matter. A commit
+// without a card, or whose card is all front matter, has no README; its front matter's facts stand all the same.
+func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewVersion, want formats.ViewFields) {
+	text, ok := storedCard(ctx, st, int64(v.ID), v.Package, v.Version)
+	if !ok {
+		return
+	}
+	front, _, _ := splitCard(text)
+	if body := cardText(text); strings.TrimSpace(body) != "" {
+		d.HasReadme = true
+		if want.Has(formats.ViewReadme) {
+			d.Readme, d.ReadmeFile = body, CardFile
+		}
+	}
+	if !want.Has(formats.ViewFacts) {
+		return
+	}
+	f := readCardFacts(front)
+	d.Licenses = f.Licenses
+	if len(f.BaseModels) > 0 {
+		d.Metadata["baseModels"] = f.BaseModels
+	}
+	if f.Task != "" {
+		d.Metadata["task"] = f.Task
+	}
 }
 
 // modelRefs reads the branches and tags of a model from the stored refs and model infos of the remote that holds the version, each name

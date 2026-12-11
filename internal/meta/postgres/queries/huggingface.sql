@@ -18,3 +18,12 @@ SELECT e.path::text AS path,
    AND e.path >= sqlc.arg(lower)::text COLLATE "C" AND e.path < sqlc.arg(upper)::text COLLATE "C"
  ORDER BY e.path, e.variant
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceVersionFile :many
+-- The live file of the given version at the given path, with its blob and size: a commit's model card (formats/huggingface.md
+-- R-HF-018). At most one row: a version holds one item per path.
+SELECT i.blob_sha256, b.size
+  FROM items i
+  JOIN blobs b ON b.sha256 = i.blob_sha256
+ WHERE i.version_id = sqlc.arg(version_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
+ LIMIT 1;

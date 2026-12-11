@@ -192,7 +192,8 @@ func (f Format) probeModel(ctx context.Context, rq *formats.Request, id, commit 
 	}
 }
 
-// commitProbe is the probe of a commit: the files of its listing that downloadFiles names, at most MaxProbeFiles.
+// commitProbe is the probe of a commit: the files of its listing that downloadFiles names, and the commit's model card last (Q-HF-47), at
+// most MaxProbeFiles.
 func commitProbe(l *Listing, id string, s settings) (formats.Probe, bool) {
 	m := newFileMatcher(s.DownloadFiles)
 	p := formats.Probe{Name: id, Version: l.Commit}
@@ -201,7 +202,10 @@ func commitProbe(l *Listing, id string, s settings) (formats.Probe, bool) {
 			p.Files = append(p.Files, formats.Path{Path: FilePath(id, l.Commit, e.Path)})
 		}
 	}
-	return p, len(p.Files) > 0
+	if len(p.Files) == 0 {
+		return p, false
+	}
+	return withCard(p, l, id), true
 }
 
 // formatSettingsOf is the repository's huggingface member.
@@ -403,7 +407,7 @@ func formPaths(rq *formats.Request) ([]string, error) {
 }
 
 // file is GET and HEAD of {id}/resolve/{rev}/{path} (R-HF-006). A HEAD is answered from the commit's listing without a request for the
-// file (Q-HF-7) and is a probe of the file (R-HF-012); a GET serves the stored file or fetches it by its commit.
+// file (Q-HF-7) and is a probe of the file and the commit's card (R-HF-012); a GET serves the stored file or fetches it by its commit.
 func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev, file := rq.Params.Get(paramModel), rq.Params.Get(paramRev), rq.Params.Get(paramFile)
 	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindArtifact); err != nil {
@@ -453,7 +457,8 @@ func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.Respon
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("Content-Type", "application/octet-stream")
 	w.WriteHeader(http.StatusOK)
-	rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: id, Version: commit, Files: []formats.Path{{Path: FilePath(id, commit, file)}}})
+	p := formats.Probe{Name: id, Version: commit, Files: []formats.Path{{Path: FilePath(id, commit, file)}}}
+	rq.Host.Remote().Probed(ctx, rq, withCard(p, l, id))
 	return nil
 }
 

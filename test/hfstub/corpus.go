@@ -362,8 +362,31 @@ func gguf(name string) []byte {
 	return out
 }
 
+// ReadmeTitle is the first line of the body of a model card of the corpus, after its front matter.
+func ReadmeTitle(id string) string { return "# " + id }
+
+// readme is a model card as the Hub keeps one (formats/huggingface.md R-HF-018): a YAML front matter of a few hundred bytes with the
+// facts a remote shows (license, base_model, pipeline_tag) and some it does not, then the body.
 func readme(id string, gen int) []byte {
-	return fmt.Appendf(nil, "# %s\n\nA model of the Quader test upstream, generation %d.\n", id, gen)
+	return fmt.Appendf(nil, `---
+license: apache-2.0
+base_model: t/tiny
+pipeline_tag: text-generation
+library_name: gguf
+language:
+- en
+tags:
+- gguf
+- quader-test-upstream
+model-index:
+- name: %s
+  results: []
+---
+
+%s
+
+A model of the Quader test upstream, generation %d.
+`, id, ReadmeTitle(id), gen)
 }
 
 func tinyFiles(gen int) []fileSpec {

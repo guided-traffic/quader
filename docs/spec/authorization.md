@@ -465,6 +465,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 | npm | The README of a package ([formats/npm.md](formats/npm.md) R-NPM-010): `readme` and `readmeFilename` of the full package document | Those two members of the full package document, local, remote and virtual (the abbreviated document carries neither); the README operation and `hasReadme` of R-API-029 |
 | NuGet | The README file a package names ([formats/nuget.md](formats/nuget.md) R-NUGET-024, Q-NUGET-48) | The route `…/flatcontainer/{lower_id}/{lower_version}/readme` from P1; the README operation and `hasReadme` of R-API-029 |
 | Ansible Galaxy | The README and the documentation of a collection version | The README operation and `hasReadme` of R-API-029, and the documentation surfaces that [formats/ansible.md](formats/ansible.md) lists as wiki content (T-19) |
+| Hugging Face | The model card of a commit ([formats/huggingface.md](formats/huggingface.md) R-HF-018): the body of its `README.md` | The README operation and `hasReadme` of R-API-029; the file `README.md` through `resolve` is a file of the commit, an artifact. The facts of R-HF-019 are no wiki content |
 | OCI | none: a registry serves no documentation | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
 | Generic | none: every file is an artifact | — |

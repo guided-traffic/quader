@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 834 specified, 1,405 open. 1,516 spec requirements:
-850 cover catalog features, 666 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 834 specified, 1,405 open. 1,518 spec requirements:
+850 cover catalog features, 668 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>666 requirements</summary>
+<summary>668 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3362,6 +3362,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-016 | Limits for untrusted content | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-017 | Test suites | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-018 | The model card is the README of its commit | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-019 | The facts of the card on the plain path | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-NPM-026 | Versions removed upstream | MVP | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-050 | A version a remote cached is described as a published one | P1 | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-051 | The README of a version is read from its tarball when it is not stored | P1 | [formats/npm.md](../spec/formats/npm.md) |

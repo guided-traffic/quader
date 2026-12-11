@@ -2,10 +2,10 @@
 
 Status: L1 partly built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1;
 the packages are in [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md)). Package HF-12 built the format with its class
-`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area
-and HF-5 the e2e leg with `hf` and llama.cpp the same day. Each requirement names what is built. This page specifies phase L1: a remote
-repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets, uploads and Xet are L3 and stay in
-[Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
+`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area,
+HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
+specifies phase L1: a remote repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets,
+uploads and Xet are L3 and stay in [Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -441,8 +441,8 @@ The format's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-pro
 
 | Probe | What is downloaded |
 |---|---|
-| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the files of the commit whose paths match `huggingface.downloadFiles` |
-| `HEAD {org}/{name}/resolve/{rev}/{path}` | the file |
+| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the files of the commit whose paths match `huggingface.downloadFiles`, then the model card (R-HF-018); none when no path matches |
+| `HEAD {org}/{name}/resolve/{rev}/{path}` | the file, then the model card (R-HF-018) |
 
 The tree and paths-info are no probes: a client reads them to choose among the files. `huggingface.downloadFiles` is a list of patterns
 in the advanced settings of a remote, the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja` (`*` within a path segment,
@@ -488,8 +488,8 @@ and the commit's files ([model-files.ts](../../../web/src/app/views/packages/mod
 ([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)). Unit `TestR_HF_014_*`; the web unit tests of
 `package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts` and `model-files.spec.ts`;
 the renders `new-huggingface-remote`, `setup-huggingface`, `package-huggingface-versions`, `package-version-huggingface-files`,
-`package-version-huggingface-held` and `package-version-huggingface-details` against the seed's stub of the Hub
-([models.ts](../../../web/e2e/renders/models.ts)).
+`package-version-huggingface-held`, `package-version-huggingface-details` and `package-version-huggingface-card` against the seed's stub
+of the Hub ([models.ts](../../../web/e2e/renders/models.ts)). The model card on both pages is R-HF-018's (HF-7).
 
 By the owner's product rules ("simple by default, details on demand", 2026-11-12, [R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -500,8 +500,10 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
 - **Model page** (the package view): the model ID; its versions are the commits the remote holds, each by its first twelve hex digits
   with the branches and tags that resolve to it now ([Q-HF-40](#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs)),
   the date the remote first stored a file of it, and the size held of the commit's declared size ("1.9 GiB of 5.4 GiB" while a file is not
-  stored, the size alone once every one is); the setup dialog.
-- **Version page**: the commit's files from its listing, each with path, size, whether it is stored and its digest (a large file's SHA-256,
+  stored, the size alone once every one is); the model card of the commit `main` names, headed "Model card of main" (R-HF-018); the
+  setup dialog.
+- **Version page**: opens on the tab **Model card** when the commit holds one (R-HF-018), its licence, base model and task on the facts
+  line (R-HF-019); the commit's files from its listing, each with path, size, whether it is stored and its digest (a large file's SHA-256,
   a small file's git blob ID); a file not stored is listed, not linked. The page lists the first 1,000 files by path and says how many the
   listing names ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)). Its heading and the breadcrumb name the
   commit by its first twelve hex digits, as the model page does, with the whole hash as their title and a copy of it after the heading,
@@ -563,21 +565,96 @@ Status: **Built**: the test upstream [test/hfstub](../../../test/hfstub) and the
 Each behaviour once, at the cheapest tier that shows it ([Test plan](#test-plan)); payloads of bytes to kilobytes; "large" by a declared
 size and a few streamed bytes. The test upstream `test/hfstub` is built on `test/stubkit` and generates its models in code: three tiny
 models (a safetensors model of four files, a GGUF model, a gated model), a branch that moves, a tree of three pages, every Xet signal,
-a redirect to a second host for LFS files, `additional_chat_templates` absent, and the rate limit of `stubkit`. It answers as the Hub
+a redirect to a second host for LFS files, a model card with a front matter of the three facts (R-HF-018, R-HF-019),
+`additional_chat_templates` absent, and the rate limit of `stubkit`. It answers as the Hub
 answered on 2026-12-11 and is stricter where the Hub showed less
 ([Q-HF-33](#q-hf-33--the-test-upstream-generates-its-models-and-answers-as-the-hub-answered-on-2026-12-11)). The stub's GGUF is a header
 without tensors, so `llama-cli -hf` ends after its download with exit status 1 and `failed to load model` for the file of its cache; the
 e2e set asserts that end, the file and its digest.
 
+### R-HF-018 · The model card is the README of its commit
+Priority: **P2** · Covers: quader-only
+
+Status: **Built** (HF-7): [card.go](../../../internal/formats/huggingface/card.go), the card in the probes of
+[handlers.go](../../../internal/formats/huggingface/handlers.go), the README of [screens.go](../../../internal/formats/huggingface/screens.go)
+read through the data port's `File`, the upstream's card in [catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go);
+unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`; integration
+`TestR_HF_018_AModelCardIsHeldWithItsCommit`; the web unit tests of `package-detail.spec.ts` and `package-version.spec.ts`; the render
+`package-version-huggingface-card`.
+
+A model's card is the file `README.md` of a commit: a YAML front matter of facts, then Markdown. By the owner's rule of 2026-11-25
+(R-CUR-028: "Doku die mit zum Format gehört und regelmäßig vorhanden ist, soll auch bei uns umgesetzt werden") it is the model's README.
+
+```mermaid
+flowchart LR
+  C[client: HEAD of a file or a model info] --> P[probe: the files, then README.md]
+  P --> S[(the commit's files)]
+  S --> V[version page and model page: the body]
+  U[upstream: README.md at the commit] --> T[tab Upstream: the body, not stored]
+```
+
+- **Held with the commit** ([Q-HF-47](#q-hf-47--the-model-card-is-fetched-with-the-commit)). Every probe of a commit (R-HF-012) downloads
+  the card as its last file when the commit's listing names a `README.md` of at most 1 MiB. It is verified against the listing (R-HF-007)
+  and stored as a file of the commit, so a client's `hf download` of it is served from the store. The background download runs after the
+  client's answer: a card the upstream fails to serve fails no request of the client; the failure is the download row's, logged by the
+  job, and the commit has no card. A card above 1 MiB is neither fetched ahead nor shown.
+- **The README answer.** When a stored commit holds the card, the version's `hasReadme` is true and its README answer
+  (`/api/v1/packages/{id}/versions/{commit}/readme`, R-API-029) is the card's body. The front matter is stripped: a line `---` first (after
+  an optional byte order mark) up to the next line `---`, each line ending in spaces or a carriage return at most. A first `---` that is
+  never closed is no front matter: the whole text is the body. The renderer and its sanitizer are R-UI-008's; the README is wiki content
+  (R-AUTHZ-034), the file `README.md` through `resolve` an artifact.
+- **Images.** An external image is a link ("N external images are shown as links", `ExternalImagesBlocked`) unless its origin is one of
+  `ui.readme.external_image_origins`. A relative image (`![](assets/chart.png)`, a file of the same commit) is dropped by the renderer, as
+  for every format's README: no request for it leaves the page, and the commit's file is not served inline.
+- **Model page.** It shows the card of the commit the branch `main` names, else of the newest commit, headed "Model card of main" (or
+  "Model card"): no hash names it.
+- **A model the remote does not hold** (the tab **Upstream**, R-CUR-028): the card of the commit the lookup named, read through and not
+  stored (`discover.Documented.Readme`). A commit is read as it is; a branch, a tag or no revision resolves by its model info, which the
+  lookup read. One request beyond the lookup, `{org}/{name}/resolve/{commit}/README.md` with the remote's account, at most 1 MiB
+  (`discover.MaxReadmeBytes`); a 404 or 410, or a card that is all front matter, shows none.
+
+Acceptance criteria:
+
+- Unit: a front matter is stripped, a malformed one leaves the text, a card above 1 MiB is not probed, a stored commit's README is its
+  card's body and a commit without a card has none (`TestR_HF_018_*`); the catalogue reads the card at the commit through a stub upstream
+  and resolves a branch and the default branch first (`TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`).
+- Integration (`huggingfaceremote`): a client's download through a remote with `downloadOnProbe` stores the card with the commit; the
+  README answer is the body without the front matter; a commit whose listing has no `README.md` has none and the upstream is not asked
+  for one; a card whose bytes differ from the listing is not stored and the client's download is served as before.
+- Renders: the model page and the version page with a card, both schemes, wide and narrow, English and German.
+
+### R-HF-019 · The facts of the card on the plain path
+Priority: **P2** · Covers: quader-only
+
+Status: **Built** (HF-7): `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) and `addCard` of
+[screens.go](../../../internal/formats/huggingface/screens.go); unit `TestR_HF_019_TheFactsOfAFrontMatter`; integration
+`TestR_HF_018_AModelCardIsHeldWithItsCommit`; the facts line of [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html).
+
+Of the front matter, the version page's facts line shows three facts beside the size; everything else of it stays out of the plain view
+("simple by default, details on demand", R-UI-067), and no hash is shown.
+
+| Front matter | The version's member | Shown as |
+|---|---|---|
+| `license` (a name or a list); `other` is replaced by `license_name` where the card names one | `licenses` | the licence, as every format's |
+| `base_model` (a model ID or a list; an entry that is no model ID is left out) | `metadata.baseModels` | "Base model" / "Base models" |
+| `pipeline_tag` (one value) | `metadata.task` | "Task" |
+
+The front matter is untrusted (R-ARCH-028): it is decoded into a node tree and walked, never into values. A front matter above 64 KiB or
+10,000 nodes, with an anchor, an alias, an explicit tag or a merge key, or that is no mapping gives no facts; a value is a printable text
+of at most 256 bytes, a list keeps its first 16. The facts are no wiki content: every reader of the version sees them.
+
+Acceptance criteria: unit `TestR_HF_019_TheFactsOfAFrontMatter` (scalars and lists, `license_name`, a duplicate key, the refusals above);
+the integration case of R-HF-018 reads the three facts of the stub's card; the web unit test of `package-version.spec.ts`.
+
 ## Test plan
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes | JSON fixtures of a few KB | 50 package seconds |
+| Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes, the card's front matter and facts | JSON fixtures of a few KB; two recorded cards of 4.9 and 17 KB | 50 package seconds |
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
-| Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011 against the stack and `hfstub` in process | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
+| Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
 | e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
-| Renders | creation form, model page, version page, setup | one model of three commits | 40 tests |
+| Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
 The plan states each package's share and what it adds to every leg.
 
@@ -615,8 +692,7 @@ R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtif
 
 L3 of block L: the classes `local` (uploads by LFS with `HF_HUB_DISABLE_XET=1`, or Xet) and `virtual`; datasets (`datasets/…`,
 `api/datasets/…`); Xet for downloads over 50 GB. L2: Ollama's view of a Hugging Face remote (`hf.co/{org}/{name}:{quant}`), which needs a
-host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6), the model
-card on the model page.
+host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6).
 
 ## Security notes
 
@@ -625,6 +701,8 @@ card on the model page.
 - No client credential leaves Quader: Quader never redirects a client, and the upstream's token never reaches the CDN (R-HF-009).
 - Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
   as the upstream sent it over TLS, as every remote's metadata is (R-REPO-041).
+- A model card is the upstream's content: its body goes through the README renderer and sanitizer, its front matter is walked as a
+  bounded node tree without anchors, aliases or tags, and only three short facts leave it (R-HF-018, R-HF-019).
 - Weight files in pickle form can carry code that runs when they are loaded; the model check of the malware scanning reads every
   import and finds one outside what weights need
   ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)).
@@ -980,6 +1058,37 @@ and every other file in git, so that no model loads.
 
 **Choice:** (a). Every file of the format is compared with its commit's listing before a client receives its last byte, so `require`
 would add nothing but the refusal. **Applied in the spec:** R-HF-007; R-REPO-041's `require` row.
+
+### Q-HF-47 · The model card is fetched with the commit
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-7.
+
+llama.cpp fetches one weight file and `from_pretrained` the configuration and the weights; neither fetches `README.md`, so a commit a
+remote holds would have no card for most models.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Fetched with the commit: the last file of every probe of the commit, verified and stored (chosen) | The card is there when the page opens, from the store; one request of kilobytes per commit; the page sends nothing upstream (R-HF-014); `hf download` of it is served from the store | A commit fetched by a `GET` without a probe, or through a remote with `downloadOnProbe` off, has a card only if a client fetched it |
+| (b) Read live from the upstream when the page opens | Every held commit shows its card | A page that reaches the internet and fails while the upstream does; a request per view through the remote's account; a card of a commit the upstream dropped is gone |
+| (c) Only what a client fetched | Nothing to build | Most commits show no card |
+
+**Choice:** (a). Every client sends a `HEAD` or a model info before its `GET` (the recorded sequences of R-HF-010), so the probe is the
+first request of a commit in practice. The card rides last so that its failure holds back none of the files a client asked for.
+**Applied in the spec:** R-HF-012, R-HF-018.
+
+### Q-HF-48 · A model's page shows the card of the commit `main` names
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-7.
+
+A model's versions are commits; the "latest version" of the package list is the greatest hash, which says nothing of a commit's age.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The commit the branch `main` names, else the latest commit; the heading names the branch (chosen) | What `hf download` and llama.cpp load by default; no hash in the heading | The card waits for the page's list of commits |
+| (b) The latest version | Every format's rule | A hash chosen by its letters, possibly an old commit |
+| (c) The newest commit by the date it was stored | A recent card | Not what a client loads; a date of the store, not of the model |
+
+**Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018.
 
 ## What this does not cover
 

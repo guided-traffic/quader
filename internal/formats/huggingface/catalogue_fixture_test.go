@@ -10,11 +10,16 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// The catalogue's fixture (check 22) reads answers of the Hub recorded once (testdata/catalogue/, about 10 KB): two pages of the search
-// for tiny-random-gpt2 with a page size of 2, and the model info and refs of CompVis/stable-diffusion-v1-4, whose eight branches name
-// eight commits. The second page's Link is left out, so the search ends there.
+// The catalogue's fixture (check 22) reads answers of the Hub recorded once (testdata/catalogue/, about 27 KB): two pages of the search
+// for tiny-random-gpt2 with a page size of 2, and the model info, refs and model card of CompVis/stable-diffusion-v1-4, whose eight
+// branches name eight commits. The second page's Link is left out, so the search ends there. The card is the README.md of the commit
+// the model info names; its front matter is stripped (R-HF-018).
 
-const catalogueModel = "CompVis/stable-diffusion-v1-4"
+const (
+	catalogueModel = "CompVis/stable-diffusion-v1-4"
+	// catalogueCommit is the commit the recorded model info names.
+	catalogueCommit = "133a221b8aa7292a167afc5127cb63fb5005638b"
+)
 
 // recorded reads a recorded answer.
 func recorded(name string) []byte {
@@ -48,11 +53,15 @@ func catalogueFixture() *formattest.CatalogueFixture {
 		Answers: map[string]formattest.CannedAnswer{
 			searchURL(""):                         {Status: http.StatusOK, Body: recorded("search-1.json"), Header: first},
 			searchURL(next.Query().Get("cursor")): {Status: http.StatusOK, Body: recorded("search-2.json"), Header: json},
+			hubURL + catalogueModel + "/resolve/" + catalogueCommit + "/" + CardFile: {
+				Status: http.StatusOK, Body: recorded(CardFile), Header: http.Header{"Content-Type": {"text/plain; charset=utf-8"}},
+			},
 		},
 		Documents: map[string][]byte{
 			ModelInfoPath(catalogueModel): recorded("model-info.json"),
 			RefsPath(catalogueModel):      recorded("refs.json"),
 		},
 		Search: "tiny-random-gpt2", Package: catalogueModel, Absent: "acme/absent", Limit: 2,
+		Readme: "# Stable Diffusion v1-4 Model Card",
 	}}}
 }

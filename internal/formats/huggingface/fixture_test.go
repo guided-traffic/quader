@@ -138,6 +138,16 @@ type memStore struct {
 	listings map[string]any
 	// docs are the stored documents Documents reads, those of every repository; a test of the screens sets them.
 	docs []rows.Document
+	// files are the stored files File reads, by their stored path, those of every version; a test of the model card sets them.
+	files map[string][]byte
+}
+
+func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]byte, bool, error) {
+	b, ok := m.files[path]
+	if !ok || int64(len(b)) > max {
+		return nil, ok, nil
+	}
+	return b, true, nil
 }
 
 func (m *memStore) Documents(_ context.Context, _ int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {

@@ -267,9 +267,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// not built; the owner's decision of 2026-12-10).
 		// 1514 since what a pipeline writes is marked as the pipeline's (R-TFP-013, P1; the owner, 2026-12-10).
 		// 1515 since a model file is checked by Quader's own model check (R-MAL-044, P1; the owner, 2026-12-10).
-		// 1516 since a Terraform module's page shows its README (R-TF-022, P2; the owner, 2026-12-11).
-		if len(m.Reqs) != 1516 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 80 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1516 (753, 682, 80)",
+		// 1518 since a Terraform module's page shows its README (R-TF-022) and a model's card is its README with its facts shown
+		// (R-HF-018, R-HF-019): three P2 requirements of the owner's wishes of 2026-12-11.
+		if len(m.Reqs) != 1518 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 82 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1518 (753, 682, 82)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

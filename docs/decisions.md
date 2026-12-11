@@ -13505,10 +13505,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-24 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+26 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 24 questions</summary>
+<summary>Q-HF: 26 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13536,6 +13536,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-39](spec/formats/huggingface.md#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing) | A commit's page lists the first 1,000 files of its listing | Decided by the development agent on 2026-12-11 | (a) The first 1,000 by path, and the count of the listing; the page says "The first 1,000 of n files, by path" | — |
 | [Q-HF-40](spec/formats/huggingface.md#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs) | The refs of a commit are read from the stored model infos and refs | Decided by the development agent on 2026-12-11 | (a) A name resolves to the commit its newest stored model info names (the default model info is `main`); its kind is the stored refs' (branch, tag), `revision` for a name the refs do not list | — |
 | [Q-HF-41](spec/formats/huggingface.md#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue) | A model's pages learn of its background download from the remote's queue | Decided by the development agent on 2026-12-11 | (a) The page asks each repository that holds the model for one row of its queue filtered by the name, through a place `MODEL_DOWNLOADING` the main installation's pages provide; a waiting or running row reads the page every few seconds, slower the longer it runs; a refusal is none | — |
+| [Q-HF-47](spec/formats/huggingface.md#q-hf-47--the-model-card-is-fetched-with-the-commit) | The model card is fetched with the commit | Decided by the development agent on 2026-12-11 | (a) Fetched with the commit: the last file of every probe of the commit, verified and stored | — |
+| [Q-HF-48](spec/formats/huggingface.md#q-hf-48--a-models-page-shows-the-card-of-the-commit-main-names) | A model's page shows the card of the commit `main` names | Decided by the development agent on 2026-12-11 | (a) The commit the branch `main` names, else the latest commit; the heading names the branch | — |
 
 </details>
 

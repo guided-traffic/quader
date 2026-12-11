@@ -78,3 +78,43 @@ func (q *Queries) HuggingFaceStoredDocuments(ctx context.Context, arg HuggingFac
 	}
 	return items, nil
 }
+
+const huggingFaceVersionFile = `-- name: HuggingFaceVersionFile :many
+SELECT i.blob_sha256, b.size
+  FROM items i
+  JOIN blobs b ON b.sha256 = i.blob_sha256
+ WHERE i.version_id = $1::bigint AND i.path = $2::text AND i.kind = 'file' AND i.trashed_at IS NULL
+ LIMIT 1
+`
+
+type HuggingFaceVersionFileParams struct {
+	VersionID int64
+	Path      string
+}
+
+type HuggingFaceVersionFileRow struct {
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The live file of the given version at the given path, with its blob and size: a commit's model card (formats/huggingface.md
+// R-HF-018). At most one row: a version holds one item per path.
+func (q *Queries) HuggingFaceVersionFile(ctx context.Context, arg HuggingFaceVersionFileParams) ([]HuggingFaceVersionFileRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceVersionFile, arg.VersionID, arg.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceVersionFileRow{}
+	for rows.Next() {
+		var i HuggingFaceVersionFileRow
+		if err := rows.Scan(&i.BlobSha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

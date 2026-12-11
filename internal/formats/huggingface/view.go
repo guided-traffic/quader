@@ -10,8 +10,8 @@ import (
 
 // View is the format's part of the package screens (R-HF-002, R-HF-014): a model is a package, each stored commit a version. A commit
 // has no place in an order of releases; the format ranks commits by their text, which is a total order the delivery rules can build a
-// range over (R-CUR-026) and nothing more: "newer" means nothing between two commits. A commit is no pre-release; the model card is a
-// file of the commit like any other.
+// range over (R-CUR-026) and nothing more: "newer" means nothing between two commits. A commit is no pre-release; its model card is its
+// README (R-HF-018).
 func (Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -36,7 +36,8 @@ func (viewAdapter) SortKey(v string) []byte { return versionkey.Of(nil, IsCommit
 func (viewAdapter) Prerelease(string) bool { return false }
 
 // Describe reads, with ViewDetails, the branches and tags that resolve to each commit and the size its listing declares, and with
-// ViewFacts the files of its listing (R-HF-014, screens.go). A summary has nothing beyond the generic rows.
+// ViewFacts the files of its listing and the facts of its model card, and with ViewReadme the card's body (R-HF-014, R-HF-018, R-HF-019,
+// screens.go). A summary has nothing beyond the generic rows.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	if !want.Has(formats.ViewDetails) || len(vs) == 0 {
 		return nil, nil //nolint:nilnil // a summary has no data beyond the generic rows

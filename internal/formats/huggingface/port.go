@@ -24,6 +24,9 @@ type Store interface {
 	// looked at, and the content of those kept is read up to rows.MaxDocumentBytes in sum; past either bound it fails with
 	// errs.TooLarge.
 	Documents(ctx context.Context, versionID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error)
+	// File reads the content of the version's live file at the stored path (a commit's model card, R-HF-018) when it is at most max
+	// bytes; found is true with a nil body for a larger one, false when the version holds no file at path.
+	File(ctx context.Context, versionID int64, path string, max int64) (body []byte, found bool, err error)
 }
 
 // storeOf is the format's port among the bound ports.

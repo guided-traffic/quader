@@ -148,6 +148,36 @@ func (s *Store) Documents(ctx context.Context, versionID int64, prefix string, w
 	return out, nil
 }
 
+// File implements the port: the content of the version's live file at path when it is at most max bytes, found true with a nil body
+// when it is larger, found false when the version holds no such file.
+func (s *Store) File(ctx context.Context, versionID int64, path string, max int64) ([]byte, bool, error) {
+	if s.blobs == nil {
+		return nil, false, nil
+	}
+	var found []q.HuggingFaceVersionFileRow
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		found, err = qs.HuggingFaceVersionFile(ctx, q.HuggingFaceVersionFileParams{VersionID: versionID, Path: path})
+		return err
+	})
+	switch {
+	case err != nil:
+		return nil, false, fmt.Errorf("huggingface: the stored file %s: %w", path, err)
+	case len(found) == 0 || len(found[0].BlobSha256) != 32:
+		return nil, false, nil
+	case found[0].Size > max:
+		return nil, true, nil
+	}
+	body, err := s.read(ctx, [32]byte(found[0].BlobSha256), found[0].Size)
+	if err != nil {
+		return nil, false, fmt.Errorf("huggingface: read the stored file %s: %w", path, err)
+	}
+	return body, true, nil
+}
+
 // read reads a stored blob whole.
 func (s *Store) read(ctx context.Context, sum [32]byte, size int64) ([]byte, error) {
 	rc, err := s.blobs.Open(ctx, sum, size)

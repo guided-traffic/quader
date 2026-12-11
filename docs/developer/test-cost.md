@@ -1913,3 +1913,16 @@ development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/a
 
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its two client images; what the remote
 does between a client and the Hub is tested once, in process, in the area `huggingfaceremote` (section 28).
+
+## 29. What the Hugging Face model card adds (HF-7, 2026-12-11)
+
+The model card of R-HF-018 and R-HF-019. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V]
+unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | four tests: the front matter stripped, its facts and their refusals, the card on a probe and its bound, a stored commit's README; the catalogue's card of a model not held against a fake upstream | under 10 ms together; the package 0.39 to 0.45 s [V] | two cards recorded once from the Hub (4.9 and 17 KB), crafted texts of bytes to 64 KiB | the job `unit tests`: nothing measurable |
+| Integration, `huggingfaceremote` (shard c) | one test of three cases: a card stored with its commit, its README and facts; no card for a commit without one; a corrupt card not stored, the client's file served | 2.8 to 3.0 s, its stack's start included; the cases 0.2 to 0.4 s each [V] | the stub in process; three files and two cards of a few hundred bytes | shard c: about 3 s [I] |
+| Web unit | three tests of the model page and the version page with a card | milliseconds each [I] | the fake's model | nothing measurable |
+
+The card is a property of the format, tested once per tier; no e2e case and no other format's leg changes.
