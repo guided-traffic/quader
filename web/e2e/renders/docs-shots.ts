@@ -107,6 +107,20 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-deb', screen: 'setup-deb', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-ansible', screen: 'setup-ansible-virtual', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-generic', screen: 'setup-generic', kind: 'power', state: '', region: 'main quader-client-setup' },
+  { id: 'setup-terraform', screen: 'setup-terraform-bound', kind: 'power', state: 'terraform', region: 'main quader-client-setup' },
+  // Its one more: the key rotation of a Terraform repository with a next key that has three versions left to sign. The seed generates
+  // the primary key per run, so its fingerprint and key ID are masked.
+  {
+    id: 'terraform-key-rotation',
+    screen: 'repository-terraform-keys',
+    kind: 'admin',
+    state: 'next',
+    region: 'main quader-terraform-signing-keys',
+    masks: [
+      [/\b(?:[0-9A-F]{4} ){9}[0-9A-F]{4}\b/g, '<fingerprint>'],
+      [/\b[0-9A-F]{16}\b/g, '<key id>'],
+    ],
+  },
   // Administer, access (docs/manual/administer/): one screen of each page, as an Owner of the project or an administrator.
   { id: 'project-members', screen: 'members', kind: 'power', state: '', region: 'main quader-project-members-page' },
   {

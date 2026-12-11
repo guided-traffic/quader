@@ -1,0 +1,84 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/modules":
+  - /url: /ui/projects/platform/repositories/modules
+- text: Terraform Local
+- textbox "Client address": tf.nordwind-logistik.de
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Terraform" [selected]
+  - option "OpenTofu (tofu)"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Terraform and OpenTofu read the token of this host from this variable.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ export TF_TOKEN_tf_nordwind__logistik_de=\"${QUADER_TOKEN}\""
+  - button "In PowerShell"
+  - button "In cmd"
+  - button "In .terraformrc"
+- region "Install":
+  - heading "Install" [level=2]
+  - paragraph:
+    - text: "A module: add the call to one of your"
+    - code: .tf
+    - text: files.
+  - figure "File main.tf":
+    - text: main.tf
+    - button "Download main.tf": Download
+    - button "Copy snippet"
+    - text: "module \"network\" { source = \"tf.nordwind-logistik.de/acme/network/aws\" version = \"1.2.0\" }"
+  - paragraph:
+    - text: "A provider: add the requirement to one of your"
+    - code: .tf
+    - text: files.
+  - figure "File versions.tf":
+    - text: versions.tf
+    - button "Download versions.tf": Download
+    - button "Copy snippet"
+    - text: "terraform { required_providers { inventory = { source = \"tf.nordwind-logistik.de/acme/inventory\" version = \"0.3.0\" } } }"
+  - paragraph:
+    - text: Run it in the directory of your
+    - code: .tf
+    - text: "files: it installs the modules and providers."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ terraform init
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Packs the module's directory and uploads it as one version. Replace the marked values.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ tar -czf network.tar.gz -C ./network . $ curl -fsS --config - -T network.tar.gz \"https://localhost:<port>/api/terraform/platform/modules/upload/modules/acme/network/aws/1.2.0\" <<EOF header = \"Authorization: Bearer ${QUADER_TOKEN}\" EOF"
+  - paragraph: "A provider: uploads the files of its release in the directory as one version. Replace the marked values."
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ set -- $ for f in dist/*.zip dist/*_manifest.json dist/*_SHA256SUMS dist/*_SHA256SUMS.sig; do if [ -e \"$f\" ]; then set -- \"$@\" -F \"file=@$f\"; fi done $ curl -fsS --config - -X PUT \"$@\" \"https://localhost:<port>/api/terraform/platform/modules/upload/providers/acme/inventory/0.3.0\" <<EOF header = \"Authorization: Bearer ${QUADER_TOKEN}\" EOF"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What this repository is" [level=3]:
+    - button "What this repository is"
+  - heading "Name the registry's host in an address" [level=3]:
+    - button "Name the registry's host in an address"
+  - heading "Give Terraform a token" [level=3]:
+    - button "Give Terraform a token"
+  - heading "Install a module or a provider" [level=3]:
+    - button "Install a module or a provider"
+  - heading "Publish a module or a provider" [level=3]:
+    - button "Publish a module or a provider"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

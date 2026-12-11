@@ -130,6 +130,11 @@ export interface DocPages {
     | 'roles-from-a-galaxy'
     | 'settings'
     | 'sign-a-collection';
+  'formats/terraform':
+    | 'configure-the-client'
+    | 'install-and-publish'
+    | 'not-available'
+    | 'the-signing-key';
   'formats/files':
     | 'browse'
     | 'publish-a-file-only-its-address-opens'

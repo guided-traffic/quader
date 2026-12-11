@@ -89,7 +89,7 @@ version or a file: `hidden/-/hidden-2.0.0.tgz` is refused.
 | `deploy` | Publish new files and versions, change npm dist-tags |
 | `overwrite` | With `deploy`, replace a file with other bytes or move an OCI tag; npm versions and Debian files never |
 | `delete` | Delete files, versions and packages; evict a remote's cache |
-| `manage` | Package owners, namespace claims, a first version that shadows a remote member, cache invalidation, Debian signing keys |
+| `manage` | Package owners, namespace claims, a first version shadowing a remote member, cache invalidation, Debian and Terraform signing keys |
 
 The **Preset** expands on save: **read**, **write** (`read`, `annotate`, `deploy`), **maintain** (adds `overwrite`, `delete`),
 **full** (adds `manage`). Repository configuration needs `repositories:write-config`, never an action.

@@ -1,0 +1,49 @@
+- region "Signing keys":
+  - heading "Signing keys" [level=2]
+  - paragraph: Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified.
+  - table "Signing keys of this repository":
+    - caption: Signing keys of this repository
+    - rowgroup:
+      - row "Fingerprint Key ID State Type Key created":
+        - columnheader "Fingerprint"
+        - columnheader "Key ID"
+        - columnheader "State"
+        - columnheader "Type"
+        - columnheader "Key created"
+    - rowgroup:
+      - row "<fingerprint> Copy fingerprint Public key Key ID <key id> State Primary Type RSA 3072 Key created <time>":
+        - rowheader "<fingerprint> Copy fingerprint Public key":
+          - code: <fingerprint>
+          - button "Copy fingerprint"
+          - button "Public key"
+        - cell "Key ID <key id>":
+          - text: Key ID
+          - code: <key id>
+        - cell "State Primary"
+        - cell "Type RSA 3072"
+        - cell "Key created <time>":
+          - text: Key created
+          - time: <time>
+      - row "<fingerprint> Copy fingerprint Public key Key ID <key id> State Next Type RSA 4096 Key created <time>":
+        - rowheader "<fingerprint> Copy fingerprint Public key":
+          - code: <fingerprint>
+          - button "Copy fingerprint"
+          - button "Public key"
+        - cell "Key ID <key id>":
+          - text: Key ID
+          - code: <key id>
+        - cell "State Next"
+        - cell "Type RSA 4096"
+        - cell "Key created <time>":
+          - text: Key created
+          - time: <time>
+  - heading "Key rotation In progress" [level=3]:
+    - button "Key rotation In progress" [expanded]
+  - paragraph: Replace the signing key without interrupting installs.
+  - paragraph:
+    - text: Both keys sign every new provider version since
+    - time: <time>
+    - text: . The next key has not signed 3 provider versions yet.
+  - button "Sign every version with the next key"
+  - button "Promote the next key" [disabled]
+  - button "Remove the next key"
