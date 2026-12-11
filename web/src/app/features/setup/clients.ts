@@ -22,7 +22,8 @@ export interface ClientChoice {
  * secret of the Docker CLI's configure section. Debian offers APT: apt and apt-get read
  * one source format, so they are one client (R-DEB-029). Ansible Galaxy offers ansible-galaxy (R-ANS-025). A generic repository
  * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017). Terraform
- * offers Terraform and OpenTofu (formats/terraform.md R-TF-001).
+ * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
+ * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -52,6 +53,10 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   terraform: [
     { id: 'terraform', label: 'Terraform', tab: 'Terraform' },
     { id: 'tofu', label: 'OpenTofu (tofu)', tab: 'OpenTofu' },
+  ],
+  huggingface: [
+    { id: 'hf', label: 'hf and huggingface_hub', tab: 'hf' },
+    { id: 'llama.cpp', label: 'llama.cpp', tab: 'llama.cpp' },
   ],
 };
 
@@ -191,7 +196,14 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'apt.install':
     case 'ansible-galaxy.install.collection':
     case 'ansible-galaxy.install.role':
+    case 'hf.install':
+    case 'llama.cpp.install':
       return text(null);
+    // The endpoint and the token in the environment (formats/huggingface.md R-HF-013): huggingface_hub and llama.cpp read them at every run.
+    case 'hf.configure.env':
+      return text($localize`:@@setup.caption.hf-env:hf and huggingface_hub read the address and the token from these variables; put them in your shell's profile.`);
+    case 'llama.cpp.configure.env':
+      return text($localize`:@@setup.caption.llama-cpp-env:llama.cpp reads the address and the token from these variables; put them in your shell's profile.`);
     // The token of the bound host (formats/terraform.md R-TF-009, R-TF-012): the variable of each shell, or the credentials block a shell
     // writes into the CLI configuration file for a host with a port. An anonymous reader's snippet is a sentence of its own, as is the install
     // step's of a repository bound to no host.

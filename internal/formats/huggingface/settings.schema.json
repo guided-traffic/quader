@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/huggingface/settings.schema.json",
+  "title": "Hugging Face repository settings",
+  "description": "The huggingface member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "downloadFiles": {
+      "title": "Files to download ahead",
+      "description": "When a client reads a model's information, the files of its commit that match one of these patterns are downloaded ahead; a star matches within one folder, two stars across folders. Leave it empty to download nothing ahead when a client reads a model's information.",
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "default": ["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja"],
+      "x-quader-classes": ["remote"],
+      "items": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[^\\x00-\\x1f\\x7f\\\\]+$" }
+    }
+  }
+}

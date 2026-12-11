@@ -28,7 +28,7 @@ export interface ConditionCaps {
 
 /**
  * The conditions each format offers, as the server decides them (`checkConditions` of internal/cleanup/validate.go): generic has files,
- * not versions; Debian (the owner's answer "a" to O3 of W-82) and the ClamAV definitions have no release line; Debian has no
+ * not versions; Debian (the owner's answer "a" to O3 of W-82), the ClamAV definitions and Hugging Face's commits have no release line; Debian has no
  * pre-releases, so the condition would select nothing. A key the format enum does not know is offered what every versioned format
  * answers, without the release lines: the server refuses what it cannot answer, and the editor never offers a condition that selects
  * the wrong versions.
@@ -42,6 +42,8 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   ansible: { versioned: true, lines: true, prereleases: true },
   oci: { versioned: true, lines: true, prereleases: true },
   terraform: { versioned: true, lines: true, prereleases: true },
+  // A version is a commit: no release line and no pre-release (formats/huggingface.md R-HF-002).
+  huggingface: { versioned: true, lines: false, prereleases: false },
 };
 
 export function capsOf(format: string): ConditionCaps {

@@ -17373,7 +17373,7 @@ export interface components {
          *     fails on any difference.
          * @enum {string}
          */
-        FormatName: "ansible" | "clamav" | "deb" | "generic" | "npm" | "nuget" | "oci" | "terraform";
+        FormatName: "ansible" | "clamav" | "deb" | "generic" | "huggingface" | "npm" | "nuget" | "oci" | "terraform";
         /**
          * @description The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
          *     is created. The create form offers these for a local repository.
@@ -17384,7 +17384,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "deb" | "npm" | "nuget" | "oci" | "terraform";
+        RemoteFormatName: "ansible" | "deb" | "huggingface" | "npm" | "nuget" | "oci" | "terraform";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -17578,6 +17578,7 @@ export interface components {
             oci?: components["schemas"]["OciSettings"];
             deb?: components["schemas"]["DebSettings"];
             ansible?: components["schemas"]["AnsibleSettings"];
+            huggingface?: components["schemas"]["HuggingfaceSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -24124,6 +24125,27 @@ export interface components {
              */
             fetchDocumentation: boolean;
         };
+        /**
+         * @description The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
+         *     R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
+         *     remote class alone. An omitted setting takes its default.
+         */
+        HuggingfaceSettings: {
+            /**
+             * @description Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads
+             *     ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top
+             *     level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
+             * @default [
+             *       "*.json",
+             *       "*.safetensors",
+             *       "*.txt",
+             *       "*.model",
+             *       "*.jinja"
+             *     ]
+             */
+            downloadFiles: string[];
+        };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {
             /** Format: uuid */
@@ -25872,10 +25894,10 @@ export interface components {
              *     `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
              *     `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
              *     `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-             *     Debian's; `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+             *     Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "noSearch" | null;
             /** @description The kinds of the levels above a package, outermost first (scope; namespace; project; suite, component, architecture). */
             levels: string[];
             /** @description Why the upstream lists no levels; null where the root lists packages or levels. */

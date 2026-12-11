@@ -20,6 +20,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"clamav":  formats.FetchLeadFile, // the container of the version; its detached signature is none (R-CLAMAV-007)
 		// The module archive; the versions list and the download answer are none (R-TF-005).
 		"terraform": formats.FetchLeadFile,
+		// Any file of the commit: each is what a client asked for of the version; the model info, the tree and the refs are none (R-HF-002).
+		"huggingface": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -60,6 +62,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"clamav":  nil, // no class remote (R-CLAMAV-001)
 		// A HEAD of a mirrored provider's zip; the version document names every platform and is no probe (R-TF-016).
 		"terraform": {"HEAD terraform.mirror.archive"},
+		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012).
+		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -140,7 +144,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"generic": formats.DownloadUnitUndeclared,
 		"clamav":  formats.DownloadUnitUndeclared,
 		// No class remote yet (R-TF-001).
-		"terraform": formats.DownloadUnitFile, // one platform's zip (R-TF-016)
+		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
+		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -169,6 +174,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"clamav":  nil,                      // freshclam was not researched, and its routes are Metadata
 		// Terraform and OpenTofu check no digest of a module archive they fetch by X-Terraform-Get (R-TF-005).
 		"terraform": nil,
+		// No client's check was read: huggingface_hub compares the size of a download with the HEAD's, llama.cpp checks nothing
+		// (formats/huggingface.md, the platform facts), so no route may hand a download to a signed link.
+		"huggingface": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

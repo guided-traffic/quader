@@ -26,6 +26,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"clamav":  nil, // no class remote (R-CLAMAV-001)
 		// A lookup by address; the registry protocols have no search and no levels (R-TF-016).
 		"terraform": {built: true},
+		// A lookup by model ID and the Hub's search; a model ID names its organization at once (R-HF-002).
+		"huggingface": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -74,11 +76,16 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 // version as the index row has it, OCI the tag as given; a range, a tag where a version is meant, or an empty string is none.
 func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 	table := map[formats.ID]map[string]string{ // input -> canonical, "" for refused
-		"npm":       {"4.17.21": "4.17.21", "1.0.0-rc.1+build.5": "1.0.0-rc.1+build.5", "v1.0.0": "", "^1.0.0": "", "latest": "", "": ""},
-		"nuget":     {"1.0": "1.0.0", "1.0.0.0": "1.0.0", "01.2.0.0-RC.1+sha.9f2c": "1.2.0-rc.1", "1.0.0-Beta": "1.0.0-beta", "[1.0,2.0)": "", "": ""},
-		"oci":       {"latest": "latest", "v1.2.3": "v1.2.3", "sha256:" + fmt.Sprintf("%064d", 0): "", "-bad": "", "": ""},
-		"deb":       {"3.5.1-1+deb13u1": "3.5.1-1+deb13u1", "1:2.10-3": "1:2.10-3", "abc": "", "": ""},
-		"ansible":   {"9.1.0": "9.1.0", "1.0.0-beta.1": "1.0.0-beta.1", "1.0": "", "": ""},
+		"npm":     {"4.17.21": "4.17.21", "1.0.0-rc.1+build.5": "1.0.0-rc.1+build.5", "v1.0.0": "", "^1.0.0": "", "latest": "", "": ""},
+		"nuget":   {"1.0": "1.0.0", "1.0.0.0": "1.0.0", "01.2.0.0-RC.1+sha.9f2c": "1.2.0-rc.1", "1.0.0-Beta": "1.0.0-beta", "[1.0,2.0)": "", "": ""},
+		"oci":     {"latest": "latest", "v1.2.3": "v1.2.3", "sha256:" + fmt.Sprintf("%064d", 0): "", "-bad": "", "": ""},
+		"deb":     {"3.5.1-1+deb13u1": "3.5.1-1+deb13u1", "1:2.10-3": "1:2.10-3", "abc": "", "": ""},
+		"ansible": {"9.1.0": "9.1.0", "1.0.0-beta.1": "1.0.0-beta.1", "1.0": "", "": ""},
+		"huggingface": {
+			"0123456789abcdef0123456789abcdef01234567": "0123456789abcdef0123456789abcdef01234567",
+			"0123456789ABCDEF0123456789ABCDEF01234567": "0123456789abcdef0123456789abcdef01234567",
+			"main": "", "refs/pr/1": "", "0123456789abcdef": "", "": "",
+		},
 		"terraform": {"3.2.4": "3.2.4", "v3.2.4": "3.2.4", "1.0.0-rc.1": "1.0.0-rc.1", "1.0.0+build.5": "", "1.0": "", "~> 3.0": "", "": ""},
 	}
 	for _, f := range formats.List() {

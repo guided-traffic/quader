@@ -67,6 +67,8 @@ const (
 	SearchHintGalaxyNoSearch SearchHint = "galaxyNoSearch"
 	// SearchHintAptIndex: words of a package's name or short description, over the suites whose index Quader read (Debian).
 	SearchHintAptIndex SearchHint = "aptIndex"
+	// SearchHintHuggingFace: a word of a model's ID, its organization or its name (Hugging Face).
+	SearchHintHuggingFace SearchHint = "huggingFace"
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
 )
@@ -76,7 +78,7 @@ func SearchHints() []SearchHint {
 	return []SearchHint{
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintGalaxy,
-		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintNoSearch,
+		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintNoSearch,
 	}
 }
 

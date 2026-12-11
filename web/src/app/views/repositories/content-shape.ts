@@ -61,7 +61,8 @@ export interface ContentShape {
 /**
  * Why the versions of a format are not checked for vulnerabilities (Q-UI-1244), the reason of each format that is not: an Ansible
  * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
- * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17). A Debian package is matched against
+ * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
+ * (formats/huggingface.md, no vulnerability matching in L1). A Debian package is matched against
  * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
  */
 export function notScannedText(format: string | null | undefined): string {
@@ -73,6 +74,8 @@ export function notScannedText(format: string | null | undefined): string {
       return $localize`:@@repo.content.no-scanning.generic:Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.`;
     case 'terraform':
       return $localize`:@@repo.content.no-scanning.terraform:Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.`;
+    case 'huggingface':
+      return $localize`:@@repo.content.no-scanning.huggingface:Models are not checked for vulnerabilities: no public advisory source lists models by commit.`;
     case 'deb':
     case 'npm':
     case 'nuget':
@@ -124,6 +127,26 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
     };
   }
   const fetched = $localize`:@@repo.content.fill-remote:It fills as clients fetch through it; Set up client shows how.`;
+  if (format === 'huggingface') {
+    // A Hugging Face repository is a remote alone, and a version is a commit (formats/huggingface.md R-HF-002).
+    return {
+      ...contentShapeOf('', repositoryClass),
+      itemsLabel: $localize`:@@repo.content.hf.items:Models`,
+      itemLabel: $localize`:@@repo.content.hf.item:Model`,
+      versionsLabel: $localize`:@@repo.content.hf.versions:Commits`,
+      versionLabel: $localize`:@@repo.content.hf.version:Commit`,
+      filterLabel: $localize`:@@repo.content.hf.filter:Filter models`,
+      emptyText: $localize`:@@repo.content.hf.empty:This repository has cached no models yet.`,
+      fillText: fetched,
+      othersFillText: fetched,
+      emptyFilteredText: $localize`:@@repo.content.hf.empty-filtered:No model matches the filter.`,
+      publishedLabel: $localize`:@@repo.content.oci.fetched:Fetched`,
+      commandVerb: $localize`:@@repo.content.files.verb:Download`,
+      notScannedText: notScannedText(format),
+      leadsWithDocumentation: leadsWithDocumentation(format),
+      allVersionsText: (count) => $localize`:@@repo.content.hf.all-versions:All ${count}:count:\u00a0commits`,
+    };
+  }
   if (format === 'generic') {
     const fill = remote ? fetched : $localize`:@@repo.content.files.fill:Upload files with your client; Set up client shows how.`;
     return {

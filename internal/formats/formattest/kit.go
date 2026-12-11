@@ -425,7 +425,8 @@ type ViewFixture struct {
 	// Package is the normalized name of the package Seed stores.
 	Package string
 	// Seed stores Package at every one of Versions, in that order, in the Host's repository
-	// (a local one), the way a client would publish them; no version is withheld.
+	// (a local one, or a remote one for a format without the class local), the way a client
+	// would publish them or a remote's fill would store them; no version is withheld.
 	Seed func(h *Host) error
 	// Prereleases are the versions of Versions the format calls pre-releases
 	// (ViewAdapter.Prerelease, api-and-ui.md Q-API-433); NoPrereleases says why the format

@@ -107,6 +107,12 @@ function guideTitles(): Readonly<Record<string, string>> {
     'terraform.remote.authenticate': $localize`:@@guide.title.terraform.remote.authenticate:Give the client a token`,
     'terraform.remote.install': $localize`:@@guide.title.terraform.remote.install:Install a provider`,
     'terraform.remote.troubleshooting': $localize`:@@guide.title.terraform.remote.troubleshooting:Troubleshooting`,
+    // huggingface
+    'huggingface.what': $localize`:@@guide.title.huggingface.what:What this repository is`,
+    'huggingface.configure': $localize`:@@guide.title.huggingface.configure:Point the clients at Quader`,
+    'huggingface.authenticate': $localize`:@@guide.title.huggingface.authenticate:Sign the clients in`,
+    'huggingface.install': $localize`:@@guide.title.huggingface.install:Download a model`,
+    'huggingface.troubleshooting': $localize`:@@guide.title.huggingface.troubleshooting:Troubleshooting`,
   };
 }
 

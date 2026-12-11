@@ -117,9 +117,13 @@ func setupClients(ts []formats.SetupTemplate) []string {
 // snippetID derives the stable id of the API from a template: a template ID is
 // "<client>.<name>.<section>" or "<client>.<section>", the snippet id is
 // "<client>.<section>[.<name>]" (Q-API-160), with "-scoped" appended to the name of
-// the scoped variant of a configure snippet.
+// the scoped variant of a configure snippet. A client whose ID holds a dot (llama.cpp) is cut off whole before the parts are read.
 func snippetID(t formats.SetupTemplate, scoped bool) string {
-	parts := strings.Split(t.ID, ".")
+	rest, ok := strings.CutPrefix(t.ID, t.Client+".")
+	if !ok {
+		_, rest, _ = strings.Cut(t.ID, ".")
+	}
+	parts := append([]string{t.Client}, strings.Split(rest, ".")...)
 	id := t.Client + "." + t.Section
 	if len(parts) >= 3 {
 		name := strings.Join(parts[1:len(parts)-1], ".")

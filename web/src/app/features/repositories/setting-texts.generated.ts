@@ -80,6 +80,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.deb.upstreamKeys.title:Upstream keys`,
       description: $localize`:@@format-setting.deb.upstreamKeys.description:The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32\u00a0keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.`,
     },
+    '/huggingface/downloadFiles': {
+      title: $localize`:@@format-setting.huggingface.downloadFiles.title:Files to download ahead`,
+      description: $localize`:@@format-setting.huggingface.downloadFiles.description:When a client reads a model's information, the files of its commit that match one of these patterns are downloaded ahead; a star matches within one folder, two stars across folders. Leave it empty to download nothing ahead when a client reads a model's information.`,
+    },
     '/npm/audit': {
       title: $localize`:@@format-setting.npm.audit.title:Security audit`,
       description: $localize`:@@format-setting.npm.audit.description:How npm audit, pnpm audit and yarn npm audit are answered for this repository.`,

@@ -111,6 +111,15 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"clamav.local.get":     formats.Metadata, // always 404: the .cld a freshclam asks for first (R-CLAMAV-004)
 		},
 		// The download answer changes with every request's grant (R-TF-005): volatile; the archive is the one byte stream.
+		"huggingface": {
+			"huggingface.model.get":       formats.Metadata,
+			"huggingface.revision.get":    formats.Metadata,
+			"huggingface.tree.get":        formats.Metadata,
+			"huggingface.paths_info.post": formats.Metadata, // a read answered from the stored listing (R-HF-005)
+			"huggingface.refs.get":        formats.Metadata,
+			"huggingface.file.get":        formats.Download,
+			"huggingface.whoami.get":      formats.Computed,
+		},
 		"terraform": {
 			"terraform.discovery.get":     formats.Computed,
 			"terraform.module.versions":   formats.Metadata,

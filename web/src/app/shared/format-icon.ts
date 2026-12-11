@@ -45,6 +45,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `ansible` | custom, pending | "Any use of the Ansible logos and marks without Ansible approval is prohibited" |
  * | `clamav` | custom, pending | no permission recorded for ClamAV's logo |
  * | `terraform` | custom, pending | no permission recorded for Terraform's logo |
+ * | `huggingface` | custom, pending | no permission recorded for Hugging Face's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -55,6 +56,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   ansible: custom('A', true),
   clamav: custom('C', true),
   terraform: custom('T', true),
+  huggingface: custom('H', true),
   generic: custom('', false),
 };
 

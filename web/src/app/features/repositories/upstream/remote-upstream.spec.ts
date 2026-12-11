@@ -824,7 +824,7 @@ describe('The tab Upstream of a remote repository', () => {
       s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
     const unit = /<unit id="(upstream\.hint\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(m[2]!)]));
-    expect(Object.keys(translations)).toHaveLength(14);
+    expect(Object.keys(translations)).toHaveLength(15);
     loadTranslations(translations);
     try {
       expect(searchHintText('dockerHub')).toBe('Suchen Sie nach einem Image-Namen, z. B. nginx; offizielle Images liegen unter library/<Name>.');

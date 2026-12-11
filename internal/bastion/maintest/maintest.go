@@ -312,9 +312,10 @@ func Configuration(handover bool) iface.Configuration {
 // OCI with the registry root, its four replay headers and the bound prefix /v2/; the ClamAV definitions and Ansible Galaxy with
 // 503 for a rate limit; NuGet and Ansible Galaxy with the longest wait of 30 s their clients are told (R-BAS-058); npm with its audit
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
-// Debian with the defaults. The error shapes and the read routes that take a body
-// are the formats' declarations (R-BAS-095): npm's npm with its three audit routes, NuGet's text, OCI's distribution with the
-// token service's POST, Ansible Galaxy's galaxy, problem for the rest. Generic has no routes and no entry.
+// Hugging Face with the five headers its client reads of an answer (formats/huggingface.md R-HF-010); Debian with the defaults. The
+// error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm with its three audit routes,
+// Hugging Face's npm with its two paths-info routes, NuGet's text, OCI's distribution with the token service's POST, Ansible Galaxy's
+// galaxy, problem for the rest. Generic has no routes and no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
 		return iface.HandshakeFormat{
@@ -340,7 +341,12 @@ func Formats() iface.HandshakeFormats {
 	}
 	terraform := plain("terraform")
 	terraform.BoundPrefixes = []string{"/.well-known/terraform.json"}
-	return iface.HandshakeFormats{ansible, clamav, plain("deb"), npm, nuget, oci, terraform}
+	hf := plain("huggingface")
+	hf.ReplayHeaders, hf.ErrorShape = []string{"X-Error-Code", "X-Error-Message", "X-Linked-Etag", "X-Linked-Size", "X-Repo-Commit"}, iface.ErrorShapeNPM
+	for _, p := range []string{"/api/models/{name}/paths-info/{rev}", "/api/models/{org}/{name}/paths-info/{rev}"} {
+		hf.ReadWithBody = append(hf.ReadWithBody, iface.BodyRoute{Method: http.MethodPost, Path: "/api/huggingface/{project}/{repo}" + p})
+	}
+	return iface.HandshakeFormats{ansible, clamav, plain("deb"), hf, npm, nuget, oci, terraform}
 }
 
 // SetDelay makes every request wait before it is answered.

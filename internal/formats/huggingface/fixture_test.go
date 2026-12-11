@@ -1,0 +1,186 @@
+package huggingface
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha1" //nolint:gosec // the git blob digest of the fixture's files
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"slices"
+	"strconv"
+	"sync"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+)
+
+// The fixture's upstream: one model of two commits, each of three files of a few bytes. Of each commit, config.json alone matches the
+// default downloadFiles, so the plan of a commit is that one file; README.md is in git as well, model.gguf in LFS.
+
+const (
+	hubURL    = "https://huggingface.co/"
+	testModel = "acme/tiny"
+	// refusedCommit is the commit the default branch names, the version the kit's delivery rule refuses; keptCommit the commit of the
+	// tag v1.0. Neither occurs in a digest of the fixture.
+	refusedCommit = "fedcba0987654321fedcba0987654321fedcba09"
+	keptCommit    = "1234567890abcdef1234567890abcdef12345678"
+	// otherModel is the second package of check 21.
+	otherModel  = "acme/other"
+	otherCommit = "abababababababababababababababababababab"
+)
+
+// testFile is one file of a commit.
+type testFile struct {
+	path string
+	data []byte
+	lfs  bool
+}
+
+// commitFiles are the files of a commit: the commit is in their content, so that two commits hold different bytes.
+func commitFiles(commit string) []testFile {
+	return []testFile{
+		{path: "config.json", data: []byte(`{"model_type":"tiny","commit":"` + commit[:8] + `"}`)},
+		{path: "README.md", data: []byte("# tiny " + commit[:8] + "\n")},
+		{path: "model.gguf", data: []byte("GGUF tiny weights " + commit[:8]), lfs: true},
+	}
+}
+
+// gitOID is the git blob digest of data.
+func gitOID(data []byte) string {
+	h := sha1.New() //nolint:gosec // see the import
+	h.Write([]byte("blob " + strconv.Itoa(len(data)) + "\x00"))
+	h.Write(data)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// listingDoc is the stored page of a commit's listing, the whole listing in one page.
+func listingDoc(files []testFile) []byte {
+	page := listingPage{Entries: []Entry{}}
+	for _, f := range files {
+		e := Entry{Type: entryFile, OID: gitOID(f.data), Size: int64(len(f.data)), Path: f.path}
+		if f.lfs {
+			sum := sha256.Sum256(f.data)
+			e.OID = gitOID([]byte("version https://git-lfs.github.com/spec/v1\n"))
+			e.LFS = &LFS{OID: hex.EncodeToString(sum[:]), Size: int64(len(f.data)), PointerSize: 130}
+		}
+		page.Entries = append(page.Entries, e)
+	}
+	b, err := json.Marshal(page)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// modelInfoDoc is a model info as the Hub writes it, with a xetHash the format removes.
+func modelInfoDoc(id, commit string) []byte {
+	return []byte(`{"_id":"0","id":"` + id + `","sha":"` + commit + `","private":false,"gated":false,"tags":["gguf"],` +
+		`"siblings":[{"rfilename":"config.json"},{"rfilename":"model.gguf","xetHash":"00"}]}`)
+}
+
+// refsDocOf are the refs of the fixture's model: main names main, the tag v1.0 names tag.
+func refsDocOf(main, tag string) []byte {
+	return []byte(`{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + main + `"}],` +
+		`"tags":[{"name":"v1.0","ref":"refs/tags/v1.0","targetCommit":"` + tag + `"}],"converts":[]}`)
+}
+
+// addCommit puts a commit's documents and files into m.
+func addCommit(m *formattest.MemRemote, id, commit string) {
+	files := commitFiles(commit)
+	m.Docs[RevisionInfoPath(id, commit)] = modelInfoDoc(id, commit)
+	m.Docs[ListingPath(id, commit)] = listingDoc(files)
+	for _, f := range files {
+		m.Artifacts[FilePath(id, commit, f.path)] = f.data
+	}
+}
+
+// upstream is the fixture's Hub: the model with both commits, the default branch at refusedCommit, and the other model.
+func upstream() *formattest.MemRemote {
+	m := &formattest.MemRemote{Docs: map[string][]byte{}, Artifacts: map[string][]byte{}}
+	m.Docs[ModelInfoPath(testModel)] = modelInfoDoc(testModel, refusedCommit)
+	m.Docs[RevisionInfoPath(testModel, "main")] = modelInfoDoc(testModel, refusedCommit)
+	m.Docs[RevisionInfoPath(testModel, "v1.0")] = modelInfoDoc(testModel, keptCommit)
+	m.Docs[RefsPath(testModel)] = refsDocOf(refusedCommit, keptCommit)
+	addCommit(m, testModel, refusedCommit)
+	addCommit(m, testModel, keptCommit)
+	m.Docs[ModelInfoPath(otherModel)] = modelInfoDoc(otherModel, otherCommit)
+	m.Docs[RefsPath(otherModel)] = refsDocOf(otherCommit, otherCommit)
+	addCommit(m, otherModel, otherCommit)
+	return m
+}
+
+// onRemote runs a content case on a remote repository over the fixture's Hub.
+func onRemote() *formattest.ContentRemote {
+	return &formattest.ContentRemote{URL: hubURL, Upstream: upstream}
+}
+
+// fillCommit stores every file of a commit as a remote's fill stores it.
+func fillCommit(id, commit string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		bind(h)
+		for _, f := range commitFiles(commit) {
+			if _, err := h.Fill(ctxBackground(), formats.Path{Path: FilePath(id, commit, f.path)}, "", f.data, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+// memStore is the in-memory twin of the data port: it reads the kit host's generic rows as internal/formatdata/huggingface reads the
+// database's, and keeps the listings in a map. A fixture's seed binds it to the host it seeds.
+type memStore struct {
+	h        *formattest.Host
+	mu       sync.Mutex
+	listings map[string]any
+}
+
+func (m *memStore) CachedListing(key string) (any, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	v, ok := m.listings[key]
+	return v, ok
+}
+
+func (m *memStore) CacheListing(key string, v any, _ int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.listings == nil {
+		m.listings = map[string]any{}
+	}
+	m.listings[key] = v
+}
+
+var _ Store = (*memStore)(nil)
+
+func (m *memStore) Stored(ctx context.Context, _ int64, name string, limit int) ([]string, error) {
+	if m.h == nil || limit <= 0 {
+		return nil, nil
+	}
+	vs, _, err := m.h.Packages().Versions(ctx, m.h.Ref(), name)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(vs, func(a, b formats.VersionRow) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(b.ID, a.ID)
+	})
+	out := []string{}
+	for _, v := range vs[:min(len(vs), limit)] {
+		out = append(out, v.Version)
+	}
+	return out, nil
+}
+
+// hostOptions are the options of a kit host: the twin of the data port.
+func hostOptions() formattest.HostOptions { return formattest.HostOptions{Data: &memStore{}} }
+
+// bind binds the host's twin to the host.
+func bind(h *formattest.Host) {
+	if m, ok := h.FormatData(ID).(*memStore); ok {
+		m.h = h
+	}
+}

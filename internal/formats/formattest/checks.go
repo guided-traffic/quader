@@ -672,7 +672,10 @@ func (r *run) inspect() {
 // read and serves content that is no package as it came (Q-NUGET-84) - so the check asks that it
 // returns in time, within the heap budget and without a panic (Q-ARCH-281).
 func (r *run) inspectFill(fill formats.FillInspector, name string, in formats.InspectInput, lim untrusted.Limits) {
-	rc := formats.RemoteContext{Repo: r.host(formats.Remote).Repo()}
+	// The data port is bound as the engine binds it (formathost's remoteContext), so that a hook that reads the replica's port is held
+	// to the bounds on the road it takes in production.
+	h := r.host(formats.Remote)
+	rc := formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(r.d.ID)}
 	m := measure(func(ctx context.Context) error {
 		_, e := fill.InspectFill(ctx, rc, in.Path, in.Body)
 		return e

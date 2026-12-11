@@ -146,6 +146,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.galaxy-no-search:This Galaxy offers no search; open a namespace or enter a collection's exact name, for example community.general.`;
     case 'aptIndex':
       return $localize`:@@upstream.hint.apt-index:Search for words of a package's name or description, for example nginx; Quader searches only the suites whose index it has read.`;
+    case 'huggingFace':
+      return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
     case 'noSearch':
       return $localize`:@@upstream.hint.no-search:This upstream offers no search; enter a package's exact name.`;
     case null:
@@ -288,6 +290,7 @@ export function notCoveredText(format: string): string {
     case 'npm':
     case 'nuget':
     case 'terraform':
+    case 'huggingface':
       break;
     default:
       unnamedFormat(f);
@@ -303,6 +306,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   ansible: 'community.*',
   deb: 'lib*',
   terraform: 'registry.terraform.io/hashicorp/*',
+  huggingface: 'Qwen/*',
 };
 
 export function sectionExample(format: string): string {

@@ -3468,14 +3468,15 @@ func (e FormatDescriptorPatternSubject) Valid() bool {
 
 // Defines values for FormatName.
 const (
-	FormatNameAnsible   FormatName = "ansible"
-	FormatNameClamav    FormatName = "clamav"
-	FormatNameDeb       FormatName = "deb"
-	FormatNameGeneric   FormatName = "generic"
-	FormatNameNpm       FormatName = "npm"
-	FormatNameNuget     FormatName = "nuget"
-	FormatNameOci       FormatName = "oci"
-	FormatNameTerraform FormatName = "terraform"
+	FormatNameAnsible     FormatName = "ansible"
+	FormatNameClamav      FormatName = "clamav"
+	FormatNameDeb         FormatName = "deb"
+	FormatNameGeneric     FormatName = "generic"
+	FormatNameHuggingface FormatName = "huggingface"
+	FormatNameNpm         FormatName = "npm"
+	FormatNameNuget       FormatName = "nuget"
+	FormatNameOci         FormatName = "oci"
+	FormatNameTerraform   FormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the FormatName enum.
@@ -3488,6 +3489,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameDeb:
 		return true
 	case FormatNameGeneric:
+		return true
+	case FormatNameHuggingface:
 		return true
 	case FormatNameNpm:
 		return true
@@ -6129,12 +6132,13 @@ func (e RemoteDownloadSyncOutcome) Valid() bool {
 
 // Defines values for RemoteFormatName.
 const (
-	RemoteFormatNameAnsible   RemoteFormatName = "ansible"
-	RemoteFormatNameDeb       RemoteFormatName = "deb"
-	RemoteFormatNameNpm       RemoteFormatName = "npm"
-	RemoteFormatNameNuget     RemoteFormatName = "nuget"
-	RemoteFormatNameOci       RemoteFormatName = "oci"
-	RemoteFormatNameTerraform RemoteFormatName = "terraform"
+	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
+	RemoteFormatNameDeb         RemoteFormatName = "deb"
+	RemoteFormatNameHuggingface RemoteFormatName = "huggingface"
+	RemoteFormatNameNpm         RemoteFormatName = "npm"
+	RemoteFormatNameNuget       RemoteFormatName = "nuget"
+	RemoteFormatNameOci         RemoteFormatName = "oci"
+	RemoteFormatNameTerraform   RemoteFormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the RemoteFormatName enum.
@@ -6143,6 +6147,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameAnsible:
 		return true
 	case RemoteFormatNameDeb:
+		return true
+	case RemoteFormatNameHuggingface:
 		return true
 	case RemoteFormatNameNpm:
 		return true
@@ -8686,6 +8692,7 @@ const (
 	UpstreamCatalogueSearchHintGalaxyNoSearch       UpstreamCatalogueSearchHint = "galaxyNoSearch"
 	UpstreamCatalogueSearchHintGhcr                 UpstreamCatalogueSearchHint = "ghcr"
 	UpstreamCatalogueSearchHintGitlab               UpstreamCatalogueSearchHint = "gitlab"
+	UpstreamCatalogueSearchHintHuggingFace          UpstreamCatalogueSearchHint = "huggingFace"
 	UpstreamCatalogueSearchHintLessThannil          UpstreamCatalogueSearchHint = "<nil>"
 	UpstreamCatalogueSearchHintNoSearch             UpstreamCatalogueSearchHint = "noSearch"
 	UpstreamCatalogueSearchHintNpmNoSearch          UpstreamCatalogueSearchHint = "npmNoSearch"
@@ -8712,6 +8719,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintGhcr:
 		return true
 	case UpstreamCatalogueSearchHintGitlab:
+		return true
+	case UpstreamCatalogueSearchHintHuggingFace:
 		return true
 	case UpstreamCatalogueSearchHintLessThannil:
 		return true
@@ -18145,6 +18154,17 @@ type GuideSection struct {
 // GuideSectionTopic defines model for GuideSection.Topic.
 type GuideSectionTopic string
 
+// HuggingfaceSettings The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
+// R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
+// remote class alone. An omitted setting takes its default.
+type HuggingfaceSettings struct {
+	// DownloadFiles Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads
+	// ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top
+	// level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
+	DownloadFiles *[]string `json:"downloadFiles,omitempty"`
+}
+
 // Item The description of a file or folder (R-STOR-016, R-STOR-007).
 type Item struct {
 	ContentStatus *ItemContentStatus `json:"contentStatus,omitempty"`
@@ -22671,6 +22691,12 @@ type Repository struct {
 	Format        string                   `json:"format"`
 	HideExistence *RepositoryHideExistence `json:"hideExistence,omitempty"`
 
+	// Huggingface The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
+	// R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
+	// remote class alone. An omitted setting takes its default.
+	Huggingface *HuggingfaceSettings `json:"huggingface,omitempty"`
+
 	// IncludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
 	IncludePatterns *[]string `json:"includePatterns,omitempty"`
 
@@ -26086,7 +26112,7 @@ type UpstreamCatalogue struct {
 	// `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
 	// `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 	// `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-	// Debian's; `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
 
 	// SearchWindow The deepest hit the upstream's search reaches; null when it says nothing.
@@ -26105,7 +26131,7 @@ type UpstreamCatalogueSearch string
 // `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
 // `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 // `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-// Debian's; `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
 type UpstreamCatalogueSearchHint string
 
 // UpstreamCatalogueSizes defines model for UpstreamCatalogue.Sizes.

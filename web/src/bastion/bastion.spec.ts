@@ -18,6 +18,7 @@ import {
   CLAMAV_DEFINITIONS_FORMAT,
   DEB_FORMAT,
   GENERIC_FORMAT,
+  HUGGINGFACE_FORMAT,
   NUGET_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
@@ -190,7 +191,16 @@ describe('The Bastion application (R-UI-228)', () => {
   });
 
   it('R-UI-228 the format table names every format as the main installation does', () => {
-    for (const f of [PACKAGE_FORMAT, NUGET_FORMAT, OCI_FORMAT, DEB_FORMAT, ANSIBLE_FORMAT, GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT]) {
+    for (const f of [
+      PACKAGE_FORMAT,
+      NUGET_FORMAT,
+      OCI_FORMAT,
+      DEB_FORMAT,
+      ANSIBLE_FORMAT,
+      GENERIC_FORMAT,
+      CLAMAV_DEFINITIONS_FORMAT,
+      HUGGINGFACE_FORMAT,
+    ]) {
       const ours = BASTION_FORMATS.find((b) => b.name === f.name);
       expect(ours?.displayName, f.name).toBe(f.displayName);
       expect(ours?.systemOnly, f.name).toBe(f.systemOnly);

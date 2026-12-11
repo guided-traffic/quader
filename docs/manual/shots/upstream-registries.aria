@@ -1,4 +1,4 @@
-- heading "Upstream registries 12" [level=1]
+- heading "Upstream registries 15" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -137,6 +137,26 @@
       - cell "Details Ubuntu ports":
         - link "Details Ubuntu ports":
           - /url: /ui/admin/upstream/ubuntu-ports
+    - row "Hugging Face":
+      - rowheader "Hugging Face"
+    - row "Hugging Face upstream/huggingface Switch on Hugging Face Visibility Internal Internal Size 0 B Details Hugging Face":
+      - rowheader "Hugging Face upstream/huggingface":
+        - link "Hugging Face":
+          - /url: /ui/admin/upstream/huggingface
+        - text: upstream/huggingface
+      - cell "Switch on Hugging Face":
+        - switch "Switch on Hugging Face"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Hugging Face":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Hugging Face":
+        - link "Details Hugging Face":
+          - /url: /ui/admin/upstream/huggingface
     - row "npm":
       - rowheader "npm"
     - row "npm public registry upstream/npmjs Switch on npm public registry Visibility Internal Internal Size 0 B Details npm public registry":
@@ -255,6 +275,44 @@
       - cell "Details GitLab":
         - link "Details GitLab":
           - /url: /ui/admin/upstream/gitlab
+    - row "Terraform":
+      - rowheader "Terraform"
+    - row "Terraform Registry upstream/terraform-registry Switch on Terraform Registry Visibility Internal Internal Size 0 B Details Terraform Registry":
+      - rowheader "Terraform Registry upstream/terraform-registry":
+        - link "Terraform Registry":
+          - /url: /ui/admin/upstream/terraform-registry
+        - text: upstream/terraform-registry
+      - cell "Switch on Terraform Registry":
+        - switch "Switch on Terraform Registry"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Terraform Registry":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Terraform Registry":
+        - link "Details Terraform Registry":
+          - /url: /ui/admin/upstream/terraform-registry
+    - row "OpenTofu Registry upstream/opentofu-registry Switch on OpenTofu Registry Visibility Internal Internal Size 0 B Details OpenTofu Registry":
+      - rowheader "OpenTofu Registry upstream/opentofu-registry":
+        - link "OpenTofu Registry":
+          - /url: /ui/admin/upstream/opentofu-registry
+        - text: upstream/opentofu-registry
+      - cell "Switch on OpenTofu Registry":
+        - switch "Switch on OpenTofu Registry"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of OpenTofu Registry":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details OpenTofu Registry":
+        - link "Details OpenTofu Registry":
+          - /url: /ui/admin/upstream/opentofu-registry
 - heading "Registries of this installation" [level=2]
 - paragraph: "Your organization's own registries. The form of a new remote repository offers them as buttons in every project, after the well-known registries. A preset holds no credential: each project enters its own."
 - paragraph:

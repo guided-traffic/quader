@@ -4534,6 +4534,26 @@ the spool with one artifact.
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-040; [formats/huggingface.md](spec/formats/huggingface.md)
 R-HF-011.
 
+### ADR-360 · The upstream search of a Hugging Face remote has a hint of its own
+
+**Status:** Decided by the development agent on 2026-12-11, building package HF-12 of Hugging Face L1
+([R-HF-015](spec/formats/huggingface.md)). An addition: `ContractVersion` stays 21.
+
+**Context.** The hint under a remote's upstream search is a code from the closed list `discover.SearchHints`, one per upstream whose
+sentence differs ([Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)).
+The Hub's search matches a text within a model ID, owner and name alike, and answers no total; none of the existing sentences says that.
+
+**Decision.** `discover.SearchHintHuggingFace` (`huggingFace`) joins the list and the API's `searchHint` enum; the Hugging Face
+format's `CatalogueCaps` names it, and the screen writes its sentence with `$localize`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. A format that adds an upstream with a hint of its own
+adds a constant the same way.
+
+**Alternatives considered.** `noSearch` or `npmRegistry`'s sentence: the first is wrong (the Hub searches), the second names npm's
+qualifiers, which the Hub does not read.
+
+**Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-007; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-015.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -12885,7 +12905,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
@@ -13485,10 +13505,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-16 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+19 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 16 questions</summary>
+<summary>Q-HF: 19 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13508,6 +13528,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-14](spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp) | The e2e clients are `hf` and llama.cpp | Decided by the development agent | (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp | — |
 | [Q-HF-15](spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account) | A gated model is read with the remote's one Hub account | Decided by the owner on 2026-12-10 | (a) The remote's token; every reader reads what its account accepted | — |
 | [Q-HF-16](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts) | A model file is checked by a check of Quader's own, whose verdict counts | Decided by the owner on 2026-12-10 | (b), package HF-6 of [huggingface-plan.md](projektplan/plans/huggingface-plan.md). | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
+| [Q-HF-17](spec/formats/huggingface.md#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name) | A second segment that is a word of the routes is no model name | Decided by the development agent on 2026-12-11 | (a) A second segment that is a word of the routes or a commit is refused as a name | — |
+| [Q-HF-18](spec/formats/huggingface.md#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache) | A commit's listing is stored page by page and kept merged in the replica's cache | Decided by the development agent on 2026-12-11 | (a) Each page stored as it arrives, its variant the cursor, the next cursor beside its entries; merged on read and kept merged in the replica's registered cache `huggingface_listings` (128 MiB, an hour's safety period), which the data port holds | — |
+| [Q-HF-19](spec/formats/huggingface.md#q-hf-19--a-write-to-a-path-of-no-route-answers-404) | A write to a path of no route answers 404 | Decided by the development agent on 2026-12-11 | (a) for L1; L3 adds the class `local`, whose writes are routes of their own. | — |
 
 </details>
 

@@ -247,6 +247,29 @@ func repositoryFields() []field {
 			enum: []string{"inherit", "true", "false"},
 		},
 		{
+			name:        "huggingface",
+			json:        "huggingface",
+			kind:        kindObject,
+			block:       blockFormat,
+			description: "The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the remote class alone. An omitted setting takes its default.",
+			fields: []field{
+				{
+					name:        "download_files",
+					json:        "downloadFiles",
+					kind:        kindStrings,
+					description: "Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.",
+					maxItems:    64,
+					unique:      true,
+					item: &field{
+						kind:      kindString,
+						pattern:   "^[^\\x00-\\x1f\\x7f\\\\]+$",
+						minLength: 1,
+						maxLength: 256,
+					},
+				},
+			},
+		},
+		{
 			name:        "include_patterns",
 			json:        "includePatterns",
 			kind:        kindStrings,

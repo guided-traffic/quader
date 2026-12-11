@@ -44,6 +44,14 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'wget.install.checksum',
     'wget.publish',
   ],
+  'huggingface:hf': [
+    'hf.configure.env',
+    'hf.install',
+  ],
+  'huggingface:llama.cpp': [
+    'llama.cpp.configure.env',
+    'llama.cpp.install',
+  ],
   'npm:npm': [
     'npm.configure.npmrc',
     'npm.configure.npmrc-scoped',

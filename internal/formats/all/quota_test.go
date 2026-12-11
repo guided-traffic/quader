@@ -16,7 +16,7 @@ import (
 // row to this table; a format whose client cannot show the sentence comes back as a decision.
 func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 	want := map[formats.ID]int{
-		"npm": 507, "nuget": 507, "ansible": 507, "deb": 507, "generic": 507, "clamav": 507, "terraform": 507,
+		"npm": 507, "nuget": 507, "ansible": 507, "deb": 507, "generic": 507, "clamav": 507, "terraform": 507, "huggingface": 507,
 		"oci": http.StatusRequestEntityTooLarge,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)

@@ -1691,6 +1691,17 @@ type FormatSignatureKind struct {
 	Role SignatureRole `json:"role"`
 }
 
+// HuggingfaceSettings The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
+// R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
+// remote class alone. An omitted setting takes its default.
+type HuggingfaceSettings struct {
+	// DownloadFiles Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads
+	// ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top
+	// level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
+	DownloadFiles *[]string `json:"downloadFiles,omitempty"`
+}
+
 // Job defines model for Job.
 type Job struct {
 	Attempt    int       `json:"attempt"`
@@ -2576,6 +2587,12 @@ type Repository struct {
 	// Format Fixed at creation; the names of `GET /api/v1/formats`.
 	Format        string                   `json:"format"`
 	HideExistence *RepositoryHideExistence `json:"hideExistence,omitempty"`
+
+	// Huggingface The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
+	// R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
+	// remote class alone. An omitted setting takes its default.
+	Huggingface *HuggingfaceSettings `json:"huggingface,omitempty"`
 
 	// IncludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
 	IncludePatterns *[]string `json:"includePatterns,omitempty"`

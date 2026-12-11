@@ -26,6 +26,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"clamav":  nil,                                                    // definitions declare nothing
 		// a module's HCL is not parsed, so its required_version is not read (formats/terraform.md Q-TF-16)
 		"terraform": nil,
+		// a model's files declare no runtime a vulnerability record names: config.json names a library, not a version of it
+		"huggingface": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

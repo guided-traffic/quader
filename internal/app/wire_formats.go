@@ -20,6 +20,7 @@ import (
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -30,6 +31,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
+	hfformat "github.com/guided-traffic/quader/internal/formats/huggingface"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
@@ -226,6 +228,9 @@ var _ clamavformat.Store = (*clamavdata.Store)(nil)
 // The same for the Terraform data port.
 var _ terraformformat.Store = (*terraformdata.Store)(nil)
 
+// The same for the Hugging Face data port.
+var _ hfformat.Store = (*hfdata.Store)(nil)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
@@ -328,9 +333,13 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: terraform data port: %w", err)
 	}
 	bindTerraformCreateHook(terraform)
+	hf, err := hfdata.New(db, caches)
+	if err != nil {
+		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
+	}
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
-		terraformformat.ID: terraform,
+		terraformformat.ID: terraform, hfformat.ID: hf,
 	}, nil
 }
 

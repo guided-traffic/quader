@@ -1,0 +1,248 @@
+package huggingface
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
+)
+
+// The remote class (R-HF-004 to R-HF-012): every document the format reads of the upstream is a metadata document of the remote, a
+// branch's model info and the refs fresh for the metadata period, a commit's model info and listing stored once and read from the
+// cache whatever their period says (readImmutable); every file is an artifact of its commit, fetched by its commit and verified
+// against the commit's listing.
+
+// remoteAdapter is the format's [formats.RemoteAdapter].
+type remoteAdapter struct{ formats.RemoteBase }
+
+var (
+	_ formats.RemoteAdapter = remoteAdapter{}
+	_ formats.FillInspector = remoteAdapter{}
+	_ formats.FillStreamer  = remoteAdapter{}
+	_ formats.Catalogue     = remoteAdapter{}
+)
+
+// Remote returns the adapter of the remote class.
+func (Format) Remote() formats.RemoteAdapter { return remoteAdapter{} }
+
+// UpstreamRequest maps a stored path to its upstream request (R-HF-006): a file by its commit, never by a branch; a page of a listing
+// by its cursor.
+func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string) (*http.Request, error) {
+	if rc.Upstream == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: the remote has no upstream URL")
+	}
+	u, err := upstreamURL(rc.Upstream, p, variant)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+	}
+	if s, _ := parseStored(p.Path); s.kind != kindFile {
+		req.Header.Set("Accept", "application/json")
+	}
+	return req, nil
+}
+
+// upstreamURL is the upstream's address of a stored path.
+func upstreamURL(base *url.URL, p formats.Path, variant string) (*url.URL, error) {
+	s, ok := parseStored(p.Path)
+	if !ok {
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of this repository serves no such path.")
+	}
+	segs := strings.Split(s.id, "/")
+	switch s.kind {
+	case kindFile:
+		return upstreamurl.Join(base, append(append(segs, opResolve, s.commit), strings.Split(s.file, "/")...)...)
+	case kindModelInfo:
+		return upstreamurl.Join(base, append([]string{"api", "models"}, segs...)...)
+	case kindRevisionInfo:
+		return upstreamurl.Join(base, append(append([]string{"api", "models"}, segs...), opRevision, s.rev)...)
+	case kindRefs:
+		return upstreamurl.Join(base, append(append([]string{"api", "models"}, segs...), opRefs)...)
+	}
+	cursor, ok := cursorOf(variant)
+	if !ok {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a page of a listing was asked for with the variant "+quote(variant))
+	}
+	u, err := upstreamurl.Join(base, append(append([]string{"api", "models"}, segs...), opTree, s.commit)...)
+	if err != nil {
+		return nil, err
+	}
+	q := url.Values{"recursive": {"true"}}
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+	u.RawQuery = q.Encode()
+	return u, nil
+}
+
+// AcceptResponse turns a page of a listing into the stored page as it arrives (listing.go): the members of R-HF-005 and the cursor of
+// the next page, which the Link header names. Every other answer is taken as it is: PrepareFill checks the documents, the listing's
+// digests the files.
+func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
+	if s, ok := parseStored(p.Path); !ok || s.kind != kindListing {
+		return nil
+	}
+	link, self := pageHeaders(resp)
+	resp.Body = &pageBody{rc: resp.Body, link: link, self: self}
+	resp.ContentLength = -1
+	resp.Header.Del("Content-Length")
+	return nil
+}
+
+// PrepareFill checks an upstream document before it is stored (R-HF-016): a model info must name its commit in sha (the commit itself
+// for the model info at a commit), the refs their commits, a page of a listing must hold the members of R-HF-005 within its bounds.
+func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+	s, ok := parseStored(p.Path)
+	if !ok || s.kind == kindFile {
+		return formats.Prepared{}, nil
+	}
+	if size > MaxDocumentBytes {
+		return formats.Prepared{}, upstreamBroken("a document larger than 16 MiB")
+	}
+	doc := make([]byte, size)
+	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
+		return formats.Prepared{}, err
+	}
+	switch s.kind {
+	case kindModelInfo, kindRevisionInfo:
+		commit, err := infoCommit(doc)
+		if err == nil && s.commit != "" && commit != s.commit {
+			err = upstreamBroken("the model info at the commit " + s.commit + " names the commit " + commit)
+		}
+		return formats.Prepared{}, err
+	case kindRefs:
+		_, err := parseRefs(doc)
+		return formats.Prepared{}, err
+	}
+	_, err := parsePage(doc)
+	return formats.Prepared{}, err
+}
+
+// OnFill keeps the engine's order of fetches: the format records nothing of a document in the fill.
+func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (formats.FillDecision, error) {
+	return formats.FillByFetchTime, nil
+}
+
+// Rewrite returns the stored document unchanged: no upstream document is served as it is, the handlers render each answer.
+func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
+	return doc, nil
+}
+
+// BeforeArtifact is the gate of a file (R-HF-006, R-HF-007, R-HF-011): a stored file was verified when it was fetched and is served
+// as it is, without a request to the upstream. For any other the commit's listing names it, its size within the remote's limit, and
+// the SHA-256 of an LFS file is the digest the engine holds the download to; a file in git is verified by its git blob SHA-1 in the
+// fill inspection (InspectFill). A path the listing lacks is 404 EntryNotFound.
+func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+	s, ok := parseStored(p.Path)
+	if !ok || s.kind != kindFile {
+		return formats.Digests{}, nil
+	}
+	if it, found, err := h.Remote().Cached(ctx, rq, p); err != nil {
+		return formats.Digests{}, err
+	} else if found {
+		return formats.Digests{SHA256: it.Digests.SHA256}, nil
+	}
+	l, err := readListing(ctx, h, rq, s.id, s.commit)
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	e, ok := l.Find(s.file)
+	if !ok || !e.IsFile() {
+		return formats.Digests{}, entryNotFound(s.commit, s.file)
+	}
+	if err := withinLimit(rq, e); err != nil {
+		return formats.Digests{}, err
+	}
+	if e.LFS == nil {
+		return formats.Digests{}, nil
+	}
+	sum, err := hex.DecodeString(e.LFS.OID)
+	if err != nil { // cannot happen: checkEntry held it to 64 hexadecimal characters
+		return formats.Digests{}, upstreamBroken("an lfs oid that is no SHA-256")
+	}
+	return formats.Digests{SHA256: sum}, nil
+}
+
+// withinLimit refuses a file its listing declares larger than the remote's artifact limit (R-HF-011): 502 upstream_item_too_large
+// before a byte of it is fetched, at the HEAD and the GET alike.
+func withinLimit(rq *formats.Request, e Entry) error {
+	if rq == nil || rq.Repo == nil {
+		return nil
+	}
+	st, ok := rq.Repo.Remote()
+	if !ok || st.Limits.MaxArtifactBytes == nil || e.FileSize() <= *st.Limits.MaxArtifactBytes {
+		return nil
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+		"The file "+quote(e.Path)+" is larger than the artifact limit of "+rq.Repo.Name.String()+".")
+}
+
+// ProbeContent is the probe's files (R-REPO-065): the files of the commit that the handler of the probe named, matched by
+// downloadFiles for a model info, the file itself for a HEAD.
+func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
+	return formats.ProbeFiles(p), nil
+}
+
+// modelInfo is what the format reads of a model info.
+type modelInfo struct {
+	SHA string `json:"sha"`
+}
+
+// infoCommit reads the commit a model info names (R-HF-004): its sha, 40 hexadecimal characters; any other answer is refused with 502.
+func infoCommit(doc []byte) (string, error) {
+	var mi modelInfo
+	if err := json.Unmarshal(doc, &mi); err != nil {
+		return "", upstreamBroken("a model info that is no JSON object")
+	}
+	commit, ok := CommitOf(mi.SHA)
+	if !ok {
+		return "", upstreamBroken("a model info whose sha is no commit")
+	}
+	return commit, nil
+}
+
+// refsDoc is the refs of a model as the Hub writes them.
+type refsDoc struct {
+	Branches []refEntry `json:"branches"`
+	Tags     []refEntry `json:"tags"`
+	Converts []refEntry `json:"converts"`
+}
+
+type refEntry struct {
+	Name         string `json:"name"`
+	Ref          string `json:"ref"`
+	TargetCommit string `json:"targetCommit"`
+}
+
+// maxRefs bounds the branches, tags and converts of the refs together.
+const maxRefs = 10_000
+
+// parseRefs reads the refs and holds every target to a commit.
+func parseRefs(doc []byte) (refsDoc, error) {
+	var r refsDoc
+	if err := json.Unmarshal(doc, &r); err != nil {
+		return refsDoc{}, upstreamBroken("refs that are no JSON object")
+	}
+	if len(r.Branches)+len(r.Tags)+len(r.Converts) > maxRefs {
+		return refsDoc{}, upstreamBroken("refs of more than 10000 branches and tags")
+	}
+	for _, list := range [][]refEntry{r.Branches, r.Tags, r.Converts} {
+		for _, e := range list {
+			if _, ok := CommitOf(e.TargetCommit); !ok {
+				return refsDoc{}, upstreamBroken("refs whose target is no commit")
+			}
+		}
+	}
+	return r, nil
+}

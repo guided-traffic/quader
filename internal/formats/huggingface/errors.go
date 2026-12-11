@@ -1,0 +1,162 @@
+package huggingface
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
+)
+
+// The error shape of the Hub (R-HF-010, Q-HF-10): the body {"error": "<message>"}, the message again in X-Error-Message and, where the
+// case has one, the code the client raises its typed error by in X-Error-Code. A missing file of a known commit names the commit in
+// X-Repo-Commit, which huggingface_hub caches as the file's absence.
+
+// The headers of an error.
+const (
+	headerErrorCode    = "X-Error-Code"
+	headerErrorMessage = "X-Error-Message"
+	headerRepoCommit   = "X-Repo-Commit"
+)
+
+// The codes of X-Error-Code (R-HF-010).
+const (
+	codeRepoNotFound     = "RepoNotFound"
+	codeRevisionNotFound = "RevisionNotFound"
+	codeEntryNotFound    = "EntryNotFound"
+)
+
+// errorBody is the Hub's error body.
+type errorBody struct {
+	Error string `json:"error"`
+}
+
+// defaultChallenge is the challenge of a 401 that names none: a Quader token as a Bearer token, which HF_TOKEN sends (R-HF-009).
+const defaultChallenge = `Bearer realm="quader"`
+
+// WriteError renders an error in the Hub's shape (R-HF-010). The chain's refusals on the format's paths are rendered here too
+// (Q-ARCH-214). A 404 without a code of its own is RepoNotFound on a path of a model (a model the upstream does not have, or one the
+// caller may not read, R-AUTHZ-016) and EntryNotFound on any other path (R-HF-003).
+func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	p, e := errs.ProblemFor(r, err, "")
+	text := p.Detail
+	if text == "" {
+		text = p.Title
+	}
+	text = headerText(text)
+	h := w.Header()
+	for k, v := range e.Headers {
+		h.Set(k, v)
+	}
+	if e.Kind == errs.NotFound && h.Get(headerErrorCode) == "" {
+		h.Set(headerErrorCode, notFoundCode(f, r))
+	}
+	h.Set("Content-Type", "application/json")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set(headerErrorMessage, text)
+	switch e.Kind {
+	case errs.Unauthenticated:
+		c := e.Challenge
+		if c == "" {
+			c = defaultChallenge
+		}
+		h.Set("WWW-Authenticate", c)
+	case errs.MethodNotAllowed:
+		if len(e.Allow) > 0 {
+			h.Set("Allow", strings.Join(e.Allow, ", "))
+		}
+	case errs.RateLimited:
+		secs := retryAfterSeconds(e.RetryAfter)
+		h.Set("Retry-After", secs)
+		// huggingface_hub sleeps for the t of the RateLimit field plus one second (R-HF-010).
+		h.Set("RateLimit", `"quader";r=0;t=`+secs)
+	case errs.Unavailable:
+		h.Set("Retry-After", retryAfterSeconds(e.RetryAfter))
+	default:
+		if e.RetryAfter > 0 {
+			h.Set("Retry-After", retryAfterSeconds(e.RetryAfter))
+		}
+	}
+	body, mErr := json.Marshal(errorBody{Error: text})
+	if mErr != nil { // cannot happen: a string only
+		body = []byte(`{"error":"internal error"}`)
+	}
+	w.WriteHeader(p.Status)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+	if p.Status >= 500 && e.Kind != errs.NotImplemented {
+		attrs := []any{"request_id", h.Get("X-Request-Id"), "status", p.Status, "code", p.Code, "kind", e.Kind.String()}
+		if e.Op != "" {
+			attrs = append(attrs, "op", e.Op)
+		}
+		if e.Err != nil {
+			attrs = append(attrs, "cause", e.Err.Error())
+		}
+		observability.LoggerFrom(r.Context()).Error("huggingface request failed", attrs...)
+	}
+}
+
+// notFoundCode is the X-Error-Code of a 404 that names none: RepoNotFound when the request is one of a model's routes.
+func notFoundCode(f Format, r *http.Request) string {
+	if r == nil || r.URL == nil {
+		return codeEntryNotFound
+	}
+	if _, params, err := f.Match(r.Method, repoRelative(r.URL.EscapedPath())); err == nil && params.Get(paramModel) != "" {
+		return codeRepoNotFound
+	}
+	return codeEntryNotFound
+}
+
+// repoRelative cuts /api/huggingface/<project>/<key>/ off a request path; a path of another shape is returned as it is.
+func repoRelative(escaped string) string {
+	seg := strings.SplitN(strings.TrimPrefix(escaped, "/"), "/", 5)
+	if len(seg) == 5 && seg[0] == "api" && seg[1] == string(ID) {
+		return seg[4]
+	}
+	return escaped
+}
+
+// headerText is a message as a header value carries it: one line of printable characters.
+func headerText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// retryAfterSeconds is a wait in whole seconds, at least one.
+func retryAfterSeconds(d time.Duration) string {
+	s := int64((d + time.Second - 1) / time.Second)
+	return strconv.FormatInt(max(s, 1), 10)
+}
+
+// repoNotFound is the 404 of a model the remote cannot serve: a name that is no model ID, or one its upstream does not have.
+func repoNotFound(id string) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "Repository not found: "+quote(id)+".", errs.WithHeader(headerErrorCode, codeRepoNotFound))
+}
+
+// revisionNotFound is the 404 of a branch or tag the model does not have.
+func revisionNotFound(id, rev string) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "Invalid rev id: "+quote(rev)+" of "+quote(id)+".",
+		errs.WithHeader(headerErrorCode, codeRevisionNotFound))
+}
+
+// entryNotFound is the 404 of a path a known commit does not have, with the commit, which the client caches as the file's absence.
+func entryNotFound(commit, path string) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "Entry not found: "+quote(path)+".",
+		errs.WithHeader(headerErrorCode, codeEntryNotFound), errs.WithHeader(headerRepoCommit, commit))
+}
+
+// upstreamBroken is the 502 of an upstream document the format refuses (R-HF-016): nothing of it is stored.
+func upstreamBroken(detail string) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a document Quader refuses: "+detail+".")
+}
+
+// quote writes a name or a path of a message in double quotes.
+func quote(s string) string { return strconv.Quote(s) }

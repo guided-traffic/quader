@@ -38183,7 +38183,7 @@ components:
         A package format of this build (R-ARCH-010): the names of `GET /api/v1/formats`. The four enums of
         this block are written by hand and held against the format registry: `TestR_ARCH_010_PerClassFormatEnums`
         fails on any difference.
-      enum: [ansible, clamav, deb, generic, npm, nuget, oci, terraform]
+      enum: [ansible, clamav, deb, generic, huggingface, npm, nuget, oci, terraform]
     LocalFormatName:
       type: string
       description: |
@@ -38193,7 +38193,7 @@ components:
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
-      enum: [ansible, deb, npm, nuget, oci, terraform]
+      enum: [ansible, deb, huggingface, npm, nuget, oci, terraform]
     VirtualFormatName:
       type: string
       description: The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
@@ -38498,6 +38498,8 @@ components:
           $ref: "#/components/schemas/DebSettings"
         ansible:
           $ref: "#/components/schemas/AnsibleSettings"
+        huggingface:
+          $ref: "#/components/schemas/HuggingfaceSettings"
         vulnerabilities:
           $ref: "#/components/schemas/VulnerabilitySettings"
         malware:
@@ -48213,6 +48215,29 @@ components:
             Remote repositories (R-ANS-035, R-ANS-042). Fetch the docs-blob document of a version from the upstream, by the job that
             follows the version document and by a client's request for the route, and keep the documentation it holds. With `false` the
             route answers 404 and no rows are written; a client that wants the document goes to the upstream.
+    HuggingfaceSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
+        R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+        `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
+        remote class alone. An omitted setting takes its default.
+      properties:
+        downloadFiles:
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          default: ["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja"]
+          description: |
+            Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads
+            ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top
+            level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
+            pattern: "^[^\\x00-\\x1f\\x7f\\\\]+$"
     AnsibleImportTask:
       type: object
       required: [id, state, namespace, name, version, createdAt, finishedAt, error, messages]
@@ -50766,14 +50791,14 @@ components:
           description: The deepest hit the upstream's search reaches; null when it says nothing.
         searchHint:
           type: [string, "null"]
-          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, galaxy, galaxyNoSearch, aptIndex, noSearch, null]
+          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, galaxy, galaxyNoSearch, aptIndex, huggingFace, noSearch, null]
           description: |
             The code of the sentence the screen shows under the search field, in its own language (Q-CUR-166): what a person can type
             and find where the upstream or Quader's index searches, or why there is no search and what to enter instead. `dockerHub`,
             `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
             `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
             `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-            Debian's; `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+            Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
         levels:
           type: array
           items:

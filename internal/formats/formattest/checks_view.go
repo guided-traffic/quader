@@ -287,14 +287,19 @@ func (r *run) supports(class formats.Class) bool { return slices.Contains(r.d.Cl
 // on a host nothing was seeded on. A name of another shape could break a format's name rule.
 func (r *run) unknownPackage() string { return r.fx.View.Package }
 
-// viewStored seeds the package in a local repository and checks what Stored lists.
+// viewStored seeds the package in a local repository, or in a remote one for a format without the class local (Hugging Face), and
+// checks what Stored lists.
 func (r *run) viewStored(a formats.ViewAdapter, v *ViewFixture) {
 	ctx := context.Background()
+	class := formats.Local
 	if !r.supports(formats.Local) {
-		r.failf("the View fixture seeds a local repository and the format has no local class")
+		class = formats.Remote
+	}
+	if !r.supports(class) {
+		r.failf("the View fixture seeds a local or a remote repository and the format has neither class")
 		return
 	}
-	h := r.host(formats.Local)
+	h := r.host(class)
 	if err := v.Seed(h); err != nil {
 		r.failf("the View fixture could not seed %q: %v", v.Package, err)
 		return

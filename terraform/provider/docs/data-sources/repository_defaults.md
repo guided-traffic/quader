@@ -73,6 +73,7 @@ Read-Only:
 - `disabled` (Boolean)
 - `exclude_patterns` (List of String) Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
 - `hide_existence` (String)
+- `huggingface` (Attributes) The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the remote class alone. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--huggingface))
 - `include_patterns` (List of String) Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
 - `local` (Attributes) The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims. (see [below for nested schema](#nestedatt--repository--local))
 - `malware` (Attributes) The member `malware` of a repository document (R-MAL-020, R-REPO-004), on every class of every format. It only adds strictness: with the installation's switch on it changes nothing, with it off `onlyChecked: true` serves only checked artifacts from this repository, and through a virtual repository that names it or lists it. Switching it on records `repository.narrowed`; switching it off needs `repositories:write-config` or `vulnerabilities:triage` (`403 malware_weakening_refused` for a project Owner). An absent member is the default. (see [below for nested schema](#nestedatt--repository--malware))
@@ -123,6 +124,14 @@ Read-Only:
 - `suites` (List of String) Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).
 - `translations` (List of String) Languages of `i18n/Translation-<language>` kept.
 
+
+
+<a id="nestedatt--repository--huggingface"></a>
+### Nested Schema for `repository.huggingface`
+
+Read-Only:
+
+- `download_files` (List of String) Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
 
 
 <a id="nestedatt--repository--local"></a>

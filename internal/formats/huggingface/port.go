@@ -1,0 +1,54 @@
+package huggingface
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// Store is the data port of the format (Q-ARCH-193): the format has no side tables, and the port reads the generic rows a remote's fill
+// wrote, which a view adapter reaches only through a port (R-ARCH-008). It also holds the replica's cache of commit listings (Q-HF-18),
+// because a format package keeps no state of its own (R-ARCH-032). internal/formatdata/huggingface implements it; the kit's tests bind
+// an in-memory twin over the kit's rows.
+type Store interface {
+	// Stored lists the commits of a model a repository holds, newest first by the time the first file of each was stored, at most limit.
+	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// CachedListing is the value CacheListing kept under key, false when the replica's cache holds none.
+	CachedListing(key string) (any, bool)
+	// CacheListing keeps v under key, weighed at bytes; a port without a cache keeps nothing.
+	CacheListing(key string, v any, bytes int64)
+}
+
+// storeOf is the format's port among the bound ports.
+func storeOf(ports formats.DataPorts) (Store, error) {
+	st, ok := ports.FormatData(ID).(Store)
+	if !ok {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
+	}
+	return st, nil
+}
+
+// listingKey is the key of a commit's listing in the replica's cache: the repository, the model and the commit.
+func listingKey(repo, id, commit string) string { return repo + "\x00" + id + "\x00" + commit }
+
+// cachedListing reads a commit's listing from the port's cache; a port that is not bound holds none.
+func cachedListing(port any, key string) (*Listing, bool) {
+	st, ok := port.(Store)
+	if !ok {
+		return nil, false
+	}
+	v, ok := st.CachedListing(key)
+	if !ok {
+		return nil, false
+	}
+	l, ok := v.(*Listing)
+	return l, ok
+}
+
+// cacheListing keeps a commit's listing in the port's cache, weighed at what its pages held.
+func cacheListing(port any, key string, l *Listing) {
+	if st, ok := port.(Store); ok {
+		st.CacheListing(key, l, l.bytes)
+	}
+}

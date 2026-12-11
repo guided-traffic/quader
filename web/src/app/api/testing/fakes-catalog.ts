@@ -548,6 +548,36 @@ export const TERRAFORM_FORMAT: FormatDescriptor = {
   signatureKinds: [],
 };
 
+/** The Hugging Face format's one well-known upstream (internal/formats/huggingface/format.go, R-HF-001): no extra host. */
+export const HUGGINGFACE_PRESETS: readonly UpstreamPreset[] = [
+  { id: 'huggingface', displayName: 'Hugging Face', url: 'https://huggingface.co/', extraHosts: [], default: true },
+];
+
+/** Hugging Face as the catalog lists it: remote alone, hf and llama.cpp, the Hub, a 50 GB artifact limit (R-HF-001, R-HF-011). */
+export const HUGGINGFACE_FORMAT: FormatDescriptor = {
+  ...PACKAGE_FORMAT,
+  name: 'huggingface',
+  displayName: 'Hugging Face',
+  classes: ['remote'],
+  priorityMembers: false,
+  pinsAndClaims: false,
+  namespaces: null,
+  clients: [
+    { id: 'hf', displayName: 'hf and huggingface_hub' },
+    { id: 'llama.cpp', displayName: 'llama.cpp' },
+  ],
+  protocolBasePath: '/api/huggingface/{project}/{key}/',
+  upstreamPresets: [...HUGGINGFACE_PRESETS],
+  defaultMetadataTtlSeconds: 600,
+  defaultNotFoundTtlSeconds: 300,
+  defaultMaxArtifactBytes: 50_000_000_000,
+  vulnerabilityScanning: false,
+  mirror: false,
+  settingsSchema: null,
+  wiki: false,
+  signatureKinds: [],
+};
+
 /** A repository of the fake: the project is writable so that a test can move one. */
 export type FakeRepository = { -readonly [K in keyof Repository]: Repository[K] };
 

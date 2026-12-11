@@ -433,6 +433,8 @@ export function dependencyNames(groups: readonly DependencyGroup[]): string[] {
  * name, which the server folds.
  */
 const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
+  // A model ID keeps its case: the Hub answers another spelling by a redirect, which Quader does not fold (formats/huggingface.md R-HF-002).
+  huggingface: false,
   nuget: true,
   ansible: true,
   npm: false,

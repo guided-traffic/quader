@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Eight formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures, Terraform modules.
+- 📦 **Nine formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures, Terraform modules, Hugging Face models.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
@@ -51,7 +51,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Generic files | `curl`, any HTTP client | ✅ local (remote, virtual planned) |
 | ClamAV signatures | `freshclam` | ✅ local |
 | Terraform and OpenTofu: modules | `terraform`, `tofu` | 🚧 local modules, discovery on a bound host, archives through a download grant (providers and the client setup next) |
-| Hugging Face models | transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🔜 first after the beta |
+| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🚧 remote (the screens and the client tests next) |
 | Ollama models | `ollama` | 🔜 first after the beta |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | 🔜 first after the beta |
 | PyPI | pip, Twine, Poetry, uv | 🔜 next |

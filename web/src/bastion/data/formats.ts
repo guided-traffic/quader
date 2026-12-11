@@ -134,6 +134,14 @@ const TABLE: Readonly<Record<FormatName, Entry>> = {
     ],
     namespaces: { kind: 'namespace', separator: '/', marker: '', nested: false },
   },
+  huggingface: {
+    displayName: 'Hugging Face',
+    classes: ['remote'],
+    clients: [
+      { id: 'hf', displayName: 'hf and huggingface_hub' },
+      { id: 'llama.cpp', displayName: 'llama.cpp' },
+    ],
+  },
 };
 
 export const BASTION_FORMATS: readonly FormatDescriptor[] = Object.entries(TABLE).map(([name, f]) => format({ name, ...f }));

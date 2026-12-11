@@ -1,0 +1,470 @@
+package huggingface
+
+import (
+	"bytes"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+)
+
+// The listing of a commit (R-HF-005, Q-HF-8): the upstream pages the recursive tree of a commit; each page is stored as one metadata
+// document of the remote, its variant the cursor of the page (the first page has none), in the form the format writes it as it
+// arrives: the entries with type, path, oid, size and lfs alone (every Xet member dropped) and the cursor of the next page, which the
+// upstream names in a Link header the engine does not store. The handlers read every page of a commit and serve the merged entries in
+// one page.
+
+// The bounds of a listing (R-HF-016).
+const (
+	MaxListingEntries = 100_000
+	MaxListingBytes   = 64 << 20
+	MaxListingPages   = 1_000
+	// MaxSize is the largest size a listing may declare: 2^53 − 1, the largest integer a JSON number holds exactly.
+	MaxSize = 1<<53 - 1
+	// maxCursorBytes bounds the cursor of a page as the variant of its stored document.
+	maxCursorBytes = 1024
+)
+
+// The types of an entry.
+const (
+	entryFile      = "file"
+	entryDirectory = "directory"
+)
+
+// Entry is one entry of a commit's listing as the remote stores and serves it.
+type Entry struct {
+	Type string `json:"type"`
+	OID  string `json:"oid"`
+	Size int64  `json:"size"`
+	LFS  *LFS   `json:"lfs,omitempty"`
+	Path string `json:"path"`
+}
+
+// LFS is the LFS pointer of a file: the SHA-256 of its content and its size. huggingface_hub reads pointerSize of every lfs member.
+type LFS struct {
+	OID         string `json:"oid"`
+	Size        int64  `json:"size"`
+	PointerSize int64  `json:"pointerSize"`
+}
+
+// IsFile reports whether the entry is a file.
+func (e Entry) IsFile() bool { return e.Type == entryFile }
+
+// ETag is the identity a client keys its cache by (R-HF-006): the SHA-256 of an LFS file, else the git blob SHA-1.
+func (e Entry) ETag() string {
+	if e.LFS != nil {
+		return e.LFS.OID
+	}
+	return e.OID
+}
+
+// FileSize is the size of the file's content.
+func (e Entry) FileSize() int64 {
+	if e.LFS != nil {
+		return e.LFS.Size
+	}
+	return e.Size
+}
+
+// listingPage is a stored page of a listing: its entries and the cursor of the next page, "" on the last page.
+type listingPage struct {
+	Next    string  `json:"next,omitempty"`
+	Entries []Entry `json:"entries"`
+}
+
+// pageVariant is the variant of the stored page a cursor names: "" for the first page.
+func pageVariant(cursor string) string {
+	if cursor == "" {
+		return ""
+	}
+	return "cursor=" + cursor
+}
+
+// cursorOf reads the cursor of a page's variant; ok is false for a variant of another shape.
+func cursorOf(variant string) (string, bool) {
+	if variant == "" {
+		return "", true
+	}
+	c, ok := strings.CutPrefix(variant, "cursor=")
+	return c, ok && validCursor(c)
+}
+
+// validCursor is a cursor the format sends upstream: printable ASCII without spaces, at most 1,024 bytes.
+func validCursor(c string) bool {
+	if c == "" || len(c) > maxCursorBytes {
+		return false
+	}
+	for i := 0; i < len(c); i++ {
+		if c[i] <= 0x20 || c[i] >= 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// upstreamEntry is an entry as the upstream writes it; the members the format does not keep are not read.
+type upstreamEntry struct {
+	Type string          `json:"type"`
+	OID  string          `json:"oid"`
+	Size json.Number     `json:"size"`
+	LFS  *upstreamLFS    `json:"lfs"`
+	Path string          `json:"path"`
+	Xet  json.RawMessage `json:"xetHash"`
+}
+
+type upstreamLFS struct {
+	OID         string      `json:"oid"`
+	Size        json.Number `json:"size"`
+	PointerSize json.Number `json:"pointerSize"`
+}
+
+// pageBody turns the body of an upstream tree page into the stored page as the engine spools it: it reads the page whole (at most
+// MaxDocumentBytes), keeps the members of R-HF-005 and adds the cursor of the next page from the Link header, which must name the same
+// origin and path as the page itself (R-HF-016). A page it cannot read fails the read with a 502.
+type pageBody struct {
+	rc   io.ReadCloser
+	link []string
+	self *url.URL
+	r    io.Reader
+}
+
+func (b *pageBody) Read(p []byte) (int, error) {
+	if b.r == nil {
+		raw, err := io.ReadAll(io.LimitReader(b.rc, MaxDocumentBytes+1))
+		if err != nil {
+			return 0, err
+		}
+		if len(raw) > MaxDocumentBytes {
+			return 0, upstreamBroken("a page of a listing larger than 16 MiB")
+		}
+		page, err := convertPage(raw, b.link, b.self)
+		if err != nil {
+			return 0, err
+		}
+		b.r = bytes.NewReader(page)
+	}
+	return b.r.Read(p)
+}
+
+func (b *pageBody) Close() error { return b.rc.Close() }
+
+// convertPage is the stored page of an upstream tree page.
+func convertPage(raw []byte, link []string, self *url.URL) ([]byte, error) {
+	var in []upstreamEntry
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return nil, upstreamBroken("a page of a listing that is no JSON array of entries")
+	}
+	page := listingPage{Entries: make([]Entry, 0, len(in))}
+	for _, u := range in {
+		e, err := u.entry()
+		if err != nil {
+			return nil, err
+		}
+		page.Entries = append(page.Entries, e)
+	}
+	next, err := nextCursor(link, self)
+	if err != nil {
+		return nil, err
+	}
+	page.Next = next
+	out, err := json.Marshal(page)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a page of a listing does not encode", errs.WithCause(err))
+	}
+	return out, nil
+}
+
+// entry checks an upstream entry against R-HF-016 and keeps its members of R-HF-005.
+func (u upstreamEntry) entry() (Entry, error) {
+	e := Entry{Type: u.Type, OID: u.OID, Path: u.Path}
+	size, err := sizeOf(u.Size)
+	if err != nil {
+		return Entry{}, err
+	}
+	e.Size = size
+	if u.LFS != nil {
+		lfs := LFS{OID: u.LFS.OID}
+		if lfs.Size, err = sizeOf(u.LFS.Size); err != nil {
+			return Entry{}, err
+		}
+		if u.LFS.PointerSize != "" {
+			if lfs.PointerSize, err = sizeOf(u.LFS.PointerSize); err != nil {
+				return Entry{}, err
+			}
+		}
+		e.LFS = &lfs
+	}
+	return e, checkEntry(e)
+}
+
+// sizeOf reads a size: an integer from 0 to 2^53 − 1; an absent size is 0.
+func sizeOf(n json.Number) (int64, error) {
+	if n == "" {
+		return 0, nil
+	}
+	v, err := n.Int64()
+	if err != nil || v < 0 || v > MaxSize {
+		return 0, upstreamBroken("an entry of a listing with the size " + quote(string(n)) + ", which is no size from 0 to 2^53 - 1")
+	}
+	return v, nil
+}
+
+// checkEntry holds an entry to R-HF-016: a known type, a valid path, a git oid of 40 hexadecimal characters and an LFS oid of 64.
+func checkEntry(e Entry) error {
+	switch {
+	case e.Type != entryFile && e.Type != entryDirectory:
+		return upstreamBroken("an entry of a listing of the type " + quote(e.Type))
+	case !ValidFilePath(e.Path):
+		return upstreamBroken("an entry of a listing with the path " + quote(e.Path) + ", which is no path of a file")
+	case !hexOf(e.OID, 40):
+		return upstreamBroken("an entry of a listing whose oid is no git object id")
+	case e.LFS != nil && (e.Type != entryFile || !hexOf(e.LFS.OID, 64)):
+		return upstreamBroken("an entry of a listing whose lfs oid is no SHA-256")
+	}
+	return nil
+}
+
+// hexOf reports whether s is n lower-case hexadecimal characters.
+func hexOf(s string, n int) bool {
+	if len(s) != n {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil && strings.ToLower(s) == s
+}
+
+// nextCursor reads the cursor of the next page from the Link headers of a page: "" when none names a next page. A next page of another
+// origin or path than the page itself is refused (R-HF-016): pages are fetched only from the upstream's origin.
+func nextCursor(link []string, self *url.URL) (string, error) {
+	target := nextLink(link)
+	if target == "" {
+		return "", nil
+	}
+	u, err := url.Parse(target)
+	if err != nil {
+		return "", upstreamBroken("a Link to the next page of a listing that is no URL")
+	}
+	if self != nil {
+		u = self.ResolveReference(u)
+		if u.Scheme != self.Scheme || u.Host != self.Host || u.EscapedPath() != self.EscapedPath() {
+			return "", upstreamBroken("a Link to the next page of a listing on another host or path")
+		}
+	}
+	c := u.Query().Get("cursor")
+	if !validCursor(c) {
+		return "", upstreamBroken("a Link to the next page of a listing without a cursor Quader can send")
+	}
+	return c, nil
+}
+
+// nextLink is the target of the rel="next" link of Link header values, "" when there is none.
+func nextLink(values []string) string {
+	for _, v := range values {
+		for part := range strings.SplitSeq(v, ",") {
+			target, params, ok := strings.Cut(strings.TrimSpace(part), ";")
+			if !ok || !strings.HasPrefix(target, "<") || !strings.HasSuffix(target, ">") {
+				continue
+			}
+			for p := range strings.SplitSeq(params, ";") {
+				k, val, _ := strings.Cut(strings.TrimSpace(p), "=")
+				if strings.EqualFold(k, "rel") && strings.EqualFold(strings.Trim(val, `"`), "next") {
+					return target[1 : len(target)-1]
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// parsePage reads a stored page and checks it again (R-HF-016): the engine stores what the format wrote, and a page read back is held
+// to the same rules.
+func parsePage(doc []byte) (listingPage, error) {
+	if len(doc) > MaxDocumentBytes {
+		return listingPage{}, upstreamBroken("a page of a listing larger than 16 MiB")
+	}
+	var page listingPage
+	if err := json.Unmarshal(doc, &page); err != nil || page.Entries == nil {
+		return listingPage{}, upstreamBroken("a stored page of a listing that does not parse")
+	}
+	if page.Next != "" && !validCursor(page.Next) {
+		return listingPage{}, upstreamBroken("a page of a listing whose next cursor Quader cannot send")
+	}
+	for _, e := range page.Entries {
+		if err := checkEntry(e); err != nil {
+			return listingPage{}, err
+		}
+	}
+	return page, nil
+}
+
+// Listing is the merged listing of a commit.
+type Listing struct {
+	Commit  string
+	Entries []Entry
+	byPath  map[string]int
+	// bytes is what the listing's pages held, its weight in the cache.
+	bytes int64
+}
+
+// listingBuilder merges the pages of a listing in order and holds the merge to the bounds of R-HF-016.
+type listingBuilder struct {
+	l       *Listing
+	pages   int
+	cursors map[string]bool
+}
+
+func newListingBuilder(commit string) *listingBuilder {
+	return &listingBuilder{l: &Listing{Commit: commit, byPath: map[string]int{}}, cursors: map[string]bool{}}
+}
+
+// add merges one stored page and returns the cursor of the next page, "" after the last.
+func (b *listingBuilder) add(doc []byte) (string, error) {
+	b.pages++
+	if b.pages > MaxListingPages {
+		return "", upstreamBroken(fmt.Sprintf("a listing of more than %d pages", MaxListingPages))
+	}
+	b.l.bytes += int64(len(doc))
+	if b.l.bytes > MaxListingBytes {
+		return "", upstreamBroken("a listing larger than 64 MiB")
+	}
+	page, err := parsePage(doc)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range page.Entries {
+		if _, dup := b.l.byPath[e.Path]; dup {
+			return "", upstreamBroken("a listing that names the path " + quote(e.Path) + " twice")
+		}
+		if len(b.l.Entries) == MaxListingEntries {
+			return "", upstreamBroken(fmt.Sprintf("a listing of more than %d entries", MaxListingEntries))
+		}
+		b.l.byPath[e.Path] = len(b.l.Entries)
+		b.l.Entries = append(b.l.Entries, e)
+	}
+	if page.Next != "" {
+		if b.cursors[page.Next] {
+			return "", upstreamBroken("a listing whose pages name one another in a circle")
+		}
+		b.cursors[page.Next] = true
+	}
+	return page.Next, nil
+}
+
+// Find returns the entry of a path.
+func (l *Listing) Find(path string) (Entry, bool) {
+	i, ok := l.byPath[path]
+	if !ok {
+		return Entry{}, false
+	}
+	return l.Entries[i], true
+}
+
+// isDir reports whether a path is a directory of the listing: an entry of the type directory or the parent of an entry.
+func (l *Listing) isDir(path string) bool {
+	if e, ok := l.Find(path); ok {
+		return e.Type == entryDirectory
+	}
+	prefix := path + "/"
+	for _, e := range l.Entries {
+		if strings.HasPrefix(e.Path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// Tree is the answer of tree/{rev}[/{path}] (R-HF-005): every entry below path with recursive, else its direct children with the
+// directories derived from the deeper paths, in the upstream's order; ok is false for a path that is neither a file nor a directory.
+// A file's path answers its own entry.
+func (l *Listing) Tree(path string, recursive bool) ([]Entry, bool) {
+	if path != "" {
+		if e, ok := l.Find(path); ok && e.IsFile() {
+			return []Entry{e}, true
+		}
+		if !l.isDir(path) {
+			return nil, false
+		}
+	}
+	prefix := ""
+	if path != "" {
+		prefix = path + "/"
+	}
+	out := []Entry{}
+	seen := map[string]bool{}
+	for _, e := range l.Entries {
+		rest, ok := strings.CutPrefix(e.Path, prefix)
+		if !ok || rest == "" {
+			continue
+		}
+		if recursive {
+			out = append(out, e)
+			continue
+		}
+		child, deeper := rest, false
+		if i := strings.IndexByte(rest, '/'); i >= 0 {
+			child, deeper = rest[:i], true
+		}
+		p := prefix + child
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		if !deeper {
+			out = append(out, e)
+			continue
+		}
+		dir := Entry{Type: entryDirectory, Path: p}
+		if d, ok := l.Find(p); ok {
+			dir = d
+		}
+		out = append(out, dir)
+	}
+	return out, true
+}
+
+// PathsInfo is the answer of paths-info (R-HF-005): the entries of the paths named, in their order, a directory derived where the
+// listing has no entry of it; a path the listing lacks is left out.
+func (l *Listing) PathsInfo(paths []string) []Entry {
+	out := []Entry{}
+	seen := map[string]bool{}
+	for _, p := range paths {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		if e, ok := l.Find(p); ok {
+			out = append(out, e)
+		} else if ValidFilePath(p) && l.isDir(p) {
+			out = append(out, Entry{Type: entryDirectory, Path: p})
+		}
+	}
+	return out
+}
+
+// The listings of commits a replica read lately (Q-HF-18): a commit's listing never changes, so the merged form of its pages is kept in
+// the replica's cache that the data port holds (the registered cache huggingface_listings), bounded by what its pages held, and every
+// HEAD of a file of the commit is answered from it without reading the pages again. It is also where the fill inspection of a git file
+// finds the oid the gate read: BeforeArtifact reads the listing on the replica that then fetches the file, before the fetch.
+
+// writeEntries renders entries as the Hub's JSON array.
+func writeEntries(entries []Entry) ([]byte, error) {
+	b, err := json.Marshal(entries)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a listing does not encode", errs.WithCause(err))
+	}
+	return b, nil
+}
+
+// pageHeaders are the response headers the page body reads.
+func pageHeaders(resp *http.Response) ([]string, *url.URL) {
+	var self *url.URL
+	if resp.Request != nil {
+		self = resp.Request.URL
+	}
+	return resp.Header.Values("Link"), self
+}

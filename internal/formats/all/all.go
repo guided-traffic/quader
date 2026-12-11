@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/clamav"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
+	"github.com/guided-traffic/quader/internal/formats/huggingface"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
@@ -26,4 +27,5 @@ func init() {
 	formats.Register(ansible.New())
 	formats.Register(clamav.Format{})
 	formats.Register(terraform.Format{})
+	formats.Register(huggingface.New())
 }
