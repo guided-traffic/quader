@@ -8,10 +8,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
    ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
-   - **In work:** HF-3 (the test upstream, then the integration area), HF-4 (the screens; built, its inner scrollbar and the
-     version page's heading in work before it lands).
-   - **Next:** HF-5 (the e2e leg) after HF-3. P-STOR, P-REPO, HF-6 and HF-12 (the format and its remote, HF-1 and HF-2 as one package)
-     landed on 2026-12-11; the owner's answer on what the model check counts as malware is in §4.
+   - **In work:** HF-3 (the test upstream, then the integration area).
+   - **Next:** HF-5 (the e2e leg) after HF-3. P-STOR, P-REPO, HF-6, HF-12 (the format and its remote, HF-1 and HF-2 as one package) and
+     HF-4 (the screens) landed on 2026-12-11; the owner's answer on what the model check counts as malware is in §4.
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
@@ -40,6 +39,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `CleanupProtector`; one needs the stored refs through the data port and a new kind of protection, a contract change with its ADR. The
   remote fetches such a commit again (the builder of HF-12, 2026-12-11).
 - **The format kit does not tell a probe of one file apart** from a probe of a whole version (the builder of HF-12, 2026-12-11).
+- **Three text areas still scroll inside the page** (R-UI-215; seen in the renders of HF-4, 2026-12-11): "Mirror only these packages"
+  (`mirror-settings.ts`, visibly on `repository-settings-deb-mirror`), the include and exclude patterns (`repository-fields.ts`, three
+  rows fixed) and Debian's `upstreamKeys` (eight rows). One shared helper that sizes a text area to its content height, wrapped lines
+  included, with `area-grow` so the render check `inner-scroll` reports them; the schema form's lists grow by line count since HF-4, and a
+  long entry that wraps at 390 px would still scroll.
 - **The creation form's API request (`pre.code-block`) scrolls sideways by 137 px at 1024 px**, for every format (seen in the renders of
   HF-4, 2026-12-11): the shared component wraps or contains it.
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
