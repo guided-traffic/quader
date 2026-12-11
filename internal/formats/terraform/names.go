@@ -148,7 +148,7 @@ type Stored struct {
 	Package, Version string
 	// Archive is the type of a stored archive, "" for a document.
 	Archive string
-	// Document is fileVersions or fileDownload for a document, "" for an archive.
+	// Document is fileVersions, fileDownload or a remote's fileLocation for a document, "" for an archive.
 	Document string
 }
 
@@ -170,6 +170,9 @@ func ParsePath(p string) (Stored, bool) {
 		return Stored{}, false
 	case seg[5] == fileDownload:
 		return Stored{Package: pkg, Version: seg[4], Document: fileDownload}, true
+	case seg[5] == fileLocation:
+		// the upstream's download answer a remote stores (R-TF-017)
+		return Stored{Package: pkg, Version: seg[4], Document: fileLocation}, true
 	case seg[5] == archiveFile(ArchiveZip):
 		return Stored{Package: pkg, Version: seg[4], Archive: ArchiveZip}, true
 	case seg[5] == archiveFile(ArchiveTarGz):

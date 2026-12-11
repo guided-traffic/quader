@@ -233,11 +233,15 @@ func (f Format) Routes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.signingKey,
 		},
 	}
-	// Every class answers the service discovery, which names what the repository serves. The registry protocols, the publish and the
+	// Every class answers the service discovery, which names what the repository serves. The provider protocol, the publish and the
 	// signing key are a local repository's; a remote serves its upstream's providers through the network mirror, as they keep the
-	// upstream's host in their address (R-TF-015, Q-TF-11).
+	// upstream's host in their address (R-TF-015, Q-TF-11), and its upstream's modules through the module protocol (R-TF-017).
 	for i := range routes {
-		if routes[i].Name != RouteDiscovery {
+		switch routes[i].Name {
+		case RouteDiscovery:
+		case RouteModuleVersions, RouteModuleDownload, RouteModuleArchive:
+			routes[i].Classes = []formats.Class{formats.Local, formats.Remote}
+		default:
 			routes[i].Classes = []formats.Class{formats.Local}
 		}
 	}
@@ -411,7 +415,8 @@ func (Format) Classify(p formats.Path) formats.PathInfo {
 		case s.Document == fileDownload:
 			return formats.PathInfo{Kind: formats.PathVolatile, Package: s.Package, Version: s.Version}
 		default:
-			return formats.PathInfo{Kind: formats.PathMetadata, Package: s.Package}
+			// a version list; a remote's stored download answer is metadata of its version (R-TF-017)
+			return formats.PathInfo{Kind: formats.PathMetadata, Package: s.Package, Version: s.Version}
 		}
 	}
 	if s, ok := ParseMirrorPath(p.Path); ok && !p.Folder {

@@ -8,12 +8,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 )
 
 // discoveryDocument is the service discovery document of R-TF-002: the service URLs are paths below the repository's address, which
@@ -38,13 +36,18 @@ func (f Format) discovery(ctx context.Context, rq *formats.Request, w http.Respo
 }
 
 // servicesOf names the services a repository of the class serves below its address base. A local repository serves both registry
-// protocols. A remote serves neither yet: its providers keep the upstream's host in their address and are installed through the network
-// mirror (R-TF-015, Q-TF-11), which a client's configuration names and no discovery document announces.
+// protocols. A remote serves its upstream's modules through the module protocol (R-TF-017); its providers keep the upstream's host in
+// their address and are installed through the network mirror (R-TF-015, Q-TF-11), which a client's configuration names and no discovery
+// document announces.
 func servicesOf(class formats.Class, base string) discoveryDocument {
-	if class != formats.Local {
-		return discoveryDocument{}
+	modules := base + protocolV1 + dirModules + "/"
+	switch class {
+	case formats.Local:
+		return discoveryDocument{Modules: modules, Providers: base + protocolV1 + dirProviders + "/"}
+	case formats.Remote:
+		return discoveryDocument{Modules: modules}
 	}
-	return discoveryDocument{Modules: base + protocolV1 + dirModules + "/", Providers: base + protocolV1 + dirProviders + "/"}
+	return discoveryDocument{}
 }
 
 // repositoryPath is the path of the repository's address: "/api/terraform/infra/tf-local/".
@@ -84,6 +87,9 @@ func (f Format) versions(ctx context.Context, rq *formats.Request, w http.Respon
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Path: VersionsDocumentPath(pkg), Actions: readAction()}); err != nil {
 		return err
 	}
+	if rq.Repo.Class == formats.Remote {
+		return f.remoteModuleVersions(ctx, rq, w, m)
+	}
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
 	if err != nil {
 		return err
@@ -95,16 +101,7 @@ func (f Format) versions(ctx context.Context, rq *formats.Request, w http.Respon
 	for _, v := range live {
 		vs = append(vs, v.Version)
 	}
-	slices.SortFunc(vs, func(a, b string) int { return version.Compare(b, a) })
-	doc := versionsDocument{Modules: []moduleVersions{{Versions: make([]versionEntry, 0, len(vs))}}}
-	for _, v := range vs {
-		doc.Modules[0].Versions = append(doc.Modules[0].Versions, versionEntry{Version: v})
-	}
-	body, err := json.Marshal(doc)
-	if err != nil {
-		return err
-	}
-	return writeDocument(rq, w, http.StatusOK, body)
+	return writeModuleVersions(rq, w, vs)
 }
 
 // download is GET v1/modules/<ns>/<name>/<system>/<version>/download (R-TF-005, Q-TF-5): 204 with X-Terraform-Get, the absolute address
@@ -114,6 +111,9 @@ func (f Format) download(ctx context.Context, rq *formats.Request, w http.Respon
 	pkg, ver := m.Package(), rq.Params.Get(paramVersion)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: DownloadPath(pkg, ver), Actions: readAction()}); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Remote {
+		return f.remoteModuleDownload(ctx, rq, w, m, ver)
 	}
 	typ, found, err := storedArchive(ctx, rq, pkg, ver)
 	if err != nil {
@@ -171,6 +171,9 @@ func (f Format) archive(ctx context.Context, rq *formats.Request, w http.Respons
 	path := ArchivePath(pkg, ver, rq.Params.Get(paramArchive))
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: path, Actions: readAction()}); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Remote {
+		return f.remoteArchive(ctx, rq, w, path)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {

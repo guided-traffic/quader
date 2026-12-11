@@ -1,9 +1,9 @@
 # Terraform: modules, providers, the signing key, discovery and the download grant
 
 Status: built for the local class's modules and providers ([R-TF-002 to R-TF-008, R-TF-010 and
-R-TF-011](../spec/formats/terraform.md)), and the remote class's providers through the network mirror (R-TF-015 to R-TF-019); the
-developer view is [terraform.md](../developer/terraform.md). Remote modules, virtual repositories and key rotation are specified on the
-same spec page and are not built; this page covers what runs.
+R-TF-011](../spec/formats/terraform.md)), the key rotation (R-TF-021), and the remote class: its providers through the network mirror
+(R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017); the developer view is [terraform.md](../developer/terraform.md).
+Virtual repositories are specified on the same spec page and are not built; this page covers what runs.
 
 Perspective: what a caller can put into a local Terraform repository through the two upload routes, what stands between an uploaded
 archive or provider release and the stored rows, what Quader signs and with which key, where that key lives, what a reader gets back on a
@@ -207,6 +207,43 @@ download answer ──keys──▶ signature over SHA256SUMS ──▶ line of 
 - The version's row names the fingerprint of the key that verified its `SHA256SUMS` (`tf_versions.signed_by`), none for an upstream that
   returned no keys.
 
+## A remote's modules
+
+A remote answers its upstream's module protocol ([R-TF-017](../spec/formats/terraform.md#r-tf-017--remote-modules)). The upstream's
+download answer names where a version's source lies; Quader stores that answer as a document of the remote and decides by its form
+([module_location.go](../../internal/formats/terraform/module_location.go), Q-TF-60):
+
+```
+ upstream download answer ──▶ AcceptResponse: {"location": …} (bounded, no control character) ──▶ stored as metadata
+      │
+      ├─ git::https://github.com/<o>/<r>?ref=<ref> ──▶ URL map: archive.tar.gz ◀── https://codeload.github.com/<o>/<r>/tar.gz/<ref>
+      │      answer: <repo URL>…/archive.tar.gz?<grant>            fetched once through the remote's egress (codeload.github.com must be
+      │                                                            the upstream's host or an extra host; no credential goes there)
+      │      rewritten as it arrives without its one top directory, each entry checked as an upload's is, then stored with the
+      │      version's rows
+      │
+      └─ every other location ──▶ answered unchanged: the client fetches it itself (H-2963)
+```
+
+**What a translation cannot do.** It never changes the tree a configuration installs: only a GitHub repository at one ref with nothing
+else in its address is translated, and its `ref` must be a name codeload's path carries as it is (no `..`, no leading `-`, no escaped
+segment), so the codeload address is built from validated parts only and names no other host or path. The location is the upstream's
+word: a compromised or hostile upstream can name any GitHub repository, as it could for a client without Quader; Quader fetches from
+`codeload.github.com` only, and only where the remote's egress rules let it.
+
+**The fetched archive.** It is untrusted input like an upload, and Quader rewrites it
+([module_repack.go](../../internal/formats/terraform/module_repack.go), Q-TF-61): the shared tar reader refuses links, devices and names
+outside the archive and passes over only the PAX global header of `git archive` (Q-TF-65), the format's bounds (entries, expanded bytes,
+compression ratio, time) apply to the stream, every entry must lie in one top directory, the form GitHub serves, and the stored archive
+holds each entry one level higher with its permission bits and no other header field of the upstream's. The rewrite streams and keeps
+nothing in memory; the engine answers the client only once the rewritten archive is stored and inspected again. A refusal is
+`502 upstream_failed` naming the rule; nothing is stored and the next request fetches again. No digest binds the fetch (H-2965); a remote with `checksumPolicy: require` therefore refuses every module archive (Q-TF-63).
+
+**What a reader gets.** The download answer, the version list and the archive are each a `read` on the module's path, decided as every
+read; the archive's URL carries the token's grant as a local repository's does. A remote's delivery rules (its include and exclude
+patterns) refuse a version or a module before the upstream is asked (Q-TF-64). Once stored, an archive is served by Quader's
+permissions alone, whatever the upstream allowed.
+
 ## What this does not cover
 
 ### H-2961 · A download grant works for whoever holds its URL until it expires
@@ -278,3 +315,25 @@ Live with R-TF-016 (TF-6). The keys are the download answer's own, as for a clie
 that the upstream signed what it served, not who published the provider. A registry that is compromised or serves a provider under a
 publisher's name with its own key passes, and the version is stored and served to every reader of the remote. A remote pins no key of a
 publisher.
+
+### H-2963 · Remote module locations outside GitHub bypass Quader
+
+Live with R-TF-017 (TF-7). A module of a remote whose upstream location is not a translated GitHub source (another Git host, a
+subdirectory of a GitHub repository, S3, GCS, a URL of the upstream's own) is answered with the upstream's location unchanged, and the
+client fetches it from there: no cache, no malware scan, no delivery rule on the archive, and an installation without internet access
+fails at that fetch. The version list and the download answer still pass Quader's read and delivery rules. Real for modules of the public
+registries hosted elsewhere and for registries that serve their own archives (GitLab's, HCP Terraform, another Quader).
+
+### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
+
+Live with R-TF-017 (TF-7). The registries announce no digest for a module, only a location. A location pinned to a commit (`ref=<sha>`, the
+form the sample answers carry) fixes the content; a location naming a tag or a branch is cached as it was at the first fetch, and a
+poisoned first fetch (a hostile codeload answer the remote's TLS accepted, a tag moved before it) is kept and served to every later
+reader. The archive's checks of R-TF-004 bound what such an archive can be, not what its configuration does.
+
+### H-3046 · A passed-through location is served from the stored download answer until it is revalidated
+
+Live with R-TF-017 (TF-7). A location Quader passes through is read from the stored download answer, which the remote revalidates after
+its metadata period (600 s by default for Terraform). A location that expires sooner, such as a signed URL of HCP Terraform or the
+grant of another Quader (300 s by default), is handed to a client after it expired, and the client's fetch fails until the next
+revalidation. A remote whose upstream answers such locations needs a metadata period below their lifetime.

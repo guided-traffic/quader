@@ -202,18 +202,31 @@ func providerZip(typ, version string, p Platform) ([]byte, error) {
 
 // moduleArchive is the tar.gz the codeload route answers for a module version: one top directory <repo>-<ref>/ with main.tf, as
 // GitHub's archives have.
-func moduleArchive(m *moduleDef, version string) ([]byte, error) {
+// With loose, a file lies at the archive's root beside the top directory.
+func moduleArchive(m *moduleDef, version string, loose bool) ([]byte, error) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	gz.ModTime = zipTime
 	tw := tar.NewWriter(gz)
+	// git archive writes a PAX global header with the commit first, and codeload's archives carry it.
+	if err := tw.WriteHeader(&tar.Header{
+		Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader,
+		PAXRecords: map[string]string{"comment": m.ref(version)},
+	}); err != nil {
+		return nil, err
+	}
 	top := m.repo + "-" + m.ref(version) + "/"
 	body := fmt.Sprintf("# %s %s, a fixture of the Terraform test upstream.\noutput \"version\" {\n  value = %q\n}\n", m.path(), version, version)
-	for _, e := range []struct {
+	entries := []struct {
 		name string
 		body string
 		dir  bool
-	}{{top, "", true}, {top + "main.tf", body, false}} {
+	}{{top, "", true}, {top + "main.tf", body, false}}
+	if loose {
+		entries = append(entries, entries[1])
+		entries[2].name = "main.tf"
+	}
+	for _, e := range entries {
 		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
 		if e.dir {
 			h.Typeflag, h.Mode = tar.TypeDir, 0o755

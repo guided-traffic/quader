@@ -5,9 +5,10 @@ the local class with modules (TF-3) and providers (TF-4): the publish of a modul
 bound to the repository and by path, the module and provider registry protocols with the download grant on every URL a client fetches
 without its credential, the repository's signing key, delete, restore and the reindex of modules; and the client surface of both (TF-5):
 the snippets on the bound host, the CI snippet, the bound host in the repository's read, the screens with the signing-key panel and a
-provider's platforms, and the e2e set with three clients; and the remote class for providers (TF-6): a remote of a registry serves its
-upstream's providers through the network mirror protocol, each version verified before a zip is fetched. A remote's modules (TF-7) and
-virtual repositories are not built yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+provider's platforms, and the e2e set with three clients; the key rotation (TF-9); and the remote class: a remote of a registry
+serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched (TF-6), and its
+upstream's modules, a GitHub source kept as a stored archive (TF-7, [below](#a-remotes-modules)). Virtual repositories are not built
+yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
@@ -130,6 +131,10 @@ flowchart LR
   dropped is served from the rows and files the remote holds.
 - **The token reaches the registry only.** A remote's credential goes to the upstream's registry host, never to the release hosts the
   download answers name (`extraHosts` admits them as fetch targets).
+| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseGitHubLocation` (the two forms Q-TF-60 translates), the codeload address |
+| [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of a GitHub archive), the archive's gate and the inspection of the stored archive |
+| [module_repack.go](../../internal/formats/terraform/module_repack.go) | `acceptGitHubArchive`: codeload's archive rewritten as it arrives, without its top directory and the PAX global header, each entry checked and kept with its mode (Q-TF-61, Q-TF-65); the bounded reader's option `GlobalHeaders` is in [untrusted/tar.go](../../internal/formats/untrusted/tar.go) |
+| [remote_module_handlers.go](../../internal/formats/terraform/remote_module_handlers.go) | The module routes of a remote (version list, download answer, archive) and `commitRemoteModule`, the commit of a fetched archive |
 
 ## The signing key
 
@@ -219,6 +224,53 @@ under any key of the repository, retired ones included; that key becomes `signed
 manifest or default to `["5.0"]`. It then adds the signature of every key that signs now and is missing (`cosign`), and raises the
 package's revision when it changed anything. The result counts `providersRead`, `providersWritten` and `providersSkipped`.
 
+## A remote's modules
+
+A remote serves its upstream's modules through the same three routes as a local repository (R-TF-017); `handlers.go` branches on the
+class at the top of each. The remote engine stores every upstream answer below the module's folder; the adapter of `remote.go` dispatches a
+module path to `remote_modules.go` in `upstreamURL`, `AcceptResponse`, `PrepareFill`, `BeforeArtifact`, `InspectsFill` and `InspectFill`,
+and `commitFill` of `mirror_handlers.go` hands a fetched archive to `commitRemoteModule`.
+
+| Stored path | Upstream | Kind |
+|---|---|---|
+| `modules/<ns>/<name>/<system>/versions` | `<modules.v1><ns>/<name>/<system>/versions` | metadata |
+| `modules/<ns>/<name>/<system>/<version>/location` | `…/<version>/download`; stored as `{"location":…}` (`acceptLocation`) | metadata |
+| `modules/<ns>/<name>/<system>/<version>/archive.tar.gz` | the URL map's codeload address, which `prepareModule` recorded from the stored location | artifact |
+
+```mermaid
+sequenceDiagram
+  participant C as terraform / tofu
+  participant Q as Quader (remote)
+  participant U as upstream registry
+  participant G as codeload.github.com
+  C->>Q: GET v1/modules/acme/network/aws/versions
+  Q->>U: GET …/versions (stored, revalidated)
+  Q-->>C: the upstream's versions and the held ones, delivery rules applied
+  C->>Q: GET …/1.0.0/download
+  Q->>U: GET …/1.0.0/download (204 X-Terraform-Get, stored as location)
+  Q-->>C: 204 X-Terraform-Get: <repo URL>…/archive.tar.gz?qdr_…
+  C->>Q: GET …/archive.tar.gz?qdr_… (no credential)
+  Q->>G: GET /acme/terraform-aws-network/tar.gz/<ref> (once)
+  Q-->>C: the archive without its top directory, checked and stored
+```
+
+- **The download answer's route stays volatile.** The kit holds a volatile route's canonical path to `PathVolatile`, so the upstream's
+  answer is stored under its own path, `…/<version>/location`, which `Classify` makes metadata of the version.
+- **A held archive needs no upstream.** `holdsArchive` reads the format's rows (`Store.Held`); a version with a live `archive.tar.gz` is
+  answered with Quader's address before the stored location is read.
+- **The archive's commit** creates or links the generic version (the archive its lead, `{"archive":"tar.gz"}`), sets the properties and
+  writes `tf_versions` and `tf_files` with `Store.PutVersion`; it claims no name and records no publish.
+- **The archive is stored without GitHub's top directory.** Both clients join the subdirectory of a registry module's `X-Terraform-Get`
+  as written and expand no glob (`//*` failed with both, Q-TF-61), so `AcceptResponse` wraps codeload's body in `stripTopDirectory`: a
+  goroutine reads it through the bounded tar reader and writes a new tar.gz into a pipe, each entry one level higher with its mode and
+  the epoch as its time. The announced length is dropped, so the engine holds the client's answer until the item is stored, and a
+  refusal is a `502`. A direct `http://…/archive.tar.gz//*?…` source does expand the glob (a local run of Terraform 1.17.3); the
+  registry path does not.
+- **A module needs `codeload.github.com` in the remote's egress**: the upstream's host or an extra host (the presets carry it).
+
+The guide of a remote says what a team writes in `source`: the remote's bound host, `<host>/<ns>/<name>/<system>`, with a `version`
+constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
+
 ## Tests
 
 | Tier | Where | Run time [V, 2026-12-10, development machine] | Data |
@@ -229,6 +281,9 @@ package's revision when it changed anything. The result counts `providersRead`, 
 | Unit | [mirror_verify_test.go](../../internal/formats/terraform/mirror_verify_test.go), [remote_fixture_test.go](../../internal/formats/terraform/remote_fixture_test.go), the kit's remote checks | under 1 s | a generated release of a few hundred bytes signed by the fixture key and by a stray key |
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote) (shard c) | 10.95 s for the package | the stub registry of [test/terraformstub](../../test/terraformstub) in process: one provider, two platforms, zips of a few hundred bytes |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
+| Unit and kit | `remote_modules_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location table |
+| Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) (shard c) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 300 bytes |
+| e2e | `TestTerraformRemoteModules` of the set `terraform` | 1.0 s, two `init` of 0.18 to 0.30 s; the stub's step 8 s warm, 18 s cold ([e2e.md](e2e.md#the-terraform-tests)) | the stub of `deploy/dev/terraformstub.yaml`; two `init` of one module of about 300 bytes |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery
 document on the bound endpoint, both archives through their grants without a header, the refusal after the token's revocation, and an
@@ -245,18 +300,3 @@ Terraform and the newest OpenTofu against `tf-registry.quader.localhost`: two mo
 the repository's key ID; and the case of the download limits against `tf-limits.quader.localhost` (15.4 s of tests, under 3 KB).
 `TestTerraformMirror` of the same set installs a provider of the stub registry through a remote's mirror with the newest Terraform and
 OpenTofu (2.1 s); the remote's verification and refusals are the integration area `terraformremote`'s.
-
-## What TF-7 builds on
-
-- **The remote class is registered for the format.** The descriptor declares it, the adapter reads the upstream's discovery document
-  (both `providers.v1` and `modules.v1`), and `upstreamURL` maps every stored path to the upstream's address; a module's paths are the
-  next case of that map, not a second adapter.
-- **Discovery answers on a remote too.** `servicesOf` gives a remote an empty document today
-  ([Q-TF-44](../spec/formats/terraform.md#q-tf-44--a-remote-answers-service-discovery-with-an-empty-document-until-it-serves-modules));
-  TF-7 adds `modules.v1` there when the remote serves modules.
-- **The commit of a fetched file refuses what it does not know.** `commitFill` records what `InspectFill` found (`*mirrorZip` today) and
-  refuses any other file with `upstream_failed`; a module archive is one more case of `InspectFill`'s payload and of `commitFill`'s switch.
-- **The rows are shared.** A remote's versions are written to `tf_versions` and `tf_files` with the kind of the version; a module version
-  of a remote needs no migration (00233 left `signed_by` required for no module).
-- **The setup and the guide are per class.** A remote's snippets and guide sections carry `Classes: remote` and name providers through
-  the mirror; a module's snippets of a remote are added beside them.

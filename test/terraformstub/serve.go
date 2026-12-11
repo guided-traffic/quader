@@ -290,7 +290,7 @@ func (s *Server) serveCodeload(w http.ResponseWriter, r *http.Request, seg []str
 		writeText(w, http.StatusNotFound, "not found")
 		return
 	}
-	body, err := moduleArchive(m, v)
+	body, err := moduleArchive(m, v, listed(s.Mode().LooseArchive, m.path()))
 	if err != nil {
 		writeText(w, http.StatusInternalServerError, err.Error())
 		return

@@ -71,11 +71,15 @@ func discoveryOf(rc formats.RemoteContext) (*upstreamDiscovery, error) {
 }
 
 // upstreamURL is the upstream's address of a stored path: the discovery document at the host's root, a provider's paths below the
-// providers.v1 base. A zip, SHA256SUMS and its signature are addressed by the URL map, which the download answer filled; the address
-// built here is the default the map replaces. A path of another host than the upstream's is no path of the remote.
+// providers.v1 base, a module's below modules.v1 (moduleUpstreamURL). A zip, SHA256SUMS and its signature are addressed by the URL map,
+// which the download answer filled; the address built here is the default the map replaces. A path of another host than the upstream's
+// is no path of the remote.
 func upstreamURL(rc formats.RemoteContext, p formats.Path) (*url.URL, error) {
 	if p.Path == UpstreamDiscoveryPath {
 		return discoveryURL(rc.Upstream), nil
+	}
+	if u, ok, err := moduleUpstreamURL(rc, p); ok {
+		return u, err
 	}
 	s, ok := ParseMirrorPath(p.Path)
 	host, hostOK := UpstreamHostname(rc.Upstream)
@@ -112,14 +116,24 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
-	if s, ok := ParseMirrorPath(p.Path); p.Path == UpstreamDiscoveryPath || (ok && s.Document != "") {
+	if s, ok := ParseMirrorPath(p.Path); p.Path == UpstreamDiscoveryPath || (ok && s.Document != "") || isModuleDocument(p) {
 		req.Header.Set("Accept", "application/json")
 	}
 	return req, nil
 }
 
 // AcceptResponse takes every answer the engine accepts: the documents are checked by PrepareFill, a zip against its verified SHA-256.
-func (remoteAdapter) AcceptResponse(formats.Path, *http.Response) error { return nil }
+// A module's download answer is turned into the stored {"location": …} first, as the upstream sends it in a header (acceptLocation);
+// a module's GitHub archive is rewritten without its top directory as it arrives (acceptGitHubArchive).
+func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
+	switch {
+	case isModuleLocation(p):
+		return acceptLocation(resp)
+	case isRemoteModuleArchive(p):
+		acceptGitHubArchive(p, resp)
+	}
+	return nil
+}
 
 // maxSignatureBytes bounds the upstream's signature over SHA256SUMS.
 const maxSignatureBytes = 64 << 10
@@ -141,6 +155,9 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		}
 		_, err := parseUpstreamDiscovery(doc, rc.Upstream)
 		return formats.Prepared{}, err
+	}
+	if isModuleDocument(p) {
+		return prepareModule(p, doc)
 	}
 	s, ok := ParseMirrorPath(p.Path)
 	if !ok {
@@ -194,6 +211,9 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 // read through the engine and verified, the version's row records the key that signed it, and the zip's SHA-256 from the verified
 // SHA256SUMS is the digest the engine holds the download to. A failed check answers 502 and the zip is not fetched.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+	if m, ok := ParsePath(p.Path); ok && m.Archive != "" {
+		return moduleBeforeArtifact(ctx, h, rq, p)
+	}
 	s, ok := ParseMirrorPath(p.Path)
 	if !ok || s.Kind != providerFileZip {
 		return formats.Digests{}, nil
@@ -277,8 +297,11 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 	return formats.ProbeFiles(p), nil
 }
 
-// InspectsFill reads every zip a remote stores.
+// InspectsFill reads every zip and every module archive a remote stores.
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
+	if isRemoteModuleArchive(p) {
+		return true
+	}
 	s, ok := ParseMirrorPath(p.Path)
 	return ok && s.Kind == providerFileZip
 }
@@ -287,6 +310,9 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // providerZipLimits) and computes its h1: hash, which the version document names beside zh: once the zip is stored (R-TF-015). Its
 // SHA-256 was compared with the verified SHA256SUMS while it was fetched.
 func (remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+	if isRemoteModuleArchive(p) {
+		return inspectRemoteModule(ctx, sp, Format{}.Descriptor().Limits, p)
+	}
 	s, ok := ParseMirrorPath(p.Path)
 	if !ok || s.Kind != providerFileZip {
 		return nil, nil

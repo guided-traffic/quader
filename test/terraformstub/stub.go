@@ -60,7 +60,8 @@ type Config struct {
 	Logger *slog.Logger
 }
 
-// Mode holds the failure switches. A list names providers ("<ns>/<type>") and applies to every version of each.
+// Mode holds the failure switches. A list names providers ("<ns>/<type>"), or modules ("<ns>/<name>/<system>") where it says so, and
+// applies to every version of each.
 type Mode struct {
 	// AlteredZip serves zips whose bytes differ from the SHA256SUMS line and the download answer's shasum.
 	AlteredZip []string `json:"alteredZip,omitempty"`
@@ -71,6 +72,8 @@ type Mode struct {
 	// NoKeys returns no key in the download answers, as an upstream that signs nothing does (registry.opentofu.org for some
 	// providers); SHA256SUMS and its signature are still served.
 	NoKeys []string `json:"noKeys,omitempty"`
+	// LooseArchive names modules whose codeload archive has a file at its root beside the top directory, which no GitHub archive has.
+	LooseArchive []string `json:"looseArchive,omitempty"`
 	// Down answers 503 to every request but the control API's.
 	Down bool `json:"down,omitempty"`
 }
@@ -78,7 +81,7 @@ type Mode struct {
 func (m Mode) clone() Mode {
 	return Mode{
 		AlteredZip: slices.Clone(m.AlteredZip), AlteredSums: slices.Clone(m.AlteredSums), UnknownKey: slices.Clone(m.UnknownKey),
-		NoKeys: slices.Clone(m.NoKeys), Down: m.Down,
+		NoKeys: slices.Clone(m.NoKeys), LooseArchive: slices.Clone(m.LooseArchive), Down: m.Down,
 	}
 }
 

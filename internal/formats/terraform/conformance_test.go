@@ -167,7 +167,7 @@ func conformance() formattest.Fixture {
 			{Name: "provider SHA256SUMS.sig", Path: "v1/" + sums + ".sig", Seed: provider(true, "0.3.0")},
 			{Name: "provider zip of an unknown version", Path: "v1/providers/acme/inventory/9.9.9/terraform-provider-inventory_9.9.9_linux_amd64.zip", Status: http.StatusNotFound},
 			{Name: "signing key", Path: SigningKeyPath},
-		}, remoteContent()...),
+		}, append(remoteContent(), remoteModuleContent()...)...),
 		Changes: []formattest.ChangeCase{
 			{Name: "a first publish (OnCommit)", Package: "acme/network/aws", Do: do(publishModule("1.0.0", "module.tar.gz"))},
 			{Name: "a later version (OnCommit)", Package: "acme/network/aws", Seed: seed("1.0.0"), Do: do(publishModule("1.1.0", "module.zip"))},

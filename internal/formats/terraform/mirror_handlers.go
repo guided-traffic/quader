@@ -320,8 +320,11 @@ func commitFill(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEv
 	if c.Inspection != nil {
 		payload = c.Inspection.Payload
 	}
-	if z, ok := payload.(*mirrorZip); ok {
+	switch z := payload.(type) {
+	case *mirrorZip:
 		return commitMirrorZip(ctx, tx, st, c, z)
+	case *remoteModuleArchive:
+		return commitRemoteModule(ctx, tx, st, c, z)
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A remote Terraform repository stores no file of this kind: "+c.Path.Path+".")
 }

@@ -1,15 +1,16 @@
 //go:build integration
 
 // Package terraformremote tests the remote class of the Terraform format against the integration stack and the counting test upstream
-// of test/terraformstub (formats/terraform.md R-TF-015, R-TF-016, R-TF-018): the network mirror's documents and zips of a remote, the
+// of test/terraformstub (formats/terraform.md R-TF-015 to R-TF-019): the network mirror's documents and zips of a remote, the
 // verification of a version before its zip is stored and the refusal of each failure, the versions a remote holds after its upstream
-// dropped them, the probe that starts the background download, the connection test of an upstream and the purger of a restore. The
-// documents' shapes, the grammars and the verification's branches are the unit tests' and the kit's. The stub runs in the test process
+// dropped them, the probe that starts the background download, the connection test of an upstream and the purger of a restore; and the
+// modules of a remote, whose GitHub source is kept as a stored archive (modules_test.go). The documents' shapes, the grammars, the
+// location forms and the verification's branches are the unit tests' and the kit's. The stub runs in the test process
 // on TLS with its four host names; the replicas reach them through app.Options.DialOverride, and the egress rules admit the loopback
 // address the stub listens on, as an operator would.
 //
 // What these tests do not prove, and who does: that Terraform and OpenTofu install through the mirror (`terraform init` with a
-// provider_installation block), which is the e2e set `terraform`.
+// provider_installation block) and a remote's module, which is the e2e set `terraform`.
 package terraformremote
 
 import (

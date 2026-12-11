@@ -47,6 +47,8 @@ type Entry struct {
 	Target string
 	// Linkname is the target as the link spells it, for a format that checks the steps of the resolution and not only its end.
 	Linkname string
+	// Mode is the permission and mode bits of the header, for a format that writes the entry again.
+	Mode int64
 }
 
 // TarOption changes what a [TarReader] admits. The bounds are not options: they are the [Limits].
@@ -57,6 +59,11 @@ type TarOption func(*TarReader)
 // with an absolute target or one that leaves the archive stays refused, and so does every hard link. The reader never follows a link: it
 // hands the entry out with its [Entry.Target], and a link counts against Limits.Entries like any entry.
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
+
+// GlobalHeaders passes over a PAX global header (type "g"): the header `git archive` writes first, with the commit in its comment, so
+// GitHub's archives of a ref start with one (Q-TF-65). It has no content and names no file; it counts against Limits.Entries like any
+// entry and is never handed out. Without the option it is refused as an entry of an unsupported type.
+func GlobalHeaders() TarOption { return func(t *TarReader) { t.globals = true } }
 
 // Uncompressed reads a plain tar instead of a gzip-compressed one, with every other rule and bound alike: the uncompressed database
 // freshclam keeps (a ClamAV .cld, formats/clamav.md R-CLAMAV-003) is one.
@@ -103,6 +110,7 @@ type TarReader struct {
 	started  bool
 	done     bool
 	symlinks bool
+	globals  bool
 	plain    bool
 	entries  int
 	regular  int
@@ -142,6 +150,12 @@ func (t *TarReader) Next() (Entry, error) {
 		}
 	}
 	hdr, err := t.tr.Next()
+	for err == nil && t.globals && hdr.Typeflag == tar.TypeXGlobalHeader {
+		if t.entries++; t.entries > t.l.Entries {
+			return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
+		}
+		hdr, err = t.tr.Next()
+	}
 	if errors.Is(err, io.EOF) {
 		if err := t.finish(); err != nil {
 			return Entry{}, t.classify(err)
@@ -227,7 +241,7 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		return Entry{}, Refused(fmt.Sprintf("entry %q has a negative size", shorten(h.Name)))
 	}
 	if target != "" {
-		return Entry{Name: h.Name, Link: true, Target: target, Linkname: h.Linkname}, nil
+		return Entry{Name: h.Name, Link: true, Target: target, Linkname: h.Linkname, Mode: h.Mode}, nil
 	}
 	if !dir {
 		t.regular++
@@ -235,7 +249,7 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 			return Entry{}, TooLarge(fmt.Sprintf("the archive unpacks to more than %d bytes", t.l.StreamBytes))
 		}
 	}
-	return Entry{Name: h.Name, Size: h.Size, Dir: dir}, nil
+	return Entry{Name: h.Name, Size: h.Size, Dir: dir, Mode: h.Mode}, nil
 }
 
 // containedTarget resolves the target of a symbolic link against the link's own directory and refuses a target that is empty,
