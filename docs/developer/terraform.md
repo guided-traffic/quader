@@ -181,10 +181,12 @@ Terraform and the newest OpenTofu against `tf-registry.quader.localhost` (6.7 s 
 
 - **TF-5's provider part:** the key panel reads `listTerraformSigningKeys` (above); the e2e set publishes with the multipart request
   of R-TF-006 (the part names are free, the file names decide) and installs a two-platform provider.
-- **TFP-6 (the provider's release upload):** `PUT /api/terraform/<project>/<key>/upload/providers/<ns>/<type>/<version>`, multipart
-  with the zips as GoReleaser names them (`terraform-provider-<type>_<version>_<os>_<arch>.zip`),
-  `terraform-provider-<type>_<version>_manifest.json` and, when the release is signed, `…_SHA256SUMS` and `…_SHA256SUMS.sig`; `201`
-  for a new version, `200` for the same zips again, so a retried release step is safe.
+- **TFP-6 (the provider's release upload), built:** `PUT /api/terraform/<project>/<key>/upload/providers/<ns>/<type>/<version>`, multipart
+  with the zips (`terraform-provider-<type>_<version>_<os>_<arch>.zip`), `terraform-provider-<type>_<version>_manifest.json` and the
+  release's unsigned `…_SHA256SUMS`, which the upload compares with the bytes it received; `201` for a new version, `200` for the same
+  zips again, so a retried release step is safe. [terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh)
+  sends Quader's own provider as `quader/quader`; `TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts` runs it against this format's
+  handler ([terraform-provider.md](terraform-provider.md#the-release)).
 - **TF-5 (client surface), built for modules:** the CLI configuration expands no variable, so the snippets put the token into
   `TF_TOKEN_<host>` or have the shell write the block with the token expanded; the e2e set proves that every client's request of a module
   with upper case, `_` and `-` in its address reaches the folded package and that each client reads the archive through its grant; the

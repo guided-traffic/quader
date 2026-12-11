@@ -2,8 +2,9 @@
 
 Status: specified 2026-12-10; the provider's core is built (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version warning of
 R-TFP-002, the data source `quader_project` of R-TFP-010) and the repositories (TFP-4: R-TFP-007, R-TFP-008, the repository data
-sources of R-TFP-010), and the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010); the rest
-is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17 and Q-TFP-21 to Q-TFP-27 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
+sources of R-TFP-010), the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010), and the
+release and the documentation (TFP-6: R-TFP-002); the rest is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17, Q-TFP-21 to
+Q-TFP-27 and Q-TFP-35 to Q-TFP-38 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
 [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
@@ -127,24 +128,39 @@ Acceptance criteria:
 ### R-TFP-002 · Versions, release and documentation
 Priority: **P1** · Covers: quader-only
 
-Built in part (TFP-3): the version warning at configure (`versionWarning` in [provider.go](../../internal/tfprovider/provider.go),
-`TestR_TFP_002_ADifferentServerVersionWarns`). Not built: the release and the documentation (TFP-6).
+Built (TFP-3): the version warning at configure (`versionWarning` in [provider.go](../../internal/tfprovider/provider.go),
+`TestR_TFP_002_ADifferentServerVersionWarns`).
+Built (TFP-6, 2026-12-11): the release files ([terraform-provider.sh](../../hack/release/terraform-provider.sh)), their publish
+([terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh)), the job `terraform-provider` of
+[build.yml](../../.github/workflows/build.yml), and the documentation ([internal/tools/tfdocs](../../internal/tools/tfdocs/main.go) into
+[terraform/provider/docs](../../terraform/provider/docs/index.md), checked by `make generate-check`);
+`TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts`, `TestR_TFP_002_WithoutTheVariablesThePublishSendsNothing`,
+`TestR_TFP_002_TheDocumentationsSchemaIsTerraformsForm`. Not built: an installation with the issuer, the mapping and the repository
+the publish needs; until the owner sets them up the job attaches the files to the release and publishes nothing (Q-TFP-36).
 
 - The provider's version is Quader's: the release that tags `vX.Y.Z` builds the provider `X.Y.Z` from the same commit
   ([Q-TFP-3](#q-tfp-3--the-provider-has-quaders-version-and-warns-on-a-different-server)).
 - At configure the provider reads `GET /api/v1/system/version`. Another server version gives one warning that names both versions;
   it is not an error. A server that refuses the read (`system.public_version` off and a token that may not read it) gives no warning.
 - The release builds `terraform-provider-quader_X.Y.Z_<os>_<arch>.zip` for `linux` and `darwin` on `amd64` and `arm64` and for
-  `windows` on `amd64`, `terraform-provider-quader_X.Y.Z_SHA256SUMS`, its detached signature `…_SHA256SUMS.sig` and
-  `terraform-provider-quader_X.Y.Z_manifest.json` with `protocol_versions ["6.0"]`, the files the provider registry protocol and the
-  public registries ask for ([publishing](https://developer.hashicorp.com/terraform/registry/providers/publishing),
-  [protocol](https://developer.hashicorp.com/terraform/internals/provider-registry-protocol)). It attaches them to the GitHub release
-  and publishes them to the Terraform repository of Quader's own installation through the Terraform format's upload.
+  `windows` on `amd64`, `terraform-provider-quader_X.Y.Z_SHA256SUMS` and `terraform-provider-quader_X.Y.Z_manifest.json` with
+  `protocol_versions ["6.0"]`, the files the provider registry protocol asks for
+  ([publishing](https://developer.hashicorp.com/terraform/registry/providers/publishing),
+  [protocol](https://developer.hashicorp.com/terraform/internals/provider-registry-protocol)), reproducibly from the tag's commit. It
+  signs nothing: the installation signs `SHA256SUMS` with the repository's key and keeps the release's sums as the publisher's
+  ([Q-TFP-35](#q-tfp-35--the-release-uploads-unsigned-and-the-installation-signs)).
+- It attaches them to the GitHub release and publishes them to the Terraform repository of Quader's own installation through the
+  Terraform format's upload, as `quader/quader` ([Q-TFP-38](#q-tfp-38--the-providers-namespace-and-type-are-both-quader)), signed in with the
+  job's ID token exchanged for a CI token; the job holds no stored credential
+  ([Q-TFP-36](#q-tfp-36--the-release-job-signs-in-with-its-id-token-and-reads-the-installation-from-two-variables)). The same files
+  again answer `200`, so a job run again is safe.
 - They go to no public registry while Quader is on major version 0 (Q-TFP-10).
 - The documentation is generated by `tfplugindocs` from the schema's descriptions, templates and the examples into the registry's
   layout (`docs/index.md`, `docs/resources/`, `docs/data-sources/`, `docs/guides/`,
   [docs](https://developer.hashicorp.com/terraform/registry/providers/docs)) under `terraform/provider/docs/`; a check fails when the
-  generated files differ from the committed ones. The manual's page on provisioning links them.
+  generated files differ from the committed ones. The schema they are written from is the provider's own, read in process
+  ([Q-TFP-37](#q-tfp-37--the-documentation-is-written-from-the-providers-schema-read-in-process)). The manual's page on the provider
+  links them.
 
 Acceptance criteria:
 
@@ -483,6 +499,8 @@ Acceptance criteria:
   the pinned branch administers what the choice names (H-2982 on [ci-federation.md](ci-federation.md#what-this-does-not-cover)).
 - The state is the configuration in plain form and needs the protection of the configuration (H-2983).
 - The provider holds the token for one run and sends it only to the endpoint; it writes no file.
+- The release job holds no stored credential: its ID token is exchanged for a CI token that may deploy into one repository and is
+  revoked when the step ends (Q-TFP-36); whoever may create a release tag decides what it publishes (H-3034).
 
 ## Tests
 
@@ -492,6 +510,8 @@ Acceptance criteria:
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 30 measured for the eight tests of TFP-3 to TFP-5 (7 the two of TFP-5), plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
+| Unit (`internal/formats/terraform`) | R-TFP-002: the release script with a stand-in executable for two platforms; the publish script against a TLS stand-in of GitHub's ID-token endpoint and of the installation, whose upload the format's own handler answers: `201`, Quader's sums equal the release's, the same files again `200`, the token revoked; without the variables no request | bytes: a stand-in of 28 bytes, zips of a few hundred | under 1; 0.6 and 0.2 measured |
+| Unit (`internal/tools/tfdocs`) | R-TFP-002: the documentation's schema in Terraform's JSON form; `make generate-check` compares the generated pages | in-memory schema | 0.01 measured; the generate about 1 |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 29 measured for the eight tests |
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`); drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), 2.7 for the provisioning token's, plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `projects` | R-TFP-013: the marking write and the screen's write that keeps it; who marks, the five kinds, the end with the choice ([managed_test.go](../../test/integration/projects/managed_test.go)) | ID tokens of `test/oidcstub`; no artifact | 6.8 measured for the two tests, about 5 of them the stack's start |
@@ -947,6 +967,70 @@ until the owner objects.
 
 **Applied in the spec:** R-TFP-013; `ManagedBy` in [openapi.yaml](../../api/openapi.yaml).
 
+### Q-TFP-35 · The release uploads unsigned, and the installation signs
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: R-TFP-002 first named a detached `…_SHA256SUMS.sig`. The Terraform format signs every provider version with the repository's
+own key and serves only that signature; an uploaded `SHA256SUMS` and `.sig` are kept as the publisher's files
+([Q-TF-8](formats/terraform.md#q-tf-8--quader-signs-sha256sums-with-the-repositorys-key-the-publishers-signature-is-kept-not-served)).
+
+| Option | What it takes | For | Against |
+|---|---|---|---|
+| (a) No signature in the release; the installation signs (chosen) | The release's `SHA256SUMS` goes with the zips; the upload compares it with the bytes it received | No key in the release job, nothing to rotate or leak; `terraform init` checks Quader's signature either way | The signature proves the bytes came through the installation, not from the release (H-2962 on the format's page) |
+| (b) The release signs with a GPG key held as an Actions secret | A key, its secret, `gpg` in the job | A publisher's signature kept beside the version | A stored credential in the job; no client reads the kept signature, so it protects nothing today |
+| (c) A keyless signature of the sums | A signing service and its trust anchors | No stored key | A second signature layer nobody verifies yet |
+
+**Choice:** (a). Revisited when the provider goes to a public registry (Q-TFP-10), which needs the publisher's key.
+
+**Applied in the spec:** R-TFP-002.
+
+### Q-TFP-36 · The release job signs in with its ID token and reads the installation from two variables
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it takes | For | Against |
+|---|---|---|---|
+| (a) GitHub's ID token, exchanged at the installation for a CI token (R-CI-007); `QUADER_URL` and `QUADER_TERRAFORM_REPOSITORY` as repository variables; without them a notice and no publish (chosen) | `id-token: write` on the job; a CI issuer and a mapping that grants `deploy` on the one repository | No stored credential; the token lives for the step and is revoked at its end; the mapping decides what the job may do | The installation must reach GitHub's issuer, and the owner sets up issuer and mapping once |
+| (b) A service account's token as an Actions secret | A secret, its rotation | Works without a CI issuer | A long-lived credential that outlives the release |
+| (c) The two values as secrets | | | They are not secret; a secret is masked in every log line, so the job's notices become unreadable |
+| (d) The publish fails when the variables are unset | | A missing setup is loud | Every release stays red until the installation exists |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-002.
+
+### Q-TFP-37 · The documentation is written from the provider's schema, read in process
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it takes | For | Against |
+|---|---|---|---|
+| (a) `internal/tools/tfdocs` reads the schema from the provider in process, writes it in the form of `terraform providers schema -json` and hands it to `tfplugindocs` (chosen) | A converter of about 150 lines and a test of its form | No Terraform binary and no network in `make generate`; about a second | The converter follows Terraform's JSON form by hand; its test pins the form Terraform 1.17.3 prints |
+| (b) `tfplugindocs` as it comes | It builds the provider and downloads Terraform at every run | No converter | A download in every `make generate-check` |
+| (c) The pinned Terraform's `providers schema -json` | A provider install in a temporary configuration | Terraform's own form | A build, a mirror and the binary in the generate step |
+
+**Choice:** (a). Measured once: the converter's JSON equals Terraform 1.17.3's for the whole provider.
+
+**Applied in the spec:** R-TFP-002.
+
+### Q-TFP-38 · The provider's namespace and type are both quader
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: a provider's address in a Terraform repository is `<host>/<namespace>/<type>`, the host bound to the repository (R-TF-002);
+the namespace is free, the type is the executable's `terraform-provider-<type>`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Namespace `quader`, type `quader` (chosen) | The same address in every installation, the host aside; reads as the provider's name | |
+| (b) The project's key as namespace | | The address changes with the project the owner picks for the repository |
+| (c) The GitHub organisation as namespace | The address a public registry would give later | A rename of the address when Q-TFP-10 is revisited is a change of every configuration either way |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-002.
+
 
 ## What this does not cover
 
@@ -1034,3 +1118,13 @@ writes it again for the new principal. Live since `quader_project_member` (TFP-3
 real is whoever may create a group or a service account of a deleted one's name (an administrator; a login provider's claims and SCIM
 create groups) before the pipeline's next run. What shows it: the re-grant as an add in the plan of the pipeline's log, and its audit event,
 whose actor is the job (Q-AUTHZ-447).
+
+### H-3034 · Whoever may create a release tag in the GitHub repository publishes a provider into the installation
+
+Component: the job `terraform-provider` of `build.yml` and the mapping that grants it `deploy` (Q-TFP-36). Subject: anyone with write
+access to `guided-traffic/quader` who pushes a `vX.Y.Z` tag and publishes a release. The job runs the workflow and scripts of the tag's
+commit, so such a person decides what is uploaded, and the next pipeline that raises its lock file runs it with its provisioning token
+(H-2985). The repository has no ruleset that protects its tags, so a mapping must allow unprotected refs (R-CI-011). Dormant until the
+owner sets up the issuer and the mapping; live from then on. What closes it: a tag ruleset on `v*` that lets only the release job create
+tags, and a `ref_protected: true` leaf in the mapping instead of `allow_unprotected_refs`. What shows it: the audit event of the
+exchange and of the upload, whose actor is the job.

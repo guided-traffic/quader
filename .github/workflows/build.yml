@@ -2,7 +2,8 @@
 # release.yml). The release's tag is the version: the images guidedtraffic/quader, guidedtraffic/quader-docs (the public
 # documentation site, R-ARCH-039; the Containerfile's target docs) and guidedtraffic/quader-bastion (the Bastion, R-BAS-001; the
 # target bastion) on Docker Hub for linux/amd64 and linux/arm64, built from the Containerfile, and the Helm charts quader, quader-bastion and quader-docs in the gh-pages branch (the chart repository
-# https://guided-traffic.github.io/quader/) with the release's assets.
+# https://guided-traffic.github.io/quader/) with the release's assets; and Quader's Terraform provider of the same version, attached
+# to the release and uploaded to the Terraform repository of the owner's installation (R-TFP-002).
 # docs/developer/releasing.md (The release pipeline) describes the jobs and the secrets.
 name: Release Docker & Helm
 
@@ -552,3 +553,66 @@ jobs:
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  terraform-provider:
+    name: Release the Terraform provider
+    # Independent of the image and the charts: it needs nothing of them and holds nothing back (R-TFP-002).
+    runs-on: self-hosted
+    timeout-minutes: 30
+    # contents: write attaches the files to the release; id-token: write lets the publish ask GitHub for the ID token it exchanges
+    # at the owner's installation for a CI token (R-CI-007, Q-TFP-36). The job holds no stored credential.
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        timeout-minutes: 5
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Download the Go modules of go.sum
+        timeout-minutes: 10
+        uses: ./.github/actions/go-modules
+
+      # The tag becomes the provider's version: it must be a plain vX.Y.Z (the text is not echoed).
+      - name: Check the release tag
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the release tag is not vX.Y.Z"; exit 1; }
+
+      # A zip per platform, the manifest and SHA256SUMS, built reproducibly from the tag's commit and unsigned (Q-TFP-35).
+      - name: Build the provider's release files
+        timeout-minutes: 15
+        run: hack/release/terraform-provider.sh "$GITHUB_REF_NAME" dist/terraform-provider
+
+      - name: Attach the provider's files to the release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/terraform-provider/terraform-provider-quader_*
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only when the runner lacks it, through the bounded package install of every workflow (releasing.md#os-packages-in-the-jobs).
+      - name: Install jq
+        run: |
+          command -v jq >/dev/null && { echo "jq is on the runner"; exit 0; }
+          .github/scripts/apt-install.sh jq
+
+      # To the Terraform repository of the owner's installation, never to a public registry (Q-TFP-10). Both are repository
+      # variables, not secrets; without them the step says so in the log and publishes nothing (Q-TFP-36).
+      - name: Publish the provider to the owner's installation
+        timeout-minutes: 10
+        env:
+          QUADER_URL: ${{ vars.QUADER_URL }}
+          QUADER_TERRAFORM_REPOSITORY: ${{ vars.QUADER_TERRAFORM_REPOSITORY }}
+        run: hack/release/terraform-provider-publish.sh dist/terraform-provider "$GITHUB_REF_NAME"

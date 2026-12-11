@@ -65,7 +65,8 @@ func TestR_HA_047_BuildRunsOnReleasesAndNoCommandTakesEventText(t *testing.T) {
 }
 
 // TestR_HA_047_TheTokensHoldWhatTheJobsUse guards the permissions of build.yml (docs/security/data-and-secret-flow.md): the
-// workflow reads by default, the image job writes contents only, the chart job writes contents and pages, and the check reads.
+// workflow reads by default, the image job writes contents only, the chart job writes contents and pages, the Terraform provider's
+// job writes contents and asks for the ID token it exchanges at the owner's installation (Q-TFP-36), and the check reads.
 func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 	t.Parallel()
 	w := loadBuildWorkflow(t)
@@ -73,8 +74,9 @@ func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 		t.Errorf("the workflow permissions are %v, want only contents: read", w.Permissions)
 	}
 	for name, want := range map[string]map[string]string{
-		"build":           {"contents": "write"},
-		"release-helm-gh": {"contents": "write", "pages": "write"}, // pages stays: dropping it gains nothing (Q-HA-164)
+		"build":              {"contents": "write"},
+		"release-helm-gh":    {"contents": "write", "pages": "write"}, // pages stays: dropping it gains nothing (Q-HA-164)
+		"terraform-provider": {"contents": "write", "id-token": "write"},
 	} {
 		got := w.Jobs[name].Permissions
 		if len(got) != len(want) {

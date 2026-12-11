@@ -9,6 +9,9 @@ module, the release and the marker are not built; the spec's status line says wh
 format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`; and the marker of what a
 pipeline writes (TFP-8, below). The policies and CI mappings, the module and the release are not built; the spec's status line says
 which package brings each. Requirements:
+mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`; and
+the release and the documentation (TFP-6). The module and the marker are not built; the spec's status line says which package brings
+each. Requirements:
 [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
@@ -55,6 +58,11 @@ flowchart LR
 | [fields.go](../../internal/tfprovider/fields.go), [fields_schema.go](../../internal/tfprovider/fields_schema.go), [fields_map.go](../../internal/tfprovider/fields_map.go) | the descriptor `field`; the schema and validators of a table; document to values (`valuesOf`), values to document (`documentOf`), the merge patch (`patchOf`), a problem's pointer to the attribute (`pathOf`), the server's normal forms (`normalForms`) |
 | [blockgen/main.go](../../internal/tfprovider/blockgen/main.go), [repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go) | the generator of the repository's members and its output (below) |
 | [gen/cfg.yaml](../../internal/tfprovider/gen/cfg.yaml) | oapi-codegen with `include-operation-ids`: only the operations the provider calls (Q-TFP-15); `make generate-check` holds `client.gen.go` |
+| [internal/tools/tfdocs](../../internal/tools/tfdocs/main.go) | the documentation's generator (below): the schema in process, `convert.go` into Terraform's JSON form, then the pinned `tfplugindocs` |
+| [terraform/provider/examples](../../terraform/provider/examples/provider/provider.tf), [templates/index.md.tmpl](../../terraform/provider/templates/index.md.tmpl) | one example per resource and data source, an `import.sh` per resource; the index page with the sign-in and the known gaps |
+| [terraform/provider/docs](../../terraform/provider/docs/index.md) | generated, committed; `make generate-check` fails when it differs |
+| [hack/release/terraform-provider.sh](../../hack/release/terraform-provider.sh), [hack/release/tfpack](../../hack/release/tfpack/main.go) | the release files of a tag (below) |
+| [hack/release/terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh) | the upload into the owner's installation, signed in with the job's ID token |
 
 ## The repository's members are generated
 
@@ -153,12 +161,58 @@ its read answers `managedBy` through `markerOf`.
 4. Register it in `Resources` of [provider.go](../../internal/tfprovider/provider.go).
 5. Add its life cycle to the area `tfprovider`, one test per thing it does differently.
 
+## The documentation is generated
+
+`go generate ./internal/tools/tfdocs/` (part of `make generate`) writes `terraform/provider/docs/` in the registry's layout. It needs
+no Terraform binary and no network (Q-TFP-37): the schema is read from `tfprovider.New` in process and written in the form of
+`terraform providers schema -json`, which `tfplugindocs generate --providers-schema` takes instead of building the provider.
+
+```mermaid
+flowchart LR
+  p["tfprovider.New<br/>GetProviderSchema"] -->|"convert.go"| j["schema.json<br/>Terraform's form"]
+  ex["examples/<br/>*.tf, import.sh"] --> d
+  t["templates/index.md.tmpl"] --> d
+  j --> d["tfplugindocs generate"]
+  d --> out["terraform/provider/docs/<br/>index, resources, data-sources"]
+```
+
+A description changes in the schema, an example in `examples/`, the index page's text in the template; then `make generate`. A new
+resource adds `examples/resources/<name>/resource.tf` and `import.sh`, a data source `examples/data-sources/<name>/data-source.tf`.
+
+## The release
+
+The job `terraform-provider` of [build.yml](../../.github/workflows/build.yml) runs on every published release, beside the image and the
+charts, and holds nothing back.
+
+```mermaid
+flowchart LR
+  tag["release vX.Y.Z<br/>published"] --> b["terraform-provider.sh<br/>5 platforms, -trimpath"]
+  b --> pk["tfpack<br/>zips, manifest, SHA256SUMS"]
+  pk --> gh["GitHub release<br/>assets"]
+  pk --> pub["terraform-provider-publish.sh"]
+  pub -->|"ID token, audience = QUADER_URL"| x["installation<br/>/api/v1/auth/oidc/token"]
+  x -->|"CI token: deploy on one repository"| up["PUT .../upload/providers/quader/quader/X.Y.Z"]
+  up --> sig["installation signs<br/>SHA256SUMS with the repository's key"]
+  up --> rv["DELETE /api/v1/tokens/current"]
+```
+
+- **Reproducible.** `CGO_ENABLED=0`, `-trimpath -buildvcs=false`, the commit's date in `buildinfo` and the commit's time
+  (`SOURCE_DATE_EPOCH`) on every zip entry: two runs give the same `SHA256SUMS`, so the upload of a job run again answers `200`.
+- **Unsigned** (Q-TFP-35). The installation renders and signs its own `SHA256SUMS`; the release's is kept as the publisher's.
+- **No stored credential** (Q-TFP-36). Without the repository variables `QUADER_URL` and `QUADER_TERRAFORM_REPOSITORY` the step writes a
+  notice and publishes nothing; what the installation needs is in [releasing.md](releasing.md#secrets-and-settings).
+
+Locally, with the real build: `hack/release/terraform-provider.sh v0.250.0 /tmp/tfp` (about 35 s warm, 7 to 8 MB a zip). A subset of
+platforms is named after the directory; `QUADER_PROVIDER_STAND_IN=<file>` copies a file instead of building, which the tests use.
+
 ## Tests
 
 | Tier | Where | Run | Measured |
 |---|---|---|---|
 | Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job), [ci_mapping_test.go](../../internal/tfprovider/ci_mapping_test.go) (the server's forms, the import IDs, the tiers' grants) | `go test ./internal/tfprovider/` | 0.5 s |
 | Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server, the header on every request), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job) | `go test ./internal/tfprovider/` | 0.5 s |
+| Unit, the release | [release_files_test.go](../../internal/formats/terraform/release_files_test.go): both scripts with a stand-in executable against a TLS stand-in of GitHub and the installation whose upload the format's handler answers | `go test -run TestR_TFP_002 ./internal/formats/terraform/` (needs `bash`, `curl`, `jq`) | 0.6 s and 0.2 s |
+| Unit, the documentation | [convert_test.go](../../internal/tools/tfdocs/convert_test.go) (Terraform's JSON form); `make generate-check` (the pages) | `go test ./internal/tools/tfdocs/` | 0.01 s; the generate about 1 s |
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |
 | Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 30 s for eight tests: 11 s the two repository tests, 7 s the policy and the CI mapping |
 | Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 29 s |

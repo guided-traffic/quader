@@ -1175,6 +1175,7 @@ job checks out the tag.
 | Build the Bastion image | same | the Containerfile's target `bastion` the same way, so only the binary `quader-bastion` is compiled anew; pushed by digest as `guidedtraffic/quader-bastion`, its attestations asserted, then tagged `0.1.0`, `0.1`, `0` and the commit (no `latest`) ([R-BAS-001](../spec/bastion.md#r-bas-001--the-bastion-a-binary-of-its-own-behind-its-own-chart)) |
 | Scan and attach the SBOM | same | the SPDX SBOM written by the image `SYFT_IMAGE` on the release tag (`docker run`, no download from GitHub, [Q-HA-204](../spec/ha-and-helm.md#q-ha-204--the-spdx-file-of-the-release-is-written-by-the-pinned-syft-image-from-the-registry-tag)), uploaded to the release; a Docker Scout CVE report; the same for `guidedtraffic/quader-docs` (`guidedtraffic-quader-docs_<version>.spdx.json`) and `guidedtraffic/quader-bastion` (`guidedtraffic-quader-bastion_<version>.spdx.json`) |
 | Release Helm Chart to GitHub Pages | same | `deploy/helm/quader`, `deploy/helm/quader-bastion` and `deploy/helm/quader-docs` with `version` and `appVersion` set to the release, the image tag in the `values.yaml` of `quader` and each chart's `image.digest` set to the index the job build pushed, packaged together with one `helm package`, checked to pull by that digest, added to the chart repository's `index.yaml` on the `gh-pages` branch in one push, and `quader-<version>.tgz`, `quader-bastion-<version>.tgz`, `quader-docs-<version>.tgz` and `index.yaml` attached to the release |
+| Release the Terraform provider | same | needs no other job and holds nothing back: [terraform-provider.sh](../../hack/release/terraform-provider.sh) builds the provider `X.Y.Z` for five platforms from the tag, reproducibly; the zips, `…_manifest.json` and `…_SHA256SUMS` are attached to the release and, when the two repository variables below are set, uploaded unsigned to the Terraform repository of the owner's installation with a CI token exchanged for the job's ID token ([terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh), [R-TFP-002](../spec/terraform-provider.md#r-tfp-002--versions-release-and-documentation), [terraform-provider.md](terraform-provider.md#the-release)) |
 
 **The Containerfile** has these stages. `web` runs `npm ci` (with `--loglevel=http`, so a package whose download failed is
 named in the build's log) and `npm run build:embed` on the Node.js of `web/.nvmrc`; `source` holds the module and the sources with those
@@ -1243,6 +1244,17 @@ a test holds that ([H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build
 
 One setting is the owner's to make: the `gh-pages` branch that holds the chart repository, which GitHub
 Pages serves at `https://guided-traffic.github.io/quader/`.
+
+The Terraform provider's publish holds no secret ([Q-TFP-36](../spec/terraform-provider.md#q-tfp-36--the-release-job-signs-in-with-its-id-token-and-reads-the-installation-from-two-variables)):
+its job has `id-token: write` and exchanges GitHub's ID token at the owner's installation. Without the two repository variables (not
+secrets) the step writes the notice "Terraform provider not published" and the files are only attached to the release.
+
+| Where | Name | What it holds |
+|---|---|---|
+| Actions variable of this repository | `QUADER_URL` | the installation's base URL, `https://…` *(example: `https://quader.example.com`)*; it is also the ID token's audience |
+| Actions variable of this repository | `QUADER_TERRAFORM_REPOSITORY` | `<projectKey>/<repoKey>` of a local Terraform repository there *(example: `platform/tf-local`)* |
+| The installation | a CI issuer of kind `github` | issuer `https://token.actions.githubusercontent.com`; its allowed audiences hold the base URL (the default) |
+| The installation | a CI mapping of that issuer | `deploy` on that one repository, matched on `repository_id` `1437078968`, `repository_owner_id` `181064833`, `event_name` `release`, `ref_type` `tag` and `job_workflow_ref` `guided-traffic/quader/.github/workflows/build.yml@refs/tags/v*`; `allow_unprotected_refs: true` while the tags have no ruleset ([H-3034](../spec/terraform-provider.md#h-3034--whoever-may-create-a-release-tag-in-the-github-repository-publishes-a-provider-into-the-installation)) |
 
 The branch `coverage`, which holds the evidence record and the coverage badge, needs no setting: the first publish of the job Semantic
 Release creates it with the App's token. A ruleset that keeps the App from creating or pushing it shows as a refused push in that step's
