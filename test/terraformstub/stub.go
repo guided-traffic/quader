@@ -1,0 +1,276 @@
+// Package terraformstub is the counting test upstream of quader's remote Terraform repositories (formats/terraform.md R-TF-014 to
+// R-TF-018): a stub registry that speaks service discovery, the provider registry protocol (versions, download answers, SHA256SUMS and
+// its signature) and the module registry protocol (versions, the download answer's X-Terraform-Get), a release host that serves the
+// zips, and a codeload route of GitHub's archive shape for the modules' locations. Everything is generated in code from a small corpus
+// and two OpenPGP keys of testdata/, so nothing is recorded or downloaded, and every byte is the same on every run. It answers over TLS
+// only, counts every request and fails on command (Mode).
+//
+// Hosts, told apart by the Host header on one listener:
+//
+//	the registry (every name that is none of the next three)
+//	  /.well-known/terraform.json                                     {"modules.v1":"/v1/modules/","providers.v1":"/v1/providers/"}
+//	  /v1/providers/<ns>/<type>/versions                              the versions with protocols and platforms
+//	  /v1/providers/<ns>/<type>/<version>/download/<os>/<arch>        the download answer: absolute URLs on the release host, the
+//	                                                                  zip's shasum and the upstream key
+//	  /v1/modules/<ns>/<name>/<system>/versions                       {"modules":[{"versions":[...]}]}
+//	  /v1/modules/<ns>/<name>/<system>/<version>/download             204, X-Terraform-Get: git::https://<github host>/<owner>/<repo>?ref=<40 hex>
+//	the release host (Config.ReleaseHost)    /<ns>/<type>/<version>/<file>: the zips, SHA256SUMS and SHA256SUMS.<id>.sig
+//	the codeload host (Config.CodeloadHost)  /<owner>/<repo>/tar.gz/<ref>: the module's archive, one top directory
+//	the GitHub host (Config.GitHubHost)      /<owner>/<repo>/archive/<ref>.tar.gz: 302 to the codeload host
+//
+// The corpus: the providers hashicorp/null (3.2.3 and 3.2.4 on darwin_arm64, linux_amd64 and linux_arm64) and acme/tiny (0.1.0 on two
+// Linux platforms), and the module acme/network/aws (1.0.0 and 1.1.0). AddVersion and DropVersion change what a provider lists.
+//
+// Use it in a Go test through New and Start, or as a container (cmd/terraformstub, Containerfile); a test reads what the upstream saw
+// through Counts and switches the failure cases with SetMode, or over the control API (/-/stub/) when the stub runs in a container.
+package terraformstub
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// Default host names of the stub's hosts besides the registry.
+const (
+	// RegistryLoopbackHost is the registry's name when the stub listens on a loopback address.
+	RegistryLoopbackHost = "registry.localhost"
+	DefaultReleaseHost   = "releases.localhost"
+	DefaultCodeloadHost  = "codeload.localhost"
+	DefaultGitHubHost    = "github.localhost"
+)
+
+// Config configures a Server; the zero value serves the default corpus without a control API.
+type Config struct {
+	// ReleaseHost, CodeloadHost and GitHubHost are the host names (without port) of the three other hosts; empty means the Default
+	// constants. The listener's certificate has to carry them, and a remote repository may reach the release host only as an extra
+	// host.
+	ReleaseHost  string
+	CodeloadHost string
+	GitHubHost   string
+	// ControlToken enables the control API under /-/stub/ for requests with this bearer token; empty: there is none.
+	ControlToken string
+	// Logger receives one line per request; nil discards.
+	Logger *slog.Logger
+}
+
+// Mode holds the failure switches. A list names providers ("<ns>/<type>") and applies to every version of each.
+type Mode struct {
+	// AlteredZip serves zips whose bytes differ from the SHA256SUMS line and the download answer's shasum.
+	AlteredZip []string `json:"alteredZip,omitempty"`
+	// AlteredSums serves a SHA256SUMS with a line more than the signature covers, so the signature does not verify.
+	AlteredSums []string `json:"alteredSums,omitempty"`
+	// UnknownKey signs SHA256SUMS with the stray key, which no download answer returns.
+	UnknownKey []string `json:"unknownKey,omitempty"`
+	// NoKeys returns no key in the download answers, as an upstream that signs nothing does (registry.opentofu.org for some
+	// providers); SHA256SUMS and its signature are still served.
+	NoKeys []string `json:"noKeys,omitempty"`
+	// Down answers 503 to every request but the control API's.
+	Down bool `json:"down,omitempty"`
+}
+
+func (m Mode) clone() Mode {
+	return Mode{
+		AlteredZip: slices.Clone(m.AlteredZip), AlteredSums: slices.Clone(m.AlteredSums), UnknownKey: slices.Clone(m.UnknownKey),
+		NoKeys: slices.Clone(m.NoKeys), Down: m.Down,
+	}
+}
+
+// Server is the stub. It is safe for concurrent use.
+type Server struct {
+	cfg      Config
+	upstream signer
+	stray    signer
+	counter  stubkit.Counter
+
+	mu        sync.Mutex
+	mode      Mode
+	providers []*providerDef
+	modules   []*moduleDef
+	releases  map[string]*Release
+}
+
+// ErrUnknown reports a provider or a version the stub does not have.
+var ErrUnknown = errors.New("no such provider or version")
+
+// New creates a Server.
+func New(cfg Config) (*Server, error) {
+	for _, d := range []struct {
+		field *string
+		def   string
+	}{{&cfg.ReleaseHost, DefaultReleaseHost}, {&cfg.CodeloadHost, DefaultCodeloadHost}, {&cfg.GitHubHost, DefaultGitHubHost}} {
+		if *d.field == "" {
+			*d.field = d.def
+		}
+		*d.field = strings.ToLower(*d.field)
+	}
+	if cfg.ReleaseHost == cfg.CodeloadHost || cfg.ReleaseHost == cfg.GitHubHost || cfg.CodeloadHost == cfg.GitHubHost {
+		return nil, errors.New("terraformstub: the release, codeload and GitHub hosts need three names")
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.New(slog.DiscardHandler)
+	}
+	s := &Server{cfg: cfg}
+	var err error
+	if s.upstream, err = loadSigner("upstream"); err != nil {
+		return nil, err
+	}
+	if s.stray, err = loadSigner("stray"); err != nil {
+		return nil, err
+	}
+	s.resetAllLocked()
+	return s, nil
+}
+
+func (s *Server) resetAllLocked() {
+	s.mode = Mode{}
+	s.providers, s.modules = defaultCorpus()
+	s.releases = map[string]*Release{}
+	s.counter.Reset()
+}
+
+// Counts returns a snapshot of the request counters. The control API is not counted.
+func (s *Server) Counts() stubkit.Counts { return s.counter.Snapshot() }
+
+// Reset zeroes the request counters; the mode and the corpus stay.
+func (s *Server) Reset() { s.counter.Reset() }
+
+// ResetAll returns the stub to its start: counters zero, no switch, the corpus as generated.
+func (s *Server) ResetAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resetAllLocked()
+}
+
+// SetMode replaces the switches.
+func (s *Server) SetMode(m Mode) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mode = m.clone()
+}
+
+// Mode returns the switches.
+func (s *Server) Mode() Mode {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mode.clone()
+}
+
+// AddVersion makes the upstream publish a version of a provider of the corpus or of a new one, on the platforms given (none: the
+// DefaultPlatforms).
+func (s *Server) AddVersion(provider, ver string, platforms ...Platform) error {
+	ns, typ, ok := strings.Cut(provider, "/")
+	if !ok || ns == "" || typ == "" || strings.Contains(typ, "/") {
+		return fmt.Errorf("provider %q: want <namespace>/<type>", provider)
+	}
+	if !version.Valid(ver) {
+		return fmt.Errorf("version %q is no semantic version", ver)
+	}
+	if len(platforms) == 0 {
+		platforms = DefaultPlatforms
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.providers, func(p *providerDef) bool { return p.name() == provider })
+	p := &providerDef{ns: ns, typ: typ}
+	if i >= 0 {
+		p = s.providers[i].clone()
+	}
+	if p.find(ver) != nil {
+		return fmt.Errorf("%s %s: the version exists", provider, ver)
+	}
+	p.versions = append(p.versions, providerVersion{version: ver, platforms: slices.Clone(platforms)})
+	slices.SortStableFunc(p.versions, func(a, b providerVersion) int { return version.Compare(a.version, b.version) })
+	if i >= 0 {
+		s.providers[i] = p
+	} else {
+		s.providers = append(s.providers, p)
+	}
+	return nil
+}
+
+// DropVersion makes the upstream remove a version of a provider: its list leaves it out, and its download answers and files answer
+// 404 from now on.
+func (s *Server) DropVersion(provider, ver string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, p := range s.providers {
+		if p.name() != provider || p.find(ver) == nil {
+			continue
+		}
+		n := p.clone()
+		n.versions = slices.DeleteFunc(n.versions, func(v providerVersion) bool { return v.version == ver })
+		s.providers[i] = n
+		delete(s.releases, provider+"@"+ver)
+		return nil
+	}
+	return fmt.Errorf("%s %s: %w", provider, ver, ErrUnknown)
+}
+
+// lookup returns a provider and a version of it; v is nil for a version the provider does not list.
+func (s *Server) lookup(ns, typ, ver string) (*providerDef, *providerVersion) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.providers {
+		if strings.EqualFold(p.ns, ns) && strings.EqualFold(p.typ, typ) {
+			if ver == "" {
+				return p, nil
+			}
+			return p, p.find(ver)
+		}
+	}
+	return nil, nil
+}
+
+func (s *Server) module(ns, name, system string) *moduleDef {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.modules {
+		if strings.EqualFold(m.ns, ns) && strings.EqualFold(m.name, name) && m.system == system {
+			return m
+		}
+	}
+	return nil
+}
+
+// Release returns the original files of a provider version, as the stub serves them without a switch.
+func (s *Server) Release(provider, ver string) (*Release, error) {
+	ns, typ, _ := strings.Cut(provider, "/")
+	p, v := s.lookup(ns, typ, ver)
+	if v == nil {
+		return nil, fmt.Errorf("%s %s: %w", provider, ver, ErrUnknown)
+	}
+	return s.release(p, v)
+}
+
+func (s *Server) release(p *providerDef, v *providerVersion) (*Release, error) {
+	key := p.name() + "@" + v.version
+	s.mu.Lock()
+	r := s.releases[key]
+	s.mu.Unlock()
+	if r != nil {
+		return r, nil
+	}
+	r, err := buildRelease(p, v, s.upstream)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.releases[key] = r
+	return r, nil
+}
+
+// UpstreamPublicKey is the armored public key the download answers return.
+func (s *Server) UpstreamPublicKey() string { return s.upstream.publicArm }
+
+// listed reports whether a list of Mode names the provider.
+func listed(list []string, provider string) bool {
+	return slices.ContainsFunc(list, func(n string) bool { return strings.EqualFold(n, provider) })
+}
