@@ -132,6 +132,7 @@ export interface DocPages {
     | 'sign-a-collection';
   'formats/terraform':
     | 'a-remote-repository-providers-of-a-public-registry'
+    | 'a-virtual-repository-one-address-for-a-teams-modules-and-providers'
     | 'configure-the-client'
     | 'install-and-publish'
     | 'not-available'

@@ -4457,6 +4457,30 @@ A `404` for a refused module: a second refusal path beside R-CUR-003.
 **Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, R-TF-019; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-043; [remote-curation.md](spec/remote-curation.md) R-CUR-003.
 
+### ADR-355 · A format reads the host binding of the request's endpoint
+
+**Status:** Decided by the development agent on 2026-12-11, building package TF-8 of the Terraform registry
+([Q-TF-68](spec/formats/terraform.md#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds)).
+An addition: `ContractVersion` stays 21.
+
+**Context.** The network mirror of a virtual Terraform repository serves a provider `<hostname>/<ns>/<type>`. A local member holds
+its providers as `<ns>/<type>`; their address names a host only where an endpoint binds one to the member or to the virtual repository
+(`host_roots`, R-EP-006). The format knew whether the request's own host is bound (`EndpointFacts.Bound`), not which repository
+another host is bound to, and may not import `internal/httpserver`.
+
+**Decision.** `formats.EndpointFacts.HostRoot(host)` is the repository the request's endpoint binds the host to, the zero value for a
+host it does not bind, and nil where no endpoint accepted the request. The dispatcher sets it to the endpoint's `HostRoot`; it reads
+configuration, never the request.
+
+**Consequences.** The Terraform format serves a local member's provider through a virtual repository's mirror only under a bound host.
+The kit's Host leaves it nil, so a fixture serves no local provider through the mirror. `internal/formats/testdata/contract.txt`
+records the field.
+
+**Alternatives considered.** A list of every endpoint's bindings: it would name hosts of endpoints the request did not come through.
+The format reading the binding from the request's Host header: it names one host, not the one in the mirror's path.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/terraform.md](spec/formats/terraform.md) R-TF-020.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -14197,10 +14221,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-267 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+268 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 267 questions</summary>
+<summary>Q-REPO: 268 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14471,6 +14495,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-520](spec/repositories-and-proxy.md#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one) | A local Terraform repository gets its signing key from the creation hook, and only a local one | Decided by the development agent | (a) The creation hook of Q-REPO-273 generates the key for the class `local` only | — |
 | [Q-REPO-530](spec/repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first) | The delete of a repository whose claims decided names asks first | Decided by the development agent under Q-REPO-6's line | (a) The delete asks as the removal of its claims would, in the transaction that detaches and marks it; the checks count the claims of a repository being deleted as gone | — |
 | [Q-REPO-533](spec/repositories-and-proxy.md#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request) | The read of a repository names the host its endpoint binds to it, computed per request | Decided by the development agent | (a) A read-only member `boundHost` of the document and of the consumer view, the host the endpoint of the request binds | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
+| [Q-REPO-538](spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served) | A path without an upstream address is not served | Decided by the development agent | (a) "Not found" from the adapter before any request is "not served" | — |
 
 </details>
 
@@ -15048,10 +15073,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-41 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+44 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 41 questions</summary>
+<summary>Q-TF: 44 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15096,6 +15121,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-63](spec/formats/terraform.md#q-tf-63--checksumpolicy-require-refuses-a-module-archive) | checksumPolicy require refuses a module archive | Decided by the development agent | (a) The engine's rule as for every format: `require` refuses an artifact without an announced strong digest, a module archive among them | — |
 | [Q-TF-64](spec/formats/terraform.md#q-tf-64--a-remotes-patterns-refuse-a-module-as-its-delivery-rules-do) | A remote's patterns refuse a module as its delivery rules do | Decided by the development agent | (a) The delivery refusal of R-CUR-003: `403`, `Cache-Control: no-store`, the rule's reason; a refused version left out of the list | — |
 | [Q-TF-65](spec/formats/terraform.md#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over) | The PAX global header of git archive is passed over | Decided by the development agent | (a) An option `GlobalHeaders` of the bounded reader passes over a global header, counted against the entries and never handed out; the module rewrite uses it | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through) |
+| [Q-TF-67](spec/formats/terraform.md#q-tf-67--the-first-member-is-the-first-in-the-resolution-order-local-members-first) | The first member is the first in the resolution order, local members first | Decided by the development agent | (a) The resolution order of R-REPO-019: local members, then remote members, each in member order | — |
+| [Q-TF-68](spec/formats/terraform.md#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds) | The mirror serves a local provider for a host the request's endpoint binds | Decided by the development agent | (a) `host_roots` of the endpoint the request came through, read by the new `EndpointFacts.HostRoot` | [ADR-355](#adr-355--a-format-reads-the-host-binding-of-the-requests-endpoint) |
+| [Q-TF-69](spec/formats/terraform.md#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers) | A virtual repository answers through its members' own handlers | Decided by the development agent | (a) Merge the members' protocol answers; a version's answer is its member's handler's on a request derived for it, with the virtual repository's addresses | — |
 
 </details>
 

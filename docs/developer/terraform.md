@@ -5,10 +5,10 @@ the local class with modules (TF-3) and providers (TF-4): the publish of a modul
 bound to the repository and by path, the module and provider registry protocols with the download grant on every URL a client fetches
 without its credential, the repository's signing key, delete, restore and the reindex of modules; and the client surface of both (TF-5):
 the snippets on the bound host, the CI snippet, the bound host in the repository's read, the screens with the signing-key panel and a
-provider's platforms, and the e2e set with three clients; the key rotation (TF-9); and the remote class: a remote of a registry
+provider's platforms, and the e2e set with three clients; the key rotation (TF-9); the remote class: a remote of a registry
 serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched (TF-6), and its
-upstream's modules, a GitHub source kept as a stored archive (TF-7, [below](#a-remotes-modules)). Virtual repositories are not built
-yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+upstream's modules, a GitHub source kept as a stored archive (TF-7, [below](#a-remotes-modules)); and the virtual class (TF-8): one
+address for a team's modules and providers, merged over its members. The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
@@ -78,7 +78,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/terraform/format.go) | The descriptor (class `local`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the ten routes, `Classify`, `PackageDocumentPath` and its two rewrite rules |
+| [format.go](../../internal/formats/terraform/format.go) | The descriptor (classes `local`, `remote` and `virtual`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the ten routes, `Classify`, `PackageDocumentPath` and its two rewrite rules |
 | [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
@@ -112,6 +112,10 @@ flowchart LR
 | [mirror_names.go](../../internal/formats/terraform/mirror_names.go) | The origin address of a mirrored provider (`<hostname>/<ns>/<type>`, R-TF-019) and its stored layout below `mirror/` |
 | [catalogue.go](../../internal/formats/terraform/catalogue.go) | The remote's catalogue (the upstream's version list of a provider) for the search of a remote |
 | [port_remote.go](../../internal/formats/terraform/port_remote.go), [internal/formatdata/terraform/remote.go](../../internal/formatdata/terraform/remote.go) | `RecordVerified`, the row of a verified version in a transaction of its own, and the remote's purge of its rows (R-BAK-008); migration [00233](../../internal/meta/postgres/migrations/00233_terraform_remote_versions.sql) lets a provider version carry no signer |
+| [virtual.go](../../internal/formats/terraform/virtual.go) | The virtual adapter: `Strategy` (the two version lists merged, everything else the first member's), `LocalDocument` (a local member's list as it answers it), `Merge` over the members' answers in the protocol's shape, `heldEntries` of a member left out, `ArtifactPrefix` |
+| [virtual_handlers.go](../../internal/formats/terraform/virtual_handlers.go) | The registry protocols on a virtual repository: `planMembers` (local members first), `walkMembers`, the merged lists, a module's download from the first member that answers with the archive's URL rewritten, the archive through `Resolver.Artifact`, a provider's download answer and files from `localWinner` |
+| [virtual_mirror.go](../../internal/formats/terraform/virtual_mirror.go) | The network mirror on a virtual repository: `boundLocals` (a local member's provider only under a host `EndpointFacts.HostRoot` binds to it or to the virtual repository), the remote members by their own handlers, the zip through the engine's tiers and its probe |
+| [shadow.go](../../internal/formats/terraform/shadow.go) | The shadowing check of a first version (`checkShadowing`), the guard the commit reads (`firstVersion`), and what `package.published` records of it |
 
 ## A remote's providers
 
@@ -135,6 +139,36 @@ flowchart LR
 | [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of a GitHub archive), the archive's gate and the inspection of the stored archive |
 | [module_repack.go](../../internal/formats/terraform/module_repack.go) | `acceptGitHubArchive`: codeload's archive rewritten as it arrives, without its top directory and the PAX global header, each entry checked and kept with its mode (Q-TF-61, Q-TF-65); the bounded reader's option `GlobalHeaders` is in [untrusted/tar.go](../../internal/formats/untrusted/tar.go) |
 | [remote_module_handlers.go](../../internal/formats/terraform/remote_module_handlers.go) | The module routes of a remote (version list, download answer, archive) and `commitRemoteModule`, the commit of a fetched archive |
+
+## A virtual repository
+
+```mermaid
+flowchart LR
+  C[client] -->|v1/modules, v1/providers| V[virtual]
+  C -->|mirror/v1/host/ns/type| V
+  V -->|merged list: Resolver.Metadata| M[(members' answers)]
+  V -->|a version: first member that holds it| L[local member's handler]
+  V -->|mirror: host of its upstream| R[remote member's handler]
+  V -->|mirror: host bound by the endpoint| L
+```
+
+- **Every read is a member's answer.** The version lists go through the merged-metadata cache: `LocalDocument` renders a local
+  member's list as the member answers it, a remote member's list is its stored document at the same canonical path, and `Merge`
+  keeps each version's entry as its winner wrote it. A version's download answer, archive, zip or file comes from the first member
+  that holds it, by calling that member's handler on `rq.Member(&m)` and rewriting the URLs of the answer to the virtual repository's,
+  with a grant for them ([Q-TF-69](../spec/formats/terraform.md#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
+- **The first member is the resolution order's.** Local members first, then remote members, each in member order: the engine's
+  source rule (tier, position), the same order the archive tier walks
+  ([Q-TF-67](../spec/formats/terraform.md#q-tf-67--the-first-member-is-the-first-in-the-resolution-order-local-members-first)).
+- **No key of its own.** A provider version is served with its winner's `SHA256SUMS`, signature and key; `signing-key.asc`, the
+  uploads and the key's management are routes of the local class only, and a write to a virtual repository is the dispatcher's
+  redirect to the deploy target.
+- **The mirror by host.** A remote member answers only for its upstream's host (`mirrorProviderFor`), so the virtual repository asks
+  each in order; a local member's provider `<ns>/<type>` is served as `<host>/<ns>/<type>` only for a host the request's endpoint binds
+  to that member or to the virtual repository (`EndpointFacts.HostRoot`, ADR-355).
+- **A first version is checked and claims.** The publish asks `Resolver.ShadowCheck` before it stores anything; the commit claims the
+  name exactly (`AutoClaim`) and records both in `package.published`, and a shadowing a manager approved in
+  `repository.remote_package_shadowed`.
 
 ## The signing key
 
@@ -280,6 +314,8 @@ constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
 | Unit | [internal/formats/terraform/rotation_test.go](../../internal/formats/terraform/rotation_test.go) | milliseconds | the two fixture zips and the two fixture keys of `openpgptest` (the second is the next key) |
 | Unit | [mirror_verify_test.go](../../internal/formats/terraform/mirror_verify_test.go), [remote_fixture_test.go](../../internal/formats/terraform/remote_fixture_test.go), the kit's remote checks | under 1 s | a generated release of a few hundred bytes signed by the fixture key and by a stray key |
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote) (shard c) | 10.95 s for the package | the stub registry of [test/terraformstub](../../test/terraformstub) in process: one provider, two platforms, zips of a few hundred bytes |
+| Unit and kit | [virtual_test.go](../../internal/formats/terraform/virtual_test.go), [virtual_fixture_test.go](../../internal/formats/terraform/virtual_fixture_test.go) (check 5), `TestR_REPO_065_WhatAProbeOfTheMirrorIsThroughAVirtualRepository` | milliseconds | version lists of three members, a few hundred bytes |
+| Integration | [test/integration/terraformvirtual](../../test/integration/terraformvirtual) (shard d) | 3.5 to 5.6 s for the package [V, 2026-12-11, three runs] | two local members and a remote member of the stub registry, the fixture archives and zips, one zip of the stub; a replica of role `all` with an endpoint bound to the virtual repository and one of role `api` |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
 | Unit and kit | `remote_modules_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location table |
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) (shard c) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 300 bytes |

@@ -1256,6 +1256,11 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
    that file: it needs `read` without package restriction on every member (R-DEB-027), because rule 2 cannot
    apply to a file that is not built per caller. A caller who lacks it gets 403 `deb_members_unreadable`, an anonymous
    caller 401 (rule 6).
+   The Terraform format (formats/terraform.md R-TF-020) decides the discovery document of a virtual repository as a read of the
+   virtual repository alone: it names the services and no member's package. Its network mirror decides a provider's documents and
+   zips as a read of the origin address `<hostname>/<ns>/<type>` on the virtual repository, then plans the members for that name and,
+   for a host bound to the virtual repository or to a local member, for the local name `<ns>/<type>`, so rule 2 applies to each member
+   under the name it holds the provider by.
 5. **Writes through a virtual repository** go to its deploy target (R-REPO-021 in
    [repositories-and-proxy.md](repositories-and-proxy.md)). Actions and ownership are checked on
    that target with the same coordinate, and the gate of rule 1 applies as well. Grants of

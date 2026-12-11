@@ -1,9 +1,9 @@
 # Terraform: modules, providers, the signing key, discovery and the download grant
 
 Status: built for the local class's modules and providers ([R-TF-002 to R-TF-008, R-TF-010 and
-R-TF-011](../spec/formats/terraform.md)), the key rotation (R-TF-021), and the remote class: its providers through the network mirror
-(R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017); the developer view is [terraform.md](../developer/terraform.md).
-Virtual repositories are specified on the same spec page and are not built; this page covers what runs.
+R-TF-011](../spec/formats/terraform.md)), the key rotation (R-TF-021), the remote class: its providers through the network mirror
+(R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017), and virtual repositories (R-TF-020); the developer view is
+[terraform.md](../developer/terraform.md).
 
 Perspective: what a caller can put into a local Terraform repository through the two upload routes, what stands between an uploaded
 archive or provider release and the stored rows, what Quader signs and with which key, where that key lives, what a reader gets back on a
@@ -244,6 +244,38 @@ read; the archive's URL carries the token's grant as a local repository's does. 
 patterns) refuse a version or a module before the upstream is asked (Q-TF-64). Once stored, an archive is served by Quader's
 permissions alone, whatever the upstream allowed.
 
+## A virtual repository
+
+A virtual repository holds no key, no file and no row of its own; every answer is a member's
+([virtual_handlers.go](../../internal/formats/terraform/virtual_handlers.go),
+[virtual_mirror.go](../../internal/formats/terraform/virtual_mirror.go)).
+
+```
+ reader ──read on the virtual──▶ plan of members (claims, include/exclude, R-AUTHZ-009 rule 2 per member)
+      │ local members first, then remotes, each in member order
+      ▼
+ version list: merged, each version as its first member wrote it
+ one version: first member that holds it ──▶ its archive or zips, SHA256SUMS, signature and key
+      │ the URLs are rewritten to the virtual's path, with a grant of the reader's token
+      ▼
+ the archive or zip through the engine's tiers; a grant is decided as the token's own read of the virtual
+```
+
+- **No key of its own.** `signing-key.asc` and both upload routes are not routes of a virtual; a publish through it is a publish into
+  the deploy target, with its deploy, gate, claims and shadowing check. A provider's answer carries the key of the member it came from,
+  so the client's check is the member's signature, never one Quader made for the virtual.
+- **A version is one member's.** The list names every member's versions, but the answer for one version, its files and its key come from
+  one member, so a client never checks one member's zip against another's `SHA256SUMS`.
+- **The mirror's local provider only under a bound host.** A local member holds a provider as `<ns>/<type>`; the mirror serves it as
+  `<host>/<ns>/<type>` only for a host the request's endpoint binds to that member or to the virtual
+  ([Q-TF-68](../spec/formats/terraform.md#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds)). A
+  request for `registry.terraform.io/<ns>/<type>` therefore reaches only the remote of that registry, never a local provider of the
+  same `<ns>/<type>`.
+- **A first version asks the remotes.** A first publish of a name into a local member asks the shadowing check of every virtual that
+  lists the member; a remote of the network mirror names no upstream address for a module or a provider without a host, so for those
+  the check answers "not served" without a request ([Q-REPO-538](../spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served)).
+  The publish then claims the name exactly, so the virtual answers that name from that member alone.
+
 ## What this does not cover
 
 ### H-2961 · A download grant works for whoever holds its URL until it expires
@@ -337,3 +369,12 @@ Live with R-TF-017 (TF-7). A location Quader passes through is read from the sto
 its metadata period (600 s by default for Terraform). A location that expires sooner, such as a signed URL of HCP Terraform or the
 grant of another Quader (300 s by default), is handed to a client after it expired, and the client's fetch fails until the next
 revalidation. A remote whose upstream answers such locations needs a metadata period below their lifetime.
+
+### H-3048 · Without a claim, a later publish into an earlier member changes a module version's bytes through a virtual repository
+
+Live with R-TF-020 (TF-8), real for members whose `local.autoClaim` is off and whose name no manual claim covers. The version list
+takes each version from the first member in the resolution order, so a version number that a later member already served and an
+earlier member publishes afterwards is served from the earlier member from then on, with other bytes. A provider's lock file holds its
+hashes, so the client refuses the other zips; a module has no lock file entry, and Terraform and OpenTofu install the other archive
+under the same version. With `local.autoClaim` on, the default, the first version claims the name for its member and the virtual
+repository answers that name from that member alone.

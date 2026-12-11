@@ -1,8 +1,9 @@
 # Terraform and OpenTofu registries
 
-Status: specification; the local class's modules and providers are **built**, with discovery on a bound host, the download grant of
-their files, the repository's signing key and the client surface of both: the snippets, the CI snippet, the screens and the e2e set with
-the three clients (phase A, TF-1 to TF-5, [developer/terraform.md](../../developer/terraform.md)); phase B is not. The owner's decision
+Status: specification, **built**: the local class's modules and providers with discovery on a bound host, the download grant of their
+files, the repository's signing key and the client surface of both: the snippets, the CI snippet, the screens and the e2e set with the
+three clients (phase A, TF-1 to TF-5); the remote class's providers and modules, virtual repositories and the key rotation (phase B,
+TF-6 to TF-9, [developer/terraform.md](../../developer/terraform.md)). The owner's decision
 of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
@@ -130,10 +131,10 @@ sequenceDiagram
 ### R-TF-001 · The format `terraform`, its classes and its clients
 Priority: **P2** · Covers: PKG-TF-001, PKG-TF-002
 
-Status: **Partly built**: the format with the class `local` and both clients (TF-3); the class `remote` TF-6, `virtual` TF-8.
+Status: **Built**: the format with the class `local` and both clients (TF-3), the class `remote` (TF-6) and `virtual` (TF-8).
 
 - Format ID `terraform`, display name "Terraform", base path `/api/terraform/<projectKey>/<repoKey>/` (INV-6), classes `local`, `remote`
-  and `virtual`. The format registers `local` alone until TF-6 and TF-8 add the others.
+  and `virtual`.
 - One repository holds modules and providers; there is no registry type to choose
   ([Q-TF-1](#q-tf-1--one-format-for-both-clients-and-one-repository-for-modules-and-providers)).
 - Clients: `terraform` and `tofu`. Supported: Terraform 1.5 and later, OpenTofu 1.6 and later. Tested: Terraform 1.5.7, the newest
@@ -153,12 +154,14 @@ Acceptance criteria:
   `terraform` among `FormatName` and `LocalFormatName` of the API; its data port
   [internal/formatdata/terraform](../../../internal/formatdata/terraform) over migration `00228` (`tf_versions`, `tf_files`,
   `tf_tombstones`).
+- **Built** (TF-8): the classes `local`, `remote` and `virtual` in the descriptor of [format.go](../../../internal/formats/terraform/format.go),
+  with `terraform` among `VirtualFormatName` of the API and the virtual class of the kit (check 5 with `mergeFixture`).
 
 ### R-TF-002 · Service discovery on a bound host
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-007
 
 Status: **Built**: the dispatch of a bound path (TF-1), the format's declaration and the document (TF-3); a bound virtual repository's
-document TF-8.
+document (TF-8).
 
 - On a host that `host_roots` binds to a Terraform repository R ([endpoints.md](../endpoints.md) R-EP-006, R-EP-007),
   `GET /.well-known/terraform.json` answers `200`, `Content-Type: application/json`, `Cache-Control: no-cache`:
@@ -168,7 +171,7 @@ document TF-8.
   ```
 
   The service URLs are paths; the client resolves them against the discovery URL, so every later request stays on the bound host.
-  `login.v1` is not announced ([Deferred](#deferred)). From TF-8, a bound virtual repository's document names its own address.
+  `login.v1` is not announced ([Deferred](#deferred)). A bound virtual repository's document names its own address (R-TF-020).
 - The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure): an anonymous caller where R is not
   public gets the challenge of R-AUTH-002, so the document does not tell a stranger which repository a host serves.
 - A host binds one repository; a second Terraform registry needs a second host. The main host may be bound
@@ -240,7 +243,7 @@ Acceptance criteria:
 ### R-TF-004 · Publish a module
 Priority: **P2** · Covers: PKG-TF-004
 
-Status: **Built** (TF-3); the upload through a virtual repository TF-8.
+Status: **Built** (TF-3; the upload through a virtual repository TF-8).
 
 `PUT <repo URL>upload/modules/<ns>/<name>/<system>/<version>` with the archive as the body. The type comes from the first bytes: a zip
 archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-Type` is not read.
@@ -255,7 +258,7 @@ archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-T
   stored.
 - Stored: the archive byte for byte as one item (`modules/<ns>/<name>/<system>/<version>/archive.<type>`), its SHA-256 and the version
   row. The HCL is not parsed ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed)).
-- From TF-8, an upload to a virtual repository goes to its deploy target (R-AUTHZ-009).
+- An upload to a virtual repository goes to its deploy target (R-AUTHZ-009, R-TF-020).
 
 Acceptance criteria:
 
@@ -301,7 +304,7 @@ Acceptance criteria:
 ### R-TF-006 · Publish a provider version
 Priority: **P2** · Covers: PKG-TF-009
 
-Status: **Built** (TF-4, the e2e set's provider cases TF-5); the upload through a virtual repository TF-8.
+Status: **Built** (TF-4, the e2e set's provider cases TF-5, the upload through a virtual repository TF-8).
 
 `PUT <repo URL>upload/providers/<ns>/<type>/<version>`, `multipart/form-data`, one part per file, the part's file name naming the file
 ([Q-TF-7](#q-tf-7--a-provider-version-is-published-in-one-request)):
@@ -922,21 +925,43 @@ Acceptance criteria:
 ### R-TF-020 · Virtual repositories
 Priority: **P2** · Covers: PKG-TF-014
 
-Status: **Not built** (package TF-8).
+Status: **Built** (TF-8).
 
-- Module and provider lists are merged over the members in their order; for one version the first member that has it wins, with its
-  archive or zips, its `SHA256SUMS`, its signature and its key ([Q-TF-15](#q-tf-15--a-virtual-repository-takes-each-version-from-its-first-member)).
-  A virtual repository holds no key.
+- Module and provider lists are merged over the members in the resolution order of R-REPO-019, local members first, then remote ones,
+  each in member order ([Q-TF-67](#q-tf-67--the-first-member-is-the-first-in-the-resolution-order-local-members-first)); for one version
+  the first member that has it wins, with its archive or zips, its `SHA256SUMS`, its signature and its key
+  ([Q-TF-15](#q-tf-15--a-virtual-repository-takes-each-version-from-its-first-member)). A virtual repository holds no key: it has no
+  `signing-key.asc` and no route of a publish of its own.
 - Through the registry protocol a virtual serves its local members' providers and every member's modules; its mirror serves each
-  `<hostname>` from the members whose upstream it is, and a local member's providers only for a host bound to that member or to this
-  virtual.
+  `<hostname>` from the members whose upstream it is, and a local member's providers only for a host that the endpoint of the request
+  binds to that member or to this virtual ([Q-TF-68](#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds)).
 - Uploads go to the deploy target. The virtual gate, claims and the shadowing check of R-AUTHZ-009 and R-AUTHZ-018 apply to module and
-  provider names, so a public module cannot take the name of a claimed namespace.
+  provider names, so a public module cannot take the name of a claimed namespace. A first version of a name in a local repository asks
+  the shadowing check and claims that name exactly (`local.autoClaim`, on by default, R-REPO-023).
 
 Acceptance criteria:
 
 - Merge order, the winning key, the mirror's dispatch by host, the upload through the virtual (integration area `terraformvirtual`, one
   test per rule).
+
+- **Built** (TF-8, the merge): [virtual.go](../../../internal/formats/terraform/virtual.go): `Strategy` merges the two version lists,
+  `LocalDocument` renders a local member's list as the member answers it, `Merge` reads every member's answer in the protocol's shape
+  and keeps each version's entry as its winner wrote it, newest first; a remote member whose list cannot be read is left out with what
+  it holds (`Held`, Q-REPO-500). A remote member that serves modules joins with its document at `modules/<ns>/<name>/<system>/versions`
+  ([Q-TF-69](#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
+- **Built** (TF-8, the answers): [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go): the lists through the
+  merged-metadata cache, a module's download answer from the first member that answers it with the archive's URL rewritten to the
+  virtual repository, the archive through the engine's tiers, a provider's download answer and files from the first local member that
+  holds the version, with that member's key and the virtual repository's URLs.
+- **Built** (TF-8, the mirror): [virtual_mirror.go](../../../internal/formats/terraform/virtual_mirror.go) over
+  `formats.EndpointFacts.HostRoot` (ADR-355); a remote member answers by its own handlers, which answer only for its upstream's host.
+- **Built** (TF-8, the publish): [shadow.go](../../../internal/formats/terraform/shadow.go) asks `Resolver.ShadowCheck` before a first
+  version, the commit claims the namespace and records the outcome in `package.published` and
+  `repository.remote_package_shadowed` ([hooks.go](../../../internal/formats/terraform/hooks.go),
+  [keys.go](../../../internal/formatdata/terraform/keys.go)). A remote that names no upstream address for the name is "not served"
+  (repositories-and-proxy.md Q-REPO-538).
+- **Built** (TF-8, tests): `TestR_TF_020_AVirtualRepository` of [test/integration/terraformvirtual](../../../test/integration/terraformvirtual),
+  one subtest per rule; the unit tests `TestR_TF_020_*` and the kit's check 5.
 
 ### R-TF-021 · Key rotation
 Priority: **P2** · Covers: PKG-TF-010
@@ -1763,6 +1788,39 @@ before the first entry. Quader's bounded tar reader refused every entry type but
 **Choice:** (a). The stub's codeload archives carry the header too, so the integration and the e2e cases read the form GitHub serves.
 
 **Applied in the spec:** R-TF-017.
+
+### Q-TF-67 · The first member is the first in the resolution order, local members first
+
+Status: **Decided by the development agent** (TF-8) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The resolution order of R-REPO-019: local members, then remote members, each in member order (chosen) | The engine's per-version source rule (tier, position) | None | One order for the lists, the download answers and the archives; a remote member never takes a version a local member holds | A remote listed first does not win a version a later local member holds |
+| (b) The members' list order alone | A source rule of the format's own | A merge and a walk apart from the engine's | The literal reading of "in their order" | The engine's archive tier walks locals first, so a module's list and its archive could come from different members |
+
+**Choice:** (a). **Applied in the spec:** R-TF-020.
+
+### Q-TF-68 · The mirror serves a local provider for a host the request's endpoint binds
+
+Status: **Decided by the development agent** (TF-8) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `host_roots` of the endpoint the request came through, read by the new `EndpointFacts.HostRoot` (chosen) | The binding a client's address names | One field of the format contract (ADR-355) | The provider's address `<host>/<ns>/<type>` names the local provider exactly where the clients reach it by that host | A host bound on another endpoint does not count |
+| (b) Any endpoint's binding of the host | A lookup over every endpoint | The same field over the whole configuration | Fewer 404s | An endpoint that does not bind the host would serve under it what its own clients cannot address |
+
+**Choice:** (a). **Applied in the spec:** R-TF-020.
+
+### Q-TF-69 · A virtual repository answers through its members' own handlers
+
+Status: **Decided by the development agent** (TF-8) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Merge the members' protocol answers; a version's answer is its member's handler's on a request derived for it, with the virtual repository's addresses (chosen) | The pattern of OCI's virtual reads (R-OCI-027) | Rewriting the URLs of an answer | A remote member that serves modules (TF-7) joins with its answer at the same path, no change of the merge; every decision names the virtual repository as the addressed one | An answer is read twice in memory |
+| (b) Render the virtual repository's answers from the members' rows | The format reads the rows itself | A reader per class | One pass | A remote's rows are not its answer; TF-7 would need the merge changed |
+
+**Choice:** (a). **Applied in the spec:** R-TF-020.
 
 ## What this does not cover
 

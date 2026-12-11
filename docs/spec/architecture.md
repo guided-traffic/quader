@@ -1690,7 +1690,7 @@ type Request struct {
 	Escaped  string                 // the repository-relative path as received
 	Subject  authz.Subject          // who acts, and on which endpoint (Subject.Endpoint, Q-EP-20)
 	Index    *authz.Index           // the index the request began on; every decision of the request runs on it
-	Endpoint EndpointFacts          // Name, Rules, CacheFill, ExposureFingerprint, Exposure, Bound, BoundRepo: derived from the listener's endpoint and the match
+	Endpoint EndpointFacts          // Name, Rules, CacheFill, ExposureFingerprint, Exposure, Bound, BoundRepo, HostRoot: derived from the listener's endpoint and the match
 	CacheView bool                 // the request addressed the cache view of a remote repository, "<key>~cache" (R-REPO-032)
 	Host     Host                  // shadows http.Request.Host on purpose: no handler reads the Host header (R-ARCH-006)
 	Log      *slog.Logger          // request-scoped; nil logs to slog's default
@@ -3060,7 +3060,7 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // names from there. ItemsEvent.InScope(ctx, path) (bool, error) says whether the live file at a path belongs to the same removal as the event (the delete of a subtree reaches a hook
 // in events of at most 5,000 files, or in the batches of a job): a hook that refuses a removal because something still references an item must not count what
 // the same removal takes in another event (Q-OCI-73). Route.PackageParam names the placeholder that holds the package of the route, so the core knows the image name
-// format-neutrally. EndpointFacts.Bound is true on a host whose root is bound to the repository, and EndpointFacts.BoundRepo is that repository as the match read it (for a host bound to a virtual repository the virtual one, while Request.Repo of a write is its deployment target; the zero value when Bound is false), and LinkBuilder.ClientName gives the
+// format-neutrally. EndpointFacts.Bound is true on a host whose root is bound to the repository, and EndpointFacts.BoundRepo is that repository as the match read it (for a host bound to a virtual repository the virtual one, while Request.Repo of a write is its deployment target; the zero value when Bound is false), EndpointFacts.HostRoot(host) is the repository the endpoint binds another host to (ADR-355), and LinkBuilder.ClientName gives the
 // name as that host's client spells it. Prepared.Aliases are further paths the fetched document is entered under as artifacts in the
 // fill transaction (R-OCI-022).
 

@@ -1,11 +1,12 @@
 # Terraform and OpenTofu
 
-Install and publish Terraform modules and providers with Terraform and OpenTofu, cache a public registry's providers, and rotate the key that signs a repository's providers.
+Publish and install modules and providers with Terraform and OpenTofu, cache public registries' providers, serve all behind one address, and rotate a repository's signing key.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
 | Local | the modules and providers you publish, each provider version signed with the repository's own key | by a host your operator binds to the repository: `<host>/<namespace>/<name>/<system>`, `<host>/<namespace>/<type>` |
 | Remote | the providers of a public registry, each version verified before it is fetched | through the network mirror of the CLI configuration; the provider keeps its address, such as `registry.terraform.io/hashicorp/null` |
+| Virtual | one address for a team's modules and providers: those of its members, in their order | as a local repository by its bound host, and as a remote through its network mirror |
 
 **Set up client** renders the snippets of both clients for the repository you look at. Terraform reads `~/.terraformrc`, OpenTofu `~/.tofurc`.
 
@@ -88,6 +89,20 @@ The remote's own token, if it has one, goes to the registry's host only, never t
 | `401` from the mirror | no `credentials` block with a valid token for the mirror's host | write the block again as the snippet spells it |
 | `404` for a provider | its hostname is not the remote's registry | install it through a `direct` block or a remote of its registry |
 | `502 terraform_upstream_unverified` | the registry's release did not verify | pin another version and tell your administrator |
+
+## A virtual repository: one address for a team's modules and providers
+
+Create a virtual repository, add its members (the team's local repositories first, then the remotes of public registries) and choose the local repository that takes publishes. Your operator binds a host to the virtual repository, as to a local one; the clients then install every member's modules and the local members' providers by that host, and the public registries' providers through its network mirror.
+
+| What you see | Where it comes from |
+|---|---|
+| A module's or a provider's versions | every member that holds the module or provider, merged |
+| One version | the first member that holds it, local members before remotes; its archive or zips, its checksums, its signature and its key are that member's |
+| A provider of a public registry through the mirror | the remote member of that registry |
+| A local member's provider through the mirror | only under the host bound to the virtual repository or to that member |
+| A publish | the repository chosen to take publishes |
+
+A virtual repository has no key of its own: `init` prints the key ID of the member a provider version came from. A namespace a member claims keeps that namespace's modules and providers to that member inside the virtual repository, so another member cannot slip in a module of the same name. A first version of a name in a local member asks whether a remote member already serves it and claims that name for its member, so another member's version of that name is not served through the virtual repository.
 
 ## The signing key
 
