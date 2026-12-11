@@ -1,6 +1,6 @@
 # Hugging Face L1 · a remote of the Hub's read API
 
-> **State (2026-12-11):** building since 2026-12-11 (the owner's "Block L starten"): P-STOR, P-REPO, HF-6, HF-12 (HF-1 and HF-2 as one package), HF-4 and HF-3 landed; HF-5 (the e2e leg) and HF-7 (the model card) in work. Specified in this change: [formats/huggingface.md](../../spec/formats/huggingface.md)
+> **State (2026-12-11):** building since 2026-12-11 (the owner's "Block L starten"): P-STOR, P-REPO, HF-6, HF-12 (HF-1 and HF-2 as one package), HF-4, HF-3 and HF-5 (the e2e leg, about 9 minutes derived) landed; HF-7 (the model card) in work. Specified in this change: [formats/huggingface.md](../../spec/formats/huggingface.md)
 > (R-HF-001 to R-HF-017, Q-HF-1 to Q-HF-15, H-2921 to H-2924, H-2930) and the platform work L1 needs on the owning pages: R-REPO-078 with
 > Q-REPO-510 to Q-REPO-513 and H-2927, H-2928 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-STOR-114 with
 > Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../../spec/storage.md)), H-2929 ([malware-scanning.md](../../spec/malware-scanning.md)).
@@ -64,7 +64,6 @@ download); llama.cpp checks no size after a download (the research said it check
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| HF-5 | The e2e leg and the nightly set | R-HF-017 (e2e) | `deploy/dev/e2e.sh`, `.github/scripts/client-images.sh`, `e2e-legs.sh`, `internal/tools/ciworkflows/e2elegs_test.go`, `lanes_test.go`, `release.yml` (`e2e-huggingface`), `performance.yml` (`format-huggingface`), `test/e2e/huggingfaceclients/`, `test/e2e/huggingface_test.go` | the leg about 12 minutes, the nightly set about 12 | 3 | HF-12, HF-3 |
 | HF-7 | The model card on the model's pages (the owner, 2026-12-11) | R-HF-018, R-HF-019 | `internal/formats/huggingface/` (the card held with its commit, the catalogue's README, the front matter's facts), `test/hfstub/`, `test/integration/huggingfaceremote/` | unit; integration (shard c) a few seconds, a card of a few hundred bytes | 1 | HF-3 |
 
 L1 without HF-6: 23 builder-days [I]. At most four builders (rules.md rule 10): first P-STOR, P-REPO, HF-12 and HF-6 side by side; then HF-3

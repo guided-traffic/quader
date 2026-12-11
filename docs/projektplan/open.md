@@ -8,10 +8,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
    ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
-   - **In work:** HF-5 (the e2e leg with `hf` and llama.cpp, and the nightly set) and HF-7 (the model card on the model's pages, the
-     owner's wish of 2026-12-11). P-STOR, P-REPO, HF-6, HF-12 (the format and its remote, HF-1 and HF-2 as one package), HF-4 (the
-     screens) and HF-3 (the test upstream and the integration area) landed on 2026-12-11; the owner's answer on what the model check
-     counts as malware is in §4.
+   - **In work:** HF-7 (the model card on the model's pages, the owner's wish of 2026-12-11). P-STOR, P-REPO, HF-6, HF-12 (the format
+     and its remote, HF-1 and HF-2 as one package), HF-4 (the screens), HF-3 (the test upstream and the integration area) and HF-5 (the
+     e2e leg with `hf` and llama.cpp, and the nightly set) landed on 2026-12-11; the owner's answers on what the model check counts as
+     malware and on llama.cpp's token are in §4.
    - **In work beside it:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
      spec, a render check that holds every screen to it, the screens that break it, a Hugging Face commit named by its branches and tags.
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
@@ -86,6 +86,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The Hugging Face leg's minutes are derived** (about 9 from Terraform's leg of the same shape): the first CI leg and the first nightly
+  replace them in `nightlyMinutes` and test-cost.md §17 (the builder of HF-5, 2026-12-11).
+- **The UI layout checks are red since HF-4** (v0.253.0): the package list and the search show a Hugging Face model's latest version as
+  its full commit hash, which does not wrap (`packages-other-project`, `packages-malware-mark`, `search-results-kind-package`); UI-HASH
+  names a commit by its branches and tags and fixes them.
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).
 - **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
@@ -134,6 +139,12 @@ whatever they already answer (his answers of 2026-12-09: [decisions.md](decision
   will hit transformers' `training_args.bin`, Lightning checkpoints and scikit-learn joblib files. Recommended: (a) imports that run
   code (`os`, `posix`, `nt`, `subprocess`, `builtins.eval`/`exec`/`__import__`, `runpy`, `importlib`, `socket`, …) stay `infected`,
   any other unknown import is `unscannable` under the switch; (b) as built; (c) the list widened by known library classes.
+- **llama.cpp and a repository that is not public** (asked 2026-12-11;
+  [H-3068](../spec/formats/huggingface.md#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)): llama.cpp sends
+  `HF_TOKEN` only in the Hub's form (`hf_` and 37 to 256 letters and digits) and drops a Quader token, so `llama-cli -hf` reads only a
+  public repository. Recommended: (b) Quader accepts its own token in a Hub spelling on the format's routes (`qdr_pat_<rest>` as
+  `hf_qdrpat<rest>`, the same token and checksum, the setup's snippet prints it); (a) as built, the guide names `hf download` and
+  `llama-cli -m`; (c) a pull request to llama.cpp that sends any token to a custom endpoint.
 - **Who may tag a release that publishes the provider** ([H-3034](../spec/terraform-provider.md#h-3034--whoever-may-create-a-release-tag-in-the-github-repository-publishes-a-provider-into-the-installation)): once the release's mapping
   exists, whoever may push a `v*` tag and publish a release decides the binary the pipelines run with their provisioning token. The
   builder of TFP-6 recommends a tag ruleset on `v*` that only the release App may create, and the mapping's `ref_protected: true` in
