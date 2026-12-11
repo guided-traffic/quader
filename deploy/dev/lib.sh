@@ -396,11 +396,11 @@ release_values() {
   # The Bastions' base URLs (deploy/dev/bastion.sh) carry the edge port the cluster was created with; the list ends with the bound hosts of the
   # Terraform e2e set, which values-dev.yaml names there and these lists replace.
   [ "$profile" = "bastion" ] && RELEASE_VALUES+=(-f "$dir/values-bastion.yaml" \
-    --set-json "config.server.additional_base_urls=[\"https://quader-api.quader.svc:8080\",\"https://quader-packages.quader.svc:8080\",\"https://bastion-volume.quader.localhost:$EDGE_PORT\",\"https://bastion-bucket.quader.localhost:$EDGE_PORT\",\"https://tf-registry.quader.localhost\",\"https://tf-limits.quader.localhost\"]")
+    --set-json "config.server.additional_base_urls=[\"https://quader-api.quader.svc:8080\",\"https://quader-packages.quader.svc:8080\",\"https://bastion-volume.quader.localhost:$EDGE_PORT\",\"https://bastion-bucket.quader.localhost:$EDGE_PORT\",\"https://tf-registry.quader.localhost\",\"https://tf-limits.quader.localhost\",\"https://tf-remote.quader.localhost\"]")
   # The profile oci of the set oci (R-BAS-060): the scatter profile with the main installation's side of the one Bastion of that set
   # (bastion.sh install oci), so the set needs no second switch for its Bastion case.
   [ "$profile" = "oci" ] && RELEASE_VALUES+=(-f "$dir/values-scatter.yaml" -f "$dir/values-bastion.yaml" \
-    --set-json "config.server.additional_base_urls=[\"https://quader-api.quader.svc:8080\",\"https://quader-packages.quader.svc:8080\",\"https://bastion-oci.quader.localhost:$EDGE_PORT\",\"https://tf-registry.quader.localhost\",\"https://tf-limits.quader.localhost\"]")
+    --set-json "config.server.additional_base_urls=[\"https://quader-api.quader.svc:8080\",\"https://quader-packages.quader.svc:8080\",\"https://bastion-oci.quader.localhost:$EDGE_PORT\",\"https://tf-registry.quader.localhost\",\"https://tf-limits.quader.localhost\",\"https://tf-remote.quader.localhost\"]")
   # The Docker Hub account of the profile's file (Q-ARCH-1066): declared only while the Secret up.sh applies from it exists, so a cluster
   # without the file, every CI leg among them, declares none. The copies of older releases have no values-upstream-accounts.yaml.
   if [ -f "$dir/values-upstream-accounts.yaml" ] && kn get secret quader-upstream-docker-hub -o name >/dev/null 2>&1; then

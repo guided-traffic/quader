@@ -930,12 +930,24 @@ fi
 # >>> TF-6 terraform-stub
 # ── the counting Terraform registry test upstream ────────────────────────────
 # QUADER_E2E_TERRAFORMSTUB=1 builds the image of test/terraformstub (make terraform-stub-image), loads it into kind and (re)starts the stub of
-# deploy/dev/terraformstub.yaml: Service terraformstub.<ns>.svc on 443 and the three host names of its release, codeload and GitHub hosts, TLS
-# from the dev CA, control token in Secret quader-terraformstub. The tests read QUADER_E2E_TERRAFORMSTUB_HOST (the upstream URL of a remote
-# repository is https://$QUADER_E2E_TERRAFORMSTUB_HOST/) and QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST (the extra host of the zips). quader trusts
-# the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
+# deploy/dev/terraformstub.yaml: Service terraformstub.<ns>.svc on 443 and the Service terraformstub-releases.<ns>.svc of its release host,
+# TLS from the dev CA, control token in Secret quader-terraformstub. Its modules' locations name github.com, as registry.terraform.io's do, so
+# that quader translates them (R-TF-017, Q-TF-12) and fetches the archive from codeload.github.com: the cluster's DNS answers that name with
+# the stub's Service address while the cluster lives (a hosts block of CoreDNS, written again by every run), so only this kind cluster's pods
+# reach the stub under it. The tests read QUADER_E2E_TERRAFORMSTUB_HOST (the upstream URL of a remote repository is
+# https://$QUADER_E2E_TERRAFORMSTUB_HOST/) and QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST (the extra host of the zips). quader trusts the dev CA
+# for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_TERRAFORMSTUB:-0}" = "1" ]; then
   stub_up terraformstub "Terraform registry test upstream"
+  tf_ip="$(kn get service terraformstub -o jsonpath='{.spec.clusterIP}')"
+  [ -n "$tf_ip" ] || die "the Service terraformstub has no cluster address"
+  corefile="$(k -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' | sed '/# >>> quader-e2e codeload/,/# <<< quader-e2e codeload/d' |
+    awk -v ip="$tf_ip" '{print} /^\.:53 \{/ && !done {print "    # >>> quader-e2e codeload"; print "    hosts {"; print "      " ip " codeload.github.com"; print "      fallthrough"; print "    }"; print "    # <<< quader-e2e codeload"; done=1}')"
+  case "$corefile" in *"$tf_ip codeload.github.com"*) ;; *) die "the Corefile of CoreDNS has no server block .:53 to add codeload.github.com to" ;; esac
+  k -n kube-system patch configmap coredns --type merge -p "$(jq -n --arg c "$corefile" '{data: {Corefile: $c}}')" >/dev/null
+  k -n kube-system rollout restart deployment/coredns >/dev/null
+  k -n kube-system rollout status deployment/coredns --timeout=2m >/dev/null || die "CoreDNS did not come back after the codeload.github.com entry"
+  log "codeload.github.com answers $tf_ip (the Terraform test upstream) in the cluster's DNS"
   export QUADER_E2E_TERRAFORMSTUB_HOST="terraformstub.$NS.svc" QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST="terraformstub-releases.$NS.svc"
 fi
 # <<< TF-6 terraform-stub

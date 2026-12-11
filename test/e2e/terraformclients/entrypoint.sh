@@ -1,7 +1,8 @@
 #!/bin/sh
 # Entrypoint of a Terraform client pod (test/e2e/terraformclients/Dockerfile): two forwarders carry the pod's loopback to the in-cluster
 # edge, so that the addresses of the setup snippets work unchanged and the edge's certificate is verified for their names:
-#   127.0.0.1:443          the bound hosts of the set's repositories, tf-registry.quader.localhost and tf-limits.quader.localhost
+#   127.0.0.1:443          the bound hosts of the set's repositories, tf-registry.quader.localhost, tf-limits.quader.localhost and
+#                          tf-remote.quader.localhost
 #                          (hostAliases of the pod), on the port a TF_TOKEN_<host> variable can name: neither a module address nor
 #                          the variable carries a port (formats/terraform.md R-TF-009); the forwarder carries the bytes, so the edge
 #                          reads the host from the client's SNI

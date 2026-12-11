@@ -50,18 +50,15 @@ func tfStub(t testing.TB) *stubControl {
 	return tfStubVal
 }
 
-// remoteRepo makes the case's remote of the test upstream again, with the release host as its one extra host, which receives no
-// credential, and waits until every replica lets the publisher read it.
-func (fx *tfFixture) remoteRepo(t *testing.T, key string) {
+// remoteRepo makes a case's remote of the test upstream again, with extraHost as its one extra host, which receives no credential: the
+// release host of the providers' zips or codeload.github.com of the modules' archives. It waits until every replica lets the publisher
+// read it.
+func (fx *tfFixture) remoteRepo(t *testing.T, key, extraHost string) {
 	t.Helper()
 	deleteRepository(t, fx.adm, key)
-	release := os.Getenv("QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST")
-	if release == "" {
-		t.Fatal("QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST is not set; run `deploy/dev/e2e.sh terraform`")
-	}
 	body := map[string]any{"key": key, "class": "remote", "format": "terraform", "remote": map[string]any{
 		"url":        "https://" + tfStubHost(t) + "/",
-		"extraHosts": []any{map[string]any{"pattern": release, "sendCredentials": false}},
+		"extraHosts": []any{map[string]any{"pattern": extraHost, "sendCredentials": false}},
 	}}
 	var r reply
 	waitFor(t, "the repository "+key+" to be created", time.Minute, time.Second, func() bool {
@@ -79,7 +76,11 @@ func (fx *tfFixture) remoteRepo(t *testing.T, key string) {
 // e2e, set terraform: two `init` of one provider of a few hundred bytes; a few seconds per client beyond the fixture.
 func TestTerraformMirror(t *testing.T) {
 	fx := tfFx(t)
-	fx.remoteRepo(t, tfMirrorRepo)
+	release := os.Getenv("QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST")
+	if release == "" {
+		t.Fatal("QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST is not set; run `deploy/dev/e2e.sh terraform`")
+	}
+	fx.remoteRepo(t, tfMirrorRepo, release)
 	stub := tfStub(t)
 	stub.send(t, http.MethodPost, "/-/stub/reset", nil)
 	provider := tfStubHost(t) + "/hashicorp/null"

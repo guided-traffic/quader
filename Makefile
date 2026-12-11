@@ -1043,7 +1043,7 @@ ansible-stub-image: ## Build the counting Ansible Galaxy test upstream image (AN
 
 # >>> TF-6 terraform-stub
 # The counting Terraform registry test upstream (test/terraformstub, formats/terraform.md R-TF-015 to R-TF-018): service discovery, the
-# provider and module registry protocols, the release host and a codeload route, on four host names. Edit only between the markers.
+# provider and module registry protocols, the release host and the codeload host of the modules' archives, on one listener. Edit only between the markers.
 TERRAFORM_STUB_IMAGE ?= quader-e2e-terraformstub:$(DEV_TAG)
 
 .PHONY: terraform-stub-image
