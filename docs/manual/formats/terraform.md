@@ -60,7 +60,7 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | The number of a deleted version | `409 terraform_version_deleted`, for good |
 | An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
 
-Installing needs read, publishing deploy. The version's page lists a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB; the READMEs of its submodules and examples are not shown. A module without one simply has no README tab, and its publish succeeds all the same. The version's page lists a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
 
 ## A remote repository: providers of a public registry
 
@@ -81,7 +81,9 @@ EOF
 
 A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line. A version that fails answers `502 terraform_upstream_unverified` and nothing of it is stored. A zip is fetched once, and served from Quader after the registry dropped the version.
 
-The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from. A remote serves no modules yet.
+The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from.
+
+A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module kept in a GitHub repository is fetched once from GitHub, stored, and shown with its README like a published one; a module kept anywhere else is fetched by the client itself, past Quader.
 
 | What happens | Why | What to do |
 |---|---|---|
@@ -118,11 +120,11 @@ Every local repository has its own key: RSA, generated when the repository is cr
 
 From then on every download answer names the new key. Terraform and OpenTofu trust the key the answer names, so the next `init` installs as before and prints the new key ID; lock files keep their hashes. Only a script that compares the printed key ID needs the new one. **Remove the next key** drops it before a promotion, with its signatures.
 
-A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), with manage) rebuilds Quader's records of the modules and provider versions from the stored files. A provider version comes back only when its stored `SHA256SUMS` matches the zips and its signature verifies under one of the repository's keys. It also gets the current key's signature where that is missing, such as for a version restored from the trash after a promotion.
+A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), with manage) rebuilds Quader's records of the modules and provider versions from the stored files, each module's README included: a module stored before Quader showed READMEs gets its README this way. A provider version comes back only when its stored `SHA256SUMS` matches the zips and its signature verifies under one of the repository's keys. It also gets the current key's signature where that is missing, such as for a version restored from the trash after a promotion.
 
 ## Not available
 
 - `terraform login` and `tofu login`: use the token variable.
 - A state backend: keep the state in a bucket of its own.
 - A reindex from the repository's page: use the API.
-- Modules through a remote repository.
+- The inputs and outputs of a module as a table: read them in its README.

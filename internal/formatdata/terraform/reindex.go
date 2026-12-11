@@ -2,23 +2,27 @@ package terraform
 
 import (
 	"context"
+	"errors"
+	"io"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // The reindex of a local repository (R-TF-011): the job terraform-reindex walks the stored module archives in path order and writes the
-// rows of tf_versions and tf_files from each archive's path and item, creating the rows of an archive that has none (an import by copy,
-// a restore of the items alone) and raising the revision of the packages it touched. The path holds all a row needs, so the job reads no
-// archive's bytes; a number with a tombstone stays withheld. Then it walks the provider versions the same way (reindex_providers.go).
-// It checkpoints by path and never changes stored bytes.
+// rows of tf_versions and tf_files from each archive's path and item, and the README from its bytes (R-TF-022), creating the rows of an
+// archive that has none (an import by copy, a restore of the items alone) and raising the revision of the packages it touched. A version
+// stored before the README was read gets it here; a number with a tombstone stays withheld. Then it walks the provider versions the same
+// way (reindex_providers.go). It checkpoints by path and never changes stored bytes.
 
 // Jobs enqueues a job in the caller's transaction; *jobs.Queue implements it.
 type Jobs interface {
@@ -117,7 +121,7 @@ func (s *Store) RebuildStep(ctx context.Context, repoID int64, checkpoint string
 		for _, a := range list {
 			res.Next = a.Path
 			res.Read++
-			name, outcome, err := rebuildOne(ctx, qs, repoID, a)
+			name, outcome, err := s.rebuildOne(ctx, qs, repoID, a)
 			switch {
 			case err != nil:
 				return err
@@ -146,7 +150,7 @@ const (
 )
 
 // rebuildOne writes the rows of one archive and returns its package and what it did.
-func rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformArchivesAfterRow) (string, int, error) {
+func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformArchivesAfterRow) (string, int, error) {
 	name, ver, file, ok := archiveAt(a.Path)
 	if !ok {
 		return "", skipped, nil
@@ -155,13 +159,17 @@ func rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformA
 	if err != nil || dead {
 		return "", skipped, err // a deleted number stays withheld, whatever archive is left behind (R-TF-003)
 	}
+	readme, err := s.moduleReadme(ctx, file, a.Sha256, a.Size)
+	if err != nil {
+		return "", unchanged, err
+	}
 	at := time.Now().UTC()
 	if a.CreatedAt.Valid {
 		at = a.CreatedAt.Time
 	}
 	v := rows.Version{
 		RepoID: repoID, Name: name, Version: ver, Kind: rows.KindModule, SortKey: version.Key(ver), PublishedBy: a.CreatedBy, PublishedAt: at,
-		Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
+		Readme: readme, Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
 	}
 	copy(v.Files[0].SHA256[:], a.Sha256)
 	wrote, err := putVersion(ctx, qs, v)
@@ -169,6 +177,40 @@ func rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformA
 		return name, unchanged, err
 	}
 	return name, written, nil
+}
+
+// BlobRanges reads a stored blob with ranged reads, not verified against its digest: a module's README is display text, and the archive
+// was checked when it was stored. The composition root implements it over the blob store.
+type BlobRanges interface {
+	ReaderAt(ctx context.Context, sha256 []byte, size int64) io.ReaderAt
+}
+
+// moduleReadme reads the README of a stored module archive (R-TF-022) as the publish read it: the file at the archive's root, through
+// the bounded readers with the format's limits. An archive the readers refuse or that crosses a bound has none; a failure of the blob
+// store fails the step, which the job runs again.
+func (s *Store) moduleReadme(ctx context.Context, file string, sha256 []byte, size int64) (rows.Readme, error) {
+	if s.o.Ranges == nil {
+		return rows.Readme{}, errNotBuilt("the reindex of the modules without the blob store")
+	}
+	actx, cancel := moduledoc.Limits.Context(ctx)
+	defer cancel()
+	ra := s.o.Ranges.ReaderAt(actx, sha256, size)
+	var rd rows.Readme
+	var err error
+	if file == "archive.zip" {
+		rd, err = moduledoc.FromZip(actx, ra, size, moduledoc.Limits)
+	} else {
+		rd, err = moduledoc.FromTarGz(actx, io.NewSectionReader(ra, 0, size), moduledoc.Limits)
+	}
+	switch {
+	case err == nil:
+		return rd, nil
+	case ctx.Err() != nil:
+		return rows.Readme{}, ctx.Err()
+	case untrusted.IsRefused(err) || untrusted.IsTooLarge(err) || errors.Is(err, context.DeadlineExceeded):
+		return rows.Readme{}, nil // the archive's README cannot be read: the version has none, as at its publish
+	}
+	return rows.Readme{}, err
 }
 
 // reindexCheckpoint is the state of the job a drain resumes from: the last module archive, whether the modules are done, and the last

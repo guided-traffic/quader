@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
 	"github.com/guided-traffic/quader/test/terraformstub"
@@ -135,7 +136,7 @@ func TestR_TF_017_ARemotesGitHubModules(t *testing.T) {
 // fetchedOnce: the version list is the upstream's; the download answer of a GitHub location is Quader's archive with the grant; the
 // archive is fetched once from the codeload host, stored without its top directory (main.tf at its root, Q-TF-61) with the version's
 // rows, and served from the store afterwards, also to the download answer, which then names it without asking the upstream (R-TF-017,
-// Q-TF-12).
+// Q-TF-12); the README at the archive's root is the version's (R-TF-022).
 func fetchedOnce(t *testing.T, e *modEnv, repo string) {
 	e.t = t
 	if a := e.get(repo, "v1/modules/"+modName+"/versions"); a.Status != http.StatusOK ||
@@ -162,6 +163,11 @@ func fetchedOnce(t *testing.T, e *modEnv, repo string) {
 	if n := e.st.Number(`SELECT count(*) FROM tf_versions v JOIN tf_files f USING (repo_id, name, version)
 	                      WHERE v.repo_id = $1 AND v.name = $2 AND v.version = '1.0.0' AND v.kind = 'module' AND f.file = 'archive.tar.gz'`, id, modName); n != 1 {
 		t.Errorf("the version's rows: %d, want 1", n)
+	}
+	// The README directly below GitHub's top directory is the module's, read once at the fill (R-TF-022).
+	readme := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("terraform", modName))+"/versions/1.0.0/readme", e.admin, nil)
+	if html, _ := readme.JSON(t)["html"].(string); readme.Status != http.StatusOK || !strings.Contains(html, "Release 1.0.0 of a fixture") {
+		t.Errorf("the README of the filled module: %d %s", readme.Status, readme.Body)
 	}
 	before := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, "")
 	e.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 hour' WHERE repo_id = $1 AND kind = 'metadata'`, id)

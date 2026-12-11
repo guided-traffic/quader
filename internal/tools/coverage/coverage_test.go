@@ -66,7 +66,7 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// (remote-curation.md, R-CUR-001 to R-CUR-023) lists the P1 entries SEC-007, SEC-032, SEC-035 and SEC-037 and the P2 entries SEC-029,
 	// RMT-027 and ART-044. The chart view of formats/oci.md (R-OCI-042) lists the P1 entry PKG-OCI-018. formats/huggingface.md (R-HF-001
 	// to R-HF-017, block L's L1) lists the P2 entries PKG-HF-001 to PKG-HF-004, PKG-HF-006 to PKG-HF-009, PKG-HF-012, PKG-HF-013 and
-	// PKG-HF-018. formats/terraform.md (R-TF-001 to R-TF-021, the Terraform registry's specification of 2026-12-10) lists 15 P2
+	// PKG-HF-018. formats/terraform.md (R-TF-001 to R-TF-022, the Terraform registry's specification of 2026-12-10) lists 15 P2
 	// entries of PKG-TF-*. The model check of malware-scanning.md (R-MAL-044) lists the Later entry PKG-HF-017.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
@@ -267,8 +267,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// not built; the owner's decision of 2026-12-10).
 		// 1514 since what a pipeline writes is marked as the pipeline's (R-TFP-013, P1; the owner, 2026-12-10).
 		// 1515 since a model file is checked by Quader's own model check (R-MAL-044, P1; the owner, 2026-12-10).
-		if len(m.Reqs) != 1515 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 79 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1515 (753, 682, 79)",
+		// 1516 since a Terraform module's page shows its README (R-TF-022, P2; the owner, 2026-12-11).
+		if len(m.Reqs) != 1516 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 80 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1516 (753, 682, 80)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

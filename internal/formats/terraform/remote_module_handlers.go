@@ -195,6 +195,7 @@ func commitRemoteModule(ctx context.Context, tx formats.Tx, st Store, c formats.
 	return st.PutVersion(ctx, tx, rows.Version{
 		RepoID: c.Repo.ID, Name: pkgName, Version: a.version, Kind: rows.KindModule, SortKey: version.Key(a.version),
 		PublishedBy: publisherOf(c), PublishedAt: at,
-		Files: []rows.File{{Name: archiveFile(ArchiveTarGz), ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size}},
+		Readme: a.readme,
+		Files:  []rows.File{{Name: archiveFile(ArchiveTarGz), ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size}},
 	})
 }

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 834 specified, 1,405 open. 1,515 spec requirements:
-850 cover catalog features, 665 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 834 specified, 1,405 open. 1,516 spec requirements:
+850 cover catalog features, 666 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>665 requirements</summary>
+<summary>666 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3394,6 +3394,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OCI-041 | The version page's head, the commands and the files of an image | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
+| R-TF-022 | The README of a module | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-HA-067 | Where the scanner runs outside the chart | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-069 | The updater Deployment `malware-updater-freshclam` | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-071 | The signing identity's Secret, in the worker pods only | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |

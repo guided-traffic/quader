@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -36,50 +38,56 @@ type source interface {
 	ReaderAt() (io.ReaderAt, error)
 }
 
-// readArchive checks a module archive (R-TF-004) and returns its type: a zip archive or a gzip-compressed tar archive by its first
-// bytes, every entry a regular file or a directory with a relative name that stays inside the archive, the bounds of l, and a
-// configuration file at the root. Nothing is extracted: the names are read and every byte of the tar stream passes through the
-// bounded reader once. A refusal is 422 terraform_invalid_archive naming the rule, a bound 413.
-func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, error) {
+// readArchive checks a module archive (R-TF-004) and returns its type, a zip archive or a gzip-compressed tar archive by its first
+// bytes, and its README (R-TF-022): every entry a regular file or a directory with a relative name that stays inside the archive, the
+// bounds of l, and a configuration file at the root. Nothing is extracted: the names are read and every byte of the tar stream passes
+// through the bounded reader once, the README's first bytes kept on the way. A refusal is 422 terraform_invalid_archive naming the
+// rule, a bound 413; a README that cannot be read is none and refuses nothing.
+func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, rows.Readme, error) {
 	rc, err := src.Open()
 	if err != nil {
-		return "", err
+		return "", rows.Readme{}, err
 	}
 	defer func() { _ = rc.Close() }()
 	head := make([]byte, len(magicZip))
 	n, err := io.ReadFull(rc, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", err
+		return "", rows.Readme{}, err
 	}
 	head = head[:n]
 	var names []string
 	var typ string
+	var readme rows.Readme
 	switch {
 	case bytes.HasPrefix(head, []byte(magicZip)):
 		typ = ArchiveZip
 		var ra io.ReaderAt
 		if ra, err = src.ReaderAt(); err == nil {
-			names, err = zipNames(ctx, ra, src.Size(), l)
+			names, readme, err = zipNames(ctx, ra, src.Size(), l)
 		}
 	case bytes.HasPrefix(head, []byte(magicGzip)):
 		typ = ArchiveTarGz
-		names, err = tarNames(ctx, io.MultiReader(bytes.NewReader(head), rc), l)
+		var doc moduledoc.Finder
+		names, err = tarNames(ctx, io.MultiReader(bytes.NewReader(head), rc), l, &doc)
+		readme = doc.Readme()
 	default:
-		return "", invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
+		return "", rows.Readme{}, invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
 	}
 	if err != nil {
-		return "", archiveError(err)
+		return "", rows.Readme{}, archiveError(err)
 	}
 	if !hasRootConfig(names) {
-		return "", invalidArchive("The archive has no configuration file at its root: at least one *.tf, *.tf.json, *.tofu or *.tofu.json lies beside no directory.")
+		return "", rows.Readme{}, invalidArchive("The archive has no configuration file at its root: at least one *.tf, *.tf.json, *.tofu or *.tofu.json lies beside no directory.")
 	}
-	return typ, nil
+	return typ, readme, nil
 }
 
-func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, error) {
+// zipNames reads the names of a zip archive and its README: the one entry of the highest rank at the root, read once the names passed.
+// A README the reader cannot read is none; the archive is not refused for it.
+func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, rows.Readme, error) {
 	z, err := untrusted.NewZip(ctx, ra, size, l)
 	if err != nil {
-		return nil, err
+		return nil, rows.Readme{}, err
 	}
 	l = untrusted.DefaultLimits().Tighten(l)
 	var total int64
@@ -87,24 +95,29 @@ func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limit
 	for _, e := range z.Entries() {
 		name, err := entryName(e.Name, e.Dir)
 		if err != nil {
-			return nil, err
+			return nil, rows.Readme{}, err
 		}
 		if !e.Dir {
 			// The declared size and ratio of each file, and the expanded size of the whole archive, against the bound of a pass that
 			// keeps nothing.
 			if err := z.CheckEntry(e, l.StreamBytes); err != nil {
-				return nil, err
+				return nil, rows.Readme{}, err
 			}
 			if total += e.Size; total > l.StreamBytes {
-				return nil, untrusted.TooLarge("the archive expands to more than the bound of a module")
+				return nil, rows.Readme{}, untrusted.TooLarge("the archive expands to more than the bound of a module")
 			}
 		}
 		out = append(out, name)
 	}
-	return out, nil
+	doc, err := moduledoc.FromZipReader(z)
+	if err != nil {
+		doc = rows.Readme{} // a damaged README costs the version its README, not its publish (R-TF-022)
+	}
+	return out, doc, nil
 }
 
-func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits) ([]string, error) {
+// tarNames reads the names of a gzip-compressed tar archive; doc, when it is given, keeps the README among the files that pass.
+func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Finder) ([]string, error) {
 	t := untrusted.NewTarGz(ctx, r, l)
 	var out []string
 	for {
@@ -119,7 +132,14 @@ func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits) ([]string, e
 		if err != nil {
 			return nil, err
 		}
-		if !e.Dir {
+		switch {
+		case e.Dir:
+		case doc != nil && doc.Wants(name):
+			// The README passes the bounded reader whole, as every file does; its first bytes are kept (R-TF-022).
+			if err := doc.Take(name, func(w io.Writer) error { _, err := t.Stream(w); return err }); err != nil {
+				return nil, err
+			}
+		default:
 			// Every byte passes the bounded reader: the ratio of the entry and the bound of the pass are checked, nothing is kept.
 			if _, err := t.Stream(io.Discard); err != nil {
 				return nil, err

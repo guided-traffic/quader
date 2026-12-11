@@ -3,7 +3,7 @@
 Status: specification, **built**: the local class's modules and providers with discovery on a bound host, the download grant of their
 files, the repository's signing key and the client surface of both: the snippets, the CI snippet, the screens and the e2e set with the
 three clients (phase A, TF-1 to TF-5); the remote class's providers and modules, virtual repositories and the key rotation (phase B,
-TF-6 to TF-9, [developer/terraform.md](../../developer/terraform.md)). The owner's decision
+TF-6 to TF-9, [developer/terraform.md](../../developer/terraform.md)); a module's README on its pages (R-TF-022, TF-DOC). The owner's decision
 of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
@@ -257,7 +257,8 @@ archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-T
   the archive's root. A refusal is `422` `terraform_invalid_archive` with the rule that failed (`413` for a bound crossed); nothing is
   stored.
 - Stored: the archive byte for byte as one item (`modules/<ns>/<name>/<system>/<version>/archive.<type>`), its SHA-256 and the version
-  row. The HCL is not parsed ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed)).
+  row with the README at the archive's root, read in the same pass (R-TF-022). The HCL is not parsed
+  ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed)).
 - An upload to a virtual repository goes to its deploy target (R-AUTHZ-009, R-TF-020).
 
 Acceptance criteria:
@@ -560,7 +561,8 @@ provider version (TF-9).
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
 - A restore from the trash brings the version back with its stored signature.
-- The reindex (R-REPO-016) rebuilds the version rows from the stored items: digests, `h1:` hashes, platforms and protocols. A provider
+- The reindex (R-REPO-016) rebuilds the version rows from the stored items: digests, `h1:` hashes, platforms and protocols, and a
+  module's README, read from its stored archive (R-TF-022, [Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)). A provider
   version is rebuilt only when its files prove it: its stored `SHA256SUMS` is what the zips' digests render, and its signature verifies
   under one of the repository's keys; anything else is counted as skipped and left as it is
   ([Q-TF-57](#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it)).
@@ -574,7 +576,8 @@ Acceptance criteria:
   trash or the delete, delete the rows at the delete and clear the tombstone at a restore; the job `terraform-reindex`
   ([reindex.go](../../../internal/formatdata/terraform/reindex.go), queue `index`, key `index:<repository id>`) writes the rows of every
   stored archive from its path and its item, leaves a tombstoned number alone and raises the revision only of a module whose rows it
-  changed. Delete and reindex are tested in `terraformlocal`; the restore at the unit tier (the kit's change cases), because the trash
+  changed. Since TF-DOC it also reads each archive's README through ranged reads of the blob (R-TF-022); an archive whose README cannot
+  be read is written without one, a blob that cannot be read fails the step, which the job retries. Delete and reindex are tested in `terraformlocal`; the restore at the unit tier (the kit's change cases), because the trash
   can's restore has no operation of the API yet. `tf_versions`, `tf_files` and `tf_tombstones` are `data` of a backup
   ([backup-and-restore.md](../backup-and-restore.md) R-BAK-004): a restore brings the tombstones back, which no reindex could, and the
   purge of a retired repository of `upstream` deletes them with its content (R-REPO-067).
@@ -661,7 +664,8 @@ Status: **Built** for the local class (TF-5); a remote's upstream step with TF-6
 - The repository page names the bound host, or says that none is bound; the signing-key panel shows fingerprint, algorithm and creation
   time and offers the public key. Whoever manages the repository finds the rotation of R-TF-021 below the keys, in the folded section
   **Key rotation**; the plain user's panel has no part of it.
-- The package list shows modules and providers with their kind; the version page of a module shows its archive, size and SHA-256; of a
+- The package list shows modules and providers with their kind; the version page of a module shows its archive, size and SHA-256 and,
+  when the module has one, its README in the tab **README** (R-TF-022), which the package page shows for the latest version; of a
   provider its protocols, a table of its platforms (file, `zh:`, `h1:`), Quader's signature with its key ID, and the publisher's signature
   with its verdict.
 - At most 12 pairs of screen and kind of user in the render set of a push.
@@ -842,7 +846,7 @@ Status: **Built** (TF-7).
   checked (R-TF-004: regular files and directories only, relative names, the format's bounds) and requires one top directory with
   something below it, in place of a configuration file at the root; a refusal answers `502 upstream_failed` naming the rule and stores
   nothing. Stored, it is a generic version of the remote with
-  the archive as its lead and the format's rows (`tf_versions`, `tf_files`), served from the store from then on, and the download answer
+  the archive as its lead and the format's rows (`tf_versions`, `tf_files`, the README at the stored archive's root, R-TF-022), served from the store from then on, and the download answer
   of a version the remote holds names it without asking the upstream
   ([Q-TF-62](#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream)). Nothing announces a
   digest of a module, so none binds the fetch (H-2965), and a remote whose `integrity.checksumPolicy` is `require` refuses every module
@@ -1029,6 +1033,56 @@ Acceptance criteria:
   `terraform_key_state` and `terraform_key_in_use`). The publish during the overlap is shown at the unit tier
   (`TestR_TF_021_TheDocumentsDuringARotation`), where both signatures of one publish are read back.
 
+### R-TF-022 · The README of a module
+Priority: **P2** · Covers: quader-only
+
+Status: **Built** (TF-DOC).
+
+A module carries its documentation as a `README.md` at its root, as the public registries show it. Quader shows it where the version
+page and the package page show the README of every other format (the owner, 2026-12-11: "Okay, dann gilt das auch für terraform? Wurde
+dort an eine Doku Seite gedacht?").
+
+| When the version is stored | The archive read | The module's root |
+|---|---|---|
+| Publish (R-TF-004) | the uploaded archive, in the pass that checks it | the archive's root |
+| A remote's fill (R-TF-017) | the stored archive, in the pass that checks it | the archive's root, which was GitHub's top directory (Q-TF-61) |
+| Reindex (R-TF-011) | the stored archive, one more pass | the archive's root |
+
+- **Which file:** the regular file at the module's root named `README.md`, else `README.markdown` or `README.txt` (the first of the two
+  in the archive), else `README`, the case of the name ignored, the order Helm ranks a chart's README in. A file of such a name below
+  the root is not the module's: a submodule's (`modules/<name>/README.md`) and an example's (`examples/<name>/README.md`) are left.
+- **What is stored:** the file's name and its first 64 KiB as text, beside the version's row; a cut rune is dropped, an invalid sequence
+  becomes U+FFFD, a NUL ends the text, and text of white space alone is none
+  ([Q-TF-70](#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored),
+  [Q-TF-71](#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version)). A README that cannot be read stores the version without
+  one: it never fails a publish or a fill. A provider has none: its zips hold the executable only.
+- **Shown:** the version's details carry `hasReadme`, and `GET /api/v1/packages/{id}/versions/{version}/readme` answers it rendered
+  and sanitized as every README (R-UI-008), so the version page shows its tab **README** and the package page the latest version's
+  README. It is wiki content: a caller who may not read the repository's wiki sees none (R-AUTHZ-034).
+- A version stored before this requirement was built gets its README from the reindex
+  ([Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)).
+
+Acceptance criteria:
+
+- The README at the root of a tar.gz and of a zip archive that bsdtar and Info-ZIP made, the ranking of the spellings, a file of the same
+  name below the root not taken, the bound, an archive without one; a remote's GitHub archive with its README below the top directory
+  (unit).
+- A published module with a README answers it on the README read on a replica of the role `api`, one without answers `404`; the reindex
+  gives a version back its README (integration area `terraformlocal`); a filled remote module answers its README (integration area
+  `terraformremote`).
+- The version page of a module with its README renders in both schemes, wide and narrow (render `package-version-terraform-readme`).
+
+- **Built** (TF-DOC): the leaf [moduledoc](../../../internal/formats/terraform/moduledoc/moduledoc.go) (the ranking, the bound, the
+  readers of a tar.gz and a zip archive), used by [archive.go](../../../internal/formats/terraform/archive.go) in the publish's and the
+  fill's pass and by the reindex ([reindex.go](../../../internal/formatdata/terraform/reindex.go), through ranged reads of the stored
+  archive); migration `00235_terraform_module_readme.sql` (`tf_versions.readme`, `readme_file`); `ViewRows` reads the text only for the
+  README read ([view.go](../../../internal/formats/terraform/view.go)). Unit: `TestR_TF_022_TheReadmeAtTheModulesRoot`,
+  `TestR_TF_022_TheReadmesBound` (`internal/formats/terraform/moduledoc`), `TestR_TF_022_APublishAndAFillStoreTheModulesReadme`
+  (`internal/formats/terraform`, a zip whose README fails its CRC is published without one); integration:
+  `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal` (the web and the api replica, `404` without one, the reindex) and
+  `TestR_TF_017_ARemotesGitHubModules` of `terraformremote` (the stub's archives carry a README below their top directory). The seed's
+  module (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)) has a README with a usage block and two tables.
+
 ## Test plan
 
 Each behaviour once, at the cheapest tier that shows it (CLAUDE.md, "Tests stay runnable"). Estimated seconds are [I] until the
@@ -1036,13 +1090,13 @@ packages measure them; payloads are bytes to kilobytes.
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit, `internal/formats/terraform` | grammars, route table, documents, archive and zip validation, multipart, `h1:`, `SHA256SUMS`, location translation, snippets; the kit (`formattest.Run`) and the fuzz target of `Match` | fixture archives of under 2 KB, a test key | 60 to 90 package seconds (mean of today's formats 88) |
+| Unit, `internal/formats/terraform` | grammars, route table, documents, archive and zip validation, a module's README (R-TF-022), multipart, `h1:`, `SHA256SUMS`, location translation, snippets; the kit (`formattest.Run`) and the fuzz target of `Match` | fixture archives of under 2 KB, a test key | 60 to 90 package seconds (mean of today's formats 88) |
 | Unit, `internal/openpgp`, `internal/auth`, `internal/api/dispatch` | RSA generation, the signature read back, the grant, the bound-host paths | one RSA 3072 test key in `testdata` | under 5 |
-| Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation | kilobytes | 60 to 90 |
+| Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation, a module's README | kilobytes | 60 to 90 |
 | Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets | the stub's two providers and one module | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
 | e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
-| Renders | creation, setup, repository with key panel, module version, provider version | one module, one provider | at most 12 pairs |
+| Renders | creation, setup, repository with key panel, module version with its README, provider version | one module, one provider | at most 12 pairs |
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
   but does not run it (`TestTerraformProviders`).
@@ -1112,6 +1166,8 @@ code by tests; the decision IDs below are reserved for those edits:
 | The client digest of the zip route (R-STOR-071) | Both clients compare the zip with `shasum`; the declaration needs its e2e case of an altered object |
 | A binding made at run time in the administration | `host_roots` is Helm configuration today (R-EP-006); a second registry needs a values change and a rollout |
 | Runtime end of life from a module's `required_version` | Needs the HCL parsed (Q-TF-16) |
+| The READMEs of a module's submodules (`modules/<name>/README.md`) and examples (`examples/<name>/README.md`) | The version page shows one README (R-TF-022); a submodule's needs a view of its own, addressed by the path `//modules/<name>` a client writes |
+| A module's inputs and outputs as a table | Needs the HCL parsed ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed) option (b)): `variable` and `output` blocks with their types, defaults and descriptions |
 | Testing the oldest supported OpenTofu (1.6) | Three client images bound the leg; the newest OpenTofu shares its OpenPGP library with Terraform 1.6 and later |
 
 ## Security notes
@@ -1832,6 +1888,44 @@ Status: **Decided by the development agent** (TF-8) — selected from the option
 **Choice:** (a). **Applied in the spec:** R-TF-020. Corrected by TF-8b: a remote member's stored document is its upstream's list, not
 its answer, so `Merge` adds the versions the remote holds and drops those its delivery rules refuse; the download answer is rewritten
 only where it names the member's own archive.
+
+### Q-TF-70 · A module's README is read once, when the version is stored
+
+Status: **Decided by the development agent** (TF-DOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Read in the pass that checks the archive at the publish and the fill, and by the reindex; stored as two columns of `tf_versions` (chosen) | The README is a fact of the version, like its digest | One migration, one pass of the reindex over the stored archives | A page read costs one row; the bounds and the refusals of the archive's reader hold once; the columns go with the version's row (trash, delete, backup) | A version stored before needs the reindex (Q-TF-72) |
+| (b) Read from the stored archive on every README read | The view opens the archive through ranged reads | A reader in the view, no migration | Every version has its README at once | A tar.gz is read from its start on every page view; a damaged archive is found on a read, not at the store |
+| (c) A table of its own beside `tf_versions` | `tf_readmes (version_id, file, text)` | One migration, one more join | Lists never touch the text | Two rows to keep in step for one fact; the conditional column of the README read keeps the text out of lists already |
+
+**Choice:** (a). The view reads the text only for the README read (`ViewRows` with `readme`); the version's details carry
+`hasReadme` alone. **Applied in the spec:** R-TF-022, R-TF-004, R-TF-011, R-TF-013, R-TF-017.
+
+### Q-TF-71 · A README is cut at 64 KiB and never refuses a version
+
+Status: **Decided by the development agent** (TF-DOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Helm's ranking of the spellings at the module's root; the first 64 KiB as valid UTF-8; a README that cannot be read stores the version without one (chosen) | The README is display text beside a module that is valid without it | None beyond the reader | The bound of npm's README column (migration 00016); a damaged README costs the README, not the module the client installs | A README longer than 64 KiB ends mid-text |
+| (b) Refuse an archive whose README cannot be read | The README is checked like the configuration files | None | One rule for every entry | A module Terraform installs is refused for its documentation |
+| (c) No bound | The whole file | None | Nothing cut | A README of an archive's expanded size is read into memory and into a row |
+
+**Choice:** (a). A README that fails the archive's own checks (a CRC, a bound of the entry) is none; the archive itself is still
+refused by R-TF-004's rules. **Applied in the spec:** R-TF-022.
+
+### Q-TF-72 · A version stored before gets its README from the reindex
+
+Status: **Decided by the development agent** (TF-DOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The reindex reads the README of every stored archive; nothing else fills it (chosen) | The reindex of a repository (R-REPO-016) fills it | One pass over each archive in the reindex | One mechanism, the one that rebuilds the rows from the stored items anyway; no migration reads blobs | A version shows no README until its repository is reindexed |
+| (b) A data migration that reads every archive | Every installation fills its READMEs at the upgrade | A migration with blob reads | Every version has its README after the upgrade | A migration that depends on the blob store; Quader has no installation that needs it (pre-alpha) |
+| (c) Read on the first README read and store it | A lazy fill | A write on a read path | No job to start | A read that writes; the replica of the role `api` would write rows |
+
+**Choice:** (a). **Applied in the spec:** R-TF-022, R-TF-011.
 
 ## What this does not cover
 

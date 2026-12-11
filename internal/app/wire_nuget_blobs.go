@@ -8,12 +8,22 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
+	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 )
 
 // nugetBlobs gives the NuGet package view its ranged reads over a stored package (Q-NUGET-48):
 // the README of a version is a file inside its .nupkg, and the central directory and that one
 // entry are all that is read. A nil store gives none, and the view then has no README text.
 func nugetBlobs(s *blob.Store) nugetdata.BlobReader {
+	if s == nil {
+		return nil
+	}
+	return blobRanges{s}
+}
+
+// terraformRanges gives the Terraform reindex its ranged reads over a stored module archive, whose README it reads (formats/terraform.md
+// R-TF-022). A nil store gives none, and the reindex of the modules then answers not_implemented.
+func terraformRanges(s *blob.Store) terraformdata.BlobRanges {
 	if s == nil {
 		return nil
 	}

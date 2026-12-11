@@ -15193,10 +15193,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-44 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+47 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 44 questions</summary>
+<summary>Q-TF: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15244,6 +15244,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-67](spec/formats/terraform.md#q-tf-67--the-first-member-is-the-first-in-the-resolution-order-local-members-first) | The first member is the first in the resolution order, local members first | Decided by the development agent | (a) The resolution order of R-REPO-019: local members, then remote members, each in member order | — |
 | [Q-TF-68](spec/formats/terraform.md#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds) | The mirror serves a local provider for a host the request's endpoint binds | Decided by the development agent | (a) `host_roots` of the endpoint the request came through, read by the new `EndpointFacts.HostRoot` | [ADR-355](#adr-355--a-format-reads-the-host-binding-of-the-requests-endpoint) |
 | [Q-TF-69](spec/formats/terraform.md#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers) | A virtual repository answers through its members' own handlers | Decided by the development agent | (a) Merge the members' protocol answers; a version's answer is its member's handler's on a request derived for it, with the virtual repository's addresses | — |
+| [Q-TF-70](spec/formats/terraform.md#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored) | A module's README is read once, when the version is stored | Decided by the development agent | (a) Read in the pass that checks the archive at the publish and the fill, and by the reindex; stored as two columns of `tf_versions` | — |
+| [Q-TF-71](spec/formats/terraform.md#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version) | A README is cut at 64 KiB and never refuses a version | Decided by the development agent | (a) Helm's ranking of the spellings at the module's root; the first 64 KiB as valid UTF-8; a README that cannot be read stores the version without one | — |
+| [Q-TF-72](spec/formats/terraform.md#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex) | A version stored before gets its README from the reindex | Decided by the development agent | (a) The reindex reads the README of every stored archive; nothing else fills it | — |
 
 </details>
 

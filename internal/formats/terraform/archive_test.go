@@ -60,7 +60,7 @@ func TestR_TF_004_AModuleArchive(t *testing.T) {
 	ctx := context.Background()
 	lim := Format{}.Descriptor().Limits
 	for file, typ := range map[string]string{"module.tar.gz": ArchiveTarGz, "module.zip": ArchiveZip, "module-v2.tar.gz": ArchiveTarGz} {
-		if got, err := readArchive(ctx, memSource(fixture(file)), lim); err != nil || got != typ {
+		if got, _, err := readArchive(ctx, memSource(fixture(file)), lim); err != nil || got != typ {
 			t.Errorf("%s: %q, %v; want %q", file, got, err, typ)
 		}
 	}
@@ -86,17 +86,17 @@ func TestR_TF_004_AModuleArchive(t *testing.T) {
 		{"an empty body", nil, "neither a zip archive"},
 		{"a truncated gzip stream", fixture("module.tar.gz")[:40], ""},
 	} {
-		_, err := readArchive(ctx, memSource(c.body), lim)
+		_, _, err := readArchive(ctx, memSource(c.body), lim)
 		e, ok := errs.As(err)
 		if !ok || e.Kind != errs.Unprocessable || e.Code != CodeInvalidArchive || !strings.Contains(e.Detail, c.rule) {
 			t.Errorf("%s: %v, want 422 %s naming %q", c.name, err, CodeInvalidArchive, c.rule)
 		}
 	}
 	small := untrusted.Limits{Entries: 2}
-	if _, err := readArchive(ctx, memSource(zipOf("a.tf", "b.tf", "c.tf")), small); !untrusted.IsTooLarge(err) {
+	if _, _, err := readArchive(ctx, memSource(zipOf("a.tf", "b.tf", "c.tf")), small); !untrusted.IsTooLarge(err) {
 		t.Errorf("three entries against a bound of two: %v, want 413", err)
 	}
-	if _, err := readArchive(ctx, memSource(tarGzOf(tar.Header{Name: "a.tf"}, tar.Header{Name: "b.tf"}, tar.Header{Name: "c.tf"})), small); !untrusted.IsTooLarge(err) {
+	if _, _, err := readArchive(ctx, memSource(tarGzOf(tar.Header{Name: "a.tf"}, tar.Header{Name: "b.tf"}, tar.Header{Name: "c.tf"})), small); !untrusted.IsTooLarge(err) {
 		t.Errorf("three tar entries against a bound of two: %v, want 413", err)
 	}
 }

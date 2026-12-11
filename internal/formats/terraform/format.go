@@ -20,8 +20,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // ID is the format name.
@@ -141,8 +141,9 @@ func (Format) Descriptor() formats.Descriptor {
 		DataPort:       reflect.TypeFor[Store](),
 		// A fetch of a version is the fetch of its archive (R-API-079); the version list and the download answer are documents.
 		VersionFetch: formats.FetchLeadFile,
-		// A module is small: a pass over its entries inflates at most 1 GiB, and no entry is read into memory.
-		Limits: untrusted.Limits{Entries: 10_000, Ratio: 100, StreamBytes: 1 << 30},
+		// A module is small: a pass over its entries inflates at most 1 GiB, and no entry but its README is read into memory; the reindex
+		// reads a stored archive with the same bounds (R-TF-022).
+		Limits: moduledoc.Limits,
 		// A remote's zip is fetched against the SHA-256 its verified SHA256SUMS names (R-TF-016).
 		VerifyAnnouncedDigests: true,
 		// A HEAD of a zip names one platform's file and fetches none of it (R-REPO-065). The version document names every platform of a

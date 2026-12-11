@@ -13,7 +13,8 @@ import (
 )
 
 // View is the format's part of the package screens (R-TF-013): the versions order by precedence, and a version shows its kind, its
-// archive, the archive's size and SHA-256. A module has no description, no keywords and no README the format reads (Q-TF-16).
+// archive, the archive's size and SHA-256, and a module the README at its root (R-TF-022). A module has no description and no keywords:
+// the registry protocol names none, and its HCL is not parsed (Q-TF-16).
 func (Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -56,7 +57,8 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 	return nil, nil
 }
 
-// Describe returns the facts of each version with a row; a module has no member that names other versions.
+// Describe returns the facts of each version with a row; a module has no member that names other versions. With ViewDetails it says
+// whether a module has a README, with ViewReadme it returns the README's text and file name (R-TF-022).
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	p, err := hostPort(ports)
 	if err != nil {
@@ -66,7 +68,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for i, v := range vs {
 		keys[i] = rows.VersionKey{VersionID: int64(v.ID), RepoID: v.Repo.ID, Name: v.Package, Version: v.Version}
 	}
-	rs, err := p.ViewRows(ctx, keys)
+	rs, err := p.ViewRows(ctx, keys, want.Has(formats.ViewReadme))
 	if err != nil {
 		return nil, err
 	}
@@ -75,6 +77,10 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		d := formats.ViewData{}
 		if want.Has(formats.ViewDetails) {
 			d.Metadata = Metadata(r.Version)
+			d.HasReadme = r.HasReadme
+		}
+		if want.Has(formats.ViewReadme) {
+			d.Readme, d.ReadmeFile = r.Readme.Text, r.Readme.File
 		}
 		out[formats.VersionID(r.VersionID)] = d
 	}

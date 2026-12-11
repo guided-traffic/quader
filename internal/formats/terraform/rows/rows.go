@@ -34,8 +34,21 @@ type Version struct {
 	Protocols []string
 	// SignedBy is the fingerprint of the key that signed a provider version's SHA256SUMS; "" for a module.
 	SignedBy string
-	Files    []File
+	// Readme is a module's README as the version was stored (R-TF-022); the zero value for none and for every provider. ViewRows fills
+	// its text only when it is asked for.
+	Readme Readme
+	Files  []File
 }
+
+// Readme is the README of a module version (R-TF-022): the name of its file at the module's root as the archive spells it, and its
+// text, at most MaxReadmeBytes of valid UTF-8 without a NUL. A Readme without a file is none.
+type Readme struct {
+	File, Text string
+}
+
+// MaxReadmeBytes bounds the stored text of a README, as an npm or a NuGet README and a Helm chart's are bounded (64 KiB); the rest is
+// cut.
+const MaxReadmeBytes = 64 << 10
 
 // File is one stored file of a version: a module's archive, or a file of a provider version.
 type File struct {
@@ -70,6 +83,8 @@ type VersionKey struct {
 type ViewRow struct {
 	VersionID int64
 	Version
+	// HasReadme says that the version has a README, whether or not its text was read.
+	HasReadme bool
 }
 
 // The states of a signing key (R-TF-008); next and retired are the rotation's (R-TF-021).

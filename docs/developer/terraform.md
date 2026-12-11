@@ -8,7 +8,8 @@ the snippets on the bound host, the CI snippet, the bound host in the repository
 provider's platforms, and the e2e set with three clients; the key rotation (TF-9); the remote class: a remote of a registry
 serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched (TF-6), and its
 upstream's modules, a GitHub source kept as a stored archive (TF-7, [below](#a-remotes-modules)); and the virtual class (TF-8): one
-address for a team's modules and providers, merged over its members. The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+address for a team's modules and providers, merged over its members; and a module's README on its pages (TF-DOC,
+[below](#a-modules-readme)). The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
@@ -33,7 +34,8 @@ address for a team's modules and providers, merged over its members. The status 
   key of `signedBy` (`Store.PublicKey`).
 - **The format's tables are for the screens, the tombstones, the reindex and the key.** `tf_versions`, `tf_files` and `tf_tombstones`
   (migration [00228](../../internal/meta/postgres/migrations/00228_terraform_versions.sql), extended by
-  [00230](../../internal/meta/postgres/migrations/00230_terraform_providers.sql) with `protocols`, `signed_by` and `h1`) are written by
+  [00230](../../internal/meta/postgres/migrations/00230_terraform_providers.sql) with `protocols`, `signed_by` and `h1`, by
+  [00235](../../internal/meta/postgres/migrations/00235_terraform_module_readme.sql) with a module's `readme` and `readme_file`) are written by
   the storage hooks in the transaction that writes or removes the item; `tf_signing_keys` (00230) by the creation hook.
 - **Every local repository has a key from its creation.** `bindTerraformCreateHook` of
   [wire_formats.go](../../internal/app/wire_formats.go) registers the creation hook (Q-REPO-273, Q-REPO-520); `CreateFirstKey` of
@@ -70,7 +72,7 @@ flowchart LR
   tf -- "GET …/download → URLs + grant" --> handlers
   tf -- "GET archive, zip, SHA256SUMS, .sig ?qdr_… (no credential)" --> items
   create[repository creation] -- "creation hook" --> keys
-  reindex[job terraform-reindex] -- "path + item (modules), proven files (providers)" --> rows
+  reindex[job terraform-reindex] -- "path + item + README (modules), proven files (providers)" --> rows
   resign[job terraform-resign] -- "signature of the next key" --> sigs[(tf_signatures)]
 ```
 
@@ -82,7 +84,8 @@ flowchart LR
 | [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
-| [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only, no absolute name or `..`, a configuration file at the root (Q-TF-6) |
+| [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only, no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root, read in the same pass (`tarNames` with a `moduledoc.Finder`, `zipNames`) |
+| [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits` (R-TF-022) |
 | [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
 | [provider_files.go](../../internal/formats/terraform/provider_files.go) | The multipart body of a provider publish: the release's file names, the parts' bounds, the manifest's protocols |
 | [provider_zip.go](../../internal/formats/terraform/provider_zip.go), [h1.go](../../internal/formats/terraform/h1.go) | A provider zip through `untrusted.NewZip` with the bounds measured on hashicorp/aws; the `h1:` hash as Terraform records it |
@@ -259,7 +262,10 @@ The answer is `201` with `{"namespace","type","version","protocols","platforms":
 
 `POST …/reindex` of a local repository enqueues `terraform-reindex` (queue `index`, coalesce under `index:<repository id>`). The job walks
 the live module archives by path, 200 per transaction, and writes `tf_versions` and `tf_files` from each archive's path and item: the
-path names the module, the version and the type, so no archive's bytes are read. A tombstoned number is left alone; a row it finds as it
+path names the module, the version and the type. The only bytes it reads are the README's: `moduleReadme` opens the stored archive
+through ranged reads of the blob (`Options.Ranges`, `terraformRanges` of [wire_nuget_blobs.go](../../internal/app/wire_nuget_blobs.go)),
+a zip by its central directory and the README's entry, a tar.gz from its start until a `README.md` at the root, else to its end; a refusal, a bound or the
+deadline of `moduledoc.Limits` writes the version without a README, a blob that cannot be read fails the step. A tombstoned number is left alone; a row it finds as it
 is stays untouched (the upserts count only the rows they change), so the revision of a module rises only when its rows changed. The job
 checkpoints by path; its result counts `read`, `written` and `skipped`.
 
@@ -317,6 +323,29 @@ sequenceDiagram
 The guide of a remote says what a team writes in `source`: the remote's bound host, `<host>/<ns>/<name>/<system>`, with a `version`
 constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
 
+## A module's README
+
+R-TF-022: the README at a module's root is read once, when the version is stored, and kept beside the version's row (Q-TF-70).
+
+| Where | What reads it | The archive |
+|---|---|---|
+| Publish | `readArchive` of [archive.go](../../internal/formats/terraform/archive.go), the pass that checks the archive | the uploaded body, spooled |
+| A remote's fill | `inspectRemoteModule` of [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | the stored archive, already without GitHub's top directory |
+| Reindex | `moduleReadme` of [reindex.go](../../internal/formatdata/terraform/reindex.go) | the stored blob through ranged reads |
+
+- **Which file.** `moduledoc.Rank`: `README.md` 3, `README.markdown` and `README.txt` 2, `README` 1, the case ignored, nothing with a
+  `/` in its name. A tar.gz is walked once and keeps the best; a zip tries its root entries rank by rank until one has text, so an empty
+  `README.md` gives way to a `README.txt` in both archive types.
+- **The text.** `moduledoc.Text`: the first 64 KiB (`rows.MaxReadmeBytes`), a cut rune dropped, invalid UTF-8 as U+FFFD, a NUL ends it,
+  a BOM dropped, white space alone is none. A README that fails the archive reader's checks (a CRC, the entry's bound) is none and the
+  version is stored without it (Q-TF-71); the archive's own rules still refuse an archive.
+- **Stored.** `tf_versions.readme` and `readme_file` (migration 00235: both or neither, a module's only, at most 65,536 octets),
+  written by `PutVersion` and its upsert, so a reindex that finds another README changes the row and raises the revision.
+- **Read.** `View.Describe` asks `ViewRows` with `readme` only when the README is wanted (`formats.ViewReadme`); the details carry
+  `hasReadme` alone, so the package list and the version's details never load the text. The generic README read
+  (`/api/v1/packages/{id}/versions/{version}/readme`) renders and sanitizes it as every format's.
+- **Older versions.** Only the reindex fills them (Q-TF-72); there is no migration that reads blobs.
+
 ## Tests
 
 | Tier | Where | Run time [V, 2026-12-10, development machine] | Data |
@@ -330,7 +359,9 @@ constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
 | Integration | [test/integration/terraformvirtual](../../test/integration/terraformvirtual) (shard d) | 5.6 to 6.8 s for the package, the remote module member's four cases ([modules_test.go](../../test/integration/terraformvirtual/modules_test.go)) 0.32 to 0.43 s together [V, 2026-12-11, three runs] | three local members, a remote member of the stub registry and one of the stub as registry.terraform.io and codeload.github.com (DialOverride), two virtual repositories, the fixture archives and zips, one zip and one archive of the stub (about 300 bytes); a replica of role `all` with an endpoint bound to the virtual repository and one of role `api` |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
 | Unit and kit | `remote_modules_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location table |
-| Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) (shard c) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 300 bytes |
+| Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) (shard c) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run]; with the README read of the case `fetched once` (TF-DOC) 2.2 s, the cases 0.31 s and 0.09 s [V, 2026-12-11, one run of three areas] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 400 bytes, each with a README below its top directory |
+| Unit | [moduledoc](../../internal/formats/terraform/moduledoc/moduledoc_test.go), [readme_test.go](../../internal/formats/terraform/readme_test.go) | 0.01 s each, the packages 0.22 s and 0.36 s [V, 2026-12-11] | `module-nested.tar.gz` (689 B) and `module-nested.zip` (1.6 KB) of `testdata`, a module with a 410-byte README, a submodule and an example, made with bsdtar 3.5.3 and Info-ZIP 3.0 and accepted by `terraform validate` of Terraform 1.17.3; crafted archives of a few hundred bytes; a 64 KiB README and a 4 MiB one for the bounds; a zip whose README fails its CRC |
+| Integration | `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of [terraformlocal](../../test/integration/terraformlocal/readme_test.go) (shard a) | 2.1 s and 2.4 s, most of it the replica of role `api` [V, 2026-12-11, two runs of three areas] | the nested fixture and `module-v2.tar.gz`; the README read on the web and the api replica, `404` without one, the README columns emptied in the database and the reindex run |
 | e2e | `TestTerraformRemoteModules` of the set `terraform` | 1.0 s, two `init` of 0.18 to 0.30 s; the stub's step 8 s warm, 18 s cold ([e2e.md](e2e.md#the-terraform-tests)) | the stub of `deploy/dev/terraformstub.yaml`; two `init` of one module of about 300 bytes |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery

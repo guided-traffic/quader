@@ -1,11 +1,12 @@
 -- name: TerraformPutVersion :execrows
--- The row of a version; a row the reindex finds again keeps its publisher and time. It counts a row only where it wrote one, so an
--- unchanged reindex raises no revision.
-INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at)
+-- The row of a module version with its README, NULL for none (R-TF-022); a row the reindex finds again keeps its publisher and time.
+-- It counts a row only where it wrote one, so an unchanged reindex raises no revision.
+INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, readme, readme_file)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(kind)::text, sqlc.arg(sort_key)::bytea,
-        sqlc.arg(published_by)::text, sqlc.arg(published_at))
-ON CONFLICT (repo_id, name, version) DO UPDATE SET kind = EXCLUDED.kind, sort_key = EXCLUDED.sort_key
- WHERE (v.kind, v.sort_key) IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key);
+        sqlc.arg(published_by)::text, sqlc.arg(published_at), NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_file)::text, ''))
+ON CONFLICT (repo_id, name, version) DO UPDATE SET kind = EXCLUDED.kind, sort_key = EXCLUDED.sort_key, readme = EXCLUDED.readme,
+                                                   readme_file = EXCLUDED.readme_file
+ WHERE (v.kind, v.sort_key, v.readme, v.readme_file) IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key, EXCLUDED.readme, EXCLUDED.readme_file);
 
 -- name: TerraformPutFile :execrows
 -- The row of a stored file of a version, counted only where it was written.
@@ -38,9 +39,11 @@ DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = s
 -- name: TerraformViewRows :many
 -- The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
 -- each zip's h1: hash, which its details show (R-TF-013). The signing key is the one the download answer names: the primary key when a
--- stored signature of it exists, else the publish's (R-TF-021).
+-- stored signature of it exists, else the publish's (R-TF-021). A module's README is named always and its text read only when asked
+-- for (R-TF-022): a list never carries it.
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
-       v.protocols,
+       v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
+       CASE WHEN sqlc.arg(readme)::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
        COALESCE((SELECT k.fingerprint FROM tf_signing_keys k
                    JOIN tf_signatures s ON s.repo_id = k.repo_id AND s.fingerprint = k.fingerprint
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),

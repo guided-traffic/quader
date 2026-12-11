@@ -87,13 +87,17 @@ func (m *memStore) ClearTombstone(_ context.Context, _ formats.Tx, repoID int64,
 	return nil
 }
 
-func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey) ([]rows.ViewRow, error) {
+func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []rows.ViewRow
 	for _, k := range keys {
 		if v, ok := m.versions[memKey(k.RepoID, k.Name, k.Version)]; ok {
-			out = append(out, rows.ViewRow{VersionID: k.VersionID, Version: v})
+			has := v.Readme.Text != ""
+			if !readme {
+				v.Readme.Text = ""
+			}
+			out = append(out, rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has})
 		}
 	}
 	return out, nil

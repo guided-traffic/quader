@@ -2439,6 +2439,8 @@ type TfVersion struct {
 	PublishedAt time.Time
 	Protocols   []string
 	SignedBy    pgtype.Text
+	Readme      pgtype.Text
+	ReadmeFile  pgtype.Text
 }
 
 type UiAsset struct {

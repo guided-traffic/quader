@@ -1,6 +1,6 @@
 // Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003 to R-TF-008, R-TF-011,
-// R-TF-021): the statements on tf_versions, tf_files, tf_tombstones, tf_signing_keys and tf_signatures
-// (internal/meta/postgres/queries/terraform.sql, migrations 00228, 00230 and 00232), behind the Store interface that
+// R-TF-021, R-TF-022): the statements on tf_versions, tf_files, tf_tombstones, tf_signing_keys and tf_signatures
+// (internal/meta/postgres/queries/terraform.sql, migrations 00228, 00230, 00232 and 00235), behind the Store interface that
 // internal/formats/terraform declares, the signing keys of the local repositories (generated at the creation or as the next key of a
 // rotation, or imported, sealed with the stored-secret key ring, opened only to sign), the job terraform-reindex that rebuilds the rows
 // of the modules and the provider versions from the stored files, and the job terraform-resign that signs every provider version with
@@ -23,7 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migrations 00228, 00230 and 00232 are data (R-BAK-004, R-TF-008, R-TF-021): a restore brings back the rows of the stored
+// The tables of migrations 00228, 00230, 00232 and 00235 are data (R-BAK-004, R-TF-008, R-TF-021): a restore brings back the rows of the stored
 // versions with their items, the tombstones that keep a deleted number from being published again, the signing keys with their sealed
 // private keys and the signatures of a rotation, so that the restored signatures verify with the keys the download answers name; the
 // reindex rebuilds the rows of the versions, never a tombstone, a key or a signature.
@@ -44,6 +44,8 @@ type Options struct {
 	// Blobs reads a provider version's stored signature and manifest for the reindex (R-TF-011); without it the reindex of the
 	// providers answers not_implemented.
 	Blobs BlobReader
+	// Ranges reads a stored module archive for its README (R-TF-022); without it the reindex of the modules answers not_implemented.
+	Ranges BlobRanges
 	// Recorder records the events of a key's creation and of a publish in their transactions; nil records none.
 	Recorder audit.Recorder
 	// Source describes the request of an event; Actor its principal.
@@ -102,8 +104,13 @@ func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error
 	if v.Kind == rows.KindProvider {
 		return putProviderVersion(ctx, qs, v)
 	}
+	readme := v.Readme
+	if readme.Text == "" || readme.File == "" {
+		readme = rows.Readme{} // both or neither (R-TF-022)
+	}
 	n, err := qs.TerraformPutVersion(ctx, q.TerraformPutVersionParams{
 		RepoID: v.RepoID, Name: v.Name, Version: v.Version, Kind: v.Kind, SortKey: v.SortKey, PublishedBy: v.PublishedBy, PublishedAt: v.PublishedAt,
+		Readme: readme.Text, ReadmeFile: readme.File,
 	})
 	if err != nil {
 		return false, err
@@ -181,15 +188,16 @@ func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, repoID int64, na
 	return qs.TerraformClearTombstone(ctx, q.TerraformClearTombstoneParams{RepoID: repoID, Name: name, Version: ver})
 }
 
-// ViewRows implements the port: the rows of the generic versions the keys name, one value per version with its files.
-func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey) ([]rows.ViewRow, error) {
+// ViewRows implements the port: the rows of the generic versions the keys name, one value per version with its files, and with readme
+// the text of a module's README.
+func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error) {
 	ids := make([]int64, 0, len(keys))
 	for _, k := range keys {
 		ids = append(ids, k.VersionID)
 	}
 	var list []q.TerraformViewRowsRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		list, err = qs.TerraformViewRows(ctx, ids)
+		list, err = qs.TerraformViewRows(ctx, q.TerraformViewRowsParams{Ids: ids, Readme: readme})
 		return err
 	}); err != nil {
 		return nil, err
@@ -197,9 +205,9 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey) ([]rows.Vi
 	var out []rows.ViewRow
 	for _, r := range list {
 		if n := len(out); n == 0 || out[n-1].VersionID != r.VersionID {
-			out = append(out, rows.ViewRow{VersionID: r.VersionID, Version: rows.Version{
+			out = append(out, rows.ViewRow{VersionID: r.VersionID, HasReadme: r.HasReadme, Version: rows.Version{
 				RepoID: r.RepoID, Name: r.Name, Version: r.Version, Kind: r.Kind, SortKey: r.SortKey, PublishedBy: r.PublishedBy, PublishedAt: r.PublishedAt,
-				Protocols: providerProtocols(r.Kind, r.Protocols), SignedBy: r.SignedBy,
+				Protocols: providerProtocols(r.Kind, r.Protocols), SignedBy: r.SignedBy, Readme: rows.Readme{File: r.ReadmeFile, Text: r.Readme},
 			}})
 		}
 		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size, H1: r.H1}

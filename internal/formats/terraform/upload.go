@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 )
 
@@ -16,7 +17,9 @@ type publish struct {
 	module  Module
 	version string
 	archive string
-	guard   publishGuard
+	// readme is the archive's README, read in the pass that checked it (R-TF-022).
+	readme rows.Readme
+	guard  publishGuard
 }
 
 // uploadAnswer is the body of a publish (R-TF-004).
@@ -55,7 +58,7 @@ func (f Format) upload(ctx context.Context, rq *formats.Request, w http.Response
 	}
 	lim := f.Descriptor().Limits
 	actx, cancel := lim.Context(ctx)
-	typ, err := readArchive(actx, sp, lim)
+	typ, readme, err := readArchive(actx, sp, lim)
 	cancel()
 	if err != nil {
 		return err
@@ -98,7 +101,7 @@ func (f Format) upload(ctx context.Context, rq *formats.Request, w http.Response
 	if err != nil {
 		return err
 	}
-	p := &publish{module: m, version: ver, archive: typ, guard: guard}
+	p := &publish{module: m, version: ver, archive: typ, readme: readme, guard: guard}
 	insp := &formats.Inspection{Package: pkg, Version: ver, Properties: properties(m, typ), Payload: p}
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 		Path: formats.Path{Path: path}, MediaType: MediaTypeOf(typ), CreateOnly: true, Inspection: insp, Payload: p,
@@ -135,7 +138,7 @@ func writeUploadAnswer(w http.ResponseWriter, status int, m Module, ver string, 
 // and its crafted inputs drive (R-TF-004): the archive rules of readArchive. The upload route reads the archive itself before the
 // commit and hands the inspection over.
 func (Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
-	if _, err := readArchive(ctx, in.Body, in.Limits); err != nil {
+	if _, _, err := readArchive(ctx, in.Body, in.Limits); err != nil {
 		return nil, err
 	}
 	s, ok := ParsePath(in.Path.Path)

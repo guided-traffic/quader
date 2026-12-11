@@ -4623,6 +4623,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-huggingface-details', path: `${ver(O, hfModel, modelCommits.main)}?tab=details`, kinds: ['plain'] },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
+  // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
+  { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },
   // A Terraform provider's version: its protocols and the key ID of Quader's signature, and its platforms with both hashes (R-TF-013).
   { id: 'package-version-terraform-provider', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=details`, kinds: ['plain'], de: true },
   // A collection of thirty versions and 96 entries of documentation: the strip, the switch and the panel in German at 1,024 px too.

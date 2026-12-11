@@ -13,6 +13,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -251,12 +253,13 @@ func moduleBeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Reque
 type remoteModuleArchive struct {
 	module  Module
 	version string
+	readme  rows.Readme
 }
 
 // inspectRemoteModule checks a stored archive of a remote's module as an uploaded one is checked (R-TF-004: every entry a regular file
 // or a directory with a relative name inside the archive, the format's bounds). The archive is the rewrite of the upstream's
 // (acceptGitHubArchive), whose top directory is gone, so no configuration file is required at its root: the module's root is the
-// repository's. A refusal is 502 naming the rule, and nothing is stored.
+// repository's, and the README at that root is the module's (R-TF-022). A refusal is 502 naming the rule, and nothing is stored.
 func inspectRemoteModule(ctx context.Context, sp formats.Spooled, l formats.Limits, p formats.Path) (*formats.Inspection, error) {
 	s, _ := ParsePath(p.Path)
 	m, _ := SplitPackage(s.Package)
@@ -267,11 +270,12 @@ func inspectRemoteModule(ctx context.Context, sp formats.Spooled, l formats.Limi
 	defer func() { _ = rc.Close() }()
 	actx, cancel := l.Context(ctx)
 	defer cancel()
-	if _, err := tarNames(actx, rc, l); err != nil {
+	var doc moduledoc.Finder
+	if _, err := tarNames(actx, rc, l, &doc); err != nil {
 		return nil, refusedArchive(p, err)
 	}
 	return &formats.Inspection{
 		Package: s.Package, Version: s.Version, Properties: properties(m, ArchiveTarGz),
-		Payload: &remoteModuleArchive{module: m, version: s.Version},
+		Payload: &remoteModuleArchive{module: m, version: s.Version, readme: doc.Readme()},
 	}, nil
 }

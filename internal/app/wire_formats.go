@@ -319,9 +319,10 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: clamav data port: %w", err)
 	}
 	// The signing keys of the local repositories are sealed with the key ring (formats/terraform.md R-TF-008); their creation and a
-	// publish are recorded in the transaction of the change. The reindex reads a provider's stored manifest (R-TF-011).
+	// publish are recorded in the transaction of the change. The reindex reads a provider's stored manifest (R-TF-011) and a module's
+	// README out of its stored archive (R-TF-022).
 	tfOpts := terraformdata.Options{
-		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs),
+		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs), Ranges: terraformRanges(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The reindex queue: the restore's refusing queue has no Running and enqueues no job.

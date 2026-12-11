@@ -1655,12 +1655,43 @@ async function publishCollections(ctx: APIRequestContext, auth: Record<string, s
   }
 }
 
-/** The versions of {@link terraformModule}, uploaded as the publish snippet does (R-TF-004): a main.tf and a README.md at the root. */
+/**
+ * The versions of {@link terraformModule}, uploaded as the publish snippet does (R-TF-004): a main.tf and a README.md at the root, which
+ * the version's page shows (R-TF-022): a usage block and the tables of its inputs and outputs, as a module's README has them.
+ */
 async function publishModules(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
   for (const version of terraformModule.versions) {
+    const readme = [
+      '# network',
+      '',
+      `The network of an AWS account, release ${version}: one VPC with a public and a private subnet in each availability zone.`,
+      '',
+      '## Usage',
+      '',
+      '```hcl',
+      'module "network" {',
+      '  source  = "tf.nordwind-logistik.de/acme/network/aws"',
+      `  version = "~> ${version}"`,
+      '  cidr    = "10.20.0.0/16"',
+      '}',
+      '```',
+      '',
+      '## Inputs',
+      '',
+      '| Name | Type | Description |',
+      '|------|------|-------------|',
+      "| cidr | string | The VPC's address range |",
+      '',
+      '## Outputs',
+      '',
+      '| Name | Description |',
+      '|------|-------------|',
+      '| release | The release of the module |',
+      '',
+    ].join('\n');
     const archive = tarGz([
       ['main.tf', Buffer.from(`variable "cidr" {\n  type = string\n}\n\noutput "release" {\n  value = "${version}"\n}\n`)],
-      ['README.md', Buffer.from(`# network\n\nThe network of an AWS account, release ${version}.\n`)],
+      ['README.md', Buffer.from(readme)],
     ]);
     const url = `/api/terraform/${otherProject}/${terraformModule.repo}/upload/modules/${terraformModule.name}/${version}`;
     const res = await patient(() => ctx.put(url, { data: archive, headers: { ...auth, 'Content-Type': 'application/gzip' } }));

@@ -200,7 +200,7 @@ func providerZip(typ, version string, p Platform) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// moduleArchive is the tar.gz the codeload route answers for a module version: one top directory <repo>-<ref>/ with main.tf, as
+// moduleArchive is the tar.gz the codeload route answers for a module version: one top directory <repo>-<ref>/ with main.tf and README.md, as
 // GitHub's archives have.
 // With loose, a file lies at the archive's root beside the top directory.
 func moduleArchive(m *moduleDef, version string, loose bool) ([]byte, error) {
@@ -217,14 +217,16 @@ func moduleArchive(m *moduleDef, version string, loose bool) ([]byte, error) {
 	}
 	top := m.repo + "-" + m.ref(version) + "/"
 	body := fmt.Sprintf("# %s %s, a fixture of the Terraform test upstream.\noutput \"version\" {\n  value = %q\n}\n", m.path(), version, version)
+	// The README a module's repository carries at its root, which Quader shows on the version's page (formats/terraform.md R-TF-022).
+	readme := fmt.Sprintf("# %s\n\nRelease %s of a fixture of the Terraform test upstream.\n", m.path(), version)
 	entries := []struct {
 		name string
 		body string
 		dir  bool
-	}{{top, "", true}, {top + "main.tf", body, false}}
+	}{{top, "", true}, {top + "main.tf", body, false}, {top + "README.md", readme, false}}
 	if loose {
 		entries = append(entries, entries[1])
-		entries[2].name = "main.tf"
+		entries[len(entries)-1].name = "main.tf"
 	}
 	for _, e := range entries {
 		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}

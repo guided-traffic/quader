@@ -22,8 +22,9 @@ type Store interface {
 	Tombstoned(ctx context.Context, tx formats.Tx, repoID int64, name, ver string) (bool, error)
 	// ClearTombstone deletes the tombstone of a version in tx: a restore from the trash brings the version back (R-TF-011).
 	ClearTombstone(ctx context.Context, tx formats.Tx, repoID int64, name, ver string) error
-	// ViewRows reads the rows of the versions the keys name, each with the key's generic version id; a key without a row is absent.
-	ViewRows(ctx context.Context, keys []rows.VersionKey) ([]rows.ViewRow, error)
+	// ViewRows reads the rows of the versions the keys name, each with the key's generic version id and whether it has a README; with
+	// readme, the README's text as well (R-TF-022). A key without a row is absent.
+	ViewRows(ctx context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error)
 	// Stored lists at most limit versions of a package a repository serves, newest first by the time they were published.
 	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 

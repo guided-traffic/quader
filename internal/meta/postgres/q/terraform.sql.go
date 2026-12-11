@@ -588,11 +588,12 @@ func (q *Queries) TerraformPutSignature(ctx context.Context, arg TerraformPutSig
 }
 
 const terraformPutVersion = `-- name: TerraformPutVersion :execrows
-INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at)
+INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, readme, readme_file)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bytea,
-        $6::text, $7)
-ON CONFLICT (repo_id, name, version) DO UPDATE SET kind = EXCLUDED.kind, sort_key = EXCLUDED.sort_key
- WHERE (v.kind, v.sort_key) IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key)
+        $6::text, $7, NULLIF($8::text, ''), NULLIF($9::text, ''))
+ON CONFLICT (repo_id, name, version) DO UPDATE SET kind = EXCLUDED.kind, sort_key = EXCLUDED.sort_key, readme = EXCLUDED.readme,
+                                                   readme_file = EXCLUDED.readme_file
+ WHERE (v.kind, v.sort_key, v.readme, v.readme_file) IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key, EXCLUDED.readme, EXCLUDED.readme_file)
 `
 
 type TerraformPutVersionParams struct {
@@ -603,10 +604,12 @@ type TerraformPutVersionParams struct {
 	SortKey     []byte
 	PublishedBy string
 	PublishedAt time.Time
+	Readme      string
+	ReadmeFile  string
 }
 
-// The row of a version; a row the reindex finds again keeps its publisher and time. It counts a row only where it wrote one, so an
-// unchanged reindex raises no revision.
+// The row of a module version with its README, NULL for none (R-TF-022); a row the reindex finds again keeps its publisher and time.
+// It counts a row only where it wrote one, so an unchanged reindex raises no revision.
 func (q *Queries) TerraformPutVersion(ctx context.Context, arg TerraformPutVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, terraformPutVersion,
 		arg.RepoID,
@@ -616,6 +619,8 @@ func (q *Queries) TerraformPutVersion(ctx context.Context, arg TerraformPutVersi
 		arg.SortKey,
 		arg.PublishedBy,
 		arg.PublishedAt,
+		arg.Readme,
+		arg.ReadmeFile,
 	)
 	if err != nil {
 		return 0, err
@@ -1073,7 +1078,8 @@ func (q *Queries) TerraformVersionFiles(ctx context.Context, arg TerraformVersio
 
 const terraformViewRows = `-- name: TerraformViewRows :many
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
-       v.protocols,
+       v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
+       CASE WHEN $1::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
        COALESCE((SELECT k.fingerprint FROM tf_signing_keys k
                    JOIN tf_signatures s ON s.repo_id = k.repo_id AND s.fingerprint = k.fingerprint
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
@@ -1083,9 +1089,14 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
   JOIN tf_files f ON f.repo_id = v.repo_id AND f.name = v.name AND f.version = v.version
- WHERE pv.id = ANY($1::bigint[])
+ WHERE pv.id = ANY($2::bigint[])
  ORDER BY pv.id, f.file
 `
+
+type TerraformViewRowsParams struct {
+	Readme bool
+	Ids    []int64
+}
 
 type TerraformViewRowsRow struct {
 	VersionID   int64
@@ -1097,6 +1108,9 @@ type TerraformViewRowsRow struct {
 	PublishedBy string
 	PublishedAt time.Time
 	Protocols   []string
+	HasReadme   bool
+	ReadmeFile  string
+	Readme      string
 	SignedBy    string
 	File        string
 	ItemID      int64
@@ -1107,9 +1121,10 @@ type TerraformViewRowsRow struct {
 
 // The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
 // each zip's h1: hash, which its details show (R-TF-013). The signing key is the one the download answer names: the primary key when a
-// stored signature of it exists, else the publish's (R-TF-021).
-func (q *Queries) TerraformViewRows(ctx context.Context, ids []int64) ([]TerraformViewRowsRow, error) {
-	rows, err := q.db.Query(ctx, terraformViewRows, ids)
+// stored signature of it exists, else the publish's (R-TF-021). A module's README is named always and its text read only when asked
+// for (R-TF-022): a list never carries it.
+func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsParams) ([]TerraformViewRowsRow, error) {
+	rows, err := q.db.Query(ctx, terraformViewRows, arg.Readme, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -1127,6 +1142,9 @@ func (q *Queries) TerraformViewRows(ctx context.Context, ids []int64) ([]Terrafo
 			&i.PublishedBy,
 			&i.PublishedAt,
 			&i.Protocols,
+			&i.HasReadme,
+			&i.ReadmeFile,
+			&i.Readme,
 			&i.SignedBy,
 			&i.File,
 			&i.ItemID,
