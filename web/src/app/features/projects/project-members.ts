@@ -15,6 +15,9 @@ import { ProjectNeeds } from './project-access';
 import { ProjectMemberChoice, ProjectMemberDialog, ProjectMemberDialogData } from './project-member-dialog';
 import { projectRoleLabel } from './project-roles';
 import { Busy } from '../../shared/ui/busy';
+import { ManagedByNote } from '../../shared/ui/managed-by-note';
+import { Confirm } from '../../shared/confirm-dialog';
+import { ManagedBy, managedConfirmLine, roleLowered } from '../../shared/managed-by';
 
 /**
  * The members of a project with their roles (R-UI-041, R-AUTHZ-026, Q-AUTHZ-207, Q-UI-214): the list, adding a user or group
@@ -28,7 +31,7 @@ import { Busy } from '../../shared/ui/busy';
  */
 @Component({
   selector: 'quader-project-members',
-  imports: [Busy, DataTable, ErrorNotice, ListHead, ProjectNeeds, QuaderAvatar],
+  imports: [Busy, DataTable, ErrorNotice, ListHead, ManagedByNote, ProjectNeeds, QuaderAvatar],
   template: `
     @if (writeError(); as e) {
       <quader-error-notice [error]="e" />
@@ -70,6 +73,7 @@ import { Busy } from '../../shared/ui/busy';
               } @else {
                 <span class="secondary" translate="no">&#64;{{ m.name }}</span>
               }
+              <quader-managed-by-note [by]="m.managedBy" [row]="true" />
             </span>
           </th>
           <td i18n="@@project-members.direct">Direct member</td>
@@ -80,7 +84,7 @@ import { Busy } from '../../shared/ui/busy';
                 [name]="'role-' + m.principal"
                 [attr.aria-label]="roleOf(m)"
                 [disabled]="busy()"
-                (change)="change(m, $any($event.target).value)"
+                (change)="change(m, $any($event.target))"
               >
                 @for (o of roleOptions; track o.value) {
                   <option [value]="o.value" [selected]="o.value === m.role">{{ o.label }}</option>
@@ -149,6 +153,7 @@ export class ProjectMembers {
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
   private readonly dialog = inject(QuaderDialog);
+  private readonly confirmer = inject(Confirm);
 
   protected readonly members = signal<readonly ProjectMember[]>([]);
   protected readonly loaded = signal(false);
@@ -239,19 +244,49 @@ export class ProjectMembers {
     });
   }
 
-  protected async change(m: ProjectMember, role: string): Promise<void> {
+  /**
+   * Changes a member's role. Lowering the role of a member a pipeline manages asks first (Q-TFP-12): its next run gives the role
+   * back unless its code changes too; a cancel puts the select back.
+   */
+  protected async change(m: ProjectMember, select: HTMLSelectElement): Promise<void> {
+    const role = select.value as ProjectRole;
     if (role === m.role) return;
+    if (m.managedBy && roleLowered(m.role, role) && !(await this.askManaged(m, m.managedBy, role))) {
+      select.value = m.role;
+      return;
+    }
     await this.write(async () => {
       await this.api.setMember(this.project(), m.principal, role as ProjectRole);
       this.notifier.status($localize`:@@project-members.changed:Role changed.`);
     });
   }
 
+  /** Removes a member; one a pipeline manages asks first (Q-TFP-12). */
   protected async remove(m: ProjectMember): Promise<void> {
+    if (m.managedBy && !(await this.askManaged(m, m.managedBy, null))) return;
     await this.write(async () => {
       await this.api.removeMember(this.project(), m.principal);
       this.notifier.status($localize`:@@project-members.removed:Member removed.`);
     });
+  }
+
+  /** The confirmation of an act that takes a managed member's access away, with the pipeline's sentence (Q-UI-1915). */
+  private async askManaged(m: ProjectMember, by: ManagedBy, lowerTo: ProjectRole | null): Promise<boolean> {
+    const who = accountOf(m);
+    const answer = await this.confirmer.ask(
+      lowerTo === null
+        ? {
+            title: $localize`:@@project-members.remove-managed-title:Remove ${who}:member:?`,
+            lines: [managedConfirmLine(by)],
+            confirmLabel: $localize`:@@project-members.remove-managed-confirm:Remove member`,
+          }
+        : {
+            title: $localize`:@@project-members.lower-managed-title:Lower the role of ${who}:member: to ${projectRoleLabel(lowerTo)}:role:?`,
+            lines: [managedConfirmLine(by)],
+            confirmLabel: $localize`:@@project-members.lower-managed-confirm:Lower the role`,
+          },
+    );
+    return answer !== null;
   }
 
   private async write(step: () => Promise<void>): Promise<void> {

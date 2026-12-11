@@ -27,6 +27,7 @@
   }
   <quader-needs capability="policies:write" />
 }
+<quader-managed-by-note [by]="loaded()?.policy?.managedBy" />
 
 @if (loadError(); as e) {
   <quader-error-notice [error]="e" (retry)="reload()" />

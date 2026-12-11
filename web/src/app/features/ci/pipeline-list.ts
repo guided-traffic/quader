@@ -9,6 +9,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
+import { managedConfirmLine, withManagedLine } from '../../shared/managed-by';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
@@ -597,6 +598,15 @@ export class PipelineList {
   }
 
   protected async setEnabled(m: CiViewMapping, enabled: boolean): Promise<void> {
+    // Switching off a mapping a pipeline manages asks first (Q-TFP-12): its next run switches it on again.
+    if (!enabled && m.mapping.managedBy) {
+      const answer = await this.confirmer.ask({
+        title: $localize`:@@ci.view.disable-managed-title:Disable mapping ${m.mapping.name}:name:?`,
+        lines: [managedConfirmLine(m.mapping.managedBy)],
+        confirmLabel: $localize`:@@ci.view.disable-managed-confirm:Disable mapping`,
+      });
+      if (answer === null) return;
+    }
     await this.write(
       () => saveMapping(this.api, m.mapping, mappingInputOf(m.mapping, { enabled }), m.etag),
       enabled ? $localize`:@@ci.view.enabled:Mapping enabled.` : $localize`:@@ci.view.disabled:Mapping disabled.`,
@@ -606,9 +616,12 @@ export class PipelineList {
   protected async remove(m: CiViewMapping): Promise<void> {
     const answer = await this.confirmer.ask({
       title: $localize`:@@ci.mappings.delete-title:Delete mapping ${m.mapping.name}:name:?`,
-      lines: [
-        $localize`:@@ci.mappings.delete-text:The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.`,
-      ],
+      lines: withManagedLine(
+        [
+          $localize`:@@ci.mappings.delete-text:The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.`,
+        ],
+        m.mapping.managedBy,
+      ),
       confirmLabel: $localize`:@@ci.mappings.delete-confirm:Delete mapping`,
       typeToConfirm: m.mapping.name,
     });
@@ -634,7 +647,7 @@ export class PipelineList {
   protected async removeSelector(m: CiViewMapping, g: CiViewGrant, selector: string): Promise<void> {
     const answer = await this.confirmer.ask({
       title: $localize`:@@ci.view.remove-repository-title:Remove ${selector}:repository: from inline grant ${(g.ordinal ?? 0) + 1}:number:?`,
-      lines: [$localize`:@@ci.view.remove-text:The tokens the mapping gave lose what it no longer gives.`],
+      lines: withManagedLine([$localize`:@@ci.view.remove-text:The tokens the mapping gave lose what it no longer gives.`], m.mapping.managedBy),
       confirmLabel: $localize`:@@ci.view.remove-confirm:Remove`,
     });
     if (answer === null) return;
@@ -644,7 +657,7 @@ export class PipelineList {
   protected async removeGrant(m: CiViewMapping, g: CiViewGrant): Promise<void> {
     const answer = await this.confirmer.ask({
       title: $localize`:@@ci.view.remove-grant-title:Remove ${grantSource(g)}:grant: from ${m.mapping.name}:mapping:?`,
-      lines: [$localize`:@@ci.view.remove-text:The tokens the mapping gave lose what it no longer gives.`],
+      lines: withManagedLine([$localize`:@@ci.view.remove-text:The tokens the mapping gave lose what it no longer gives.`], m.mapping.managedBy),
       confirmLabel: $localize`:@@ci.view.remove-confirm:Remove`,
     });
     if (answer === null) return;

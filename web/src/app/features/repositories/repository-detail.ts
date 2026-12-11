@@ -29,6 +29,8 @@ import { SessionStore } from '../../core/session-store';
 import { isSystemRepository, isUpstreamProject, mayServeClients, repositoryDescription, wordedByProduct } from '../../core/upstream-project';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
+import { ManagedByNote } from '../../shared/ui/managed-by-note';
+import { managedConfirmLine, visibilityLowered } from '../../shared/managed-by';
 import { repositoryConflictFields } from './conflict-fields';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
@@ -112,6 +114,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
   selector: 'quader-repository-detail',
   imports: [Busy, Loading, 
     AnsibleImportTasks,
+    ManagedByNote,
     DocumentBlock,
     AnsibleTombstones,
     TimePipe,
@@ -882,7 +885,9 @@ export class RepositoryDetail implements HasUnsavedChanges {
    * levels are not part of the form, so other unsaved edits stay; a 412 is settled like a save (R-UI-042).
    */
   protected async saveVisibility(change: VisibilityChange): Promise<void> {
-    if (this.visibilitySaving() || !this.stored()) return;
+    const stored = this.stored();
+    if (this.visibilitySaving() || !stored) return;
+    if (!(await this.confirmManagedLowering(stored, change))) return;
     this.visibilitySaving.set(true);
     this.visibilityFailure.set(null);
     try {
@@ -892,6 +897,27 @@ export class RepositoryDetail implements HasUnsavedChanges {
     } finally {
       this.visibilitySaving.set(false);
     }
+  }
+
+  /**
+   * Lowering a level of a repository a pipeline manages asks first (Q-TFP-12): its next run gives the level back unless its code changes
+   * too. Raising a level, or a repository no pipeline manages, asks nothing.
+   */
+  private async confirmManagedLowering(stored: Repository, change: VisibilityChange): Promise<boolean> {
+    const by = stored.managedBy;
+    const next = change.visibility;
+    const now = stored.visibility;
+    if (!by || !next || !now) return true;
+    const lowered =
+      (next.artifacts !== undefined && visibilityLowered(now.artifacts, next.artifacts)) ||
+      (next.wiki !== undefined && visibilityLowered(now.wiki, next.wiki));
+    if (!lowered) return true;
+    const answer = await this.confirm.ask({
+      title: $localize`:@@repo.visibility.lower-managed-title:Lower the visibility of ${stored.key}:repository:?`,
+      lines: [managedConfirmLine(by)],
+      confirmLabel: $localize`:@@repo.visibility.lower-managed-confirm:Lower the visibility`,
+    });
+    return answer !== null;
   }
 
   private async sendVisibility(change: VisibilityChange, etag: string): Promise<void> {

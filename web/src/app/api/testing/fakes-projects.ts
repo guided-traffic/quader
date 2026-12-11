@@ -250,8 +250,10 @@ export class FakeProjectsApi extends ProjectsApi {
     this.find(key);
     if (!/^(user|group):/.test(principal)) throw problem(422, 'principal_not_allowed');
     const list = this.memberLists[key] ?? [];
+    // The server keeps a pipeline's marker of a member through a write of the screen (R-TFP-013); the answer of the write carries none.
+    const by = list.find((m) => m.principal === principal)?.managedBy;
     const next = memberOf(key, principal, role);
-    this.memberLists[key] = [...list.filter((m) => m.principal !== principal), next].sort((a, b) =>
+    this.memberLists[key] = [...list.filter((m) => m.principal !== principal), by ? { ...next, managedBy: by } : next].sort((a, b) =>
       a.principal.localeCompare(b.principal),
     );
     this.refresh(key);

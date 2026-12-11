@@ -14047,6 +14047,29 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             updatedBy: string;
+            managedBy?: components["schemas"]["ManagedBy"];
+        };
+        /**
+         * @description The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+         *     pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+         *     `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+         *     caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+         *     the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+         *     changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+         *     members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+         *     not. A body that sends it back has it ignored.
+         */
+        ManagedBy: {
+            /**
+             * @description The reference of the provisioning choice, `ci:<issuer>/provisioning:<name>`.
+             * @example ci:gitlab-com/provisioning:platform
+             */
+            principal: string;
+            /**
+             * Format: date-time
+             * @description The time of the pipeline's last write of the object.
+             */
+            lastWrite: string;
         };
         /** @description What a client writes. The read-only members of `Project` are accepted and ignored, so a body obtained by `GET` can be sent back. A create takes the key; a replace needs `displayName`. */
         ProjectInput: {
@@ -14075,6 +14098,7 @@ export interface components {
             /** Format: date-time */
             readonly updatedAt?: string;
             readonly updatedBy?: string;
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         ProjectList: {
             items: components["schemas"]["Project"][];
@@ -14106,6 +14130,8 @@ export interface components {
             /** @description The path of a user's avatar image, `null` for none. Not on the answer of a write. */
             avatarUrl?: string | null;
             role: components["schemas"]["ProjectRole"];
+            /** @description The pipeline that wrote the member last (R-TFP-013). Not on the answer of a write. */
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         /** @description The role of a member. The read-only members of `Member` are accepted and ignored. */
         MemberInput: {
@@ -14114,6 +14140,7 @@ export interface components {
             readonly principal?: string;
             readonly kind?: string;
             readonly name?: string;
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         MemberList: {
             items: components["schemas"]["Member"][];
@@ -14542,6 +14569,7 @@ export interface components {
             provisioning?: components["schemas"]["CiProvisioning"];
             /** Format: date-time */
             readonly lastExchangeAt?: string | null;
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         /** @description An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only. */
         CiMapping: {
@@ -14591,6 +14619,8 @@ export interface components {
              * @description The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
              */
             lastExchangeAt?: string | null;
+            /** @description The pipeline that wrote the mapping last (R-TFP-013); on the read of one mapping of the system tier or a project's and on the answer of its save. */
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         /** @description What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`). */
         CiProvisioning: {
@@ -16398,6 +16428,7 @@ export interface components {
             /** Format: date-time */
             readonly updatedAt?: string;
             readonly updatedBy?: string;
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         /** @description A permission policy (R-AUTHZ-021). `inert` is true when no selector is left (a key selector goes with its repository); the policy stays and grants nothing. `warnings` are `path_patterns_on_package_format`, and `selector_matches_nothing`; a move that would leave a key selector of a project policy behind is refused with `409 repository_in_use`. `version` is the ETag source. */
         PermissionPolicy: {
@@ -16420,6 +16451,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             updatedBy: string;
+            /** @description The pipeline that wrote the policy last (R-TFP-013); on the read of one policy, a project's or the installation's, and on the answer of its save. */
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         PermissionPolicyList: {
             items: components["schemas"]["PermissionPolicy"][];
@@ -17452,6 +17485,8 @@ export interface components {
             /** @description Findings of the write that did not block it; present on create, replace and update. */
             readonly warnings?: components["schemas"]["RepositoryWarning"][];
             credentialCheck?: components["schemas"]["RepositoryCredentialCheck"];
+            /** @description The pipeline that wrote the repository last (R-TFP-013); on the read of one repository and on the answer of its save. */
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         /**
          * @description The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with

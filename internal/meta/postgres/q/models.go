@@ -1311,6 +1311,17 @@ type MalwareSetting struct {
 	RescanRecentWithin pgtype.Interval
 }
 
+type ManagedMarker struct {
+	ProjectID         pgtype.UUID
+	MemberProjectID   pgtype.UUID
+	MemberPrincipalID pgtype.UUID
+	RepositoryID      pgtype.Int8
+	PolicyID          pgtype.UUID
+	CiMappingID       pgtype.UUID
+	WriterID          pgtype.UUID
+	WrittenAt         pgtype.Timestamptz
+}
+
 type MirrorPending struct {
 	RepoID    int64
 	Name      string

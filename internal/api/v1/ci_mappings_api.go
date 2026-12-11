@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -66,6 +67,7 @@ type ciMappingIn struct {
 	ReadOnlyNote      json.RawMessage `json:"unconfirmedProtection"`
 	ReadOnlySuspended json.RawMessage `json:"suspended"`
 	ReadOnlyExchange  json.RawMessage `json:"lastExchangeAt"`
+	ReadOnlyManaged   json.RawMessage `json:"managedBy"`
 }
 
 // decodeMapping reads and checks the shape of a mapping body: the condition goes through the parser of the
@@ -232,6 +234,9 @@ type ciMappingOut struct {
 	Provisioning *claims.Provisioning `json:"provisioning,omitempty"`
 	// Unconfirmed is the note of R-CI-032: branch, identity or null.
 	Unconfirmed *string `json:"unconfirmedProtection"`
+	// ManagedBy is the pipeline that wrote the mapping last (terraform-provider.md R-TFP-013): on the read of one mapping of the
+	// system tier or a project's and on the answer of its save.
+	ManagedBy *gen.ManagedBy `json:"managedBy,omitempty"`
 }
 
 func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOut {
@@ -377,8 +382,13 @@ func (s *Server) mappingCreate(r *http.Request, create func(ctx context.Context,
 		if err != nil {
 			return Outcome{}, err
 		}
+		out := mappingOut(res.Mapping, res.Warnings, true)
+		// The create has not committed: its marker is read in its transaction (R-TFP-013).
+		if out.ManagedBy, err = markerInTx(ctx, tx, managed.CIMapping(res.Mapping.ID)); err != nil {
+			return Outcome{}, err
+		}
 		return Outcome{
-			Status: http.StatusCreated, Body: mappingOut(res.Mapping, res.Warnings, true),
+			Status: http.StatusCreated, Body: out,
 			Header: map[string]string{"Location": href(res.Mapping), "ETag": ETag(res.Mapping.Version, "")},
 		}, nil
 	}}
@@ -405,11 +415,30 @@ func (s *Server) GetCiMapping(w http.ResponseWriter, r *http.Request, issuer, na
 		httpserver.Problem(w, r, err)
 		return
 	}
+	s.writeMapping(w, r, m)
+}
+
+// writeMapping answers the read of one mapping with its marker (R-TFP-013).
+func (s *Server) writeMapping(w http.ResponseWriter, r *http.Request, m ci.Mapping) {
 	if NotModified(w, r, ETag(m.Version, "")) {
 		return
 	}
+	out := mappingOut(m, nil, false)
+	var err error
+	if out.ManagedBy, err = s.markerOf(r.Context(), managed.CIMapping(m.ID)); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	SetETag(w, m.Version, "")
-	writeJSON(w, r, http.StatusOK, mappingOut(m, nil, false))
+	writeJSON(w, r, http.StatusOK, out)
+}
+
+// writeMappingSave answers the save of a mapping with its marker, read after the commit (R-TFP-013).
+func (s *Server) writeMappingSave(w http.ResponseWriter, r *http.Request, res ci.MappingResult) {
+	out := mappingOut(res.Mapping, res.Warnings, true)
+	out.ManagedBy = s.markerAfterWrite(r, managed.CIMapping(res.Mapping.ID))
+	SetETag(w, res.Mapping.Version, "")
+	writeJSON(w, r, http.StatusOK, out)
 }
 
 // ReplaceCiMapping implements PUT /api/v1/ci/issuers/{issuer}/mappings/{name}.
@@ -450,8 +479,7 @@ func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer
 		httpserver.Problem(w, r, err)
 		return
 	}
-	SetETag(w, res.Mapping.Version, "")
-	writeJSON(w, r, http.StatusOK, mappingOut(res.Mapping, res.Warnings, true))
+	s.writeMappingSave(w, r, res)
 }
 
 // DeleteCiMapping implements DELETE /api/v1/ci/issuers/{issuer}/mappings/{name}.

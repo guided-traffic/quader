@@ -23,6 +23,7 @@
 } @else {
   <quader-needs capability="ci:write" />
 }
+<quader-managed-by-note [by]="loaded()?.value?.managedBy" />
 
 @if (loadError(); as e) {
   <quader-error-notice [error]="e" (retry)="load()" />

@@ -41,6 +41,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/legaltext"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/observability/health"
@@ -819,7 +820,18 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Upstream: v1.UpstreamServices{
 			ScannerTrivyInUse: cfg.Vulnerabilities.ReadsThroughScannerTrivy, ClamavInUse: a.malwareDatabaseInUse,
 		},
+		// The marker of what a provisioning pipeline writes, read beside the five objects it marks (terraform-provider.md R-TFP-013).
+		Managed: a.managedReader(),
 	}
+}
+
+// managedReader reads the markers of what a provisioning pipeline wrote; nil on a replica without the database.
+func (a *App) managedReader() *managed.Reader {
+	db := a.database()
+	if db == nil {
+		return nil
+	}
+	return managed.NewReader(db)
 }
 
 // checkAPIRoutes compares the management API routes of one endpoint's router with

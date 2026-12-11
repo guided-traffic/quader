@@ -20,6 +20,7 @@ import { ProjectMember, ProjectsApi } from '../../api/projects-api';
 import { PrincipalLine } from '../../shared/ui/principal-line';
 import { PrincipalChoice } from '../../shared/ui/principal-field';
 import { localAdministratorName } from '../../shared/access/local-administrator';
+import { ManagedBy, withManagedLine } from '../../shared/managed-by';
 
 /**
  * The mappings of an issuer in evaluation order (R-UI-035, R-CI-009, R-CI-019): tier, then priority,
@@ -328,12 +329,27 @@ export class MappingList {
     }
   }
 
+  /**
+   * The marker of a mapping for its delete's confirmation (Q-TFP-12): a list carries none, so the one mapping is read; a read that
+   * fails asks without the pipeline's sentence, and the delete says what it does as before.
+   */
+  private async markerOf(m: CiMapping): Promise<ManagedBy | null> {
+    try {
+      return (await this.api.getMapping(m.issuer, m.name, this.projectOf(m), this.scopeOf(m)?.id ?? null)).value.managedBy ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   protected async remove(m: CiMapping): Promise<void> {
     const answer = await this.confirmer.ask({
       title: $localize`:@@ci.mappings.delete-title:Delete mapping ${m.name}:name:?`,
-      lines: [
-        $localize`:@@ci.mappings.delete-text:The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.`,
-      ],
+      lines: withManagedLine(
+        [
+          $localize`:@@ci.mappings.delete-text:The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.`,
+        ],
+        await this.markerOf(m),
+      ),
       confirmLabel: $localize`:@@ci.mappings.delete-confirm:Delete mapping`,
       typeToConfirm: m.name,
     });

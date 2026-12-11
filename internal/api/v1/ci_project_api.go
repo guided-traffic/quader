@@ -170,11 +170,7 @@ func (s *Server) GetProjectCiMapping(w http.ResponseWriter, r *http.Request, key
 		httpserver.Problem(w, r, err)
 		return
 	}
-	if NotModified(w, r, ETag(m.Version, "")) {
-		return
-	}
-	SetETag(w, m.Version, "")
-	writeJSON(w, r, http.StatusOK, mappingOut(m, nil, false))
+	s.writeMapping(w, r, m)
 }
 
 // ReplaceProjectCiMapping implements PUT /api/v1/projects/{key}/ci/mappings/{issuer}/{name}.
@@ -209,8 +205,7 @@ func (s *Server) ReplaceProjectCiMapping(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, err)
 		return
 	}
-	SetETag(w, res.Mapping.Version, "")
-	writeJSON(w, r, http.StatusOK, mappingOut(res.Mapping, res.Warnings, true))
+	s.writeMappingSave(w, r, res)
 }
 
 // DeleteProjectCiMapping implements DELETE /api/v1/projects/{key}/ci/mappings/{issuer}/{name}.

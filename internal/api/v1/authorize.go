@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/managed"
 )
 
 // Requirement is a decoded x-quader-permission declaration: what the shared
@@ -321,8 +322,23 @@ func (s *Server) authorize(pattern string, next http.Handler) http.Handler {
 				return
 			}
 		}
-		next.ServeHTTP(w, withBodyBounds(r, op.bodies))
+		next.ServeHTTP(w, withBodyBounds(markingWriter(r), op.bodies))
 	})
+}
+
+// markingWriter returns the request carrying the writer whose writes mark their objects (terraform-provider.md R-TFP-013,
+// Q-TFP-29): the provider's header from the token of a provisioning choice. The header of any other caller marks nothing.
+func markingWriter(r *http.Request) *http.Request {
+	h := r.Header.Get(managed.Header)
+	if h == "" {
+		return r
+	}
+	p := httpcaller.PrincipalFrom(r.Context())
+	_, provisioning := provisioningOf(p)
+	if w, ok := managed.WriterOf(h, p.ID, provisioning); ok {
+		return r.WithContext(managed.WithWriter(r.Context(), w))
+	}
+	return r
 }
 
 // ciGate is the admission of CI tokens on the management API (R-CI-013, R-CI-017, Q-CI-18): a CI

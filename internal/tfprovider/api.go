@@ -26,6 +26,11 @@ const (
 	headerEpoch          = "Quader-Authz-Epoch"
 	headerMinEpoch       = "Quader-Authz-Min-Epoch"
 	headerRetryAfter     = "Retry-After"
+	// headerManagedBy marks what the provider writes (R-TFP-013): the server honours it only from a provisioning pipeline's
+	// token and keeps that pipeline as the object's writer. The provider cannot know which token it holds, so it sends it on
+	// every request; a reading or a refused request marks nothing.
+	headerManagedBy = "Quader-Managed-By"
+	managedByValue  = "terraform"
 )
 
 // Bounds of the retries (R-TFP-004): the backoff after a network error or a 429 or 503 without Retry-After doubles from
@@ -180,8 +185,8 @@ func (a *api) Do(req *http.Request) (*http.Response, error) {
 	}
 }
 
-// prepare is the request of one sending: a copy with the token, the user agent and the epoch, and a fresh body when it is
-// sent again. sent is the epoch it carries, 0 for none.
+// prepare is the request of one sending: a copy with the token, the user agent, the marker of R-TFP-013 and the epoch, and a
+// fresh body when it is sent again. sent is the epoch it carries, 0 for none.
 func (a *api) prepare(req *http.Request, again bool) (*http.Request, int64, error) {
 	r := req.Clone(req.Context())
 	if again && req.Body != nil && req.Body != http.NoBody {
@@ -196,6 +201,7 @@ func (a *api) prepare(req *http.Request, again bool) (*http.Request, int64, erro
 	}
 	r.Header.Set("Authorization", "Bearer "+a.token)
 	r.Header.Set("User-Agent", a.userAgent)
+	r.Header.Set(headerManagedBy, managedByValue)
 	sent := a.minEpoch.Load()
 	if sent > 0 {
 		r.Header.Set(headerMinEpoch, strconv.FormatInt(sent, 10))

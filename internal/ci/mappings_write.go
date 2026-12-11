@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/wellknown"
@@ -370,6 +371,9 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 		if len(rows) == 0 {
 			return priorityTaken(in.Priority, tr.tier)
 		}
+		if err := managed.MarkTx(ctx, qs, managed.CIMapping(id)); err != nil {
+			return err
+		}
 		if !sv.enabled {
 			if err := qs.CiMappingPrincipalSetStatus(ctx, q.CiMappingPrincipalSetStatusParams{Status: "disabled", ID: principalID}); err != nil {
 				return err
@@ -625,6 +629,9 @@ func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Querie
 		}
 		if len(rows) == 0 {
 			return mappingNotFound(is.Name, before.Name)
+		}
+		if err := managed.MarkTx(ctx, qs, managed.CIMapping(before.ID)); err != nil {
+			return err
 		}
 		if _, _, err := s.applyBindings(ctx, tx, qs, &actor, before.PrincipalID, sv.grants); err != nil {
 			return err

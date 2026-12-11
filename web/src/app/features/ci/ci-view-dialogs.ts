@@ -1,11 +1,13 @@
 import { DialogRef } from '@angular/cdk/dialog';
-import { Component, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { filter, scan } from 'rxjs/operators';
 import { CiApi, CiMapping, CiMappingInput, CiViewGrant } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { Confirm } from '../../shared/confirm-dialog';
+import { managedConfirmLine } from '../../shared/managed-by';
+import { ValueTextView } from '../../shared/value-list';
 import { ErrorNotice } from '../../shared/error-notice';
 import { mayDiscard } from '../../shared/unsaved-guard';
 import { asApiError } from '../../shared/paged-resource';
@@ -106,7 +108,7 @@ export interface InlineActionsData {
  */
 @Component({
   selector: 'quader-ci-inline-actions-dialog',
-  imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice],
+  imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, ValueTextView],
   template: `
     <h2 quaderDialogTitle i18n="@@ci.view.actions-title">Actions of inline grant {{ number }}</h2>
     <div class="dialog-body" tabindex="0">
@@ -120,6 +122,12 @@ export interface InlineActionsData {
           <quader-checkbox [checked]="chosen().includes(a)" (checkedChange)="toggle(a, $event)"><span translate="no">{{ a }}</span></quader-checkbox>
         }
       </fieldset>
+      <!-- An action taken away from a mapping a pipeline manages comes back with its next run (Q-TFP-12). -->
+      @if (data.mapping.managedBy; as by) {
+        @if (dropsAction()) {
+          <p role="note"><quader-value-text [text]="managedLine(by)" /></p>
+        }
+      }
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@ci.cancel">Cancel</button>
@@ -152,6 +160,9 @@ export class InlineActionsDialog {
   protected readonly chosen = signal<readonly string[]>(this.data.grant.actions);
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+
+  protected readonly managedLine = managedConfirmLine;
+  protected readonly dropsAction = computed(() => this.data.grant.actions.some((a) => !this.chosen().includes(a)));
 
   protected toggle(action: string, on: boolean): void {
     this.chosen.update((list) => (on ? INLINE_ACTIONS.filter((a) => a === action || list.includes(a)) : list.filter((a) => a !== action)));

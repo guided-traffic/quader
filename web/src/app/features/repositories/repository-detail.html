@@ -15,6 +15,7 @@
     <a actions class="btn btn-default" [routerLink]="['/projects', project(), 'vulnerabilities']" [queryParams]="{ repository: ref() }" i18n="@@repo.action.vulnerabilities">Vulnerabilities</a>
   }
 </quader-page-header>
+<quader-managed-by-note [by]="stored()?.managedBy" />
 
 <ng-template #problems let-section>
   @if (summaryOf(section).length > 0) {

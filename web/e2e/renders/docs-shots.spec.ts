@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { MAX_SHOT_HEIGHT, SHOT_LOCALE, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir } from './docs-shots';
+import { MAX_SHOT_HEIGHT, SHOT_LOCALE, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir, shotReady } from './docs-shots';
 import { locale } from './paths';
 import { trackRequests } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
@@ -50,6 +50,7 @@ for (const shot of docsShots) {
     mkdirSync(shotDir, { recursive: true });
     // The snapshot first, in the light scheme the renders compare it in (staleDocsShots): taken after the dark picture, a region that
     // holds the scheme's switch (search-open, region body) recorded the dark scheme's label, which the app had not yet set back.
+    await shotReady(region, shot);
     writeFileSync(join(shotDir, `${shot.id}.aria`), await ariaOf(region, shot));
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });

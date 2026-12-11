@@ -1,10 +1,14 @@
 import { Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogClose, DialogTitle } from '../../shared/ui/dialog';
 import { DiffLine } from './policy-model';
+import { ManagedBy, managedConfirmLine } from '../../shared/managed-by';
+import { ValueTextView } from '../../shared/value-list';
 
 export interface PolicyDiffData {
   readonly name: string;
   readonly lines: readonly DiffLine[];
+  /** The policy's marker: a pipeline that manages it writes its code's policy back at its next run (Q-TFP-12). */
+  readonly managedBy?: ManagedBy | null;
 }
 
 /**
@@ -13,7 +17,7 @@ export interface PolicyDiffData {
  */
 @Component({
   selector: 'quader-policy-diff-dialog',
-  imports: [DialogTitle, DialogClose],
+  imports: [DialogTitle, DialogClose, ValueTextView],
   template: `
     <h2 quaderDialogTitle i18n="@@policy-diff.title">Save these changes?</h2>
     <div class="dialog-body">
@@ -42,6 +46,9 @@ export interface PolicyDiffData {
             </li>
           }
         </ul>
+        @if (data.managedBy; as m) {
+          <p><quader-value-text [text]="managedLine(m)" /></p>
+        }
       }
     </div>
     <div class="dialog-actions">
@@ -82,4 +89,5 @@ export interface PolicyDiffData {
 })
 export class PolicyDiffDialog {
   protected readonly data = inject<PolicyDiffData>(DIALOG_DATA);
+  protected readonly managedLine = managedConfirmLine;
 }

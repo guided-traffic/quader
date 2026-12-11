@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -168,6 +169,10 @@ func (s *service) putMember(ctx context.Context, actor authz.Subject, key, ref s
 		}
 		switch {
 		case before == role:
+			// A pipeline's write of the role the member has still declares it (R-TFP-013).
+			if err := managed.MarkTx(ctx, qs, managed.Member(projectID, pr.ID)); err != nil {
+				return err
+			}
 			epoch, err = epochOf(ctx, qs)
 			return err
 		case before == authz.ProjectRoleNone && !mayAdd:
@@ -181,6 +186,9 @@ func (s *service) putMember(ctx context.Context, actor authz.Subject, key, ref s
 			if _, err := qs.ProjectMemberSetRole(ctx, q.ProjectMemberSetRoleParams{ProjectID: projectID, PrincipalID: pr.ID, Role: role.String()}); err != nil {
 				return err
 			}
+		}
+		if err := managed.MarkTx(ctx, qs, managed.Member(projectID, pr.ID)); err != nil {
+			return err
 		}
 		if err := s.notifyAuthz(tx, "project", projectID); err != nil {
 			return err

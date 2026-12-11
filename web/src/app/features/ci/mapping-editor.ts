@@ -33,6 +33,9 @@ import { OwnRights, heldActions, heldRepositories, holdsEverywhere, outsideOwnRi
 import { SessionApi } from '../../api/session-api';
 import { LoginApi } from '../../api/login-api';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { ManagedByNote } from '../../shared/ui/managed-by-note';
+import { managedConfirmLine, mappingRestricted } from '../../shared/managed-by';
+import { Confirm } from '../../shared/confirm-dialog';
 import {
   ClaimGroupsForm,
   INLINE_ACTIONS,
@@ -113,6 +116,7 @@ const DERIVED_POINTERS = ['/grants/serviceAccounts', '/grants/groupsFromClaim', 
     ProjectNeeds,
     SelectField,
     TextField,
+    ManagedByNote,
   ],
   templateUrl: './mapping-editor.html',
   styleUrls: ['../../shared/access/access.scss', './mapping-editor.scss'],
@@ -145,6 +149,7 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly sessionApi = inject(SessionApi);
   private readonly loginApi = inject(LoginApi);
   private readonly dialog = inject(QuaderDialog);
+  private readonly confirmer = inject(Confirm);
   private readonly navigation = inject(BrowserNavigation);
   protected readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
@@ -891,6 +896,20 @@ export class MappingEditor implements HasUnsavedChanges {
 
   /* ---- saving ---- */
 
+  /**
+   * A save that may take access away from a mapping a pipeline manages asks first (Q-TFP-12, Q-UI-1915): the pipeline's next run writes
+   * its code's mapping back. Any other save asks nothing.
+   */
+  private async confirmManaged(stored: CiMapping, patch: Readonly<Record<string, unknown>>): Promise<boolean> {
+    if (!stored.managedBy || !mappingRestricted(stored, { ...stored, ...patch })) return true;
+    const answer = await this.confirmer.ask({
+      title: $localize`:@@ci.editor.managed-title:Save the changes to ${stored.name}:name:?`,
+      lines: [managedConfirmLine(stored.managedBy)],
+      confirmLabel: $localize`:@@ci.editor.managed-confirm:Save mapping`,
+    });
+    return answer !== null;
+  }
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     if (!this.writable() || this.jsonError()) return;
@@ -920,6 +939,7 @@ export class MappingEditor implements HasUnsavedChanges {
       }
       const patch = changedMembers(body, stored.value);
       if (Object.keys(patch).length === 0) return;
+      if (!(await this.confirmManaged(stored.value, patch))) return;
       const result = await this.conflicts.save<CiMapping>({
         etag: stored.etag,
         patch,

@@ -20,4 +20,20 @@ describe('the policy diff in a browser (R-UI-027, R-UI-173, R-UI-175)', () => {
       }),
     );
   });
+
+  it('R-TFP-013 Save the policy?, of a policy a pipeline manages: the pipeline is named after the changes', async () => {
+    await expectState('policy-diff-managed', () =>
+      openDialog(PolicyDiffDialog, {
+        maxWidth: '40rem',
+        data: {
+          name: 'platform-engineering-release-candidates-deployers',
+          lines: [
+            { change: 'removed', text: 'Principal removed: group:platform-engineering-release-managers' },
+            { change: 'removed', text: 'Action deploy removed for user:priya.ramanathan-subramaniam' },
+          ],
+          managedBy: { principal: 'ci:gitlab-com/provisioning:platform-engineering-infrastructure', lastWrite: '2026-12-10T13:50:00Z' },
+        },
+      }),
+    );
+  });
 });

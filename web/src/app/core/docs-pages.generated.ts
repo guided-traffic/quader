@@ -242,6 +242,7 @@ export interface DocPages {
     | 'revoke-ci-tokens'
     | 'see-what-every-pipeline-may-do'
     | 'troubleshoot-refused-exchanges'
+    | 'what-a-provisioning-pipeline-wrote'
     | 'where-no-branch-is-confirmed-as-protected'
     | 'who-does-what';
   'administer/ci-provider-connections':

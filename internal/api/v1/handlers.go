@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/legaltext"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/quota"
@@ -135,6 +136,10 @@ type Options struct {
 	// (R-OPS-017); nil answers them with 503.
 	AuditStore *audit.Store
 	// <<< M1 audit
+
+	// Managed reads the marker of what a provisioning pipeline wrote (managed.go, terraform-provider.md R-TFP-013); nil answers
+	// the reads without the member managedBy.
+	Managed *managed.Reader
 
 	// >>> M1 authz
 	// Authz holds the services behind the permission operations

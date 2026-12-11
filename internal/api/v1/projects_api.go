@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -320,6 +321,13 @@ func (s *Server) oneForCaller(ctx context.Context, all bool, p project.Project) 
 // failed read cannot undo the write, so it answers the project with no repository and no member counted and logs why, and the
 // next read shows the figures.
 func (s *Server) projectAnswer(r *http.Request, p project.Project) gen.Project {
+	out := s.projectFigures(r, p)
+	out.ManagedBy = s.markerAfterWrite(r, managed.Project(p.ID))
+	return out
+}
+
+// projectFigures is projectAnswer without the marker.
+func (s *Server) projectFigures(r *http.Request, p project.Project) gen.Project {
 	roles, all, err := s.memberProjects(r.Context(), string(authz.ProjectsRead))
 	var rd projectReads
 	if err == nil {
@@ -490,8 +498,13 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 		if err != nil {
 			return Outcome{}, err
 		}
+		answer := s.projectFigures(r, p)
+		// The create has not committed: its marker is read in its transaction (R-TFP-013).
+		if answer.ManagedBy, err = markerInTx(ctx, tx, managed.Project(p.ID)); err != nil {
+			return Outcome{}, err
+		}
 		return Outcome{
-			Status: http.StatusCreated, Body: s.projectAnswer(r, p),
+			Status: http.StatusCreated, Body: answer,
 			Header: map[string]string{"Location": projectHref(r, p.Key), "ETag": ETag(p.Version, "")},
 			Finish: finishEpoch(&epoch),
 		}, nil
@@ -528,12 +541,18 @@ func (s *Server) GetProject(w http.ResponseWriter, r *http.Request, key string) 
 	if err == nil {
 		rd, err = s.projectReads(r.Context(), sight.roles, sight.all)
 	}
+	var marker *gen.ManagedBy
+	if err == nil {
+		marker, err = s.markerOf(r.Context(), managed.Project(p.ID))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
+	out := toProject(p, sight.roles[key], rd)
+	out.ManagedBy = marker
 	SetETag(w, p.Version, "")
-	writeJSON(w, r, http.StatusOK, toProject(p, sight.roles[key], rd))
+	writeJSON(w, r, http.StatusOK, out)
 }
 
 // ReplaceProject implements PUT /api/v1/projects/{key}. The binder answers 428 for a
@@ -602,6 +621,10 @@ func (s *Server) ListProjectMembers(w http.ResponseWriter, r *http.Request, proj
 	if err == nil {
 		members, err = svc.Members(r.Context(), projectKey)
 	}
+	markers := map[string]managed.Marker{}
+	if err == nil && s.o.Managed != nil {
+		markers, err = s.o.Managed.Members(r.Context(), projectKey)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -609,6 +632,9 @@ func (s *Server) ListProjectMembers(w http.ResponseWriter, r *http.Request, proj
 	out := gen.MemberList{Items: make([]gen.Member, 0, len(members))}
 	for _, m := range members {
 		item := toProjectMember(m)
+		if mk, ok := markers[m.Principal.ID]; ok {
+			item.ManagedBy = managedOut(&mk)
+		}
 		item.Id = &m.Principal.ID
 		item.AvatarUrl = avatarURL(m.AvatarSHA256)
 		if m.DisplayName != "" {

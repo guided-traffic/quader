@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -159,6 +160,9 @@ func (s *Service) CreateIn(ctx context.Context, tx meta.Tx, actor Subject, in Po
 	if err := writeChildren(ctx, qs, id, rp); err != nil {
 		return Policy{}, err
 	}
+	if err := managed.MarkTx(ctx, qs, managed.Policy(id)); err != nil {
+		return Policy{}, err
+	}
 	if err := s.checkCI(ctx, tx, id, in.Project, collectOptions(opts)); err != nil {
 		return Policy{}, err
 	}
@@ -259,6 +263,9 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 			return err
 		}
 		if err := writeChildren(ctx, qs, id, rp); err != nil {
+			return err
+		}
+		if err := managed.MarkTx(ctx, qs, managed.Policy(id)); err != nil {
 			return err
 		}
 		if err := s.checkCI(ctx, tx, id, current.Project, o); err != nil {

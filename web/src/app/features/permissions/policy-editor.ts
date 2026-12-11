@@ -13,6 +13,8 @@ import { describeAccessProblem } from '../../core/http/problem-messages-access';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
+import { ManagedByNote } from '../../shared/ui/managed-by-note';
+import { withManagedLine } from '../../shared/managed-by';
 import { DraftStore } from '../../shared/drafts';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
@@ -78,6 +80,7 @@ export const PREVIEW_DEBOUNCE_MS = 500;
     TextField,
     Unavailable,
     ValueTextView,
+    ManagedByNote,
   ],
   templateUrl: './policy-editor.html',
   styleUrls: ['../../shared/access/access.scss', './policy-editor.scss'],
@@ -605,7 +608,7 @@ export class PolicyEditor {
       } else {
         const diff = diffPolicy(this.baseline(), this.inputOf(this.form(), false));
         const ref = this.dialog.open(PolicyDiffDialog, {
-          data: { name: l.policy.name, lines: diff },
+          data: { name: l.policy.name, lines: diff, managedBy: l.policy.managedBy ?? null },
           maxWidth: '40rem',
         });
         if ((await firstValueFrom(ref.closed)) === true) await this.replace(l);
@@ -701,7 +704,7 @@ export class PolicyEditor {
     if (!l) return;
     const answer = await this.confirmer.ask({
       title: $localize`:@@policy.delete-title:Delete this policy?`,
-      lines: [$localize`:@@policy.delete-text:${l.policy.name}:policy: stops granting access at once on every replica.`],
+      lines: withManagedLine([$localize`:@@policy.delete-text:${l.policy.name}:policy: stops granting access at once on every replica.`], l.policy.managedBy),
       confirmLabel: $localize`:@@policy.delete-confirm:Delete`,
     });
     if (answer === null) return;

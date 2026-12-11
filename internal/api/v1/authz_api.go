@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/visibility"
@@ -204,6 +205,10 @@ func (s *Server) CreatePermissionPolicy(w http.ResponseWriter, r *http.Request, 
 		if err != nil {
 			return Outcome{}, err
 		}
+		// The create has not committed: its marker is read in its transaction (R-TFP-013).
+		if p.ManagedBy, err = managed.OneTx(ctx, tx, managed.Policy(p.ID)); err != nil {
+			return Outcome{}, err
+		}
 		return Outcome{
 			Status: http.StatusCreated, Body: p,
 			Header: map[string]string{"Location": policyHref(base, p.Name), "ETag": ETag(p.Version, "")},
@@ -230,6 +235,12 @@ func (s *Server) GetPermissionPolicy(w http.ResponseWriter, r *http.Request, nam
 	tag := ETag(p.Version, "")
 	if NotModified(w, r, tag) {
 		return
+	}
+	if s.o.Managed != nil {
+		if p.ManagedBy, err = s.o.Managed.One(r.Context(), managed.Policy(p.ID)); err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
 	}
 	w.Header().Set("ETag", tag)
 	writeJSON(w, r, http.StatusOK, p)
@@ -270,6 +281,7 @@ func (s *Server) ReplacePermissionPolicy(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, err)
 		return
 	}
+	p.ManagedBy = s.policyMarkerAfterWrite(r, p.ID)
 	writePolicyWrite(w, r, p, epoch)
 }
 
@@ -316,6 +328,7 @@ func (s *Server) PatchPermissionPolicy(w http.ResponseWriter, r *http.Request, n
 		httpserver.Problem(w, r, err)
 		return
 	}
+	p.ManagedBy = s.policyMarkerAfterWrite(r, p.ID)
 	writePolicyWrite(w, r, p, epoch)
 }
 

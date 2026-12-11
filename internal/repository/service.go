@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/wellknown"
@@ -379,6 +380,9 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, errs.E(errs.Conflict, errs.CodeAlreadyExists,
 			"The project "+strconv.Quote(project)+" has a repository with the key "+strconv.Quote(d.Key)+", or one that is still being deleted; a key stays taken until the deletion job completes.")
 	}
+	if err := managed.MarkTx(ctx, qs, managed.Repository(strconv.FormatInt(rows[0].ID, 10))); err != nil {
+		return Stored{}, err
+	}
 	if d.Class == Remote {
 		if err := s.writeSecrets(ctx, tx, rows[0].ID, d.pending); err != nil {
 			return Stored{}, err
@@ -545,6 +549,10 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if c.product.account != nil && !slices.Contains(changes, "remote") {
 		changes = append(changes, "remote")
 		sort.Strings(changes)
+	}
+	// A pipeline's write marks the repository also when it changes nothing: its code declares it (R-TFP-013).
+	if err := managed.MarkTx(ctx, qs, managed.Repository(strconv.FormatInt(row.ID, 10))); err != nil {
+		return Stored{}, err
 	}
 	if len(changes) == 0 {
 		return s.stored(ctx, qs, row, name.Project, v.warnings) // nothing to write: same version, no event

@@ -30,6 +30,11 @@ export interface DocsShot {
   readonly maskNumbers?: boolean;
   /** Texts of the snapshot that the time of the run decides and no other mask covers, each replaced by a word. */
   readonly masks?: readonly (readonly [RegExp, string])[];
+  /**
+   * A text the region shows once the screen's last call is answered, waited for before the snapshot: for a call that starts after a
+   * debounce longer than the settle's quiet time (the policy editor's preview waits 500 ms), which a snapshot otherwise races.
+   */
+  readonly ready?: string;
 }
 
 /** The integrity tile of the storage summary: "Checking" while the hourly scrub has not yet read every blob of its window, "Verified"
@@ -104,7 +109,15 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-generic', screen: 'setup-generic', kind: 'power', state: '', region: 'main quader-client-setup' },
   // Administer, access (docs/manual/administer/): one screen of each page, as an Owner of the project or an administrator.
   { id: 'project-members', screen: 'members', kind: 'power', state: '', region: 'main quader-project-members-page' },
-  { id: 'policy-editor', screen: 'policy', kind: 'power', state: '', region: 'main quader-policy-editor', height: 476 },
+  {
+    id: 'policy-editor',
+    screen: 'policy',
+    kind: 'power',
+    state: '',
+    region: 'main quader-policy-editor',
+    height: 476,
+    ready: 'Repositories covered now',
+  },
   { id: 'admin-user', screen: 'admin-user', kind: 'admin', state: '', region: 'main quader-user-detail', height: 530 },
   { id: 'admin-group-external', screen: 'admin-group-external', kind: 'admin', state: '', region: 'main quader-group-detail', height: 560 },
   { id: 'admin-tokens', screen: 'admin-tokens', kind: 'admin', state: '', region: 'main quader-token-admin', height: 433 },
@@ -270,6 +283,11 @@ function oneTime(text: string): string {
   return text.replace(/<time>(?:,? <time>)+/g, '<time>');
 }
 
+/** Waits until the region shows the shot's `ready` text, if it names one. */
+export async function shotReady(region: Locator, shot: DocsShot): Promise<void> {
+  if (shot.ready !== undefined) await expect(region.getByText(shot.ready)).toBeVisible({ timeout: REGION_TIMEOUT });
+}
+
 /**
  * The shots of the documentation whose screen, kind and state the renders show now and whose committed snapshot no longer matches
  * the region: one failure line each, which names the command that takes it again. A shot of another width or language is not
@@ -296,6 +314,7 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
       out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
       continue;
     }
+    await shotReady(region, shot);
     const now = await ariaOf(region, shot);
     const committed = oneTime(readFileSync(file, 'utf8'));
     if (now !== committed) {

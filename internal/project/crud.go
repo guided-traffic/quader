@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -137,6 +138,9 @@ func (s *service) CreateIn(ctx context.Context, tx meta.Tx, actor authz.Subject,
 	if err != nil {
 		return Project{}, err
 	}
+	if err := managed.MarkTx(ctx, qs, managed.Project(id)); err != nil {
+		return Project{}, err
+	}
 	if err := s.notifyAuthz(tx, "project", id); err != nil {
 		return Project{}, err
 	}
@@ -210,6 +214,9 @@ func (s *service) Replace(ctx context.Context, actor authz.Subject, key string, 
 		}
 		if len(rows) == 0 {
 			return errs.Stale("The project", before.Version)
+		}
+		if err := managed.MarkTx(ctx, qs, managed.Project(before.ID)); err != nil {
+			return err
 		}
 		if err := s.notifyAuthz(tx, "project", before.ID); err != nil {
 			return err

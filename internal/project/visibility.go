@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/visibility"
@@ -79,6 +80,10 @@ func (s *service) SetVisibility(ctx context.Context, actor authz.Subject, key st
 		}
 		if expected != errs.AnyRevision && expected != before.Version {
 			return errs.Stale("The project", before.Version)
+		}
+		// A pipeline's write of the level it already has still declares it (R-TFP-013).
+		if err := managed.MarkTx(ctx, qs, managed.Project(id)); err != nil {
+			return err
 		}
 		if before.Visibility == level {
 			out = before

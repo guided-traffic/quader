@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -135,6 +136,9 @@ type repositoryRep struct {
 	// CredentialCheck is the answering replica's state of a credential read from a file (R-REPO-033, Q-REPO-497); only the read
 	// of one repository carries it.
 	CredentialCheck *credentialCheckRep `json:"credentialCheck,omitempty"`
+	// ManagedBy is the pipeline that wrote the repository last (terraform-provider.md R-TFP-013); the read of one repository and
+	// the answer of its save carry it.
+	ManagedBy *gen.ManagedBy `json:"managedBy,omitempty"`
 }
 
 // MarshalJSON renders the document by its own MarshalJSON (a remote reads back without include and exclude patterns,
@@ -155,7 +159,8 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 		LastActivityAt  *time.Time            `json:"lastActivityAt"`
 		Warnings        *[]repository.Warning `json:"warnings,omitempty"`
 		CredentialCheck *credentialCheckRep   `json:"credentialCheck,omitempty"`
-	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings, r.CredentialCheck})
+		ManagedBy       *gen.ManagedBy        `json:"managedBy,omitempty"`
+	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings, r.CredentialCheck, r.ManagedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +176,7 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 
 // readOnlyMembers are the members of the representation that the server adds.
 func readOnlyMembers() []string {
-	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings", "credentialCheck"}
+	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings", "credentialCheck", "managedBy"}
 }
 
 // toRep renders a stored repository. A caller without repositories:read-config
@@ -915,10 +920,15 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 			if err != nil {
 				return Outcome{}, err
 			}
+			rep := toRep(s.listedBastions(st), cfg, true)
+			// The create has not committed: its marker is read in its transaction (R-TFP-013).
+			if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
+				return Outcome{}, err
+			}
 			return Outcome{
 				Status: http.StatusCreated,
 				Header: map[string]string{"Location": repositoryURL(r, st.Repository.Name), "ETag": ETag(st.Repository.Version, "")},
-				Body:   toRep(s.listedBastions(st), cfg, true),
+				Body:   rep,
 			}, nil
 		}})
 	})
@@ -1024,6 +1034,10 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 	}
 	rep := toRep(s.listedBastions(st), true, false)
 	rep.CredentialCheck = check
+	if rep.ManagedBy, err = s.markerOf(ctx, managed.Repository(st.Repository.ID)); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	writeJSON(w, r, http.StatusOK, rep)
 }
 
@@ -1094,8 +1108,10 @@ func (s *Server) writeRepository(w http.ResponseWriter, r *http.Request, name qn
 		httpserver.Problem(w, r, err)
 		return
 	}
+	rep := toRep(s.listedBastions(st), cfg, true)
+	rep.ManagedBy = s.markerAfterWrite(r, managed.Repository(st.Repository.ID))
 	SetETag(w, st.Repository.Version, "")
-	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), cfg, true))
+	writeJSON(w, r, http.StatusOK, rep)
 }
 
 // DeleteRepository implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (R-REPO-013).

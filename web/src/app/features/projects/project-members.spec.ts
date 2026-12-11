@@ -155,6 +155,54 @@ describe('Project members (R-UI-041)', () => {
     await expectAccessible(root);
   });
 
+  it('R-TFP-013 a member a pipeline manages carries the notice, and removing it or lowering its role names the pipeline first', async () => {
+    const by = { principal: 'ci:gitlab-main/provisioning:platform', lastWrite: new Date(Date.now() - 3_600_000).toISOString() };
+    const { fixture, root, get } = await renderScreen(ProjectMembersPage, {
+      inputs: { project: 'web' },
+      capabilities: [],
+      setup: (g) => {
+        asMember('owner')(g);
+        (g(ProjectsApi) as FakeProjectsApi).memberLists['web'] = [
+          { project: 'web', principal: 'user:alice', kind: 'user', name: 'alice', role: 'owner' },
+          { project: 'web', principal: 'user:bob', kind: 'user', name: 'bob', role: 'maintainer', managedBy: by },
+        ];
+      },
+    });
+    const api = get(ProjectsApi) as FakeProjectsApi;
+    const members = root.querySelector('quader-project-members') as HTMLElement;
+    const [alice, bob] = [...members.querySelectorAll<HTMLElement>('tbody tr')] as [HTMLElement, HTMLElement];
+    expect(alice.querySelector('[data-testid="managed-by-note"]')).toBeNull();
+    expect(text(bob)).toContain('Managed by ci:gitlab-main/provisioning:platform');
+    expect(text(bob)).toMatch(/last written\s1\shour ago/);
+
+    // Lowering the role asks first; a cancel sends nothing and puts the select back.
+    const select = members.querySelector<HTMLSelectElement>('select[name="role-user:bob"]')!;
+    type(select, 'reader');
+    await settle(fixture);
+    let dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
+    expect(text(dialog)).toContain('Lower the role of bob to Reader?');
+    expect(text(dialog)).toContain('This is managed by the pipeline ci:gitlab-main/provisioning:platform. Its next run writes back what its code declares');
+    await answerOf(fixture, () => buttonByText(dialog, 'Cancel').click());
+    expect(api.calls).toEqual([]);
+    expect(select.value).toBe('maintainer');
+
+    // Raising it asks nothing.
+    await answerOf(fixture, () => type(members.querySelector<HTMLSelectElement>('select[name="role-user:bob"]')!, 'owner'));
+    expect(api.calls).toEqual(['setMember web user:bob owner']);
+    expect(overlay().querySelector('quader-confirm-dialog')).toBeNull();
+
+    // The remove asks, names the pipeline, and goes through once confirmed.
+    const remove = [...members.querySelectorAll<HTMLButtonElement>('td.actions button')].find((b) => text(b) === 'Remove user:bob')!;
+    remove.click();
+    await settle(fixture);
+    dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
+    expect(text(dialog)).toContain('Remove bob?');
+    expect(text(dialog)).toContain('ci:gitlab-main/provisioning:platform');
+    await expectAccessible(dialog);
+    await answerOf(fixture, () => buttonByText(dialog, 'Remove member').click());
+    expect(api.calls).toContain('removeMember web user:bob');
+  });
+
   it('R-UI-041 a Reader sees the members and the roles as text', async () => {
     const { root } = await renderScreen(ProjectMembersPage, {
       inputs: { project: 'web' },

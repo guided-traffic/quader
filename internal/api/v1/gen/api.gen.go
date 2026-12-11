@@ -14974,6 +14974,9 @@ type CiMapping struct {
 	// LastExchangeAt The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
 	LastExchangeAt *time.Time `json:"lastExchangeAt,omitempty"`
 
+	// ManagedBy The pipeline that wrote the mapping last (R-TFP-013); on the read of one mapping of the system tier or a project's and on the answer of its save.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
 	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
@@ -15025,6 +15028,16 @@ type CiMappingInput struct {
 	// Labels The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`).
 	Labels         *map[string]string `json:"labels,omitempty"`
 	LastExchangeAt *time.Time         `json:"lastExchangeAt,omitempty"`
+
+	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// not. A body that sends it back has it ignored.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
@@ -19484,6 +19497,24 @@ type MalwareSwitch struct {
 // file (Q-VULN-277).
 type MalwareWaiting string
 
+// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+// not. A body that sends it back has it ignored.
+type ManagedBy struct {
+	// LastWrite The time of the pipeline's last write of the object.
+	LastWrite time.Time `json:"lastWrite"`
+
+	// Principal The reference of the provisioning choice, `ci:<issuer>/provisioning:<name>`.
+	//
+	// Examples: ci:gitlab-com/provisioning:platform
+	Principal string `json:"principal"`
+}
+
 // Member A member of a project (Q-AUTHZ-207). Only users and groups are members; a service account reaches a project through its policies.
 type Member struct {
 	// AvatarUrl The path of a user's avatar image, `null` for none. Not on the answer of a write.
@@ -19495,7 +19526,10 @@ type Member struct {
 	// Id The ID of the principal; the seed of a user's generated avatar. Not on the answer of a write.
 	Id   *string    `json:"id,omitempty"`
 	Kind MemberKind `json:"kind"`
-	Name string     `json:"name"`
+
+	// ManagedBy The pipeline that wrote the member last (R-TFP-013). Not on the answer of a write.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+	Name      string     `json:"name"`
 
 	// Principal `user:<name>` or `group:<name>`.
 	Principal string `json:"principal"`
@@ -19516,10 +19550,20 @@ type MemberKind string
 
 // MemberInput The role of a member. The read-only members of `Member` are accepted and ignored.
 type MemberInput struct {
-	Kind      *string `json:"kind,omitempty"`
-	Name      *string `json:"name,omitempty"`
-	Principal *string `json:"principal,omitempty"`
-	Project   *string `json:"project,omitempty"`
+	Kind *string `json:"kind,omitempty"`
+
+	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// not. A body that sends it back has it ignored.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+	Name      *string    `json:"name,omitempty"`
+	Principal *string    `json:"principal,omitempty"`
+	Project   *string    `json:"project,omitempty"`
 
 	// Role The role of a member of a project (Q-AUTHZ-208); each role holds what the role before it holds. `reader`: `read` on every
 	// repository of the project. `developer`: also `annotate` and `deploy`. `maintainer`: every repository action
@@ -21274,7 +21318,10 @@ type PermissionPolicy struct {
 	Description string        `json:"description"`
 	Entries     []PolicyEntry `json:"entries"`
 	Inert       bool          `json:"inert"`
-	Name        string        `json:"name"`
+
+	// ManagedBy The pipeline that wrote the policy last (R-TFP-013); on the read of one policy, a project's or the installation's, and on the answer of its save.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+	Name      string     `json:"name"`
 
 	// Project The project key, `null` for an instance-wide policy.
 	Project      *string                      `json:"project"`
@@ -21298,7 +21345,17 @@ type PermissionPolicyInput struct {
 	Description *string        `json:"description,omitempty"`
 	Entries     *[]PolicyEntry `json:"entries,omitempty"`
 	Inert       *bool          `json:"inert,omitempty"`
-	Name        *string        `json:"name,omitempty"`
+
+	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// not. A body that sends it back has it ignored.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+	Name      *string    `json:"name,omitempty"`
 
 	// Project The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 principal_outside_project` for another's).
 	Project      *string                            `json:"project,omitempty"`
@@ -21479,6 +21536,16 @@ type Project struct {
 	// `GET /api/v1/system/overview`), not of a project.
 	LogicalBytes int64 `json:"logicalBytes"`
 
+	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// not. A body that sends it back has it ignored.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+
 	// Members The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
 	// of `projects:read`); absent for any other.
 	Members *int `json:"members,omitempty"`
@@ -21540,8 +21607,18 @@ type ProjectInput struct {
 	DisplayName *string    `json:"displayName,omitempty"`
 
 	// Key Required on create; on replace it must equal the key of the path.
-	Key     *string `json:"key,omitempty"`
-	Members *int    `json:"members,omitempty"`
+	Key *string `json:"key,omitempty"`
+
+	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
+	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
+	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
+	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
+	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
+	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// not. A body that sends it back has it ignored.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+	Members   *int       `json:"members,omitempty"`
 
 	// Owners On create, the references (`user:<name>`, `group:<name>`) that become the first Owners of the project in the transaction of the create (Q-AUTHZ-229); a reference that is no user or group answers `422 principal_not_allowed`, one that does not exist `404`. Ignored on replace.
 	Owners       *[]string `json:"owners,omitempty"`
@@ -22497,6 +22574,9 @@ type Repository struct {
 	// `repository.narrowed`; switching it off needs `repositories:write-config` or `vulnerabilities:triage` (`403
 	// malware_weakening_refused` for a project Owner). An absent member is the default.
 	Malware *RepositoryMalwareSettings `json:"malware,omitempty"`
+
+	// ManagedBy The pipeline that wrote the repository last (R-TFP-013); on the read of one repository and on the answer of its save.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 
 	// Npm The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`

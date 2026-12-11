@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/managed"
 )
 
 // The CI view (R-CI-036, R-UI-279), work package P3 of docs/developer/ci-federation.md: the pipelines and the
@@ -64,11 +66,38 @@ func (s *Server) ListCiViewPipelines(w http.ResponseWriter, r *http.Request, _ g
 	if err == nil {
 		page, err = svc.Pipelines(r.Context(), f)
 	}
+	var markers map[managed.Object]managed.Marker
+	if err == nil {
+		markers, err = s.mappingMarkers(r.Context(), page.Items)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	WritePage(w, r, MapPage(NewPage(lq, page.Items, ci.PipelineSortKey), pipelineOut))
+	WritePage(w, r, MapPage(NewPage(lq, page.Items, ci.PipelineSortKey), func(p ci.Pipeline) ciViewPipelineOut {
+		out := pipelineOut(p)
+		for j, m := range p.Mappings {
+			if mk, ok := markers[managed.CIMapping(m.Mapping.ID)]; ok {
+				out.Mappings[j].Mapping.ManagedBy = managedOut(&mk)
+			}
+		}
+		return out
+	}))
+}
+
+// mappingMarkers reads the markers of the mappings of a page of pipelines in one query (R-TFP-013): the view's acts that take access
+// away (disable, delete, a grant removed) name the pipeline that manages the mapping.
+func (s *Server) mappingMarkers(ctx context.Context, pipelines []ci.Pipeline) (map[managed.Object]managed.Marker, error) {
+	var objs []managed.Object
+	for _, p := range pipelines {
+		for _, m := range p.Mappings {
+			objs = append(objs, managed.CIMapping(m.Mapping.ID))
+		}
+	}
+	if s.o.Managed == nil || len(objs) == 0 {
+		return nil, nil
+	}
+	return s.o.Managed.Of(ctx, objs...)
 }
 
 // ListCiViewRepositories implements GET /api/v1/ci/view/repositories.

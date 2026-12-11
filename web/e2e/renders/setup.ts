@@ -26,6 +26,7 @@ import { seedSearchFiles } from './search-files';
 import { seedSignatures, seedSignatureSettings, trustSettled } from './signatures';
 import { resetImageScans, seedScannerReplicas } from './scanners';
 import { seedBackupRuns } from './backups';
+import { seedManagedMarkers } from './managed';
 import { seedBastion, seedDistribution } from './bastions';
 import { awaitBastionCatalogue } from './bastion-gui';
 import { removeCachedSources, seedCachedVersions } from './cached';
@@ -83,6 +84,8 @@ export default async function setup(): Promise<void> {
     await seedCiView(admin);
     // After the issuer and its system mappings: the delegations of its mappings and the power user's mappings (R-CI-023).
     await seedDelegations(admin);
+    // After the project's member, repository, policy and CI mapping: the pipeline that provisions them marks them (R-TFP-013).
+    await seedManagedMarkers(admin);
     await publishAsPowerUser(browser);
     // After the power user's links to the file: the administrator's and the auditor's beside them, the auditor's paused.
     await seedForeignFileLinks(admin, browser);

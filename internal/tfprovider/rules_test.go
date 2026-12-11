@@ -20,7 +20,7 @@ import (
 
 // seen is one request the test server received.
 type seen struct {
-	method, path, auth, idem, minEpoch, body string
+	method, path, auth, idem, minEpoch, managedBy, body string
 }
 
 // server is an httptest server whose answers a test scripts, one function per request in order; the last one answers every
@@ -42,7 +42,7 @@ func newServer(t *testing.T, answers ...func(w http.ResponseWriter, r *http.Requ
 		i := len(s.got)
 		s.got = append(s.got, seen{
 			method: r.Method, path: r.URL.Path, auth: r.Header.Get("Authorization"), idem: r.Header.Get(headerIdempotencyKey),
-			minEpoch: r.Header.Get(headerMinEpoch), body: string(body),
+			minEpoch: r.Header.Get(headerMinEpoch), managedBy: r.Header.Get(headerManagedBy), body: string(body),
 		})
 		answer := s.answers[min(i, len(s.answers)-1)]
 		s.mu.Unlock()
@@ -159,6 +159,25 @@ func TestR_TFP_004_ACreateKeepsItsIdempotencyKeyAcrossRetries(t *testing.T) {
 	}
 	if last := s.requests()[3]; last.idem == got[0].idem {
 		t.Errorf("a second create reused the key %s", last.idem)
+	}
+}
+
+// TestR_TFP_013_EveryRequestCarriesTheMarker: the provider sends Quader-Managed-By: terraform on every request, a sending again
+// included; whether it marks anything is the server's decision by the token (area projects).
+func TestR_TFP_013_EveryRequestCarriesTheMarker(t *testing.T) {
+	s := newServer(t, problem(http.StatusServiceUnavailable, "unavailable", ""), created())
+	a, _ := newTestAPI(t, s, 2)
+	if _, err := createProject(t, a); err != nil {
+		t.Fatal(err)
+	}
+	got := s.requests()
+	if len(got) != 2 {
+		t.Fatalf("%d requests, want 2: %+v", len(got), got)
+	}
+	for i, r := range got {
+		if r.managedBy != "terraform" {
+			t.Errorf("request %d carries %s %q, want terraform", i, headerManagedBy, r.managedBy)
+		}
 	}
 }
 

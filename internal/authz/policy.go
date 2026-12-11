@@ -3,6 +3,7 @@ package authz
 import (
 	"time"
 
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -88,6 +89,9 @@ type Policy struct {
 	CreatedBy string    `json:"createdBy"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	UpdatedBy string    `json:"updatedBy"`
+	// ManagedBy is the pipeline that wrote a project's policy last (terraform-provider.md R-TFP-013), set by the API's read of one
+	// project policy and the answer of its save; read-only, a body that sends it back has it ignored.
+	ManagedBy *managed.Marker `json:"managedBy,omitempty"`
 }
 
 // Warnings of R-AUTHZ-021; they do not block saving.

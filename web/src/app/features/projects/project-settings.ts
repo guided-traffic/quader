@@ -37,6 +37,8 @@ import { LoadedProjectStorageQuota, StorageQuotaApi } from '../../api/storage-qu
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { quotaFigure, quotaRatio, quotaTitle, quotaTone } from '../../shared/quota/quota-model';
 import { StorageMeter } from '../settings/storage/storage-meter';
+import { ManagedByNote } from '../../shared/ui/managed-by-note';
+import { withManagedLine } from '../../shared/managed-by';
 import { ProjectStorageQuotaSection } from './project-storage-quota';
 
 /**
@@ -63,9 +65,11 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
     StorageMeter,
     TextField,
     VisibilityLevelControl,
+    ManagedByNote,
   ],
   template: `
     <quader-page-header heading="Settings" i18n-heading="@@project.settings" />
+    <quader-managed-by-note [by]="record()?.managedBy" />
 
     @if (loadError(); as e) {
       <quader-error-notice [error]="e" (retry)="load()" />
@@ -514,11 +518,14 @@ export class ProjectSettings {
     const lowered = all.filter((r) => isMoreOpen(r.visibility.artifacts, level) || isMoreOpen(r.visibility.wiki, level));
     const answer = await this.confirmer.ask({
       title: $localize`:@@project.lower-title:Lower project ${project.key}:key: to ${levelName(level)}:level:?`,
-      lines: [
-        lowered.length === 0
-          ? $localize`:@@project.lower-none:No repository is above the new level. Anyone who reads the project only through its visibility loses access.`
-          : $localize`:@@project.lower-text:These repositories are lowered with the project. Anyone who reads them only through their visibility loses access.`,
-      ],
+      lines: withManagedLine(
+        [
+          lowered.length === 0
+            ? $localize`:@@project.lower-none:No repository is above the new level. Anyone who reads the project only through its visibility loses access.`
+            : $localize`:@@project.lower-text:These repositories are lowered with the project. Anyone who reads them only through their visibility loses access.`,
+        ],
+        project.managedBy,
+      ),
       items: lowered.map(
         (r) =>
           `${r.key}: ${levelName(r.visibility.artifacts)}` +
