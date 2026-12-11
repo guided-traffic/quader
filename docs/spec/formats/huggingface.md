@@ -75,6 +75,7 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | On a 429 the client sleeps for the `t` of the `RateLimit` field plus one second | [V-code] (§2.5) | R-HF-010 |
 | llama.cpp takes its endpoint from `MODEL_ENDPOINT`, then `HF_ENDPOINT`; reads `api/models/{repo}/refs` for `main`'s `targetCommit`, then `api/models/{repo}/tree/{commit}?recursive=true` (the first page only), then `{repo}/resolve/{commit}/{path}` | [V-code] common.cpp, download.cpp (§2.5, §4) | R-HF-004, R-HF-005, R-HF-013 |
 | llama.cpp's `HEAD` reads `ETag`, `Content-Length` and `Accept-Ranges`, not `X-Linked-Etag`, `X-Linked-Size` or `X-Repo-Commit`; a fresh download sends no `Range`; a resume sends `Range: bytes=<n>-` only when a partial file exists and `Accept-Ranges` is not `none`; a `200` or `416` to it deletes the partial file and fails the attempt, which is retried (three attempts, 2 s and 4 s apart); no size and no hash is checked after the download | [V-read] `common_download_file_single_online` in download.cpp at `master` | R-HF-006, R-HF-011, Q-HF-7 |
+| An anonymous request for an unknown model answers 401 without `X-Error-Code`, with `X-Error-Message: Invalid username or password.` and `WWW-Authenticate: Bearer`; `huggingface_hub` reads such a 401 as `RepositoryNotFoundError` unless the message is `Invalid credentials in Authorization header`. A recursive tree names the directories (`type: "directory"`, `size: 0`), before the files. `siblings` with `blobs=true` carry no `xetHash`. A file in git resolves by a 307 to `/api/resolve-cache/models/{repo}/{commit}/{path}?…` on the same host, with `X-Linked-Etag` and `X-Linked-Size` | [V-live] 2026-12-11, `hf-internal-testing/tiny-random-gpt2`, `hf-internal-testing/tiny-stable-diffusion-torch`, an unknown model; [V-code] `hf_raise_for_status` of `huggingface_hub` 1.13.0 | R-HF-005, R-HF-006, R-HF-010, R-HF-017 |
 | `huggingface_hub`'s cache keeps blobs by ETag and snapshots by commit (`models--{org}--{name}/blobs/{etag}`, `snapshots/{commit}/…`), so a client that holds a blob sends no `GET` for it | [V-code] constants.py (§2.2) | Q-HF-6 |
 
 Verified in this repository for this page: a route parameter keeps an encoded `/` inside its value ([route.go](../../../internal/formats/route.go),
@@ -87,9 +88,9 @@ Not verified, and to be proven by the package that builds the mechanism (each na
 - whether `huggingface_hub` strips a trailing slash of `HF_ENDPOINT`, and whether llama.cpp adds one to `MODEL_ENDPOINT` (the snippets
   write the first without and the second with one);
 - llama.cpp's read timeout (set in `common_http_client`, not read) and whether it sends `HF_TOKEN` as a Bearer token;
-- whether the Hub answers 401 or 403 to an account that has not accepted a gated model, and 401 `RepoNotFound` to an anonymous request
-  for a private or unknown model;
-- the Hub's page size of a tree, whether a recursive tree names the directories, and whether `siblings` with `blobs=true` carry `xetHash`;
+- whether the Hub answers 401 or 403 to an account that has not accepted a gated model, and how it answers an anonymous request for a
+  private model;
+- the Hub's page size of a tree;
 - how the Hub answers a one-segment legacy name (`gpt2`) and a case variant of a name (a redirect is expected);
 - whether the Hub sends `Retry-After` with a 429.
 
@@ -360,7 +361,7 @@ row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-u
 | Case | Status | `X-Error-Code` |
 |---|---|---|
 | No such model at the upstream, or a model the caller may not read in the Quader repository (R-AUTHZ-016) | 404 | `RepoNotFound` |
-| The upstream answers 401 with `X-Error-Code: RepoNotFound` (an anonymous request for a private or unknown model [NV]) | 404 | `RepoNotFound` |
+| The upstream answers 401 to a model route without `X-Error-Code` and with a message other than `Invalid credentials in Authorization header`: an anonymous request for an unknown model, answered `Invalid username or password.` [V-live 2026-12-11]; for a private one the same is expected [NV] | 404 | `RepoNotFound` |
 | No such revision | 404 | `RevisionNotFound` |
 | No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
 | The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message says that the remote's Hub account must accept the model's conditions on the Hub | `GatedRepo` |
@@ -528,10 +529,14 @@ another host (refused: pages are fetched only from the upstream's origin).
 ### R-HF-017 · Test suites
 Priority: **P2** · Covers: quader-only
 
+Status: **Partly built**: the test upstream `test/hfstub` (HF-3).
+
 Each behaviour once, at the cheapest tier that shows it ([Test plan](#test-plan)); payloads of bytes to kilobytes; "large" by a declared
 size and a few streamed bytes. The test upstream `test/hfstub` is built on `test/stubkit` and generates its models in code: three tiny
 models (a safetensors model of four files, a GGUF model, a gated model), a branch that moves, a tree of three pages, every Xet signal,
-a redirect to a second host for LFS files, `additional_chat_templates` absent, and the rate limit of `stubkit`.
+a redirect to a second host for LFS files, `additional_chat_templates` absent, and the rate limit of `stubkit`. It answers as the Hub
+answered on 2026-12-11 and is stricter where the Hub showed less
+([Q-HF-33](#q-hf-33--the-test-upstream-generates-its-models-and-answers-as-the-hub-answered-on-2026-12-11)).
 
 ## Test plan
 
@@ -908,6 +913,25 @@ too, which have no remote repository's queue (R-UI-223).
 | (c) Always fast while the page is open | No read of the queue | A request every three seconds for a page whose content does not change |
 
 **Choice:** (a). **Applied in the spec:** R-HF-014.
+
+### Q-HF-33 · The test upstream generates its models and answers as the Hub answered on 2026-12-11
+
+Status: **Decided by the development agent** (HF-3) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Recorded answers replayed | The Hub's bodies and headers of a few public models, kept in the repository | The Hub's exact bytes | Blobs of real models in the repository; no branch that moves, no gated or private model under the test's control, no 49 GB file, no 429 |
+| (b) Generated models, answered as the Hub answers (chosen) | `test/hfstub` generates six models in code and computes every digest (git blob, tree and commit SHA-1, SHA-256, Xet hash) from their bytes; statuses, headers and error bodies as the Hub sent them | Kilobytes; consistent by construction and shown by its unit tests; a moved branch, a 429, a cut stream and a refusal on demand | Drifts when the Hub changes; compared with the live Hub by hand |
+| (c) Only what Quader is built to ask | A stub shaped by the format's code | Less code | Shows nothing the code does not expect: the anonymous 401 without `X-Error-Code`, the 307 to `resolve-cache`, the directory entries |
+
+**Choice:** (b).
+
+**Rationale:** what the Hub does unasked (the 307 of a file in git, the 401 that names no code) is what a stub written from Quader's
+side would miss. Where the Hub showed nothing or less, the stub is stricter, so that a missed removal fails: every LFS file carries every
+Xet signal (`X-Xet-Hash`, `X-Xet-Refresh-Route`, `Link rel="xet-auth"`), `siblings` with `blobs=true` name `xetHash` too, the CDN refuses a
+request that carries `Authorization` (400), and an account that has not accepted a gated model gets 403 `GatedRepo`.
+
+**Applied in the spec:** R-HF-017; R-HF-010's row of an anonymous 401; the client table.
 
 ## What this does not cover
 

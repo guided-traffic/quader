@@ -276,6 +276,7 @@ quader/
 │   ├── ocistub/              # the counting OCI test upstream (TLS only): registry, token realm and blob CDN on three hosts, generated image set, switches, counters, control API, cmd/ocistub, Containerfile
 │   ├── osvstub/              # the test advisory source of the vulnerability tests (TLS only): OSV records, cmd/osvstub, Containerfile
 │   ├── oidcstub/             # the GitLab-shaped OIDC issuer double (TLS only): rotating keys, minted ID tokens, faults, counters, control API, cmd/oidcstub, Containerfile
+│   ├── hfstub/               # the counting Hugging Face Hub test upstream (TLS only): six generated models, the Hub and a CDN host, every Xet signal, the Hub's refusals, control API, cmd/hfstub, Containerfile
 │   ├── stubkit/              # what the counting stubs share: the throttle of R-REPO-059 and the counter of open requests (Q-ARCH-1098)
 │   ├── cputime/              # the CPU time of the test's thread, for the unit tests that hold work to a time or a growth (Q-ARCH-702)
 │   └── e2e/                  # build tag `e2e`: M0 scenarios (e03 to e16, e99), the M1 access-core scenarios (e1_01 login,

@@ -1,0 +1,463 @@
+package hfstub
+
+import (
+	"crypto/sha1" //nolint:gosec // git's object names
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+type harness struct {
+	t    *testing.T
+	stub *Server
+	run  *Running
+	c    *http.Client
+}
+
+func start(t *testing.T) *harness {
+	t.Helper()
+	ss, err := stubkit.NewSelfSigned("hfstub", LoopbackHosts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub, err := New(Config{ControlToken: "ctl"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := stub.Start("127.0.0.1:0", ss.ServerConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run.Close() })
+	tr := &http.Transport{TLSClientConfig: ss.ClientConfig(), DialContext: run.DialContext}
+	t.Cleanup(tr.CloseIdleConnections)
+	c := &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &harness{t: t, stub: stub, run: run, c: c}
+}
+
+type answer struct {
+	status int
+	header http.Header
+	body   []byte
+	err    error // a body cut before its end
+}
+
+// do sends a request; hdr are pairs of header name and value. An absolute path is sent as it is, else below the Hub's URL.
+func (h *harness) do(method, target string, hdr ...string) answer {
+	h.t.Helper()
+	if !strings.HasPrefix(target, "https://") {
+		target = h.run.URL + target
+	}
+	req, err := http.NewRequestWithContext(h.t.Context(), method, target, nil)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for i := 0; i+1 < len(hdr); i += 2 {
+		req.Header.Set(hdr[i], hdr[i+1])
+	}
+	resp, err := h.c.Do(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	return answer{status: resp.StatusCode, header: resp.Header, body: body, err: err}
+}
+
+func (h *harness) get(target string, hdr ...string) answer {
+	h.t.Helper()
+	return h.do(http.MethodGet, target, hdr...)
+}
+
+// fetch downloads a file of a revision as huggingface_hub does: resolve, then its redirect (a relative one on the Hub, an absolute one
+// to the CDN without the credential).
+func (h *harness) fetch(model, rev, path string, hdr ...string) (answer, answer) {
+	h.t.Helper()
+	first := h.get("/"+model+"/resolve/"+rev+"/"+path, hdr...)
+	loc := first.header.Get("Location")
+	if first.status != http.StatusFound && first.status != http.StatusTemporaryRedirect || loc == "" {
+		return first, first
+	}
+	if strings.HasPrefix(loc, "/") {
+		return first, h.get(loc, hdr...)
+	}
+	return first, h.get(loc)
+}
+
+func gitBlob(b []byte) string {
+	h := sha1.New() //nolint:gosec // git's object name
+	fmt.Fprintf(h, "blob %d\x00", len(b))
+	h.Write(b)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func sha256Hex(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+// TestR_HF_017_TheStubsFilesAreWhatItsListingsSay: for every model of the corpus, the bytes resolve leads to have the digest the tree
+// names (the SHA-256 of an LFS file, the git blob SHA-1 of a file in git), the LFS pointer's git blob is the entry's oid, resolve's
+// headers name the commit, the identity and the size of the listing, and the model info names the same files and commit.
+func TestR_HF_017_TheStubsFilesAreWhatItsListingsSay(t *testing.T) {
+	h := start(t)
+	for _, id := range modelNames {
+		t.Run(id, func(t *testing.T) {
+			auth := []string{"Authorization", "Bearer " + DefaultToken}
+			info := h.get("/api/models/"+id+"?blobs=true", auth...)
+			var doc modelInfo
+			if err := json.Unmarshal(info.body, &doc); info.status != http.StatusOK || err != nil || len(doc.SHA) != 40 {
+				t.Fatalf("model info: %d %s", info.status, info.body)
+			}
+			tree := h.get("/api/models/"+id+"/tree/"+doc.SHA+"?recursive=true&limit=1000", auth...)
+			var entries []treeEntry
+			if err := json.Unmarshal(tree.body, &entries); tree.status != http.StatusOK || err != nil {
+				t.Fatalf("tree: %d %s", tree.status, tree.body)
+			}
+			files := 0
+			for _, e := range entries {
+				if e.Type != "file" {
+					continue
+				}
+				sib := doc.Siblings[files]
+				files++
+				if sib.RFilename != e.Path || sib.BlobID != e.OID || *sib.Size != e.Size {
+					t.Errorf("sibling %+v and tree entry %+v differ", sib, e)
+				}
+				head, body := h.fetch(id, "main", e.Path, auth...)
+				wantETag := e.OID
+				if e.LFS != nil {
+					wantETag = e.LFS.OID
+					if ptr := lfsPointer(e.LFS.OID, e.Size); gitBlob(ptr) != e.OID || len(ptr) != e.LFS.PointerSize {
+						t.Errorf("%s: the oid %s is not the git blob of its pointer", e.Path, e.OID)
+					}
+				}
+				if head.header.Get("X-Repo-Commit") != doc.SHA || head.header.Get("X-Linked-Etag") != strconv.Quote(wantETag) ||
+					head.header.Get("X-Linked-Size") != strconv.FormatInt(e.Size, 10) {
+					t.Errorf("%s: resolve's headers %v", e.Path, head.header)
+				}
+				if e.Size == LargeSize {
+					continue // TestR_HF_017_TheLargeFileDeclaresGigabytesAndStreamsKilobytes
+				}
+				if body.status != http.StatusOK || body.err != nil || int64(len(body.body)) != e.Size {
+					t.Fatalf("%s: %d, %d bytes, %v", e.Path, body.status, len(body.body), body.err)
+				}
+				if e.LFS != nil && sha256Hex(body.body) != e.LFS.OID || e.LFS == nil && gitBlob(body.body) != e.OID {
+					t.Errorf("%s: the bytes do not have the listing's digest", e.Path)
+				}
+			}
+			if files != len(doc.Siblings) {
+				t.Errorf("%d files in the tree, %d siblings", files, len(doc.Siblings))
+			}
+		})
+	}
+	c, err := h.stub.Commit(ModelPaged, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The root tree of ModelPaged, recomputed from the entries of its directory a: a commit's directories are git trees.
+	if d := c.dir("a"); d == nil || len(d.OID) != 40 || c.dir("a/b/c") == nil {
+		t.Errorf("directories of %s: %+v", ModelPaged, c.Dirs)
+	}
+}
+
+// TestR_HF_017_TheTreeOfThreePages: ModelPaged lists its nine entries over three pages linked by Link rel="next", directories first; a
+// non-recursive listing names a directory's children; additional_chat_templates and an unknown cursor are refused as the Hub refuses
+// them; paths-info names the paths it has and leaves out the rest.
+func TestR_HF_017_TheTreeOfThreePages(t *testing.T) {
+	h := start(t)
+	next := "/api/models/" + ModelPaged + "/tree/main?recursive=true&expand=false"
+	var paths []string
+	pages := 0
+	for next != "" {
+		a := h.get(next)
+		var page []treeEntry
+		if err := json.Unmarshal(a.body, &page); a.status != http.StatusOK || err != nil {
+			t.Fatalf("page %d: %d %s", pages+1, a.status, a.body)
+		}
+		pages++
+		for _, e := range page {
+			paths = append(paths, e.Type[:1]+":"+e.Path)
+		}
+		next = ""
+		if link := a.header.Get("Link"); link != "" {
+			u, ok := strings.CutSuffix(strings.TrimPrefix(link, "<"), `>; rel="next"`)
+			if !ok || !strings.HasPrefix(u, h.run.URL+"/api/models/"+ModelPaged+"/tree/main?") {
+				t.Fatalf("Link %q", link)
+			}
+			next = u
+		}
+	}
+	want := "d:a d:a/b d:a/b/c f:README.md f:a/b/c/three.json f:a/b/c/weights.bin f:a/b/two.json f:a/one.json f:zero.txt"
+	if pages != 3 || strings.Join(paths, " ") != want {
+		t.Errorf("%d pages: %s", pages, strings.Join(paths, " "))
+	}
+
+	var children []treeEntry
+	a := h.get("/api/models/" + ModelPaged + "/tree/main/a%2Fb?recursive=false")
+	if err := json.Unmarshal(a.body, &children); err != nil || len(children) != 2 || children[0].Path != "a/b/c" || children[1].Path != "a/b/two.json" {
+		t.Errorf("the children of a/b: %d %s", a.status, a.body)
+	}
+	a = h.get("/api/models/" + ModelTiny + "/tree/main/additional_chat_templates?recursive=false&expand=false")
+	if a.status != http.StatusNotFound || a.header.Get("X-Error-Code") != "EntryNotFound" ||
+		string(a.body) != `{"error":"additional_chat_templates does not exist on \"main\""}` {
+		t.Errorf("additional_chat_templates: %d %v %s", a.status, a.header, a.body)
+	}
+	if a = h.get("/api/models/" + ModelPaged + "/tree/main?recursive=true&cursor=bm8="); a.status != http.StatusBadRequest {
+		t.Errorf("an unknown cursor: %d", a.status)
+	}
+	a = h.get("/api/models/" + ModelPaged + "/tree/main?recursive=true&expand=true&limit=1000")
+	var expanded []treeEntry
+	if err := json.Unmarshal(a.body, &expanded); err != nil || len(expanded) != 9 || expanded[3].LastCommit == nil || len(expanded[3].LastCommit.ID) != 40 {
+		t.Errorf("expand: %s", a.body)
+	}
+
+	form := url.Values{"paths": {"a/b", "zero.txt", "missing"}}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, h.run.URL+"/api/models/"+ModelPaged+"/paths-info/main", strings.NewReader(form.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := h.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var info []treeEntry
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil || len(info) != 2 || info[0].Type != "directory" || info[1].Path != "zero.txt" {
+		t.Errorf("paths-info: %d %+v", resp.StatusCode, info)
+	}
+}
+
+// TestR_HF_017_TheStubsRedirectsAndXetSignals: a file in git answers a 307 to resolve-cache on the same host; an LFS file a 302 to the
+// CDN with every Xet signal of the spec (X-Xet-Hash, X-Xet-Refresh-Route, Link rel="xet-auth" and "xet-reconstruction-info"); the tree
+// names xetHash, the model info's siblings with blobs=true too; xet-read-token answers its headers and JSON. The CDN serves a range with
+// its Xet hash as ETag, and refuses a credential, a changed signature and an expired link.
+func TestR_HF_017_TheStubsRedirectsAndXetSignals(t *testing.T) {
+	h := start(t)
+	c, err := h.stub.Commit(ModelTiny, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := h.do(http.MethodHead, "/"+ModelTiny+"/resolve/main/config.json")
+	loc := cfg.header.Get("Location")
+	if cfg.status != http.StatusTemporaryRedirect || !strings.HasPrefix(loc, "/api/resolve-cache/models/"+ModelTiny+"/"+c.SHA+"/config.json?") ||
+		cfg.header.Get("X-Xet-Hash") != "" {
+		t.Fatalf("a file in git: %d %v", cfg.status, cfg.header)
+	}
+	if a := h.get(loc); a.status != http.StatusOK || a.header.Get("ETag") != strconv.Quote(c.file("config.json").OID) {
+		t.Errorf("resolve-cache: %d %v", a.status, a.header)
+	}
+
+	lfs := h.do(http.MethodHead, "/"+ModelTiny+"/resolve/"+c.SHA+"/model.safetensors")
+	f := c.file("model.safetensors")
+	tokenRoute := h.run.URL + "/api/models/" + ModelTiny + "/xet-read-token/" + c.SHA
+	wantLink := `<` + tokenRoute + `>; rel="xet-auth", <` + casURL + `/v1/reconstructions/` + f.LFS.XetHash + `>; rel="xet-reconstruction-info"`
+	cdn := lfs.header.Get("Location")
+	if lfs.status != http.StatusFound || !strings.HasPrefix(cdn, h.run.CDNURL+"/xet-bridge-us/") || lfs.header.Get("X-Xet-Hash") != f.LFS.XetHash ||
+		lfs.header.Get("X-Xet-Refresh-Route") != tokenRoute || lfs.header.Get("Link") != wantLink {
+		t.Fatalf("an LFS file: %d %v", lfs.status, lfs.header)
+	}
+	for _, p := range []string{"/api/models/" + ModelTiny + "/tree/main", "/api/models/" + ModelTiny + "?blobs=true"} {
+		if a := h.get(p); !strings.Contains(string(a.body), `"xetHash":"`+f.LFS.XetHash+`"`) {
+			t.Errorf("%s names no xetHash: %s", p, a.body)
+		}
+	}
+	tok := h.get(tokenRoute)
+	if tok.status != http.StatusOK || tok.header.Get("X-Xet-Cas-Url") != casURL || tok.header.Get("X-Xet-Access-Token") == "" ||
+		!strings.Contains(string(tok.body), `"casUrl":"`+casURL+`"`) {
+		t.Errorf("xet-read-token: %d %v %s", tok.status, tok.header, tok.body)
+	}
+
+	rng := h.get(cdn, "Range", "bytes=4-")
+	if rng.status != http.StatusPartialContent || string(rng.body) != string(f.Body[4:]) || rng.header.Get("ETag") != strconv.Quote(f.LFS.XetHash) {
+		t.Errorf("a range of the CDN: %d %v", rng.status, rng.header)
+	}
+	if a := h.get(cdn, "Authorization", "Bearer "+DefaultToken); a.status != http.StatusBadRequest {
+		t.Errorf("the CDN with a credential: %d", a.status)
+	}
+	if a := h.get(strings.Replace(cdn, "Signature=", "Signature=0", 1)); a.status != http.StatusForbidden {
+		t.Errorf("a changed signature: %d", a.status)
+	}
+	h.stub.cfg.Now = func() time.Time { return time.Now().Add(2 * linkLife) }
+	if a := h.get(cdn); a.status != http.StatusForbidden || !strings.Contains(string(a.body), "expired") {
+		t.Errorf("an expired link: %d %s", a.status, a.body)
+	}
+	if n := h.stub.Counts().WithAuth(DefaultCDNHost, "Bearer"); n != 1 {
+		t.Errorf("%d requests with a credential reached the CDN, want the one sent on purpose", n)
+	}
+}
+
+// TestR_HF_017_TheLargeFileDeclaresGigabytesAndStreamsKilobytes: LargeFile is listed with LargeSize bytes; its CDN answer announces
+// that length, sends LargeStream bytes and cuts the connection; a range inside those bytes completes.
+func TestR_HF_017_TheLargeFileDeclaresGigabytesAndStreamsKilobytes(t *testing.T) {
+	h := start(t)
+	head, body := h.fetch(ModelLarge, "main", LargeFile)
+	if head.header.Get("X-Linked-Size") != strconv.Itoa(LargeSize) {
+		t.Fatalf("resolve: %v", head.header)
+	}
+	if body.status != http.StatusOK || body.header.Get("Content-Length") != strconv.Itoa(LargeSize) || len(body.body) != LargeStream ||
+		!errors.Is(body.err, io.ErrUnexpectedEOF) {
+		t.Fatalf("the CDN: %d, Content-Length %s, %d bytes, %v", body.status, body.header.Get("Content-Length"), len(body.body), body.err)
+	}
+	if string(body.body[:4]) != "GGUF" || binary.LittleEndian.Uint32(body.body[4:8]) != 3 {
+		t.Errorf("the large file does not start with a GGUF header")
+	}
+	a := h.get(head.header.Get("Location"), "Range", "bytes=0-15")
+	if a.status != http.StatusPartialContent || len(a.body) != 16 || a.err != nil || a.header.Get("Content-Range") != "bytes 0-15/"+strconv.Itoa(LargeSize) {
+		t.Errorf("a range inside the streamed bytes: %d %v %v", a.status, a.header, a.err)
+	}
+}
+
+// TestR_HF_017_TheStubRefusesAsTheHubRefuses: the answers of 2026-12-11 for an unknown, private and gated model, a revision and a file
+// the commit lacks, and a credential the Hub does not know; Mode.Gone, Unaccepted and Corrupt; the throttle's 429 with RateLimit.
+func TestR_HF_017_TheStubRefusesAsTheHubRefuses(t *testing.T) {
+	h := start(t)
+	auth := []string{"Authorization", "Bearer " + DefaultToken}
+	type want struct {
+		status        int
+		code, message string
+	}
+	gatedLogin := "Access to model t/gated is restricted. You must have access to it and be authenticated to access it. Please log in."
+	cases := []struct {
+		name   string
+		mode   Mode
+		target string
+		hdr    []string
+		want   want
+	}{
+		{"an unknown model, anonymous", Mode{}, "/api/models/t/nope", nil, want{http.StatusUnauthorized, "", MsgLogin}},
+		{"an unknown model, the account", Mode{}, "/api/models/t/nope", auth, want{http.StatusNotFound, "RepoNotFound", MsgRepoNotFound}},
+		{"a private model, anonymous", Mode{}, "/api/models/" + ModelPrivate + "/tree/main", nil, want{http.StatusUnauthorized, "", MsgLogin}},
+		{"a private model, the account", Mode{}, "/" + ModelPrivate + "/resolve/main/config.json", auth, want{http.StatusTemporaryRedirect, "", ""}},
+		{"a gated model's info, anonymous", Mode{}, "/api/models/" + ModelGated, nil, want{http.StatusOK, "", ""}},
+		{"a gated model's file, anonymous", Mode{}, "/" + ModelGated + "/resolve/main/config.json", nil, want{http.StatusUnauthorized, "GatedRepo", gatedLogin}},
+		{"a gated model's file, the account", Mode{}, "/" + ModelGated + "/resolve/main/model.safetensors", auth, want{http.StatusFound, "", ""}},
+		{
+			"a gated model the account has not accepted",
+			Mode{Unaccepted: []string{ModelGated}},
+			"/" + ModelGated + "/resolve/main/config.json", auth,
+			want{http.StatusForbidden, "GatedRepo", "Access to model t/gated is restricted and you are not in the authorized list. Visit https://huggingface.co/t/gated to ask for access."},
+		},
+		{"a credential the Hub does not know", Mode{}, "/api/models/" + ModelTiny, []string{"Authorization", "Bearer hf_wrong"}, want{http.StatusUnauthorized, "", MsgBadToken}},
+		{"an unknown revision", Mode{}, "/api/models/" + ModelTiny + "/revision/nope", nil, want{http.StatusNotFound, "RevisionNotFound", "Invalid rev id: nope"}},
+		{"a file the commit lacks", Mode{}, "/" + ModelTiny + "/resolve/main/tokenizer.model", nil, want{http.StatusNotFound, "EntryNotFound", MsgEntryNotFound}},
+		{
+			"a model the upstream deleted, the account",
+			Mode{Gone: []string{ModelTiny}},
+			"/" + ModelTiny + "/resolve/main/config.json", auth,
+			want{http.StatusNotFound, "RepoNotFound", MsgRepoNotFound},
+		},
+		{"whoami-v2, anonymous", Mode{}, "/api/whoami-v2", nil, want{http.StatusUnauthorized, "", MsgLogin}},
+		{"whoami-v2, the account", Mode{}, "/api/whoami-v2", auth, want{http.StatusOK, "", ""}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h.stub.SetMode(c.mode)
+			defer h.stub.SetMode(Mode{})
+			a := h.get(c.target, c.hdr...)
+			if a.status != c.want.status || a.header.Get("X-Error-Code") != c.want.code || a.header.Get("X-Error-Message") != c.want.message {
+				t.Errorf("%d %q %q, want %+v", a.status, a.header.Get("X-Error-Code"), a.header.Get("X-Error-Message"), c.want)
+			}
+			if a.status == http.StatusUnauthorized && a.header.Get("WWW-Authenticate") == "" {
+				t.Error("a 401 without a challenge")
+			}
+			if c.want.code == "EntryNotFound" && a.header.Get("X-Repo-Commit") == "" {
+				t.Error("EntryNotFound without X-Repo-Commit")
+			}
+		})
+	}
+
+	h.stub.SetMode(Mode{Corrupt: []string{ModelTiny + "/config.json", ModelTiny + "/model.safetensors"}})
+	c, _ := h.stub.Commit(ModelTiny, "main")
+	for _, p := range []string{"config.json", "model.safetensors"} {
+		_, body := h.fetch(ModelTiny, "main", p)
+		f := c.file(p)
+		if len(body.body) != len(f.Body) || string(body.body) == string(f.Body) || string(body.body[:len(f.Body)-1]) != string(f.Body[:len(f.Body)-1]) {
+			t.Errorf("%s corrupt: not one byte changed", p)
+		}
+	}
+	h.stub.SetMode(Mode{})
+
+	if err := h.stub.SetThrottle(stubkit.Throttle{Mode: ThrottleRateLimit, Class: ClassResolvers, RetryAfterSeconds: 7, Nth: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if a := h.get("/api/models/" + ModelTiny); a.status != http.StatusOK || !strings.HasPrefix(a.header.Get("RateLimit"), `"api";r=`) {
+		t.Errorf("an API request beside a throttle of resolvers: %d %q", a.status, a.header.Get("RateLimit"))
+	}
+	a := h.get("/" + ModelTiny + "/resolve/main/config.json")
+	if a.status != http.StatusTooManyRequests || a.header.Get("RateLimit") != `"resolvers";r=0;t=7` || a.header.Get("Retry-After") != "" ||
+		a.header.Get("RateLimit-Policy") != `"fixed window";"resolvers";q=3000;w=300` {
+		t.Errorf("the Hub's rate limit: %d %v", a.status, a.header)
+	}
+	if a := h.get("/" + ModelTiny + "/resolve/main/config.json"); a.status != http.StatusTemporaryRedirect {
+		t.Errorf("after the throttled request: %d", a.status)
+	}
+}
+
+// TestR_HF_017_TheStubsBranchMovesAndItsControlAPI: a moved branch names a new commit whose config.json changed and whose weights did
+// not, the tag and the old commit stay; the counters and the control API.
+func TestR_HF_017_TheStubsBranchMovesAndItsControlAPI(t *testing.T) {
+	h := start(t)
+	first, _ := h.stub.Commit(ModelTiny, "main")
+	h.get("/api/models/" + ModelTiny)
+	h.get("/api/models/" + ModelTiny + "/refs")
+	h.do(http.MethodHead, "/"+ModelTiny+"/resolve/main/config.json")
+	counts := h.stub.Counts()
+	if counts.OfKind(KindModelInfo, http.MethodGet) != 1 || counts.OfKind(KindRefs, "") != 1 || counts.OfKind(KindResolve, http.MethodHead) != 1 || counts.Total() != 3 {
+		t.Fatalf("counts: %+v", counts)
+	}
+	h.stub.Reset()
+
+	a := h.do(http.MethodPost, "/-/stub/branch", "Authorization", "Bearer ctl")
+	if a.status != http.StatusBadRequest {
+		t.Errorf("a move without a body: %d", a.status)
+	}
+	sha, err := h.stub.MoveBranch(ModelTiny, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _ := h.stub.Commit(ModelTiny, "main")
+	tag, _ := h.stub.Commit(ModelTiny, TagTiny)
+	if sha == first.SHA || second.SHA != sha || tag.SHA != first.SHA ||
+		second.file("config.json").OID == first.file("config.json").OID || second.file("model.safetensors").OID != first.file("model.safetensors").OID {
+		t.Fatalf("after the move: %s, tag %s", sha, tag.SHA)
+	}
+	var info modelInfo
+	if a := h.get("/api/models/" + ModelTiny); json.Unmarshal(a.body, &info) != nil || info.SHA != sha {
+		t.Errorf("the model info after the move: %s", a.body)
+	}
+	if a := h.do(http.MethodHead, "/"+ModelTiny+"/resolve/"+first.SHA+"/config.json"); a.header.Get("X-Repo-Commit") != first.SHA {
+		t.Errorf("the old commit: %v", a.header)
+	}
+	if _, err := h.stub.MoveBranch(ModelTiny, "nope"); !errors.Is(err, ErrUnknown) {
+		t.Errorf("an unknown branch: %v", err)
+	}
+
+	if a := h.get("/-/stub/counts"); a.status != http.StatusUnauthorized {
+		t.Errorf("the control API without its token: %d", a.status)
+	}
+	if a := h.get("/-/stub/models", "Authorization", "Bearer ctl"); a.status != http.StatusOK || !strings.Contains(string(a.body), sha) {
+		t.Errorf("the control API's models: %d", a.status)
+	}
+	h.stub.SetMode(Mode{Down: true})
+	if a := h.get("/api/models/" + ModelTiny); a.status != http.StatusServiceUnavailable {
+		t.Errorf("down: %d", a.status)
+	}
+	h.stub.ResetAll()
+	if c, _ := h.stub.Commit(ModelTiny, "main"); c.SHA != first.SHA || h.stub.Mode().Down {
+		t.Errorf("after ResetAll the corpus is not back: %s", c.SHA)
+	}
+}

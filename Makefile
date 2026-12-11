@@ -1055,6 +1055,18 @@ terraform-stub-image: ## Build the counting Terraform registry test upstream ima
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< TF-6 terraform-stub
 
+# >>> HF-3 hf-stub
+# The counting Hugging Face Hub test upstream (test/hfstub, R-HF-017). Edit only between the markers.
+HF_STUB_IMAGE ?= quader-e2e-hfstub:$(DEV_TAG)
+.PHONY: hf-stub-image
+hf-stub-image: ## Build the counting Hugging Face Hub test upstream image (HF_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/hfstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/hfstub/hfstub-linux-$(IMAGE_ARCH) ./test/hfstub/cmd/hfstub
+	$(FETCH) "the build of $(HF_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/hfstub/Containerfile -t $(HF_STUB_IMAGE) .out/hfstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< HF-3 hf-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
