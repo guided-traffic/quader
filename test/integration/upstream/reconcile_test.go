@@ -11,20 +11,21 @@ import (
 )
 
 // TestR_REPO_067_Reconcile runs the reconcile of `quader migrate` against the migration session of a test database (R-REPO-066,
-// R-REPO-067, Q-REPO-374 to Q-REPO-377): a fresh database ends with the 14 repositories of the catalog, a second run writes nothing,
+// R-REPO-067, Q-REPO-374 to Q-REPO-377): a fresh database ends with the repositories the catalog declares, a second run writes nothing,
 // and a changed, overridden, dropped and redeclared preset each get their step. No upstream is contacted; the data are rows.
 func TestR_REPO_067_Reconcile(t *testing.T) {
 	f := newFixture(t)
 
-	t.Run("R-REPO-066 a fresh database ends with the twelve presets off and internal and the two system repositories", func(t *testing.T) {
+	t.Run("R-REPO-066 a fresh database ends with every preset off and internal and the two system repositories", func(t *testing.T) {
+		presets, all := declared()
 		n := f.e.Number(`SELECT count(*) FROM repositories r JOIN project p ON p.id = r.project_id JOIN upstream_repository u ON u.repository_id = r.id
 		                 WHERE p.key = 'upstream'`)
-		if n != 14 {
-			t.Fatalf("%d repositories", n)
+		if n != int64(all) {
+			t.Fatalf("%d repositories, %d declared", n, all)
 		}
 		if off := f.e.Number(`SELECT count(*) FROM repositories r JOIN upstream_repository u ON u.repository_id = r.id
 		                      WHERE u.kind = 'preset' AND (r.config->>'disabled')::boolean AND u.first_switched_on_at IS NULL AND r.class = 'remote'
-		                        AND r.visibility_artifacts = 'internal' AND r.visibility_wiki = 'internal'`); off != 12 {
+		                        AND r.visibility_artifacts = 'internal' AND r.visibility_wiki = 'internal'`); off != int64(presets) {
 			t.Fatalf("%d presets off, never switched on and internal", off)
 		}
 		if got := f.config("docker-hub", "{remote,url}"); got != "https://registry-1.docker.io/" {

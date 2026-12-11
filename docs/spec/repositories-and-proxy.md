@@ -1958,9 +1958,9 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today twelve: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
-    `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `galaxy` (Ansible Galaxy). A new format's presets
-    appear with the release that brings the format (R-REPO-067);
+    (Q-REPO-379); today fourteen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `galaxy` (Ansible Galaxy), `terraform-registry`,
+    `opentofu-registry` (Terraform). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today two: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -2018,8 +2018,8 @@ the seeded project row and loads the backup's (R-BAK-021 step 4).
 
 Acceptance criteria:
 
-- A fresh installation after `quader migrate` lists the project `upstream` to an administrator with 14 repositories: the twelve
-  preset repositories of the table of R-REPO-062, each `disabled` with the state `not-switched-on` and both levels `internal`, and
+- A fresh installation after `quader migrate` lists the project `upstream` to an administrator with the repositories `wellknown.Declared`
+  names, 16 today: the preset repositories of the table of R-REPO-062, each `disabled` with the state `not-switched-on` and both levels `internal`, and
   `scanner-trivy` and `clamav`, `private` (integration area `upstream`, part of `TestR_REPO_067_Reconcile`).
 - `POST /api/v1/projects` with the key `upstream` answers 409 `already_exists`; `DELETE /api/v1/projects/upstream` answers 409
   `managed_by_product`; a direct `DELETE FROM project` of its row fails with SQLSTATE `AI010` (integration, area `upstream`).
@@ -2082,7 +2082,7 @@ records nothing. It never contacts an upstream.
 Acceptance criteria (`TestR_REPO_067_Reconcile`, integration area `upstream`, against the migration session of a test database, about
 3 s, no upstream):
 
-- A fresh database ends with the 14 repositories of R-REPO-066; a second run records no event.
+- A fresh database ends with the repositories of R-REPO-066; a second run records no event.
 - With a test catalog whose `npmjs` URL differs, the stored URL follows and `repository.updated` carries `reason: catalog`; with
   an account stored and the new URL on another host, the account is gone and `accountRemoved: true`; with `address_overridden`
   true on `quay`, a changed catalog URL of `quay` leaves the stored one.

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
+	"github.com/guided-traffic/quader/internal/wellknown"
 	"github.com/guided-traffic/quader/test/integration/stack"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -27,6 +28,18 @@ import (
 // The area's helpers. A test of another package of the feature writes its cases in files of its own with helpers of its own.
 
 const items = "/api/v1/upstream-repositories"
+
+// declared counts what the product declares in the project upstream for the formats this build registers (wellknown.Declared): the
+// presets of every format and, with the system repositories, all of them. A new format's presets change both counts, no case.
+func declared() (presets, all int) {
+	d := wellknown.Declared(nil)
+	for _, x := range d {
+		if x.Kind == wellknown.KindPreset {
+			presets++
+		}
+	}
+	return presets, len(d)
+}
 
 // fixture is a migrated database whose project upstream the reconcile filled with the catalog of the binary, two web replicas on
 // it, an administrator, an auditor and two plain users.

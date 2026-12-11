@@ -33,15 +33,16 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		r := f.do(f.admin, "GET", items, nil)
 		wantStatus(t, r, 200, "")
 		list := r.Items(t)
-		if len(list) != 14 || list[0]["key"] != "galaxy" || list[12]["key"] != "scanner-trivy" || list[13]["key"] != "clamav" {
-			t.Fatalf("%d items, first %v, last %v", len(list), list[0]["key"], list[len(list)-1]["key"])
+		presets, all := declared()
+		if len(list) != all || all != presets+2 || list[0]["key"] != "galaxy" || list[presets]["key"] != "scanner-trivy" || list[presets+1]["key"] != "clamav" {
+			t.Fatalf("%d items of %d declared, first %v, last %v", len(list), all, list[0]["key"], list[len(list)-1]["key"])
 		}
-		sys := list[12]
+		sys := list[presets]
 		if sys["state"] != nil || sys["inUse"] != false || fmt.Sprint(sys["fixed"]) != "[state visibility]" || sys["kind"] != "system" {
 			t.Errorf("scanner-trivy %v", sys)
 		}
 		// R-REPO-075, Q-REPO-412: the local system repository has no address and no account an administrator could set.
-		clam := list[13]
+		clam := list[presets+1]
 		addr, _ := clam["address"].(map[string]any)
 		clients, _ := clam["clients"].(map[string]any)
 		if clam["state"] != nil || clam["kind"] != "system" || clam["format"] != "clamav" || clam["visibility"] != "private" ||
@@ -49,7 +50,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 			clients["enabled"] != false || !strings.HasSuffix(fmt.Sprint(clients["address"]), "/api/clamav/upstream/clamav") || sys["clients"] != nil {
 			t.Errorf("clamav %v", clam)
 		}
-		for _, it := range list[:12] {
+		for _, it := range list[:presets] {
 			if it["state"] != "not-switched-on" || it["inUse"] != nil {
 				t.Errorf("%v: state %v, inUse %v", it["key"], it["state"], it["inUse"])
 			}
@@ -172,11 +173,12 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		r := f.do(f.admin, "POST", items+"/switch-on-all", nil, "Idempotency-Key", "all-on-1")
 		wantStatus(t, r, 200, "")
 		body := r.JSON(t)
-		if n := len(body["items"].([]any)); n != 10 {
-			t.Fatalf("switched on %d, want 10 (twelve presets, quay active, ubuntu-ports retired)", n)
+		presets, _ := declared()
+		if n := len(body["items"].([]any)); n != presets-2 {
+			t.Fatalf("switched on %d, want %d (every preset but quay, active, and ubuntu-ports, retired)", n, presets-2)
 		}
 		bulk := body["bulkId"].(string)
-		if f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.updated' AND details->>'bulkId' = $1", bulk) != 10 {
+		if f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.updated' AND details->>'bulkId' = $1", bulk) != int64(presets-2) {
 			t.Error("the events do not carry the bulk ID")
 		}
 		quay := f.do(f.admin, "GET", items+"/quay", nil).JSON(t)
