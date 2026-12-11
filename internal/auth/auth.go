@@ -158,6 +158,12 @@ type EndpointRules struct {
 	// that header is not a quader token and is rejected without a lookup. The composition root hands the dispatcher's own match,
 	// as for APIKeyRoute, and the stage asks it only for a request whose header has that scheme. Nil: no route is.
 	TokenSchemeRoute func(*http.Request) bool
+	// HubTokenSpellingRoute reports whether the request matches a package-protocol route that declares the Hub spelling of a token
+	// (formats.Route.HubTokenSpelling: every route of the Hugging Face format, R-HF-009, ADR-368). Only there is a Bearer token or a
+	// Basic password hf_qdr<type><rest> the Quader token qdr_<type>_<rest> (R-AUTH-022); on every other route it is no Quader token
+	// and is rejected without a lookup. The composition root hands the dispatcher's own match, as for APIKeyRoute, and the stage asks
+	// it only for a secret in that form. Nil: no route is.
+	HubTokenSpellingRoute func(*http.Request) bool
 	// DownloadGrantRoute reports whether the request matches a package-protocol route that declares the download grant
 	// (formats.Route.DownloadGrant, endpoints.md R-EP-021). Only there is a grant in the query of a request without Authorization a
 	// credential; anywhere else a grant is refused with 401 invalid_grant. The composition root hands the dispatcher's own match, as for

@@ -553,6 +553,7 @@ formats.Route: field ClientDigest ClientDigest
 formats.Route: field DownloadGrant bool
 formats.Route: field Examples []string
 formats.Route: field Handler HandlerFunc
+formats.Route: field HubTokenSpelling bool
 formats.Route: field Identity bool
 formats.Route: field Kind RouteKind
 formats.Route: field Match func(string) (Params, bool)

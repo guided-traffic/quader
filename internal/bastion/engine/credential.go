@@ -34,6 +34,11 @@ type credential struct {
 	link bool
 }
 
+// hubSpellingFormat is the format whose routes read a token in the Hub's spelling (formats.Route.HubTokenSpelling, ADR-368); the Bastion
+// links no format's code (R-BAS-001), so it is named here and held equal to the routes' declarations by
+// TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt.
+const hubSpellingFormat = "huggingface"
+
 // hintLength is the length of the public prefix of a token in logs: the prefix and four characters.
 const hintLength = 12
 
@@ -83,11 +88,19 @@ func authorization(h http.Header) (token, method string, present bool) {
 // which the main installation reads as a Quader token on the routes that declare it (every route of Ansible Galaxy,
 // R-ANS-006), is read on /api/<format>/… only, checked like any token and forwarded unchanged; the main installation
 // decides whether the scheme is a credential on the route. Its answers are keyed apart from the same token's under
-// another scheme, so a refusal of the scheme on one route is never the token's answer on another (Q-BAS-203).
-func parseCredential(h http.Header, fam family) (c credential, ok bool) {
+// another scheme, so a refusal of the scheme on one route is never the token's answer on another (Q-BAS-203). On
+// /api/huggingface/… a Bearer token or Basic password in the Hub's spelling, hf_qdr<type><rest>, is the token it spells
+// (R-AUTH-022, ADR-368), as every route of that format reads it at the main installation; its answers are the token's, and
+// the header is forwarded unchanged. On every other path that spelling fails the syntax step.
+func parseCredential(h http.Header, fam family, format string) (c credential, ok bool) {
 	token, method, present := authorization(h)
 	if !present {
 		return credential{anonymous: true, key: anonymousKey}, true
+	}
+	if fam == familyAPI && format == hubSpellingFormat && method != "token" && strings.HasPrefix(token, mainclient.HubSpellingPrefix) {
+		if raw, ok := mainclient.FromHubSpelling(token); ok {
+			token = raw
+		}
 	}
 	if method == "token" {
 		if fam != familyAPI {

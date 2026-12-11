@@ -52,6 +52,25 @@ func TokenType(raw string) (string, bool) {
 	return typ, true
 }
 
+// HubSpellingPrefix begins a token in the Hugging Face Hub's spelling (R-AUTH-022, ADR-368): qdr_<type>_<rest> written
+// hf_qdr<type><rest>, one character longer.
+const HubSpellingPrefix = "hf_qdr"
+
+// FromHubSpelling is the Quader token a value in the Hub's spelling stands for, and whether it is one: the prefix, a type a client sends
+// (pat, sat, cit), the exact length, and the syntax and checksum of the token it spells. It is internal/auth/token's FromHubSpelling,
+// written here for the reason of [TokenType] and held equal to it by TestR_BAS_019_TheHubSpellingAgreesWithTheMainInstallations.
+func FromHubSpelling(s string) (string, bool) {
+	if len(s) != tokenLength+1 || !strings.HasPrefix(s, HubSpellingPrefix) {
+		return "", false
+	}
+	typ := s[len(HubSpellingPrefix) : len(HubSpellingPrefix)+3]
+	raw := "qdr_" + typ + "_" + s[len(HubSpellingPrefix)+3:]
+	if t, ok := TokenType(raw); !ok || t == "bst" || t == "lnk" {
+		return "", false
+	}
+	return raw, true
+}
+
 // ParseToken checks the syntax and the checksum of a Bastion token (R-BAS-006) and returns it with its hint.
 func ParseToken(raw string) (Token, error) {
 	if typ, ok := TokenType(raw); !ok || typ != "bst" || !strings.HasPrefix(raw, iface.TokenPrefix) {

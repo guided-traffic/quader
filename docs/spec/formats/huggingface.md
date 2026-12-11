@@ -75,7 +75,7 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | The client sends `Authorization: Bearer` from `HF_TOKEN`; the configured endpoint counts as a Hub origin; redirects are followed only to Hub origins and the token is dropped for another host | [V-code] `utils/_headers.py`, `_httpx2_follow_hub_redirects_with_backoff` (§2.5) | R-HF-009 |
 | On a 429 the client sleeps for the `t` of the `RateLimit` field plus one second | [V-code] (§2.5) | R-HF-010 |
 | llama.cpp takes its endpoint from `MODEL_ENDPOINT`, then `HF_ENDPOINT`; reads `api/models/{repo}/refs` for `main`'s `targetCommit`, then `api/models/{repo}/tree/{commit}?recursive=true` (the first page only), then `{repo}/resolve/{commit}/{path}` | [V-code] common.cpp, download.cpp (§2.5, §4) | R-HF-004, R-HF-005, R-HF-013 |
-| llama.cpp sends `HF_TOKEN` as `Authorization: Bearer` only when it has the Hub's own form: `hf_`, 37 to 256 characters, letters and digits after the prefix; on `refs` and `tree` by `is_valid_hf_token`, on a file only then and to the endpoint's scheme, host and port; any other token is dropped with a warning, so a Quader token never reaches Quader | [V-read] `api_get` and `is_valid_hf_token` of common/hf-cache.cpp, `download_opts_for_url` of common/arg.cpp at build 13186 (d3178706c); [V-live] the set `huggingface` on 2026-12-11: a private repository answers llama.cpp's `refs` 401 | R-HF-009, R-HF-013, [H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository) |
+| llama.cpp sends `HF_TOKEN` as `Authorization: Bearer` only when it has the Hub's own form: `hf_`, 37 to 256 characters, letters and digits after the prefix; on `refs` and `tree` by `is_valid_hf_token`, on a file only then and to the endpoint's scheme, host and port; any other token is dropped with a warning, so a Quader token reaches Quader only in the Hub's spelling | [V-read] `api_get` and `is_valid_hf_token` of common/hf-cache.cpp, `download_opts_for_url` of common/arg.cpp at build 13186 (d3178706c); [V-live] the set `huggingface` on 2026-12-11: a private repository answers llama.cpp's `refs` 401 to `qdr_…` and 200 to the Hub spelling | R-HF-009, R-HF-013, [H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository) |
 | `huggingface_hub` 2.7.0 drops a trailing slash of `HF_ENDPOINT`; llama.cpp adds one to `MODEL_ENDPOINT` (or `HF_ENDPOINT`) where it lacks one | [V-live] `huggingface_hub.constants.ENDPOINT` in the e2e image; [V-read] `common_get_model_endpoint` of common/common.cpp at build 13186 | R-HF-013 |
 | A second `hf download` of a file whose blob is in the cache sends only the `HEAD` of `resolve`; a first `snapshot_download` sends the revision info of `main`, one tree page, a `HEAD` and a `GET` of every file, also with `hf_xet` installed when no Xet signal comes | [V-live] the set `huggingface` on 2026-12-11, `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2, read from Quader's request counters | R-HF-004 to R-HF-006, R-HF-008 |
 | llama.cpp's `HEAD` reads `ETag`, `Content-Length` and `Accept-Ranges`, not `X-Linked-Etag`, `X-Linked-Size` or `X-Repo-Commit`; a fresh download sends no `Range`; a resume sends `Range: bytes=<n>-` only when a partial file exists and `Accept-Ranges` is not `none`; a `200` or `416` to it deletes the partial file and fails the attempt, which is retried (three attempts, 2 s and 4 s apart); no size and no hash is checked after the download | [V-read] `common_download_file_single_online` in download.cpp at `master` | R-HF-006, R-HF-011, Q-HF-7 |
@@ -349,12 +349,17 @@ carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by 
 Priority: **P2** · Covers: PKG-HF-003, PKG-HF-013
 
 Status: **Built** (HF-12): `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`; the upstream's token is the engine's `authMode: bearer`.
-Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3).
+Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3). The Hub spelling (HF-TOK): every route declares
+`Route.HubTokenSpelling` ([format.go](../../../internal/formats/huggingface/format.go)); unit
+`TestR_HF_009_EveryRouteOfTheFormatReadsTheHubSpelling` (the dispatcher), `TestR_HF_009_TheHubSpellingIsAQuaderTokenOnlyOnARouteThatDeclaresIt`
+(the stage), integration `TestR_HF_009_APrivateRemoteReadsATokenInTheHubsSpelling`, e2e
+`TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache` on a private remote.
 
 - **Clients** send a Quader token as `Authorization: Bearer` from `HF_TOKEN`; Quader reads it as every Bearer token (R-AUTH-001). A
-  public repository is read anonymously. llama.cpp sends no Quader token and reads only a public repository
-  ([H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)). `api/whoami-v2` answers the caller's username, so `hf auth login --token` accepts a Quader
-  token [NV: the members the client needs]. The client's token never leaves Quader: Quader answers every route itself and never
+  public repository is read anonymously. Every route also reads the token in the Hub's spelling, `hf_qdr<type><rest>`, the one form
+  llama.cpp sends ([R-AUTH-022](../identity-and-authentication.md#r-auth-022--token-types-and-format),
+  [Q-HF-49](#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format)); `hf` sends either. `api/whoami-v2` answers the
+  caller's username, so `hf auth login --token` accepts a Quader token in either spelling [NV: the members the client needs]. The client's token never leaves Quader: Quader answers every route itself and never
   redirects a client to the upstream or the CDN.
 - **The upstream** is reached anonymously or with one Hub access token per remote: `authMode: bearer` with the token as the password
   (R-REPO-033), sent to `huggingface.co` only, never to the CDN (no extra host receives it, R-REPO-039). The token gives every reader of
@@ -457,17 +462,21 @@ Priority: **P2** · Covers: PKG-HF-008
 
 Status: **Built** (HF-12): [setup.go](../../../internal/formats/huggingface/setup.go) and the guide's five sections; llama.cpp's snippet
 sets `MODEL_ENDPOINT` and `HF_TOKEN` with `export` as `hf`'s does, and its version is a comment, because `-hf` loads what `main` names;
-the Python use is in the guide's configure section. The e2e clients run the snippets as the API renders them (HF-5); llama.cpp drops the
-token of its snippet ([H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)), which the guide says.
+the Python use is in the guide's configure section. The e2e clients run the snippets as the API renders them (HF-5). Both snippets write
+`HF_TOKEN` in the Hub's spelling (HF-TOK), and the guide says why; unit `TestR_HF_013_TheSnippetsHFTokenIsTheTokenInTheHubsSpelling`
+runs the line in sh, bash and zsh.
 
 The setup snippets ([Q-HF-13](#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts)), each with the repository URL and the
 caller's token:
 
 | Client | Snippet |
 |---|---|
-| `hf` and `huggingface_hub` (transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) | `export HF_ENDPOINT=<repo URL>` and `export HF_TOKEN=<token>`; `hf download <org>/<name>` |
+| `hf` and `huggingface_hub` (transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) | `export HF_ENDPOINT=<repo URL>` and `export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" \| tr -d _)"`; `hf download <org>/<name>` |
 | Python | the same variables, then `snapshot_download("<org>/<name>")` or `AutoModel.from_pretrained("<org>/<name>")` |
-| llama.cpp | `MODEL_ENDPOINT=<repo URL>/ HF_TOKEN=<token> llama-cli -hf <org>/<name>` |
+| llama.cpp | `export MODEL_ENDPOINT=<repo URL>` and the same `HF_TOKEN`; `llama-cli -hf <org>/<name>` |
+
+`HF_TOKEN` is the token in the Hub's spelling, made in the shell from `QUADER_TOKEN` (`printf` and `tr` work in sh, bash and zsh alike):
+llama.cpp drops a token in another form, and the guide's sign-in section says so in one sentence.
 
 The guide (R-API-053) names the clients, the snippets, that desktop apps which ignore `HF_ENDPOINT` cannot use Quader
 ([H-2924](#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader)), that files over 50 GB need Xet, which Quader does not offer
@@ -653,7 +662,7 @@ the integration case of R-HF-018 reads the three facts of the stub's card; the w
 | Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes, the card's front matter and facts | JSON fixtures of a few KB; two recorded cards of 4.9 and 17 KB | 50 package seconds |
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
-| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
+| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN` | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
 The plan states each package's share and what it adds to every leg.
@@ -699,6 +708,8 @@ host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit t
 - The remote's Hub token is a read token of one account; every reader of the remote reads what that account may, a gated model that
   account accepted included: once a file is stored, Quader's permissions alone decide who reads it (R-HF-009, Q-HF-15).
 - No client credential leaves Quader: Quader never redirects a client, and the upstream's token never reaches the CDN (R-HF-009).
+- A Quader token in the Hub's spelling (`hf_qdr…`) is the same secret as the token: it opens what the token opens, on this format's
+  routes only, and a Hub-style secret scanner flags it as a Hub token; the scanner pattern of R-AUTH-022 names both spellings (Q-HF-49).
 - Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
   as the upstream sent it over TLS, as every remote's metadata is (R-REPO-041).
 - A model card is the upstream's content: its body goes through the README renderer and sanitizer, its front matter is walked as a
@@ -1090,6 +1101,25 @@ A model's versions are commits; the "latest version" of the package list is the 
 
 **Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018.
 
+### Q-HF-49 · A Quader token in the Hub's spelling on every route of the format
+
+Status: **Decided by the owner on 2026-12-11** (option b: "Quader nimmt sein eigenes Token auf den HF-Routen auch als 'hf_qdrpat<Rest>'
+an. Dasselbe Token, dieselbe Prüfsumme, kein neues Secret; der Setup-Snippet gibt diese Schreibweise aus.");
+[ADR-368](../../decisions.md#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep H-3068 open | llama.cpp reads a public repository; the guide names `hf download` and `llama-cli -m` | Nothing changes | llama.cpp's `-hf` cannot read an internal or private repository |
+| (b) The Hub spelling of the same token on the format's routes (chosen) | `hf_qdr<type><rest>`, mapped back by the stage where `Route.HubTokenSpelling` says so | One secret; the checksum still rejects look-alikes offline; no new type, INV-8 unchanged | A second pattern for secret scanners; the shell line of the snippet is longer |
+| (c) A token type of its own with an `hf_` prefix | A second secret, issued for this format | A form the Hub's own scanners know | A second secret per user, a prefix outside `qdr_`, and a type that exists for one client's form check |
+
+**Choice:** (b). The spelling exists for `pat`, `sat` and `cit`, the types a client sends; it is read on every route of the format, since
+llama.cpp sends it on `refs`, `tree` and `resolve` and `hf` may hold it from `hf auth login`. The snippet makes it in the shell:
+`export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"`.
+
+**Applied in the spec:** R-HF-009, R-HF-013, H-3068; [R-AUTH-001](../identity-and-authentication.md#r-auth-001--credential-sources-and-precedence),
+[R-AUTH-022](../identity-and-authentication.md#r-auth-022--token-types-and-format), [R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion).
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -1126,9 +1156,8 @@ before it while `hf` fetches the one after, each download consistent in itself. 
 
 ### H-3068 · llama.cpp sends no Quader token, so it reads only a public repository
 
-Stage: credentials and the client setup (R-HF-009, R-HF-013). llama.cpp's `-hf` sends `HF_TOKEN` only in the Hub's own form (`hf_`, 37 to
-256 characters, letters and digits after the prefix; build 13186) and drops every other token with a warning. A Quader token (INV-8) has
-another form, so llama.cpp reads anonymously: a repository that is not public answers its `refs` 401, and `llama-cli` stops with
-`GET failed (401): This endpoint requires an authenticated caller.` (the set `huggingface`, 2026-12-11). The snippet's `HF_TOKEN` line has
-no effect for it; the guide says so and names `hf download` with `llama-cli -m` for a model of a repository that is not public. Live since
-HF-12. What makes it real: a team that keeps its models in an internal or private repository and runs llama.cpp.
+**Closed on 2026-12-11** by HF-TOK ([Q-HF-49](#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format), ADR-368):
+every route of the format reads a Quader token in the Hub's spelling `hf_qdr<type><rest>`, which passes llama.cpp's form check, and the
+snippets write `HF_TOKEN` in it; llama.cpp downloads from a private remote (e2e `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache`,
+integration `TestR_HF_009_APrivateRemoteReadsATokenInTheHubsSpelling`). What remains: a user who writes `HF_TOKEN` by hand with the token
+as Quader issued it gets llama.cpp's warning and a 401, which the troubleshooting table's `401` row answers.

@@ -4554,6 +4554,45 @@ qualifiers, which the Hub does not read.
 
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-007; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-015.
 
+### ADR-368 · A Quader token has a second spelling, the Hugging Face Hub's, read only on the routes that declare it
+
+**Status:** Decided by the owner on 2026-12-11 (option b: "Quader nimmt sein eigenes Token auf den HF-Routen auch als 'hf_qdrpat<Rest>'
+an. Dasselbe Token, dieselbe Prüfsumme, kein neues Secret; der Setup-Snippet gibt diese Schreibweise aus."), built by package HF-TOK. An
+addition: `ContractVersion` stays 21.
+
+**Context.** llama.cpp's `-hf` sends `HF_TOKEN` only in the Hub's own form (`hf_`, 37 to 256 characters, letters and digits after the
+prefix) and drops every other token, so it read only a public repository
+([H-3068](spec/formats/huggingface.md#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)).
+
+**Decision.** `qdr_<type>_<rest>` is also written `hf_qdr<type><rest>`: the token with `hf_` before it and its two underscores dropped,
+58 characters, for the types a client sends (`pat`, `sat`, `cit`). It is the same credential: the stage maps it back
+(`token.FromHubSpelling`: the prefix, a known type, the exact length and the checksum of the token it spells) and validates that token,
+so its hash, cache entry, scope and last use are the token's. The route field `Route.HubTokenSpelling`, which every route of the format
+`huggingface` declares, says where; the stage learns it from the dispatcher's own match (`auth.EndpointRules.HubTokenSpellingRoute`), as
+for the API-key header and the scheme `Token` (ADR-191). Everywhere else the spelling is no Quader token and is refused without a lookup.
+The setup snippets make `HF_TOKEN` from `QUADER_TOKEN` in the shell; the log scrubber redacts the spelling as it redacts the token.
+
+```mermaid
+flowchart LR
+  c["llama.cpp: Bearer hf_qdrpat…"] --> s{"route declares HubTokenSpelling?"}
+  s -- yes --> m["qdr_pat_… (checksum holds)"] --> v["validated as the token"]
+  s -- no --> r["401 invalid_token, no lookup"]
+```
+
+**Consequences.** A token has one secret and two spellings; a secret scanner matches both
+(`\bhf_qdr(?:pat|sat|cit)[0-9A-Za-z]{49}\b` beside the pattern of R-AUTH-022). A real Hub token (`hf_` and 34 characters) is never read as
+one. `internal/formats/testdata/contract.txt` records the field. A Bastion, which links no format's code, names the format whose paths read
+the spelling and reads it there as the token, with the token's answers; a test holds that name equal to the routes' declarations
+(R-BAS-019). The Bastion interface does not change.
+
+**Alternatives considered.** A new token type `hf_…` issued for the format: a second secret per user and a prefix outside INV-8's
+`qdr_`, for a client's form check. The spelling on every route: a token that a Hub-style scanner flags would open every format. The
+format mapping the header in its handler: the stage runs before the handler and would already have refused it.
+
+**Spec:** [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001, R-AUTH-022;
+[architecture.md](spec/architecture.md) R-ARCH-008; [bastion.md](spec/bastion.md) R-BAS-019; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-009, R-HF-013,
+[Q-HF-49](spec/formats/huggingface.md#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -13505,10 +13544,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-26 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+27 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 26 questions</summary>
+<summary>Q-HF: 27 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13538,6 +13577,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-41](spec/formats/huggingface.md#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue) | A model's pages learn of its background download from the remote's queue | Decided by the development agent on 2026-12-11 | (a) The page asks each repository that holds the model for one row of its queue filtered by the name, through a place `MODEL_DOWNLOADING` the main installation's pages provide; a waiting or running row reads the page every few seconds, slower the longer it runs; a refusal is none | — |
 | [Q-HF-47](spec/formats/huggingface.md#q-hf-47--the-model-card-is-fetched-with-the-commit) | The model card is fetched with the commit | Decided by the development agent on 2026-12-11 | (a) Fetched with the commit: the last file of every probe of the commit, verified and stored | — |
 | [Q-HF-48](spec/formats/huggingface.md#q-hf-48--a-models-page-shows-the-card-of-the-commit-main-names) | A model's page shows the card of the commit `main` names | Decided by the development agent on 2026-12-11 | (a) The commit the branch `main` names, else the latest commit; the heading names the branch | — |
+| [Q-HF-49](spec/formats/huggingface.md#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format) | A Quader token in the Hub's spelling on every route of the format | Decided by the owner on 2026-12-11 | (b) The Hub spelling of the same token on the format's routes | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it) |
 
 </details>
 

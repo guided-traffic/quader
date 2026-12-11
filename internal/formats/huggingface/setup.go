@@ -8,15 +8,12 @@ import (
 
 // SetupTemplates are the snippets of R-HF-013 (Q-HF-13): the endpoint and the token in the environment, and one download. huggingface_hub
 // reads HF_ENDPOINT and drops a trailing slash, llama.cpp reads MODEL_ENDPOINT before HF_ENDPOINT and adds one where it lacks it, so
-// either form works. huggingface_hub sends HF_TOKEN as a Bearer token; llama.cpp sends it only in the Hub's own form (hf_ and letters
-// and digits) and drops a Quader token (H-3068). The snippet writes the token only for a repository that is not anonymously readable.
+// either form works. The snippet writes the token only for a repository that is not anonymously readable.
 func (Format) SetupTemplates() []formats.SetupTemplate {
-	const token = `{{if .RequiresAuth}}export HF_TOKEN=` + formats.SetupTokenRef + `
-{{end}}`
 	return []formats.SetupTemplate{
 		{
 			ID: "hf.env.configure", Client: ClientHF, Section: "configure", Lang: "shell",
-			Template: "export HF_ENDPOINT={{shell (trimslash .RegistryURL)}}\n" + token,
+			Template: "export HF_ENDPOINT={{shell (trimslash .RegistryURL)}}\n" + hubToken,
 		},
 		{
 			ID: "hf.install", Client: ClientHF, Section: "install", Lang: "shell",
@@ -25,7 +22,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 		},
 		{
 			ID: "llama.cpp.env.configure", Client: ClientLlamaCpp, Section: "configure", Lang: "shell",
-			Template: "export MODEL_ENDPOINT={{shell .RegistryURL}}\n" + token,
+			Template: "export MODEL_ENDPOINT={{shell .RegistryURL}}\n" + hubToken,
 		},
 		{
 			// llama.cpp loads the commit the default branch names; it has no way to name another, so a version of the request is said
@@ -36,6 +33,13 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 		},
 	}
 }
+
+// hubToken is the token line of the snippets: HF_TOKEN holds the token in the Hub's spelling, hf_qdr<type><rest>, the token with its two
+// underscores dropped and hf_ before it (R-HF-009, ADR-368). llama.cpp sends a token only in the Hub's own form (hf_ and letters and
+// digits) and drops any other; huggingface_hub sends either as a Bearer token, and every route of the format reads both. printf and tr
+// make it in sh, bash and zsh alike.
+const hubToken = `{{if .RequiresAuth}}export HF_TOKEN="hf_$(printf %s "` + formats.SetupTokenRef + `" | tr -d _)"
+{{end}}`
 
 // The example models of the snippets: a small model of safetensors files, and one of GGUF files that llama.cpp loads.
 const (

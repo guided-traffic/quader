@@ -2015,7 +2015,7 @@ Acceptance criteria:
 - The answer for `npm-all` of project `web`, client `npm`, `credentials=env` contains
   `//quader.example.com/api/npm/web/npm-all/:_authToken=${QUADER_TOKEN}`.
 - No answer of this endpoint, for any format, client and credential mode, matches
-  `qdr_(pat|sat|cit)_` (R-ARCH-010 kit check 8).
+  `qdr_(pat|sat|cit)_` or the Hub spelling `hf_qdr(pat|sat|cit)` (R-ARCH-010 kit check 8, R-AUTH-022).
 - The npm install snippet for version `1.0.0` of a legacy remote package named `a(b)` reads
   `npm install 'a(b)@1.0.0'`.
 - The OCI answer without a package names `myapp:1.0` in the pull and in the push, each with the mark `value`; `credentials=env` names
@@ -2199,7 +2199,7 @@ R-ARCH-008, Q-ARCH-235); this page owns the operations (Q-API-175).
   names its deployment target only to a caller who may deploy there and never lists the members, which are configuration
   (Q-API-179). Both operations answer `503` while no base URL is configured for the endpoint, like R-API-030.
 - An unknown format answers `404`; a client or class the format does not have, or a format without clients, `400
-  malformed_request`. No answer matches `qdr_(pat|sat|cit)_`.
+  malformed_request`. No answer matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
 
 Acceptance criteria:
 
@@ -2212,7 +2212,7 @@ Acceptance criteria:
   credential line.
 - On an endpoint with exposure rules the guide carries the `endpoint` section and the endpoint's own addresses; on the
   default endpoint it does not (`TestR_API_053_TheGuideOnAnEndpointWithRules`).
-- No answer, for any class, client and caller, matches `qdr_(pat|sat|cit)_`.
+- No answer, for any class, client and caller, matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
 
 ### R-API-070 · A guide carries its snippets beside its sections
 Priority: **MVP** · Covers: quader-only

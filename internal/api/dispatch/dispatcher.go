@@ -82,6 +82,8 @@ type Dispatcher struct {
 	keyed map[string]bool
 	// tokened holds the IDs of the formats with a route that declares the Token scheme ([Dispatcher.TokenSchemeRoute]).
 	tokened map[string]bool
+	// hubbed holds the IDs of the formats with a route that declares the Hub spelling of a token ([Dispatcher.HubTokenSpellingRoute]).
+	hubbed map[string]bool
 	// bound maps each bound path a format declares to that format ([Dispatcher.BoundPaths], bound.go).
 	bound map[string]formats.Format
 	// granted holds the IDs of the formats with a route that declares the download grant ([Dispatcher.DownloadGrantRoute]).
@@ -104,7 +106,7 @@ func New(o Options) (*Dispatcher, error) {
 		o.Formats = formats.List
 	}
 	d := &Dispatcher{
-		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{},
+		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
 		bound: map[string]formats.Format{}, granted: map[string]bool{},
 	}
 	for _, f := range o.Formats() {
@@ -119,6 +121,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.formats[id] = challenged{f}
 		d.keyed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.APIKey })
 		d.tokened[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.TokenScheme })
+		d.hubbed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.HubTokenSpelling })
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 	}
 	return d, nil
@@ -146,6 +149,15 @@ func (d *Dispatcher) APIKeyRoute(r *http.Request) bool {
 func (d *Dispatcher) TokenSchemeRoute(r *http.Request) bool {
 	route := d.matchedRoute(r, d.tokened)
 	return route != nil && route.TokenScheme
+}
+
+// HubTokenSpellingRoute reports whether the request reaches a route that declares [formats.Route.HubTokenSpelling] (ADR-368): a route of
+// a format whose client sends a token only in the Hugging Face Hub's own form (formats/huggingface.md R-HF-009). The authentication stage
+// asks it to know where hf_qdr<type><rest> is a Quader token (R-AUTH-022), with the same match as [Dispatcher.APIKeyRoute], so the stage
+// and the dispatcher agree on the route. A format without such a route costs a map lookup.
+func (d *Dispatcher) HubTokenSpellingRoute(r *http.Request) bool {
+	route := d.matchedRoute(r, d.hubbed)
+	return route != nil && route.HubTokenSpelling
 }
 
 // DownloadGrantRoute reports whether the request reaches a route that declares [formats.Route.DownloadGrant] (endpoints.md R-EP-021,

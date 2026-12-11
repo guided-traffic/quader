@@ -302,6 +302,7 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	rules.Served = func(r *http.Request) bool { return rt.ep.ServesRequest(r.URL.Path) }
 	rules.APIKeyRoute = a.apiKeyRoute()
 	rules.TokenSchemeRoute = a.tokenSchemeRoute()
+	rules.HubTokenSpellingRoute = a.hubTokenSpellingRoute()
 	rules.DownloadGrantRoute = a.downloadGrantRoute()
 	rules.Refused = a.credentialRefused(rt)
 	if isScanListener(rt) {
@@ -412,6 +413,16 @@ func (a *App) tokenSchemeRoute() func(*http.Request) bool {
 		return nil
 	}
 	return disp.TokenSchemeRoute
+}
+
+// hubTokenSpellingRoute tells the stage which requests reach a format route that reads a token in the Hugging Face Hub's spelling
+// (R-HF-009, ADR-368): the dispatcher's own match, as for the API-key header.
+func (a *App) hubTokenSpellingRoute() func(*http.Request) bool {
+	disp := part[formatHostArea](a.parts).disp
+	if disp == nil {
+		return nil
+	}
+	return disp.HubTokenSpellingRoute
 }
 
 // emptyTokens is the token store of a replica without a database: no token is

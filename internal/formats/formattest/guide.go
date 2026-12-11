@@ -9,7 +9,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-var tokenShape = regexp.MustCompile(`qdr_(pat|sat|cit)_`)
+// tokenShape is the shape of a token a client sends, in either spelling of R-AUTH-022.
+var tokenShape = regexp.MustCompile(`qdr_(pat|sat|cit)_|hf_qdr(pat|sat|cit)`)
 
 // guide is the guide half of check 8 (R-UI-049): a format with clients ships a
 // guide that covers every class and client with the required topics, has the

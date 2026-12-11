@@ -156,6 +156,7 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 	}
 	galaxy := routeAnswer{ask: ep.TokenSchemeRoute, r: r}
 	if secret, method, user, present := credentialHeader(r, &galaxy); present {
+		secret = fromHubSpelling(r, ep, secret)
 		// A rule that opens something reads the escaped path too: /v2%2Fx is no registry route.
 		if method == MethodBearer && registrytoken.Is(secret) && isRegistryPath(p) && isRegistryPath(raw) {
 			return s.byRegistryToken(r, p, ep, secret)
@@ -267,6 +268,21 @@ func apiKeyToken(v string) string {
 		return v
 	}
 	return ""
+}
+
+// fromHubSpelling is the Quader token a secret of the Authorization header spells in the Hugging Face Hub's form, hf_qdr<type><rest>
+// (R-AUTH-022, ADR-368), on a route that declares that spelling ([EndpointRules.HubTokenSpellingRoute], asked only for a secret in
+// that form); every other secret, and that form on every other route, is returned as it is, which the syntax step refuses as no
+// Quader token without a lookup.
+func fromHubSpelling(r *http.Request, ep EndpointRules, secret string) string {
+	if !strings.HasPrefix(secret, token.HubPrefix) || ep.HubTokenSpellingRoute == nil {
+		return secret
+	}
+	raw, ok := token.FromHubSpelling(secret)
+	if !ok || !ep.HubTokenSpellingRoute(r) {
+		return secret
+	}
+	return raw
 }
 
 // metricMethod is the method label of quader_auth_attempts_total, in the vocabulary

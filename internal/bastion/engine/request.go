@@ -401,7 +401,7 @@ func (e *engine) readPath(q *rq) {
 		}
 		return
 	}
-	q.cred, q.credOK = parseCredential(q.r.Header, q.fam)
+	q.cred, q.credOK = parseCredential(q.r.Header, q.fam, q.format)
 	// An anonymous registry token is no credential: the request takes the anonymous limits and slots (Q-BAS-168).
 	q.hasAuth = q.hasAuth && !q.cred.dropped
 }

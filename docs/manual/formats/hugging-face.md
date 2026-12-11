@@ -26,12 +26,12 @@ The token is the remote's one Hub account. **Everyone who may read the repositor
 
 ## Configure the client
 
-**Set up client** writes the variables for the repository you look at. Use a Quader token with read access to the repository, not a token of the Hub.
+**Set up client** writes the variables for the repository you look at. Use a Quader token with read access to the repository, not a token of the Hub. `HF_TOKEN` holds it in the Hub's spelling, `hf_qdr…` (the token with `hf_` before it and without its underscores), because llama.cpp sends a token only in that form; `hf` takes either.
 
 ```sh
 # example: the remote hf-models of the project platform
 export HF_ENDPOINT=https://quader.example.com/api/huggingface/platform/hf-models
-export HF_TOKEN="${QUADER_TOKEN}"
+export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"
 hf download Qwen/Qwen2.5-0.5B-Instruct
 ```
 
@@ -39,7 +39,7 @@ llama.cpp reads `MODEL_ENDPOINT`, with a trailing slash, before `HF_ENDPOINT`, a
 
 ```sh
 export MODEL_ENDPOINT=https://quader.example.com/api/huggingface/platform/hf-models/
-export HF_TOKEN="${QUADER_TOKEN}"
+export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"
 llama-cli -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF
 ```
 

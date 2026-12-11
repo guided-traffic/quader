@@ -108,7 +108,10 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
    [formats/ansible.md](formats/ansible.md) R-ANS-006, Q-ANS-4) `Token <token>` is a Quader token too, with
    the checks of a `Bearer` token and the method `galaxy_token`; the stage learns the route from the
    dispatcher's own match, as for the API key, and everywhere else the scheme `Token` is no Quader token and
-   is rejected without a lookup.
+   is rejected without a lookup. On a route that declares the Hub spelling (`Route.HubTokenSpelling`, every
+   route of the Hugging Face format, [formats/huggingface.md](formats/huggingface.md) R-HF-009) a `Bearer`
+   token or Basic password `hf_qdr<type><rest>` is the Quader token it spells (R-AUTH-022, ADR-368), learned
+   from the dispatcher's own match; everywhere else it is no Quader token and is rejected without a lookup.
    Without the header, a query that carries a parameter of a download grant (`qdr_exp`, `qdr_tid`, `qdr_sig`) makes the grant the
    credential, before the session cookie: on a route that declares it (`Route.DownloadGrant`, learned from the dispatcher's own match)
    the stage verifies it and checks the token it names as a presented token, with the method `grant`
@@ -193,8 +196,8 @@ Normative rules:
   else (R-AUTH-023, R-AUTH-038, R-AUTH-042).
 - The request log and every other log MUST redact the following before writing: the
   `Authorization` header, the `X-NuGet-ApiKey` header, the `__Host-qdr_session`,
-  `__Host-qdr_csrf`, `__Host-qdr_oidc_binding` and `__Secure-qdr_oidc_flow_*` cookies, every substring matching the token
-  pattern of R-AUTH-022 in paths and query strings, the value of a download grant's `qdr_sig` (R-EP-021), and the path segment after `/auth/cli/`. npm logout carries the token in the path
+  `__Host-qdr_csrf`, `__Host-qdr_oidc_binding` and `__Secure-qdr_oidc_flow_*` cookies, every substring matching a token
+  pattern of R-AUTH-022, in either spelling, in paths and query strings, the value of a download grant's `qdr_sig` (R-EP-021), and the path segment after `/auth/cli/`. npm logout carries the token in the path
   (R-AUTH-035), and the npm web-login poll URL carries the poll secret there (R-AUTH-034).
 
 Acceptance criteria:
@@ -2239,6 +2242,19 @@ token    = body + checksum                                         // always 57 
 - The test vector of a link, 32 zero bytes as `random`: `qdr_lnk_000000000000000000000000000000000000000000005aUGf`, CRC-32
   `04ec09b1`, SHA-256 `4a6d5eed980749a1ed6cc8df2079e6095f1d40b081bcd5b16387d3640516c0bf`.
 - The checksum lets a scanner reject random look-alikes offline. It is not a security mechanism.
+- **The Hub spelling** (owner, 2026-12-11, [ADR-368](../decisions.md#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it)):
+  a `pat`, `sat` or `cit` is also written `hf_qdr<type><rest>`, the token with `hf_` before it and its two underscores dropped, 58
+  characters of letters and digits after `hf_`. It is the same credential, nothing of it is stored: the stage maps it back and validates
+  the token it spells, so a wrong checksum or length is refused without a lookup and a token of the Hub (`hf_` and 34 characters) is never
+  one. It exists because llama.cpp sends a token only in the Hub's form ([formats/huggingface.md](formats/huggingface.md) R-HF-009), and it
+  is read only on the routes that declare it (R-AUTH-001 item 2). It is no token type: no prefix of the table above changes or joins.
+  Its scanner pattern is `\bhf_qdr(?:pat|sat|cit)[0-9A-Za-z]{49}\b`; the test vector's spelling is
+  `hf_qdrpat00000000000000000000000000000000000000000003INAaE`.
+
+  | Spelling | Example | Read on |
+  |---|---|---|
+  | Quader's | `qdr_pat_<43 digits><6 checksum digits>`, 57 characters | every route |
+  | The Hub's | `hf_qdrpat<43 digits><6 checksum digits>`, 58 characters | the routes of `Route.HubTokenSpelling` only |
 - Test vector, with 32 zero bytes as `random`:
   - `qdr_pat_00000000000000000000000000000000000000000003INAaE`;
   - CRC-32 is `b3ffeff6`;
@@ -2291,6 +2307,9 @@ Acceptance criteria:
   pattern, and pass the checksum.
 - Flipping any single character of a valid token fails the checksum, and the request is
   rejected without a database query.
+- The Hub spelling of every `pat`, `sat` and `cit` is 58 characters, passes llama.cpp's form check and maps back to its token; a wrong
+  checksum, a wrong length, a `bst`, a `lnk` and a token of the Hub are none (unit `TestR_AUTH_022_TheHubSpellingIsTheSameToken`,
+  `TestR_AUTH_022_OnlyTheHubSpellingOfATokenIsOne`).
 
 ### R-AUTH-045 · Technical tokens
 Priority: **MVP** · Covers: BEYOND-030

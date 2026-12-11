@@ -256,6 +256,21 @@ func TestRedaction(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-022 a token in the Hub spelling is scrubbed as the token is", func(t *testing.T) {
+		const hub = "hf_qdrpat00000000000000000000000000000000000000000003INAaE"
+		for _, in := range []string{"got " + hub, "/api/huggingface/p/r/x?t=" + hub, `{"hint":"` + hub + `"}`} {
+			if out := Scrub(in); strings.Contains(out, "INAaE") || !strings.Contains(out, "hf_qdrpat"+RedactedValue) {
+				t.Errorf("Scrub(%q) = %q", in, out)
+			}
+		}
+		if raw, err := ScrubJSON([]byte(`{"detail":"` + hub + `"}`)); err != nil || strings.Contains(string(raw), "INAaE") {
+			t.Errorf("ScrubJSON: %s %v", raw, err)
+		}
+		if out := Scrub("hf_qdrpat3kQ9"); out != "hf_qdrpat3kQ9" {
+			t.Errorf("a hint of four characters is redacted: %q", out)
+		}
+	})
+
 	t.Run("R-OPS-013 Bearer values and Basic credentials are scrubbed", func(t *testing.T) {
 		out := scrub(t, "detail", "header was Bearer abc.def-ghi and Basic dXNlcjpwYXNzd29yZA==")
 		if strings.Contains(out, "abc.def-ghi") || strings.Contains(out, "dXNlcjpwYXNzd29yZA") {

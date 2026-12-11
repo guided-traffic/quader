@@ -41,7 +41,7 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 
 | File | Responsibility |
 |---|---|
-| `auth.go` | The contract: `Authenticator`, `Result`, `Credential` (with `Registry`, the grant of a registry token), `EndpointRules` (with `PublicRoute`, `APIKeyRoute` and `DownloadGrantRoute`), `HeaderAPIKey` |
+| `auth.go` | The contract: `Authenticator`, `Result`, `Credential` (with `Registry`, the grant of a registry token), `EndpointRules` (with `PublicRoute`, `APIKeyRoute`, `HubTokenSpellingRoute` and `DownloadGrantRoute`), `HeaderAPIKey` |
 | `grant.go` | `byGrant`: a download grant in the query after `Authorization` and before the session cookie (R-EP-021); the token by its ID through `token.Service.CheckID`, decided as the token's own request; every refusal `401 invalid_grant` |
 | `stage.go` | `Stage.Authenticate`: credential selection and precedence (the API key first on the routes that declare it), endpoint rules, anonymous, challenges (the registry's below `/v2/`), error mapping; `byRegistryToken` (a `Bearer qdr_rgt_` below `/v2/`, R-OCI-005); `AuthenticateTokenRequest` with `Presented`, `PresentedFrom`, `PresentedForm` for the OCI token service, whose route `/v2/_token` the chain does not authenticate (Q-OCI-51) |
 | `limiter.go` | `FailureLimiter` (the narrow limiter interface), `LocalLimiter`, the per-request throttle |
@@ -90,7 +90,9 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   exchange route (POST)            ─► anonymous, Authorization not read
   X-NuGet-ApiKey with a well-formed token (whole value or after the last ':'), Options.APIKeyHeader on,
     and rules.APIKeyRoute(r) true  ─► the same token path as Bearer, method api_key   (any other value: ignored)
-  Authorization present            ─► Bearer | Basic(any:token) ─► token.Check (syntax, endpoint type rule, no DB)
+  Authorization present            ─► Bearer | Basic(any:token) ─► hf_qdr<type><rest> and rules.HubTokenSpellingRoute(r)?
+                                      ─► token.FromHubSpelling: the token it spells (ADR-368)
+                                      ─► token.Check (syntax, endpoint type rule, no DB)
                                       ─► token.Service.Check(raw, Request{Throttle, Source})
                                            cache hit (gate open)          ─► Info
                                            throttle Exceeded? marker?     ─► 429 or continue
@@ -136,6 +138,10 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   its last `:`; anything else (`az`) is ignored and `Authorization` applies; a token there is validated like a Bearer token, and a rejected one is a
   401 that never falls back. On an API-key route the session cookie is never a credential. The metric label is `nuget_apikey`, the principal's method
   `api_key`. The integration test is [test/integration/apikey](../../test/integration/apikey/apikey_test.go), on a test format with NuGet-shaped routes.
+- The Hub spelling (R-AUTH-022, ADR-368): a `Bearer` token or Basic password `hf_qdr<type><rest>` is mapped back to `qdr_<type>_<rest>` by
+  `fromHubSpelling` ([stage.go](../../internal/auth/stage.go)) only when `token.FromHubSpelling` accepts it and `EndpointRules.HubTokenSpellingRoute`,
+  wired to `Dispatcher.HubTokenSpellingRoute`, says the route declares `Route.HubTokenSpelling` (every route of the Hugging Face format). The
+  route is asked only for a value with the prefix `hf_qdr`; everywhere else the value fails `token.Check`. The method stays `bearer` or `basic`.
 - Not built: the GitLab job-token extension point (M4).
 - Last use (R-AUTH-031, Q-AUTH-178): the stage calls `Service.NoteUse` through its explicit `auth.Options.Uses` (Q-AUTH-183) once the whole
   authentication succeeded, after the endpoint binding and the owner's groups, cache hit or not; `Check` notes nothing

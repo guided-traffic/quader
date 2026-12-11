@@ -6073,7 +6073,7 @@ export interface paths {
          *     (`404` otherwise, like a missing repository); the publish snippets are present only when the
          *     caller holds `deploy` on the repository that receives the publish (`publishTarget`). A virtual
          *     repository without a default deployment target has no publish snippets and `publishTarget:
-         *     null`. The answer never matches `qdr_(pat|sat|cit)_`.
+         *     null`. The answer never matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
          */
         get: operations["getClientSetup"];
         put?: never;
@@ -6107,7 +6107,7 @@ export interface paths {
          *     one included. The guide names the deployment target only when the caller may deploy there, and never
          *     the members of a virtual repository. The text is English.
          *     Needs `read` on the repository (`404` otherwise, like a missing repository); `503` while no base URL
-         *     is configured for the endpoint. The answer never matches `qdr_(pat|sat|cit)_`.
+         *     is configured for the endpoint. The answer never matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
          */
         get: operations["getRepositoryGuide"];
         put?: never;

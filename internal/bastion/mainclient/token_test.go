@@ -42,6 +42,36 @@ func TestR_BAS_006_TheSyntaxCheckAgreesWithTheMainInstallationsFormat(t *testing
 	}
 }
 
+// TestR_BAS_019_TheHubSpellingAgreesWithTheMainInstallations: the Bastion reads the Hub's spelling of a token (R-AUTH-022, ADR-368) as
+// internal/auth/token does: every type a client sends maps back to its token, and a flipped character, another length, a link, a
+// Bastion token and a token of the Hub are refused by both.
+func TestR_BAS_019_TheHubSpellingAgreesWithTheMainInstallations(t *testing.T) {
+	var vals []string
+	for _, typ := range []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeBST, token.TypeLNK} {
+		raw, err := token.Generate(typ)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hub := "hf_qdr" + string(typ) + raw[8:]
+		vals = append(vals, hub, hub+"0", hub[:len(hub)-1], hub[:30]+string(rune(map[bool]byte{true: 'a', false: 'b'}[hub[30] != 'a']))+hub[31:], raw)
+	}
+	vals = append(vals, "hf_"+"abcdefghijklmnopqrstuvwxyzABCDEFGH", "", HubSpellingPrefix)
+	accepted := 0
+	for _, v := range vals {
+		ours, ok := FromHubSpelling(v)
+		theirs, tok := token.FromHubSpelling(v)
+		if ok != tok || ours != theirs {
+			t.Errorf("%q: ours %q %v, theirs %q %v", v, ours, ok, theirs, tok)
+		}
+		if ok {
+			accepted++
+		}
+	}
+	if accepted != 3 {
+		t.Errorf("%d values read as a token, want the three spellings of pat, sat and cit", accepted)
+	}
+}
+
 func TestR_BAS_006_ATokenFileIsReadWithoutItsTrailingNewline(t *testing.T) {
 	raw, _ := token.Generate(token.TypeBST)
 	dir := t.TempDir()

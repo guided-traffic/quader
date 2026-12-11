@@ -133,6 +133,11 @@ type Route struct {
 	// token with (Ansible Galaxy, R-ANS-006). The authentication stage reads that scheme only on such a route, from the
 	// dispatcher's own match like APIKey, and treats the header as "not a quader token" everywhere else (Q-ANS-4, ADR-191).
 	TokenScheme bool
+	// HubTokenSpelling marks a route that reads a Quader token in the Hugging Face Hub's spelling, hf_qdr<type><rest>, as the token
+	// it spells (identity-and-authentication.md R-AUTH-022, ADR-368): the one form llama.cpp sends (formats/huggingface.md R-HF-009).
+	// The authentication stage maps it back only on such a route, from the dispatcher's own match like APIKey; everywhere else it is no
+	// Quader token.
+	HubTokenSpelling bool
 	// DownloadGrant marks a route whose URLs a client fetches without its credential, so that the URLs the format hands out for it
 	// carry a download grant of the request's token ([Host.DownloadGrants], endpoints.md R-EP-021): Terraform's module archive, provider
 	// zip, SHA256SUMS and its signature. The authentication stage accepts a grant only on such a route, from the dispatcher's own match

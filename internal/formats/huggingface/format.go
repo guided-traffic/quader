@@ -167,9 +167,10 @@ func (versionCanon) Canonical(v string) (string, bool) { return CommitOf(v) }
 func readAction() []formats.Action { return []formats.Action{formats.ActionRead} }
 
 // Routes are the requests of the Hub's read API that the clients send (R-HF-003). A HEAD reaches the GET route of its path. Every other
-// path, the Xet token and the writes among them, matches none and answers 404 EntryNotFound (R-HF-008).
+// path, the Xet token and the writes among them, matches none and answers 404 EntryNotFound (R-HF-008). Every route reads a Quader token
+// in the Hub's spelling too, the one form llama.cpp sends (R-HF-009, ADR-368).
 func (f Format) Routes() []formats.Route {
-	return []formats.Route{
+	routes := []formats.Route{
 		{
 			Name: RouteModel, Method: http.MethodGet, Template: "/api/models/{model...}",
 			Examples: []string{"api/models/Qwen/Qwen2.5-0.5B-Instruct", "api/models/gpt2"},
@@ -205,6 +206,10 @@ func (f Format) Routes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.whoami,
 		},
 	}
+	for i := range routes {
+		routes[i].HubTokenSpelling = true
+	}
+	return routes
 }
 
 // Match resolves a request to one of the routes.

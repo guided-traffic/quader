@@ -78,6 +78,7 @@ func SensitiveKey(key string) bool {
 // Scrubber removes secrets from free text (R-OPS-013 rule 3).
 type Scrubber struct {
 	token    *regexp.Regexp
+	hubToken *regexp.Regexp
 	bearer   *regexp.Regexp
 	basic    *regexp.Regexp
 	userinfo *regexp.Regexp
@@ -144,9 +145,11 @@ var productQueryParams = func() map[string]bool {
 func NewScrubber(queryParams []string) *Scrubber {
 	s := &Scrubber{
 		// More than the four characters of a token's public hint (R-AUTH-022): a hint stays readable, anything longer is redacted.
-		token:  regexp.MustCompile(`qdr_([a-z]{2,8})_[0-9A-Za-z_\-]{5,}`),
-		bearer: regexp.MustCompile(`(?i)\bBearer\s+[^\s",;]+`),
-		basic:  regexp.MustCompile(`(?i)\bBasic\s+[A-Za-z0-9+/=_\-]{8,}`),
+		token: regexp.MustCompile(`qdr_([a-z]{2,8})_[0-9A-Za-z_\-]{5,}`),
+		// A token in the Hub spelling (R-AUTH-022, ADR-368), hf_qdr<type><rest>, by the same rule: up to four characters stay readable.
+		hubToken: regexp.MustCompile(`hf_qdr(pat|sat|cit|bst|lnk)[0-9A-Za-z]{5,}`),
+		bearer:   regexp.MustCompile(`(?i)\bBearer\s+[^\s",;]+`),
+		basic:    regexp.MustCompile(`(?i)\bBasic\s+[A-Za-z0-9+/=_\-]{8,}`),
 		// The user information of a URL runs from "//" to the last "@" before
 		// the authority ends (the first "/", "?", "#", "<", ">" or whitespace).
 		// The class is greedy, so a password with an unencoded "@", a "'" or
@@ -201,6 +204,9 @@ func (s *Scrubber) String(in string) string {
 	out := in
 	if strings.Contains(out, "qdr_") {
 		out = s.token.ReplaceAllString(out, "qdr_${1}_"+RedactedValue)
+	}
+	if strings.Contains(out, "hf_qdr") {
+		out = s.hubToken.ReplaceAllString(out, "hf_qdr${1}"+RedactedValue)
 	}
 	if len(out) >= 6 {
 		out = s.bearer.ReplaceAllString(out, "Bearer "+RedactedValue)

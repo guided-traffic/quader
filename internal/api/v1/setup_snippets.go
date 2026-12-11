@@ -584,9 +584,9 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-var tokenShape = regexp.MustCompile(`qdr_(pat|sat|cit)_`)
+var tokenShape = regexp.MustCompile(`qdr_(pat|sat|cit)_|hf_qdr(pat|sat|cit)`)
 
-// holdsTokenShape reports whether s looks like one of the tokens of R-AUTH-001. No
+// holdsTokenShape reports whether s looks like one of the tokens of R-AUTH-001, in either spelling of R-AUTH-022. No
 // answer of the client setup may; the same check runs over the input, so that a
 // request cannot make the server echo a token it was handed, and over the output.
 func holdsTokenShape(s string) bool { return tokenShape.MatchString(s) }

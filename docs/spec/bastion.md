@@ -1314,7 +1314,10 @@ without sessions:
 - **Sources.** `Authorization: Bearer <token>`, or Basic with the token as password (any username); on `/files/-/` the link in the
   path and nothing else (R-BAS-139), while a link (`lnk`) in `Authorization` is refused like `bst`. `X-NuGet-ApiKey` is
   never a read credential: NuGet sends it on pushes, which the Bastion refuses without reading it (R-BAS-095). The cookie is ignored
-  (R-BAS-003). The credential key of every answer is the SHA-256 of
+  (R-BAS-003). On `/api/huggingface/…` a token in the Hub's spelling `hf_qdr<type><rest>` is the token it spells, with that token's
+  answers, and the header is forwarded unchanged; everywhere else that spelling fails the syntax step
+  ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022, ADR-368; unit
+  `TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt`). The credential key of every answer is the SHA-256 of
   the token string; the Bastion keeps no token in memory beyond the request, on disk or in Valkey.
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
   invalid_token` with the challenge of R-AUTH-002 for the path family and counts as a failed authentication (R-BAS-036). The

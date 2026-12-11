@@ -14,7 +14,7 @@ invalid one is a 401 that never falls through to a lower source or to anonymous:
 | Order | Source | Rule |
 |---|---|---|
 | 1 | `X-NuGet-ApiKey: <token>` or `<any>:<token>` | Only on a route that declares the API key (`Route.APIKey`: NuGet's push, delete, relist and symbol push) and only while `auth.clients.nuget_api_key_header` is on. The value, or its part after the last `:`, must pass the syntax step to be a credential; any other value (the placeholder `az`) is ignored and order 2 applies. A token there decides over `Authorization`, even of another principal. |
-| 2 | `Authorization: Bearer <token>` or `Basic base64(<any>:<token>)` | The value must be a Quader token (prefix, length 57, base62, CRC-32). A JWT, an identity-provider token or a password, the local administrator's password included, is refused at the syntax step without a database query. The Basic username is recorded and ignored. `auth.clients.basic.enabled: false` refuses Basic. Below `/v2/` a `Bearer` value with the prefix `qdr_rgt_` is a registry token, verified as [oci-registry.md](oci-registry.md#verification) describes; the token service `/v2/_token` presents its credential to the stage itself. |
+| 2 | `Authorization: Bearer <token>` or `Basic base64(<any>:<token>)` | The value must be a Quader token (prefix, length 57, base62, CRC-32). A JWT, an identity-provider token or a password, the local administrator's password included, is refused at the syntax step without a database query. The Basic username is recorded and ignored. `auth.clients.basic.enabled: false` refuses Basic. Below `/v2/` a `Bearer` value with the prefix `qdr_rgt_` is a registry token, verified as [oci-registry.md](oci-registry.md#verification) describes; the token service `/v2/_token` presents its credential to the stage itself. On a route that declares `Route.HubTokenSpelling` (every route of the Hugging Face format) a value `hf_qdr<type><rest>` is mapped back to the token it spells before the syntax step ([Token format and storage](#token-format-and-storage)); everywhere else it fails that step. |
 | 3 | Download grant `qdr_exp=…&qdr_tid=…&qdr_sig=v1.…` in the query | Only without `Authorization`, and only on a route that declares it (`Route.DownloadGrant`: the files a Terraform client fetches without its token); anywhere else `401 invalid_grant`. Checked as [Download grants](#download-grants) describes; the method is `grant`. |
 | 4 | Session cookie `__Host-qdr_session` | Only where the endpoint's surface holds `ui` and the path allows it (`/api/v1/` all methods, `/files/` GET HEAD PUT DELETE, `/api/<format>/` and the documentation site `/docs/` GET HEAD), and never on a route that declares the API key, whatever its method; CSRF is the session validator's. A replica without a session validator ignores the cookie. |
 | 5 | none | Anonymous if the endpoint admits requests without a credential (`auth.anonymous`, R-EP-010), and never an unsafe method on `/api/v1/`; or a route that is always open or declared public. What the anonymous subject then reads is decided by the visibility levels ([visibility.md](visibility.md)), not by the stage. |
@@ -55,6 +55,12 @@ accepts only bound tokens, is `invalid_token`. The response never says whether a
 
 - 32 random bytes from `crypto/rand`, base62 in 43 digits, a CRC-32 checksum in 6 digits, 57 characters
   ([format.go](../../internal/auth/token/format.go)). The checksum filters look-alikes offline; it is no security mechanism.
+- A `pat`, `sat` or `cit` has a second spelling, the Hugging Face Hub's `hf_qdr<type><rest>` ([hub.go](../../internal/auth/token/hub.go),
+  ADR-368), because llama.cpp sends a token only in that form. It is the same secret: nothing of it is stored, `FromHubSpelling` maps it
+  back only with the token's length and checksum, and the stage does so only on a route that declares it, from the dispatcher's own match
+  (a Bastion only on `/api/huggingface/`). The log scrubber redacts it as it redacts `qdr_…`
+  ([redact.go](../../internal/observability/redact.go)); a secret scanner needs its pattern beside the token's
+  (`\bhf_qdr(?:pat|sat|cit)[0-9A-Za-z]{49}\b`, R-AUTH-022), and a Hub-style scanner reports it as a Hub token.
 - The database stores the SHA-256 of the full string in `api_token.secret_sha256` (unique, 32 bytes) and a public `hint` of the
   prefix and 4 random characters. The value is returned once, by the call that creates or rotates the token.
   [test/integration/identity/tokens_test.go](../../test/integration/identity/tokens_test.go) scans every table in text form
@@ -254,7 +260,7 @@ token value it did not just receive from the creating call.
 
 - **The server never fills a token.** The setup answer carries `{{token}}`, `${<ui.client_setup.token_env_var>}` or no authentication line, by the request's
   `credentials` (R-API-030). The templates have no field a token could come from (`formats.SetupData`), a `package`, `version` or `scope` in the
-  shape of a token is refused with `400` instead of being echoed, and every snippet is checked for `qdr_(pat|sat|cit)_` before it is sent
+  shape of a token is refused with `400` instead of being echoed, and every snippet is checked for `qdr_(pat|sat|cit)_` and the Hub spelling `hf_qdr(pat|sat|cit)` before it is sent
   ([packages_api.go](../../internal/api/v1/packages_api.go); `TestR_API_030_ClientSetupNeverHoldsAToken`, 144 answers over every client, mode and
   caller). The addresses are built on the configured base URL, never on the `Host` of the request: without a base URL the operation answers `503`. The browser replaces the placeholder in the component (`fillToken`, a literal replacement; `fillSnippet` does the same for the snippet's `marks`, which name the placeholder's place and are substrings of the checked content) and nowhere else.
 - **One owner, no copy.** A created or pasted value is a private signal of the page component. It is in no service, no URL and no
@@ -277,7 +283,7 @@ token value it did not just receive from the creating call.
 - **The install command panel (R-UI-009) asks for `credentials=none`**, so a command copied from a package page cannot contain a token.
 - **A guide never holds a token** (R-UI-049, R-API-053, R-API-070, Q-API-176). Its snippets are rendered by the setup's code with `credentials=env`, or
   `none` for an anonymous reader, so they hold the variable's reference or no authentication line; the reference in a section's text is
-  rewritten the same way, every answer is checked for `qdr_(pat|sat|cit)_` before it is sent (`TestR_API_053_NoGuideHoldsAToken`), and
+  rewritten the same way, every answer is checked for both spellings of a token before it is sent (`TestR_API_053_NoGuideHoldsAToken`), and
   kit check 8 refuses a format whose guide spells a credential in a code block. The guide tells readers never to commit a file that holds a
   token; that a downloaded file with a token can still be committed is [H-319](../spec/api-and-ui.md#h-319--a-configuration-file-that-holds-a-token-can-be-committed).
 - **README HTML is bound, not trusted.** The README component ([package-readme.ts](../../web/src/app/views/packages/package-readme.ts),

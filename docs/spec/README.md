@@ -245,7 +245,9 @@ prefix, stored only as a SHA-256 hash, revocable immediately, with an expiry and
 | `qdr_lnk_` | Link to one stored file; read only from the path of its route, stored hashed and sealed so its publisher is shown it again, without expiry ([storage.md](storage.md) R-STOR-112) |
 
 Format: `<prefix><32 random bytes, base62><6-character base62 CRC32 of the preceding part>`, so
-secret scanners can recognise and pre-validate a leaked token offline. UI sessions are separate:
+secret scanners can recognise and pre-validate a leaked token offline. On the Hugging Face format's routes the same token is also read in
+the Hub's spelling `hf_qdr<type><rest>`, which llama.cpp sends; it is no type of its own
+([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022, ADR-368). UI sessions are separate:
 a server-side session row referenced by the `__Host-qdr_session` cookie (CSRF cookie
 `__Host-qdr_csrf`, login-binding cookie `__Host-qdr_oidc_binding`, sealed login-flow cookie `__Secure-qdr_oidc_flow_*`;
 [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-2). Clients present a

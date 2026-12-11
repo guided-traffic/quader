@@ -283,6 +283,7 @@ func TestR_API_030_ClientSetupRefusesWhatItCannotAnswer(t *testing.T) {
 		"client=npm&package=qdr_pat_abcdefgh":            "npm-local",
 		"client=npm&scope=qdr_sat_abcdefgh":              "npm-local",
 		"client=npm&version=qdr_cit_x&package=x":         "npm-local",
+		"client=npm&package=hf_qdrpatabcdefgh":           "npm-local",
 		"client=npm&package=" + url.QueryEscape("a\nb"):  "npm-local",
 		"client=npm&package=" + strings.Repeat("x", 257): "npm-local",
 		"client=npm&scope=%40a%2Fb":                      "npm-local",
