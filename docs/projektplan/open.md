@@ -11,8 +11,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    ([decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)); L3 and block B wait for the owner's word.
    - **L2 · Ollama, in planning since 2026-12-11:** a planner writes the spec page `formats/ollama.md` and `plans/ollama-plan.md`
      (packages, tests and their CI cost, as L1's plan did); its builders start from the plan.
-   - **L4 · OCI model artifacts, in planning since 2026-12-11:** a planner writes the OCI page's part on model artifacts and
-     `plans/oci-models-plan.md`; its builders start from the plan.
+   - **L4 · OCI model artifacts, planned on 2026-12-12** ([plans/oci-models-plan.md](plans/oci-models-plan.md), the section "Model
+     artifacts" of [formats/oci.md](../spec/formats/oci.md#model-artifacts); no question for the owner): ten packages. **In work since
+     2026-12-12:** OM-P1 → OM-P2 → OM-6 (a session's own size key, a large fill staged in the object store, the 128 GiB default of a new
+     OCI remote) and OM-1 → OM-2 → OM-3 (a model is no image, its facts and files, its screens). Next, as slots free: OM-P3 → OM-P4
+     (the facts block, the model check through a tar layer), then OM-4 → OM-5 (the model clients, Model Runner in the e2e set).
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
