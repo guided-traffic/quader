@@ -70,7 +70,7 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	switch {
 	case errs.KindOf(err) == errs.NotFound:
 		// The format names no upstream address for the document: the upstream cannot serve the name (a Terraform remote asked for
-		// a module or a local provider's name, formats/terraform.md R-TF-020).
+		// a local provider's name, or for a module when its upstream names no modules.v1, formats/terraform.md R-TF-020).
 		return ProbeResult{Outcome: NotServed}, nil
 	case err != nil:
 		return ProbeResult{Outcome: Undetermined}, nil //nolint:nilerr // a request the engine refuses to send decides nothing

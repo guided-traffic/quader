@@ -256,7 +256,8 @@ A virtual repository holds no key, no file and no row of its own; every answer i
       ▼
  version list: merged, each version as its first member wrote it
  one version: first member that holds it ──▶ its archive or zips, SHA256SUMS, signature and key
-      │ the URLs are rewritten to the virtual's path, with a grant of the reader's token
+      │ the member's own URLs are rewritten to the virtual's path, with a grant of the reader's token;
+      │ an upstream location a remote passes through stays as it is (H-2963)
       ▼
  the archive or zip through the engine's tiers; a grant is decided as the token's own read of the virtual
 ```
@@ -272,8 +273,9 @@ A virtual repository holds no key, no file and no row of its own; every answer i
   request for `registry.terraform.io/<ns>/<type>` therefore reaches only the remote of that registry, never a local provider of the
   same `<ns>/<type>`.
 - **A first version asks the remotes.** A first publish of a name into a local member asks the shadowing check of every virtual that
-  lists the member; a remote of the network mirror names no upstream address for a module or a provider without a host, so for those
-  the check answers "not served" without a request ([Q-REPO-538](../spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served)).
+  lists the member. A remote whose upstream serves modules is asked for a module's name, so a first version of a name its upstream
+  serves needs `manage`; a remote names no upstream address for a provider without a host, nor for a module when its upstream names no
+  modules.v1, so for those the check answers "not served" without a request ([Q-REPO-538](../spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served)).
   The publish then claims the name exactly, so the virtual answers that name from that member alone.
 
 ## What this does not cover
@@ -354,7 +356,8 @@ Live with R-TF-017 (TF-7). A module of a remote whose upstream location is not a
 subdirectory of a GitHub repository, S3, GCS, a URL of the upstream's own) is answered with the upstream's location unchanged, and the
 client fetches it from there: no cache, no malware scan, no delivery rule on the archive, and an installation without internet access
 fails at that fetch. The version list and the download answer still pass Quader's read and delivery rules. Real for modules of the public
-registries hosted elsewhere and for registries that serve their own archives (GitLab's, HCP Terraform, another Quader).
+registries hosted elsewhere and for registries that serve their own archives (GitLab's, HCP Terraform, another Quader), also through a
+virtual repository that lists the remote (R-TF-020): it hands on the same location.
 
 ### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
 
@@ -377,4 +380,16 @@ takes each version from the first member in the resolution order, so a version n
 earlier member publishes afterwards is served from the earlier member from then on, with other bytes. A provider's lock file holds its
 hashes, so the client refuses the other zips; a module has no lock file entry, and Terraform and OpenTofu install the other archive
 under the same version. With `local.autoClaim` on, the default, the first version claims the name for its member and the virtual
-repository answers that name from that member alone.
+repository answers that name from that member alone. A remote member that serves modules is such a later member: the shadowing check
+asks for `manage` only before the first version of a name its upstream serves, so a later version published into the local member that the
+upstream also has replaces the upstream's archive for every client of the virtual repository.
+
+### H-3049 · Over two remote members, a module version's archive can come from the later member's cache
+
+Live with R-TF-020 (TF-8b), real for a virtual repository with two remote members that serve modules and list the same name and
+version, when only the later member holds that version's archive. The download answer comes from the first remote member that answers
+it and names the virtual repository's archive; that archive goes through the engine's tiers, whose cache tier serves any remote member
+that holds it before a fetch from the first (R-REPO-019 step 6). A module has no digest that ties the archive to the answer, so Terraform
+and OpenTofu install the later member's bytes: a public registry's module of an internal name, cached once through its remote,
+replaces the internal registry's archive for every client of the virtual repository until the first member holds the version too. A
+pin rule that names the internal registry's remote for the name (R-REPO-023) leaves the other remote out of the plan and closes it.

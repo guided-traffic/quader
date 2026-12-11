@@ -1763,7 +1763,8 @@ R-NUGET-015):
    verification, credentials, redirect rules, size limits and fetch slots (R-REPO-033 to
    R-REPO-040), bounded by R's timeouts. 2xx: served. 404 or 410: not served. Timeout, 401, 403,
    429, 5xx and every other failure: undetermined. A path the format names no upstream address for (its adapter
-   answers "not found" before any request, as a Terraform remote does for a module or a local provider's name): not served, no
+   answers "not found" before any request, as a Terraform remote does for a local provider's name, or for a module when its
+   upstream names no modules.v1): not served, no
    request ([Q-REPO-538](#q-repo-538--a-path-without-an-upstream-address-is-not-served)). Probe outcomes count toward R's circuit like any
    other upstream request. The probe stores nothing, neither an entry nor a negative entry: under
    `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
@@ -11855,14 +11856,15 @@ Status: **Decided by the development agent** (package TF-8 of [formats/terraform
 below; it stands until the owner objects.
 
 Context: the shadowing check probes a remote at the format's package document path (step 5). A format's remote adapter may name no
-upstream address for a path: a Terraform remote of the network mirror (R-TF-015) has none for a module or for a provider without a host
-in its name. The probe counted the refused request as a failure, so every first publish of such a name into a local member of a
-virtual repository with such a remote answered `503 shadow_check_unavailable` to a caller without `manage`.
+upstream address for a path: a Terraform remote (R-TF-015) has none for a provider without a host in its name, nor for a module when its
+upstream's service discovery names no modules.v1. The probe counted the refused request as a failure, so every first publish of such a
+name into a local member of a virtual repository with such a remote answered `503 shadow_check_unavailable` to a caller without `manage`.
+A module that the upstream does serve is probed like any other name (R-TF-020).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) "Not found" from the adapter before any request is "not served" (chosen) | `Engine.Probe` reads the kind of the request's error | The remote cannot serve the name: no address exists for it | A format that answered "not found" for a path it can fetch would let a shadowing publish through |
-| (b) Undetermined, as before | — | No change | A publish of every module name refused for callers without `manage` |
+| (b) Undetermined, as before | — | No change | A publish of every local provider's name refused for callers without `manage` |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-048. Code: `Engine.Probe` of [probe.go](../../internal/proxy/probe.go); tested through
 the first publishes of the integration area `terraformvirtual`.

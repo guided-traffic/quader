@@ -9,8 +9,8 @@ CI pipeline can provision a Quader installation with Terraform or OpenTofu and f
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
 the format, and both go before Hugging Face (the owner, 2026-12-10: "Phase A und B vor HF"). The pipeline's state lives outside Quader
-(Q-TF-19). The packages, their order and their cost are in the format's plan
-([terraform-registry-plan.md](../../projektplan/plans/terraform-registry-plan.md)).
+(Q-TF-19). Built in nine packages, TF-1 to TF-9, on 2026-12-10 and 2026-12-11; the virtual repository over a remote member that
+serves modules was a tenth, TF-8b.
 
 This page specifies how Quader serves the registry protocols of Terraform and OpenTofu: the format `terraform` for local, remote and
 virtual repositories; how a host bound to a repository answers service discovery; how a local repository takes module archives and
@@ -949,6 +949,15 @@ Acceptance criteria:
   and keeps each version's entry as its winner wrote it, newest first; a remote member whose list cannot be read is left out with what
   it holds (`Held`, Q-REPO-500). A remote member that serves modules joins with its document at `modules/<ns>/<name>/<system>/versions`
   ([Q-TF-69](#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
+- **Built** (TF-8b, a remote member that serves modules): its list joins the merge as the remote answers it when addressed: with the
+  versions it holds and without those its delivery rules refuse (R-TF-019) or the protocol does not accept (`remoteEntries`,
+  `parseList`). Its download answer names the virtual repository's archive, with a fresh grant, only when it names the member's own
+  archive address of the version (`ownArchive`); an upstream location the remote passes through (Q-TF-60), also another registry's
+  archive URL, reaches the client unchanged, as from the remote addressed directly (R-TF-017). The archive comes through the engine's
+  tiers, so codeload is asked once. The shadowing check's probe asks the remote's upstream for a module's name: a first version of a
+  name it serves needs `manage` (R-REPO-048). Tested by `remoteModules` of
+  [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration) and
+  `TestR_TF_020_ARemoteMembersListIsMergedAsItAnswers`, `TestR_TF_020_TheDownloadLocationOfAMember` (unit).
 - **Built** (TF-8, the answers): [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go): the lists through the
   merged-metadata cache, a module's download answer from the first member that answers it with the archive's URL rewritten to the
   virtual repository, the archive through the engine's tiers, a provider's download answer and files from the first local member that
@@ -958,8 +967,8 @@ Acceptance criteria:
 - **Built** (TF-8, the publish): [shadow.go](../../../internal/formats/terraform/shadow.go) asks `Resolver.ShadowCheck` before a first
   version, the commit claims the namespace and records the outcome in `package.published` and
   `repository.remote_package_shadowed` ([hooks.go](../../../internal/formats/terraform/hooks.go),
-  [keys.go](../../../internal/formatdata/terraform/keys.go)). A remote that names no upstream address for the name is "not served"
-  (repositories-and-proxy.md Q-REPO-538).
+  [keys.go](../../../internal/formatdata/terraform/keys.go)). A remote that names no upstream address for the name (a local provider's
+  name, a module when the upstream names no modules.v1) is "not served" (repositories-and-proxy.md Q-REPO-538).
 - **Built** (TF-8, tests): `TestR_TF_020_AVirtualRepository` of [test/integration/terraformvirtual](../../../test/integration/terraformvirtual),
   one subtest per rule; the unit tests `TestR_TF_020_*` and the kit's check 5.
 
@@ -1820,7 +1829,9 @@ Status: **Decided by the development agent** (TF-8) — selected from the option
 | (a) Merge the members' protocol answers; a version's answer is its member's handler's on a request derived for it, with the virtual repository's addresses (chosen) | The pattern of OCI's virtual reads (R-OCI-027) | Rewriting the URLs of an answer | A remote member that serves modules (TF-7) joins with its answer at the same path, no change of the merge; every decision names the virtual repository as the addressed one | An answer is read twice in memory |
 | (b) Render the virtual repository's answers from the members' rows | The format reads the rows itself | A reader per class | One pass | A remote's rows are not its answer; TF-7 would need the merge changed |
 
-**Choice:** (a). **Applied in the spec:** R-TF-020.
+**Choice:** (a). **Applied in the spec:** R-TF-020. Corrected by TF-8b: a remote member's stored document is its upstream's list, not
+its answer, so `Merge` adds the versions the remote holds and drops those its delivery rules refuse; the download answer is rewritten
+only where it names the member's own archive.
 
 ## What this does not cover
 

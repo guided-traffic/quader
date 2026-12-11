@@ -148,15 +148,17 @@ flowchart LR
   C -->|mirror/v1/host/ns/type| V
   V -->|merged list: Resolver.Metadata| M[(members' answers)]
   V -->|a version: first member that holds it| L[local member's handler]
-  V -->|mirror: host of its upstream| R[remote member's handler]
+  V -->|a module version only a remote has| R[remote member's handler]
+  V -->|mirror: host of its upstream| R
   V -->|mirror: host bound by the endpoint| L
 ```
 
 - **Every read is a member's answer.** The version lists go through the merged-metadata cache: `LocalDocument` renders a local
-  member's list as the member answers it, a remote member's list is its stored document at the same canonical path, and `Merge`
-  keeps each version's entry as its winner wrote it. A version's download answer, archive, zip or file comes from the first member
-  that holds it, by calling that member's handler on `rq.Member(&m)` and rewriting the URLs of the answer to the virtual repository's,
-  with a grant for them ([Q-TF-69](../spec/formats/terraform.md#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
+  member's list as the member answers it, a remote member's list is its stored document at the same canonical path, joined as the
+  remote answers it (table below), and `Merge` keeps each version's entry as its winner wrote it. A version's download answer, archive,
+  zip or file comes from the first member that holds it, by calling that member's handler on `rq.Member(&m)` and rewriting the
+  member's own URLs in the answer to the virtual repository's, with a grant for them
+  ([Q-TF-69](../spec/formats/terraform.md#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
 - **The first member is the resolution order's.** Local members first, then remote members, each in member order: the engine's
   source rule (tier, position), the same order the archive tier walks
   ([Q-TF-67](../spec/formats/terraform.md#q-tf-67--the-first-member-is-the-first-in-the-resolution-order-local-members-first)).
@@ -169,6 +171,16 @@ flowchart LR
 - **A first version is checked and claims.** The publish asks `Resolver.ShadowCheck` before it stores anything; the commit claims the
   name exactly (`AutoClaim`) and records both in `package.published`, and a shadowing a manager approved in
   `repository.remote_package_shadowed`.
+
+A remote member that serves modules (R-TF-017) composes through the same paths, with nothing of its own in the virtual repository:
+
+| Read | What the remote member contributes |
+|---|---|
+| Version list | Its stored document at `VersionsDocumentPath`; `Merge` adds the versions it holds and drops those its delivery rules refuse (`remoteEntries` over `heldEntries`, its `tf_versions` rows), and `parseList` passes over a version the protocol does not accept, so the virtual lists what the remote lists when addressed. Left out (list unreadable): its held versions alone, with the same rules |
+| Download answer | Its `download` handler on `rq.Member`; `ownArchive` rewrites the location only when it is the member's own archive address of the version, with a fresh grant; any other location (a `git::` address, another registry's archive URL) passes unchanged (Q-TF-60) |
+| Archive | `Resolver.Artifact` at `ArchivePath`: local members, remote caches, then the remote's fetch, which its adapter maps to codeload by the stored download answer; stored without the top directory (Q-TF-61). Over two remote members the cache tier may serve the later one's archive ([H-3049](../security/terraform.md#h-3049--over-two-remote-members-a-module-versions-archive-can-come-from-the-later-members-cache)) |
+| Shadowing check | `Engine.Probe` asks the upstream's version list of the name: a first version of a name it serves needs `manage`. "Not served" without a request (Q-REPO-538) only when the upstream names no modules.v1 |
+| Same name in a local member | Merges with the remote's versions only while no claim takes the name (`local.autoClaim` off, no manual claim); otherwise the local member's first version claims the name and the remote's versions leave the virtual repository |
 
 ## The signing key
 
@@ -314,8 +326,8 @@ constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
 | Unit | [internal/formats/terraform/rotation_test.go](../../internal/formats/terraform/rotation_test.go) | milliseconds | the two fixture zips and the two fixture keys of `openpgptest` (the second is the next key) |
 | Unit | [mirror_verify_test.go](../../internal/formats/terraform/mirror_verify_test.go), [remote_fixture_test.go](../../internal/formats/terraform/remote_fixture_test.go), the kit's remote checks | under 1 s | a generated release of a few hundred bytes signed by the fixture key and by a stray key |
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote) (shard c) | 10.95 s for the package | the stub registry of [test/terraformstub](../../test/terraformstub) in process: one provider, two platforms, zips of a few hundred bytes |
-| Unit and kit | [virtual_test.go](../../internal/formats/terraform/virtual_test.go), [virtual_fixture_test.go](../../internal/formats/terraform/virtual_fixture_test.go) (check 5), `TestR_REPO_065_WhatAProbeOfTheMirrorIsThroughAVirtualRepository` | milliseconds | version lists of three members, a few hundred bytes |
-| Integration | [test/integration/terraformvirtual](../../test/integration/terraformvirtual) (shard d) | 3.5 to 5.6 s for the package [V, 2026-12-11, three runs] | two local members and a remote member of the stub registry, the fixture archives and zips, one zip of the stub; a replica of role `all` with an endpoint bound to the virtual repository and one of role `api` |
+| Unit and kit | [virtual_test.go](../../internal/formats/terraform/virtual_test.go), [virtual_fixture_test.go](../../internal/formats/terraform/virtual_fixture_test.go) (check 5), `TestR_REPO_065_WhatAProbeOfTheMirrorIsThroughAVirtualRepository` | milliseconds | version lists of three members, a few hundred bytes; a remote member's two held rows and one delivery rule; the location table of `ownArchive` |
+| Integration | [test/integration/terraformvirtual](../../test/integration/terraformvirtual) (shard d) | 5.6 to 6.8 s for the package, the remote module member's four cases ([modules_test.go](../../test/integration/terraformvirtual/modules_test.go)) 0.32 to 0.43 s together [V, 2026-12-11, three runs] | three local members, a remote member of the stub registry and one of the stub as registry.terraform.io and codeload.github.com (DialOverride), two virtual repositories, the fixture archives and zips, one zip and one archive of the stub (about 300 bytes); a replica of role `all` with an endpoint bound to the virtual repository and one of role `api` |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
 | Unit and kit | `remote_modules_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location table |
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) (shard c) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 300 bytes |
