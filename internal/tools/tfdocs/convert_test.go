@@ -34,8 +34,8 @@ func TestR_TFP_002_TheDocumentationsSchemaIsTerraformsForm(t *testing.T) {
 	if doc.FormatVersion != "1.0" || !ok {
 		t.Fatalf("format %q, providers %v", doc.FormatVersion, len(doc.Schemas))
 	}
-	if len(q.Resources) != 6 || len(q.DataSources) != 4 {
-		t.Errorf("%d resources and %d data sources, want 6 and 4", len(q.Resources), len(q.DataSources))
+	if len(q.Resources) != 6 || len(q.DataSources) != 6 {
+		t.Errorf("%d resources and %d data sources, want 6 and 6", len(q.Resources), len(q.DataSources))
 	}
 	for _, c := range []struct {
 		name string
