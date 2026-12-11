@@ -172,10 +172,6 @@ can already change what the repository serves. The Debian keys share it.
 Live with R-TF-006 (TF-4). The publish opens the primary key for one signature; Go cannot overwrite the parsed key's private values, so
 they stay in the replica's memory until they are collected. A reader of the process's memory (a core dump, a debugger, a swap file on a
 node without encrypted swap) can find it; such a reader already holds the key ring of that replica (H-3014).
-Live with TF-3, until TF-4. While the format stores modules alone it declares no signatures (signatures.md R-SIG-002), and the contract
-asks such a format to answer `GateNone` for every item (R-SIG-063, kit check 18): a repository whose owner sets `onlyVerified`
-(R-SIG-061) is accepted and still serves every module, unsigned as all modules are. TF-4 declares the provider signatures; from then on a
-module archive is an artifact the gate judges, and the gate refuses it.
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 

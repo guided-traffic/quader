@@ -1,21 +1,11 @@
 # Terraform provider
 
-Status: the core is built (TFP-3): the provider, its client, the shared rules of every resource, `quader_project`,
-`quader_project_member` and the data source `quader_project`; the repositories (TFP-4): `quader_repository` with its generated
-format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`; and the policies and CI
-mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`. The
-module, the release and the marker are not built; the spec's status line says which package brings each. Requirements:
-`quader_project_member` and the data source `quader_project`; and the repositories (TFP-4): `quader_repository` with its generated
-format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`; and the marker of what a
-pipeline writes (TFP-8, below). The policies and CI mappings, the module and the release are not built; the spec's status line says
-which package brings each. Requirements:
-mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`; and
-the release and the documentation (TFP-6). The module and the marker are not built; the spec's status line says which package brings
-each. Requirements:
-mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`; the
-module `quader-project` with the data sources `quader_ci_pick` and `quader_format`, its release archive, and the provisioning snippet
-(TFP-7). The release and the marker are not built; the spec's status line says which package brings each. Requirements:
-[terraform-provider.md](../spec/terraform-provider.md).
+Status: built (TFP-3 to TFP-8): the provider, its client and the shared rules of every resource; `quader_project`,
+`quader_project_member`, `quader_repository` with its generated format blocks and write-only password, `quader_project_policy`,
+`quader_project_ci_mapping` and `quader_ci_mapping`; the data sources `quader_project`, `quader_repository`,
+`quader_repository_defaults`, `quader_ci_issuer`, `quader_ci_pick` and `quader_format`; the release and the generated documentation
+(below); the module `quader-project` with its release archive and the provisioning snippet; and the marker of what a pipeline writes
+(below). Requirements: [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
 

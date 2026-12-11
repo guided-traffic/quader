@@ -175,26 +175,3 @@ area `endpoints` reads a repository on a replica of role `api` through the endpo
 (2.7 s). The e2e set `terraform` ([e2e.md](e2e.md#the-terraform-tests)) runs the rendered snippets with Terraform 1.5.7, the newest
 Terraform and the newest OpenTofu against `tf-registry.quader.localhost`: two modules and a two-platform provider, each client naming
 the repository's key ID; and the case of the download limits against `tf-limits.quader.localhost` (15.4 s of tests, under 3 KB).
-
-## What TFP-6 builds on
-
-- **TF-5's provider part:** the key panel reads `listTerraformSigningKeys` (above); the e2e set publishes with the multipart request
-  of R-TF-006 (the part names are free, the file names decide) and installs a two-platform provider.
-- **TFP-6 (the provider's release upload), built:** `PUT /api/terraform/<project>/<key>/upload/providers/<ns>/<type>/<version>`, multipart
-  with the zips (`terraform-provider-<type>_<version>_<os>_<arch>.zip`), `terraform-provider-<type>_<version>_manifest.json` and the
-  release's unsigned `…_SHA256SUMS`, which the upload compares with the bytes it received; `201` for a new version, `200` for the same
-  zips again, so a retried release step is safe. [terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh)
-  sends Quader's own provider as `quader/quader`; `TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts` runs it against this format's
-  handler ([terraform-provider.md](terraform-provider.md#the-release)).
-- **TF-5 (client surface), built for modules:** the CLI configuration expands no variable, so the snippets put the token into
-  `TF_TOKEN_<host>` or have the shell write the block with the token expanded; the e2e set proves that every client's request of a module
-  with upper case, `_` and `-` in its address reaches the folded package and that each client reads the archive through its grant; the
-  render set's budget names the creation, the setup (unbound and bound) and the module's versions. The provider's half (the platform
-  table, the signing-key panel, the provider snippets and e2e cases) is TF-5's next part.
-- **TFP-6 (the provider's release upload):** `PUT /api/terraform/<project>/<key>/upload/providers/<ns>/<type>/<version>`, multipart
-  with the zips as GoReleaser names them (`terraform-provider-<type>_<version>_<os>_<arch>.zip`),
-  `terraform-provider-<type>_<version>_manifest.json` and, when the release is signed, `…_SHA256SUMS` and `…_SHA256SUMS.sig`; `201`
-  for a new version, `200` for the same zips again, so a retried release step is safe.
-- **The setup's provider snippets (TF-5):** `<client>.publish.provider` uploads a GoReleaser `dist` directory as it is, every zip, the
-  manifest and the publisher's `SHA256SUMS` and signature where they exist; the release step of TFP-6 can run it unchanged but for the
-  address and the version.

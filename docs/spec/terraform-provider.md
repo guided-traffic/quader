@@ -1,14 +1,12 @@
 # Terraform provider
 
-Status: specified 2026-12-10; the provider's core is built (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version warning of
-R-TFP-002, the data source `quader_project` of R-TFP-010) and the repositories (TFP-4: R-TFP-007, R-TFP-008, the repository data
-sources of R-TFP-010), the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010), and the
-release and the documentation (TFP-6: R-TFP-002); the rest is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17, Q-TFP-21 to
-Q-TFP-27 and Q-TFP-35 to Q-TFP-38 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
-sources of R-TFP-010), the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010), and the module
-and the provisioning snippet (TFP-7: R-TFP-011, R-TFP-012, the data sources `quader_ci_pick` and `quader_format` of R-TFP-010); the rest
-is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17, Q-TFP-21 to Q-TFP-27 and Q-TFP-40 to Q-TFP-43 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
-[terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
+Status: specified 2026-12-10 and built by 2026-12-11: the provider's core (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version
+warning of R-TFP-002), the repositories (TFP-4: R-TFP-007, R-TFP-008), the policies and CI mappings (TFP-5: R-TFP-009), the release and
+the documentation (TFP-6: R-TFP-002), the module and the provisioning snippet (TFP-7: R-TFP-011, R-TFP-012), the marker of what a
+pipeline writes (TFP-8: R-TFP-013) and the data sources of R-TFP-010. The release publishes into the owner's installation once its
+settings are in place ([releasing.md](../developer/releasing.md#secrets-and-settings)). The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to
+Q-TFP-17, Q-TFP-21 to Q-TFP-27, Q-TFP-29 to Q-TFP-31, Q-TFP-35 to Q-TFP-38 and Q-TFP-40 to Q-TFP-43 are the development agent's,
+Q-TFP-10 to Q-TFP-12 the owner's. The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
 [authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-450, built in its server and API on 2026-12-10.
