@@ -1060,7 +1060,7 @@ Priority: **MVP** · Covers: OPS-032, OPS-012
 | `GET /api/v1/system/backups` | Runs from `backup_run`, newest first, cursor-paged: `id`, `operation`, `backupId`, `state`, `trigger`, `pod`, `quaderVersion`, `target`, `startedAt`, `heartbeatAt`, `leaseExpired`, `finishedAt`, `snapshotAt`, `progress`, `result`, `error` |
 | `GET /api/v1/system/backups/{runId}` | One run |
 | `GET /api/v1/system/backups/summary` | Status of the backup job: `expectedIntervalSeconds`, `lastSuccessAt`, `overdue`, the last failure, the active run, the stored backups and the retention that produced them (R-BAK-016), the target, the restore origin, the manual-run command (`backup.manual_run`, R-BAK-011) and `verification`, the newest verification of the target (R-BAK-019) |
-| `GET /api/v1/system/backups/verifications` | The verifications from `backup_verification`, newest first, cursor-paged (Q-BAK-85) |
+| `GET /api/v1/system/backups/verifications` | The verifications from `backup_verification`, newest first, cursor-paged (Q-BAK-85); each with `blobs`, the blobs its findings name by their SHA-256, size, number of items and first item, so the screen names a blob by the file that holds it ([Q-API-525](api-and-ui.md#q-api-525--a-verifications-findings-carry-the-blobs-they-name-a-builds-version-its-build-time)) |
 
 The replicas read only `backup_run`, `backup_verification`, `system_state` and their configuration; they never hold
 target credentials, so the API shows runs and what the newest listing run recorded, not the

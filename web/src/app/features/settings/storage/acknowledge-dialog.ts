@@ -9,6 +9,8 @@ import { TimePipe } from '../../../shared/time-pipe';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { formatSize } from '../../packages/format-size';
+import { blobName } from '../../../shared/blob-name';
+import { HashDetails, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
 import { reasonWord, sourceWord } from './storage-history';
 
 /** The longest note the API takes (R-STOR-111). */
@@ -21,7 +23,7 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
  */
 @Component({
   selector: 'quader-storage-acknowledge-dialog',
-  imports: [Busy, DialogClose, DialogTitle, ErrorNotice, TextField, TimePipe],
+  imports: [Busy, DialogClose, DialogTitle, ErrorNotice, HashDetails, TextField, TimePipe],
   template: `
     <h2 quaderDialogTitle i18n="@@storage.ack.title">Acknowledge the damaged copy?</h2>
     <form (submit)="submit($event)" novalidate>
@@ -34,8 +36,9 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
         <dl class="facts">
           <dt i18n="@@storage.ack.copy">Copy</dt>
           <dd>
-            <span translate="no">{{ finding.connection }}</span> · <code translate="no">{{ finding.sha256.slice(0, 12) }}</code> ·
-            {{ size(finding.storedSize) }}
+            <!-- The copy by the file that holds it, its digest behind the button (R-UI-283). -->
+            <span translate="no">{{ name }}</span> · <span translate="no">{{ finding.connection }}</span> · {{ size(finding.storedSize) }}
+            <quader-hash-details [hashes]="hashes" [label]="hashLabel" />
           </dd>
           <dt i18n="@@storage.ack.found">Found</dt>
           <dd>{{ finding.detectedAt | time }} · {{ source }} · {{ reason }}</dd>
@@ -80,6 +83,9 @@ export class AcknowledgeDialog {
   private readonly ref = inject<DialogRef<StorageFinding, AcknowledgeDialog>>(DialogRef);
 
   protected readonly size = formatSize;
+  protected readonly name = blobName(this.finding.items[0] ?? null);
+  protected readonly hashes = [sha256Fact(this.finding.sha256)];
+  protected readonly hashLabel = checksumsOf(this.name);
   protected readonly source = sourceWord(this.finding.source);
   protected readonly reason = reasonWord(this.finding.reason);
   protected readonly note = signal(this.finding.acknowledged?.note ?? '');

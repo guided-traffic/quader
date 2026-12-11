@@ -1,3 +1,4 @@
+import { keyOwnerName } from '../../shared/signatures/key-name';
 import { formatTime } from '../../shared/time-format';
 import { TimePipe } from '../../shared/time-pipe';
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, resource } from '@angular/core';
@@ -9,6 +10,7 @@ import { formatSize } from '../../features/packages/format-size';
 import { valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../../shared/ui/hash-details';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { SignatureBadge } from './signature-badge';
 import {
@@ -65,7 +67,7 @@ export interface SignatureReportView {
 @Component({
   selector: 'quader-signature-report',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTable, TimePipe, Disclosure, SignatureBadge, TimeAgo],
+  imports: [DataTable, TimePipe, Disclosure, HashDetails, SignatureBadge, TimeAgo],
   templateUrl: './signature-report.html',
   styleUrl: './signature-report.scss',
 })
@@ -75,6 +77,28 @@ export class SignatureReport {
   private readonly locale = inject(LOCALE_ID);
 
   readonly report = input.required<SignatureReportView>();
+
+  /** A signer Quader knows nothing of but its key's identifiers (R-UI-283): never named by them. */
+  protected readonly unknownKey = $localize`:@@sig.key.unknown:An unknown key`;
+
+  /** A signature's key, whole, behind the button: its fingerprint and the key ID it names, where they differ. */
+  protected keyHashes(e: Pick<SignatureEntry, 'fingerprint' | 'keyId' | 'issuedBy'>): readonly HashFact[] {
+    const facts: HashFact[] = [];
+    const fingerprint = e.fingerprint ?? e.issuedBy?.fingerprint;
+    if (fingerprint) facts.push(fingerprintFact(fingerprint));
+    if (e.keyId && e.keyId !== fingerprint) facts.push(e.issuedBy ? keyIdFact(e.keyId, $localize`:@@signing.fact.keyid:npm key ID`) : keyIdFact(e.keyId));
+    return facts;
+  }
+
+  protected keyLabel(e: Pick<SignatureEntry, 'signer' | 'issuedBy'>): string {
+    return fingerprintsOf(e.issuedBy ? this.identityName(e) : (e.signer ?? this.unknownKey));
+  }
+
+  /** The signing identity of this installation's own signature by its common name, else its organisation, else the whole subject. */
+  protected identityName(e: Pick<SignatureEntry, 'issuedBy'>): string {
+    const subject = e.issuedBy?.subject ?? '';
+    return keyOwnerName(subject) ?? subject;
+  }
   /** The format of the artifact: Debian's sentence, and the kinds a version without a signature names. */
   readonly format = input.required<string>();
   readonly level = input<2 | 3>(2);

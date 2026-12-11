@@ -10,12 +10,10 @@ import { ServerAddress } from '../../core/server-address';
 import { SessionStore } from '../../core/session-store';
 import { CodeWindow } from '../../shared/code/code-window';
 import { Confirm } from '../../shared/confirm-dialog';
-import { CopyButton } from '../../shared/copy-button';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import {
-  groupedDigest,
   signingDaysLeft,
   signingKeyTypeText,
   signingRefusalParts,
@@ -24,6 +22,7 @@ import {
   signingValidity,
 } from '../../shared/signatures/signing-words';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../../shared/ui/hash-details';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -59,7 +58,7 @@ import { TechnicalDetails } from '../../shared/technical-details';
  */
 @Component({
   selector: 'quader-signing-identity',
-  imports: [Loading, Busy, CodeWindow, CopyButton, DataTable, TimePipe, DecimalPipe, Disclosure, ErrorNotice, NgTemplateOutlet, TechnicalDetails, TimeAgo, Unavailable],
+  imports: [Loading, Busy, CodeWindow, DataTable, TimePipe, DecimalPipe, Disclosure, ErrorNotice, HashDetails, NgTemplateOutlet, TechnicalDetails, TimeAgo, Unavailable],
   templateUrl: './signing-identity.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -206,15 +205,12 @@ export class SigningIdentitySection {
   protected readonly chainUrl = SIGNING_CHAIN_URL;
   protected readonly rootUrl = SIGNING_TRUSTED_ROOT_URL;
   protected readonly principal = personName;
-  protected readonly grouped = groupedDigest;
   protected readonly keyTypeText = signingKeyTypeText;
   protected readonly stateText = signingStateText;
   protected readonly sourceText = signingSourceText;
   protected readonly refusalParts = signingRefusalParts;
   protected readonly previousCaption = $localize`:@@signing.prev.caption:Previous signing identities`;
   protected readonly previousHint = $localize`:@@signing.prev.hint:Identities that signed before. Their npm signatures stay valid until you retire them.`;
-  protected readonly copyFingerprint = $localize`:@@signing.copy-fingerprint:Copy fingerprint`;
-  protected readonly copyKeyId = $localize`:@@signing.copy-keyid:Copy npm key ID`;
   protected readonly copyRequest = $localize`:@@signing.copy-request:Copy request`;
 
   constructor() {
@@ -252,6 +248,16 @@ export class SigningIdentitySection {
 
   protected daysLeft(i: SigningIdentity): number {
     return signingDaysLeft(i, this.now());
+  }
+
+  /** The identity's fingerprint and npm's key ID, whole, behind the button beside its subject (R-UI-283). */
+  protected hashes(i: Pick<SigningIdentity, 'fingerprint' | 'npmKeyId'>): readonly HashFact[] {
+    const facts = [fingerprintFact(i.fingerprint, $localize`:@@signing.fact.fingerprint:Fingerprint (SHA-256)`)];
+    return i.npmKeyId ? [...facts, keyIdFact(i.npmKeyId, $localize`:@@signing.fact.keyid:npm key ID`)] : facts;
+  }
+
+  protected hashesLabel(i: Pick<SigningIdentity, 'subject'>): string {
+    return fingerprintsOf(this.commonName(i.subject));
   }
 
   /** The common name of a subject, the identity's name in a list; the whole subject when it has none. */

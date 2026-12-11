@@ -25,7 +25,7 @@ export interface HashFact {
     </button>
     <ng-template #card>
       <dl class="hash-facts">
-        @for (h of hashes(); track h.label) {
+        @for (h of hashes(); track $index) {
           <dt>{{ h.label }}</dt>
           <dd><code translate="no">{{ h.value }}</code><quader-copy-button class="on-line" [value]="h.value" [label]="h.copyLabel" [quiet]="true" /></dd>
         }
@@ -81,6 +81,26 @@ export class HashDetails {
 /** The label of a thing's checksums button: "Checksums of model.gguf". */
 export function checksumsOf(name: string): string {
   return $localize`:@@hash.details.of:Checksums of ${name}:name:`;
+}
+
+/** The label of a key's button: "Fingerprints of Debian archive keys". */
+export function fingerprintsOf(name: string): string {
+  return $localize`:@@hash.fingerprints.of:Fingerprints of ${name}:name:`;
+}
+
+/** A key's fingerprint, whole (an OpenPGP key's, a certificate's or a public key's SHA-256). */
+export function fingerprintFact(value: string, label = $localize`:@@hash.fingerprint:Fingerprint`): HashFact {
+  return { label, value, copyLabel: $localize`:@@hash.copy-fingerprint:Copy fingerprint` };
+}
+
+/** A key's identifier as a client names it (an OpenPGP key ID, npm's key ID). */
+export function keyIdFact(value: string, label = $localize`:@@hash.key-id:Key ID`): HashFact {
+  return { label, value, copyLabel: $localize`:@@hash.copy-key-id:Copy key ID` };
+}
+
+/** The source revision a build was made from. */
+export function revisionFact(value: string): HashFact {
+  return { label: $localize`:@@hash.revision:Revision`, value, copyLabel: $localize`:@@hash.copy-revision:Copy revision` };
 }
 
 /** A digest with its algorithm (an image's manifest, a layer): "Digest". */

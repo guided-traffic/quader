@@ -31,6 +31,14 @@
   display: block;
 }
 
+// A blob by the file that holds it, its checksums button at the end of the name's line (R-UI-283); a path breaks anywhere.
+.blob-name {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-1);
+  overflow-wrap: anywhere;
+}
+
 // A state's badge on a line of its own is as wide as its words, not the cell.
 .lines > :is(.ok, .warn, .bad) {
   justify-self: start;

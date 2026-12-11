@@ -504,6 +504,19 @@ describe('The backups screen: the verification of the target (R-UI-048, R-BAK-01
     expect(getComputedStyle(detail.querySelector('ul')!).overflowY).not.toMatch(/auto|scroll/);
   });
 
+  it('R-UI-283 a missing pool object is named by the file that holds it with its size, else as a blob no artifact holds; its digest is behind the button', async () => {
+    const { root, fixture } = await renderScreen(BackupsPage);
+    rows(root)[1]!.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const items = [...root.querySelectorAll('[data-testid="verification-findings"] li')];
+    expect(text(items[0]!)).toContain('inventory-0.3.0.tgz in web/npm-local · 18');
+    expect(text(items[1]!)).toContain('A blob no artifact holds');
+    for (const li of items) {
+      expect(text(li)).not.toMatch(/[0-9a-f]{12}/);
+      expect(li.querySelector('quader-hash-details button')).not.toBeNull();
+    }
+  });
+
   it('R-UI-048 R-UI-042 an opened failed verification shows the sentence, the code and the server\'s message', async () => {
     const { root, fixture } = await renderScreen(BackupsPage, {
       setup: (get) =>

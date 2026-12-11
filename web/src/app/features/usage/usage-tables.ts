@@ -97,7 +97,7 @@ export class UsageByRepositoryTable {
             } @else if (r.credential.kind === 'certificate') {
               <span class="token">
                 <span i18n="@@usage.credential.certificate">Client certificate</span>
-                <code class="secondary" translate="no">{{ r.credential.serial }}</code>
+                <code class="secondary" translate="no" data-not-hash>{{ r.credential.serial }}</code>
               </span>
             } @else {
               <span class="token">

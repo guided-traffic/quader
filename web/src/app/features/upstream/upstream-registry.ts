@@ -39,7 +39,7 @@ import { MalwareApi } from '../../api/malware-api';
 import { ScannerList, SystemApi } from '../../api/system-api';
 import { ScannerReplicas } from '../../shared/scanner/scanner-replicas';
 import { scannerGroup } from '../../shared/scanner/scanner-model';
-import { groupedFingerprint } from '../repositories/deb-signing-keys';
+import { HashDetails, fingerprintFact, fingerprintsOf } from '../../shared/ui/hash-details';
 import { UpstreamTestResultView } from '../repositories/upstream-test-result';
 import { AccountAgainAnswer, AccountAgainData, AccountAgainDialog } from './account-again-dialog';
 import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../../shared/value-list';
@@ -97,6 +97,7 @@ function needsAccount(e: ApiError): boolean {
   selector: 'quader-upstream-registry',
   imports: [Busy, Loading, 
     ClientCommand,
+    HashDetails,
     DistributionMark,
     TimePipe,
     Disclosure,
@@ -770,7 +771,10 @@ export class UpstreamRegistry {
 
   protected hostOf = hostOf;
   /** A key's fingerprint in groups of four, as the signing keys of a repository show it. */
-  protected readonly grouped = groupedFingerprint;
+  protected readonly fingerprintsOf = fingerprintsOf;
+  protected fingerprint(value: string): ReturnType<typeof fingerprintFact> {
+    return fingerprintFact(value);
+  }
 
   protected readonly storedHint = $localize`:@@upstream.password.stored:A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.`;
 

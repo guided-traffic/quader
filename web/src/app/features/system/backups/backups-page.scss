@@ -153,6 +153,13 @@ tr.expansion > td {
     font-weight: 600;
   }
 
+  // A blob by its file and size, its checksums button at the end of the line (R-UI-283).
+  .object {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--quader-space-1);
+  }
+
   .muted {
     color: var(--quader-text-muted);
   }

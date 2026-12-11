@@ -11326,10 +11326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-197 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+198 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 197 questions</summary>
+<summary>Q-API: 198 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11530,6 +11530,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-503](spec/api-and-ui.md#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change) | The file search needs a name, a checksum or a selective glob, and sorts by the ladder, the name or the last change | Decided by the development agent on 2026-12-06 (plan of the file search, §2.7, §2.8) | (a) `name`, `checksum` or a glob with a literal (a whole first segment with `repository`, or 3 characters in its last segment) required; dates and the scope only narrow; `sort` `relevance` (default), `name`, `modifiedAt`, `-modifiedAt` | — |
 | [Q-API-506](spec/api-and-ui.md#q-api-506--every-create-takes-an-idempotency-key-but-the-scim-protocols-and-a-named-list-not-built-yet) | Every create takes an Idempotency-Key, but the SCIM protocol's and a named list not built yet | Decided by the development agent on 2026-12-10 in building R-CI-040 for the Terraform provider, which sends the key on every create (R-TFP-004) | (a) The eleven now, the rest on a named list with its reason, held by a test | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-API-513](spec/api-and-ui.md#q-api-513--the-local-section-of-a-repository-document-is-a-schema-of-its-own) | The `local` section of a repository document is a schema of its own | Decided by the development agent on 2026-12-10 (the Terraform provider's repository resource) | (a) `LocalSettings` with `packageOwnership`, `ownershipDomain`, `autoClaim` and no other member | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-API-525](spec/api-and-ui.md#q-api-525--a-verifications-findings-carry-the-blobs-they-name-a-builds-version-its-build-time) | A verification's findings carry the blobs they name; a build's version its build time | Decided by the development agent on 2026-12-11 (UI-HASH2) | (a) `BackupVerification.blobs`: per distinct SHA-256 that a finding's object names, its size, the number of items that hold it and its first item (live before trashed, then by project, repository and path), read in one query for the page; `SystemInfo.version.buildTime` | — |
 
 </details>
 
@@ -15427,10 +15428,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-987 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+991 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 987 questions</summary>
+<summary>Q-UI: 991 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16421,6 +16422,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1962](spec/api-and-ui.md#q-ui-1962--a-versions-details-a-repositorys-details-and-an-imports-log-are-detail-places) | A version's Details, a repository's Details and an import's log are detail places | Decided by the development agent on 2026-12-11 | (a) The tab **Details** of a version and of a repository and an Ansible import's messages carry `data-detail`: their hashes (an image's digest, a commit's hash, a key's fingerprint and key ID, the archive's SHA-256 a message names) stay | — |
 | [Q-UI-1963](spec/api-and-ui.md#q-ui-1963--a-malware-find-is-named-by-its-file-an-images-part-by-its-image) | A malware find is named by its file, an image's part by its image | Decided by the development agent on 2026-12-11 | (a), [malware-find-words.ts](../web/src/app/features/vulnerabilities/malware-find-words.ts). | — |
 | [Q-UI-1964](spec/api-and-ui.md#q-ui-1964--a-nuget-versions-source-commit-is-a-link-by-its-word-its-hash-a-fact-of-details) | A NuGet version's source commit is a link by its word, its hash a fact of Details | Decided by the development agent on 2026-12-11 | (a) The row of links says **Commit** (the whole hash its title), linking where the host is known; the hash whole among the package details | — |
+| [Q-UI-1967](spec/api-and-ui.md#q-ui-1967--a-key-is-named-by-its-owners-words-its-fingerprint-behind-the-button) | A key is named by its owner's words, its fingerprint behind the button | Decided by the development agent on 2026-12-11 | (a), `keyOwnerName` of [key-name.ts](../web/src/app/shared/signatures/key-name.ts). | — |
+| [Q-UI-1968](spec/api-and-ui.md#q-ui-1968--a-stored-blob-is-named-by-the-file-that-holds-it) | A stored blob is named by the file that holds it | Decided by the development agent on 2026-12-11 | (a), [blob-name.ts](../web/src/app/shared/blob-name.ts); (b) is the follow-up should two layers of one image need telling apart on these screens. | — |
+| [Q-UI-1969](spec/api-and-ui.md#q-ui-1969--a-build-is-named-by-its-version-and-build-date-the-analysers-image-and-database-by-theirs) | A build is named by its version and build date, the analyser's image and database by theirs | Decided by the development agent on 2026-12-11 | (a) The version and "built 11.12.2026" (the build time the binary carries), the revision behind the button; a failed image by its name, else "An image", the manifest's digest behind the button; the database in use as "The database of 11.12.2026" by its build date, its digest behind the button | — |
+| [Q-UI-1970](spec/api-and-ui.md#q-ui-1970--an-audit-entry-is-named-by-the-artifact-it-acts-on) | An audit entry is named by the artifact it acts on | Decided by the development agent on 2026-12-11 | (a), `pathWords` of [audit-target.ts](../web/src/app/features/audit/audit-target.ts). | — |
 
 </details>
 

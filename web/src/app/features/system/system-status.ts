@@ -43,6 +43,7 @@ import { TechnicalDetails } from '../../shared/technical-details';
 import { SystemRefresh } from './system-refresh';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { HashDetails, HashFact, revisionFact } from '../../shared/ui/hash-details';
 
 /** Automatic refresh interval with a pause control (R-UI-038, WCAG 2.2.2). */
 export const REFRESH_INTERVAL_MS = 15_000;
@@ -65,14 +66,23 @@ export const PRIMARY_DISAGREEMENT_GRACE_MS = 30_000;
  */
 @Component({
   selector: 'quader-system-status',
-  imports: [Busy, Loading, DataTable, TimePipe, ErrorNotice, JobProgress, JobTable, NoValue, ScannerReplicas, TasksCard, TechnicalDetails],
+  imports: [Busy, Loading, DataTable, TimePipe, ErrorNotice, HashDetails, JobProgress, JobTable, NoValue, ScannerReplicas, TasksCard, TechnicalDetails],
   templateUrl: './system-status.html',
   styleUrl: './system-status.scss',
 })
 export class SystemStatus {
-  /** The first twelve characters of a source revision; the full hash is its title (Q-UI-570). */
-  protected shortRevision(revision: string): string {
-    return /^[0-9a-f]{13,}$/.test(revision) ? revision.slice(0, 12) : revision;
+  /** The time the build was made, null for a build that does not know it (`unknown`). */
+  protected builtAt(buildTime: string): string | null {
+    return Number.isNaN(Date.parse(buildTime)) ? null : buildTime;
+  }
+
+  /** The revision a build was made from, whole, behind the button beside its version (R-UI-283). */
+  protected revision(value: string): HashFact {
+    return revisionFact(value);
+  }
+
+  protected buildLabel(version: string): string {
+    return $localize`:@@system.install.revision-of:Revision of Quader ${version}:version:`;
   }
 
   /** The replicas of a role or pool in the shared data table, which stacks where its columns do not fit (no sideways scroll at 390 px). */

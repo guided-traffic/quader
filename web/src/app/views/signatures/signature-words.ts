@@ -469,9 +469,3 @@ export function originWords(o: SignatureOrigin): string {
       return $localize`:@@sig.origin.user:Uploaded by ${name}:name:`;
   }
 }
-
-/** A shortened fingerprint or digest for a list: its first and last characters. */
-export function shortFingerprint(value: string): string {
-  const v = value.replace(/^sha256:/i, '');
-  return v.length > 20 ? `${v.slice(0, 8)}…${v.slice(-8)}` : v;
-}

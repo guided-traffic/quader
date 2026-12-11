@@ -7,6 +7,8 @@ import { asApiError } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { Disclosure } from '../../../shared/ui/disclosure';
+import { HashDetails, HashFact, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
+import { blobName } from '../../../shared/blob-name';
 import { formatSize } from '../../packages/format-size';
 
 /** The blobs no connection holds whole that the list shows; the operator check lists every one. */
@@ -14,21 +16,22 @@ export const DAMAGED_SHOWN = 20;
 
 /**
  * The blobs no connection holds whole (storage.md R-STOR-027, R-STOR-052; api-and-ui.md R-UI-263, moved from R-UI-196 with Q-UI-935):
- * a closed section of Availability while there is one, because such a blob is not served until a copy returns. Each with its digest,
- * its state, the state of each copy and the first item that references it; a holder of `settings:write` checks one again, which reads
+ * a closed section of Availability while there is one, because such a blob is not served until a copy returns. Each by the file that
+ * holds it with its size, its digest behind the checksums button (R-UI-283), its state, the state of each copy and the first item that references it; a holder of `settings:write` checks one again, which reads
  * every copy and writes no object (audited as `storage.blob.rechecked`).
  */
 @Component({
   selector: 'quader-storage-damaged-blobs',
-  imports: [Busy, DataTable, Disclosure, RouterLink],
+  imports: [Busy, DataTable, Disclosure, HashDetails, RouterLink],
   template: `
     @let d = page();
     <quader-disclosure [heading]="caption" [hint]="hint" [count]="d.items.length" [level]="3">
       <quader-data-table [caption]="caption" [columns]="columns()">
         @for (b of d.items; track b.sha256) {
           <tr>
-            <th scope="row" translate="no">
-              <code [attr.title]="b.sha256">{{ short(b.sha256) }}</code>
+            <!-- The blob by the file that holds it, its size under it; its digest behind the button (R-UI-283). -->
+            <th scope="row">
+              <span class="blob-name"><span translate="no">{{ name(b) }}</span><quader-hash-details [hashes]="[digest(b)]" [label]="hashLabel(b)" /></span>
               <span class="secondary">{{ size(b.size) }}</span>
             </th>
             <td>
@@ -123,8 +126,17 @@ export class DamagedBlobs {
   protected readonly rechecked = signal<ReadonlyMap<string, readonly DamagedBlobCopy[]>>(new Map());
   protected readonly checking = signal<string | null>(null);
 
-  protected short(sha256: string): string {
-    return sha256.slice(0, 12);
+  /** The blob as a person knows it: the first file that holds it, else a blob no artifact holds (R-UI-283). */
+  protected name(b: DamagedBlob): string {
+    return blobName(b.items[0]);
+  }
+
+  protected digest(b: DamagedBlob): HashFact {
+    return sha256Fact(b.sha256);
+  }
+
+  protected hashLabel(b: DamagedBlob): string {
+    return checksumsOf(this.name(b));
   }
 
   protected moreItems(b: DamagedBlob): number {
@@ -154,7 +166,7 @@ export class DamagedBlobs {
   }
 
   protected checkLabel(b: DamagedBlob): string {
-    return $localize`:@@storage.damaged.check-label:Check the copies of ${this.short(b.sha256)}:digest: again`;
+    return $localize`:@@storage.damaged.check-label:Check the copies of ${this.name(b)}:blob: again`;
   }
 
   /** Reads the blob's copies again (R-STOR-027) and shows the states the server answered; writes no object. */
@@ -165,8 +177,8 @@ export class DamagedBlobs {
       this.rechecked.update((m) => new Map(m).set(b.sha256, out.copies));
       this.notifier.status(
         out.contentStatus === 'ok'
-          ? $localize`:@@storage.damaged.checked-ok:A connection holds ${this.short(b.sha256)}:digest: whole again.`
-          : $localize`:@@storage.damaged.checked-still:No connection holds ${this.short(b.sha256)}:digest: whole yet.`,
+          ? $localize`:@@storage.damaged.checked-ok:A connection holds ${this.name(b)}:blob: whole again.`
+          : $localize`:@@storage.damaged.checked-still:No connection holds ${this.name(b)}:blob: whole yet.`,
       );
     } catch (e) {
       this.failureToasts.alert(asApiError(e));

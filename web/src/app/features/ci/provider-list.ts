@@ -48,7 +48,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
           <td>
             @if (p.connect === 'app') {
               <ng-container i18n="@@ci.providers.app">App</ng-container>
-              <code class="secondary client" translate="no">{{ p.clientId }}</code>
+              <code class="secondary client" translate="no" data-not-hash>{{ p.clientId }}</code>
             } @else {
               <ng-container i18n="@@ci.providers.token">Pasted token</ng-container>
             }

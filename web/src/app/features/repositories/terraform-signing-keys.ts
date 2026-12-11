@@ -8,6 +8,7 @@ import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
+import { formatTime } from '../../shared/time-format';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -47,6 +48,11 @@ export function terraformKeyErrorText(error: ApiError): string | null {
     default:
       return null;
   }
+}
+
+/** When a key was created, the name a dialog gives it: its fingerprint is a detail of the list on the tab Details (R-UI-283). */
+function keyDate(k: TerraformSigningKey): string {
+  return formatTime(k.keyCreatedAt, { part: 'date' });
 }
 
 /** The sentence of the provider versions a next key has not signed. */
@@ -366,7 +372,7 @@ export class TerraformSigningKeys {
     const answer = await this.confirm.ask({
       title: $localize`:@@terraform.keys.promote.title:Promote the next key`,
       lines: [
-        $localize`:@@terraform.keys.promote.line1:The next key ${groupedFingerprint(k.fingerprint)}:fingerprint: becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.`,
+        $localize`:@@terraform.keys.promote.line1:The next key, created ${keyDate(k)}:date:, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.`,
         $localize`:@@terraform.keys.promote.line2:Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.`,
       ],
       confirmLabel: $localize`:@@terraform.keys.promote.confirm:Promote`,
@@ -384,7 +390,7 @@ export class TerraformSigningKeys {
     const answer = await this.confirm.ask({
       title: $localize`:@@terraform.keys.remove.title:Remove the next key`,
       lines: [
-        $localize`:@@terraform.keys.remove.line1:The next key ${groupedFingerprint(k.fingerprint)}:fingerprint: stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.`,
+        $localize`:@@terraform.keys.remove.line1:The next key, created ${keyDate(k)}:date:, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.`,
       ],
       confirmLabel: $localize`:@@terraform.keys.remove.confirm:Remove the key`,
     });

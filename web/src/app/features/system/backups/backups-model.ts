@@ -1,4 +1,5 @@
 import { BackupRun, BackupSummary, BackupVerification, BACKUP_ACTIVE_STATES } from '../../../api/backups-api';
+import { blobName } from '../../../shared/blob-name';
 
 /** How a status badge looks: the class of `.badge`, the Material icon and the word (R-UI-048: icon and text). */
 export interface StateView {
@@ -223,6 +224,25 @@ export function verificationFindings(v: BackupVerification): readonly Verificati
     const str = (k: string): string => (typeof r[k] === 'string' ? (r[k] as string) : '');
     return [{ kind: str('kind'), backupId: str('backupId'), object: str('object'), detail: str('detail') || null }];
   });
+}
+
+/** What a finding names: a blob by the file that holds it with its size and its digest for the button, else the target's object. */
+export interface FindingObject {
+  readonly name: string;
+  readonly sha256: string | null;
+  readonly size: number | null;
+}
+
+/**
+ * A finding's object as a person knows it (R-UI-283): a pool object is a blob, named by the first file of the installation that holds
+ * it ("inventory-0.3.0.tgz in web/npm-local") or as a blob no artifact holds, with its size where the installation still stores it; its
+ * digest is a detail. The target's other objects (its marker, a backup's files) are named by their key.
+ */
+export function findingObject(v: Pick<BackupVerification, 'blobs'>, f: Pick<VerificationFinding, 'object'>): FindingObject {
+  const hex = /^(?:sha256:)?([0-9a-f]{64})(?:\.[a-z0-9-]+)?$/.exec(f.object)?.[1];
+  if (!hex) return { name: f.object, sha256: null, size: null };
+  const held = v.blobs.find((b) => b.sha256 === hex);
+  return { name: blobName(held?.item), sha256: hex, size: held?.size ?? null };
 }
 
 /** The backup IDs a verification's result lists under `key`: the backups it verified, or those retention deleted meanwhile. */

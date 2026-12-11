@@ -141,17 +141,11 @@
   list-style: none;
 
   li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--quader-space-1);
     margin-block-end: var(--quader-space-1);
-  }
-
-  code {
     overflow-wrap: anywhere;
-  }
-
-  .secondary {
-    display: block;
-    color: var(--quader-text-muted);
-    font-size: var(--quader-text-muted-size);
   }
 }
 

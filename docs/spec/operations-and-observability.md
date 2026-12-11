@@ -767,7 +767,7 @@ replica registry (R-OPS-003) holds the per-replica view of every replica.
   "installationId": "0b7c3f5e-…",
   "incarnation": "5d10e2a4-…",
   "answeredBy": {"replica": "quader-api-6f9c7d8b5-x2v4q", "role": "api"},
-  "version": {"version": "0.3.0", "revision": "4f1c2a9e0d7b…", "goVersion": "go1.27.5"},
+  "version": {"version": "0.3.0", "revision": "4f1c2a9e0d7b…", "buildTime": "2026-12-11T09:12:00Z", "goVersion": "go1.27.5"},
   "baseUrl": "https://quader.example.com",
   "baseUrlSource": "config",
   "maintenanceMode": "normal",

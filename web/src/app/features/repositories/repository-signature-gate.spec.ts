@@ -87,15 +87,15 @@ describe('The gate of a repository in its settings (R-SIG-074, R-SIG-061)', () =
     expect(text(root.querySelector('[data-testid="gate-state"]')!)).toContain('1,000 of 1,000 artifacts pass. 0 are refused. Refused downloads');
   });
 
-  it('R-SIG-074 chosen anchors list the scope with kind, source and fingerprint, and a removed reference in red', async () => {
+  it('R-SIG-074 chosen anchors list the scope with kind, source and the owner of the key, never its fingerprint, and a removed reference in red', async () => {
     const { root } = await section({ onlyVerified: true, anchors: ['installation/company-ca', 'installation/gone-key'] });
     const rows = [...root.querySelectorAll('[data-testid="gate-anchor-list"] li')].map((li) =>
       [...li.querySelectorAll('.choice-text > span')].map((x) => text(x)).join(' '),
     );
     expect(rows).toEqual([
-      'Company code signing CA CA certificate · Added by an administrator · CN=Example Code Signing CA, O=Example GmbH',
-      'Release key OpenPGP key · Added by an administrator · C0FFEE00…00000000',
-      "Team web signing key Public key · Added by the project's Owner · CN=Example Code Signing CA, O=Example GmbH",
+      'Company code signing CA CA certificate · Added by an administrator · Example Code Signing CA',
+      'Release key OpenPGP key · Added by an administrator',
+      "Team web signing key Public key · Added by the project's Owner · Example Code Signing CA",
       'Trust anchor not in use (removed or switched off) installation/gone-key',
     ]);
     const ticked = [...root.querySelectorAll<HTMLInputElement>('[data-testid="gate-anchor-list"] input')].map((i) => i.checked);

@@ -330,9 +330,10 @@
                 } @else {
                   <ul class="keys">
                     @for (k of keyList; track k.fingerprint) {
+                      <!-- A key by its user ID; its fingerprint behind the button, to compare with the archive's (R-UI-283). -->
                       <li>
-                        <code translate="no" [attr.title]="k.fingerprint">{{ grouped(k.fingerprint) }}</code>
-                        <span class="secondary" translate="no">{{ k.userId }}</span>
+                        <span translate="no">{{ k.userId }}</span>
+                        <quader-hash-details [hashes]="[fingerprint(k.fingerprint)]" [label]="fingerprintsOf(k.userId)" />
                       </li>
                     }
                   </ul>

@@ -124,7 +124,7 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-Compare the fingerprints the repository shows with the ones the archive publishes. When the archive adds a signing key, add it first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
+Compare the fingerprints behind the fingerprint button beside each key with the ones the archive publishes. When the archive adds a signing key, add it first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
 
 In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what your clients ask for: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. A mirror of `deb.debian.org` needs package patterns that start with a literal part, or a storage limit. The installation's timings are the keys of [`deb`](../reference/configuration.md#deb).
 

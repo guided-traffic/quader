@@ -5,9 +5,11 @@ import { DataTable, TableColumn } from '../ui/data-table';
 import { NoValue } from '../ui/no-value';
 import { Switch } from '../ui/switch';
 import { TimeAgo } from '../ui/time-ago';
-import { anchorKindWords, anchorScopeWords, shortFingerprint } from '../../views/signatures/signature-words';
+import { anchorKindWords, anchorScopeWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
+import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../ui/hash-details';
 import { Unavailable } from '../ui/unavailable';
+import { keyOwnerName } from './key-name';
 
 /**
  * What a row of the table may offer: its switch, its removal, or nothing. `fixed` offers both unavailable, with the reason as their
@@ -34,7 +36,7 @@ export interface AnchorRowControls {
 @Component({
   selector: 'quader-anchor-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, DataTable, DecimalPipe, NoValue, Switch, TimeAgo, Unavailable],
+  imports: [Busy, DataTable, DecimalPipe, HashDetails, NoValue, Switch, TimeAgo, Unavailable],
   template: `
     <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="anchors().length === 0" [emptyText]="emptyText()" group="trust-anchors">
       @for (a of anchors(); track a.id) {
@@ -42,7 +44,15 @@ export interface AnchorRowControls {
         <tr [class.off]="!a.applied">
           <th scope="row">
             <span class="icon-name-text">
-              <span translate="no">{{ a.title }}</span>
+              <!-- The anchor by its name, its material by its owner's words; the fingerprints behind the button (R-UI-283). -->
+              <span class="anchor-title"
+                ><span translate="no">{{ a.title }}</span>
+                @if (fingerprints(a); as facts) {
+                  @if (facts.length > 0) {
+                    <quader-hash-details [hashes]="facts" [label]="fingerprintsLabel(a)" />
+                  }
+                }</span
+              >
               @if (identifies(a); as id) {
                 <span class="secondary anchor-id" translate="no">{{ id }}</span>
               }
@@ -116,6 +126,11 @@ export interface AnchorRowControls {
     .icon-name-text > .secondary {
       display: block;
     }
+    .anchor-title {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: var(--quader-space-1);
+    }
     .word {
       color: var(--quader-text-muted);
     }
@@ -168,10 +183,25 @@ export class AnchorTable {
       const who = a.sigstore.identity ?? a.sigstore.identityPattern ?? '';
       return [a.sigstore.issuer, who].filter((v) => v !== '').join(' · ');
     }
-    const first = a.fingerprints[0];
-    if (!first) return a.key;
-    const more = a.fingerprints.length > 1 ? ` +${a.fingerprints.length - 1}` : '';
-    return `${first.subject ?? shortFingerprint(first.value)}${more}`;
+    const keys = a.fingerprints.length;
+    const named = a.fingerprints.map((f) => keyOwnerName(f.subject)).find((n) => n !== null);
+    if (named) return keys > 1 ? `${named} +${keys - 1}` : named;
+    return keys > 1 ? $localize`:@@sig.anchor.keys:${keys}:count:\u00a0keys` : '';
+  }
+
+  /** The fingerprints of the anchor's material, each whole; a Sigstore identity's trust root is a name, not a fingerprint. */
+  protected fingerprints(a: SignatureAnchor): readonly HashFact[] {
+    const keys = a.fingerprints.filter((f) => f.kind !== 'sigstore');
+    return keys.flatMap((f, i) => {
+      const name = keyOwnerName(f.subject) ?? (keys.length > 1 ? $localize`:@@sig.anchor.key-n:Key ${i + 1}:n:` : $localize`:@@hash.fingerprint:Fingerprint`);
+      const fact = fingerprintFact(f.value, name);
+      // npm's key ID of a public key is the name its signatures carry: a hash, so a detail beside the fingerprint.
+      return f.subject && keyOwnerName(f.subject) === null ? [fact, keyIdFact(f.subject, $localize`:@@sig.anchor.npm-key-id:npm key ID`)] : [fact];
+    });
+  }
+
+  protected fingerprintsLabel(a: SignatureAnchor): string {
+    return fingerprintsOf(a.title);
   }
 
   /** The first expiry of the anchor's material. */

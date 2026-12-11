@@ -429,9 +429,10 @@ describe('Audit log', () => {
       expect(pull.querySelector('td.action .action-key')).toBeNull();
       expect(target.textContent).toContain('12.8\u00a0KiB');
       expect(pull.querySelector('td.nowrap .secondary')?.textContent?.trim()).toBe('for 12\u00a0s');
-      // The anonymous pull names no tag: its first item's digest, cut to 12 hex digits.
+      // The anonymous pull names no tag: it was pulled "by digest", the digest a detail of its items (R-UI-283).
       const anon = rows.find((r) => r.textContent?.includes('2\u00a0items'))!;
-      expect(anon.querySelector('.target-line.subject .minor')?.textContent).toBe('sha256:003200320032');
+      expect(anon.querySelector('.target-line.subject .minor')?.textContent).toBe('by digest');
+      expect(anon.querySelector('th.target')?.textContent).not.toMatch(/[0-9a-f]{12}/);
       // The event before the unit is the event's row as before, without a chevron.
       expect(rows.at(-1)!.querySelector('[aria-expanded]')).toBeNull();
       await expectAccessible(root);
@@ -449,7 +450,7 @@ describe('Audit log', () => {
         const items = () => [...root.querySelectorAll('.download-items tbody tr')];
         expect(items()).toHaveLength(10);
         expect(items()[0]!.querySelector('th a')?.textContent).toBe('acme/app/_tags/1.4.0');
-        expect(items()[0]!.querySelector('code')?.getAttribute('title')).toBe('0'.repeat(64));
+        expect(items()[0]!.querySelector('th quader-hash-details button')).not.toBeNull();
         const all = root.querySelector<HTMLAnchorElement>('.download-items a.all-items')!;
         expect(all.textContent?.trim()).toBe('All 13\u00a0items');
         (items()[1]!.querySelector('button.link') as HTMLButtonElement).click();
@@ -577,11 +578,14 @@ describe('Audit log', () => {
       await settle(fixture);
       const items = [...root.querySelectorAll('.download-items tbody tr')];
       expect(items).toHaveLength(4);
-      expect(items[0]!.querySelector('th a')?.textContent).toContain('acme/app/_blobs/sha256:');
+      // A layer is named by the image it is part of, its digest behind the button (R-UI-283).
+      expect(items[0]!.querySelector('th a')?.textContent).toBe('Part of image acme/app');
+      expect(items[0]!.querySelector('th quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of Part of image acme/app');
       const published = items[3]!.querySelector('th')!;
       expect(published.querySelector('a')).toBeNull();
       expect(published.querySelector('.item-act')?.textContent?.trim()).toBe('Package version published 1.4.0');
-      expect(items[3]!.querySelector('code')?.getAttribute('title')).toBe(sha(9));
+      expect(published.querySelector('quader-hash-details button')).not.toBeNull();
+      for (const item of items) expect(item.textContent).not.toMatch(/[0-9a-f]{12}/);
       expect(root.querySelector('.download-items a.all-items')).toBeNull();
       await expectAccessible(root);
     });

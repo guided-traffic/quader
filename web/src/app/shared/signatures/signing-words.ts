@@ -38,11 +38,6 @@ export function signingKeyTypeText(type: SigningIdentity['keyType']): string {
   }
 }
 
-/** A SHA-256 in groups of four, the way an administrator compares it with the CA's record. */
-export function groupedDigest(hex: string): string {
-  return hex.replace(/(.{4})(?=.)/g, '$1 ');
-}
-
 /**
  * The check a refusal of R-SIG-045 names, in plain words (R-SIG-055): the server writes `<its detail> (<check>)` into a field error of
  * the upload and the import, and into the refused pair of the Helm values' files (R-SIG-046). Null for a check this UI does not know.

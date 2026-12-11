@@ -112,7 +112,9 @@ describe('The section Integrity (R-UI-265)', () => {
     expect(list.querySelectorAll('tbody tr').length).toBe(1);
     expect(text(list)).toContain('Download · Not found');
     expect(text(list)).toContain('No other copy');
-    expect(text(list)).toContain('lodash/-/lodash-4.17.21.tgz');
+    // The blob by the file that holds it, its digest behind the button (R-UI-283).
+    expect(text(list)).toContain('lodash-4.17.21.tgz in web/npm-local');
+    expect(text(list)).not.toMatch(/[0-9a-f]{12}/);
     expect(text(list)).toContain('+ 2 more');
     button(list, 'All').click();
     await settle(fixture);
@@ -122,7 +124,7 @@ describe('The section Integrity (R-UI-265)', () => {
     expect(text(list)).toContain('Lifecycle rule removed it.');
     expect(text(list)).toContain('Repaired');
     // A resolved finding has no act: neither Check again nor Acknowledge.
-    expect(list.querySelectorAll('tbody tr')[2]!.querySelector('button')).toBeNull();
+    expect(list.querySelectorAll('tbody tr')[2]!.querySelector('td.actions button')).toBeNull();
   });
 
   it('R-UI-265 with no open finding the list shows All; an empty period says so', async () => {

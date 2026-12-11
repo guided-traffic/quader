@@ -74,6 +74,17 @@ dd {
   overflow-wrap: break-word;
 }
 
+// The build by its version and date, its revision's button at the end of the line (R-UI-283).
+dd.build {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-1);
+
+  .muted {
+    color: var(--quader-text-muted);
+  }
+}
+
 // A narrow card puts each term above its value (G4-09): beside "Licences of the bundled software", as wide as its longest term,
 // "3rdpartylicenses.txt" and a replica's name broke inside their words at 390 px.
 @container (max-width: 26rem) {

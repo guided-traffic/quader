@@ -11,6 +11,8 @@ import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { formatSize } from '../../packages/format-size';
+import { blobName } from '../../../shared/blob-name';
+import { HashDetails, HashFact, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
 import { AcknowledgeDialog } from './acknowledge-dialog';
 import { FindingState, findingState, findingStateWord, findingTone, periodColumns, reasonWord, sourceWord } from './storage-history';
 
@@ -22,14 +24,14 @@ export type FindingsShown = 'open' | 'all';
 
 /**
  * The findings of the period in the section Integrity (api-and-ui.md R-UI-265, Q-UI-1604; storage.md R-STOR-108, R-STOR-111): each
- * copy found damaged with when, the connection, the blob by its short digest and the first item behind it, its bytes, what found it and
+ * copy found damaged with when, the connection, the blob by the first item that holds it (its digest behind the checksums button), its bytes, what found it and
  * why, and its state. **Open** is the default while open findings exist, otherwise **All** (Q-UI-1603). A holder of `settings:write`
  * has **Check again** (reads every copy whole now, writes no object) and **Acknowledge** (records that a person knows of it, repairs
  * nothing, Q-STOR-530) on an unresolved finding (Q-UI-1606). The list grows the page (R-UI-215) and reads again in place (R-UI-213).
  */
 @Component({
   selector: 'quader-storage-findings',
-  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, RouterLink, TimePipe],
+  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, DataTable, HashDetails, RouterLink, TimePipe],
   template: `
     <div class="findings-head">
       <h3 class="sub-heading" id="storage-findings-heading" i18n="@@storage.findings.heading">Findings</h3>
@@ -58,22 +60,26 @@ export type FindingsShown = 'open' | 'all';
         <tr>
           <th scope="row" class="when">{{ f.detectedAt | time }}</th>
           <td class="wrap" translate="no">{{ f.connection }}</td>
-          <!-- The digest on its line, the first item that holds the blob under it; a path breaks anywhere (R-UI-174). -->
+          <!-- The blob by the first item that holds it, a path breaking anywhere (R-UI-174); its digest behind the button (R-UI-283). -->
           <td class="item-cell lines-cell">
             <div class="lines">
-              <code class="line" translate="no" [attr.title]="f.sha256">{{ f.sha256.slice(0, 12) }}</code>
-              @if (f.items[0]; as i) {
-                <span class="line">
-                  @if (i.trashed) {
-                    <span class="secondary" translate="no">{{ i.project }}/{{ i.repository }}: {{ i.path }}</span>
+              <span class="line blob-name">
+                <span>
+                  @if (f.items[0]; as i) {
+                    @if (i.trashed) {
+                      <span class="secondary" translate="no">{{ name(f) }}</span>
+                    } @else {
+                      <a [routerLink]="itemLink(i)" translate="no">{{ name(f) }}</a>
+                    }
+                    @if (f.itemCount > 1) {
+                      &ngsp;<span class="secondary" i18n="@@storage.findings.more-items">+ {{ f.itemCount - 1 }}&nbsp;more</span>
+                    }
                   } @else {
-                    <a [routerLink]="itemLink(i)" translate="no">{{ i.project }}/{{ i.repository }}: {{ i.path }}</a>
-                  }
-                  @if (f.itemCount > 1) {
-                    &ngsp;<span class="secondary" i18n="@@storage.findings.more-items">+ {{ f.itemCount - 1 }}&nbsp;more</span>
+                    {{ name(f) }}
                   }
                 </span>
-              }
+                <quader-hash-details [hashes]="[digest(f)]" [label]="hashLabel(f)" />
+              </span>
             </div>
           </td>
           <td class="figure">{{ size(f.storedSize) }}</td>
@@ -217,12 +223,25 @@ export class FindingsList {
     return findingTone(st, f.unavailable);
   }
 
+  /** The blob by the first file that holds it, "inventory-0.3.0.tgz in web/npm-local", or "A blob no artifact holds" (R-UI-283). */
+  protected name(f: StorageFinding): string {
+    return blobName(f.items[0] ?? null);
+  }
+
+  protected digest(f: StorageFinding): HashFact {
+    return sha256Fact(f.sha256);
+  }
+
+  protected hashLabel(f: StorageFinding): string {
+    return checksumsOf(this.name(f));
+  }
+
   protected itemLink(i: StorageFinding['items'][number]): string[] {
     return ['/projects', i.project, 'repositories', i.repository, 'files', ...i.path.split('/')];
   }
 
   protected actionsLabel(f: StorageFinding): string {
-    return $localize`:@@storage.findings.actions-label:Actions for the damaged copy of ${f.sha256.slice(0, 12)}:digest: on ${f.connection}:connection:`;
+    return $localize`:@@storage.findings.actions-label:Actions for the damaged copy of ${this.name(f)}:blob: on ${f.connection}:connection:`;
   }
 
   /** **Check again** (R-STOR-027): reads every copy of the blob whole now; the finding follows what the copy is then. */
@@ -232,8 +251,8 @@ export class FindingsList {
       const out = await this.api.recheck(f.sha256);
       this.notifier.status(
         out.contentStatus === 'ok'
-          ? $localize`:@@storage.findings.checked-ok:A connection holds ${f.sha256.slice(0, 12)}:digest: whole.`
-          : $localize`:@@storage.findings.checked-still:No connection holds ${f.sha256.slice(0, 12)}:digest: whole yet.`,
+          ? $localize`:@@storage.findings.checked-ok:A connection holds ${this.name(f)}:blob: whole.`
+          : $localize`:@@storage.findings.checked-still:No connection holds ${this.name(f)}:blob: whole yet.`,
       );
       await this.refresh();
       this.changed.emit();

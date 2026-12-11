@@ -6656,9 +6656,9 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
 - **The page** ([R-UI-164](#r-ui-164--system-status-jobs-and-backups-are-the-tabs-of-one-page)): `/admin/system` is the tab
   **Status** of the page **System status**, beside **Jobs** (`/admin/system/jobs`) and **Backups** (`/admin/system/backups`,
   R-UI-048); the header's **Pause automatic refresh** and **Refresh now** act on the tab that is shown.
-- Cards from `GET /api/v1/system/info` and `/system/replicas`: version and revision (its first twelve characters, the full hash
-  their title, [Q-UI-570](#q-ui-570--a-hash-in-running-text-is-its-short-form-with-the-whole-as-its-title)), with a link to the notices of the
-  bundled software of the same build (Q-UI-144); base URL and
+- Cards from `GET /api/v1/system/info` and `/system/replicas`: the build by its version and its build date, the revision behind its
+  checksums button ([Q-UI-1969](#q-ui-1969--a-build-is-named-by-its-version-and-build-date-the-analysers-image-and-database-by-theirs)),
+  with a link to the notices of the bundled software of the same build (Q-UI-144); base URL and
   source; the maintenance mode, as a row only while it is not `normal` (Q-OPS-156); database (server version, schema version against the supported ones);
   scheduled tasks (`/system/tasks`: next run, last outcome) with "Run now", which runs on a
   `worker` replica; recent jobs (`/system/jobs`) with cancel.
@@ -9275,8 +9275,8 @@ Acceptance criteria:
   `lint-rules.test.mjs`); the app passes it.
 - Unit tests: the jobs' state, the audit outcome and a replica's state are badges whose word starts with a capital; the replica
   cell has no `.wrap`; the list of every project's repositories and the token lists pin no column; the audit key holds `<wbr>` after each
-  dot only; a target known by name shows it with the identifier as the title; the system status shows the revision's twelve
-  characters with the hash as the title and the schema version apart from its badge; the dashboard's CPU and Memory are rows of
+  dot only; a target known by name shows it with the identifier as the title; the system status names the build by its version and
+  build date with the revision behind its button (R-UI-283) and the schema version apart from its badge; the dashboard's CPU and Memory are rows of
   the card's list; the endpoints' sentence is the header's; a check box is a direct child of its `.check-row`.
 - `layout-rules.spec.ts` reads the shared stylesheets and holds the rules of Q-UI-562, Q-UI-563, Q-UI-575 and Q-UI-576.
 - Looked at in the running UI (not rendered by the builder, who had no render stack): the screens of the list in the report of
@@ -14240,7 +14240,11 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | Details of a version and a repository (a digest, a key ID, a fingerprint), an import's log | `package-version-oci-*`, `package-version-terraform-provider`, `repository-terraform-details`, `package-version-ansible*` | allowed, marked (Q-UI-1962) |
 | A request ID beside a failure | `cli-login`, `device`, `policy`, `repositories-unavailable`, `repository-failures`, uploads | no hash, marked (Q-UI-1961) |
 | The reader's checksum query echoed back | `search-results-files-checksum`, `search-results-files-copies` | the reader's words, not found |
-| Keys, stored blobs, a build's revision and audit entries, mostly of the admin and security area | see [H-3074](#h-3074--keys-stored-blobs-and-builds-are-still-named-by-their-hash) | left for a second pass |
+| A key by its fingerprint or key ID: a signature's key, a Debian release's signer, a trust anchor, the signing identity, an upstream's archive keys, the Terraform key to promote | `package-version-signatures`, `admin-settings-signatures`, `admin-settings-signing`, `failure-signature-root`, `admin-upstream-registry`, `failure-upstream-registry`, `repository-terraform-keys` | by its owner's words, the fingerprint behind the button (Q-UI-1967) |
+| A stored blob by its digest: the damaged blobs, the findings and their dialog, a backup verification's missing objects | `admin-settings-storage`, `admin-system-backups-verification` | by the file that holds it (Q-UI-1968) |
+| An audit entry by a digest: a layer's or a manifest's path, a pull by digest, the items' column **SHA-256**, a blob resource | `admin-audit-rows`, `admin-audit-data-keys`, `audit-search*`, `security-audit-search*` | by the image it is part of, "by digest", the button (Q-UI-1970) |
+| A build by its revision; the analyser's image and database by their digests | `admin-system*`, `failure-system-valkey`, `admin-settings-vulnerabilities*` | by version and date (Q-UI-1969) |
+| An event's and a trace's IDs, a CI provider's client ID, a caller certificate's serial | `admin-audit-event`, `ci-providers`, `admin-usage-caller-certificate` | no hash, marked (Q-UI-1961) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
@@ -14248,15 +14252,26 @@ Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/la
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) in three engines; `commit-name.spec.ts`, `package-detail.spec.ts`,
 `package-version.spec.ts`, `files-views.spec.ts`, `malware-finds.spec.ts`.
 
+Built (UI-HASH2, the second pass that closed H-3074): [key-name.ts](../../web/src/app/shared/signatures/key-name.ts) (a key's
+owner, Q-UI-1967); [blob-name.ts](../../web/src/app/shared/blob-name.ts) (a stored blob and a file named by its digest, Q-UI-1968);
+`buildTime` of the system information's version and `blobs` of a backup verification (Q-API-525). Tests: `key-name.spec.ts`,
+`blob-name.spec.ts`, `audit-log.spec.ts`, `backups-page.spec.ts`, `system-status.spec.ts`, the storage, signing and vulnerability
+settings' specs; Go: `TestSystemInfo`, `TestR_UI_283_TheBlobsAVerificationsFindingsName` and the verifications' API test; integration:
+`TestR_UI_283_AVerificationsBlobsAreNamedByTheFilesThatHoldThem` (test/integration/backup).
+
 Acceptance criteria:
 
 - Fixtures (`make ui-layout-test`, Chromium, Firefox and WebKit, under a second each): the owner's picture (a model's commits by their
   short hash in a row's name and in a heading) is found; every shape is found; a hash in a detail place, in an address, in a name the user
   gave, and a request ID marked `data-not-hash` are not; the summary of a disclosure is no detail place.
 - Unit (milliseconds): a model's commit is named by its refs, else "formerly main", else its date; the lists name a model's latest commit
-  by the package's latest refs; a file's, an image's and an image part's hashes open from the checksums button.
-- Rendered (rule 11): the screens of the table above show no finding `hash-primary`, both schemes, both languages where the screen has
-  German.
+  by the package's latest refs; a file's, an image's and an image part's hashes open from the checksums button; a key is named by its
+  user ID, its certificate's common name, else its organisation, and never by a subject that is a hash; a stored blob by its first
+  holder and repository, a part or a manifest of an image by its image, none as "A blob no artifact holds".
+- Go (milliseconds): the system information's version carries the build time; a verification's `blobs` name each finding's blob once,
+  with its size and first item, an unheld one without an item.
+- Rendered (rule 11): every screen shows no finding `hash-primary`, both schemes, both languages where the screen has German; the
+  renders hold no list of exempt screens.
 
 ## Deferred
 
@@ -22715,6 +22730,19 @@ create of the service in the caller's transaction.
 `importSigningIdentity`, `createDebSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
 
 **Applied in the spec:** R-API-014.
+### Q-API-525 · A verification's findings carry the blobs they name; a build's version its build time
+
+Status: **Decided by the development agent** on 2026-12-11 (UI-HASH2); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `BackupVerification.blobs`: per distinct SHA-256 that a finding's object names, its size, the number of items that hold it and its first item (live before trashed, then by project, repository and path), read in one query for the page; `SystemInfo.version.buildTime` (chosen) | The screen names what it shows from the answer it reads | One query per page; the digest stays in the answer | The answer grows by the blobs of the findings |
+| (b) The screen asks the storage API per finding | No schema change | One request per finding; a reader of the backups may not read storage |
+
+**Choice:** (a). **Applied in the spec:** backup-and-restore.md (the API table), operations-and-observability.md R-OPS-004 (the example).
+Code: `api/openapi.yaml` (`HeldBlob`, `BackupVerification.blobs`, `SystemInfo.version.buildTime`), `VerificationBlobHolders` of
+`internal/meta/postgres/queries/backup_verification.sql`.
+
 ### Q-API-513 · The `local` section of a repository document is a schema of its own
 
 Status: **Decided by the development agent** on 2026-12-10 (the Terraform provider's repository resource); it stands until the owner
@@ -38438,6 +38466,55 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selecte
 **Choice:** (a). Supersedes the commit's text of [Q-UI-1362](#q-ui-1362--the-repositorys-branch-and-commit-link-only-where-the-page-knows-the-hosts-addresses).
 **Applied:** R-UI-283; [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts).
 
+### Q-UI-1967 · A key is named by its owner's words, its fingerprint behind the button
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An OpenPGP key by its user ID; an X.509 certificate by its common name, else its organisation; a trust anchor by its name with its keys' owners beside it; a Terraform key by its created date; a key Quader knows nothing of as "An unknown key"; the fingerprints and key IDs behind `<quader-hash-details>`, each labelled by its key's owner (chosen) | Every screen names a key as the person who added it knows it | Two keys of one owner read alike; their dates and the button tell them apart |
+| (b) The short fingerprint beside the name | Tells two apart at a glance | The rule |
+
+**Choice:** (a), `keyOwnerName` of [key-name.ts](../../web/src/app/shared/signatures/key-name.ts). A subject that is itself a hash (an
+npm key's `SHA256:` ID, a hex fingerprint) names no owner, so an anchor of only such keys reads by its name and its kind. The API has no
+creation date of a key a signature names, so a signature by an unknown key reads "An unknown key", not by its role and date.
+**Applied:** R-UI-283.
+
+### Q-UI-1968 · A stored blob is named by the file that holds it
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) By the first item that holds it and its repository, "inventory-0.3.0.tgz in web/npm-local", with "+ 2 more" where several do; a file whose path ends in its digest by its image, "Part of image acme/app" or "Manifest of image acme/app"; a blob no item holds "A blob no artifact holds"; the SHA-256 behind the button (chosen) | Reads as the thing an administrator restores or deletes; the backup screen gets the holder from the API in one query per page | An image's part is not told apart from its image's other parts without the button |
+| (b) A layer by its place in a version ("Layer 2 of linux/arm64 of 1.4.0") | Tells layers apart | The server resolves no blob to a manifest and a tag for these screens; one lookup per blob through every manifest |
+
+**Choice:** (a), [blob-name.ts](../../web/src/app/shared/blob-name.ts); (b) is the follow-up should two layers of one image need telling
+apart on these screens. **Applied:** R-UI-283; backup-and-restore.md (the verifications' `blobs`).
+
+### Q-UI-1969 · A build is named by its version and build date, the analyser's image and database by theirs
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version and "built 11.12.2026" (the build time the binary carries), the revision behind the button; a failed image by its name, else "An image", the manifest's digest behind the button; the database in use as "The database of 11.12.2026" by its build date, its digest behind the button (chosen) | A development build "dev" is told apart by its date; an operator copies the revision with one click | A build without a stamped date shows no date |
+| (b) The version alone | Short | Two development builds read alike |
+
+**Choice:** (a). **Applied:** R-UI-283, R-UI-038 (the card's version).
+
+### Q-UI-1970 · An audit entry is named by the artifact it acts on
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A path that ends in a digest by its image ("Part of image acme/app", "Manifest of image acme/app"), the link still to the file; an image pulled by its digest "by digest"; the items' column **SHA-256** dropped for the button in the item's cell; a blob resource by its kind with its digest behind the button; the event's and the trace's IDs marked `data-not-hash` (chosen) | The log reads as what happened to which artifact | The digest of a pull by digest is one click away |
+| (b) Keep the digest in the log as the audit trail's own words | An auditor reads it off the screen | The rule; the export and the API keep every digest |
+
+**Choice:** (a), `pathWords` of [audit-target.ts](../../web/src/app/features/audit/audit-target.ts). The export and the API answer are
+unchanged. **Applied:** R-UI-283.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -38937,7 +39014,11 @@ resolves to), which the package list asks no format for today.
 
 ### H-3074 · Keys, stored blobs and builds are still named by their hash
 
-Stage: R-UI-283. The audit of 2026-12-11 found these beyond the screens UI-HASH changed (the version and package views, the lists, the
+Stage: R-UI-283. **Closed on 2026-12-11** by UI-HASH2 with option (a), one decision per kind: a key by its owner's words
+(Q-UI-1967), a stored blob by the file that holds it (Q-UI-1968), a build and the analyser's image and database by version and date
+(Q-UI-1969), an audit entry by the artifact it acts on (Q-UI-1970), and the values that are no hash marked. The render check
+`hash-primary` passes on every screen below with no exemption; the renders' list of exemptions is gone. What remains: an image's part
+is named by its image, not by its layer's place in a version (Q-UI-1968). The audit of 2026-12-11 found these beyond the screens UI-HASH changed (the version and package views, the lists, the
 search, the finds and the Hugging Face pages). Each is live on the renders named and shows a hash where R-UI-283 allows none:
 
 - **A key by its fingerprint or key ID**: a signature without a signer's name (the fact **Key** of a version's tab Signatures,
@@ -38952,10 +39033,7 @@ search, the finds and the Hugging Face pages). Each is live on the renders named
 - **No hash, unmarked**: an audit event's request and trace IDs (`admin-audit-event`), a CI provider's client ID (`ci-providers`), a
   caller certificate's serial (`admin-usage-caller-certificate`); each wants `data-not-hash`.
 
-The renders hold each by its screens and its element in `hashGaps` of [screens.ts](../../web/e2e/renders/screens.ts), so a hash
-anywhere else fails the check; an entry goes when its screen names the thing in a person's words. What would end it is a second pass with
-one decision per kind, the options weighed there: (a) a key named by its owner's words (its user
-ID, its certificate's subject, the anchor's name) with its fingerprint behind `<quader-hash-details>`, a blob by the files and versions
-that hold it, a build by its version and date, an audit entry by the artifact it acts on (recommended: the screens keep every value one
-click away and the rule holds without exceptions); (b) the admin area exempt as a technical place (cheapest, but the owner's "im UI immer
-ein Detail" names no exception).
+Before the close the renders held each by its screens and its element in a list of exemptions. The options were: (a) a key named by
+its owner's words with its fingerprint behind `<quader-hash-details>`, a blob by the files that hold it, a build by its version and date,
+an audit entry by the artifact it acts on (chosen); (b) the admin area exempt as a technical place (the owner's "im UI immer ein Detail"
+names no exception).

@@ -74,8 +74,19 @@
       <h2 id="card-install" i18n="@@system.install.heading">Installation</h2>
       <dl>
         <dt i18n="@@system.install.version">Version</dt>
-        <dd translate="no">
-          {{ i.version.version }}&ngsp;<code class="revision" [attr.title]="i.version.revision">{{ shortRevision(i.version.revision) }}</code>
+        <!-- The build by its version and its date; its revision behind the button (R-UI-283). -->
+        <dd class="build">
+          <span
+            ><span translate="no">{{ i.version.version }}</span>
+            @if (builtAt(i.version.buildTime); as built) {
+              <span class="muted">
+                &ngsp;·&ngsp;<ng-container i18n="@@system.install.built">built <time [attr.datetime]="built">{{ built | time: 'date' }}</time></ng-container></span
+              >
+            }</span
+          >
+          @if (i.version.revision !== 'unknown' && i.version.revision !== '') {
+            <quader-hash-details [hashes]="[revision(i.version.revision)]" [label]="buildLabel(i.version.version)" />
+          }
         </dd>
         <dt i18n="@@system.install.base-url">Base URL</dt>
         <dd translate="no">{{ i.baseUrl }}</dd>

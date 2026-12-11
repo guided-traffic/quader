@@ -7,7 +7,8 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { gateReasonWord, previewQuestion, previewReasonLines, previewRefused, previewStateLine } from '../../views/signatures/gate-words';
-import { anchorKindWords, anchorScopeWords, shortFingerprint } from '../../views/signatures/signature-words';
+import { anchorKindWords, anchorScopeWords } from '../../views/signatures/signature-words';
+import { keyOwnerName } from '../../shared/signatures/key-name';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { GateOrder, gateOrder } from './signature-gate-order';
@@ -17,7 +18,7 @@ import { Busy } from '../../shared/ui/busy';
 export interface GateAnchorOption {
   readonly ref: string;
   readonly title: string;
-  /** What identifies it: kind, where it comes from, the first fingerprint or subject. */
+  /** What identifies it: kind, where it comes from, the owner of its first named key. */
   readonly facts: string;
   /** It matches nothing now: switched off, or a project anchor while project anchors are switched off. */
   readonly off: boolean;
@@ -36,8 +37,8 @@ export function anchorOptions(
   stored: readonly string[],
 ): readonly GateAnchorOption[] {
   const option = (a: SignatureAnchor): GateAnchorOption => {
-    const first = a.fingerprints[0];
-    const id = first ? (first.subject ?? shortFingerprint(first.value)) : '';
+    // The material by its owner's words, never by its fingerprint (R-UI-283).
+    const id = a.fingerprints.map((f) => keyOwnerName(f.subject)).find((n) => n !== null) ?? '';
     return {
       ref: `${a.scope}/${a.key}`,
       title: a.title,

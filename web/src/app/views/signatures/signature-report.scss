@@ -75,6 +75,12 @@
 .sig-actions {
   margin-block: var(--quader-space-2);
 }
+/* A key by its name, its fingerprints' button at the end of the name's line (R-UI-283). */
+.sig-key {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-1);
+}
 /* A quiet action under a signature's facts starts its label at the section's edge, where the facts' terms start: the button's own
    padding and its border go into the gutter before it, and its hover shows there. */
 .sig-actions > .btn-tertiary {

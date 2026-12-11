@@ -300,7 +300,9 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
     const fold = section(root, 'availability').querySelector('quader-storage-damaged-blobs')!;
     fold.querySelector<HTMLButtonElement>('button')!.click();
     await settle(fixture);
-    expect(text(fold)).toContain('3a7bd3e2360a');
+    // The blob by the file that holds it, its digest behind the button (R-UI-283).
+    expect(text(fold)).toContain('left-pad-1.3.0.tgz in platform/npm-local');
+    expect(text(fold)).not.toContain('3a7bd3e2360a');
     expect(text(fold)).toContain('default: missing');
     expect(text(fold)).toContain('quader admin storage verify lists every one');
     fold.querySelector<HTMLButtonElement>('td.actions button')!.click();

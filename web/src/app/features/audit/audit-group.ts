@@ -44,8 +44,8 @@ export interface GroupSubject {
 
 /**
  * What a group's row names: the package and its version or tag, muted beside it; several versions by their number (a delete of a
- * package of five versions); an image pulled by its digest, which names no tag, by the digest of its first item, the manifest its
- * client asked for first (R-OPS-055); the unit alone where the events name no package (a folder of files); a run's removals of several
+ * package of five versions); an image pulled by its digest, which names no tag, as pulled "by digest", its digest a detail of its items
+ * (R-OPS-055, R-UI-283); the unit alone where the events name no package (a folder of files); a run's removals of several
  * units by the first and the number of the others (H-2343).
  */
 export function groupSubject(g: AuditGroup): GroupSubject {
@@ -59,8 +59,12 @@ export function groupSubject(g: AuditGroup): GroupSubject {
     return { name, reference, count: true, title: `${name} ${reference}` };
   }
   if (g.version) return { name, reference: versionText(g.version), count: false, title: `${name} ${g.version}` };
+  // An image pulled by its digest names no tag: "by digest", the digest itself a detail of the row's items (R-UI-283).
   const first = g.first[0]?.sha256;
-  if (first && g.package) return { name, reference: versionText(`sha256:${first}`), count: false, title: `${name} sha256:${first}` };
+  if (first && g.package) {
+    const reference = $localize`:@@audit.group.by-digest:by digest`;
+    return { name, reference, count: true, title: `${name} ${reference}` };
+  }
   return { name, reference: '', count: false, title: name };
 }
 

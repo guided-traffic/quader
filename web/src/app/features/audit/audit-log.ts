@@ -42,7 +42,8 @@ import { localAdministratorName } from '../../shared/access/local-administrator'
 import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
 import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
 import { AuditStrip } from './audit-strip';
-import { Target, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
+import { Target, eventTarget, groupTarget, pathWords, serviceAccountCommands } from './audit-target';
+import { HashDetails, checksumsOf, digestFact, sha256Fact } from '../../shared/ui/hash-details';
 
 /**
  * The kinds of resource the events name most (the `resource.type` of an event), offered by the filter's field; any other kind can be
@@ -118,6 +119,7 @@ export const DEFAULT_HORIZON = '24h';
     DataTable,
     ErrorNotice,
     FilterPanel,
+    HashDetails,
     ListHead,
     NoValue,
     PartsText,
@@ -382,12 +384,14 @@ export class AuditLog {
   protected act(g: AuditGroup): string {
     return actLabel(g.act);
   }
-  protected readonly copySha = $localize`:@@audit.copy-sha:Copy the SHA-256 digest`;
+  protected readonly pathWords = pathWords;
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly sha256Fact = sha256Fact;
+  protected readonly digestFact = digestFact;
   protected readonly itemsCaption = $localize`:@@audit.group.items-caption:The first items of the row, in the order they were written`;
   protected readonly itemColumns: readonly TableColumn[] = [
     { id: 'time', label: $localize`:@@audit.col.time:Time` },
     { id: 'item', label: $localize`:@@audit.download.col.item:Item` },
-    { id: 'sha256', label: $localize`:@@audit.download.col.sha256:SHA-256` },
     { id: 'size', label: $localize`:@@audit.download.col.size:Size`, numeric: true },
   ];
 
@@ -396,9 +400,15 @@ export class AuditLog {
     return r.group ? (r as AuditRow & { group: AuditGroup }) : null;
   }
 
-  /** A digest in its short form, `sha256:` and 12 hex digits (Q-UI-570). */
-  protected shortSha(sha: string): string {
-    return sha ? `${sha.slice(0, 12)}` : '';
+  /** The digest a path ends in (an image's layer, config or manifest), or null for a path a person named. */
+  protected pathDigest(path: string): string | null {
+    const last = path.slice(path.lastIndexOf('/') + 1);
+    return this.isDigest(last) ? last : null;
+  }
+
+  /** Whether an identifier is a digest: `sha256:` and 64 hex digits, or the 64 hex digits alone. */
+  protected isDigest(id: string): boolean {
+    return /^(?:sha256:)?[0-9a-f]{64}$/.test(id);
   }
 
   private readonly eventHeading = viewChild<ElementRef<HTMLElement>>('eventHeading');

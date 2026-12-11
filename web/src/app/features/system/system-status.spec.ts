@@ -39,12 +39,16 @@ async function render(setup?: (system: FakeSystemApi, enc: FakeEncryptionApi, se
 const text = (root: HTMLElement): string => root.textContent?.replace(/\s+/g, ' ') ?? '';
 
 describe('System status screen', () => {
-  it('R-UI-145 the version names the revision by its short form with the full hash as its title, and the schema version and its badge stand apart', async () => {
+  it('R-UI-283 the build is named by its version and its date, its revision a detail behind the button; the schema version and its badge stand apart', async () => {
     const revision = '3897aa47708f8a0c1b2d3e4f5a6b7c8d9e0f1a2b';
-    const { root } = await render((system) => (system.infoResult = sampleInfo({ version: { version: 'dev', revision, goVersion: 'go1.27.4' } })));
-    const code = root.querySelector('section[aria-labelledby="card-install"] code.revision')!;
-    expect(code.textContent!.trim()).toBe('3897aa47708f');
-    expect(code.getAttribute('title')).toBe(revision);
+    const { root } = await render(
+      (system) => (system.infoResult = sampleInfo({ version: { version: '0.42.0', revision, buildTime: '2026-12-10T09:12:00Z', goVersion: 'go1.27.4' } })),
+    );
+    const build = root.querySelector('section[aria-labelledby="card-install"] dd.build')!;
+    expect(build.textContent!.replace(/\s+/g, ' ')).toContain('0.42.0 · built');
+    expect(build.querySelector('time')!.getAttribute('datetime')).toBe('2026-12-10T09:12:00Z');
+    expect(build.textContent).not.toContain(revision.slice(0, 12));
+    expect(build.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Revision of Quader 0.42.0');
     const schema = [...root.querySelectorAll('section[aria-labelledby="card-db"] dd')][1]!;
     const badge = schema.querySelector('span.ok')!;
     expect(badge.firstElementChild!.classList).toContain('material-icons');

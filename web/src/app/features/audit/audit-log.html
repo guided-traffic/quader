@@ -334,19 +334,15 @@
                                      published, a version or a manifest a delete removed, a write allowed (R-OPS-056). -->
                                 <span class="item-act">{{ actionLabel(it.action) }}@if (it.version) {&ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="it.version" /></span>}</span>
                               } @else if (e.repository) {
-                                <a [routerLink]="fileLink(e.repository, it.path)" translate="no"><quader-parts-text [value]="it.path" [marks]="pathMarks" /></a>
+                                <!-- A file named by its digest is named by the image it is part of; the digest is a detail beside it (R-UI-283). -->
+                                <a [routerLink]="fileLink(e.repository, it.path)" translate="no"><quader-parts-text [value]="pathWords(it.path)" [marks]="pathMarks" /></a>
                               } @else {
-                                <span translate="no"><quader-parts-text [value]="it.path" [marks]="pathMarks" /></span>
+                                <span translate="no"><quader-parts-text [value]="pathWords(it.path)" [marks]="pathMarks" /></span>
+                              }
+                              @if (it.sha256) {
+                                <quader-hash-details [hashes]="[sha256Fact(it.sha256)]" [label]="checksumsOf(pathWords(it.path))" />
                               }
                             </th>
-                            <td class="item-sha">
-                              @if (it.sha256) {
-                                <code translate="no" [attr.title]="it.sha256">{{ shortSha(it.sha256) }}</code>
-                                <quader-copy-button class="on-line" [value]="it.sha256" [label]="copySha" />
-                              } @else {
-                                <quader-no-value />
-                              }
-                            </td>
                             <td class="num">{{ size({ size: it.size }) ?? '–' }}</td>
                           </tr>
                         }
@@ -433,16 +429,25 @@
                  line holds the slash alone (it stood on a line of its own beside a long path). -->
             <dd>
               <a [routerLink]="repositoryLink(e.repository)" translate="no">{{ e.repository }}</a
-              >@if (e.path) {<a [routerLink]="fileLink(e.repository, e.path)" translate="no">/{{ e.path }}</a>}
+              >@if (e.path) {<a [routerLink]="fileLink(e.repository, e.path)" translate="no">/{{ pathWords(e.path) }}</a>}
+              @if (e.path && pathDigest(e.path); as d) {
+                <quader-hash-details [hashes]="[digestFact(d)]" [label]="checksumsOf(pathWords(e.path))" />
+              }
             </dd>
           }
           @if (e.resource.type; as kind) {
             <!-- The resource: its kind and its identifier to copy, as the event's own IDs, for the filter by resource (Q-UI-998). -->
             <dt i18n="@@audit.detail.resource">Resource</dt>
             <dd>
-              <code translate="no">{{ kind }}{{ e.resource.id ? ' ' + e.resource.id : '' }}</code>
-              @if (e.resource.id; as id) {
-                <quader-copy-button class="on-line" [value]="id" [label]="copyResource" />
+              @if (e.resource.id && isDigest(e.resource.id)) {
+                <!-- A resource named by its digest (a blob) shows its kind; the digest is a detail to copy (R-UI-283). -->
+                <code translate="no">{{ kind }}</code>
+                <quader-hash-details [hashes]="[digestFact(e.resource.id)]" [label]="checksumsOf(kind)" />
+              } @else {
+                <code translate="no">{{ kind }}{{ e.resource.id ? ' ' + e.resource.id : '' }}</code>
+                @if (e.resource.id; as id) {
+                  <quader-copy-button class="on-line" [value]="id" [label]="copyResource" />
+                }
               }
             </dd>
           }
@@ -462,13 +467,14 @@
           }
           <dt i18n="@@audit.detail.event-id">Event ID</dt>
           <dd>
-            <code translate="no">{{ e.id }}</code>
+            <!-- The event's and the trace's IDs are identifiers, no hash of anything (R-UI-283). -->
+            <code translate="no" data-not-hash>{{ e.id }}</code>
             <quader-copy-button class="on-line" [value]="e.id" [label]="copyId" />
           </dd>
           @if (e.traceId) {
             <dt i18n="@@audit.detail.trace">Trace ID</dt>
             <dd>
-              <code translate="no">{{ e.traceId }}</code>
+              <code translate="no" data-not-hash>{{ e.traceId }}</code>
               <quader-copy-button class="on-line" [value]="e.traceId" [label]="copyTrace" />
             </dd>
           }

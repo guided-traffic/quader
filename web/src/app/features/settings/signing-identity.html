@@ -1,8 +1,9 @@
 <!-- The facts of an identity (R-SIG-056): what an administrator compares with the CA's record and with what a verifier names. -->
 <ng-template #facts let-i>
   <dl class="facts" [attr.data-testid]="'signing-facts-' + i.state">
+    <!-- The identity by its subject; its fingerprint and npm's key ID behind the button beside it (R-UI-283). -->
     <dt i18n="@@signing.fact.subject">Subject</dt>
-    <dd translate="no">{{ i.subject }}</dd>
+    <dd class="digest"><span translate="no">{{ i.subject }}</span><quader-hash-details [hashes]="hashes(i)" [label]="hashesLabel(i)" /></dd>
     <dt i18n="@@signing.fact.issuer">Issuer</dt>
     <dd translate="no">{{ i.issuer }}</dd>
     <dt i18n="@@signing.fact.names">Alternative names</dt>
@@ -32,11 +33,6 @@
         }
       }
     </dd>
-    <dt i18n="@@signing.fact.fingerprint">Fingerprint (SHA-256)</dt>
-    <dd class="digest">
-      <code translate="no">{{ grouped(i.fingerprint) }}</code>
-      <quader-copy-button class="on-line" [value]="i.fingerprint" [label]="copyFingerprint" [quiet]="true" />
-    </dd>
     <!-- The key's type; one that is not P-256 signs no npm package, which the fact says in place of npm's key ID (Q-UI-1868). -->
     <dt i18n="@@signing.fact.key">Key</dt>
     <dd>
@@ -47,13 +43,6 @@
         >
       }
     </dd>
-    @if (i.npmKeyId; as keyId) {
-      <dt i18n="@@signing.fact.keyid">npm key ID</dt>
-      <dd class="digest">
-        <code translate="no">{{ keyId }}</code>
-        <quader-copy-button class="on-line" [value]="keyId" [label]="copyKeyId" [quiet]="true" />
-      </dd>
-    }
     <dt i18n="@@signing.fact.state">State</dt>
     <dd>
       {{ stateText(i) }}
@@ -227,8 +216,7 @@
           <tr>
             <th scope="row">
               <span class="icon-name-text">
-                <span translate="no">{{ commonName(p.subject) }}</span>
-                <code class="secondary" translate="no" [attr.title]="p.fingerprint">{{ grouped(p.fingerprint).slice(0, 19) }} …</code>
+                <span class="digest"><span translate="no">{{ commonName(p.subject) }}</span><quader-hash-details [hashes]="hashes(p)" [label]="hashesLabel(p)" /></span>
                 @if (ov.managed && p.source === 'upload') {
                   <span class="secondary unused" i18n="@@signing.unused">Not in use: the Helm configuration names the signing identity</span>
                 }
@@ -252,7 +240,7 @@
             @if (canWrite()) {
               <td class="actions">
                 <button class="btn btn-tertiary" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="retire(p)">
-                  <ng-container i18n="@@signing.retire">Retire</ng-container><span class="visually-hidden">&ngsp;{{ grouped(p.fingerprint).slice(0, 19) }}</span>
+                  <ng-container i18n="@@signing.retire">Retire</ng-container><span class="visually-hidden">&ngsp;{{ commonName(p.subject) }}, {{ p.notAfter | time: 'date' }}</span>
                 </button>
               </td>
             }

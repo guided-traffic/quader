@@ -473,9 +473,19 @@
                       <h3 class="detail-title" i18n="@@backups.verifications.findings">Findings</h3>
                       <ul class="findings" data-testid="verification-findings">
                         @for (f of shownFindings(v); track $index) {
+                          <!-- A blob by the file that holds it with its size, its digest behind the button (R-UI-283). -->
+                          @let o = findingObject(v, f);
                           <li>
                             <span class="kind">{{ findingKindText(f.kind) }}</span>
-                            <code translate="no">{{ f.object }}</code>
+                            @if (o.sha256; as sha) {
+                              <span class="object"
+                                ><span translate="no">{{ o.name }}</span>@if (o.size !== null) {&ngsp;<span class="muted">· {{ formatSize(o.size) }}</span>}<quader-hash-details
+                                  [hashes]="[digestOf(sha)]"
+                                  [label]="checksumsOf(o.name)"
+                              /></span>
+                            } @else {
+                              <code translate="no">{{ o.name }}</code>
+                            }
                             @if (f.backupId) {
                               <span class="muted" translate="no">{{ f.backupId }}</span>
                             }

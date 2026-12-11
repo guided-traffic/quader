@@ -3,6 +3,7 @@ import { filesCommands, repositoryCommands } from '../../core/project-links';
 import { NamespaceRule, nameParts, namespaceCommands } from '../../views/packages/namespaces';
 import { packageCommands, versionCommands } from '../packages/package-links';
 import type { GroupSubject } from './audit-group';
+import { fileWords } from '../../shared/blob-name';
 
 /*
  * The target of a row of the audit log, part by part (api-and-ui.md R-UI-037, the owner's word of 2026-12-04): every part of its path
@@ -100,7 +101,7 @@ export function groupTarget(
   if (g.package && project) {
     parts.push(...packageParts(project, format, rule, name, ''));
   } else if (repository) {
-    parts.push(part(name, filesCommands(repository, name.split('/')), '', false, true));
+    parts.push(part(pathWords(name), filesCommands(repository, name.split('/')), '', false, true));
   } else {
     parts.push(part(name, null));
   }
@@ -110,6 +111,15 @@ export function groupTarget(
     parts.push(part(reference, link, ' ', true, false, subject.count, !subject.count));
   }
   return { lines: repository ? [repositoryParts(repository), parts] : [parts], kind: null };
+}
+
+/**
+ * A path as the log names it: the path itself, or for a file named by its digest (an image's layer, config or manifest) the image it
+ * is part of, "Part of image platform/checkout-service" (R-UI-283); the link still opens the file, and the digest is a detail of it.
+ */
+export function pathWords(path: string): string {
+  const last = path.slice(path.lastIndexOf('/') + 1);
+  return /^sha256:[0-9a-f]{64}$/.test(last) ? fileWords(path) : path;
 }
 
 /** The page of a service account by its stored name: `<project>/<name>` in its project, else the admin area's (Q-UI-129). */
@@ -132,7 +142,7 @@ export function eventTarget(e: AuditEvent, format: string | null, rule: Namespac
     if (pkg && project) {
       lines.push(packageParts(project, format, rule, pkg, ''));
     } else if (e.path) {
-      lines.push([part(e.path, filesCommands(e.repository, e.path.split('/')), '', false, true)]);
+      lines.push([part(pathWords(e.path), filesCommands(e.repository, e.path.split('/')), '', false, true)]);
     }
     return { lines, kind: null };
   }

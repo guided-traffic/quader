@@ -19,7 +19,7 @@ async function render(capabilities: readonly string[], setup?: (api: FakeSigning
 /** The section's controls by their words: the copy buttons of a fact and the request's own bar left out, icon glyphs dropped. */
 const labels = (root: ParentNode): string[] =>
   [...root.querySelectorAll<HTMLElement>('button, a.btn')]
-    .filter((b) => !b.closest('quader-copy-button, quader-code-window'))
+    .filter((b) => !b.closest('quader-copy-button, quader-code-window, quader-hash-details'))
     .map((b) => {
       const copy = b.cloneNode(true) as HTMLElement;
       copy.querySelectorAll('.material-icons').forEach((i) => i.remove());
@@ -79,8 +79,12 @@ describe('Signing identity (R-SIG-056)', () => {
     expect(facts).toContain('CN=Quader signing,O=Nordwind Logistik GmbH,C=DE');
     expect(facts).toContain('CN=Nordwind Code Signing CA 2026');
     expect(facts).toContain('https://quader.nordwind-logistik.de');
-    expect(facts).toContain('8ab2 bd46 8252 7e32');
-    expect(facts).toContain('SHA256:ppEfO0+zms4YTC+AuPEyWvx63580lKut8w80mgHwf0A');
+    // The fingerprint and the npm key ID are details of the subject, behind its button (R-UI-283).
+    expect(facts).not.toContain('8ab2 bd46 8252 7e32');
+    expect(facts).not.toContain('SHA256:ppEfO0');
+    expect(root.querySelector('[data-testid="signing-facts-current"] quader-hash-details button')?.getAttribute('aria-label')).toBe(
+      'Fingerprints of Quader signing',
+    );
     expect(facts).toContain('KeyECDSA P-256');
     expect(root.querySelector('[data-testid="signing-no-npm"]')).toBeNull();
     expect(facts).toContain('Current: signs');

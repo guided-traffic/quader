@@ -263,14 +263,6 @@ tr.expansion > td {
     overflow-wrap: anywhere;
   }
 
-  .item-sha {
-    white-space: nowrap;
-
-    code {
-      overflow-wrap: normal;
-    }
-  }
-
   .all-items {
     display: inline-block;
     margin-block-start: var(--quader-space-2);

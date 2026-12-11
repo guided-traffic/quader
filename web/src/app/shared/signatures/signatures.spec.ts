@@ -138,7 +138,7 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(text(root.querySelector('[data-testid="signature-state"]')!)).toContain('No trust anchor knows this signer.');
   });
 
-  it('R-SIG-056 Quader\'s own npm signature reads as this installation\'s origin with its key ID, never as a signer no anchor knows, and carries no badge', async () => {
+  it('R-SIG-056 Quader\'s own npm signature reads as this installation\'s origin by its signing identity, never as a signer no anchor knows, and carries no badge', async () => {
     const root = await report(repositoryReport({ repository: 'web/npm-local', signatures: [sigstoreEntry(), issuedNpmEntry()] }), 'npm');
     expect(text(root.querySelector('[data-testid="signature-state"]')!)).toContain('Verified · internal');
     const entries = [...root.querySelectorAll<HTMLElement>('[data-testid="signature-entry"]')];
@@ -146,7 +146,9 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(own).toBeDefined();
     expect(text(own!)).not.toContain('Publisher signature');
     expect(text(own!)).not.toContain('No trust anchor knows this signer');
-    expect(text(own!)).toContain('npm key IDSHA256:Zq2bQuaderSigningKey0000000000000000000000');
+    // The identity by its common name; its fingerprint and npm key ID behind the button (R-UI-283).
+    expect(text(own!)).toContain('Signing identityQuader signing');
+    expect(own!.querySelector('quader-hash-details button')?.getAttribute('aria-label')).toBe('Fingerprints of Quader signing');
     expect(text(own!)).toContain("by this installation's signing identity");
     expect(own!.querySelector('[data-testid="signature-badge"]')).toBeNull();
   });

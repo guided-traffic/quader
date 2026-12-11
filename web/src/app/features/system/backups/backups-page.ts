@@ -24,6 +24,7 @@ import { BackupState } from './backup-state';
 import { durationText } from '../../../shared/duration-text';
 import {
   VerificationFinding,
+  findingObject,
   errorCode,
   errorMessage,
   findingKindText,
@@ -48,6 +49,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { docHref } from '../../../core/help-topics';
+import { HashDetails, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
 
 /** Runs per page of the list; the automatic refresh keeps the first page current and leaves a longer list alone. */
 export const RUNS_PAGE_SIZE = 25;
@@ -82,6 +84,7 @@ export const FINDINGS_SHOWN = 20;
     BackupState,
     Help,
     ManualRunPanel,
+    HashDetails,
     TechnicalDetails,
   ],
   templateUrl: './backups-page.html',
@@ -296,6 +299,10 @@ export class BackupsPage {
   protected openLabel(v: BackupVerification): string {
     return $localize`:@@backups.verifications.open:Details of the verification of pod ${v.pod}:pod:`;
   }
+
+  protected readonly findingObject = findingObject;
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly digestOf = sha256Fact;
 
   /** The findings an opened verification shows: the first `FINDINGS_SHOWN`, or every one the record stores after **Show all**. */
   protected shownFindings(v: BackupVerification): readonly VerificationFinding[] {

@@ -75,9 +75,12 @@
           @if (c.state === 'not_checked' || c.state === 'unsupported') {
             <span class="muted">{{ wordOf(c.state) }}</span>
           }
+          <!-- A release's signer by its user ID, else as an unknown key; the fingerprint behind the button (R-UI-283). -->
           @for (s of c.signatures; track s.id) {
-            @if (s.signer || s.fingerprint) {
-              <span class="sig-line muted" translate="no">{{ s.signer ?? s.fingerprint }}</span>
+            @if (s.signer || s.fingerprint || s.keyId) {
+              <span class="sig-line muted sig-key"
+                >@if (s.signer; as signer) {<span translate="no">{{ signer }}</span>} @else {<span>{{ unknownKey }}</span>}@if (keyHashes(s); as facts) {@if (facts.length > 0) {<quader-hash-details [hashes]="facts" [label]="keyLabel(s)" />}}</span
+              >
             }
           }
         </li>
@@ -119,12 +122,16 @@
           </dd>
         }
         @if (e.issuedBy && e.keyId) {
-          <!-- Quader's npm signature (R-SIG-056): the key ID npm's keys endpoint lists, as the section Signing identity names it. -->
-          <dt i18n="@@signing.fact.keyid">npm key ID</dt>
-          <dd><code class="sig-text" translate="no">{{ e.keyId }}</code></dd>
+          <!-- Quader's npm signature (R-SIG-056): its signing identity by name, the key ID npm's keys endpoint lists behind the button
+               (R-UI-283), as the section Signing identity names it. -->
+          <dt i18n="@@sig.receipt.identity">Signing identity</dt>
+          <dd class="sig-key"
+            ><span class="sig-text" translate="no">{{ identityName(e) }}</span><quader-hash-details [hashes]="keyHashes(e)" [label]="keyLabel(e)"
+          /></dd>
         } @else if (!e.signer && !e.identity && (e.fingerprint || e.keyId)) {
+          <!-- A key no anchor names: it has no name a person knows, so it is an unknown key and its fingerprint a detail (R-UI-283). -->
           <dt i18n="@@sig.fact.key">Key</dt>
-          <dd><code class="sig-text" translate="no">{{ e.fingerprint ?? e.keyId }}</code></dd>
+          <dd class="sig-key"><span>{{ unknownKey }}</span><quader-hash-details [hashes]="keyHashes(e)" [label]="keyLabel(e)" /></dd>
         }
         <dt i18n="@@sig.fact.signed">Signed</dt>
         <dd>
