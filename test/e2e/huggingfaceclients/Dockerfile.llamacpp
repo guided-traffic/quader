@@ -1,0 +1,22 @@
+# The llama.cpp client of the Hugging Face e2e set (formats/huggingface.md R-HF-017, Q-HF-14): the project's own `light` image at its pinned
+# digest (llama-cli of one build on Ubuntu, no framework), plus the forwarder that lets the client use the repository URL unchanged. Nothing
+# is fetched: the image is the release as the project publishes it. It is a test image, never pushed, built by
+# test/e2e/huggingfaceclients/build.sh and loaded into kind by deploy/dev/e2e.sh. Not baked in: the dev CA (the pod mounts it; the pod's
+# environment points cpp-httplib's OpenSSL at it), the endpoint and any credential (the setup snippets set them per command).
+#
+#   BASE_IMAGE    E2E_HUGGINGFACECLIENTS_LLAMACPP_IMAGE of tools/versions.env
+#   --build-context fwd=<dir>   a directory with the static forwarder fwd-linux-<arch> (build.sh builds it)
+#
+# The image keeps llama-cli and its libraries in /app, works there and starts llama-cli as its entrypoint; the set runs `llama-cli -hf` as the
+# setup snippet names it from a clean home, so /app goes on PATH and on the loader's path (the binary's RUNPATH is `/app/build/bin:`, the
+# build's directory and the working directory, so outside /app it finds no libllama-cli-impl.so), and the entrypoint is the forwarder's. The
+# check after it runs outside /app and holds the build the pin names.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG TARGETARCH
+ENV PATH=/app:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LD_LIBRARY_PATH=/app
+RUN cd /tmp && llama-cli --version 2>&1 | grep -q '^version: .*(build [0-9][0-9]*, commit '
+COPY --from=fwd fwd-linux-${TARGETARCH} /usr/local/bin/fwd
+COPY clean.sh /usr/local/bin/quader-clean
+COPY entrypoint.sh /usr/local/bin/quader-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/quader-entrypoint.sh"]

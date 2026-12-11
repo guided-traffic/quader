@@ -1,0 +1,64 @@
+# The client pods of the Hugging Face e2e set (formats/huggingface.md R-HF-017, Q-HF-14, docs/developer/e2e.md#the-hugging-face-clients):
+# one Pod per image, `hf` of huggingface_hub with hf_xet installed and llama.cpp's llama-cli, each trusting the dev CA through
+# SSL_CERT_FILE, and a forwarder that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so that
+# `https://localhost:<edge port>/api/huggingface/...`, the endpoint of the setup snippets, works unchanged and the edge's certificate is
+# verified for `localhost`.
+#
+# The pods run as root, which the Pod Security level `restricted` of the namespace quader refuses, so they live in a namespace of their own
+# with the level `baseline` (root allowed; no privileged container, no host path, no extra capability). Nothing else runs there, no
+# ServiceAccount token is mounted, and the pods carry no credential: the tests hand each command the token it needs, in a clean home
+# (quader-clean in the image), where each client keeps its cache.
+#
+# deploy/dev/e2e.sh (marker HF-5 huggingface) applies this file once per pod after replacing the variables below with sed; render() does
+# not know them. Nothing applies it but the e2e sets that use the clients.
+#
+#   ${POD}         pod name: quader-e2e-huggingface-<hf|llamacpp>
+#   ${IMAGE}       the image built by test/e2e/huggingfaceclients/build.sh (quader-e2e-huggingfaceclients-<name>:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-huggingface
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-huggingface
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-huggingface-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The clients run on the control-plane node like the other client pods: a drain of a worker node never evicts them, and one copy of
+  # each image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        # httpx with truststore (hf) and cpp-httplib with OpenSSL (llama.cpp) both read the file for their trust store
+        - { name: SSL_CERT_FILE, value: /etc/quader-ca/ca.crt }
+      # the entrypoint has checked the CA file (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-huggingface-ca } }

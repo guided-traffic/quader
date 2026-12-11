@@ -19,7 +19,7 @@ name: Client images of the acceptance suites
 description: Load the client images of one e2e set from the GitHub Actions cache, or in the run's builder job build and cache them when their inputs changed
 inputs:
   set:
-    description: npm, nuget, oci, apt, ansible or terraform (the sets of .github/scripts/client-images.sh)
+    description: npm, nuget, oci, apt, ansible, terraform or huggingface (the sets of .github/scripts/client-images.sh)
     required: true
   build:
     description: "'true' in the job that builds the run's clients images; 'false' (the default) in a leg, which only loads them"

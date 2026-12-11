@@ -1522,16 +1522,21 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Source |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+
+The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
+marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
+Its leg and its nightly set are format-terraform's push leg, the leg of the same shape (7.1 to 8.7 minutes on `main` on 2026-12-11 [V]);
+locally the leg took 3.8 to 4.7 minutes. Its screens come with HF-4.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -1891,3 +1896,20 @@ The Hub stub `test/hfstub` and the integration area of a Hugging Face remote. Me
 
 Each criterion of R-HF-004 to R-HF-011 is tested once, in process; the client sequence of `transformers` is replayed as recorded, with
 no framework image. With 25 formats the area stays one package of shard c and the stub starts in it alone.
+
+## 29. What the Hugging Face format's e2e leg adds (HF-5, 2026-12-11)
+
+The format's leg, its two client images, the Hub test upstream in the cluster and the nightly's `format-huggingface`. Measured once on the
+development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface/...` and `internal/formatdata/huggingface` | unchanged by HF-5 but for the guide's text | 1.7 s with race and coverage [V] (the five formats' mean is 88 s, section 17) | fixtures of a few hundred bytes | nothing |
+| Kit | `TestR_ARCH_010_Conformance` | 0.04 s [V] | the same fixtures | nothing |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats`, its paths, its jobs, its minutes in the lanes | no measurable change [V] | none | nothing measurable |
+| e2e, set `huggingface` | `TestHuggingFaceClients` (2 pods), `TestHuggingFace_R_HF_001_…` (three `hf download`), `TestHuggingFace_R_HF_006_…` (one `llama-cli -hf`) | go test 10.1 and 9.3 s in two runs; the stub's image, its start and the check of the client images 26 and 65 s; the step 58 s and 1 min 50 s [V] | four files of 1.5 KB in all, a GGUF of 112 bytes | no other leg: `e2e (huggingface)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the client images, the step | locally 3.8 to 4.7 min (dev-up 2 min 51 s, the step 58 s to 1 min 50 s) with the images built [V]; the two images 39 s [V], in CI from the client-images cache; in CI about 9 min [I: format-terraform's push leg, 7.1 to 8.7 min] | 222 and 886 MB of images, never pushed; the bases 54 and 315 MB compressed (`linux/amd64`) | a push that changes the format: about 9 runner minutes [I]; on such a push the job `client-images` has one row more, which builds the two images on a cache miss |
+| Nightly, `format-huggingface` | the same leg in lane 2 after `format-terraform` | 9 min [I] in `nightlyMinutes` | as above | lane 2: 141 to 150 minutes, still below lane 1's 260 |
+
+With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its two client images; what the remote
+does between a client and the Hub is tested once, in process, in the area `huggingfaceremote` (section 28).

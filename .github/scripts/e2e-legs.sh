@@ -18,7 +18,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible and terraform (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform and huggingface (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -42,8 +42,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, huggingface)
-#    render theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav) render
+#    theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
 # the bash 3.2 of macOS (no associative arrays, no mapfile); the fail-open on an error inside a command substitution needs
@@ -51,7 +51,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform"
+FORMATS="npm nuget oci deb ansible terraform huggingface"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -68,7 +68,8 @@ UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 # set serve its set only; its e2e tests are named <format>_ and its client images live in their own directory. Per format besides:
 # npm's client matrix image is test/e2e/clients; NuGet's golden vectors (tools/nugetvectors) and its reference solution (perf/nuget)
 # are NuGet's; OCI's API is the registry root (internal/api/registry) with its token service (internal/auth/registrytoken), their
-# wiring and audit event; Debian alone signs with OpenPGP (internal/openpgp: every importer is Debian code). A format's browser
+# wiring and audit event; Debian alone signs with OpenPGP (internal/openpgp: every importer is Debian code); Hugging Face's counting test
+# upstream is test/hfstub, after the Hub's short name. A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
 # screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
@@ -148,6 +149,17 @@ EOF
 ^deploy/dev/(terraformstub|terraform-clients)\.yaml$
 ^test/e2e/terraform_
 ^test/e2e/terraformclients/
+EOF
+      ;;
+    huggingface)
+      cat <<'EOF'
+^internal/formats/huggingface/
+^internal/formatdata/huggingface/
+^(internal|cmd)/(.*[/_.])?huggingface([/_.]|$)
+^test/hfstub/
+^deploy/dev/(hfstub|huggingface-clients)\.yaml$
+^test/e2e/huggingface_
+^test/e2e/huggingfaceclients/
 EOF
       ;;
   esac
@@ -279,6 +291,7 @@ workflow_job_owner() {
     e2e-deb) echo deb ;;
     e2e-ansible) echo ansible ;;
     e2e-terraform) echo terraform ;;
+    e2e-huggingface) echo huggingface ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -300,6 +313,7 @@ pin_owner() {
     E2E_APTCLIENTS_*) echo deb ;;
     E2E_ANSIBLECLIENTS_*) echo ansible ;;
     E2E_TERRAFORMCLIENTS_*|TERRAFORM_*|TOFU_*) echo terraform ;;
+    E2E_HUGGINGFACECLIENTS_*) echo huggingface ;;
     *) echo shared ;;
   esac
 }
@@ -311,6 +325,7 @@ L_oci=$(format_paths oci)
 L_deb=$(format_paths deb)
 L_ansible=$(format_paths ansible)
 L_terraform=$(format_paths terraform)
+L_huggingface=$(format_paths huggingface)
 L_shared_inside=$(shared_inside_format)
 L_none=$(no_format_leg)
 L_none_except=$(no_format_leg_except)
@@ -339,6 +354,7 @@ format_list() {
     deb) LIST=$L_deb ;;
     ansible) LIST=$L_ansible ;;
     terraform) LIST=$L_terraform ;;
+    huggingface) LIST=$L_huggingface ;;
   esac
 }
 
@@ -438,8 +454,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/huggingface/
-^internal/formatdata/huggingface/
 EOF
 }
 L_screen_only=$(screen_format_paths)
@@ -463,7 +477,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav huggingface; do
+    for f in generic clamav; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

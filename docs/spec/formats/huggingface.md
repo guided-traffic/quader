@@ -2,8 +2,8 @@
 
 Status: L1 partly built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1;
 the packages are in [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md)). Package HF-12 built the format with its class
-`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens and HF-3 the test upstream and the integration area
-the same day; the e2e leg (HF-5) is open. Each requirement names what is built. This page specifies phase L1: a remote
+`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area
+and HF-5 the e2e leg with `hf` and llama.cpp the same day. Each requirement names what is built. This page specifies phase L1: a remote
 repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets, uploads and Xet are L3 and stay in
 [Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
 
@@ -75,6 +75,9 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | The client sends `Authorization: Bearer` from `HF_TOKEN`; the configured endpoint counts as a Hub origin; redirects are followed only to Hub origins and the token is dropped for another host | [V-code] `utils/_headers.py`, `_httpx2_follow_hub_redirects_with_backoff` (§2.5) | R-HF-009 |
 | On a 429 the client sleeps for the `t` of the `RateLimit` field plus one second | [V-code] (§2.5) | R-HF-010 |
 | llama.cpp takes its endpoint from `MODEL_ENDPOINT`, then `HF_ENDPOINT`; reads `api/models/{repo}/refs` for `main`'s `targetCommit`, then `api/models/{repo}/tree/{commit}?recursive=true` (the first page only), then `{repo}/resolve/{commit}/{path}` | [V-code] common.cpp, download.cpp (§2.5, §4) | R-HF-004, R-HF-005, R-HF-013 |
+| llama.cpp sends `HF_TOKEN` as `Authorization: Bearer` only when it has the Hub's own form: `hf_`, 37 to 256 characters, letters and digits after the prefix; on `refs` and `tree` by `is_valid_hf_token`, on a file only then and to the endpoint's scheme, host and port; any other token is dropped with a warning, so a Quader token never reaches Quader | [V-read] `api_get` and `is_valid_hf_token` of common/hf-cache.cpp, `download_opts_for_url` of common/arg.cpp at build 13186 (d3178706c); [V-live] the set `huggingface` on 2026-12-11: a private repository answers llama.cpp's `refs` 401 | R-HF-009, R-HF-013, [H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository) |
+| `huggingface_hub` 2.7.0 drops a trailing slash of `HF_ENDPOINT`; llama.cpp adds one to `MODEL_ENDPOINT` (or `HF_ENDPOINT`) where it lacks one | [V-live] `huggingface_hub.constants.ENDPOINT` in the e2e image; [V-read] `common_get_model_endpoint` of common/common.cpp at build 13186 | R-HF-013 |
+| A second `hf download` of a file whose blob is in the cache sends only the `HEAD` of `resolve`; a first `snapshot_download` sends the revision info of `main`, one tree page, a `HEAD` and a `GET` of every file, also with `hf_xet` installed when no Xet signal comes | [V-live] the set `huggingface` on 2026-12-11, `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2, read from Quader's request counters | R-HF-004 to R-HF-006, R-HF-008 |
 | llama.cpp's `HEAD` reads `ETag`, `Content-Length` and `Accept-Ranges`, not `X-Linked-Etag`, `X-Linked-Size` or `X-Repo-Commit`; a fresh download sends no `Range`; a resume sends `Range: bytes=<n>-` only when a partial file exists and `Accept-Ranges` is not `none`; a `200` or `416` to it deletes the partial file and fails the attempt, which is retried (three attempts, 2 s and 4 s apart); no size and no hash is checked after the download | [V-read] `common_download_file_single_online` in download.cpp at `master` | R-HF-006, R-HF-011, Q-HF-7 |
 | An anonymous request for an unknown model answers 401 without `X-Error-Code`, with `X-Error-Message: Invalid username or password.` and `WWW-Authenticate: Bearer`; `huggingface_hub` reads such a 401 as `RepositoryNotFoundError` unless the message is `Invalid credentials in Authorization header`. A recursive tree names the directories (`type: "directory"`, `size: 0`), before the files. `siblings` with `blobs=true` carry no `xetHash`. A file in git resolves by a 307 to `/api/resolve-cache/models/{repo}/{commit}/{path}?…` on the same host, with `X-Linked-Etag` and `X-Linked-Size` | [V-live] 2026-12-11, `hf-internal-testing/tiny-random-gpt2`, `hf-internal-testing/tiny-stable-diffusion-torch`, an unknown model; [V-code] `hf_raise_for_status` of `huggingface_hub` 1.13.0 | R-HF-005, R-HF-006, R-HF-010, R-HF-017 |
 | `huggingface_hub`'s cache keeps blobs by ETag and snapshots by commit (`models--{org}--{name}/blobs/{etag}`, `snapshots/{commit}/…`), so a client that holds a blob sends no `GET` for it | [V-code] constants.py (§2.2) | Q-HF-6 |
@@ -86,9 +89,7 @@ Verified in this repository for this page: a route parameter keeps an encoded `/
 Not verified, and to be proven by the package that builds the mechanism (each named in the plan):
 
 - the default read timeouts of `huggingface_hub` (10 s by the catalog page, PKG-HF-008) and the statuses its download retries;
-- whether `huggingface_hub` strips a trailing slash of `HF_ENDPOINT`, and whether llama.cpp adds one to `MODEL_ENDPOINT` (the snippets
-  write the first without and the second with one);
-- llama.cpp's read timeout (set in `common_http_client`, not read) and whether it sends `HF_TOKEN` as a Bearer token;
+- llama.cpp's read timeout (set in `common_http_client`, not read);
 - whether the Hub answers 401 or 403 to an account that has not accepted a gated model, and how it answers an anonymous request for a
   private model;
 - the Hub's page size of a tree;
@@ -106,7 +107,8 @@ Priority: **P2** · Covers: PKG-HF-001, PKG-HF-002, PKG-HF-012
 
 Status: **Built** (HF-12): [internal/formats/huggingface](../../../internal/formats/huggingface) registered by `internal/formats/all`,
 with `huggingface` among `FormatName` and `RemoteFormatName` of the API; integration `TestR_HF_001_TheFormatsListNamesHuggingface`
-([huggingfaceremote](../../../test/integration/huggingfaceremote), HF-3). The e2e criterion is open.
+([huggingfaceremote](../../../test/integration/huggingfaceremote), HF-3); e2e
+`TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` (set `huggingface`, HF-5).
 
 Quader MUST offer the format `huggingface` with the class `remote` (Q-HF-1, Q-HF-2). Its clients are `huggingface_hub` with everything
 built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) and llama.cpp's `-hf`.
@@ -270,7 +272,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-018
 
 Status: **Built** (HF-12): unit `TestR_HF_006_AHeadOfAFileIsAnsweredFromTheListing` and the kit's content cases; integration
-`TestR_HF_006_AFileIsFetchedByItsCommitThroughTheUpstreamsRedirects` (HF-3); the e2e criterion is open.
+`TestR_HF_006_AFileIsFetchedByItsCommitThroughTheUpstreamsRedirects` (HF-3); e2e `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache`
+and the cache case of `TestHuggingFace_R_HF_001_…`: `hf` takes a file again from its cache with one `HEAD`, which Quader answers without a
+request to the upstream (HF-5).
 
 - **`HEAD` is answered from the listing** ([Q-HF-7](#q-hf-7--quader-answers-head-of-resolve-from-the-listing-and-never-forwards-it)): Quader
   resolves the revision (R-HF-004), finds the path in the commit's listing (R-HF-005) and answers `200` without asking the upstream for
@@ -330,7 +334,8 @@ the client's connection is cut, nothing is stored, a second request fetches agai
 Priority: **P2** · Covers: PKG-HF-018
 
 Status: **Built** (HF-12): unit `TestR_HF_004_TheModelInfoCarriesNoXetHash`, `TestR_HF_005_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps`;
-integration `TestR_HF_008_NoXetSignalReachesAClient` (HF-3); the e2e criterion is open.
+integration `TestR_HF_008_NoXetSignalReachesAClient` (HF-3); e2e: `hf` with `hf_xet` 1.8.2 installed downloads every file of a model by a
+`GET` of `resolve` (`TestHuggingFace_R_HF_001_…`, HF-5).
 
 Quader MUST NOT send any Xet signal: no `X-Xet-*` header, no `Link` with `rel="xet-auth"` or `rel="xet-reconstruction-info"`, no
 `xetHash` member in a document, no answer but 404 to `xet-read-token` ([Q-HF-4](#q-hf-4--no-xet-every-xet-signal-is-removed-and-files-over-50-gb-stay-out-of-reach)).
@@ -347,7 +352,8 @@ Status: **Built** (HF-12): `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`
 Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3).
 
 - **Clients** send a Quader token as `Authorization: Bearer` from `HF_TOKEN`; Quader reads it as every Bearer token (R-AUTH-001). A
-  public repository is read anonymously. `api/whoami-v2` answers the caller's username, so `hf auth login --token` accepts a Quader
+  public repository is read anonymously. llama.cpp sends no Quader token and reads only a public repository
+  ([H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)). `api/whoami-v2` answers the caller's username, so `hf auth login --token` accepts a Quader
   token [NV: the members the client needs]. The client's token never leaves Quader: Quader answers every route itself and never
   redirects a client to the upstream or the CDN.
 - **The upstream** is reached anonymously or with one Hub access token per remote: `authMode: bearer` with the token as the password
@@ -451,7 +457,8 @@ Priority: **P2** · Covers: PKG-HF-008
 
 Status: **Built** (HF-12): [setup.go](../../../internal/formats/huggingface/setup.go) and the guide's five sections; llama.cpp's snippet
 sets `MODEL_ENDPOINT` and `HF_TOKEN` with `export` as `hf`'s does, and its version is a comment, because `-hf` loads what `main` names;
-the Python use is in the guide's configure section. The e2e criterion is HF-3's.
+the Python use is in the guide's configure section. The e2e clients run the snippets as the API renders them (HF-5); llama.cpp drops the
+token of its snippet ([H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)), which the guide says.
 
 The setup snippets ([Q-HF-13](#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts)), each with the repository URL and the
 caller's token:
@@ -545,15 +552,22 @@ another host (refused: pages are fetched only from the upstream's origin).
 ### R-HF-017 · Test suites
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: the test upstream [test/hfstub](../../../test/hfstub) and the integration area
-[huggingfaceremote](../../../test/integration/huggingfaceremote) (HF-3); the e2e set is open.
+Status: **Built**: the test upstream [test/hfstub](../../../test/hfstub) and the integration area
+[huggingfaceremote](../../../test/integration/huggingfaceremote) (HF-3); the e2e set `huggingface` with the clients `hf` and llama.cpp
+(HF-5): [huggingface_clients_test.go](../../../test/e2e/huggingface_clients_test.go),
+[huggingface_downloads_test.go](../../../test/e2e/huggingface_downloads_test.go), the images of
+[test/e2e/huggingfaceclients](../../../test/e2e/huggingfaceclients), the stub in the cluster from
+[deploy/dev/hfstub.yaml](../../../deploy/dev/hfstub.yaml), the leg `e2e (huggingface)` and the nightly's `format-huggingface`
+([e2e.md](../../developer/e2e.md#the-hugging-face-tests)).
 
 Each behaviour once, at the cheapest tier that shows it ([Test plan](#test-plan)); payloads of bytes to kilobytes; "large" by a declared
 size and a few streamed bytes. The test upstream `test/hfstub` is built on `test/stubkit` and generates its models in code: three tiny
 models (a safetensors model of four files, a GGUF model, a gated model), a branch that moves, a tree of three pages, every Xet signal,
 a redirect to a second host for LFS files, `additional_chat_templates` absent, and the rate limit of `stubkit`. It answers as the Hub
 answered on 2026-12-11 and is stricter where the Hub showed less
-([Q-HF-33](#q-hf-33--the-test-upstream-generates-its-models-and-answers-as-the-hub-answered-on-2026-12-11)).
+([Q-HF-33](#q-hf-33--the-test-upstream-generates-its-models-and-answers-as-the-hub-answered-on-2026-12-11)). The stub's GGUF is a header
+without tensors, so `llama-cli -hf` ends after its download with exit status 1 and `failed to load model` for the file of its cache; the
+e2e set asserts that end, the file and its digest.
 
 ## Test plan
 
@@ -562,7 +576,7 @@ answered on 2026-12-11 and is stricter where the Hub showed less
 | Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes | JSON fixtures of a few KB | 50 package seconds |
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011 against the stack and `hfstub` in process | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
-| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF | four files of KB, one GGUF of KB | leg 12 minutes |
+| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page, setup | one model of three commits | 40 tests |
 
 The plan states each package's share and what it adds to every leg.
@@ -1000,3 +1014,12 @@ cold models at once; a free account's token doubles the API limit.
 (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`). What remains: the refs (`api/models/{id}/refs`) are a document
 of their own with the same period, and llama.cpp resolves `main` by them; for up to one period after a push llama.cpp can fetch the commit
 before it while `hf` fetches the one after, each download consistent in itself. Live for a model that two kinds of client read.
+
+### H-3068 · llama.cpp sends no Quader token, so it reads only a public repository
+
+Stage: credentials and the client setup (R-HF-009, R-HF-013). llama.cpp's `-hf` sends `HF_TOKEN` only in the Hub's own form (`hf_`, 37 to
+256 characters, letters and digits after the prefix; build 13186) and drops every other token with a warning. A Quader token (INV-8) has
+another form, so llama.cpp reads anonymously: a repository that is not public answers its `refs` 401, and `llama-cli` stops with
+`GET failed (401): This endpoint requires an authenticated caller.` (the set `huggingface`, 2026-12-11). The snippet's `HF_TOKEN` line has
+no effect for it; the guide says so and names `hf download` with `llama-cli -m` for a model of a repository that is not public. Live since
+HF-12. What makes it real: a team that keeps its models in an internal or private repository and runs llama.cpp.

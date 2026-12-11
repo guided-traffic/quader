@@ -294,7 +294,8 @@ its tags as the label `quader.go-tags`; `deploy/dev/up.sh` builds the checkout's
 when its label lacks the tag, and refuses any other image without it. `TestR_MAL_033_TheReleaseBuildsTrustOnlyClamAVsKeys` keeps the tag
 out of build.yml, make build, the default of make image and the image Trivy scans.
 - **The clients images** of every set that starts client pods (the sets with `NPM_CLIENTS=1`, `NUGET_CLIENTS=1`, `OCI_CLIENTS=1`,
-  `APT_CLIENTS=1` or `ANSIBLE_CLIENTS=1` in [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh)) are built at most once per run, by the job
+  `APT_CLIENTS=1`, `ANSIBLE_CLIENTS=1`, `TERRAFORM_CLIENTS=1` or `HUGGINGFACE_CLIENTS=1` in [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh))
+  are built at most once per run, by the job
   `client-images` of the workflow (one row per set of images and runner kind), and loaded by every leg that needs them
   ([Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it)):
   that job looks up the tar of `docker save` in the GitHub Actions cache under a key of the images' inputs and, when an input
@@ -4665,6 +4666,80 @@ make e2e SET=terraform               # every TestTerraform...
 `QUADER_E2E_TERRAFORM_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up terraform`
 of `e2e.sh`). CI runs `terraform` as the job `e2e (terraform)` of Test and Release on every change that touches the format, and as
 `format-terraform` in lane 2 of the nightly; it does not hold Semantic Release back.
+
+## The Hugging Face tests
+
+The Hugging Face format ([R-HF-017](../spec/formats/huggingface.md#r-hf-017--test-suites),
+[Q-HF-14](../spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp)) has a set of its own, `huggingface`, with `hf` of
+`huggingface_hub` and llama.cpp's `llama-cli -hf`. Its repositories are remotes of the Hub test upstream
+[test/hfstub](../../test/hfstub), which `deploy/dev/e2e.sh` (marker `HF-5 huggingface`, switch `QUADER_E2E_HFSTUB=1` of the set) builds
+(`make hf-stub-image`), loads into kind and starts from [deploy/dev/hfstub.yaml](../../deploy/dev/hfstub.yaml): the Hub on
+`hfstub.<ns>.svc` and the host its LFS files redirect to on `hfstub-cdn.<ns>.svc`, both on 443 with one certificate of the dev CA. The
+stub generates its models in code and no test of the set moves a branch, so the set does not meet
+[H-3067](../spec/formats/huggingface.md#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits). Nothing of
+the set reaches `huggingface.co`: the remote's upstream is the stub, the clients' endpoint is Quader (`HF_ENDPOINT`, `MODEL_ENDPOINT`),
+and the `hf` image switches off the update check and the telemetry.
+
+Each test makes the repository it uses and deletes it at its end; the reader's policy names both by the glob `huggingface*`. Every
+command runs in a clean home with the snippets the client setup API renders for the repository (`hf.configure.env`, `hf.install`,
+`llama.cpp.configure.env`, `llama.cpp.install`), unchanged. What Quader served is read from `quader_http_requests_total` of every serving
+replica, by the format's route (the `handler` label) and method; what the stub received, from its control API. The set stays in the
+default profile: what the scatter profile shows is the same for every format.
+
+### The Hugging Face clients
+
+Two clients, each in a pod of its own (Q-HF-14); no framework in either image:
+
+| Pin | Client | Image base |
+|---|---|---|
+| `E2E_HUGGINGFACECLIENTS_HF_VERSION` and every dependency in [constraints-hf.txt](../../test/e2e/huggingfaceclients/constraints-hf.txt) | `hf` of `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2 (the newest on 2026-12-11) | `E2E_HUGGINGFACECLIENTS_HF_IMAGE` (Python 3.15 slim on Debian 13, by digest) |
+| `E2E_HUGGINGFACECLIENTS_LLAMACPP_IMAGE` | `llama-cli` of llama.cpp build 13186 (the newest on 2026-12-11) | the project's own `light` image, by digest |
+
+`make versions-check` runs [check-pins.mjs](../../test/e2e/huggingfaceclients/check-pins.mjs) (the forms of the three pins, the
+constraints file, the build arguments), and `TestHuggingFaceClients` compares `hf --version` with the pin and the build `llama-cli
+--version` names with the image's tag.
+
+| Part | What it is |
+|---|---|
+| images | `make huggingface-clients-image` runs [test/e2e/huggingfaceclients/build.sh](../../test/e2e/huggingfaceclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then [Dockerfile.hf](../../test/e2e/huggingfaceclients/Dockerfile.hf) (`pip install` of the pinned `huggingface_hub` with `hf-xet` under the constraints file) and [Dockerfile.llamacpp](../../test/e2e/huggingfaceclients/Dockerfile.llamacpp) (the project's image, `/app` on `PATH` and on the loader's path), as `quader-e2e-huggingfaceclients-<hf\|llamacpp>:dev`. Test images, never pushed; the bases and the version are build arguments without a default. 39 s for both on the development machine (`linux/arm64`), 222 and 886 MB; the bases are 54 and 315 MB compressed for `linux/amd64` |
+| what the image adds | the forwarder, the entrypoint and `quader-clean` ([clean.sh](../../test/e2e/huggingfaceclients/clean.sh)): a command in a new home, so that no cache of `~/.cache/huggingface` and no token of an earlier command reaches it; `hf`'s image sets `HF_HUB_DISABLE_UPDATE_CHECK=1` and `HF_HUB_DISABLE_TELEMETRY=1` |
+| reach | the forwarder listens on the edge's port on the pod's loopback and forwards to the in-cluster edge, so the repository's address works unchanged |
+| trust | the pod's environment sets `SSL_CERT_FILE` to the mounted dev CA, which `hf` (httpx with truststore) and llama.cpp (cpp-httplib with OpenSSL) read. Nothing is baked into an image |
+| pods | [deploy/dev/huggingface-clients.yaml](../../deploy/dev/huggingface-clients.yaml), rendered once per image by `e2e.sh` (marker `HF-5 huggingface`, `named_clients_up huggingface`): pods `quader-e2e-huggingface-<hf\|llamacpp>` in the namespace `quader-e2e-huggingface` (Pod Security `baseline`), on the control-plane node, no ServiceAccount token, no credential. The dev CA is the ConfigMap `quader-e2e-huggingface-ca` |
+| tests | [huggingface_clients_test.go](../../test/e2e/huggingface_clients_test.go): `hfPod`, `hfTry` (a script in a clean home or a kept one through `kubectl exec`) and `TestHuggingFaceClients`; the harness is [huggingface_env_test.go](../../test/e2e/huggingface_env_test.go) |
+
+### The Hugging Face tests
+
+| Test | File | What it proves |
+|---|---|---|
+| `TestHuggingFaceClients` | [huggingface_clients_test.go](../../test/e2e/huggingface_clients_test.go) | each pod runs the release its pin names (`hf` with `hf_xet` importable), reaches the edge's port with the edge's certificate verified, and starts every command in a clean home |
+| `TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` | [huggingface_downloads_test.go](../../test/e2e/huggingface_downloads_test.go) | on a private remote with the reader's token: `hf download` of the stub's `t/tiny` writes its four files into the snapshot of the commit `main` names, each with the listing's size and SHA-256 or git blob SHA-1; Quader answered the revision info, one tree page, four `HEAD` and four `GET` of `resolve`: every file by HTTP although `hf_xet` is installed (R-HF-008). One file in a home of its own: one `HEAD`, one `GET`. That file again: only its `HEAD` reaches Quader, and the stub receives no request (R-HF-006) |
+| `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache` | [huggingface_downloads_test.go](../../test/e2e/huggingface_downloads_test.go) | on a public remote ([H-3068](../spec/formats/huggingface.md#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository): llama.cpp sends no Quader token): `llama-cli -hf t/tiny-gguf` writes `tiny-Q4_K_M.gguf` (112 bytes, the listing's SHA-256) into `models--t--tiny-gguf/snapshots/<commit>/`; Quader answered `refs`, one tree page, one `HEAD` and one `GET`. The stub's GGUF is a header without tensors, so the step ends by design with exit status 1 and `failed to load model` for that file, which the test pins: a client that stopped before the download, or loaded another file, fails it |
+
+Measured locally on `linux/arm64` on 2026-12-11 (`make e2e SET=huggingface` on a fresh `make dev-up` of the worktree's own cluster, which
+took 2 min 51 s): the go test of the set 10.1 s: `TestHuggingFaceClients` 2.6 s, `TestHuggingFace_R_HF_001_…` 5.6 s (the fixture, its
+repository and the replicas' read 1.9 s, the whole model 1.6 s, one file 1.1 s, from the cache 1.0 s), `TestHuggingFace_R_HF_006_…` 1.4 s. The stub's
+image, its start and the check of the built client images before the tests 26 s; the whole step 58 s. A second run on the final
+commit, beside other sessions' runs: the set 9.3 s, the stub's start 65 s, the step 1 min 50 s. Data: a model of four files of 1.5 KB in all,
+downloaded once whole and one file twice, and a GGUF of 112 bytes.
+
+What the remote does between the client and the Hub (the listing's pages, the redirects, the Xet signals, a wrong byte, a gated model) is
+tested once, in process, at the integration tier ([test/integration/huggingfaceremote](../../test/integration/huggingfaceremote)); the set
+shows only the two request sequences of the clients.
+
+### Running the Hugging Face clients
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=huggingface-clients       # build the two client images, start the pods, run TestHuggingFaceClients (the pods stay up)
+make e2e SET=huggingface-clients-down  # remove the pods and their namespace
+make huggingface-clients-image         # only build the two images into the local Docker
+make e2e SET=huggingface               # every TestHuggingFace...
+```
+
+`QUADER_E2E_HUGGINGFACE_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up
+huggingface` of `e2e.sh`). CI runs `huggingface` as the job `e2e (huggingface)` of Test and Release on every change that touches the
+format, and as `format-huggingface` in lane 2 of the nightly; it does not hold Semantic Release back.
 
 ## The signed links' cases
 

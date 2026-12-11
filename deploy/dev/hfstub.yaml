@@ -1,0 +1,151 @@
+# The counting test upstream of the Hugging Face e2e set (test/hfstub, formats/huggingface.md R-HF-017): a stub of the Hub's read API
+# behind two Services on port 443, HTTPS only, with a certificate of the dev CA (pki.yaml). One pod answers both host names, told apart by
+# the Host header:
+#
+#   hfstub.${NS}.svc        the Hub: model info, tree, refs, resolve; a remote repository under test names https://hfstub.${NS}.svc/ as
+#                           its upstream
+#   hfstub-cdn.${NS}.svc    the CDN the Hub's resolve of an LFS file redirects to (-cdn-host); a Service of its own with the same
+#                           selector, no extra host of the remote, so it never receives the remote's credential (R-REPO-039)
+#
+# It is applied by a wiring step of the e2e harness (deploy/dev/e2e.sh, QUADER_E2E_HFSTUB=1, set huggingface), never by up.sh. The image is
+# built by `make hf-stub-image` and must be loaded into kind (tag quader-e2e-hfstub:<DEV_TAG>, deploy/dev/dev-tag.sh), so the pull policy
+# is IfNotPresent. Its models are generated in code and never move unless a test moves a branch over the control API; the set moves none.
+#
+# quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). The clients reach the stub only through
+# a remote repository: nothing in the set names huggingface.co, and nothing reaches it.
+#
+# The control API (/-/stub/: counters, switches, branches) needs the bearer token in Secret quader-hfstub (key control-token, generated
+# by the secret operator). One replica only: the counters are in memory. The Hub account's read token is the stub's default
+# (hfstub.DefaultToken); the set reads no gated or private model.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quader-hfstub
+  annotations:
+    iso.gtrfc.com/autogenerate: control-token
+    iso.gtrfc.com/length: "32"
+type: Opaque
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quader-hfstub-tls
+spec:
+  secretName: quader-hfstub-tls
+  commonName: hfstub
+  duration: 2160h           # 90 days
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames:
+    - hfstub
+    - hfstub.${NS}
+    - hfstub.${NS}.svc
+    - hfstub.${NS}.svc.cluster.local
+    - hfstub-cdn
+    - hfstub-cdn.${NS}
+    - hfstub-cdn.${NS}.svc
+    - hfstub-cdn.${NS}.svc.cluster.local
+  issuerRef:
+    name: quader-dev-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hfstub
+  labels:
+    app.kubernetes.io/name: quader-hfstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-hfstub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hfstub-cdn
+  labels:
+    app.kubernetes.io/name: quader-hfstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-hfstub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quader-hfstub
+  labels:
+    app.kubernetes.io/name: quader-hfstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: quader-hfstub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: quader-hfstub
+        app.kubernetes.io/part-of: quader-dev
+    spec:
+      automountServiceAccountToken: false
+      # The stub keeps its counters in memory: it runs on the control-plane node, as the client pods do.
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hfstub
+          image: quader-e2e-hfstub:${DEV_TAG}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -listen=:8443
+            - -tls-cert=/tls/tls.crt
+            - -tls-key=/tls/tls.key
+            - -control-token-file=/control/control-token
+            - -cdn-host=hfstub-cdn.${NS}.svc
+          ports:
+            - {name: https, containerPort: 8443}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # A TCP probe: an HTTP probe would be counted as a request to the upstream.
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+            - {name: control, mountPath: /control, readOnly: true}
+      volumes:
+        - name: tls
+          secret: {secretName: quader-hfstub-tls}
+        - name: control
+          secret: {secretName: quader-hfstub}

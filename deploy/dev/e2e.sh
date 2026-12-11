@@ -112,6 +112,13 @@
 #   e2e.sh terraform-clients  the smoke test of the Terraform client pods (every image runs the release its pin names, the CA is trusted, the
 #                       bound host and the edge answer); builds the three images and starts the pods, which stay up
 #   e2e.sh terraform-clients-down  removes the Terraform client pods and their namespace
+#   e2e.sh huggingface  the Hugging Face acceptance tests (every TestHuggingFace...): the counting Hub test upstream and one client pod per image
+#                       (hf of huggingface_hub with hf_xet, llama.cpp's llama-cli, in the namespace quader-e2e-huggingface); the default profile;
+#                       hf download of a model and of one file through a remote repository, a second download from the client's cache, llama-cli -hf
+#                       of a GGUF, with the environment the setup snippets render; CI: job e2e-huggingface
+#   e2e.sh huggingface-clients  the smoke test of the Hugging Face client pods (every image runs the release its pin names, the CA is trusted,
+#                       the edge answers); builds the two images and starts the pods, which stay up
+#   e2e.sh huggingface-clients-down  removes the Hugging Face client pods and their namespace
 #   e2e.sh backup       the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -136,8 +143,9 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE and TERRAFORM; QUADER_E2E_<KIND>_CLIENTS_PODS (how many) for NPM,
-# NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI, DEB and ANSIBLE.
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM and HUGGINGFACE; QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
+# for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
+# DEB, ANSIBLE, TERRAFORM and HF.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -289,6 +297,14 @@ case "$set_name" in
   terraform-clients-down) TERRAFORM_CLIENTS=down ;;
   terraform) run='^TestTerraform'; TERRAFORM_CLIENTS=1; export QUADER_E2E_TERRAFORMSTUB=1 ;;
   # <<< TF-5 terraform
+  # >>> HF-5 huggingface
+  # The Hugging Face acceptance tests (formats/huggingface.md R-HF-017, docs/developer/e2e.md#the-hugging-face-tests): the counting Hub test
+  # upstream, one client pod per image (hf of huggingface_hub with hf_xet, llama.cpp's llama-cli in the namespace quader-e2e-huggingface), the
+  # default profile. CI runs `huggingface` as the job e2e-huggingface.
+  huggingface-clients) run='^TestHuggingFaceClients$'; HUGGINGFACE_CLIENTS=1 ;;
+  huggingface-clients-down) HUGGINGFACE_CLIENTS=down ;;
+  huggingface) run='^TestHuggingFace'; HUGGINGFACE_CLIENTS=1; export QUADER_E2E_HFSTUB=1 ;;
+  # <<< HF-5 huggingface
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -839,7 +855,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -965,6 +981,32 @@ if [ "${TERRAFORM_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_TERRAFORM_CLIENTS_POD_PREFIX="quader-e2e-terraform-" QUADER_E2E_TERRAFORM_CLIENTS_NAMESPACE="quader-e2e-terraform"
 fi
 # <<< TF-5 terraform
+
+# >>> HF-5 huggingface
+# ── the counting Hugging Face Hub test upstream ──────────────────────────────
+# QUADER_E2E_HFSTUB=1 builds the image of test/hfstub (make hf-stub-image), loads it into kind and (re)starts the stub of deploy/dev/hfstub.yaml:
+# Service hfstub.<ns>.svc (the Hub) and Service hfstub-cdn.<ns>.svc (the CDN its LFS files redirect to) on 443 in front of one pod, TLS from the
+# dev CA, control token in Secret quader-hfstub. The tests read QUADER_E2E_HFSTUB_HOST (the upstream URL of a remote repository is
+# https://$QUADER_E2E_HFSTUB_HOST/) and QUADER_E2E_HFSTUB_CDN_HOST. quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files
+# (values-dev.yaml). Nothing here runs without the switch.
+if [ "${QUADER_E2E_HFSTUB:-0}" = "1" ]; then
+  stub_up hfstub "Hugging Face Hub test upstream"
+  export QUADER_E2E_HFSTUB_HOST="hfstub.$NS.svc" QUADER_E2E_HFSTUB_CDN_HOST="hfstub-cdn.$NS.svc"
+fi
+
+# ── the Hugging Face client pods ─────────────────────────────────────────────
+# The client pods of the Hugging Face acceptance tests (formats/huggingface.md R-HF-017, docs/developer/e2e.md#the-hugging-face-clients): one pod
+# per image, hf of huggingface_hub with hf_xet and llama.cpp's llama-cli, in the namespace quader-e2e-huggingface (Pod Security level baseline,
+# deploy/dev/huggingface-clients.yaml). Each pod's forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/huggingface/...` is the endpoint of the setup snippets and the certificate is verified for `localhost`; the
+# dev CA is mounted from a ConfigMap, never baked into the images. The tests run the clients through `kubectl -n quader-e2e-huggingface exec
+# <pod> -- ...`.
+if [ "${HUGGINGFACE_CLIENTS:-}" = down ]; then named_clients_down huggingface; log "Hugging Face client pods removed"; exit 0; fi
+if [ "${HUGGINGFACE_CLIENTS:-}" = 1 ]; then
+  named_clients_up huggingface "Hugging Face" hf llamacpp
+  export QUADER_E2E_HUGGINGFACE_CLIENTS_POD_PREFIX="quader-e2e-huggingface-" QUADER_E2E_HUGGINGFACE_CLIENTS_NAMESPACE="quader-e2e-huggingface"
+fi
+# <<< HF-5 huggingface
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

@@ -1,0 +1,34 @@
+# The hf client of the Hugging Face e2e set (formats/huggingface.md R-HF-017, Q-HF-14): the official Python image at its pinned digest,
+# huggingface_hub of the pinned release with its CLI `hf` and hf_xet, every package at the exact version of constraints-hf.txt, plus the
+# forwarder that lets the client use the repository URL unchanged. hf_xet is installed on purpose: the set shows that a client that can
+# speak Xet downloads by plain HTTP from Quader, which sends no Xet signal (R-HF-008). It is a test image, never pushed, built by
+# test/e2e/huggingfaceclients/build.sh and loaded into kind by deploy/dev/e2e.sh. Not baked in: the dev CA (the pod mounts it; the pod's
+# environment points the client's TLS at it), the endpoint and any credential (the setup snippets set them per command).
+#
+#   BASE_IMAGE    E2E_HUGGINGFACECLIENTS_HF_IMAGE of tools/versions.env
+#   HF_VERSION    E2E_HUGGINGFACECLIENTS_HF_VERSION, the release of huggingface_hub
+#   --build-context fwd=<dir>   a directory with the static forwarder fwd-linux-<arch> (build.sh builds it)
+#   --build-context ci=<dir>    .github/scripts/fetch.sh (build.sh copies it): the pip install runs through it, bounded per attempt and
+#                         retried, so a stalled index fails the build within minutes and names the fetch
+#                         (docs/developer/e2e.md#the-images-of-a-ci-leg); mounted for the RUN alone, in no layer
+#
+# HF_HUB_DISABLE_UPDATE_CHECK keeps the CLI from asking pypi.org for a newer release on every command, and HF_HUB_DISABLE_TELEMETRY keeps
+# the library from sending usage pings: the set's clients reach Quader and nothing else. Neither changes a request to the endpoint.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG TARGETARCH
+ARG HF_VERSION
+ENV PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1 HF_HUB_DISABLE_UPDATE_CHECK=1 HF_HUB_DISABLE_TELEMETRY=1
+COPY constraints-hf.txt /tmp/constraints.txt
+# pip's --timeout ends a silent connection at 30 s, fetch.sh's bound an attempt that trickles. The checks after it hold what the set
+# relies on: the CLI is the pinned release and hf_xet is importable.
+RUN --mount=type=bind,from=ci,target=/ci set -eu; \
+    bash /ci/fetch.sh "pip install of huggingface_hub ${HF_VERSION} (pypi.org)" 180 3 \
+      pip install --no-cache-dir --timeout 30 --constraint /tmp/constraints.txt "huggingface_hub==${HF_VERSION}" hf-xet; \
+    rm /tmp/constraints.txt; \
+    test "$(hf --version)" = "${HF_VERSION}"; \
+    python -c 'import hf_xet'
+COPY --from=fwd fwd-linux-${TARGETARCH} /usr/local/bin/fwd
+COPY clean.sh /usr/local/bin/quader-clean
+COPY entrypoint.sh /usr/local/bin/quader-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/quader-entrypoint.sh"]

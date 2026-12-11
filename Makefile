@@ -510,6 +510,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	node test/e2e/aptclients/check-pins.mjs "$(E2E_APTCLIENTS_DEBIAN13_IMAGE)" "$(E2E_APTCLIENTS_DEBIAN12_IMAGE)" "$(E2E_APTCLIENTS_UBUNTU2404_IMAGE)" "$(E2E_APTCLIENTS_UBUNTU2204_IMAGE)" || fail=1; \
 	node test/e2e/ansibleclients/check-pins.mjs "$(E2E_ANSIBLECLIENTS_CORE217_IMAGE)" "$(E2E_ANSIBLECLIENTS_CORE217_VERSION)" "$(E2E_ANSIBLECLIENTS_CORE221_IMAGE)" "$(E2E_ANSIBLECLIENTS_CORE221_VERSION)" || fail=1; \
 	node test/e2e/terraformclients/check-pins.mjs || fail=1; \
+	node test/e2e/huggingfaceclients/check-pins.mjs || fail=1; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
 	echo "versions ok: go $$(go env GOVERSION), node $(NODE_VERSION), sqlc, oapi-codegen match their pins"
 
@@ -845,7 +846,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1130,6 +1131,15 @@ ansible-clients-image: ## Build the two Ansible client images (ansible-core 2.17
 terraform-clients-image: ## Build the three Terraform client images (Terraform 1.5.7, the newest Terraform, the newest OpenTofu on Debian 13 slim with the forwarder) into the local Docker; TERRAFORM_CLIENTS_IMAGE_PREFIX, default quader-e2e-terraformclients-
 	test/e2e/terraformclients/build.sh $(or $(TERRAFORM_CLIENTS_IMAGE_PREFIX),quader-e2e-terraformclients-)
 # <<< TF-5 terraform-clients-image
+
+# >>> HF-5 huggingface-clients-image
+# The two Hugging Face client images of the e2e set `huggingface` (formats/huggingface.md R-HF-017, Q-HF-14: hf of huggingface_hub with hf_xet on
+# the pinned Python image, llama-cli of the pinned llama.cpp image, each with the forwarder, test/e2e/huggingfaceclients,
+# docs/developer/e2e.md#the-hugging-face-clients). Edit only between the markers.
+.PHONY: huggingface-clients-image
+huggingface-clients-image: ## Build the two Hugging Face client images (hf with hf_xet on its pinned Python image, llama.cpp's llama-cli of its pinned image, with the forwarder) into the local Docker; HUGGINGFACE_CLIENTS_IMAGE_PREFIX, default quader-e2e-huggingfaceclients-
+	test/e2e/huggingfaceclients/build.sh $(or $(HUGGINGFACE_CLIENTS_IMAGE_PREFIX),quader-e2e-huggingfaceclients-)
+# <<< HF-5 huggingface-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

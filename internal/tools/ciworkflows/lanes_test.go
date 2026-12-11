@@ -12,11 +12,14 @@ import (
 // of the nightlies 47638922542 (2026-12-06) and 48069772257 (2026-12-08). A new lane job writes its own here from a nightly or a
 // dispatch of its sets (Q-ARCH-545); format-terraform's 11 are format-deb's, the leg of the same shape (a fresh cluster, three client
 // pods, a set of seconds), until a nightly writes its own: locally the leg took 4.0 minutes on 2026-12-10 (dev-up 2.8, the set 1.2).
+// format-huggingface's 9 are the longest of format-terraform's green push legs on main on 2026-12-11 (7.1 to 8.7 minutes), the leg of
+// the same shape (a fresh cluster, two client pods, a stub, a set of seconds), until a nightly writes its own: locally the leg took
+// 3.8 to 4.7 minutes on 2026-12-11 (dev-up 2.85, the step 1.0 to 1.8 with the images built).
 var nightlyMinutes = map[string]int{
 	"e2e-npm": 150, "e2e-nuget": 110,
 	"e2e": 38, "npm-ha-soak": 40, "e2e-edge": 28, "e2e-drain-pooler": 24,
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
-	"format-terraform": 11,
+	"format-terraform": 11, "format-huggingface": 9,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).
