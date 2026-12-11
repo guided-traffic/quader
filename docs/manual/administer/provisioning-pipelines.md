@@ -37,8 +37,8 @@ The job exchanges its ID token as every CI job does ([CI jobs](../use/ci-jobs.md
 | With `admin`, no choice matches | Refused, `invalid_scope` (`scope_not_granted`) |
 | Without `admin` | The job's other mappings only; the choice gives nothing |
 
-The job ends by revoking its token (`DELETE /api/v1/tokens/current`). Quader's Terraform provider takes the token from `QUADER_TOKEN`
-and the address from `QUADER_ENDPOINT`.
+The job ends by revoking its token (`DELETE /api/v1/tokens/current`). Quader's [Terraform provider](terraform-provider.md) takes the
+token from `QUADER_TOKEN` or `TF_TOKEN_<host>` and the address from `QUADER_ENDPOINT`.
 
 ## What the token may do
 

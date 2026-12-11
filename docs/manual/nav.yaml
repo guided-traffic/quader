@@ -65,6 +65,7 @@ sections:
       - { id: pipeline-managed-objects, kind: concept }
       - { id: ci-provider-connections, kind: task }
       - { id: provisioning-pipelines, kind: task }
+      - { id: terraform-provider, kind: concept }
       - { id: repositories, kind: task }
       - { id: remote-repositories, kind: task }
       - { id: remote-downloads, kind: task }

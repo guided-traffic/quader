@@ -259,6 +259,11 @@ export interface DocPages {
     | 'remove-a-choice'
     | 'the-jobs-exchange'
     | 'what-the-token-may-do';
+  'administer/terraform-provider':
+    | 'plan-and-apply'
+    | 'reference'
+    | 'the-providers-address'
+    | 'the-token';
   'administer/repositories':
     | 'after-a-restore'
     | 'create-a-repository'

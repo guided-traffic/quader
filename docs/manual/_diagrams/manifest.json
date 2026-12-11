@@ -2,6 +2,7 @@
   "mermaid": "12.3.0",
   "diagrams": {
     "026b72ea1974": "operate/public-documentation.md",
+    "1343450270cf": "administer/terraform-provider.md",
     "1b9d6e487cd0": "administer/storage-quotas.md",
     "207fd034d6a6": "administer/remote-repositories.md",
     "3c05257b0252": "use/ci-pipelines.md",
