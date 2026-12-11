@@ -5,6 +5,13 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-11 · Ollama and OCI model artifacts in this session
+
+The owner, at the start of the evening's run (VULN-GRYPE, HF-SORT): "Ollama models & Model artifacts on OCI sind diesmal mit im Scope
+dieser Session. Bitte plane das mit ein". Block L's L2 (Ollama, a format of its own on the OCI format's internals) and L4 (model
+artifacts in the existing OCI format) are planned and built in this session, each after its plan (spec page, packages, tests and their
+CI cost) as L1 was, at most four builders at a time. L3 (Hugging Face local and virtual) and block B still wait for his word.
+
 ## 2026-12-11 · Grype beside Trivy, one scanner per installation
 
 The owner: "Ein sehr gut Ausgebildeter Kollege hat empfohlen für Vulnerability-Scans auf eine andere Software zu setzen. Ich will Trivy

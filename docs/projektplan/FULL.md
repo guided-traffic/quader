@@ -83,7 +83,7 @@ In the order of reach per unit of work:
   stored, Quader's permissions alone decide (Q-HF-15); Quader's own model check beside ClamAV (R-MAL-044); the model's pages with its
   commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
   the renders of the format. The Ollama view's host-root binding is L2; local and virtual repositories, datasets and Xet are L3.
-- ⚪ **L2 · Ollama, a format of its own on the OCI format's internals** (its manifest parser, blob store, upload sessions and remote
+- 🟡 **L2 · Ollama, a format of its own on the OCI format's internals** (its manifest parser, blob store, upload sessions and remote
   engine): a remote of `registry.ollama.ai`, a local class, and the Ollama view on the Hugging Face format (hf.co builds an Ollama
   `/v2/` from GGUF repositories on the fly). Not a mode of the OCI format, because five things differ: names of exactly
   `host/namespace/model:tag` on a host root; the token handshake signed with an ed25519 key (a user registers the Ollama public key);
@@ -94,7 +94,7 @@ In the order of reach per unit of work:
 - ⚪ **L3 · Hugging Face, local and virtual,** to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
   with current clients, the Xet write path (without it every uploader sets `HF_HUB_DISABLE_XET=1`); the Xet read path comes with it
   and lifts the 50 GB limit.
-- ⚪ **L4 · OCI model artifacts in the existing OCI format, no new format:** Docker Model Runner (`application/vnd.docker.ai.*`), CNCF
+- 🟡 **L4 · OCI model artifacts in the existing OCI format, no new format:** Docker Model Runner (`application/vnd.docker.ai.*`), CNCF
   ModelPack (Docker Hub's `ai/` namespace ships it), KitOps ModelKit, ORAS artifacts, KServe modelcars, RamaLama images. The OCI
   format stores them already; what is missing: upload, part and spool sizes for models (`storage.upload.max_size` is 10 GiB by default,
   a 65 GB GGUF layer is refused), the clients `docker model`, `modctl`, `kit` and `oras` among the format's tested clients, and

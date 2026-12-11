@@ -7,15 +7,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 1 · Next, in this order
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
-   2026-12-11 (FULL.md L1 🟢). What comes after it in block L (L2 Ollama, L3) or block B waits for the owner's word, since his leave
-   named L1.
+   2026-12-11 (FULL.md L1 🟢). L2 (Ollama) and L4 (OCI model artifacts) are in this session's scope
+   ([decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)); L3 and block B wait for the owner's word.
+   - **L2 · Ollama, in planning since 2026-12-11:** a planner writes the spec page `formats/ollama.md` and `plans/ollama-plan.md`
+     (packages, tests and their CI cost, as L1's plan did); its builders start from the plan.
+   - **L4 · OCI model artifacts, in planning since 2026-12-11:** a planner writes the OCI page's part on model artifacts and
+     `plans/oci-models-plan.md`; its builders start from the plan.
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
      by its branches and tags); UI-HASH2 (keys, stored blobs, builds and audit entries named in a person's words, H-3074 closed, the
      render check without exemptions) and HF-LATEST (a model's Latest is the commit its default branch names, H-3073 closed) landed
      on 2026-12-11.
-   - **Next: HF-SORT** (named by HF-LATEST's builder): a model's commit list sorts by hash ("Commit ↓") by default, so a commit no
+   - **In work since 2026-12-11: HF-SORT** (named by HF-LATEST's builder): a model's commit list sorts by hash ("Commit ↓") by default, so a commit no
      ref names ("formerly preview") can stand first while Latest is `main`; sort it by `committedAt`, newest first, with no visible sort
      by hash (R-UI-283), and let the web model card (Q-HF-48) read its commit from the package's `latestVersion`/`latestRefs` instead of
      working out `main` from the version list. Web unit tests and the renders of `package-version-huggingface*`.
@@ -29,7 +33,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 2. **A second image scanner** ([decisions.md](decisions.md#2026-12-11--grype-beside-trivy-one-scanner-per-installation)): **in work:**
    VULN-GRYPE, Grype beside Trivy, the operator picks one per installation, Grype by default; after its release the owner's
    installation switches to Grype (his word: adjust `apps/quader` of his Flux checkout, then check the scanner pods and the database
-   sync).
+   sync). Since the evening of 2026-12-11 a builder carries the six commits onto `main`, folds the `style:` commit, runs the checks
+   below in their order and closes the open points; then the lander's gate.
    - **State on 2026-12-11, built, not landed:** six commits on branch `worktree-agent-a87278b414c66e39f` (worktree
      `.claude/worktrees/agent-a87278b414c66e39f`) on `67e30af6c`, from `53dc3bd4a` to `cf0b042fd`. The last one, `cf0b042fd`, is typed
      `style:`, which this repository does not use: fold it into the commit before it when landing. Migration `00238_vuln_image_tool`,
@@ -159,9 +164,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry);
   in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
   1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
-  kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked); in layout part 2 of
-  48280380299 the render `cli-login` as plain at 1024 px (`/ui/cli-login/expired-or-never-started`): the click on **Approve** timed out,
-  the button "not stable" and then "detached from the DOM", so the form was drawn again under the click; `nuget vectors` of
+  kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked); `nuget vectors` of
   48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
   job; a second time makes the image a cache entry of the runners); in shard c of 48514465934 the build of the OCI conformance
   suite could not verify `github.com/onsi/ginkgo/v2` at sum.golang.org ("stream error … INTERNAL_ERROR"; green on a rerun, a second
