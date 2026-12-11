@@ -53,7 +53,7 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 		return proxyEngineArea{}, err
 	}
 	opts := proxy.Options{
-		Runner: in.db, Items: fa.items, Blobs: in.blobs, Flights: flights, Negatives: kv.NewNegativeStore(in.vk),
+		Runner: in.db, Items: fa.items, Blobs: in.blobs, Spool: in.blobs.Spool(), Flights: flights, Negatives: kv.NewNegativeStore(in.vk),
 		Changes: in.changes, Clients: px.clients, Invalid: inv.set, Caches: in.caches,
 		Replicas: fill.Get, Audit: in.rec, Config: a.cfg.Proxy, Enforce: vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "proxy"),

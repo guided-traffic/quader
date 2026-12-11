@@ -38,10 +38,9 @@ The chevron opens each setting of the connection with its key, never a credentia
 ## Availability
 
 Quader keeps every blob on every connection without `drain`. An upload is answered once `storage.replication.min_copies` copies are
-written; the task `storage-reconcile` copies the rest every minute. The section shows the copies per blob, whether the installation
-survives the loss of any one connection or which loss would cost most, and per connection what only it holds and how far its backlog is
-behind. A blob that no connection holds whole is listed, not served until a copy returns, and **Check again** reads its copies again;
-`quader admin storage verify` lists every such blob.
+written; the task `storage-reconcile` copies the rest every minute. The section shows the copies per blob, which connection's loss would
+cost most, and per connection what only it holds and its backlog. A blob no connection holds whole is listed and not served until a copy
+returns; **Check again** reads its copies again, `quader admin storage verify` lists them all.
 
 ## Encryption
 
@@ -51,8 +50,8 @@ behind. A blob that no connection holds whole is listed, not served until a copy
 | **Object store** | The server-side encryption asked for (`sse_mode`) against what the store reported at its start check; **Differs** warns |
 | **Storage keys**, **Root key** | Identifiers and generations only; the keys never leave the database |
 
-`encrypted: true` hides the artifacts from the provider. It costs the signed links to clients from that connection and the CPU of every
-read and write, and the key ring becomes the key to its blobs, in the bucket and in every backup. It is fixed once the connection holds a
+`encrypted: true` hides the artifacts from the provider, at the cost of signed links from that connection and of CPU per read and write;
+the key ring then holds the key to its blobs, in the bucket and every backup. It is fixed once the connection holds a
 copy; switching is a new connection. Keep the export of the storage keys beside the key ring's copy, after the first start and every key
 change:
 
@@ -88,6 +87,18 @@ An object store reports no free space, so Quader guards the `capacity` you state
 
 Change the levels in the section, or declare `config.storage.capacity.warn_percent` and `limit_percent` in the values, which then win
 and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share for alerts.
+
+## Large files
+
+A remote's file is held whole on the spool of the pod that fetches it, `packages` for clients, `worker` for mirrors. One larger than that
+spool is refused at once with `502 upstream_item_too_large`, naming the value to raise.
+
+| Bound | Default | Raise for files of tens of GB |
+|---|---|---|
+| The remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB | In the remote's settings |
+| `packages.spool.sizeLimit` (empty: `spool.sizeLimit`) minus `spool.headroom` | 18 GiB | To the largest file times the fills at once |
+| `worker.spool.sizeLimit` minus `spool.headroom` | 3 GiB | The same |
+
 ## Deletions paused
 
 While deletions are paused, garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache
@@ -106,7 +117,7 @@ figure of the page is in the management API: `/api/v1/storage/…`, `/api/v1/sys
 
 ## Unused content
 
-Two tasks give space back without a person's act:
+Two tasks give space back by themselves:
 
 | Task | What it removes | When |
 |---|---|---|
@@ -114,8 +125,8 @@ Two tasks give space back without a person's act:
 | `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files no client used for that period; a file the upstream no longer has does not come back | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
-then wins and cannot be changed in Quader; a repository can keep its own number of days in its settings. **Before the first runs on an
-installation that already holds untagged images, run the task as a dry run** and read its result:
+then wins; a repository may set its own. **Before the first runs on an installation that already holds untagged images, run the task as
+a dry run**:
 `POST /api/v1/system/tasks/oci-sweep/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked` and `manifestsRemoved`
 say what it would do. The first run only marks what no tag reaches, so all of it is due on the same day 90 days later. A remote without a
 period keeps everything.

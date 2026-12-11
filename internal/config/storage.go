@@ -337,7 +337,7 @@ func ClientConfig(i int, c StorageConnection, o StorageObjectStore) StorageS3 {
 // StorageSpool is the replica-local scratch space (R-STOR-004, R-HA-035).
 type StorageSpool struct {
 	Dir             string   `yaml:"dir" default:"/var/lib/quader/spool" validate:"required"`
-	MaxBytes        ByteSize `yaml:"max_bytes" default:"50GiB" validate:"min=1MiB" doc:"Budget shared by all concurrent uploads of a replica; the chart derives it."`
+	MaxBytes        ByteSize `yaml:"max_bytes" default:"50GiB" validate:"min=1MiB" doc:"Budget shared by all concurrent uploads and remote fills of a replica; the chart derives it. A body larger than the whole budget is refused for good: an upload 413, a remote's fill 502 upstream_item_too_large (R-STOR-114)."`
 	MinFreeBytes    ByteSize `yaml:"min_free_bytes" default:"2GiB" validate:"min=0"`
 	MemoryThreshold ByteSize `yaml:"memory_threshold" default:"1MiB" validate:"min=0"`
 	WarnPercent     int      `yaml:"warn_percent" default:"80" validate:"min=1,max=100"`
@@ -347,7 +347,7 @@ type StorageSpool struct {
 
 // StorageUpload bounds one upload and its commit (R-STOR-005).
 type StorageUpload struct {
-	MaxSize         ByteSize      `yaml:"max_size" default:"10GiB" validate:"min=1MiB" doc:"Largest upload; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads)."`
+	MaxSize         ByteSize      `yaml:"max_size" default:"10GiB" validate:"min=1MiB" doc:"Largest upload; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads). A remote's fill is bounded by its limits.maxArtifactBytes instead (R-STOR-114)."`
 	CommitAttempts  int           `yaml:"commit_attempts" default:"5" validate:"min=1"`
 	CommitDeadline  time.Duration `yaml:"commit_deadline" default:"1h" validate:"min=1s"`
 	BlobWaitTimeout time.Duration `yaml:"blob_wait_timeout" default:"120s" validate:"min=1s"`

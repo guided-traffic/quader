@@ -451,7 +451,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	sink := teeWriter(tee)
 	body, bodyDone := f.bodyReader(ctx, resp, sink)
-	sp, err := e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: resp.ContentLength})
+	sp, err := f.spool(ctx, body, resp.ContentLength)
 	bodyDone()
 	if err != nil {
 		return f.bodyFailure(ctx, err, idle)

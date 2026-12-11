@@ -9,13 +9,16 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -680,12 +683,37 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 	if lim := f.limit(); lim > 0 && resp.ContentLength > lim {
 		return flightResult{err: tooLarge(rem), status: resp.StatusCode}, false
 	}
+	if err := f.e.o.Spool.Admits(resp.ContentLength); err != nil {
+		return flightResult{err: beyondSpool(err), status: resp.StatusCode}, false
+	}
 	return flightResult{}, true
 }
 
 func tooLarge(rem Remote) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream item is larger than the limit of "+rem.Repo.Name.String()+".")
+}
+
+// beyondSpool is the answer to an item the replica's spool can never hold (storage.md R-STOR-114, Q-STOR-701): 502
+// upstream_item_too_large, final, naming the size, the spool's budget and what an operator raises; nil for any other error.
+func beyondSpool(err error) error {
+	var be *blob.BeyondSpoolError
+	if !errors.As(err, &be) {
+		return nil
+	}
+	size := "of unknown length"
+	if be.Size >= 0 {
+		size = "of " + strconv.FormatInt(be.Size, 10) + " bytes"
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+		"The upstream item "+size+" is larger than the whole spool of this replica ("+strconv.FormatInt(be.Budget, 10)+
+			" bytes) and is never stored; an operator raises "+be.Raise()+".", errs.WithCause(err))
+}
+
+// spool reads a fetched body into the replica's spool: a fill, which f.limit has bounded already (bodyReader) and the spool's
+// budget bounds as well, not storage.upload.max_size (R-STOR-114, Q-STOR-700).
+func (f *fetcher) spool(ctx context.Context, body io.Reader, contentLength int64) (*items.Spooled, error) {
+	return f.e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: contentLength, Fill: true})
 }
 
 // asUpstreamError keeps an *errs.Error and gives any other error of an adapter the

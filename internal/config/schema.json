@@ -5526,7 +5526,7 @@
             },
             "max_bytes": {
               "default": "50GiB",
-              "description": "Budget shared by all concurrent uploads of a replica; the chart derives it.",
+              "description": "Budget shared by all concurrent uploads and remote fills of a replica; the chart derives it. A body larger than the whole budget is refused for good: an upload 413, a remote's fill 502 upstream_item_too_large (R-STOR-114).",
               "type": [
                 "string",
                 "integer"
@@ -5617,7 +5617,7 @@
             },
             "max_size": {
               "default": "10GiB",
-              "description": "Largest upload; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads).",
+              "description": "Largest upload; must fit spool.max_bytes on the roles web and all (a worker accepts no uploads). A remote's fill is bounded by its limits.maxArtifactBytes instead (R-STOR-114).",
               "type": [
                 "string",
                 "integer"

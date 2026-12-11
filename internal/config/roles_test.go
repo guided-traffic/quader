@@ -159,3 +159,16 @@ func TestR_BAS_044_PackagesURL(t *testing.T) {
 		}
 	})
 }
+
+// TestR_STOR_114_TheSpoolsRefusalNamesTheChartValueOfTheRole: a body larger than the whole spool names the value an operator raises,
+// the role's own spool size in the chart; a role the chart renders without one names none.
+func TestR_STOR_114_TheSpoolsRefusalNamesTheChartValueOfTheRole(t *testing.T) {
+	for role, want := range map[string]string{
+		RoleAPI: "api.spool.sizeLimit", RolePackages: "packages.spool.sizeLimit", RoleWorker: "worker.spool.sizeLimit",
+		RoleWeb: "", RoleAll: "", RoleScanner: "",
+	} {
+		if got := SpoolSizeValue(role); got != want {
+			t.Errorf("SpoolSizeValue(%q) = %q, want %q", role, got, want)
+		}
+	}
+}

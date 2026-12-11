@@ -51,6 +51,17 @@ const (
 // RoleError is the message `quader serve` prints when no valid role is set.
 const RoleError = "process.role must be api, packages, worker, scanner, web or all"
 
+// SpoolSizeValue is the chart's value that sizes the spool of a role's Deployment, empty for a role the chart renders without
+// one (web, all) or whose spool is no blob store's (scanner). The chart sets storage.spool.max_bytes to it minus spool.headroom; the
+// refusal of a body larger than the whole spool names it (storage.md R-STOR-114).
+func SpoolSizeValue(role string) string {
+	switch role {
+	case RoleAPI, RolePackages, RoleWorker:
+		return role + ".spool.sizeLimit"
+	}
+	return ""
+}
+
 // ServesClients reports whether a role opens client listeners: every role but worker.
 func ServesClients(role string) bool {
 	switch role {

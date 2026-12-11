@@ -433,6 +433,7 @@ export interface DocPages {
     | 'download-links'
     | 'encryption'
     | 'integrity'
+    | 'large-files'
     | 'problems'
     | 'the-summary'
     | 'unused-content';

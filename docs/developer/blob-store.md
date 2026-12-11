@@ -66,10 +66,18 @@ SHA-1 and MD5 are stored for client compatibility only.
 Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, link) ─▶ spooled.Close()
 ```
 
-- Admission happens before the first byte is read: a declared length above `min(IngestOptions.MaxSize,
-  storage.upload.max_size)` is `413` (`ErrTooLarge`), no budget or too little free space on the spool volume is `503`
-  with `Retry-After` (`ErrSpoolFull`). A body of unknown length reserves budget in 4 MiB steps (just what it needs when
-  a step does not fit) and fails `413` past the maximum or `503` when the next step cannot be reserved.
+- Admission happens before the first byte is read. The maximum is `min(IngestOptions.MaxSize, storage.upload.max_size)`, for a
+  remote's fill (`IngestOptions.Fill`) `MaxSize` alone, the remote's limit (R-STOR-114):
+
+  | Declared length | Answer | Cause |
+  |---|---|---|
+  | above the maximum | `413` | `ErrTooLarge` |
+  | above the whole budget (`Spool.Admits`, asked by the remote engine before a fill's first byte too) | `413`, final, naming `storage.spool.max_bytes` and the role's chart value (`WithBudgetSetting`) | `*BeyondSpoolError`: `ErrBeyondSpool` and `ErrTooLarge` |
+  | within the budget, not its free part, or too little free space on the volume | `503` with `Retry-After` | `ErrSpoolFull` |
+
+  A body of unknown length reserves budget in 4 MiB steps (just what it needs when a step does not fit) and fails the same way as it
+  crosses the maximum or the whole budget, or `503` when the next step cannot be reserved. The remote engine answers `ErrBeyondSpool` as
+  502 `upstream_item_too_large` (`beyondSpool` of [fetch.go](../../internal/proxy/fetch.go)).
 - A body of a caller (`IngestOptions.Uploader`, set by the format host, `/files/` and the session service from
   `authz.Subject.UploaderKey` through `blob.UploaderOf`; all anonymous callers are `anonymous`) also holds at most the caller's
   share of the budget, `Spool.Share`: `storage.spool.max_principal_percent` of `max_bytes`, raised to `storage.upload.max_size` by

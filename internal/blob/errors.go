@@ -2,6 +2,7 @@ package blob
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -18,6 +19,9 @@ var (
 	// ErrSpoolFull: the spool budget or the spool volume cannot take the upload
 	// (503 with Retry-After).
 	ErrSpoolFull = errors.New("spool has no room for the upload")
+	// ErrBeyondSpool: the body is larger than the replica's whole spool budget, which no wait changes (413, R-STOR-114); its cause
+	// is a [*BeyondSpoolError], which is also [ErrTooLarge].
+	ErrBeyondSpool = errors.New("body is larger than the whole spool")
 	// ErrLengthMismatch: the body is not as long as Content-Length said (400).
 	ErrLengthMismatch = errors.New("body length differs from the declared length")
 	// ErrDigestMismatch: a declared digest differs from the computed one (409).
@@ -44,6 +48,39 @@ const retryAfter = 5 * time.Second
 
 func tooLarge(max int64) error {
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, "the upload exceeds the maximum size of "+strconv.FormatInt(max, 10)+" bytes", errs.WithCause(ErrTooLarge))
+}
+
+// BeyondSpoolError is the cause of the refusal of a body the replica's spool can never hold (R-STOR-114, Q-STOR-701): what it
+// declared, or -1 for a body of unknown length that grew past the budget, the budget, and the chart's value that sizes it.
+type BeyondSpoolError struct {
+	Size    int64
+	Budget  int64
+	Setting string // [WithBudgetSetting]; empty outside the chart
+}
+
+func (e *BeyondSpoolError) Error() string {
+	if e.Size < 0 {
+		return fmt.Sprintf("a body of unknown length grew past this replica's whole spool budget of %d bytes", e.Budget)
+	}
+	return fmt.Sprintf("a body of %d bytes is larger than this replica's whole spool budget of %d bytes", e.Size, e.Budget)
+}
+
+// Is makes the refusal both [ErrBeyondSpool] and [ErrTooLarge]: a caller that ends a too large body ends this one too.
+func (e *BeyondSpoolError) Is(target error) bool {
+	return target == ErrBeyondSpool || target == ErrTooLarge
+}
+
+// Raise is what an operator raises for a larger body: storage.spool.max_bytes, and the chart's value that sets it.
+func (e *BeyondSpoolError) Raise() string {
+	if e.Setting == "" {
+		return "storage.spool.max_bytes"
+	}
+	return "storage.spool.max_bytes (the chart: " + e.Setting + ", or spool.ephemeral.size with spool.type ephemeral, minus spool.headroom)"
+}
+
+func beyondSpool(size, budget int64, setting string) error {
+	be := &BeyondSpoolError{Size: size, Budget: budget, Setting: setting}
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, be.Error()+" and is never admitted; an operator raises "+be.Raise(), errs.WithCause(be))
 }
 
 func spoolFull(detail string) error {

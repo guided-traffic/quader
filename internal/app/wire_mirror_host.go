@@ -219,7 +219,7 @@ func (b *mirrorHostBuilder) buildEngine() error {
 	}
 	if b.engine == nil {
 		opts := proxy.Options{
-			Runner: b.in.db, Items: b.fa.items, Blobs: b.in.blobs, Flights: b.flights, Negatives: kv.NewNegativeStore(b.in.vk),
+			Runner: b.in.db, Items: b.fa.items, Blobs: b.in.blobs, Spool: b.in.blobs.Spool(), Flights: b.flights, Negatives: kv.NewNegativeStore(b.in.vk),
 			Changes: b.in.changes, Clients: b.px.clients, Invalid: b.set, Caches: b.in.caches,
 			// The engine of a worker serves no client: it is not one of the replicas that fill client misses, and its background
 			// slots must reach the share B of the repository, which a division by their number would not (Q-ARCH-317).

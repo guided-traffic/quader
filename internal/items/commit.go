@@ -52,6 +52,9 @@ type IngestOptions struct {
 	// Uploader is the caller whose upload the body is, counted against its share of the spool (blob.IngestOptions.Uploader, H-14);
 	// empty for a body that is no caller's upload.
 	Uploader string
+	// Fill marks a remote's fill, bounded by MaxSize and the spool and not by storage.upload.max_size (blob.IngestOptions.Fill,
+	// R-STOR-114).
+	Fill bool
 }
 
 // UploaderOf is the uploader of a caller whose key is key (authz.Subject.UploaderKey), all anonymous callers sharing one
@@ -62,7 +65,9 @@ func UploaderOf(key string) string { return blob.UploaderOf(key) }
 // (R-STOR-004, R-STOR-005). Nothing reaches the object store before
 // [Store.Commit]. The caller closes the returned body whatever happens next.
 func (s *Store) Spool(ctx context.Context, body io.Reader, o IngestOptions) (*Spooled, error) {
-	return s.blobs.Ingest(ctx, body, blob.IngestOptions{ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect, Uploader: o.Uploader})
+	return s.blobs.Ingest(ctx, body, blob.IngestOptions{
+		ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect, Uploader: o.Uploader, Fill: o.Fill,
+	})
 }
 
 // CommitSpec is one file to commit: the spooled body, the path it takes in a

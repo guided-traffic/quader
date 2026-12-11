@@ -109,8 +109,8 @@ func (s *Store) Connections() *Connections { return s.conns }
 // minCopies is storage.replication.min_copies: the copies a commit writes before it answers (R-STOR-053).
 func (s *Store) minCopies() int { return max(1, s.cfg.Replication.MinCopies) }
 
-// Ingest spools and hashes a body with the store's default maximum size
-// (R-STOR-004). The caller closes the result.
+// Ingest spools and hashes a body (R-STOR-004). An upload is bounded by storage.upload.max_size as well as by its own MaxSize; a
+// remote's fill (IngestOptions.Fill) by its MaxSize and the spool alone (R-STOR-114). The caller closes the result.
 func (s *Store) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (*Spooled, error) {
 	if awaitedBody(ctx) {
 		// the client waits for "100 Continue": while the circuit is open it is told so before the first read of the body (R-HA-010)
@@ -118,8 +118,7 @@ func (s *Store) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (*S
 			return nil, err
 		}
 	}
-	max := int64(s.cfg.Upload.MaxSize)
-	if o.MaxSize <= 0 || o.MaxSize > max {
+	if max := int64(s.cfg.Upload.MaxSize); !o.Fill && (o.MaxSize <= 0 || o.MaxSize > max) {
 		o.MaxSize = max
 	}
 	return s.spool.Ingest(ctx, body, o)

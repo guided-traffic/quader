@@ -195,9 +195,10 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
 | A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, raise its memory limit |
 | Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScannerTrivy.spool.sizeLimit` and `database.sizeLimit` |
+| `502 upstream_item_too_large` naming the spool | The file exceeds the spool | [Large files](storage.md#large-files) |
 | A new certificate in the Secret, the old one served | The kubelet has not synced, or the file does not load | Wait for the sync; `quader_tls_reload_errors_total` and the error log name the file. Stored-secret key files need a restart |
-| Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; the copies are rewritten from other connections |
-| A `gc` job's result counts `refused`, or the log warns that the store refused to delete an object | An Object Lock retention or a bucket policy denies Quader's credential the delete; the warning names connection and key | Grant the delete, or let the retention end. Each run sends it again; no upload waits for it meanwhile |
+| Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; other connections rewrite the copies |
+| A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies the delete; the warning names connection and key | Grant the delete, or let the retention end. Each run retries; no upload waits for it |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
 A failed upgrade is in [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every step that changes the platform is yours.

@@ -1,7 +1,6 @@
 # Storage
 
-Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup), R-STOR-114
-(the bound of a remote's fill, P2, the Hugging Face plan's package P-STOR) and
+Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup) and
 R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
@@ -521,7 +520,7 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
    - a declared `Content-Length` above the effective maximum upload size with `413`
      ([RFC 9110 §15.5.14](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.14)); the
      effective maximum is the smaller of `storage.upload.max_size` and the repository's
-     `config.storage.maxUploadSize`;
+     `config.storage.maxUploadSize`; and one above the whole spool budget, which no wait makes room for (R-STOR-114);
    - an upload to a repository or a project at its storage quota, or whose declared length would
      cross it, with `507 quota_exceeded` (R-STOR-029);
    - an upload for which the spool budget cannot be reserved, or whose spool volume has less than
@@ -532,8 +531,7 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
    Rejecting before reading means no `100 Continue` is sent to clients that use
    `Expect: 100-continue`. Bodies without a declared length (chunked) reserve spool budget in
    increments while streaming. Such a body fails:
-   - with `413` as soon as it passes the effective maximum upload size; `413` is reserved for that
-     case;
+   - with `413` as soon as it passes the effective maximum upload size or the whole spool budget (R-STOR-114);
    - with `503` and `Retry-After` when it cannot reserve its next increment, because the spool
      budget is exhausted or the spool volume has fallen below `storage.spool.min_free_bytes`. The
      spool file is removed and nothing is committed, as for any cut upload.
@@ -651,25 +649,29 @@ Acceptance criteria:
 ### R-STOR-114 · A remote's fill is bounded by its artifact limit and the spool, not by the upload limit
 Priority: **P2** · Covers: quader-only
 
-Not built: package P-STOR of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md). Needed by
+Built (package P-STOR of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md)): `Store.Ingest` of
+[store.go](../../internal/blob/store.go) lowers an upload's bound to `storage.upload.max_size` and leaves a fill's (`IngestOptions.Fill`, set by
+`fetcher.spool` of [fetch.go](../../internal/proxy/fetch.go)) to the remote's limit; `Spool.Admits` of [spool.go](../../internal/blob/spool.go)
+refuses a body larger than the whole budget, asked by `Spool.Ingest` and by the engine's `admitBody` before a fill's first byte. Needed by
 [formats/huggingface.md](formats/huggingface.md) R-HF-011, whose remotes admit files of 50 GB; it holds for every format.
 
-Today [V]: `Store.Ingest` of [store.go](../../internal/blob/store.go) lowers every ingest's bound to `storage.upload.max_size` (10 GiB by
-default), a remote's fill included, so a fill that the remote's `limits.maxArtifactBytes` admits is refused at the spool as too large; and
-`reserve` of [spool.go](../../internal/blob/spool.go) answers a reservation larger than the whole budget `503` with `Retry-After`, a refusal
-that never ends.
+| Ingest | Bounded by | Larger than the whole spool budget | Fits the budget, not its free part now |
+|---|---|---|---|
+| An upload | `storage.upload.max_size` and the repository's limit: `413` | `413`, naming the spool | `503` with `Retry-After` |
+| A remote's fill | the remote's `limits.maxArtifactBytes`: 502 `upstream_item_too_large` | 502 `upstream_item_too_large`, naming the spool, before the first byte | `503` with `Retry-After`; a mirror pass waits (R-REPO-052) |
 
 - A fill (R-REPO-025, `items.OriginFill`) MUST be bounded by the remote's effective `limits.maxArtifactBytes` (R-REPO-040) alone;
   `storage.upload.max_size` bounds what a client uploads (R-STOR-004 step 1), not what a remote fetches
   ([Q-STOR-700](#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit)).
 - An ingest whose declared length is larger than the replica's whole spool budget (`storage.spool.max_bytes`) MUST be refused at once and for
-  good, a fill of unknown length as soon as it crosses the budget: a fill with 502 `upstream_item_too_large`, whose message names the
-  spool's size and the chart's value that sets it (`packages.spool.sizeLimit` for the role `packages`, `worker.spool.sizeLimit` for the
-  worker), an upload with `413` ([Q-STOR-701](#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay)).
+  good, a fill of unknown length as soon as it crosses the budget: a fill with 502 `upstream_item_too_large`, an upload with `413`
+  ([Q-STOR-701](#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay)). The message names the
+  size, the budget, `storage.spool.max_bytes` and the chart's value that sets it, the role's `spool.sizeLimit` (`packages.spool.sizeLimit`,
+  `worker.spool.sizeLimit`, `api.spool.sizeLimit`; `config.SpoolSizeValue`) minus `spool.headroom`.
   A reservation that fits the budget but not its free part stays `503` with `Retry-After` (R-STOR-004 step 1).
 - `storage.upload.max_size ≤ storage.spool.max_bytes` stays the start's check (`ValidateFor` of
-  [storage.go](../../internal/config/storage.go)); a fill's bound is checked per request. The administrator's guide says to size the spool
-  of the replicas that fill (`packages`, and the worker for background downloads and mirror passes) for the largest artifact a remote may
+  [storage.go](../../internal/config/storage.go)); a fill's bound is checked per request. The operator's guide
+  ([Large files](../manual/operate/storage.md#large-files)) says to size the spool of the replicas that fill (`packages`, and the worker for background downloads and mirror passes) for the largest artifact a remote may
   fetch times the fills that run at once ([H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
 
 Acceptance criteria:
@@ -13011,6 +13013,8 @@ and its count, which the dialog shows. Closed when the API answers the count of 
 
 Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live for every format. A fill is
 spooled whole before it is verified and committed, so the spool of each `packages` replica and of each worker must hold the largest
-artifact a remote may fetch times the fills that run at once (the chart's budgets: 18 GiB and 3 GiB); a larger fill is refused at once
-(R-STOR-114). What makes it real: a Hugging Face remote with its default limit of 50 GB on the chart's defaults
-([formats/huggingface.md](formats/huggingface.md) R-HF-011).
+artifact a remote may fetch times the fills that run at once (the chart's budgets: 18 GiB and 3 GiB). A fill larger than the whole budget
+is refused at once and for good, naming the value to raise (R-STOR-114, built); one that fits the budget but not what other fills leave of
+it waits (`503`, a mirror pass's spool wait). What makes it real: a Hugging Face remote with its default limit of 50 GB on the chart's
+defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011). Closed when a fill no longer passes through the spool (Q-STOR-701
+option (d)).

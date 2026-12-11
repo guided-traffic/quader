@@ -99,6 +99,9 @@ type Options struct {
 	Runner meta.Runner
 	Items  ItemStore
 	Blobs  BlobStore
+	// Spool is the replica's spool, which holds a fill whole (storage.md R-STOR-114): an item whose announced length it can never
+	// hold is refused before its first byte. Nil checks nothing before the body; the spool still refuses it as it arrives.
+	Spool *blob.Spool
 	// Flights is the cross-replica lock; nil is a replica without Valkey, which
 	// fetches under its in-process single-flight only.
 	Flights kv.FlightLock

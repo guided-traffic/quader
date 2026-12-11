@@ -103,7 +103,8 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 		return blobArea{}, err
 	}
 	store, err := blob.New(cfg, conns, db, blob.WithLogger(log), blob.WithMetrics(bm), blob.WithMemory(httpserver.SettleMemory),
-		blob.WithConnectionAdded(connectionAdded(au.rec)), blob.WithStorageKeys(skeys), blob.WithDamageHook(blobDamaged(au.rec)))
+		blob.WithConnectionAdded(connectionAdded(au.rec)), blob.WithStorageKeys(skeys), blob.WithDamageHook(blobDamaged(au.rec)),
+		blob.WithSpoolOptions(blob.WithBudgetSetting(config.SpoolSizeValue(a.id.Role))))
 	if err != nil {
 		return blobArea{}, err
 	}

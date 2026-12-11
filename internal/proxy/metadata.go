@@ -446,7 +446,7 @@ func (f *fetcher) metadata(ctx context.Context, resp *http.Response, idle *atomi
 	}
 	f.box.set(CacheStatus{Forwarded: fwd, FwdStatus: resp.StatusCode, Stored: true}.Header())
 	body, bodyDone := f.bodyReader(ctx, resp, nil)
-	sp, err := e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: resp.ContentLength})
+	sp, err := f.spool(ctx, body, resp.ContentLength)
 	bodyDone()
 	if err != nil {
 		return f.bodyFailure(ctx, err, idle)
@@ -515,6 +515,8 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 	switch {
 	case errors.Is(err, errTooLargeBody):
 		return flightResult{err: tooLarge(rem)}
+	case errors.Is(err, blob.ErrBeyondSpool):
+		return flightResult{err: beyondSpool(err)}
 	case f.rq.background() && errors.Is(err, blob.ErrSpoolFull):
 		// The spool refused admission (R-STOR-004): the pass repeats the item after 5 s (R-REPO-052).
 		return flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy, After: spoolBusyWait}}

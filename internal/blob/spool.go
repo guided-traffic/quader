@@ -53,6 +53,9 @@ type Spool struct {
 	// storage.upload.max_size: H-14); byUploader is what each uploader holds now. A body of no uploader (a remote fill, a product write,
 	// a Hold) is not counted per uploader.
 	share int64
+	// setting is the chart's value that sizes this replica's spool ([WithBudgetSetting]), named by the refusal of a body the spool
+	// can never hold (R-STOR-114).
+	setting string
 
 	mu         sync.Mutex
 	reserved   int64
@@ -80,6 +83,10 @@ func WithSpoolRoom(m *SpoolMetrics) SpoolOption { return func(s *Spool) { s.room
 func WithUploadFloor(n int64) SpoolOption {
 	return func(s *Spool) { s.share = max(s.share, min(n, s.max)) }
 }
+
+// WithBudgetSetting names the chart's value that sizes the spool of this replica's role (config.SpoolSizeValue): the refusal of a
+// body larger than the whole budget tells the operator to raise it (R-STOR-114). Empty names storage.spool.max_bytes alone.
+func WithBudgetSetting(name string) SpoolOption { return func(s *Spool) { s.setting = name } }
 
 // WithFreeBytes replaces the free-space probe of the spool volume; tests use it
 // to simulate a full volume.
@@ -279,6 +286,16 @@ func (s *Spool) Adopt(n int64) *Hold {
 // Budget is the byte budget of the replica: the most that [Spool.Hold] and the uploads can hold together.
 func (s *Spool) Budget() int64 { return s.max }
 
+// Admits refuses a body of n declared bytes that is larger than the whole budget, which no wait makes room for (R-STOR-114): a
+// 413 whose cause is a [*BeyondSpoolError]. It is nil for every other n, also one that does not fit the free part of the budget
+// now, and on a nil spool. The remote engine asks it before the first byte of a fill; [Spool.Ingest] asks it of every body.
+func (s *Spool) Admits(n int64) error {
+	if s == nil || n <= s.max {
+		return nil
+	}
+	return beyondSpool(n, s.max, s.setting)
+}
+
 // Size is the number of bytes the hold counts.
 func (h *Hold) Size() int64 {
 	h.mu.Lock()
@@ -323,15 +340,18 @@ type Expected struct {
 type IngestOptions struct {
 	// ContentLength is the declared length, -1 when unknown (chunked).
 	ContentLength int64
-	// MaxSize is the effective maximum upload size: the smaller of
-	// storage.upload.max_size and the repository's limit. Zero means no limit
-	// beyond the spool budget.
+	// MaxSize is the effective maximum size: for an upload the smaller of
+	// storage.upload.max_size and the repository's limit, for a fill the
+	// remote's limit. Zero means no limit beyond the spool budget.
 	MaxSize int64
 	// Expect are digests to verify after the body ended.
 	Expect Expected
 	// Uploader is who sends the body, counted against the share of storage.spool.max_principal_percent (H-14): [UploaderOf] the
 	// caller's key. Empty for a body that is no caller's upload (a remote fill, a product write), which only the budget bounds.
 	Uploader string
+	// Fill marks a remote's fill (R-REPO-025): [Store.Ingest] bounds it by MaxSize, the remote's limit, and the spool, not by
+	// storage.upload.max_size, which bounds what clients upload (R-STOR-114, Q-STOR-700). Zero MaxSize bounds it by the spool alone.
+	Fill bool
 }
 
 // AnonymousUploader is the key all anonymous callers share as uploaders: one principal, as for the upload sessions (H-592).
@@ -465,8 +485,9 @@ var copyBuffers = sync.Pool{New: func() any { b := make([]byte, copyBuffer); ret
 // Ingest runs admission, spools the body and hashes it in one pass (R-STOR-004
 // steps 1 to 4). Every error leaves nothing behind: the file is removed and the
 // budget is returned. The errors are *errs.Error values: 413 for ErrTooLarge,
-// 503 with Retry-After for ErrSpoolFull, 400 for ErrLengthMismatch, 409 for
-// ErrDigestMismatch.
+// also for ErrBeyondSpool (a body larger than the whole budget, R-STOR-114),
+// 503 with Retry-After for ErrSpoolFull (one that does not fit the free part of
+// the budget now), 400 for ErrLengthMismatch, 409 for ErrDigestMismatch.
 func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (out *Spooled, err error) {
 	maxSize := o.MaxSize
 	if maxSize <= 0 {
@@ -477,6 +498,12 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 	if known && o.ContentLength > maxSize {
 		s.metrics.reject("too_large")
 		return nil, tooLarge(maxSize)
+	}
+	if known {
+		if err := s.Admits(o.ContentLength); err != nil {
+			s.metrics.reject("too_large")
+			return nil, err
+		}
 	}
 	out = &Spooled{spool: s, uploader: o.Uploader}
 	work := out // the return statements clear out before the deferred function runs
@@ -554,6 +581,10 @@ func (s *Spool) copyHashed(ctx context.Context, body io.Reader, f *os.File, h *h
 				return tooLarge(maxSize)
 			case known && next > o.ContentLength:
 				return lengthMismatch(fmt.Sprintf("the body is longer than the declared Content-Length of %d", o.ContentLength))
+			case !known && next > s.max:
+				// a body of unknown length that no wait lets the spool hold is refused as it crosses the budget (R-STOR-114)
+				s.metrics.reject("too_large")
+				return beyondSpool(-1, s.max, s.setting)
 			case !known && next > out.reserved:
 				step := int64(growStep)
 				if next+step > maxSize {
