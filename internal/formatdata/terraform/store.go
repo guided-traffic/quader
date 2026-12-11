@@ -194,14 +194,26 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey) ([]rows.Vi
 		if n := len(out); n == 0 || out[n-1].VersionID != r.VersionID {
 			out = append(out, rows.ViewRow{VersionID: r.VersionID, Version: rows.Version{
 				RepoID: r.RepoID, Name: r.Name, Version: r.Version, Kind: r.Kind, SortKey: r.SortKey, PublishedBy: r.PublishedBy, PublishedAt: r.PublishedAt,
+				Protocols: providerProtocols(r.Kind, r.Protocols), SignedBy: r.SignedBy,
 			}})
 		}
-		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size}
+		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size, H1: r.H1}
 		copy(f.SHA256[:], r.Sha256)
 		last := &out[len(out)-1]
 		last.Files = append(last.Files, f)
 	}
 	return out, nil
+}
+
+// providerProtocols are a provider version's protocols as its row carries them, none for a module, whose column holds the empty default.
+func providerProtocols(kind string, protocols []string) []string {
+	if kind != rows.KindProvider {
+		return nil
+	}
+	if protocols == nil {
+		return []string{}
+	}
+	return protocols
 }
 
 // Stored implements the port.

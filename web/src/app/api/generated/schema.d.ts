@@ -17491,6 +17491,13 @@ export interface components {
             credentialCheck?: components["schemas"]["RepositoryCredentialCheck"];
             /** @description The pipeline that wrote the repository last (R-TFP-013); on the read of one repository and on the answer of its save. */
             managedBy?: components["schemas"]["ManagedBy"];
+            /**
+             * @description The host the endpoint of the request binds to the repository (`endpoints.<name>.hostRoots`), with the port of the
+             *     endpoint's base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu)
+             *     finds it. Only the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
+             * @example tf.example.com
+             */
+            readonly boundHost?: string;
         };
         /**
          * @description The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
@@ -17671,6 +17678,11 @@ export interface components {
             signatureGate: boolean;
             /** @description The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing. */
             unlisted: boolean;
+            /**
+             * @description The host the endpoint of the request binds to the repository, as in Repository; absent when none is bound.
+             * @example tf.example.com
+             */
+            boundHost?: string;
         };
         /** @description The answer of a read, by the caller's view. */
         RepositoryRead: components["schemas"]["Repository"] | components["schemas"]["RepositoryConsumerView"];

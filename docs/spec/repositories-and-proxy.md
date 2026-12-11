@@ -607,6 +607,12 @@ Priority: **MVP** · Covers: REPO-055, REPO-056, API-057, API-058
   this order ([api-and-ui.md](api-and-ui.md) R-UI-052). It omits upstream settings, notes, pins,
   claims and members: an internal registry host or another team's repository key is information
   too.
+- Both the document and the consumer view hold `boundHost` where the endpoint the read arrives on binds a host to the repository
+  ([endpoints.md](endpoints.md) R-EP-006, `endpoints.<name>.hostRoots`): its first host, with the port of the endpoint's base URL where
+  that is not the scheme's (`tf.example.com`, `tf.example.com:8443`). It is computed for each request and never stored, so a read through
+  an endpoint that binds nothing has none, and the tag of a read with a host carries a hash of it: a change of `hostRoots` changes the
+  tag a reader revalidates
+  ([Q-REPO-533](#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request)).
 
 Acceptance criteria:
 
@@ -615,6 +621,9 @@ Acceptance criteria:
   `{"set": true}` and never the value.
 - A user holding only `read` on `nuget-remote` receives the consumer view without a `remote`
   member; a user holding nothing on it receives 404.
+- Through an endpoint whose `hostRoots` bind `tf-registry.example.com` to `infra/tf-local`, both reads of `infra/tf-local` name
+  `"boundHost": "tf-registry.example.com"`; through an endpoint that binds nothing they name none, and the tag of the bound read answers
+  no `304` there (integration area `endpoints`, `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds`).
 
 ### R-REPO-011 · Update a repository configuration
 Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
@@ -11815,6 +11824,28 @@ its step; `confirmShadowing` on `deleteRepository`. Code: `deleteBaseline` of [r
 `claimIndex.without` of [repository/claims.go](../../internal/repository/claims.go), the query `ListOtherClaims`,
 `committedExposure.claimsHeld` of
 [repository/routing.go](../../internal/repository/routing.go); the dialog `shadowing-dialog.ts` with the action `delete`.
+
+### Q-REPO-533 · The read of a repository names the host its endpoint binds to it, computed per request
+
+Status: **Decided by the development agent** (package TF-5 of [formats/terraform.md](formats/terraform.md)) — selected from the options
+below; it stands until the owner objects.
+
+Context: a Terraform repository is read by its clients only at the root of a host bound to it (R-TF-002), and its page names that host
+or says that none is bound (R-TF-013). The binding is the operator's Helm values of an endpoint (`endpoints.<name>.hostRoots`), not a
+member of the repository, and two endpoints may bind different hosts to one repository or none.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A read-only member `boundHost` of the document and of the consumer view, the host the endpoint of the request binds (chosen) | `httpserver.BoundHost` of the request's endpoint at the read; the tag gains a hash of the host | The page reads the host with the repository; a reader of another endpoint sees that endpoint's binding; nothing is stored | A read differs by endpoint, so its tag must too |
+| (b) A member of the client setup's answer only | The setup data has the host already (ADR-346) | No change of the read | The page's header would read the setup of every Terraform repository it shows; an API client of the read learns no host |
+| (c) Every host every endpoint binds to the repository | A list of endpoints and hosts | Complete | Names hosts of endpoints the reader may not reach, which are the operator's information |
+
+**Choice:** (a). The member is in the consumer view too: a reader needs the host to configure a client, and it names only what the
+endpoint the reader is already on answers to.
+
+**Applied in the spec:** R-REPO-010; [formats/terraform.md](formats/terraform.md) R-TF-013. Code: `repositoryRep.BoundHost`,
+`consumerViewRep` and `repositoryETag` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `Repository.boundHost` and
+`RepositoryConsumerView.boundHost` of [openapi.yaml](../../api/openapi.yaml).
 
 ## What this does not cover
 

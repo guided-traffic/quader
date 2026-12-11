@@ -95,10 +95,11 @@ function guideTitles(): Readonly<Record<string, string>> {
     'oci.troubleshooting': $localize`:@@guide.title.oci.troubleshooting:Troubleshooting`,
     // terraform
     'terraform.what': $localize`:@@guide.title.terraform.what:What this repository is`,
-    'terraform.configure': $localize`:@@guide.title.terraform.configure:Name the registry's host in a module address`,
+    'terraform.configure': $localize`:@@guide.title.terraform.configure:Name the registry's host in an address`,
     'terraform.authenticate': $localize`:@@guide.title.terraform.authenticate:Give Terraform a token`,
-    'terraform.install': $localize`:@@guide.title.terraform.install:Install a module`,
-    'terraform.publish': $localize`:@@guide.title.terraform.publish:Publish a module`,
+    'terraform.authenticate-tofu': $localize`:@@guide.title.terraform.authenticate-tofu:Give OpenTofu a token`,
+    'terraform.install': $localize`:@@guide.title.terraform.install:Install a module or a provider`,
+    'terraform.publish': $localize`:@@guide.title.terraform.publish:Publish a module or a provider`,
     'terraform.troubleshooting': $localize`:@@guide.title.terraform.troubleshooting:Troubleshooting`,
   };
 }

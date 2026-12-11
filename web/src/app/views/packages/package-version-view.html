@@ -808,7 +808,8 @@
                 }
                 <!-- The facts only the format has, in one section of every format (R-UI-221): npm's runtimes, types, tarball and publisher,
                      NuGet's with its frameworks and symbols, Debian's control fields with its source package and copyright
-                     file, an Ansible collection's Ansible versions, an image's annotations and labels. -->
+                     file, an Ansible collection's Ansible versions, an image's annotations and labels, a Terraform provider's protocols
+                     and the key ID of its signature. -->
                 @if (packageFacts().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
                   <h2 i18n="@@pkg.meta.facts">Package details</h2>
                   <dl class="facts" [attr.data-testid]="packageFactsId()">
@@ -856,6 +857,11 @@
                       </dd>
                     }
                   </dl>
+                }
+                <!-- A Terraform provider's platforms with the hashes of a lock file (R-TF-013). -->
+                @if (terraformPlatforms().length > 0) {
+                  <h2 i18n="@@pkg.meta.terraform-platforms">Platforms</h2>
+                  <quader-terraform-platforms [platforms]="terraformPlatforms()" />
                 }
                 @if (d.format === 'deb') {
                   <!-- The copyright file is a detail on demand (Q-UI-1272): closed, the licence stands on the facts line. -->

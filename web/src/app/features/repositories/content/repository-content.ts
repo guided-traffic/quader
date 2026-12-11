@@ -64,6 +64,7 @@ import { AnsibleUploadData, AnsibleUploadDialog } from './ansible-upload-dialog'
 import { NpmUploadData, NpmUploadDialog } from './npm-upload-dialog';
 import { NuGetUploadData, NuGetUploadDialog } from './nuget-upload-dialog';
 import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
+import { TerraformSigningKeys } from '../terraform-signing-keys';
 
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
@@ -107,6 +108,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     RemoteUpstream,
     Tooltip,
     FileLinkAct,
+    TerraformSigningKeys,
   ],
   // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
   // may create one, which the constructor keeps in step with the page.
@@ -278,7 +280,25 @@ export class RepositoryContent {
    * The tab **Details**, the last (Q-UI-1067): where the repository has a further address, an upstream or members for this reader.
    * Without them there is no tab, and the content alone has no strip, for one tab is no strip (Q-UI-652).
    */
-  protected readonly hasDetails = computed(() => !!this.upstream() || this.members().length > 0 || this.otherAddresses().length > 0);
+  protected readonly hasDetails = computed(
+    () => !!this.upstream() || this.members().length > 0 || this.otherAddresses().length > 0 || this.terraformKeys(),
+  );
+  /**
+   * The signing keys of a local Terraform repository (formats/terraform.md R-TF-008, R-TF-013), on the tab **Details** for every reader:
+   * the API answers them to `read`.
+   */
+  protected readonly terraformKeys = computed(() => {
+    const r = this.repository();
+    return r?.format === 'terraform' && r.class === 'local';
+  });
+  /**
+   * The host the endpoint of the page binds to the repository, where clients read it at the root (R-EP-006): the repository's read
+   * names it (formats/terraform.md R-TF-013, Q-REPO-533). A Terraform repository without one says so, for its modules and providers are
+   * installed only through a bound host (R-TF-002).
+   */
+  protected readonly boundHost = computed(() => this.repository()?.boundHost ?? null);
+  protected readonly boundHostTip = $localize`:@@repo.badge.bound-host.tip:Bound host: clients read this repository at the root of this host, without its project and key in the address.`;
+  protected readonly noHostTip = $localize`:@@repo.badge.no-host.tip:Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation's endpoints; publishing works without one.`;
   /**
    * The tab **Cleanup** (storage.md R-STOR-037, the owner's #82): a local or remote repository that is no system repository of
    * `upstream` (the product cleans those, `cleanup.Eligible`), for a holder of `manage`, who reads its rules.

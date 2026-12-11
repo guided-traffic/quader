@@ -63,6 +63,9 @@ describe('code syntax (R-UI-121)', () => {
     expect(prompts('f() {\n  curl - <<EOF\nheader = "x"\nEOF\n}\nf --fail', 'shell')).toEqual(['$', '', '', '', '', '$']);
     // A function whose body is a subshell (wget's, Q-GENERIC-13) is one command too; a ")" inside it closes nothing early.
     expect(prompts('f() (\n  c=$(mktemp) || exit\n  cat > "$c" <<EOF\nh = x\nEOF\n  wget "$@"\n)\nf --fail', 'shell')).toEqual(['$', '', '', '', '', '', '', '$']);
+    // A loop whose body is on lines of its own (the Terraform provider's publish) is one command; a condition on one line opens nothing.
+    expect(prompts('set --\nfor f in a b; do\n  if [ -e "$f" ]; then set -- "$@" "$f"; fi\ndone\ncurl "$@"', 'shell')).toEqual(['$', '$', '', '', '$']);
+    expect(prompts('if [ -n "$x" ]; then\n  a\nfi\nb', 'shell')).toEqual(['$', '', '', '$']);
     expect(prompts('# only a comment', 'shell')).toEqual(['']);
     expect(prompts('a `\n  -b', 'powershell')).toEqual(['PS>', '']);
     expect(prompts('a ^\n  -b\nREM note', 'cmd')).toEqual(['>', '', '']);

@@ -1,4 +1,15 @@
-import { ansibleDependencies, debFacts, dependencyNames, licenseLink, npmDependencies, npmFacts, nugetDependencies, nugetRepository } from './version-metadata';
+import {
+  ansibleDependencies,
+  debFacts,
+  dependencyNames,
+  licenseLink,
+  npmDependencies,
+  npmFacts,
+  nugetDependencies,
+  nugetRepository,
+  terraformFacts,
+  terraformPlatforms,
+} from './version-metadata';
 
 /*
  * What each format feeds the blocks of a version's general properties (R-UI-221): the dependency groups in the format's words, the facts
@@ -59,6 +70,30 @@ describe('The facts of a version, per format (R-UI-221)', () => {
   it('R-UI-221 Debian\'s Installed size in the unit a person reads, and none for a field that is no number', () => {
     expect(Object.fromEntries(debFacts({ installedSize: '18432' }))['Installed size']).toBe('18.0\u00a0MiB');
     expect(Object.fromEntries(debFacts({ installedSize: 'many' }))['Installed size']).toBeUndefined();
+  });
+
+  it('R-TF-013 Terraform: a provider names its protocols and the key ID of its signature, and its platforms with both hashes; a module none', () => {
+    const provider = {
+      kind: 'provider',
+      protocols: ['5.0', '6.0'],
+      keyId: '89ABCDEF89ABCDEF',
+      platforms: [
+        { os: 'darwin', arch: 'arm64', file: 'terraform-provider-inventory_0.3.0_darwin_arm64.zip', zh: 'zh:01', h1: 'h1:a=' },
+        { os: 'linux', arch: 7, file: 'x.zip', zh: 'zh:02', h1: 'h1:b=' },
+        'linux_amd64',
+      ],
+    };
+    expect(terraformFacts(provider)).toEqual([
+      ['Plugin protocols', '5.0, 6.0'],
+      ['Signed by key ID', '89ABCDEF89ABCDEF'],
+    ]);
+    // an entry without its platform's words is skipped, as is one that is no object
+    expect(terraformPlatforms(provider)).toEqual([
+      { platform: 'darwin_arm64', file: 'terraform-provider-inventory_0.3.0_darwin_arm64.zip', zh: 'zh:01', h1: 'h1:a=' },
+    ]);
+    const module = { kind: 'module', archive: 'tar.gz', platforms: provider.platforms };
+    expect(terraformFacts(module)).toEqual([]);
+    expect(terraformPlatforms(module)).toEqual([]);
   });
 
   it('R-UI-221 a licence\'s address is a link only when it is http or https', () => {

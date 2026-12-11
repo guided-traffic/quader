@@ -37,6 +37,7 @@ interface RepoDoc {
   readonly disabled?: boolean;
   readonly virtual?: { members: string[] };
   readonly remote?: { url: string };
+  readonly boundHost?: string;
 }
 
 async function open(repo: RepoDoc, setup?: (fakes: {
@@ -791,6 +792,31 @@ describe('Repository content page', () => {
     expect(details.querySelector<HTMLAnchorElement>('a[href$="/repositories/npm-remote"]')).not.toBeNull();
     const remote = await open({ key: 'npm-cache', project: 'web', class: 'remote', format: 'npm' });
     expect(text(remote.root)).toContain('Only what clients have fetched through this repository is listed here, what it downloaded after a client asked about a version, and, in mirror mode, what a pass has fetched.');
+  });
+
+  it('R-TF-013 a Terraform repository names the host bound to it in the header, or that none is bound, and its signing keys on its tab Details', async () => {
+    const bound = await open(
+      { key: 'tf-local', project: 'web', class: 'local', format: 'terraform', boundHost: 'tf.example.com:8443' },
+      undefined,
+      undefined,
+      { tab: 'details' },
+    );
+    expect(text(bound.root.querySelector('quader-page-header [data-testid="bound-host"]')!)).toContain('tf.example.com:8443');
+    expect(bound.root.querySelector('[data-testid="no-bound-host"]')).toBeNull();
+    await waitUntil(bound.fixture, () => !!bound.root.querySelector('[data-testid="terraform-key-table"] tbody tr'), 'the signing keys');
+    const row = bound.root.querySelector('[data-testid="terraform-key-table"] tbody tr')!;
+    // the fingerprint in groups of four, the key ID the clients print, the algorithm and size, and the public key behind a disclosure
+    expect(text(row)).toContain('7C1E 0000');
+    expect(text(row)).toContain('000000004B2D');
+    expect(text(row)).toContain('RSA 3072');
+    expect(row.querySelector('quader-disclosure')).not.toBeNull();
+    await expectAccessible(bound.root);
+
+    // Without a bound host the header says so; a repository of another format says nothing of hosts.
+    const unbound = await open({ key: 'tf-other', project: 'web', class: 'local', format: 'terraform' });
+    expect(text(unbound.root.querySelector('quader-page-header [data-testid="no-bound-host"]')!)).toContain('No host bound');
+    const npm = await open(NPM_REPO);
+    expect(npm.root.querySelector('[data-testid="no-bound-host"], [data-testid="bound-host"]')).toBeNull();
   });
 
   it('R-OCI-036 an OCI remote repository lists the images it has cached like a local one, with the fetched time of a tag, and no longer says that they are not listed', async () => {

@@ -45,6 +45,7 @@ import {
   genericNotes,
   unlistedFiles,
   terraformModule,
+  terraformProvider,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
 import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-links';
@@ -68,7 +69,7 @@ import { signedFile, signedImage, signedVersions } from './signatures';
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
-import { boundSetup, ciSnippetTerraform } from './terraform';
+import { boundRepository, boundSetup, ciSnippetTerraform } from './terraform';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
@@ -4309,6 +4310,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-npm-local-details', path: `${P}/repositories/npm-internal/details`, kinds: all, de: true },
   { id: 'repository-oci-remote-details', path: `${O}/repositories/docker-hub-remote/details`, kinds: ['plain', 'admin'], de: true },
   { id: 'repository-npm-virtual-details', path: `${P}/repositories/npm/details`, kinds: ['power'] },
+  // A local Terraform repository: the host bound to it in the header, or that none is, and its signing key (R-TF-008, R-TF-013).
+  { id: 'repository-terraform-details', path: `${O}/repositories/modules/details`, kinds: ['plain'], walk: boundRepository, de: true },
   { id: 'repository-npm-remote', path: `${P}/repositories/npmjs`, kinds: all, de: true, tables: repositoryItems },
   // The tab Downloads of a remote (R-CUR-018): its queue as the seed left it, then a queue of every state answered in the browser,
   // a failed row opened to its whole failure, and a bulk's rows (downloads.ts). The OCI remote whose tag a probe downloaded has a
@@ -4576,6 +4579,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-terraform-versions', path: pkg(O, terraformModule), kinds: ['plain'], tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
+  // A Terraform provider's version: its protocols and the key ID of Quader's signature, and its platforms with both hashes (R-TF-013).
+  { id: 'package-version-terraform-provider', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=details`, kinds: ['plain'], de: true },
   // A collection of thirty versions and 96 entries of documentation: the strip, the switch and the panel in German at 1,024 px too.
   { id: 'package-ansible-thirty', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], walk: manyVersionsHead(), de: true },
   // The head of a version's page per format: the verb's button and its panel (Q-UI-1241).

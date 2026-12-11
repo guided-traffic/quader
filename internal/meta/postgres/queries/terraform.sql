@@ -36,9 +36,10 @@ SELECT EXISTS (
 DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
 -- name: TerraformViewRows :many
--- The rows of the generic versions the package screens ask about, one row per file.
+-- The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
+-- each zip's h1: hash, which its details show (R-TF-013).
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
-       f.file, f.item_id, f.sha256, f.size
+       v.protocols, COALESCE(v.signed_by, '')::text AS signed_by, f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version

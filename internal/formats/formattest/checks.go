@@ -1061,6 +1061,10 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 	case t.Section != "install" || !strings.Contains(t.Template, formats.SetupPackageRef):
 		r.failf("setup template %q has a PackageExample and is no install template that places %s", t.ID, formats.SetupPackageRef)
 	}
+	// The last segment of the package's name is replaced where the package is: in an install template that places it.
+	if strings.Contains(t.Template, formats.SetupPackageLeafRef) && (t.Section != "install" || !strings.Contains(t.Template, formats.SetupPackageRef)) {
+		r.failf("setup template %q writes %s and is no install template that places %s", t.ID, formats.SetupPackageLeafRef, formats.SetupPackageRef)
+	}
 	for _, e := range t.Examples {
 		if strings.TrimSpace(e) == "" || !strings.Contains(t.Template, e) {
 			r.failf("setup template %q names the example %q, which its text does not write", t.ID, e)

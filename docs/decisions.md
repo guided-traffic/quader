@@ -4154,10 +4154,15 @@ needs the punycode form of a name outside ASCII.
   (`ExecuteGuide`) as `hostvar`.
 - Kit check 8 runs every setup template and every guide section of a repository with no bound host, a host on the scheme's port and one
   with a port of its own.
+- *Amended on 2026-12-11* ([Q-TF-36](spec/formats/terraform.md#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)):
+  an install template that places `formats.SetupPackageRef` may write the last segment of the package's name, after its last `/`, as
+  `formats.SetupPackageLeafRef` (`<package-leaf>`), which the API replaces where it replaces the package, by the segment of the package the
+  request names or of the template's `PackageExample`. Kit check 8 refuses it in any other template. A Terraform provider's local name in
+  `required_providers` is its type, the address's last segment. An addition: `ContractVersion` stays 21.
 
 **Consequences.** A format whose client finds its registry at the root of a host writes the module address and the token line of the
 host the page's endpoint binds; a repository bound on another endpoint only shows no host there. `internal/formats/testdata/contract.txt`
-records the field and the two functions.
+records the field, the two functions and the placeholder.
 
 **Alternatives considered.** The host in a field of the Terraform format's own, filled through a hook: the core already knows the binding
 and the format would ask for it on every render. The variable's name as a second field of `SetupData`: one value written for one
@@ -14102,10 +14107,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-266 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+267 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 266 questions</summary>
+<summary>Q-REPO: 267 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14375,6 +14380,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-513](spec/repositories-and-proxy.md#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too) | The wait of a rate limit is read from the `t` of the field `RateLimit` too | Decided by the development agent | (b) Read `t` | — |
 | [Q-REPO-520](spec/repositories-and-proxy.md#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one) | A local Terraform repository gets its signing key from the creation hook, and only a local one | Decided by the development agent | (a) The creation hook of Q-REPO-273 generates the key for the class `local` only | — |
 | [Q-REPO-530](spec/repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first) | The delete of a repository whose claims decided names asks first | Decided by the development agent under Q-REPO-6's line | (a) The delete asks as the removal of its claims would, in the transaction that detaches and marks it; the checks count the claims of a repository being deleted as gone | — |
+| [Q-REPO-533](spec/repositories-and-proxy.md#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request) | The read of a repository names the host its endpoint binds to it, computed per request | Decided by the development agent | (a) A read-only member `boundHost` of the document and of the consumer view, the host the endpoint of the request binds | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
 
 </details>
 
@@ -14952,10 +14958,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-22 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+25 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 22 questions</summary>
+<summary>Q-TF: 25 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14981,6 +14987,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-28](spec/formats/terraform.md#q-tf-28--an-uploaded-sha256sums-names-every-uploaded-zip) | An uploaded SHA256SUMS names every uploaded zip | Decided by the development agent | (a) Every line names an uploaded file with its SHA-256, and every uploaded zip has a line | — |
 | [Q-TF-34](spec/formats/terraform.md#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host) | The dev profile binds a second name of the default endpoint, not the main host | Decided by the development agent | (a) A second name of the default endpoint, `tf-registry.quader.localhost`, bound to `e2e/terraform` | — |
 | [Q-TF-35](spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes) | The token of the bound host goes into TF_TOKEN_host per shell or a credentials block the shell writes | Decided by the development agent | (a) The variable `TF_TOKEN_<host>` in a line per shell (sh, PowerShell, cmd), and as a fold a shell's heredoc that appends the `credentials "<host>"` block to `~/.terraformrc` or `~/.tofurc` with the token expanded, the file made the reader's alone first | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
+| [Q-TF-36](spec/formats/terraform.md#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core) | A provider's local name is the last segment of its address, written by a placeholder of the core | Decided by the development agent | (a) A placeholder of the core, `<package-leaf>`, which the API replaces with the last segment of what it writes for `<package>` | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
+| [Q-TF-37](spec/formats/terraform.md#q-tf-37--the-sets-case-of-the-download-limits-has-a-repository-and-a-bound-host-of-its-own) | The set's case of the download limits has a repository and a bound host of its own | Decided by the development agent | (a) A third name of the default endpoint, `tf-limits.quader.localhost`, bound to `e2e/terraform-limits` | — |
+| [Q-TF-38](spec/formats/terraform.md#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature) | The e2e set proves the clients' verification by the key they name, not by an altered signature | Decided by the development agent | (b) Each client names the repository's key ID, and the signature's own checks stay at the cheaper tiers | — |
 
 </details>
 

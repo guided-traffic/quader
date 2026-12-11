@@ -24847,8 +24847,8 @@
         <note category="location">src/app/features/guides/guide-titles.ts:98</note>
       </notes>
       <segment>
-        <source>Name the registry&apos;s host in a module address</source>
-        <target>Den Host der Registry in der Moduladresse angeben</target>
+        <source>Name the registry&apos;s host in an address</source>
+        <target>Den Host der Registry in der Adresse angeben</target>
       </segment>
     </unit>
     <unit id="guide.title.terraform.authenticate">
@@ -24862,20 +24862,20 @@
     </unit>
     <unit id="guide.title.terraform.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:100</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:101</note>
       </notes>
       <segment>
-        <source>Install a module</source>
-        <target>Ein Modul installieren</target>
+        <source>Install a module or a provider</source>
+        <target>Ein Modul oder einen Provider installieren</target>
       </segment>
     </unit>
     <unit id="guide.title.terraform.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:101</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:102</note>
       </notes>
       <segment>
-        <source>Publish a module</source>
-        <target>Ein Modul veröffentlichen</target>
+        <source>Publish a module or a provider</source>
+        <target>Ein Modul oder einen Provider veröffentlichen</target>
       </segment>
     </unit>
     <unit id="guide.title.terraform.troubleshooting">
@@ -64037,24 +64037,6 @@
         <target>In .terraformrc</target>
       </segment>
     </unit>
-    <unit id="setup.caption.tf-module">
-      <notes>
-        <note category="location">src/app/features/setup/clients.ts:219</note>
-      </notes>
-      <segment>
-        <source>Add to one of your `.tf` files.</source>
-        <target>In eine Ihrer `.tf`-Dateien eintragen.</target>
-      </segment>
-    </unit>
-    <unit id="setup.caption.tf-init">
-      <notes>
-        <note category="location">src/app/features/setup/clients.ts:222</note>
-      </notes>
-      <segment>
-        <source>Run it in the directory of your `.tf` files: it installs the module.</source>
-        <target>Im Verzeichnis Ihrer `.tf`-Dateien ausführen: Es installiert das Modul.</target>
-      </segment>
-    </unit>
     <unit id="setup.caption.tf-publish">
       <notes>
         <note category="location">src/app/features/setup/clients.ts:225</note>
@@ -91883,6 +91865,285 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.terraform.authenticate-tofu">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:100</note>
+      </notes>
+      <segment>
+        <source>Give OpenTofu a token</source>
+        <target>OpenTofu ein Token geben</target>
+      </segment>
+    </unit>
+    <unit id="repo.badge.no-host">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.html:27,29</note>
+      </notes>
+      <segment>
+        <source>No host bound</source>
+        <target>Kein Host gebunden</target>
+      </segment>
+    </unit>
+    <unit id="repo.badge.bound-host.tip">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:300</note>
+      </notes>
+      <segment>
+        <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
+        <target>Gebundener Host: Clients lesen dieses Repository an der Wurzel dieses Hosts, ohne sein Projekt und seinen Schlüssel in der Adresse.</target>
+      </segment>
+    </unit>
+    <unit id="repo.badge.no-host.tip">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:301</note>
+      </notes>
+      <segment>
+        <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
+        <target>Terraform und OpenTofu lesen eine Registry nur an der Wurzel eines Hosts. Ein Betreiber bindet in den Endpunkten der Installation einen Host an dieses Repository; das Veröffentlichen geht auch ohne.</target>
+      </segment>
+    </unit>
+    <unit id="terraform.key.state.primary">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:19</note>
+      </notes>
+      <segment>
+        <source>Primary</source>
+        <target>Primär</target>
+      </segment>
+    </unit>
+    <unit id="terraform.key.state.next">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:21</note>
+      </notes>
+      <segment>
+        <source>Next</source>
+        <target>Nächster</target>
+      </segment>
+    </unit>
+    <unit id="terraform.key.state.retired">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:23</note>
+      </notes>
+      <segment>
+        <source>Retired</source>
+        <target>Außer Dienst</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:39,40</note>
+      </notes>
+      <segment>
+        <source>Signing keys</source>
+        <target>Signaturschlüssel</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:41,44</note>
+      </notes>
+      <segment>
+        <source> Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified. </source>
+        <target>Quader signiert die Prüfsummen jeder Provider-Version mit diesem Schlüssel. Terraform und OpenTofu holen ihn aus dem Repository und nennen seine Schlüssel-ID, wenn sie einen Provider installiert haben, dessen Signatur sie geprüft haben.</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.public-key">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:54,55</note>
+      </notes>
+      <segment>
+        <source>Public key</source>
+        <target>Öffentlicher Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:70,72</note>
+      </notes>
+      <segment>
+        <source>Loading the signing keys.</source>
+        <target>Die Signaturschlüssel werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.caption">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:94</note>
+      </notes>
+      <segment>
+        <source>Signing keys of this repository</source>
+        <target>Signaturschlüssel dieses Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.copy-fingerprint">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:95</note>
+      </notes>
+      <segment>
+        <source>Copy fingerprint</source>
+        <target>Fingerabdruck kopieren</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.copy-public-key">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:96</note>
+      </notes>
+      <segment>
+        <source>Copy public key</source>
+        <target>Öffentlichen Schlüssel kopieren</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.col.fingerprint">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:99</note>
+      </notes>
+      <segment>
+        <source>Fingerprint</source>
+        <target>Fingerabdruck</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.col.key-id">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:100</note>
+      </notes>
+      <segment>
+        <source>Key ID</source>
+        <target>Schlüssel-ID</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.col.state">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:101</note>
+      </notes>
+      <segment>
+        <source>State</source>
+        <target>Zustand</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.col.type">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:102</note>
+      </notes>
+      <segment>
+        <source>Type</source>
+        <target>Typ</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.col.created">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:103</note>
+      </notes>
+      <segment>
+        <source>Key created</source>
+        <target>Schlüssel erstellt</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-module2">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:225</note>
+      </notes>
+      <segment>
+        <source>A module: add the call to one of your `.tf` files.</source>
+        <target>Ein Modul: den Aufruf in eine Ihrer `.tf`-Dateien eintragen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-provider">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:228</note>
+      </notes>
+      <segment>
+        <source>A provider: add the requirement to one of your `.tf` files.</source>
+        <target>Ein Provider: die Anforderung in eine Ihrer `.tf`-Dateien eintragen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-init2">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:231</note>
+      </notes>
+      <segment>
+        <source>Run it in the directory of your `.tf` files: it installs the modules and providers.</source>
+        <target>Im Verzeichnis Ihrer `.tf`-Dateien ausführen: Es installiert die Module und Provider.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-publish-provider">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:237</note>
+      </notes>
+      <segment>
+        <source>A provider: uploads the files of its release in the directory as one version. Replace the marked values.</source>
+        <target>Ein Provider: lädt die Dateien seines Releases aus dem Verzeichnis als eine Version hoch. Die markierten Werte ersetzen.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-platforms">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:863,864</note>
+      </notes>
+      <segment>
+        <source>Platforms</source>
+        <target>Plattformen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-platforms.caption">
+      <notes>
+        <note category="location">src/app/views/packages/terraform-platforms.ts:61</note>
+      </notes>
+      <segment>
+        <source>Platforms of this provider version</source>
+        <target>Plattformen dieser Provider-Version</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-copy-zh">
+      <notes>
+        <note category="location">src/app/views/packages/terraform-platforms.ts:62</note>
+      </notes>
+      <segment>
+        <source>Copy zh: hash</source>
+        <target>zh:-Hash kopieren</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-copy-h1">
+      <notes>
+        <note category="location">src/app/views/packages/terraform-platforms.ts:63</note>
+      </notes>
+      <segment>
+        <source>Copy h1: hash</source>
+        <target>h1:-Hash kopieren</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-col.platform">
+      <notes>
+        <note category="location">src/app/views/packages/terraform-platforms.ts:65</note>
+      </notes>
+      <segment>
+        <source>Platform</source>
+        <target>Plattform</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-col.file">
+      <notes>
+        <note category="location">src/app/views/packages/terraform-platforms.ts:66</note>
+      </notes>
+      <segment>
+        <source>File</source>
+        <target>Datei</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-protocols">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:492</note>
+      </notes>
+      <segment>
+        <source>Plugin protocols</source>
+        <target>Plugin-Protokolle</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.terraform-signed">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:493</note>
+      </notes>
+      <segment>
+        <source>Signed by key ID</source>
+        <target>Signiert mit Schlüssel-ID</target>
       </segment>
     </unit>
   </file>

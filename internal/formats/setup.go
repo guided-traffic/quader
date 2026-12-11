@@ -120,6 +120,13 @@ const SetupVersionRef = "<version>"
 // and leaves it in place otherwise.
 const SetupPackageRef = "<package>"
 
+// SetupPackageLeafRef is how an install template spells the last segment of the package's name, after its last "/": the name a
+// configuration knows the package by (a Terraform provider's local name in required_providers, formats/terraform.md R-TF-012). The
+// API replaces it where it replaces [SetupPackageRef], by the segment of the package the request names or of the template's
+// PackageExample, unquoted: a segment of a name a format accepts needs no quoting. A template that writes it places
+// [SetupPackageRef] too (kit check 8).
+const SetupPackageLeafRef = "<package-leaf>"
+
 // SetupPathRef is how an install or publish template of a format whose items are paths (the generic format,
 // [SubjectPath]) spells the path of a file below RegistryURL, inside a double-quoted address. When the request names a
 // path (formats/generic.md R-GENERIC-017), the API replaces it by the path with every byte outside RFC 3986's unreserved

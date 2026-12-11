@@ -68,7 +68,10 @@ import {
   nugetRuns,
   releaseNotes,
   strings,
+  terraformFacts,
+  terraformPlatforms,
 } from './version-metadata';
+import { TerraformPlatforms } from './terraform-platforms';
 import { DependencyList, VersionLinks } from './version-facts';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
 import { UsedBy } from './used-by';
@@ -208,6 +211,7 @@ interface TabEntry {
     VersionSwitch,
     PackageReadmeView,
     AnsibleRoleFacts,
+    TerraformPlatforms,
     AnsibleRoleReadmeNote,
     DeliveryNote,
     AnsibleContents,
@@ -582,14 +586,20 @@ export class PackageVersionView {
         return ansibleFacts(d);
       case 'oci':
         return imageFactList(d.metadata);
+      case 'terraform':
+        return terraformFacts(d.metadata);
       case 'generic':
       case 'clamav':
-      case 'terraform':
         return [];
       default:
         unnamedFormat(f);
         return [];
     }
+  });
+  /** The platforms of a Terraform provider version with the hashes a lock file records (formats/terraform.md R-TF-013). */
+  protected readonly terraformPlatforms = computed(() => {
+    const d = this.detail();
+    return d?.format === 'terraform' ? terraformPlatforms(d.metadata) : [];
   });
   /** The test id of the section, by the format (an image's facts are its annotations' and labels'). */
   protected readonly packageFactsId = computed(() => (this.format() === 'oci' ? 'image-facts' : `${this.format()}-facts`));

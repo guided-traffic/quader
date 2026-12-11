@@ -68,6 +68,9 @@ import { provideNuGetFakes } from './fakes-nuget';
 // >>> T17 deb
 import { provideDebFakes } from './fakes-deb';
 // <<< T17 deb
+// >>> TF-5 terraform
+import { provideTerraformFakes } from './fakes-terraform';
+// <<< TF-5 terraform
 // >>> T-22 search
 import { provideSearchFakes } from './fakes-search';
 // <<< T-22 search
@@ -631,6 +634,9 @@ export function provideFakeApis(): Provider[] {
     // >>> T17 deb
     ...provideDebFakes(),
     // <<< T17 deb
+    // >>> TF-5 terraform
+    ...provideTerraformFakes(),
+    // <<< TF-5 terraform
     // >>> T-22 search
     ...provideSearchFakes(),
     // <<< T-22 search

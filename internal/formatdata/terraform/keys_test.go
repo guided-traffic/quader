@@ -41,7 +41,9 @@ func TestR_TF_008_ASealedKeyOpensOnlyWithTheRingAndItsRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(sealed, "PGP") {
+	// the armor's header line, which no encoding of the sealed bytes can hold: the three letters alone turn up by chance in the
+	// base64 of about two sealed keys in a hundred
+	if strings.Contains(sealed, "-----BEGIN PGP") {
 		t.Fatal("the sealed key holds its armor")
 	}
 	now := openpgptest.RSACreated.Add(time.Hour)

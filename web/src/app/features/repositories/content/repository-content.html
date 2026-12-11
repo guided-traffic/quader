@@ -17,6 +17,16 @@
         <span class="badge"><quader-visibility-icon [level]="levels.artifacts" />{{ levelText(levels.artifacts) }}</span>
       }
       <quader-distribution-mark [bastions]="r.bastions" [badge]="true" />
+      <!-- The host the endpoint binds to the repository (R-TF-013, Q-REPO-533); a Terraform repository without one says so. -->
+      @if (boundHost(); as host) {
+        <span class="badge host-badge" [quaderTooltip]="boundHostTip" tabindex="0" data-testid="bound-host"
+          ><span class="material-icons" aria-hidden="true">dns</span><span translate="no">{{ host }}</span></span
+        >
+      } @else if (r.format === 'terraform') {
+        <span class="badge host-badge" [quaderTooltip]="noHostTip" tabindex="0" data-testid="no-bound-host"
+          ><span class="material-icons" aria-hidden="true">dns</span><ng-container i18n="@@repo.badge.no-host">No host bound</ng-container></span
+        >
+      }
       @if (retired()) {
         <span class="badge warn">{{ retiredBadge }}</span>
       } @else if (disabled()) {
@@ -82,7 +92,7 @@
 
   @if (view() === 'details') {
     <!-- Details (Q-UI-1067): the further addresses, each with its name above its field (Q-UI-320), the upstream a remote repository
-         caches and the members a virtual one resolves from. -->
+         caches, the members a virtual one resolves from and the signing keys of a local Terraform repository (R-TF-013). -->
     @if (hasDetails()) {
       <div class="repository-details">
         @for (a of otherAddresses(); track a.value) {
@@ -106,6 +116,9 @@
               }
             </span>
           </p>
+        }
+        @if (terraformKeys()) {
+          <quader-terraform-signing-keys [repository]="ref()" />
         }
       </div>
     } @else {

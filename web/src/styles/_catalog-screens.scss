@@ -290,9 +290,10 @@ p > .material-icons {
   gap: var(--quader-space-2);
 }
 
-// The format badge carries the format's icon before its name (UI-A-24), a class badge its icon.
+// The format badge carries the format's icon before its name (UI-A-24), a class badge and the bound host's badge their icons.
 .format-badge,
-.class-badge {
+.class-badge,
+.host-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--quader-space-1);
@@ -301,4 +302,10 @@ p > .material-icons {
   .material-icons {
     font-size: 1rem;
   }
+}
+
+// A bound host is read whole and wraps anywhere where the window is narrow (R-TF-013).
+.host-badge {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }

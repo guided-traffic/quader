@@ -377,10 +377,12 @@ func substitutePackage(content string, t formats.SetupTemplate, pkg, version str
 	if pkg == "" {
 		if t.PackageExample != "" {
 			// The example the format's other snippets write, so one thing has one word on the page.
+			content = strings.ReplaceAll(content, formats.SetupPackageLeafRef, packageLeaf(t.PackageExample))
 			return strings.ReplaceAll(content, formats.SetupPackageRef, t.PackageExample)
 		}
 		return content
 	}
+	content = strings.ReplaceAll(content, formats.SetupPackageLeafRef, packageLeaf(pkg))
 	quote := quoterFor(t.Lang)
 	if strings.Contains(t.Template, formats.SetupVersionRef) {
 		// The template places the version itself (formats.SetupTemplate.VersionSpec): each placeholder becomes its quoted value, and the
@@ -400,6 +402,11 @@ func substitutePackage(content string, t formats.SetupTemplate, pkg, version str
 		}
 	}
 	return strings.ReplaceAll(content, formats.SetupPackageRef, spec)
+}
+
+// packageLeaf is the last segment of a package's name, after its last "/" (formats.SetupPackageLeafRef).
+func packageLeaf(pkg string) string {
+	return pkg[strings.LastIndexByte(pkg, '/')+1:]
 }
 
 // substituteFile puts a file's or a folder's path in place of the placeholders of a template of a format whose items are paths
@@ -485,7 +492,7 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	case credPlaceholder:
 		cands = append(cands, snippetMark{Text: tokenPlaceholder, Kind: markToken})
 	}
-	values := []string{formats.SetupPackageRef, formats.SetupVersionRef, formats.GuideProjectPlaceholder, formats.GuideRepositoryPlaceholder}
+	values := []string{formats.SetupPackageRef, formats.SetupPackageLeafRef, formats.SetupVersionRef, formats.GuideProjectPlaceholder, formats.GuideRepositoryPlaceholder}
 	if t.Section == "install" && in.Package == "" && t.PackageExample != "" {
 		values = append(values, t.PackageExample)
 	}

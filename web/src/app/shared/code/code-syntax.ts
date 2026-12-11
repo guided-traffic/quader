@@ -157,8 +157,9 @@ function isComment(line: string, language: CodeLanguage): boolean {
 
 /**
  * The lines of a command. A line starts a command unless it continues the one before: after the continuation character, inside a
- * here-document (`<<EOF` to `EOF`) and inside a block (`name() {` to `}`, or a function whose body is a subshell, `name() (` to `)`).
- * Only a starting line gets the prompt, and a comment gets none: it is no command.
+ * here-document (`<<EOF` to `EOF`) and inside a block (`name() {` to `}`, a function whose body is a subshell, `name() (` to `)`, and
+ * a shell's loop or condition whose line ends with `do` or `then`, to `done` or `fi`). Only a starting line gets the prompt, and a
+ * comment gets none: it is no command.
  */
 export function commandLines(lines: readonly string[], language: CodeLanguage): { segments: Segment[]; prompt: string }[] {
   const prompt = promptOf(language);
@@ -196,6 +197,11 @@ export function commandLines(lines: readonly string[], language: CodeLanguage): 
     if (opensHeredoc) heredoc = opensHeredoc;
     const opens = /\(\)\s*([{(])\s*$/.exec(line);
     if (opens) blocks.push(opens[1] === '{' ? '}' : ')');
+    else if (language === 'shell') {
+      // A loop or a condition that goes on below its first line (the publish of a release directory's files) is one command too.
+      const keyword = /(?:^|[\s;])(do|then)\s*$/.exec(line);
+      if (keyword) blocks.push(keyword[1] === 'do' ? 'done' : 'fi');
+    }
     return { segments, prompt: starts ? prompt : '' };
   });
 }

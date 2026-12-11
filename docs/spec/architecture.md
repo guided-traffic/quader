@@ -2442,6 +2442,10 @@ type SetupTemplate struct {
 // formats.HostVariable(prefix, host) is the name of the variable Terraform and OpenTofu read a host's token from (TF_TOKEN_<host>:
 // "." as "_", "-" as "__", punycode), "" for a host with a port; formats.SetupFuncs() holds it as the template function hostvar of
 // every setup template and guide section (ADR-346).
+// An install template that places SetupPackageRef may spell the last segment of the package's name, after its last "/", as
+// SetupPackageLeafRef ("<package-leaf>"): the name a configuration knows the package by, a Terraform provider's local name in
+// required_providers. The API replaces it where it replaces SetupPackageRef, by the segment of the named package or of PackageExample
+// (formats/terraform.md R-TF-012, Q-TF-36, ADR-346, amendment of 2026-12-11).
 
 type GuideSection struct {
 	ID       string  // stable, e.g. "npm.remote.what"

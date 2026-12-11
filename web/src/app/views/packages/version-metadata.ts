@@ -483,6 +483,42 @@ export function ansibleFacts(d: PackageVersion): [string, string][] {
 }
 
 /**
+ * The facts of a Terraform provider version (formats/terraform.md R-TF-013): the plugin protocols its manifest declares and the key ID
+ * of Quader's signature over its SHA256SUMS, the ID Terraform and OpenTofu name when they verified it. A module has none beyond its files.
+ */
+export function terraformFacts(m: Record<string, unknown>): [string, string][] {
+  if (m['kind'] !== 'provider') return [];
+  const entries: [string, string][] = [
+    [$localize`:@@pkg.meta.terraform-protocols:Plugin protocols`, strings(m['protocols']).join(', ')],
+    [$localize`:@@pkg.meta.terraform-signed:Signed by key ID`, text(m['keyId'])],
+  ];
+  return entries.filter((e) => e[1] !== '');
+}
+
+/** One platform of a Terraform provider version: `<os>_<arch>`, its zip and the two hashes a lock file records of it. */
+export interface TerraformPlatform {
+  readonly platform: string;
+  readonly file: string;
+  readonly zh: string;
+  readonly h1: string;
+}
+
+/**
+ * The platforms of a Terraform provider version (formats/terraform.md R-TF-013), in the server's order: the zip of each, its `zh:` hash
+ * (the SHA-256 that SHA256SUMS names) and its `h1:` hash, which `.terraform.lock.hcl` records. An entry without its platform is skipped.
+ */
+export function terraformPlatforms(m: Record<string, unknown>): TerraformPlatform[] {
+  const list = m['kind'] === 'provider' && Array.isArray(m['platforms']) ? (m['platforms'] as unknown[]) : [];
+  return list.flatMap((p): TerraformPlatform[] => {
+    if (typeof p !== 'object' || p === null) return [];
+    const r = p as Record<string, unknown>;
+    const os = text(r['os']);
+    const arch = text(r['arch']);
+    return os === '' || arch === '' ? [] : [{ platform: `${os}_${arch}`, file: text(r['file']), zh: text(r['zh']), h1: text(r['h1']) }];
+  });
+}
+
+/**
  * The links of a version: homepage, documentation, source and issue tracker, those it declares; one row under the facts line (R-UI-221).
  * The address of the licence stands beside the licence ({@link licenseLink}).
  */

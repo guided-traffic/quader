@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
@@ -177,6 +178,25 @@ func TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants(t *testin
 	}
 	if a := e.publishProvider(tokD, providerParts(t, false, nil)); a.Status != http.StatusOK {
 		t.Errorf("the same zips again: %d %s", a.Status, a.Body)
+	}
+	// The version's details on the api replica (R-TF-013): the protocols, the key's ID and each platform's zh: and h1: as the publish
+	// answered them, read from the format's rows.
+	type platform struct{ OS, Arch, ZH, H1 string }
+	ver := e.st.Do(api, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("terraform", providerName))+"/versions/0.3.0", tokD, nil)
+	var details struct {
+		Metadata struct {
+			Protocols []string
+			KeyID     string
+			Platforms []platform
+		}
+	}
+	var published struct{ Platforms []platform }
+	if ver.Status != http.StatusOK || json.Unmarshal(ver.Body, &details) != nil || json.Unmarshal(pub.Body, &published) != nil {
+		t.Fatalf("the version's details: %d %s", ver.Status, ver.Body)
+	}
+	if md := details.Metadata; len(md.Protocols) == 0 || md.KeyID != fp[24:] || len(md.Platforms) != 2 || len(published.Platforms) != 2 ||
+		!slices.Contains(published.Platforms, md.Platforms[0]) || !slices.Contains(published.Platforms, md.Platforms[1]) {
+		t.Errorf("the version's details %+v, want the protocols, the key %s and the platforms the publish answered %+v", md, fp[24:], published.Platforms)
 	}
 	darwin := fixture(t, filepath.Join("provider", providerRel+"darwin_arm64.zip"))
 	if a := e.publishProvider(tokD, providerParts(t, false, map[string][]byte{"linux_amd64": darwin})); a.Status != http.StatusConflict ||

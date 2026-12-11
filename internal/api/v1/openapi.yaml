@@ -38344,6 +38344,15 @@ components:
         managedBy:
           $ref: "#/components/schemas/ManagedBy"
           description: The pipeline that wrote the repository last (R-TFP-013); on the read of one repository and on the answer of its save.
+        boundHost:
+          type: string
+          readOnly: true
+          maxLength: 259
+          description: |
+            The host the endpoint of the request binds to the repository (`endpoints.<name>.hostRoots`), with the port of the
+            endpoint's base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu)
+            finds it. Only the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
+          example: tf.example.com
     LocalSettings:
       type: object
       additionalProperties: false
@@ -38560,6 +38569,11 @@ components:
         unlisted:
           type: boolean
           description: The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing.
+        boundHost:
+          type: string
+          maxLength: 259
+          description: The host the endpoint of the request binds to the repository, as in Repository; absent when none is bound.
+          example: tf.example.com
     RepositoryRead:
       description: The answer of a read, by the caller's view.
       anyOf:

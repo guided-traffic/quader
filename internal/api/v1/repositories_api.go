@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"net/http"
 	"net/url"
@@ -139,6 +140,10 @@ type repositoryRep struct {
 	// ManagedBy is the pipeline that wrote the repository last (terraform-provider.md R-TFP-013); the read of one repository and
 	// the answer of its save carry it.
 	ManagedBy *gen.ManagedBy `json:"managedBy,omitempty"`
+	// BoundHost is the host the endpoint of the request binds to the repository (endpoints.<name>.hostRoots), with the port of the
+	// endpoint's base URL when it has one; only the read of one repository carries it, and only when a host is bound
+	// (formats/terraform.md R-TF-013, Q-REPO-533).
+	BoundHost string `json:"boundHost,omitempty"`
 }
 
 // MarshalJSON renders the document by its own MarshalJSON (a remote reads back without include and exclude patterns,
@@ -160,7 +165,8 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 		Warnings        *[]repository.Warning `json:"warnings,omitempty"`
 		CredentialCheck *credentialCheckRep   `json:"credentialCheck,omitempty"`
 		ManagedBy       *gen.ManagedBy        `json:"managedBy,omitempty"`
-	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings, r.CredentialCheck, r.ManagedBy})
+		BoundHost       string                `json:"boundHost,omitempty"`
+	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings, r.CredentialCheck, r.ManagedBy, r.BoundHost})
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +182,7 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 
 // readOnlyMembers are the members of the representation that the server adds.
 func readOnlyMembers() []string {
-	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings", "credentialCheck", "managedBy"}
+	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings", "credentialCheck", "managedBy", "boundHost"}
 }
 
 // toRep renders a stored repository. A caller without repositories:read-config
@@ -273,6 +279,13 @@ func consumerRep(base string, st repository.Stored) repository.ConsumerView {
 	v.Addresses = addresses(base, st.Repository.Name, st.Document)
 	v.Disabled = st.Repository.Disabled
 	return v
+}
+
+// consumerViewRep is the read of one repository by a caller who may not read its configuration: the view and the host the endpoint
+// of the request binds to it (repositoryRep.BoundHost).
+type consumerViewRep struct {
+	repository.ConsumerView
+	BoundHost string `json:"boundHost,omitempty"`
 }
 
 // stripReadOnly removes the members the server adds from a body that was obtained
@@ -388,13 +401,13 @@ func repositoryPrecondition(p Precondition) repository.Precondition {
 // validator must change with every observable change of the representation
 // (RFC 9110 section 8.8.1): the tag is the revision, then the activity time as
 // ".<microseconds>" when there is one; with a credential check, the activity time (0 without one) and the check's
-// ".<mark>" (credentialCheckRep.mark). A write answers the plain revision tag,
-// and a write accepts every form; the suffix is not part of the concurrency
-// check, because a download or a replica's check is no conflict with an edit (R-API-012).
-func repositoryETag(st repository.Stored, view string, check *credentialCheckRep) string {
+// ".<mark>" (credentialCheckRep.mark); with a host the endpoint binds to the repository, a hash of the host. A write answers the
+// plain revision tag, and a write accepts every form; the suffix is not part of the concurrency check, because a download or a
+// replica's check is no conflict with an edit (R-API-012).
+func repositoryETag(st repository.Stored, view string, check *credentialCheckRep, bound string) string {
 	tag := ETag(st.Repository.Version, view)
 	t := st.Repository.LastActivityAt
-	if t.IsZero() && check == nil {
+	if t.IsZero() && check == nil && bound == "" {
 		return tag
 	}
 	var activity int64
@@ -404,6 +417,13 @@ func repositoryETag(st repository.Stored, view string, check *credentialCheckRep
 	suffix := "." + strconv.FormatInt(activity, 10)
 	if check != nil {
 		suffix += "." + strconv.FormatInt(check.mark(), 10)
+	}
+	if bound != "" {
+		// The bound host changes with the endpoint's configuration, not with the repository: a read revalidated after a change of
+		// hostRoots gets the new host (repositoryRep.BoundHost).
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(bound))
+		suffix += "." + strconv.FormatUint(uint64(h.Sum32()), 10)
 	}
 	return tag[:len(tag)-1] + suffix + `"`
 }
@@ -1023,13 +1043,15 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 	if cfg {
 		check = s.credentialCheck(st)
 	}
-	tag := repositoryETag(st, view, check)
+	// The host is the endpoint's, not the repository's: the same repository may be bound on one endpoint and not on another.
+	bound := httpserver.BoundHost(ctx, key)
+	tag := repositoryETag(st, view, check, bound)
 	if NotModified(w, r, tag) {
 		return
 	}
 	w.Header().Set("ETag", tag)
 	if !cfg {
-		writeJSON(w, r, http.StatusOK, consumerRep(httpserver.InfoFrom(ctx).BaseURL, s.listedBastions(st)))
+		writeJSON(w, r, http.StatusOK, consumerViewRep{ConsumerView: consumerRep(httpserver.InfoFrom(ctx).BaseURL, s.listedBastions(st)), BoundHost: bound})
 		return
 	}
 	rep := toRep(s.listedBastions(st), true, false)
@@ -1038,6 +1060,7 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 		httpserver.Problem(w, r, err)
 		return
 	}
+	rep.BoundHost = bound
 	writeJSON(w, r, http.StatusOK, rep)
 }
 
@@ -1202,7 +1225,7 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 	}
 	setEpoch(w, epoch)
 	w.Header().Set("Location", repositoryURL(r, to))
-	w.Header().Set("ETag", repositoryETag(st, "", nil))
+	w.Header().Set("ETag", repositoryETag(st, "", nil, ""))
 	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), true, false))
 }
 

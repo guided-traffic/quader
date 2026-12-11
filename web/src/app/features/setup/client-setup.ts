@@ -333,8 +333,14 @@ export class ClientSetupPage {
     return this.descriptor() === null || this.activeClass() === null;
   });
 
-  /** The address of the header: the repository's on this installation or the Bastion, `<project>/<repository>` for a class. */
+  /**
+   * The address of the header: the repository's on this installation or the Bastion, `<project>/<repository>` for a class. Terraform
+   * and OpenTofu read a registry only at the root of a host, so a Terraform repository's address on this installation is the host the
+   * endpoint binds to it, as a module address starts with it (formats/terraform.md R-TF-013); without one, its address by path.
+   */
   protected readonly addresses = computed<readonly string[]>(() => {
+    const host = this.formatName() === 'terraform' && !this.activeBastion() ? this.repository()?.boundHost : undefined;
+    if (host) return [host];
     const url = this.ref() ? this.setup()?.registryUrl : this.guide()?.registryUrl;
     return url ? [url] : [];
   });

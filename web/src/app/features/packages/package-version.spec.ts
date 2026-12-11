@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, ociFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, ociFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -948,6 +948,30 @@ describe('The page of a version (R-UI-111)', () => {
       const unknown = await deb({ tab: 'changelog' }, linked);
       expect(unknown.root.querySelector('quader-deb-changelog a')).toBeNull();
       expect(text(unknown.root.querySelector('quader-deb-changelog')!)).toContain('documentation is that of libc6');
+    });
+  });
+
+  describe('Terraform', () => {
+    it('R-TF-013 a provider version shows its protocols and key ID among the package details and its platforms with the hashes a lock file records, each copied whole', async () => {
+      const written: string[] = [];
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void written.push(t) } });
+      const r = await open({ format: 'terraform', version: '0.3.0', tab: 'details' }, terraformProviderFixture, 'acme/inventory');
+      expect([...r.root.querySelectorAll('.version-tabs h2')].map((h) => text(h))).toEqual(['Package details', 'Platforms', 'Repositories']);
+      const facts = Object.fromEntries([...r.root.querySelectorAll('[data-testid="terraform-facts"] dt')].map((dt) => [text(dt), text(dt.nextElementSibling!)]));
+      expect(facts).toEqual({ 'Plugin protocols': '6.0', 'Signed by key ID': '13A145FFB4E19BB6' });
+      const table = r.root.querySelector('[data-testid="terraform-platforms"] table')!;
+      expect(text(table.querySelector('caption')!)).toBe('Platforms of this provider version');
+      const rows = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => text(c)));
+      expect(rows.map((row) => row.slice(0, 2))).toEqual([
+        ['linux_amd64', 'terraform-provider-inventory_0.3.0_linux_amd64.zip'],
+        ['darwin_arm64', 'terraform-provider-inventory_0.3.0_darwin_arm64.zip'],
+      ]);
+      const copy = [...table.querySelectorAll<HTMLButtonElement>('quader-copy-button button')];
+      expect(copy.map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy zh: hash', 'Copy h1: hash', 'Copy zh: hash', 'Copy h1: hash']);
+      copy[0]!.click();
+      await settle(r.fixture);
+      expect(written).toEqual(['zh:' + '1'.padStart(64, '0')]);
+      await expectAccessible(r.root);
     });
   });
 

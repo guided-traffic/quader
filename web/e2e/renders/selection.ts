@@ -31,7 +31,15 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
-  terraform: ['new-terraform-local', 'setup-terraform-local', 'setup-terraform-bound', 'package-terraform-versions', 'package-version-terraform-details'],
+  terraform: [
+    'new-terraform-local',
+    'setup-terraform-local',
+    'setup-terraform-bound',
+    'repository-terraform-details',
+    'package-terraform-versions',
+    'package-version-terraform-details',
+    'package-version-terraform-provider',
+  ],
 };
 
 /** The formats a screen's ID names as words; a screen of one format names one. */

@@ -415,6 +415,8 @@ export const debPackage = { format: 'deb', repo: longDebKey, name: 'acme-agent',
 export const ansiblePackage = { format: 'ansible', repo: 'collections', namespace: 'acme', name: 'platform', versions: ['1.0.0', '1.2.0'] } as const;
 /** A Terraform module of the platform project (R-TF-013): two versions, each a tar.gz of a few hundred bytes. */
 export const terraformModule = { format: 'terraform', repo: 'modules', name: 'acme/network/aws', versions: ['1.0.0', '1.2.0'] } as const;
+/** A Terraform provider of the same repository (R-TF-013): one version of two platforms, each a zip of a few dozen bytes. */
+export const terraformProvider = { format: 'terraform', repo: 'modules', name: 'acme/inventory', version: '0.3.0', platforms: ['linux_amd64', 'darwin_arm64'] } as const;
 /** A second collection of the repository whose changelog is a CHANGELOG.md (R-ANS-053). */
 export const ansibleNotesPackage = { format: 'ansible', repo: 'collections', namespace: 'acme', name: 'notes', versions: ['1.0.0'] } as const;
 
@@ -806,6 +808,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await publishDeb(ctx, auth);
   await publishCollections(ctx, auth);
   await publishModules(ctx, auth);
+  await publishProvider(ctx, auth);
   for (const f of [...genericFiles, ...publicDownloadFiles]) {
     const url = `/files/${f.project ?? mainProject}/${f.repo}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
     const head = await patient(() => ctx.head(url, { headers: auth }));
@@ -1655,6 +1658,28 @@ async function publishModules(ctx: APIRequestContext, auth: Record<string, strin
     // The same bytes again answer 200 (R-TF-004), other bytes of a version that exists 409.
     await expectStatus(res, [200, 201, 409], `terraform publish ${terraformModule.name} ${version}`);
   }
+}
+
+/**
+ * The version of {@link terraformProvider}, uploaded as the publish snippet does (R-TF-006): one multipart request with a zip per platform,
+ * each holding the provider's executable at its root, and the manifest that names the plugin protocol. Quader writes and signs the
+ * `SHA256SUMS`, so the version page shows its key ID and each platform's hashes.
+ */
+async function publishProvider(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
+  const p = terraformProvider;
+  const type = p.name.split('/')[1];
+  const file = (name: string, buffer: Buffer, mimeType: string) => ({ name, mimeType, buffer });
+  const multipart: Record<string, ReturnType<typeof file>> = {
+    manifest: file(`terraform-provider-${type}_${p.version}_manifest.json`, Buffer.from('{"version":1,"metadata":{"protocol_versions":["6.0"]}}'), 'application/json'),
+  };
+  for (const platform of p.platforms) {
+    const zip = zipArchive([{ name: `terraform-provider-${type}_v${p.version}`, data: Buffer.from(`#!/bin/sh\necho ${type} ${platform}\n`) }]);
+    multipart[platform] = file(`terraform-provider-${type}_${p.version}_${platform}.zip`, zip, 'application/zip');
+  }
+  const url = `/api/terraform/${otherProject}/${p.repo}/upload/providers/${p.name}/${p.version}`;
+  const res = await patient(() => ctx.put(url, { multipart, headers: auth }));
+  // The same files again answer 200, other bytes of a version that exists 409 (R-TF-006).
+  await expectStatus(res, [200, 201, 409], `terraform publish ${p.name} ${p.version}`);
 }
 
 /**

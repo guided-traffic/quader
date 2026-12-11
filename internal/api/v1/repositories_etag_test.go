@@ -18,17 +18,17 @@ func TestR_API_012_TheTagOfARepositoryReadFollowsItsActivityTime(t *testing.T) {
 		return repository.Stored{Repository: repository.Repository{Version: version, LastActivityAt: last}}
 	}
 	t.Run("R-API-012 no activity: the plain revision tag", func(t *testing.T) {
-		if got := repositoryETag(st(4, time.Time{}), "", nil); got != `"4"` {
+		if got := repositoryETag(st(4, time.Time{}), "", nil, ""); got != `"4"` {
 			t.Fatalf("%s", got)
 		}
 	})
-	first := repositoryETag(st(4, at), "", nil)
-	second := repositoryETag(st(4, at.Add(time.Minute)), "", nil)
+	first := repositoryETag(st(4, at), "", nil, "")
+	second := repositoryETag(st(4, at.Add(time.Minute)), "", nil, "")
 	t.Run("R-API-012 the tag changes when only the activity time does", func(t *testing.T) {
 		if first == second || first == `"4"` {
 			t.Fatalf("%s %s", first, second)
 		}
-		if view := repositoryETag(st(4, at), consumerView, nil); view == first {
+		if view := repositoryETag(st(4, at), consumerView, nil, ""); view == first {
 			t.Fatalf("the view is part of the tag: %s", view)
 		}
 	})
@@ -45,23 +45,30 @@ func TestR_API_012_TheTagOfARepositoryReadFollowsItsActivityTime(t *testing.T) {
 	since := at.Add(-time.Hour)
 	unresolved := &credentialCheckRep{State: credentialUnresolved, Detail: "the file partner.example/token cannot be read", Since: since}
 	resolved := &credentialCheckRep{State: credentialResolved, Since: since}
-	checked := repositoryETag(st(4, time.Time{}), "", unresolved)
+	checked := repositoryETag(st(4, time.Time{}), "", unresolved, "")
 	t.Run("R-REPO-033 the credential check of the replica is part of the tag: its state and its time move it", func(t *testing.T) {
 		tags := map[string]bool{
-			`"4"`: true, checked: true, repositoryETag(st(4, time.Time{}), "", resolved): true,
-			repositoryETag(st(4, at), "", unresolved): true, first: true,
+			`"4"`: true, checked: true, repositoryETag(st(4, time.Time{}), "", resolved, ""): true,
+			repositoryETag(st(4, at), "", unresolved, ""): true, first: true,
 		}
 		if len(tags) != 5 {
 			t.Fatalf("two representations share a tag: %v", tags)
 		}
 		later := &credentialCheckRep{State: credentialUnresolved, Since: since.Add(time.Second)}
-		if repositoryETag(st(4, time.Time{}), "", later) == checked {
+		if repositoryETag(st(4, time.Time{}), "", later, "") == checked {
 			t.Fatal("a new failure since another time kept the tag")
 		}
 	})
+	bound := repositoryETag(st(4, time.Time{}), "", nil, "tf.example.com")
+	t.Run("R-TF-013 the host the endpoint binds is part of the tag: another host or none moves it", func(t *testing.T) {
+		tags := map[string]bool{`"4"`: true, bound: true, repositoryETag(st(4, time.Time{}), "", nil, "tf.example.net"): true}
+		if len(tags) != 3 {
+			t.Fatalf("two representations share a tag: %v", tags)
+		}
+	})
 	t.Run("R-API-012 a write with the tag of a read compares the revision", func(t *testing.T) {
-		withCheck := repositoryETag(st(4, at), "", unresolved)
-		for tag, want := range map[string]int64{first: 4, `"4"`: 4, `"0"`: 0, `"x.1"`: 0, checked: 4, withCheck: 4, `"4.x.1"`: 0} {
+		withCheck := repositoryETag(st(4, at), "", unresolved, "")
+		for tag, want := range map[string]int64{first: 4, `"4"`: 4, `"0"`: 0, `"x.1"`: 0, checked: 4, withCheck: 4, `"4.x.1"`: 0, bound: 4} {
 			r := httptest.NewRequest("PUT", "/", nil)
 			r.Header.Set("If-Match", tag)
 			pre, err := ParseIfMatch(r)

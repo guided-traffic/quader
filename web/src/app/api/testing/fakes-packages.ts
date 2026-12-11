@@ -517,7 +517,63 @@ export function ansibleFixture(fake: FakePackagesApi): void {
   );
 }
 
-/** The role `geerlingguy.pip` a remote of a Galaxy read (formats/ansible.md R-ANS-056): the package `role/16`, shown by its owner and name. */
+/** The Terraform provider `acme/inventory` of a local Terraform repository (formats/terraform.md R-TF-013). */
+export const TERRAFORM_PROVIDER: PackageSummary = {
+  id: 'pkg_01JBQ9TFPROV',
+  format: 'terraform',
+  name: 'acme/inventory',
+  description: '',
+  latestVersion: '0.3.0',
+  keywords: [],
+  repositories: ['infra/terraform'],
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  versionCount: 1,
+  downloadCount: 0,
+};
+
+/**
+ * Adds {@link TERRAFORM_PROVIDER} with `0.3.0` as the view adapter describes a provider version (internal/formats/terraform/view.go): its
+ * plugin protocols, the key ID of the repository's signature and two platforms, each with its zip and the hashes a lock file records.
+ */
+export function terraformProviderFixture(fake: FakePackagesApi): void {
+  fake.packages.push(TERRAFORM_PROVIDER);
+  const platform = (os: string, arch: string, n: number) => ({
+    os,
+    arch,
+    file: `terraform-provider-inventory_0.3.0_${os}_${arch}.zip`,
+    zh: 'zh:' + sha(n),
+    h1: `h1:${String.fromCharCode(64 + n)}fBk3vNcW9tq0mUe7Y2xRZpLsJ4hKdGa8oQiTnE1yH5s=`,
+  });
+  const files = [platform('linux', 'amd64', 1), platform('darwin', 'arm64', 2)];
+  fake.versionList.push({
+    packageId: TERRAFORM_PROVIDER.id,
+    format: 'terraform',
+    name: 'acme/inventory',
+    version: '0.3.0',
+    prerelease: false,
+    publishedAt: '2026-12-01T00:00:00.000Z',
+    licenses: [],
+    keywords: [],
+    sizeBytes: 2048,
+    sizePartial: false,
+    downloadCount: 0,
+    lastDownloadedAt: null,
+    hasReadme: false,
+    metadata: { kind: 'provider', protocols: ['6.0'], keyId: '13A145FFB4E19BB6', platforms: files },
+    repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
+    files: files.map((f) => ({
+      path: `providers/acme/inventory/0.3.0/${f.file}`,
+      sizeBytes: 1024,
+      sha256: f.zh.slice(3),
+      downloadUrl: `${BASE}/api/terraform/infra/terraform/providers/acme/inventory/0.3.0/${f.file}`,
+      contentUrl: `/api/v1/projects/infra/repositories/terraform/content/providers/acme/inventory/0.3.0/${f.file}`,
+    })),
+    readme: null,
+  });
+}
+
+/** The role `geerlingguy.pip`a remote of a Galaxy read (formats/ansible.md R-ANS-056): the package `role/16`, shown by its owner and name. */
 export const ROLE_PACKAGE: PackageSummary = {
   id: 'pkg_01JBQ9ROLE16',
   format: 'ansible',

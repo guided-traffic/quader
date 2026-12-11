@@ -1,10 +1,9 @@
 # Terraform and OpenTofu registries
 
 Status: specification; the local class's modules and providers are **built**, with discovery on a bound host, the download grant of
-their files and the repository's signing key (TF-1 to TF-4, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
-Status: specification; the local class's modules are **built**, with discovery on a bound host, the download grant of their archives
-and the client surface of modules: the snippets, the CI snippet, the screens and the e2e set with the three clients
-(TF-1 to TF-3 and TF-5's first part, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
+their files, the repository's signing key and the client surface of both: the snippets, the CI snippet, the screens and the e2e set with
+the three clients (phase A, TF-1 to TF-5, [developer/terraform.md](../../developer/terraform.md)); phase B is not. The owner's decision
+of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
@@ -302,7 +301,7 @@ Acceptance criteria:
 ### R-TF-006 · Publish a provider version
 Priority: **P2** · Covers: PKG-TF-009
 
-Status: **Built** (TF-4); the e2e set TF-5, the upload through a virtual repository TF-8.
+Status: **Built** (TF-4, the e2e set's provider cases TF-5); the upload through a virtual repository TF-8.
 
 `PUT <repo URL>upload/providers/<ns>/<type>/<version>`, `multipart/form-data`, one part per file, the part's file name naming the file
 ([Q-TF-7](#q-tf-7--a-provider-version-is-published-in-one-request)):
@@ -351,12 +350,13 @@ Acceptance criteria:
   `sums_test.go` and `provider_routes_test.go`, and the kit's provider cases; integration:
   `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (publish `201`, the same again `200`, other
   bytes `409` `terraform_version_exists`, a body that is no zip `422` `terraform_invalid_archive`, a `SHA256SUMS` that does not match `422`
-  `terraform_checksums_mismatch`). The e2e set is TF-5's.
+  `terraform_checksums_mismatch`); e2e: `TestTerraformProviders` (TF-5, see R-TF-007), whose release directory the publish snippet
+  uploads unchanged.
 
 ### R-TF-007 · Provider registry protocol
 Priority: **P2** · Covers: PKG-TF-007
 
-Status: **Built** (TF-4); the e2e set TF-5.
+Status: **Built** (TF-4, the e2e set TF-5).
 
 | Route (below `<repo URL>`) | Answer |
 |---|---|
@@ -391,8 +391,11 @@ Acceptance criteria:
 
 - The documents of a two-platform version, `SHA256SUMS` byte for byte, the `404` of a missing platform (unit).
 - The signature served verifies over the served `SHA256SUMS` with the key of the download answer (unit, R-TF-008).
-- Terraform 1.5.7, the newest Terraform and the newest OpenTofu install the provider and write `zh:` hashes of both platforms and the
-  `h1:` of their own into `.terraform.lock.hcl`; a `SHA256SUMS.sig` altered in the bucket makes each of them fail (e2e `terraform`).
+- Terraform 1.5.7, the newest Terraform and the newest OpenTofu install the provider, name the repository's key ID as its signer, and
+  write `zh:` hashes of both platforms and the `h1:` of their own into `.terraform.lock.hcl` (e2e `terraform`). A client names the key
+  only for a signature it verified with the key of the download answer; a `SHA256SUMS.sig` altered in the bucket never reaches a client,
+  because Quader's download check cuts it off (R-STOR-013), so the set has no case of it
+  ([Q-TF-38](#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature)).
 
 - **Built** (TF-4): [provider_handlers.go](../../../internal/formats/terraform/provider_handlers.go) and
   [provider_docs.go](../../../internal/formats/terraform/provider_docs.go). Both documents read the generic version's attributes
@@ -402,12 +405,16 @@ Acceptance criteria:
   `TestR_TF_007_TheVersionsOfAProvider`, `TestR_TF_007_TheDownloadAnswerOfAPlatform`, `TestR_TF_007_SHA256SUMSIsRenderedFromQuadersDigests`,
   `TestR_TF_007_TheProviderDocumentsAndTheSignature`; integration: `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants`
   of `terraformlocal` fetches the three URLs of the answer without a credential, for a PAT and for a CI token of the exchange, `401`
-  without the grant, and verifies the served signature over the served `SHA256SUMS` with the key the answer names. The e2e set is TF-5's.
+  without the grant, and verifies the served signature over the served `SHA256SUMS` with the key the answer names. e2e (TF-5):
+  `TestTerraformProviders` of [terraform_providers_test.go](../../../test/e2e/terraform_providers_test.go): the publish snippet uploads
+  `acme/inventory` 0.3.0 with a zip for `linux_amd64` and one for `linux_arm64` (a shell script of about 60 bytes each, which `init`
+  unpacks and never runs) and the manifest; each client installs it with the snippets of its setup, names the key ID of the publish's
+  answer and of `listTerraformSigningKeys`, unpacks the zip of its own platform, and its lock file holds both `zh:` and that zip's `h1:`.
 
 ### R-TF-008 · The signing key of a repository
 Priority: **P2** · Covers: PKG-TF-010
 
-Status: **Built** (TF-4); the signing-key panel TF-5, rotation TF-9 (R-TF-021).
+Status: **Built** (TF-4, the signing-key panel TF-5); rotation TF-9 (R-TF-021).
 
 - Every local Terraform repository has a signing key, generated in the transaction that creates the repository (the data port's
   creation hook, R-REPO-009): OpenPGP version 4, RSA 3072 bits, a signing-capable primary key without expiry, user ID
@@ -451,15 +458,18 @@ Acceptance criteria:
   `TestR_TF_008_TheServedSignatureVerifiesWithTheKeyOfTheDownloadAnswer`; integration:
   `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (the sealed row, its event, the management read
   on a replica of role `api`, the publisher's signature stored and `404` through the protocol, `signing-key.asc`).
+- **Built** (TF-5, the panel): [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts) in the
+  Details tab of a local Terraform repository's page reads `listTerraformSigningKeys` through
+  [terraform-api.ts](../../../web/src/app/api/terraform-api.ts) and shows each key's fingerprint in groups, its key ID, its state, the
+  algorithm with its bits and its creation time, the fingerprint and the armored public key to copy (the public key behind a
+  disclosure); [terraform-signing-keys.spec.ts](../../../web/src/app/features/repositories/terraform-signing-keys.spec.ts) (unit).
 
 ### R-TF-009 · Client authentication
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Partly built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005) and on the three URLs of a
-provider's download answer, which a CI token of the exchange reads through as a PAT does (TF-4, see R-TF-007); the snippets with
-`TF_TOKEN_<host>` TF-5.
-Status: **Built** for modules: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005); the snippets with
-`TF_TOKEN_<host>`, the CI snippet and the CI token's case (TF-5). The provider's URLs follow with TF-4.
+Status: **Built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005) and on the three URLs of a provider's
+download answer, which a CI token of the exchange reads through as a PAT does (TF-4, see R-TF-007); the snippets with `TF_TOKEN_<host>`,
+the CI snippet and the CI token's case (TF-5).
 
 - The clients send `Authorization: Bearer <token>` to a host whose credentials they hold: from `TF_TOKEN_<host>` (Terraform 1.2 and later,
   every OpenTofu), from a `credentials "<host>" { token = "…" }` block of the CLI configuration, or from a credentials helper. Quader
@@ -497,7 +507,7 @@ Acceptance criteria:
   `terraformScript`), `TestR_TF_009_TheCISnippetOfATerraformRepository` (unit); `TestR_TF_009_ACITokenReadsThroughTheGrant` (integration
   area `terraformlocal`, an issuer double of `test/oidcstub`, a project mapping that grants `read`, the exchange, the version list and
   the download answer on the bound endpoint, the archive through the grant, refused after the job's revocation); `TestTerraformModules`
-  (e2e `terraform`).
+  and `TestTerraformProviders` (e2e `terraform`).
 
 ### R-TF-010 · Actions, errors and headers
 Priority: **P2** · Covers: quader-only
@@ -565,7 +575,7 @@ Acceptance criteria:
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Partly built**: steps 1, 2 and 4 and the CI snippet (TF-5); step 3 with TF-4's providers, step 5 with TF-6.
+Status: **Partly built**: steps 1 to 4 and the CI snippet (TF-5); step 5 with TF-6.
 
 The setup of a Terraform repository, for the clients `terraform` and `tofu`, in the order a user needs it:
 
@@ -600,13 +610,20 @@ Acceptance criteria:
   host and a host with a port (`boundHosts` of [checks.go](../../../internal/formats/formattest/checks.go));
   `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering); the CI snippet's job runs `terraform init -input=false`
   after the export of R-TF-009 in all three kinds (`stages: [provision]`, the image `hashicorp/terraform` with its entrypoint cleared).
+- **Built** (TF-5, step 3 and the provider's publish): `<client>.install.provider` writes the provider's requirement into
+  `versions.tf`, its local name the last segment of its address through the core's placeholder `<package-leaf>`
+  ([Q-TF-36](#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)), and
+  `<client>.publish.provider` uploads every file of a release directory (`dist`, as goreleaser builds one) in one multipart request, the
+  publisher's `SHA256SUMS` and signature where the directory has them. A version's page asks for the install of its kind: a provider
+  version gets `<client>.install.required-providers` (or `<client>.install.provider-unbound` without a host), templates of the kind
+  `provider`, and a module version the module call. The guide's section of the token is one per client, so that its heading names the
+  client the reader chose ("Give OpenTofu a token"). `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering with the
+  version pages of both kinds), `TestR_TF_012_TheTokensHeadingNamesTheChosenClient` (unit).
 
 ### R-TF-013 · Screens
 Priority: **P2** · Covers: PKG-TF-001
 
-Status: **Partly built**: the creation, the client setup, the module rows and a module's version page, and the CI snippet (TF-5); the
-signing-key panel and the provider's version page with TF-4's providers. The repository page does not yet name the bound host: the
-repository's API answer carries no host, and the client setup shows it in its snippets.
+Status: **Built** for the local class (TF-5); a remote's upstream step with TF-6.
 
 - Creation: "New Terraform repository", the plain path of every format (key, description, visibility, members); a local repository asks
   nothing else. A remote asks for its upstream with the presets of R-TF-018 and the connection test, from TF-6.
@@ -627,12 +644,31 @@ Acceptance criteria:
   archive, its size and its SHA-256 (`package-version-terraform-details`, `package-version-terraform-files`) and the CI snippet
   (`admin-ci-mapping-terraform`); the budget of [selection.ts](../../../web/e2e/renders/selection.ts) names 7 pairs. The module and its
   two versions are the seed's (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)).
+- **Built** (TF-5, the providers and the host): the repository's read names `boundHost`, the host the endpoint of the read binds to it
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-010,
+  [Q-REPO-533](../repositories-and-proxy.md#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request)),
+  which the header of a Terraform repository's page shows beside its format and class, or "No host bound"
+  ([repository-content.ts](../../../web/src/app/features/repositories/content/repository-content.ts)); the client setup shows that host
+  as the repository's address ([client-setup.ts](../../../web/src/app/features/setup/client-setup.ts)); the signing-key panel (R-TF-008);
+  a provider version's page names its plugin protocols and the key ID of Quader's signature among its facts and lists its platforms with
+  file, `zh:` and `h1:` ([terraform-platforms.ts](../../../web/src/app/views/packages/terraform-platforms.ts), the details of
+  [view.go](../../../internal/formats/terraform/view.go)), and the publisher's signature with its verdict is the signatures tab's
+  ([signatures.md](../signatures.md) R-SIG-035). Unit: `TestR_TF_013_TheDetailsOfAVersion`, the cases `R-TF-013` of
+  repository-content.spec.ts, client-setup.spec.ts, terraform-signing-keys.spec.ts, version-metadata.spec.ts and package-version.spec.ts
+  (the provider's details tab: its headings, facts, platforms and the whole hash each copy button copies); integration:
+  `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds` of `endpoints` (a replica of the role `api`: the full document and the
+  consumer view on the endpoint that binds the host, nothing on one that binds none, the tag of each read its own), and the version's
+  details read on a replica of the role `api` in `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal`
+  (the protocols, the key ID and each platform's hashes as the publish answered them, from the rows of `TerraformViewRows`). Renders:
+  `repository-terraform-details` (no host bound, the key panel; then a bound host), `package-version-terraform-provider` (a provider of
+  two platforms, `publishProvider` of the seed) and `setup-terraform-bound` with the provider's snippets and OpenTofu's guide opened; the
+  budget names 9 pairs.
 
 ### R-TF-014 · The test suites
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: the leg, the three client images and the module cases (TF-5); the provider cases follow TF-4, the remote's
-test upstream TF-6.
+Status: **Partly built**: the leg, the three client images, the module and provider cases and the case of the download limits (TF-5);
+the remote's test upstream TF-6.
 
 The tiers are in [Test plan](#test-plan). The e2e set `terraform` runs in its own leg, on a push only when the format's own code
 changes, and in the nightly; it loads three client images (Terraform 1.5.7, the newest Terraform, the newest OpenTofu), one test
@@ -648,6 +684,12 @@ Acceptance criteria:
   [e2e.sh](../../../deploy/dev/e2e.sh), the job `e2e-terraform` of Test and Release and `format-terraform` in lane 2 of the nightly
   ([developer/e2e.md](../../developer/e2e.md#the-terraform-tests)). Measured locally on 2026-12-10: the set's tests 6.7 s, the step
   with its pods 52 s, under 2 KB of data; no runner median yet.
+- **Built** (TF-5, providers and the limits): `TestTerraformProviders` (R-TF-006, R-TF-007, R-TF-008) and
+  `TestTerraformLimits_R_LIM_021_R_LIM_039_WhatEachClientPrintsAtARefusedDownload` on the second bound host `tf-limits.quader.localhost`
+  ([Q-TF-37](#q-tf-37--the-sets-case-of-the-download-limits-has-a-repository-and-a-bound-host-of-its-own)); each test makes the repository
+  it uses. Measured locally on 2026-12-11 (`linux/arm64`, beside other sessions' runs) in two runs: the set's tests 15.4 and 16.4 s (the
+  clients 2.8 and 2.5 s, the limits 6.3 and 7.0 s, the modules 2.4 and 2.1 s, the providers 3.3 and 4.2 s), the step with its pods 57 and
+  69 s, under 3 KB of data; no runner median yet.
 
 ### R-TF-015 · Remote providers through the network mirror
 Priority: **P2** · Covers: PKG-TF-008, PKG-TF-011
@@ -806,11 +848,11 @@ packages measure them; payloads are bytes to kilobytes.
 | Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation | kilobytes | 60 to 90 |
 | Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets | the stub's two providers and one module | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
-| e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound main host, a tampered signature refused, the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
+| e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version, provider version | one module, one provider | at most 12 pairs |
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
-  but does not run it (not verified; the e2e set proves it, and a Go-built stub of a few MB replaces it if it does not hold).
+  but does not run it (`TestTerraformProviders`).
 - `test/terraformstub` serves discovery, the module and provider protocols, release files under a second host name and a codeload route
   from fixtures, with a counting mode; it is built on `test/stubkit` like the other formats' stubs.
 
@@ -855,17 +897,17 @@ code by tests; the decision IDs below are reserved for those edits:
 | Page | Change | Package | Decision |
 |---|---|---|---|
 | [README.md](../README.md) | Pages table: the row of this page (made with this page) | — | Q-TF-1 |
-| [architecture.md](../architecture.md) | R-ARCH-003: the tree lines of `internal/formats/terraform` and `internal/formatdata/terraform`; R-ARCH-008: the facts' bound-host paths and the route's grant declaration, with their ADR | TF-1, TF-2, TF-3 | Q-EP-100, Q-EP-101 |
+| [architecture.md](../architecture.md) | R-ARCH-003: the tree lines of `internal/formats/terraform` and `internal/formatdata/terraform`; R-ARCH-008: the facts' bound-host paths, the route's grant declaration and the setup's `<package-leaf>`, with their ADRs | TF-1, TF-2, TF-3, TF-5 | Q-EP-100, Q-EP-101, Q-TF-36 |
 | [identity-and-authentication.md](../identity-and-authentication.md) | R-AUTH-001: the download grant as a credential source on declaring routes | TF-2 | Q-EP-100 |
 | [authorization.md](../authorization.md) | R-AUTHZ-007: the Terraform action table; R-AUTHZ-009: the virtual gate of discovery and of the mirror | TF-3, TF-8 | Q-AUTHZ-440 |
-| [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-009: the creation hook that generates the key; R-REPO-024: the presets; R-REPO-065: the format's probes | TF-4, TF-6 | Q-REPO-520 |
+| [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-009: the creation hook that generates the key; R-REPO-010: the bound host of the read; R-REPO-024: the presets; R-REPO-065: the format's probes | TF-4, TF-5, TF-6 | Q-REPO-520, Q-REPO-533 |
 | [signatures.md](../signatures.md) | R-SIG-002: the Terraform row (OpenPGP over `SHA256SUMS`, roles `registry` and `publisher`); R-SIG-063: what the gate judges | TF-4 | Q-SIG-440 |
 | [ci-federation.md](../ci-federation.md) | R-CI-027: `format=terraform` | TF-5 | Q-TF-10 |
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | R-VULN-038: the row without a runtime; R-VULN-003: no ecosystem | TF-3 | Q-TF-16, Q-TF-17 |
 | [storage.md](../storage.md) | R-STOR-071: the format's row, nothing declared | TF-4 | — |
 | [operations-and-observability.md](../operations-and-observability.md) | R-OPS-049: `DownloadUnitFile`; the audit events of a publish and of a key | TF-4, TF-6 | — |
 | [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's purger | TF-3, TF-6 | — |
-| [api-and-ui.md](../api-and-ui.md) | The signing-key panel and its read operation; the setup templates and the guide | TF-4, TF-5 | — |
+| [api-and-ui.md](../api-and-ui.md) | None: the signing-key panel and its read operation, the setup templates and the guide are R-TF-008, R-TF-012 and R-TF-013 of this page | TF-4, TF-5 | — |
 
 ## Deferred
 
@@ -1203,6 +1245,7 @@ Status: **Decided by the development agent** — selected from the options below
 covering the version when it covers each of its zips.
 
 **Applied in the spec:** R-TF-006.
+
 ### Q-TF-34 · The dev profile binds a second name of the default endpoint, not the main host
 
 Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
@@ -1243,6 +1286,81 @@ are left out; the publish needs no bound host and stays.
 way for a port, and the shell expands the token because the file cannot.
 
 **Applied in the spec:** R-TF-009, R-TF-012; [setup.go](../../../internal/formats/terraform/setup.go), ADR-346.
+
+### Q-TF-36 · A provider's local name is the last segment of its address, written by a placeholder of the core
+
+Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+
+A provider's requirement names it twice: by its address (`<host>/acme/inventory`) and by the local name the configuration's
+`required_providers` keys it by, which is by convention its type, the address's last segment (`inventory`). The setup data does not
+carry the package: the API writes the reader's package, or the template's example, into the rendered snippet after the render
+(`<package>`, R-ARCH-008).
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A placeholder of the core, `<package-leaf>`, which the API replaces with the last segment of what it writes for `<package>` (chosen) | `formats.SetupPackageLeafRef` beside `SetupPackageRef`, one replacement, marked on the page as `<package>` is; kit check 8 refuses an install template that writes it without placing `<package>` | One constant, a line of the frozen contract, a kit check, the amendment of ADR-346 | The snippet is right for every provider the page is asked about; any format whose client names a package by its last segment can use it | An addition to the contract of every format |
+| (b) A template function of the setup data | `{{leaf .Package}}` | A field and a function | No new placeholder | The template is rendered without the package, which the API writes afterwards, so the function has nothing to read |
+| (c) The example's local name fixed in the template | `inventory = { … }` | None | Nothing to build | Wrong for every other provider: the reader renames it, and a configuration that keeps it holds a misleading name |
+
+**Choice:** (a).
+
+**Rationale:** the API already writes the package after the render, so the leaf is written at the same point from the same value, and a
+snippet pasted unchanged is right for the provider it was asked about.
+
+**Applied in the spec:** R-TF-012; [architecture.md](../architecture.md) R-ARCH-008,
+[ADR-346](../../decisions.md#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable)
+(amended on 2026-12-11); [setup.go](../../../internal/formats/setup.go), [setup_snippets.go](../../../internal/api/v1/setup_snippets.go),
+[checks.go](../../../internal/formats/formattest/checks.go).
+
+### Q-TF-37 · The set's case of the download limits has a repository and a bound host of its own
+
+Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+
+The case of R-LIM-039 puts a rule on a repository that refuses its clients' downloads. A module address names the host of its registry,
+so a client reads a repository only on a host bound to it.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A third name of the default endpoint, `tf-limits.quader.localhost`, bound to `e2e/terraform-limits` (chosen) | The name of Q-TF-34 again: the additional base URL, the Ingress and its TLS hosts, the edge certificate, `hostRoots`, the pods' `hostAliases` | One name in each of five places; one repository more in the set's fixture | The rule never meets another case; a rule an aborted run left goes with its repository at the next run | One more name in the dev values |
+| (b) The rule on `e2e/terraform`, after the other cases, removed at the end | No new host | None | Nothing to configure | The cases depend on their order; an aborted run leaves a rule that refuses the next run's installs until the repository is made again |
+| (c) A refusal shown with `curl` | The client's message is not shown | None | Nothing to configure | R-LIM-039 asks for what each client prints, which is the manual's table |
+
+**Choice:** (a). The case is the download's (a byte figure of one byte an hour after a document). The request figure R-LIM-039 names
+beside it is not a case of the set: its rule would need a repository and so a bound host of its own again, and what the clients do at a
+refused document is not measured.
+
+**Rationale:** a case that changes what a repository answers gets a repository of its own (as the cases of the other formats do), and a
+repository of this format needs a host to be read.
+
+**Applied in the spec:** R-TF-014; the manual's table of the clients ([usage-and-limits.md](../../manual/use/usage-and-limits.md#what-your-client-shows));
+[deploy/dev/values-dev.yaml](../../../deploy/dev/values-dev.yaml),
+[deploy/dev/pki.yaml](../../../deploy/dev/pki.yaml), [deploy/dev/terraform-clients.yaml](../../../deploy/dev/terraform-clients.yaml),
+[deploy/dev/lib.sh](../../../deploy/dev/lib.sh).
+
+### Q-TF-38 · The e2e set proves the clients' verification by the key they name, not by an altered signature
+
+Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+
+R-TF-007 asked that a `SHA256SUMS.sig` altered in the bucket make each client fail. Quader serves the signature it made and stored; no
+route of the API writes it, and the publisher's signature is kept below `publisher/` and never served. An object altered in the bucket is
+read through the download check of R-STOR-013, which holds back the last 64 KiB until the digest matches: a signature of a few hundred
+bytes is held back whole, so the client receives a cut-off transfer and Quader marks the blob `corrupt` before any client reads a
+signature.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Alter the object in the bucket and run each client | A Job of the AWS CLI with the bucket's credentials writes other bytes of the same length; three `init` | About 20 to 30 s and a Job image in the leg | The criterion as written | Each client fails on the cut-off transfer, never on the signature: the case repeats `TestDownloadVerificationOnTheStore` of the integration area `blob` (R-STOR-013) and shows nothing of the signature |
+| (b) Each client names the repository's key ID, and the signature's own checks stay at the cheaper tiers (chosen) | Terraform prints `(self-signed, key ID …)` and OpenTofu `(signed, key ID …)` only after the signature verified with the key of the download answer; the unit and the integration tests of R-TF-008 verify the served signature over the served `SHA256SUMS` | None beyond the provider cases | The clients' verification of Quader's signature is shown by each client; Quader's part of a refusal (its download check) is tested once, where it is cheapest | A client's refusal of a bad signature, which is the client's own behaviour, is not run |
+| (c) Turn the download check off for the set | `storage.download.verify: false` in the set's values | A profile of its own | The clients would read the altered bytes | Tests a configuration the dev profile does not run, in a leg of its own |
+
+**Choice:** (b). The altered object belongs to the declaration of a client digest on the zip route ([Deferred](#deferred)): that
+declaration turns Quader's check off for the route, and its case is the one that needs a client's refusal.
+
+**Rationale:** the owner's rule "Tests stay runnable" (2026-11-20): a behaviour once, at the cheapest tier that shows it. That a
+client prints the key ID only after the check is derived from the clients' installers (they authenticate the package before they report
+its signer), not from a run with a bad signature.
+
+**Applied in the spec:** R-TF-007, R-TF-014, [Test plan](#test-plan).
 
 ## What this does not cover
 

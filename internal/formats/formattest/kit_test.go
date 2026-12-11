@@ -311,7 +311,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-ARCH-010 R-API-030 check 8: an example the text does not write, or a package example off an install template, fails", func(t *testing.T) {
+	t.Run("R-ARCH-010 R-API-030 check 8: an example the text does not write, a package example off an install template, or a package's last segment without the package, fails", func(t *testing.T) {
 		rc := formats.SetupTemplate{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", Template: "x\n"}
 		install := formats.SetupTemplate{ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: "tf install " + formats.SetupPackageRef + "\n"}
 		cases := map[string][]formats.SetupTemplate{
@@ -320,6 +320,9 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			},
 			"has a PackageExample and is no install template": {
 				{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", Template: "x\n", PackageExample: "app"}, install,
+			},
+			"writes " + formats.SetupPackageLeafRef + " and is no install template that places " + formats.SetupPackageRef: {
+				rc, {ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: "tf use " + formats.SetupPackageLeafRef + "\n"},
 			},
 		}
 		for want, ts := range cases {

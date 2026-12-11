@@ -3,6 +3,8 @@ package terraform
 import (
 	"context"
 	"encoding/hex"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -79,17 +81,56 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	return out, nil
 }
 
-// Metadata is the object of a version's details (R-TF-013): its kind and the files of the version, a module's one archive.
+// Metadata is the object of a version's details (R-TF-013): its kind and the files of the version, a module's one archive; a provider's
+// protocols, its platforms with the two hashes Terraform and OpenTofu record of each in .terraform.lock.hcl, and the key that signed its
+// SHA256SUMS by fingerprint and key ID, the ID the clients print when they verified the signature.
 func Metadata(v rows.Version) map[string]any {
 	files := make([]map[string]any, 0, len(v.Files))
 	for _, f := range v.Files {
 		files = append(files, map[string]any{"name": f.Name, "size": f.Size, "sha256": hex.EncodeToString(f.SHA256[:])})
 	}
 	md := map[string]any{"kind": v.Kind, "files": files, "publishedAt": v.PublishedAt.UTC().Format(time.RFC3339)}
-	if v.Kind == rows.KindModule && len(v.Files) == 1 {
+	switch {
+	case v.Kind == rows.KindModule && len(v.Files) == 1:
 		md["archive"] = archiveTypeOfFile(v.Files[0].Name)
+	case v.Kind == rows.KindProvider:
+		protocols := v.Protocols
+		if protocols == nil {
+			protocols = []string{}
+		}
+		md["protocols"] = protocols
+		md["platforms"] = platformsOfVersion(v)
+		if v.SignedBy != "" {
+			md["signedBy"], md["keyId"] = v.SignedBy, keyIDOf(v.SignedBy)
+		}
 	}
 	return md
+}
+
+// platform is one platform of a provider version in its details: the zip, its zh: hash (the SHA-256 that SHA256SUMS names) and its h1:
+// hash.
+type platform struct {
+	OS   string `json:"os"`
+	Arch string `json:"arch"`
+	File string `json:"file"`
+	ZH   string `json:"zh"`
+	H1   string `json:"h1"`
+}
+
+// platformsOfVersion lists the zips of a stored provider version by platform, in the order of "<os>_<arch>".
+func platformsOfVersion(v rows.Version) []platform {
+	pr, _ := SplitProvider(v.Name)
+	rel := pr.Release(v.Version)
+	out := []platform{}
+	for _, f := range v.Files {
+		pf, err := rel.classify(f.Name)
+		if err != nil || pf.Kind != providerFileZip {
+			continue
+		}
+		out = append(out, platform{OS: pf.OS, Arch: pf.Arch, File: f.Name, ZH: "zh:" + hex.EncodeToString(f.SHA256[:]), H1: f.H1})
+	}
+	slices.SortFunc(out, func(a, b platform) int { return strings.Compare(a.OS+"_"+a.Arch, b.OS+"_"+b.Arch) })
+	return out
 }
 
 func archiveTypeOfFile(name string) string {

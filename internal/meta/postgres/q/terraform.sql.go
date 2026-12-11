@@ -615,7 +615,7 @@ func (q *Queries) TerraformTombstoned(ctx context.Context, arg TerraformTombston
 
 const terraformViewRows = `-- name: TerraformViewRows :many
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
-       f.file, f.item_id, f.sha256, f.size
+       v.protocols, COALESCE(v.signed_by, '')::text AS signed_by, f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
@@ -633,13 +633,17 @@ type TerraformViewRowsRow struct {
 	SortKey     []byte
 	PublishedBy string
 	PublishedAt time.Time
+	Protocols   []string
+	SignedBy    string
 	File        string
 	ItemID      int64
 	Sha256      []byte
 	Size        int64
+	H1          string
 }
 
-// The rows of the generic versions the package screens ask about, one row per file.
+// The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
+// each zip's h1: hash, which its details show (R-TF-013).
 func (q *Queries) TerraformViewRows(ctx context.Context, ids []int64) ([]TerraformViewRowsRow, error) {
 	rows, err := q.db.Query(ctx, terraformViewRows, ids)
 	if err != nil {
@@ -658,10 +662,13 @@ func (q *Queries) TerraformViewRows(ctx context.Context, ids []int64) ([]Terrafo
 			&i.SortKey,
 			&i.PublishedBy,
 			&i.PublishedAt,
+			&i.Protocols,
+			&i.SignedBy,
 			&i.File,
 			&i.ItemID,
 			&i.Sha256,
 			&i.Size,
+			&i.H1,
 		); err != nil {
 			return nil, err
 		}

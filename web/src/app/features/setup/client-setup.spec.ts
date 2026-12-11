@@ -102,6 +102,25 @@ describe('Set up client', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-TF-013 a Terraform repository bound to a host shows that host as its address, as a module address starts with it', async () => {
+    const terraform = { ...PACKAGE_FORMAT, name: 'terraform', displayName: 'Terraform', clients: [{ id: 'terraform', displayName: 'Terraform' }] };
+    const at = async (boundHost?: string) =>
+      open(
+        { project: 'web', key: 'tf-local' },
+        {
+          setup: (get) => {
+            const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+            repos.formatsResult = [...repos.formatsResult, terraform];
+            repos.repositories = [...repos.repositories, { key: 'tf-local', project: 'web', class: 'local', format: 'terraform', boundHost } as never];
+          },
+        },
+      );
+    const address = (r: Opened) => r.root.querySelector<HTMLInputElement>('quader-page-header quader-address-field input')?.value;
+    expect(address(await at('tf.example.com:8443'))).toBe('tf.example.com:8443');
+    // Without a bound host the address is the repository's by path, the one the publish uses.
+    expect(address(await at())).not.toBe('tf.example.com:8443');
+  });
+
   it('R-UI-121 the job comes first: Configure, Install and Publish with their snippets, then what the class is, then the rest folded', async () => {
     const r = await open();
     expect(stepHeadings(r)).toEqual(['1Configure', '2Install', '3Publish']);

@@ -211,10 +211,11 @@ What `terraform`, `tofu`, a token and the storage see of a Terraform repository 
 | Item properties | `terraform.kind`, `terraform.namespace`, `terraform.name`, `terraform.system`, `terraform.archive` | yes |
 | Token variable | `TF_TOKEN_<host>`: the bound host in ASCII (punycode), lower case, `.` as `_`, `-` as `__`; none for a host with a port (`formats.HostVariable`, the template function `hostvar`) | yes |
 | Files the setup writes | `~/.terraformrc` (Terraform) and `~/.tofurc` (OpenTofu): a `credentials "<bound host>"` block the shell appends with the token expanded, after `chmod 600` | yes |
-| Snippet ids | `<client>.configure.token-env`, `.configure.token-env-powershell`, `.configure.token-env-cmd`, `terraform.configure.terraformrc`, `tofu.configure.tofurc`, `<client>.install.module`, `<client>.install.init`, `<client>.install.unbound` (a repository bound to no host), `<client>.publish.module`; `<client>` is `terraform` or `tofu` | yes |
+| Snippet ids | `<client>.configure.token-env`, `.configure.token-env-powershell`, `.configure.token-env-cmd`, `terraform.configure.terraformrc`, `tofu.configure.tofurc`, `<client>.install.module`, `<client>.install.provider`, `<client>.install.init`, `<client>.install.unbound` (a repository bound to no host), `<client>.publish.module`, `<client>.publish.provider`; on a provider version's page `<client>.install.required-providers` and `<client>.install.provider-unbound` (the kind `provider`); `<client>` is `terraform` or `tofu` | yes |
+| Setup placeholders | `<package-leaf>`: the last segment of what the API writes for `<package>`, a provider's local name in `required_providers` (`formats.SetupPackageLeafRef`) | yes |
 | CI snippet | `format=terraform`: the GitLab job `provision-terraform` of the stage `provision`, the GitHub step "Initialize Terraform with Quader's registry" | yes |
 | Job kind | `terraform-reindex` | yes |
-| Client images of the tests | `quader-e2e-terraformclients-<terraform15\|terraform\|tofu>:dev`, the pods `quader-e2e-terraform-<terraform15\|terraform\|tofu>` in the namespace `quader-e2e-terraform`; the bound host of the dev values `tf-registry.quader.localhost`, the set's repository `e2e/terraform` | yes |
+| Client images of the tests | `quader-e2e-terraformclients-<terraform15\|terraform\|tofu>:dev`, the pods `quader-e2e-terraform-<terraform15\|terraform\|tofu>` in the namespace `quader-e2e-terraform`; the bound hosts of the dev values `tf-registry.quader.localhost` (the set's repository `e2e/terraform`) and `tf-limits.quader.localhost` (`e2e/terraform-limits`, the case of the download limits) | yes |
 
 ## Headers
 

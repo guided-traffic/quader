@@ -197,6 +197,12 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     // step's of a repository bound to no host.
     case 'terraform.install.unbound':
     case 'tofu.install.unbound':
+    case 'terraform.install.provider-unbound':
+    case 'tofu.install.provider-unbound':
+      return text(null);
+    // The requirement of one provider version, which its page's install command shows alone (R-TF-013).
+    case 'terraform.install.required-providers':
+    case 'tofu.install.required-providers':
       return text(null);
     case 'terraform.configure.token-env':
     case 'tofu.configure.token-env':
@@ -216,13 +222,19 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       );
     case 'terraform.install.module':
     case 'tofu.install.module':
-      return text($localize`:@@setup.caption.tf-module:Add to one of your \`.tf\` files.`);
+      return text($localize`:@@setup.caption.tf-module2:A module: add the call to one of your \`.tf\` files.`);
+    case 'terraform.install.provider':
+    case 'tofu.install.provider':
+      return text($localize`:@@setup.caption.tf-provider:A provider: add the requirement to one of your \`.tf\` files.`);
     case 'terraform.install.init':
     case 'tofu.install.init':
-      return text($localize`:@@setup.caption.tf-init:Run it in the directory of your \`.tf\` files: it installs the module.`);
+      return text($localize`:@@setup.caption.tf-init2:Run it in the directory of your \`.tf\` files: it installs the modules and providers.`);
     case 'terraform.publish.module':
     case 'tofu.publish.module':
       return text($localize`:@@setup.caption.tf-publish:Packs the module's directory and uploads it as one version. Replace the marked values.`);
+    case 'terraform.publish.provider':
+    case 'tofu.publish.provider':
+      return text($localize`:@@setup.caption.tf-publish-provider:A provider: uploads the files of its release in the directory as one version. Replace the marked values.`);
     case 'npm.publish':
     case 'pnpm.publish':
     case 'yarn-classic.publish':
