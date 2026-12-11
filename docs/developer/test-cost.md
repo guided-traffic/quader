@@ -1842,3 +1842,19 @@ The format's leg, its three client images, the snippets of a bound host and the 
 
 With 25 formats the leg stays one of its own, started by its format's files alone; what the snippets of a bound host share with other
 formats (the kit's three hosts) is tested once per format in the kit, without a client.
+
+## 26. What the Terraform format's providers add to the client surface (TF-5, 2026-12-11)
+
+The signing-key panel, a provider version's page, the provider's snippets, the bound host in the repository's read, and the set's provider
+and limits cases. Measured once on the development machine (`linux/arm64`, beside other sessions' lint runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform`, `internal/api/v1`, `internal/formats/formattest` | a version's details of both kinds, the token section's heading per client, the setup with the provider's snippets and a version page's install by kind, the tag of a read with a bound host, kit check 8's `<package-leaf>` defect | under 10 ms each [V] | none | the job `unit tests`: nothing measurable |
+| Unit, `web` | the key panel (2 cases), the host in the header, the host as the setup's address, a provider's facts and platforms, the prompt of a loop | milliseconds each [V] | fakes | the job `web`: nothing measurable |
+| Integration, `endpoints` | `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds`: a replica of role `api` with two endpoints | 2.7 s [V] | two repositories, no file | its shard: about 3 s |
+| Integration, `terraformlocal` | the version's details read on the api replica, inside the provider test | under 0.1 s more [V]; the package 11.1 s | none beyond the test's publish | nothing measurable |
+| e2e, set `terraform` | `TestTerraformProviders` (one publish of two zips and a manifest, three `init`), `TestTerraformLimits_…` (a repository with a rule, two rounds of the charge buffer, three refused `init`); each test makes its repository | go test 15.4 and 16.4 s in two runs against 6.7 s before (providers 3.3 and 4.2 s, limits 6.3 and 7.0 s, of it 2.1 s for the charge buffer); the step 57 and 69 s against 52 s [V] | under 3 KB | only the leg `e2e (terraform)`, which starts on the format's own files |
+| Renders | `repository-terraform-details` and `package-version-terraform-provider` in the budget (9 pairs against 7), `setup-terraform-bound` one step more | about 16 s more in the job `ui-layout` (42 pictures at 0.378 s, section 3.5) [I] | a provider of two zips of about 200 bytes in the seed | the job `ui-layout`: about 16 s [I] |
+
+The limits case is the format's one case of R-LIM-039 and needs no client of another format; with 25 formats it stays in this leg.

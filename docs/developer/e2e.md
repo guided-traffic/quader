@@ -157,7 +157,8 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
   limits_clients_env_test.go  what each format's case of the download limits shares: limitRule (a rule at the case's repository),
                             noteRefusal (a row of .out/e2e/limits-clients.json); the cases are npm_limits_test.go, nuget_limits_test.go,
                             oci_limits_test.go (with the registry's handshake from one address, the push of 40 tiny layers and W-25's probe
-                            through a virtual repository), deb_limits_test.go and ansible_limits_test.go, each in its format's set
+                            through a virtual repository), deb_limits_test.go, ansible_limits_test.go and terraform_limits_test.go,
+                            each in its format's set
   curation_clients_env_test.go  what each format's case of the curation of a remote shares (R-CUR-022): onlyAllowed, allowRule,
                             downloadAhead (a row of the download queue to its end), awaitOnEveryPackagesReplica, noteCuration (a row of
                             .out/e2e/curation-clients.json); the cases are npm_curation_test.go, nuget_curation_test.go, oci_curation_test.go,
@@ -4572,7 +4573,11 @@ The Terraform and OpenTofu registry ([R-TF-014](../spec/formats/terraform.md#r-t
 `terraform`, with the real `terraform` and `tofu`. A module address starts with the registry's host and has no port, and the clients read
 the registry only at the root of a host, so the set needs a host bound to its repository on 443: the dev values bind
 `tf-registry.quader.localhost`, a second name of the default endpoint, to `e2e/terraform`
-([Q-TF-34](../spec/formats/terraform.md#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host)). The set
+([Q-TF-34](../spec/formats/terraform.md#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host)), and
+`tf-limits.quader.localhost`, a third, to `e2e/terraform-limits`, the repository of the case of the download limits, whose rule must
+meet no other case
+([Q-TF-37](../spec/formats/terraform.md#q-tf-37--the-sets-case-of-the-download-limits-has-a-repository-and-a-bound-host-of-its-own)).
+Each test makes the repository it uses and deletes it at its end; the publisher's policy names both by the glob `terraform*`. The set
 stays in the default profile: what the scatter profile shows is the same for every format. Every command runs in a clean home with the
 snippets the client setup API renders for the repository, unchanged but for the examples a reader replaces.
 
@@ -4594,7 +4599,7 @@ the first line of `<cli> version` with the pins.
 |---|---|
 | images | `make terraform-clients-image` runs [test/e2e/terraformclients/build.sh](../../test/e2e/terraformclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then the one [Dockerfile](../../test/e2e/terraformclients/Dockerfile) per client (`quader-e2e-terraformclients-<terraform15\|terraform\|tofu>:dev`): the release's archive from releases.hashicorp.com or the OpenTofu release on GitHub, checked against its SHA-256 pin. Test images, never pushed; the base, the client, the version and the digests are build arguments without a default. 1 min 18 s for all three on the development machine (`linux/arm64`, cold), 193, 250 and 235 MB |
 | what the image adds | `curl` (the publish), `unzip`, the forwarder, the entrypoint, `CHECKPOINT_DISABLE=1`, and `quader-clean` ([clean.sh](../../test/e2e/terraformclients/clean.sh)): a command in a new home and working directory, so that no CLI configuration, `.terraform` directory or lock file of an earlier scenario reaches it |
-| reach | the bound host resolves to the pod's loopback (`hostAliases`), where one forwarder listens on 443 and a second on the edge's port, both to the in-cluster edge: a module address names the host without a port, the publish and the API the edge's address |
+| reach | the bound hosts resolve to the pod's loopback (`hostAliases`), where one forwarder listens on 443 and a second on the edge's port, both to the in-cluster edge, which reads the host from the client's SNI: a module address names the host without a port, the publish and the API the edge's address |
 | trust | the pod's environment sets `SSL_CERT_FILE` to the mounted dev CA, which both clients' Go TLS reads. Nothing is baked into an image |
 | pods | [deploy/dev/terraform-clients.yaml](../../deploy/dev/terraform-clients.yaml), rendered once per image by [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) (marker `TF-5 terraform`): pods `quader-e2e-terraform-<terraform15\|terraform\|tofu>` in the namespace `quader-e2e-terraform` (Pod Security `baseline`), on the control-plane node, no ServiceAccount token, no credential. The dev CA is the ConfigMap `quader-e2e-terraform-ca` |
 | tests | [terraform_clients_test.go](../../test/e2e/terraform_clients_test.go): `tfPod`, `tfTry` (a script in a clean home through `kubectl exec`) and `TestTerraformClients`; the harness is [terraform_env_test.go](../../test/e2e/terraform_env_test.go) |
@@ -4605,10 +4610,16 @@ the first line of `<cli> version` with the pins.
 |---|---|---|
 | `TestTerraformClients` | [terraform_clients_test.go](../../test/e2e/terraform_clients_test.go) | each pod runs the release its pin names, reaches the bound host on 443 and the edge's port with the edge's certificate verified, and starts every command in a clean home |
 | `TestTerraformModules` | [terraform_modules_test.go](../../test/e2e/terraform_modules_test.go) | the publish snippet uploads two modules with curl; Terraform 1.5.7 and the newest Terraform install both with the snippet of `TF_TOKEN_<host>`, the newest OpenTofu with the snippet of the credentials block of `~/.tofurc`; the second module is published as `Acme_Corp/Net-Work_2/aws` and asked for as `ACME_corp/net-WORK_2/aws`, so the path each client writes for upper case, `_` and `-` is folded by the registry (R-TF-003); each archive is read through the grant of `X-Terraform-Get` |
+| `TestTerraformProviders` | [terraform_providers_test.go](../../test/e2e/terraform_providers_test.go) | the publish snippet uploads the release directory of `acme/inventory` 0.3.0, unchanged (a zip for `linux_amd64` and one for `linux_arm64`, each a shell script of about 60 bytes, and the manifest); each client installs it with the snippet of its setup, names the key ID the publish answers and `listTerraformSigningKeys` lists as the signer, unpacks the zip of its own platform, and writes both `zh:` and that zip's `h1:` into its lock file; no case alters the signature ([Q-TF-38](../spec/formats/terraform.md#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature)) |
+| `TestTerraformLimits_R_LIM_021_R_LIM_039_…` | [terraform_limits_test.go](../../test/e2e/terraform_limits_test.go) | the set's case of the download limits (R-LIM-039): a module in `e2e/terraform-limits`, a rule of one byte an hour for every technical token, the versions document and `awaitFlush`; each client's `init` is refused at the archive and prints `bad response code: 429.` without the reason, once, exit 1 (`noteRefusal`, a row of the manual's table) |
 
-Measured locally on `linux/arm64` on 2026-12-10 (`make e2e SET=terraform` on a fresh `make dev-up`): the go test of the set 6.7 s, of it
-the repository and its publisher 1.8 s, the three clients' cases 2.7 s and the module cases 1.7 s (`caseClock`-style logs, about 0.4 s
-per `init` of two modules); the whole step with the driver and the three pods 52 s; data under 2 KB (two archives of about 200 bytes).
+Measured locally on `linux/arm64` on 2026-12-11 (`make e2e SET=terraform` on a fresh `make dev-up`, beside a lint run): the go test of
+the set 15.4 s: `TestTerraformClients` 2.8 s; `TestTerraformLimits_…` 6.3 s (its repository, the publish and the rule, 0.1 s until every
+replica's index has the rule, 2.1 s for two rounds of the charge buffer, three refused `init` of 0.3 to 0.4 s each); `TestTerraformModules`
+2.4 s (the cases 1.6 s, 0.3 to 0.4 s per `init` of two modules); `TestTerraformProviders` 3.3 s (the repository made again once the
+modules' is deleted, and the publish, 2.2 s; the cases 1.0 s, 0.2 to 0.3 s per `init` of the provider). The whole step with the driver and the three pods 57 s. A second run the same day, on the release
+`make dev-up` had upgraded to a newer image: the set 16.4 s (the clients 2.5 s, the limits 7.0 s, the modules 2.1 s, the providers 4.2 s),
+the step 69 s. Data under 3 KB (three module archives of about 200 bytes, two provider zips of about 200 bytes and the manifest).
 The CI token of a job reading through the grant is no client's behaviour and is tested once in the integration area `terraformlocal`
 (`TestR_TF_009_ACITokenReadsThroughTheGrant`, 3.3 s alone, 6.4 s in a run of the area).
 

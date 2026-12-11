@@ -105,9 +105,10 @@
 #                       trusted, the edge answers); builds the two images and starts the pods, which stay up
 #   e2e.sh ansible-clients-down  removes the Ansible client pods and their namespace
 #   e2e.sh terraform    the Terraform registry acceptance tests (every TestTerraform... and TestTerraformClients): one client pod per image (Terraform
-#                       1.5.7, the newest Terraform, the newest OpenTofu in the namespace quader-e2e-terraform); the scatter profile; a module published
-#                       with curl and installed by each client from the bound host tf-registry.quader.localhost, with TF_TOKEN_<host> or the
-#                       credentials block, as the setup snippets render them; CI: job e2e-terraform
+#                       1.5.7, the newest Terraform, the newest OpenTofu in the namespace quader-e2e-terraform); the scatter profile; modules and a
+#                       two-platform provider published with curl and installed by each client from the bound host tf-registry.quader.localhost,
+#                       with TF_TOKEN_<host> or the credentials block, as the setup snippets render them; what each client prints when a
+#                       download limit refuses it, on the second bound host tf-limits.quader.localhost; CI: job e2e-terraform
 #   e2e.sh terraform-clients  the smoke test of the Terraform client pods (every image runs the release its pin names, the CA is trusted, the
 #                       bound host and the edge answer); builds the three images and starts the pods, which stay up
 #   e2e.sh terraform-clients-down  removes the Terraform client pods and their namespace
@@ -282,8 +283,8 @@ case "$set_name" in
   # >>> TF-5 terraform
   # The Terraform registry acceptance tests (formats/terraform.md R-TF-014, docs/developer/e2e.md#the-terraform-tests): one client pod per image
   # (Terraform 1.5.7, the newest Terraform, the newest OpenTofu in the namespace quader-e2e-terraform), the scatter profile, the repository
-  # e2e/terraform on the bound host tf-registry.quader.localhost (values-dev.yaml endpoints.default.hostRoots). CI runs `terraform` as the job
-  # e2e-terraform.
+  # e2e/terraform on the bound host tf-registry.quader.localhost and e2e/terraform-limits on tf-limits.quader.localhost (values-dev.yaml
+  # endpoints.default.hostRoots). CI runs `terraform` as the job e2e-terraform.
   terraform-clients) run='^TestTerraformClients$'; TERRAFORM_CLIENTS=1 ;;
   terraform-clients-down) TERRAFORM_CLIENTS=down ;;
   terraform) run='^TestTerraform'; TERRAFORM_CLIENTS=1 ;;
@@ -930,8 +931,8 @@ fi
 # ── the Terraform client pods ────────────────────────────────────────────────
 # The client pods of the Terraform acceptance tests (formats/terraform.md R-TF-014, docs/developer/e2e.md#the-terraform-clients): one pod per
 # image, each a real terraform or tofu, in the namespace quader-e2e-terraform (Pod Security level baseline, deploy/dev/terraform-clients.yaml).
-# Each pod's forwarders listen on 127.0.0.1:443, where hostAliases put the bound host tf-registry.quader.localhost, and on 127.0.0.1:<edge port>,
-# and relay to the in-cluster edge, so the module addresses and the token variable of the setup snippets work unchanged; the dev CA is mounted
+# Each pod's forwarders listen on 127.0.0.1:443, where hostAliases put the bound hosts tf-registry.quader.localhost and tf-limits.quader.localhost,
+# and on 127.0.0.1:<edge port>, and relay to the in-cluster edge, so the module addresses and the token variable of the setup snippets work unchanged; the dev CA is mounted
 # from a ConfigMap, never baked into the images. The tests run the clients through `kubectl -n quader-e2e-terraform exec <pod> -- ...`.
 if [ "${TERRAFORM_CLIENTS:-}" = down ]; then named_clients_down terraform; log "Terraform client pods removed"; exit 0; fi
 if [ "${TERRAFORM_CLIENTS:-}" = 1 ]; then

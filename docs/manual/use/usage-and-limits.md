@@ -55,8 +55,9 @@ A download in the browser that a limit refuses shows a notice with **See your us
 | Podman 5.8 | Waits as told and succeeds | Waits up to 60 s per try for about 16 to 20 minutes, then fails with the reason |
 | APT 3.0 | Retries and succeeds | Retries three times, then `429 Too Many Requests` without the reason; exit 100 |
 | ansible-galaxy 2.17, 2.21 | `HTTP Code: 503` with the reason, no retry; exit 1 | `HTTP Error 503` without the reason; exit 1 |
+| Terraform 1.5, 1.17; OpenTofu 1.13 | Not measured | `Could not download module …: bad response code: 429.` without the reason, no retry; exit 1 |
 
-Measured on 2026-11-20 with each client's defaults; the ansible-galaxy byte limit is derived from its source, not run. Where a client
+Measured on 2026-11-20 with each client's defaults, Terraform and OpenTofu on 2026-12-11; the ansible-galaxy byte limit is derived from its source, not run. Where a client
 hides the reason, `curl -sS <address>` prints it, and your **Usage** page shows it.
 
 > [!TIP]

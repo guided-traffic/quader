@@ -50,10 +50,11 @@ func tfMainTF(moduleSnippet string) string {
 // e2e, set terraform: two uploads of about 200 bytes and three `init` of two modules each; a few seconds per client beyond the fixture.
 func TestTerraformModules(t *testing.T) {
 	fx := tfFx(t)
+	fx.repo(t, tfRepo)
 	start := time.Now()
 
 	t.Run("R-TF-012 the publish snippet uploads a module with curl", func(t *testing.T) {
-		snippets := fx.setupSnippets(t, tfTerraform.cli, tfModules[0].published, tfModuleVersion)
+		snippets := fx.setupSnippets(t, tfRepo, tfTerraform.cli, tfModules[0].published, tfModuleVersion)
 		publish := snippets["terraform.publish.module"]
 		const example = "upload/modules/acme/network/aws/1.2.0"
 		if !strings.Contains(publish, example) {
@@ -78,7 +79,7 @@ func TestTerraformModules(t *testing.T) {
 	} {
 		t.Run("R-TF-009 R-TF-014 "+tc.img.name+" installs both modules from the bound host with "+tc.configure, func(t *testing.T) {
 			caseStart := time.Now()
-			snippets := fx.setupSnippets(t, tc.img.cli, tfModules[0].asked, tfModuleVersion)
+			snippets := fx.setupSnippets(t, tfRepo, tc.img.cli, tfModules[0].asked, tfModuleVersion)
 			configure, module, init := snippets[tc.configure], snippets[tc.img.cli+".install.module"], snippets[tc.img.cli+".install.init"]
 			for id, s := range map[string]string{tc.configure: configure, "install.module": module, "install.init": init} {
 				if s == "" {
@@ -93,7 +94,7 @@ func TestTerraformModules(t *testing.T) {
 			for _, m := range tfModules {
 				script += "cat .terraform/modules/" + m.call + "/main.tf\n"
 			}
-			out := fx.must(t, tc.img, script)
+			out := tfPlain(fx.must(t, tc.img, script))
 			for _, m := range tfModules {
 				if !strings.Contains(out, m.marker) {
 					t.Errorf("%s did not install %s as %s:\n%s", tc.img.name, m.published, m.asked, tailLines(out, 30))

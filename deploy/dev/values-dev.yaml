@@ -71,12 +71,12 @@ spool:
 config:
   server:
     base_url: https://localhost:8080          # the edge's certificate names localhost; up.sh follows QUADER_DEV_HTTP_PORT
-    # The second name of the default endpoint, which endpoints.default.hostRoots binds to the Terraform e2e set's repository (formats/terraform.md
-    # R-TF-002, Q-TF-3): a module address needs a host with a dot, which `localhost` has not, and its token variable TF_TOKEN_<host> no port,
-    # so the base URL is on 443. Only the Terraform client pods reach it there (hostAliases and a forwarder on 443,
-    # deploy/dev/terraform-clients.yaml); the edge's port on the machine is not 443. The profiles bastion and oci replace this list
-    # (lib.sh release_values) and repeat it.
-    additional_base_urls: ["https://tf-registry.quader.localhost"]
+    # The second and third names of the default endpoint, which endpoints.default.hostRoots binds to the Terraform e2e set's repositories
+    # (formats/terraform.md R-TF-002, Q-TF-3, Q-TF-37): a module address needs a host with a dot, which `localhost` has not, and its token
+    # variable TF_TOKEN_<host> no port, so the base URLs are on 443. Only the Terraform client pods reach them there (hostAliases and a
+    # forwarder on 443, deploy/dev/terraform-clients.yaml); the edge's port on the machine is not 443. The profiles bastion and oci
+    # replace this list (lib.sh release_values) and repeat it.
+    additional_base_urls: ["https://tf-registry.quader.localhost", "https://tf-limits.quader.localhost"]
     trusted_proxies: ["10.244.0.0/24"]    # the pod range of the control-plane node, where HAProxy Ingress is pinned (haproxy-values.yaml); up.sh checks it against the node's podCIDR
     replica_header: always                 # X-Quader-Replica on every response: the scatter profile (E0.11) counts replicas per request, also anonymous ones
   log:
@@ -237,10 +237,10 @@ trustedCA:
 ingress:
   enabled: true
   className: haproxy
-  hosts: [localhost, tf-registry.quader.localhost]   # the base URL's host and the bound host of the Terraform e2e set (additional_base_urls)
+  hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost]   # the base URL's host and the bound hosts of the Terraform e2e set (additional_base_urls)
   tls:
     - secretName: quader-edge-tls
-      hosts: [localhost, tf-registry.quader.localhost]
+      hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost]
   backendTLS:
     controller: haproxy
     verify: true
@@ -257,11 +257,14 @@ ingress:
 endpoints:
   # The default endpoint binds its second name to the repository e2e/terraform, which the Terraform e2e set creates (formats/terraform.md
   # R-TF-002, R-TF-014, Q-TF-3; a binding to a repository that does not exist is no binding): its root answers /.well-known/terraform.json for
-  # that repository, so `terraform init` reads `tf-registry.quader.localhost/<namespace>/<name>/<system>` from it. Its hosts are the base URL's
-  # and the additional base URLs' (the chart's default with a further endpoint).
+  # that repository, so `terraform init` reads `tf-registry.quader.localhost/<namespace>/<name>/<system>` from it. Its third name is bound to
+  # the repository of the set's case of the download limits, e2e/terraform-limits, whose rule refuses the clients' downloads and so stays
+  # off the set's other cases (usage-and-limits.md R-LIM-039, Q-TF-37). Its hosts are the base URL's and the additional base URLs' (the
+  # chart's default with a further endpoint).
   default:
     hostRoots:
       tf-registry.quader.localhost: e2e/terraform
+      tf-limits.quader.localhost: e2e/terraform-limits
   customers:
     port: 8443
     baseUrl: https://packages.quader.localhost:8080

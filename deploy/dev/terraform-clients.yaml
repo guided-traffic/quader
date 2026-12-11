@@ -4,6 +4,7 @@
 # - 127.0.0.1:443 for tf-registry.quader.localhost, the host values-dev.yaml binds to the set's repository e2e/terraform: hostAliases name
 #   it at the loopback, so a module address `tf-registry.quader.localhost/<namespace>/<name>/<system>` and its token variable
 #   TF_TOKEN_tf__registry_quader_localhost, both without a port, work unchanged and the edge's certificate is verified for that name;
+#   the same for tf-limits.quader.localhost, the host of the repository of the set's case of the download limits, e2e/terraform-limits;
 # - 127.0.0.1:<edge port> for https://localhost:<edge port>, the repository URL of the publish and the API.
 #
 # The pods run as root (the forwarder listens on 443), which the Pod Security level `restricted` of the namespace quader refuses, so they
@@ -45,10 +46,10 @@ spec:
   tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
   automountServiceAccountToken: false
   enableServiceLinks: false
-  # the bound host of the set's repository, at the loopback where the first forwarder listens on 443
+  # the bound hosts of the set's repositories, at the loopback where the first forwarder listens on 443
   hostAliases:
     - ip: 127.0.0.1
-      hostnames: [tf-registry.quader.localhost]
+      hostnames: [tf-registry.quader.localhost, tf-limits.quader.localhost]
   containers:
     - name: terraform
       image: ${IMAGE}

@@ -14,8 +14,8 @@ import (
 
 // The client pods of the Terraform acceptance tests (formats/terraform.md R-TF-014, Q-TF-4): deploy/dev/terraform-clients.yaml holds the
 // pod (a real terraform or tofu of the pinned release on Debian 13 slim, curl, two forwarders on 127.0.0.1:443 and 127.0.0.1:<edge port>,
-// the bound host tf-registry.quader.localhost at the loopback through hostAliases, the dev CA trusted through SSL_CERT_FILE),
-// test/e2e/terraformclients builds the three images, and deploy/dev/e2e.sh (marker TF-5 terraform) starts the pods
+// the bound hosts tf-registry.quader.localhost and tf-limits.quader.localhost at the loopback through hostAliases, the dev CA trusted through
+// SSL_CERT_FILE), test/e2e/terraformclients builds the three images, and deploy/dev/e2e.sh (marker TF-5 terraform) starts the pods
 // quader-e2e-terraform-<image> in the namespace quader-e2e-terraform. The tests run the clients through `kubectl exec`, every command in a
 // clean home (quader-clean), so that no CLI configuration, .terraform directory or lock file of an earlier scenario reaches it.
 
@@ -38,6 +38,10 @@ var (
 // tfBoundHost is the host deploy/dev/values-dev.yaml binds to the set's repository (endpoints.default.hostRoots, on 443 through
 // config.server.additional_base_urls); the client pods reach it on their loopback (hostAliases and the forwarder on 443).
 const tfBoundHost = "tf-registry.quader.localhost"
+
+// tfLimitsHost is the host the dev values bind to the repository of the case of the download limits, e2e/terraform-limits, reached the same
+// way.
+const tfLimitsHost = "tf-limits.quader.localhost"
 
 // tfPod returns the name of the pod of an image; a missing setting is a failure, never a skip.
 func tfPod(t testing.TB, img tfImage) string {
@@ -80,7 +84,7 @@ func tfMust(t testing.TB, img tfImage, env []string, script string) string {
 	t.Helper()
 	out, err := tfTry(t, img, env, script)
 	if err != nil {
-		t.Fatalf("%s: %v\n%s\n%s", img.name, err, script, tailLines(out, 40))
+		t.Fatalf("%s: %v\n%s\n%s", img.name, err, script, tailLines(tfPlain(out), 40))
 	}
 	return out
 }
