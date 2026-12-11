@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -119,17 +120,17 @@ func (s *Service) serveDetect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.give()
-	report, cleanup, err := s.detect(r.Context(), r.Body, dbDir)
+	report, facts, cleanup, err := s.detect(r.Context(), r.Body, dbDir)
 	defer cleanup()
 	if err != nil {
-		if _, held := imagescan.DatabaseIn(dbDir); !held && r.Context().Err() == nil {
+		if _, held := s.o.Format.In(dbDir); !held && r.Context().Err() == nil {
 			// The loader removed the database while the call ran (R-VULN-048).
 			err = &callError{status: http.StatusServiceUnavailable, code: imagescan.CodeDatabaseLoading, detail: "the database " + d.database + " was removed during the detection"}
 		}
 		s.answerDetect(w, r, s.callErrorOf(r.Context(), err), &d)
 		return
 	}
-	s.sendReport(w, r, d, report)
+	s.sendReport(w, r, d, report, facts)
 }
 
 // databaseDir is the directory of the database digest names below vulnerabilities.images.database.dir, and whether the pod holds a
@@ -139,14 +140,16 @@ func (s *Service) databaseDir(digest string) (string, bool) {
 		return "", false
 	}
 	dir := filepath.Join(s.o.DatabaseDir, strings.TrimPrefix(digest, "sha256:"))
-	_, ok := imagescan.DatabaseIn(dir)
+	_, ok := s.o.Format.In(dir)
 	return dir, ok
 }
 
 // detect reads the analysis from the body within its bounds into a working directory of its own, whose room is held in the spool before
 // its first file is written, and runs the analyser's detection with the database's directory as its cache. It returns the path of the
-// report and the cleanup every exit runs: the directory first, then the room.
-func (s *Service) detect(rctx context.Context, body io.Reader, dbDir string) (string, func(), error) {
+// report, what the detector found out about the image's distribution (Grype's, R-VULN-057) and the cleanup every exit runs: the
+// directory first, then the room.
+func (s *Service) detect(rctx context.Context, body io.Reader, dbDir string) (string, imagescan.DetectFacts, func(), error) {
+	var facts imagescan.DetectFacts
 	ctx, cancel := context.WithCancelCause(rctx)
 	stop := context.AfterFunc(s.stop, func() { cancel(errStopped) })
 	var held func()
@@ -162,41 +165,45 @@ func (s *Service) detect(rctx context.Context, body io.Reader, dbDir string) (st
 		}
 	}
 	if budget := s.o.Space.Budget(); detectionMargin > budget {
-		return "", cleanup, &callError{
+		return "", facts, cleanup, &callError{
 			status: http.StatusUnprocessableEntity, code: imagescan.CodeSpoolTooSmall,
-			detail: fmt.Sprintf("a detection needs %d bytes of the scanner's spool and its budget is %d; raise vulnScannerTrivy.spool.sizeLimit", detectionMargin, budget),
+			detail: fmt.Sprintf("a detection needs %d bytes of the scanner's spool and its budget is %d; raise the scanner's spool.sizeLimit", detectionMargin, budget),
 		}
 	}
 	release, err := s.o.Space.Hold(detectionMargin)
 	if errors.Is(err, imagescan.ErrNoSpace) {
-		return "", cleanup, &callError{status: http.StatusServiceUnavailable, code: imagescan.CodeScannerBusy, detail: "the scanner's spool has no room for a detection now"}
+		return "", facts, cleanup, &callError{status: http.StatusServiceUnavailable, code: imagescan.CodeScannerBusy, detail: "the scanner's spool has no room for a detection now"}
 	}
 	if err != nil {
-		return "", cleanup, err
+		return "", facts, cleanup, err
 	}
 	held = release
 	if err := os.MkdirAll(s.o.ScanDir, 0o700); err != nil {
-		return "", cleanup, &syncwrite.WriteError{Op: "create", Err: err}
+		return "", facts, cleanup, &syncwrite.WriteError{Op: "create", Err: err}
 	}
 	d, err := os.MkdirTemp(s.o.ScanDir, DetectionDirPrefix)
 	if err != nil {
-		return "", cleanup, &syncwrite.WriteError{Op: "create", Err: err}
+		return "", facts, cleanup, &syncwrite.WriteError{Op: "create", Err: err}
 	}
 	dir = d
 	sbom := filepath.Join(dir, "analysis.json")
 	if err := writeAnalysis(body, sbom); err != nil {
-		return "", cleanup, err
+		return "", facts, cleanup, err
 	}
 	report := filepath.Join(dir, "report.json")
 	started := s.o.Now()
 	lim := s.o.Run
 	lim.WriteBytes = detectionMargin
-	err = s.o.Analyser.Detect(ctx, sbom, report, dir, dbDir, lim)
+	if fd, ok := s.o.Analyser.(imagescan.FactsDetector); ok {
+		facts, err = fd.DetectFacts(ctx, sbom, report, dir, dbDir, lim)
+	} else {
+		err = s.o.Analyser.Detect(ctx, sbom, report, dir, dbDir, lim)
+	}
 	s.o.Metrics.step(StepDetect, s.o.Now().Sub(started).Seconds())
 	if err != nil {
-		return "", cleanup, err
+		return "", facts, cleanup, err
 	}
-	return report, cleanup, nil
+	return report, facts, cleanup, nil
 }
 
 // writeAnalysis decodes the body, the stored gzip, into path: at most MaxStoredAnalysisBytes on the wire and MaxAnalysisBytes decoded.
@@ -288,7 +295,7 @@ func (s *Service) answerDetect(w http.ResponseWriter, r *http.Request, ce *callE
 
 // sendReport answers the report (R-VULN-048): the analyser's JSON, gzip on the wire, with the analyser version and the database it was
 // detected with. A report above MaxReportBytes is report_too_large.
-func (s *Service) sendReport(w http.ResponseWriter, r *http.Request, d detection, report string) {
+func (s *Service) sendReport(w http.ResponseWriter, r *http.Request, d detection, report string, facts imagescan.DetectFacts) {
 	st, err := os.Stat(report)
 	if err != nil {
 		s.answerDetect(w, r, s.callErrorOf(r.Context(), err), &d)
@@ -312,6 +319,10 @@ func (s *Service) sendReport(w http.ResponseWriter, r *http.Request, d detection
 	h.Set("Content-Encoding", "gzip")
 	h.Set(imagescan.AnalyserVersionHeader, s.o.Analyser.Version())
 	h.Set(imagescan.DatabaseHeader, d.database)
+	h.Set(imagescan.AnalyserHeader, s.Tool())
+	if s.Tool() == imagescan.ToolGrype {
+		h.Set(imagescan.DistributionEOLHeader, strconv.FormatBool(facts.EOL))
+	}
 	w.WriteHeader(http.StatusOK)
 	zw := gzip.NewWriter(w)
 	_, err = io.Copy(zw, f)
@@ -340,8 +351,8 @@ func (s *Service) Database() (string, time.Time) {
 			continue
 		}
 		dir := filepath.Join(s.o.DatabaseDir, e.Name())
-		meta, ok := imagescan.DatabaseIn(dir)
-		at, _ := imagescan.LoadedAt(dir)
+		meta, ok := s.o.Format.In(dir)
+		at, _ := s.o.Format.LoadedAt(dir)
 		if ok && (newest == "" || at.After(loaded) || (at.Equal(loaded) && e.Name() < newest)) {
 			newest, built, loaded = e.Name(), meta.UpdatedAt.UTC(), at
 		}

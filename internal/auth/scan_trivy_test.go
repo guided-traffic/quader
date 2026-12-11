@@ -15,7 +15,7 @@ import (
 // grant; a token, a malware scanner's certificate and no certificate are refused with 401 and no challenge.
 func TestR_VULN_049_TheScanListenerAdmitsTheImageScannerOnTheDatabaseRoutes(t *testing.T) {
 	f := newRegistryFixture(t)
-	signer, err := f.signer.ForScans(10 * time.Minute)
+	signer, err := f.signer.ForScans(10*time.Minute, "trivy")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -453,7 +453,7 @@ func TestChart(t *testing.T) {
 			for _, d := range ofKind(docs, "Deployment") {
 				name := strings.TrimPrefix(str(d, "metadata", "name"), "quader-")
 				role, _, _ := strings.Cut(name, "-")
-				if name == "vuln-scanner-trivy" || name == "malware-scanner-clamav" || name == "malware-updater-freshclam" { // the three kinds of the role scanner (R-HA-065, R-HA-068, R-HA-069)
+				if name == "vuln-scanner-grype" || name == "malware-scanner-clamav" || name == "malware-updater-freshclam" { // the three kinds of the role scanner (R-HA-065, R-HA-068, R-HA-069)
 					role = "scanner"
 				}
 				if role != "api" && role != "packages" && role != "worker" && role != "scanner" {
@@ -607,7 +607,7 @@ func TestChart(t *testing.T) {
 			}
 			want := map[string]bool{"/tmp": true}
 			if strings.HasSuffix(name, "-api") || strings.HasSuffix(name, "-packages") || strings.HasSuffix(name, "-worker") ||
-				strings.HasSuffix(name, "-vuln-scanner-trivy") || strings.HasSuffix(name, "-malware-scanner-clamav") {
+				strings.HasSuffix(name, "-vuln-scanner-grype") || strings.HasSuffix(name, "-malware-scanner-clamav") {
 				want["/var/lib/quader/spool"] = true
 			}
 			switch {
@@ -961,9 +961,9 @@ func TestChart(t *testing.T) {
 							if name != "quader-packages" {
 								t.Errorf("%s sets QUADER_SERVER_SCAN_LISTEN, which only the main packages Deployment does", name)
 							}
-						case "QUADER_PROCESS_SCANNER_KIND": // the kinds clamav and freshclam (R-HA-068, R-HA-069); trivy is the default
-							if name != "quader-malware-scanner-clamav" && name != "quader-malware-updater-freshclam" {
-								t.Errorf("%s sets QUADER_PROCESS_SCANNER_KIND, which only the malware scanner and the updater do", name)
+						case "QUADER_PROCESS_SCANNER_KIND": // the kinds of the role scanner: the image scanning's tool (R-VULN-057), clamav and freshclam (R-HA-068, R-HA-069)
+							if name != "quader-vuln-scanner-grype" && name != "quader-malware-scanner-clamav" && name != "quader-malware-updater-freshclam" {
+								t.Errorf("%s sets QUADER_PROCESS_SCANNER_KIND, which only the scanners and the updater do", name)
 							}
 						default:
 							t.Errorf("%s sets %s, which the spec does not list (R-HA-030)", name, v)
@@ -1098,7 +1098,7 @@ func TestChart(t *testing.T) {
 			// The scan listener of R-HA-066 opens on the main packages Deployment while the image
 			// scanning is on, which a scanner Deployment shows.
 			wantPorts := "http=8080,ops=8081"
-			if find(docs, "Deployment", "quader-vuln-scanner-trivy") != nil {
+			if find(docs, "Deployment", "quader-vuln-scanner-grype") != nil {
 				wantPorts = "http=8080,scan=8082,ops=8081"
 			}
 			if strings.Join(ports, ",") != wantPorts {
@@ -1121,7 +1121,7 @@ func TestChart(t *testing.T) {
 		for role, want := range map[string]struct {
 			seconds int
 			env     string
-		}{"api": {120, "120s"}, "packages": {120, "120s"}, "worker": {300, "300s"}, "vuln-scanner-trivy": {60, "60s"}} {
+		}{"api": {120, "120s"}, "packages": {120, "120s"}, "worker": {300, "300s"}, "vuln-scanner-grype": {60, "60s"}} {
 			spec := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec")
 			if at(spec, "terminationGracePeriodSeconds") != want.seconds {
 				t.Errorf("quader-%s terminationGracePeriodSeconds = %v, want %d", role, at(spec, "terminationGracePeriodSeconds"), want.seconds)

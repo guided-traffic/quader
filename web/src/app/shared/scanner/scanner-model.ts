@@ -8,11 +8,11 @@ import { ScannerKind, ScannerList, ScannerReplica } from '../../api/system-api';
 
 /** A kind of scanner with its replicas and their counts. */
 export interface ScannerGroup {
-  /** `trivy`, `clamav`: `process.scanner_kind`. */
+  /** `grype`, `trivy`, `clamav`: `process.scanner_kind`. */
   readonly kind: string;
-  /** The name of the kind of pod with its tool, `vuln-scanner-trivy` (Q-HA-372). */
+  /** The name of the kind of pod with its tool, `vuln-scanner-grype` (Q-HA-372). */
   readonly deployment: string;
-  /** The tool's name, `Trivy`, `ClamAV`. */
+  /** The tool's name, `Grype`, `Trivy`, `ClamAV`. */
   readonly tool: string;
   readonly purpose: ScannerKind['purpose'] | null;
   /** Whether the kind's replicas report themselves; null for a kind only a row names. */
@@ -27,9 +27,11 @@ export interface ScannerGroup {
   readonly slots: number;
 }
 
-/** The deployment of a kind the API did not describe: the rule of Q-HA-372 for the two kinds the chart renders, else the kind. */
+/** The deployment of a kind the API did not describe: the rule of Q-HA-372 for the kinds the chart renders, else the kind. */
 function fallbackDeployment(kind: string): string {
   switch (kind) {
+    case 'grype':
+      return 'vuln-scanner-grype';
     case 'trivy':
       return 'vuln-scanner-trivy';
     case 'clamav':
@@ -37,6 +39,11 @@ function fallbackDeployment(kind: string): string {
     default:
       return kind;
   }
+}
+
+/** Whether a kind is an image scanner's, whichever tool (R-VULN-057): `grype` or `trivy`. */
+export function isImageScannerKind(kind: string): boolean {
+  return kind === 'grype' || kind === 'trivy';
 }
 
 /** One group per kind: the installation's kinds in the API's order, then the kinds only a row names, by name. */
@@ -85,7 +92,7 @@ export function podDatabase(r: ScannerReplica): PodDatabase {
  * name the signature database they scan with, which the worker does not wait for).
  */
 export function databaseLag(g: ScannerGroup): { readonly ready: number; readonly lagging: number } | null {
-  if (g.purpose !== 'vuln' && g.kind !== 'trivy') return null;
+  if (g.purpose !== 'vuln' && !isImageScannerKind(g.kind)) return null;
   const ready = g.rows.filter((r) => !r.lost && r.state === 'ready');
   return { ready: ready.length, lagging: ready.filter((r) => podDatabase(r) !== 'current').length };
 }

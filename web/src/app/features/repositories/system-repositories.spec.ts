@@ -158,7 +158,7 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
     expect(text(sectionTable(docker.root)!)).toContain('No system repository matches.');
     // The section's rows are read once per visit, by name, and filtered here.
     expect(docker.fake.listFilters.filter((f) => f.name?.length)).toEqual([
-      { project: 'upstream', name: ['upstream/scanner-trivy', 'upstream/clamav'] },
+      { project: 'upstream', name: ['upstream/scanner-grype', 'upstream/scanner-trivy', 'upstream/clamav'] },
     ]);
   });
 

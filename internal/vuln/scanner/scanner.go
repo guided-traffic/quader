@@ -49,8 +49,11 @@ var imageName = regexp.MustCompile(`^[a-z0-9]+(?:(?:\.|_|__|-+)[a-z0-9]+)*(?:/[a
 
 // Options configure [New].
 type Options struct {
-	// Analyser runs the analysis: imagescan.Trivy, or the fake of a test.
+	// Analyser runs the analysis: imagescan.Trivy or imagescan.Grype (R-VULN-057), or the fake of a test.
 	Analyser imagescan.Analyser
+	// Format is the tool's database (R-VULN-049, R-VULN-057): how the scanner recognises a complete copy the loader wrote. Nil is
+	// Trivy's.
+	Format imagescan.DatabaseFormat
 	// Registry is the scan listener the scanner pulls from (vulnerabilities.images.registry.url): its configuration, never a member
 	// of a call.
 	Registry Registry
@@ -112,6 +115,9 @@ func New(o Options) (*Service, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
+	if o.Format == nil {
+		o.Format = imagescan.TrivyDatabase{}
+	}
 	s := &Service{o: o, slots: make(chan struct{}, o.Slots)}
 	s.stop, s.stopCancel = context.WithCancel(context.Background())
 	return s, nil
@@ -128,7 +134,8 @@ func (s *Service) Clean() error {
 		return err
 	}
 	for _, e := range entries {
-		if e.IsDir() && (strings.HasPrefix(e.Name(), AnalysisDirPrefix) || strings.HasPrefix(e.Name(), DetectionDirPrefix)) {
+		if e.IsDir() && (strings.HasPrefix(e.Name(), AnalysisDirPrefix) || strings.HasPrefix(e.Name(), DetectionDirPrefix) ||
+			strings.HasPrefix(e.Name(), imagescan.DetectorDirPrefix)) {
 			if err := os.RemoveAll(filepath.Join(s.o.ScanDir, e.Name())); err != nil {
 				return err
 			}
@@ -149,7 +156,14 @@ func (s *Service) Draining() bool { return s.draining.Load() }
 func (s *Service) Stop() {
 	s.draining.Store(true)
 	s.stopCancel()
+	// Grype's detectors are killed with their process groups (R-VULN-057).
+	if c, ok := s.o.Analyser.(interface{ Close() }); ok {
+		c.Close()
+	}
 }
+
+// Tool is the tool of the scanner's analyser, trivy or grype (R-VULN-057): every answer names it (imagescan.AnalyserHeader).
+func (s *Service) Tool() string { return imagescan.ToolOf(s.o.Analyser) }
 
 // Busy is the number of slots that hold an analysis or a detection.
 func (s *Service) Busy() int { return int(s.busy.Load()) }
@@ -306,12 +320,14 @@ func (s *Service) analyse(rctx context.Context, c call) (string, imagescan.Conte
 		return "", none, cleanup, err
 	}
 	dir = d
+	var compressed int64
 	admit := func(total int64) error {
+		compressed = total
 		n := total + analysisMargin
 		if budget := s.o.Space.Budget(); n > budget {
 			return &callError{
 				status: http.StatusUnprocessableEntity, code: imagescan.CodeSpoolTooSmall,
-				detail: fmt.Sprintf("the analysis needs %d bytes of the scanner's spool and its budget is %d; raise vulnScannerTrivy.spool.sizeLimit or lower vulnerabilities.images.max_image_size", n, budget),
+				detail: fmt.Sprintf("the analysis needs %d bytes of the scanner's spool and its budget is %d; raise the scanner's spool.sizeLimit or lower vulnerabilities.images.max_image_size", n, budget),
 			}
 		}
 		release, err := s.o.Space.Hold(n)
@@ -338,10 +354,37 @@ func (s *Service) analyse(rctx context.Context, c call) (string, imagescan.Conte
 		}
 		return "", none, cleanup, err
 	}
+	// An analyser that unpacks the layers again (Grype's Syft writes them uncompressed into its temporary directory) holds that room too,
+	// now that the check of the layers measured it (R-VULN-036, R-VULN-057).
+	room := imagescan.RoomOf(s.o.Analyser, seen)
+	if room > 0 {
+		if budget := s.o.Space.Budget(); room+analysisMargin+compressed > budget {
+			return "", none, cleanup, &callError{
+				status: http.StatusUnprocessableEntity, code: imagescan.CodeSpoolTooSmall,
+				detail: fmt.Sprintf("the analysis unpacks the image's %d bytes of layers on top of the image and needs more than the scanner's spool budget %d; raise the scanner's spool.sizeLimit or lower vulnerabilities.images.max_uncompressed_size", room, budget),
+			}
+		}
+		release, err := s.o.Space.Hold(room)
+		if errors.Is(err, imagescan.ErrNoSpace) {
+			return "", none, cleanup, &callError{status: http.StatusServiceUnavailable, code: imagescan.CodeScannerBusy, detail: "the scanner's spool has no room for the unpacked image now"}
+		}
+		if err != nil {
+			return "", none, cleanup, err
+		}
+		prev := held
+		held = func() {
+			release()
+			if prev != nil {
+				prev()
+			}
+		}
+	}
 	sbom := filepath.Join(dir, "sbom.json")
 	started = s.o.Now()
 	lim := s.o.Run
-	lim.WriteBytes = analysisMargin // the layout is held already; the analyser's own files stay within the margin
+	lim.WriteBytes = analysisMargin + room // the layout is held already; the analyser's own files stay within the margin and the room
+	// Syft writes each layer uncompressed as one file, so the largest file it may write is the room, not the bound of its outputs.
+	lim.FileBytes = max(lim.FileBytes, room)
 	err = s.o.Analyser.Analyse(ctx, layout, sbom, dir, lim)
 	s.o.Metrics.step(StepAnalyse, s.o.Now().Sub(started).Seconds())
 	if err != nil {
@@ -445,6 +488,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, c call, sbom stri
 	h := w.Header()
 	h.Set("Content-Type", imagescan.AnalysisMediaType)
 	h.Set("Content-Encoding", "gzip")
+	h.Set(imagescan.AnalyserHeader, s.Tool())
 	h.Set(imagescan.AnalyserVersionHeader, s.o.Analyser.Version())
 	h.Set(imagescan.JavaArchivesHeader, strconv.FormatBool(seen.JavaArchives))
 	w.WriteHeader(http.StatusOK)

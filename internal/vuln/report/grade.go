@@ -173,7 +173,7 @@ type VersionGrade struct {
 
 // ScanFacts are who scanned an image and against which database (R-VULN-051).
 type ScanFacts struct {
-	// Scanner is the unit, vuln.UnitScannerTrivy; ToolVersion the analyser's version its answer stated, "" for a scan recorded before.
+	// Scanner is the unit of the scan row's tool, vuln.UnitScanner; ToolVersion the analyser's version its answer stated, "" for a scan recorded before.
 	Scanner, ToolVersion string
 	// Database is the database the scan ran with; its build time is nil for a scan recorded before.
 	Database Database
@@ -238,7 +238,7 @@ func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images 
 		if m.ScannedAt != nil && (g.CheckedAt == nil || m.ScannedAt.Before(*g.CheckedAt)) {
 			at := *m.ScannedAt
 			g.CheckedAt = &at
-			g.Scan = &ScanFacts{Scanner: vuln.UnitScannerTrivy, ToolVersion: m.ToolVersion, Database: m.Database}
+			g.Scan = &ScanFacts{Scanner: vuln.UnitScanner(m.Tool), ToolVersion: m.ToolVersion, Database: m.Database}
 		}
 	}
 	return g

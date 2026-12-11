@@ -203,7 +203,7 @@ func (r *databaseRepo) Prune(ctx context.Context, image, manifest string, before
 	if db == nil {
 		return 0, errors.New("the vulnerability database: this process has no metadata store")
 	}
-	rows := store.NewImages(db)
+	rows := store.NewImages(db, store.SourceTrivy) // the retention of Trivy's OCI repository (Q-VULN-175)
 	keep := []string{oci.ManifestPath(image, manifest)}
 	removed, after := 0, ""
 	for {
@@ -279,6 +279,8 @@ type databaseInUse struct {
 	a           *App
 	rows        *store.Images
 	repo, image string
+	// grype looks the archive up in Grype's generic repository instead (R-VULN-057).
+	grype bool
 }
 
 var _ imagescan.Database = databaseInUse{}
@@ -296,14 +298,21 @@ func (d databaseInUse) InUse(ctx context.Context) (string, error) {
 		// The digest names an item and every scanner pod's directory: one that is not sha256 and 64 hexadecimal digits decides no path.
 		return "", fmt.Errorf("the database in use names %q, which is no sha256 digest", db.Digest)
 	}
-	_, found, err = d.a.databaseLayer(ctx, d.repo, d.image, db.Digest)
+	var where string
+	if d.grype {
+		_, _, found, err = d.a.grypeArchive(ctx, d.repo, db.Digest)
+		where = "an archive " + db.Digest + " in v6/"
+	} else {
+		_, found, err = d.a.databaseLayer(ctx, d.repo, d.image, db.Digest)
+		where = oci.BlobPath(d.image, db.Digest)
+	}
 	switch {
 	case errors.Is(err, vsync.ErrDatabaseRepositoryInvalid), errors.Is(err, vsync.ErrDatabaseRepositoryOff):
 		return "", fmt.Errorf("%w: %w", imagescan.ErrLayerMissing, err)
 	case err != nil:
 		return "", err
 	case !found:
-		return "", fmt.Errorf("%w: %s holds no %s", imagescan.ErrLayerMissing, d.repo, oci.BlobPath(d.image, db.Digest))
+		return "", fmt.Errorf("%w: %s holds no %s", imagescan.ErrLayerMissing, d.repo, where)
 	}
 	return db.Digest, nil
 }

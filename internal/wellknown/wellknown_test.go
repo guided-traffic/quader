@@ -36,6 +36,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"oci:docker-hub", "oci:quay", "oci:ghcr", "oci:gitlab",
 		"terraform:terraform-registry", "terraform:opentofu-registry",
 		"oci:scanner-trivy",
+		"generic:scanner-grype",
 		"clamav:clamav",
 	}
 	if !slices.Equal(keys, want) {
@@ -86,6 +87,16 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		}
 		if wellknown.ScannerTrivy != (qname.Repo{Project: "upstream", Key: "scanner-trivy"}) || wellknown.ScannerTrivyImage != "aquasec/trivy-db" {
 			t.Fatalf("names: %v %q", wellknown.ScannerTrivy, wellknown.ScannerTrivyImage)
+		}
+	})
+	t.Run("R-VULN-057 scanner-grype is the generic local repository of Grype's database", func(t *testing.T) {
+		d, ok := wellknown.Lookup(got, wellknown.ScannerGrypeKey)
+		if !ok || d.Name() != wellknown.ScannerGrype || d.Kind != wellknown.KindSystem || d.Format != "generic" || d.Class != catalog.Local ||
+			d.URL != "" || d.Allow != nil || !d.Private || d.Level != "private" || !d.ScanningOff || d.UnusedRetentionHours != 0 || d.Clients {
+			t.Fatalf("scanner-grype = %+v", d)
+		}
+		if wellknown.ScannerGrype.String() != config.ScannerGrypeRepository {
+			t.Fatalf("the configuration's default %q is not %v", config.ScannerGrypeRepository, wellknown.ScannerGrype)
 		}
 	})
 	t.Run("R-REPO-075 clamav is the local repository of ClamAV's definitions that may serve clients", func(t *testing.T) {

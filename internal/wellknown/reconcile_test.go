@@ -54,7 +54,7 @@ func TestR_REPO_067_ThePlanOfTheReconcile(t *testing.T) {
 
 	t.Run("R-REPO-067 step 1 an empty project gets one create per declaration, in catalog order: a preset internal, the system repositories private", func(t *testing.T) {
 		steps := plan(t, decls, nil)
-		if len(steps) != 17 || steps[0].Op != wellknown.OpCreate || steps[len(steps)-1].Key != "clamav" {
+		if len(steps) != 18 || steps[0].Op != wellknown.OpCreate || steps[len(steps)-1].Key != "clamav" {
 			t.Fatalf("steps = %v", stepsOf(steps))
 		}
 		for _, s := range steps {

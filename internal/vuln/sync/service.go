@@ -123,6 +123,8 @@ type Options struct {
 	// ImageDatabase reads the repository the image scanning's database lies in (R-VULN-044); nil fails every run of
 	// vuln-sync-trivy-db.
 	ImageDatabase ImageDatabase
+	// GrypeDatabase reads and writes the repository Grype's database lies in (R-VULN-057); nil fails every run of vuln-sync-grype-db.
+	GrypeDatabase GrypeDatabase
 	// Config is the vulnerabilities section.
 	Config config.Vulnerabilities
 	// Adapters returns the adapter of every ecosystem the release can sync, read at run time because the format registry is
@@ -182,7 +184,7 @@ func New(o Options) (*Service, error) {
 		o.Now = time.Now
 	}
 	s := &Service{o: o, log: o.Log.With("component", "vulnerabilities")}
-	s.states = newStates(o.DB, o.Caches, o.Config.StaleAfter, o.Now, s.log)
+	s.states = newStates(o.DB, o.Caches, o.Config.StaleAfter, o.Config.Images.Scanner.Tool, o.Now, s.log)
 	ecosystems, _ := s.ecosystems()
 	for _, eco := range ecosystems {
 		s.zeroRejected(eco)

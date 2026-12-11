@@ -7,8 +7,8 @@ through tls.certManager.issuerRef (templates/certificates.yaml) or named per kin
 The kinds of pod that hold a pair (Q-HA-346), one entry each: "kind" (its name, <fullname>-<kind>.<namespace>.svc, its Secret
 <fullname>-tls-<kind> and its key of tls.existingSecrets), "client" (its pair also allows client authentication, because it calls a
 link), "scanClient" (the scan listener admits it: a kind of the role scanner, server.scan_clients) and "on" (the release renders it).
-A kind that runs one third-party tool is named after its purpose, its function and its tool (Q-HA-372, Q-HA-375): vuln-scanner-trivy,
-malware-scanner-clamav, malware-updater-freshclam, the last the longest name the chart builds from <fullname>. A further
+A kind that runs one third-party tool is named after its purpose, its function and its tool (Q-HA-372, Q-HA-375): vuln-scanner-grype and
+vuln-scanner-trivy (one of them, the image scanning's tool, R-VULN-057), malware-scanner-clamav, malware-updater-freshclam, the last the longest name the chart builds from <fullname>. A further
 kind of pod is one entry here, one key of tls.existingSecrets in values.yaml and values.schema.json, and its Deployment's mount of
 quader.tlsSecret; the Certificates, the checks, the Secrets' validation, the scan listener's names and the bound on the length of
 <fullname> (quader.validateNames) follow from this list. Argument:
@@ -21,7 +21,9 @@ the root context. Returns a YAML list.
 {{- $t := list (dict "kind" "api" "client" false "scanClient" false "on" true) -}}
 {{- $t = append $t (dict "kind" "packages" "client" false "scanClient" false "on" true) -}}
 {{- $t = append $t (dict "kind" "worker" "client" true "scanClient" false "on" true) -}}
-{{- $t = append $t (dict "kind" "vuln-scanner-trivy" "client" true "scanClient" true "on" $vuln) -}}
+{{- $tool := include "quader.vulnTool" . -}}
+{{- $t = append $t (dict "kind" "vuln-scanner-grype" "client" true "scanClient" true "on" (and $vuln (eq $tool "grype"))) -}}
+{{- $t = append $t (dict "kind" "vuln-scanner-trivy" "client" true "scanClient" true "on" (and $vuln (eq $tool "trivy"))) -}}
 {{- $t = append $t (dict "kind" "malware-scanner-clamav" "client" true "scanClient" true "on" $malware) -}}
 {{- $t = append $t (dict "kind" "malware-updater-freshclam" "client" true "scanClient" true "on" $updater) -}}
 {{- toYaml $t -}}

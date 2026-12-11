@@ -55,7 +55,7 @@ func TestR_VULN_044_TheTrimNamesTheOldFilesOfTheImageThatAreNotInUse(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	images := store.NewImages(db)
+	images := store.NewImages(db, store.SourceTrivy)
 	keep := []string{image + "/_manifests/sha256:read"}
 	want := []string{image + "/_blobs/sha256:old", image + "/_manifests/sha256:oldmanifest"}
 
@@ -83,5 +83,28 @@ func TestR_VULN_044_TheTrimNamesTheOldFilesOfTheImageThatAreNotInUse(t *testing.
 	got, err = images.DatabaseStale(ctx, repoID, image, keep, before, "", 100)
 	if err != nil || !slices.Contains(got, image+"/_blobs/sha256:inuse") {
 		t.Errorf("after the database in use changed: %q (%v)", got, err)
+	}
+}
+
+// R-VULN-057, Q-VULN-190: the exemption of the cleanups is the database in use of the installation's tool. Grype's archive, recorded on
+// the row of the source grype, is in use as Trivy's layer is on the row of the source trivy; content no row names is not. Integration,
+// one statement per case, a few bytes.
+func TestR_VULN_057_TheDatabaseInUseOfEitherToolIsExemptFromTheCleanups(t *testing.T) {
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "dbinuse"})
+	st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, etag, archive_sha256)
+		VALUES ('grype', 'OCI', 'complete', 'sha256:grype', sha256('grype archive'::bytea))`)
+	inUse := func(content string) bool {
+		return st.Number(`SELECT vuln_image_database_in_use(sha256($1::text::bytea))::int`, content) == 1
+	}
+	if !inUse("grype archive") {
+		t.Error("Grype's archive in use is not exempt")
+	}
+	if inUse("trivy layer") {
+		t.Error("content no row names is exempt")
+	}
+	st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, etag, archive_sha256)
+		VALUES ('trivy', 'OCI', 'complete', 'sha256:trivy', sha256('trivy layer'::bytea))`)
+	if !inUse("trivy layer") || !inUse("grype archive") {
+		t.Error("the row of either tool names its database in use")
 	}
 }

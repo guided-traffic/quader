@@ -191,7 +191,7 @@ describe('System status screen', () => {
 
   it('R-UI-038 every check a replica reports degraded is a sentence, never its bare name (malwareUpdaterFreshclam without an updater)', async () => {
     // The checks a replica reports beside its readiness (internal/app: AddReported, and the scanner's): each has its sentence.
-    const reported = ['objectStore', 'valkey', 'vulnScannerTrivy', 'malwareScannerClamav', 'malwareUpdaterFreshclam'];
+    const reported = ['objectStore', 'valkey', 'vulnScannerTrivy', 'malwareScannerClamav', 'malwareUpdaterFreshclam', 'vulnScannerGrype'];
     const { root } = await render((system) => {
       system.replicasResult = [sampleReplica({ degraded: reported })];
     });
@@ -199,6 +199,8 @@ describe('System status screen', () => {
     expect(checks.length).toBe(reported.length);
     for (const [i, name] of reported.entries()) expect(checks[i], name).not.toContain(name);
     expect(checks[4]).toContain('Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty)');
+    // R-VULN-057: the check of the image scanner is named after its tool, Grype's as Trivy's.
+    expect(checks[5]).toContain('Image scanning: the Grype scanner of this replica cannot analyse images');
   });
 
   it('R-UI-038 two replicas on one node make the role not drain-safe', async () => {

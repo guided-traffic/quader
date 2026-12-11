@@ -6,7 +6,7 @@
 -- latest of the item's creation, its last download (R-STOR-015) and the creation of the repository's newest allowing delivery rule:
 -- an allow is a use, so a file that waited for its decision is not removed just after it (remote-curation.md R-CUR-016). A file an
 -- examination row names is left to the examination's own retention (R-CUR-016), and the layer that is the image scanning's database
--- in use is never a candidate (vuln_image_database_in_use, migration 00089, Q-VULN-190): the workers read it through the item store,
+-- in use is never a candidate (vuln_image_database_in_use, migrations 00089 and 00238, Q-VULN-190): the workers read it through the item store,
 -- which is no download.
 WITH allowed AS (
   SELECT COALESCE(max(r.created_at), '-infinity'::timestamptz) AS at

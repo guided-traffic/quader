@@ -81,8 +81,8 @@ func (a *App) newVulnSync(in infra, m *vmetrics.Metrics) (*vsync.Service, error)
 			Repos: func() repository.Reader { return part[repositoryArea](a.parts).reader },
 			Items: func() *items.Store { s, _ := a.itemStore.get(); return s },
 		},
-		ImageDatabase: imageDatabase{a: a},
-		Config:        a.cfg.Vulnerabilities, Adapters: adapters, Log: a.log,
+		ImageDatabase: imageDatabase{a: a}, GrypeDatabase: grypeDatabase{a: a},
+		Config: a.cfg.Vulnerabilities, Adapters: adapters, Log: a.log,
 		// The end of life of a runtime changes the stored grades of the graded formats whose versions declare one (R-VULN-056).
 		RuntimeFormats: runtimeGradedFormats,
 	}

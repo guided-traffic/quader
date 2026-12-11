@@ -33,10 +33,10 @@ const AreaScanner Area = "scanner"
 // check, in the scanner's process and in the process that calls it, is that name in camel case (operations-and-observability.md
 // Q-OPS-221).
 const (
-	unitVulnScannerTrivy         = httpserver.LinkVulnScannerTrivy
 	unitMalwareScannerClamav     = httpserver.LinkMalwareScannerClamav
 	unitMalwareUpdaterFreshclam  = httpserver.LinkMalwareUpdaterFreshclam
 	checkVulnScannerTrivy        = "vulnScannerTrivy"
+	checkVulnScannerGrype        = "vulnScannerGrype"
 	checkMalwareScannerClamav    = "malwareScannerClamav"
 	checkMalwareUpdaterFreshclam = "malwareUpdaterFreshclam"
 )
@@ -56,6 +56,8 @@ type scannerArea struct {
 	link *httpserver.LinkTLS
 	// analyser is the version check's result: an error while the binary does not answer its version.
 	analyser error
+	// tool is the image scanning's tool of a scanner or a loader (R-VULN-057), which names the unit.
+	tool string
 }
 
 // unit is the name of the scanner unit the area is: the name of its listener and of its component.
@@ -66,7 +68,7 @@ func (s scannerArea) unit() string {
 	case s.updater != nil:
 		return unitMalwareUpdaterFreshclam
 	}
-	return unitVulnScannerTrivy
+	return vulnScannerUnit(s.tool)
 }
 
 // built reports whether the area holds a scanner, the loader or the updater.
@@ -85,35 +87,40 @@ func (a *App) wireScanner(ctx context.Context, _ blobArea) (scannerArea, error) 
 		return a.wireMalwareScanner(ctx)
 	case a.isMalwareUpdater():
 		return a.wireMalwareUpdater(ctx)
-	case a.isTrivyLoader():
-		return a.wireTrivyLoader(ctx)
+	case a.isImageLoader():
+		return a.wireImageLoader(ctx)
 	}
 	cfg := a.cfg
 	images := cfg.Vulnerabilities.Images
-	log := a.log.With("component", unitVulnScannerTrivy)
+	tool := a.imageTool()
+	unit := vulnScannerUnit(tool)
+	log := a.log.With("component", unit)
 	// The spool exports the two gauges every spool exports, on the scanner's registry (Q-OPS-237): QuaderSpoolNearlyFull reads them, and
-	// the scrape's label role names the unit, vuln-scanner-trivy.
+	// the scrape's label role names the unit, vuln-scanner-<tool>.
 	spool, err := blob.NewSpool(cfg.Storage.Spool, blob.WithSpoolLogger(log), blob.WithSpoolRoom(blob.NewSpoolMetrics(a.tele.metrics)))
 	if err != nil {
 		return scannerArea{}, err
 	}
-	out := scannerArea{}
+	out := scannerArea{tool: tool}
 	var analyser imagescan.Analyser
 	if ov := a.o.Vuln; ov != nil && ov.ImageAnalyser != nil {
 		analyser = ov.ImageAnalyser
 	} else {
-		trivy, err := imagescan.NewTrivy(ctx, images.Binary)
+		var err error
+		if tool == config.ScannerToolGrype {
+			analyser, err = imagescan.NewGrype(ctx, images.Binary, images.ScanDir)
+		} else {
+			analyser, err = imagescan.NewTrivy(ctx, images.Binary)
+		}
 		if err != nil {
 			// The replica stays not ready and says why (R-HA-065); a call that reaches it meanwhile is analyser_failed.
 			log.ErrorContext(ctx, "the analyser does not answer its version: the scanner stays not ready", "binary", images.Binary, "error", err)
 			out.analyser = err
 			analyser = brokenAnalyser{err: err}
-		} else {
-			analyser = trivy
 		}
 	}
-	if out.listenerTLS, err = httpserver.NewLinkListenerTLS(httpserver.LinkVulnScannerTrivy, cfg.Server, nonEmpty(images.Scanner.ClientName),
-		a.tlsOptions(httpserver.LinkVulnScannerTrivy)...); err != nil {
+	if out.listenerTLS, err = httpserver.NewLinkListenerTLS(unit, cfg.Server, nonEmpty(images.Scanner.ClientName),
+		a.tlsOptions(unit)...); err != nil {
 		return scannerArea{}, err
 	}
 	serverName := images.Registry.ServerName
@@ -131,9 +138,14 @@ func (a *App) wireScanner(ctx context.Context, _ blobArea) (scannerArea, error) 
 	if out.link != nil {
 		reg.TLS = out.link.Config
 	}
+	reaper := scanner.NewReaper(log)
+	// Grype's detectors keep the database open between detections (ADR-371): the reaper leaves them alone.
+	if g, ok := analyser.(interface{ PIDs() []int }); ok {
+		reaper.Spare = g.PIDs
+	}
 	svc, err := scanner.New(scanner.Options{
-		Analyser: analyser, Registry: reg, Space: spoolSpace{spool}, ScanDir: images.ScanDir, DatabaseDir: images.Database.Dir, Slots: images.Scanner.Slots,
-		PullTimeout: images.PullTimeout, Reaper: scanner.NewReaper(log), Metrics: m, Log: log,
+		Analyser: analyser, Format: imagescan.FormatOf(tool, images.Binary), Registry: reg, Space: spoolSpace{spool}, ScanDir: images.ScanDir, DatabaseDir: images.Database.Dir, Slots: images.Scanner.Slots,
+		PullTimeout: images.PullTimeout, Reaper: reaper, Metrics: m, Log: log,
 		Content: imageContentLimits(images),
 		Run: imagescan.Limits{
 			Timeout: images.Timeout, MemoryBytes: int64(images.MemoryLimit), FileBytes: imageOutputBytes, OutputBytes: imageOutputBytes, StderrBytes: 16 << 10,
@@ -149,7 +161,7 @@ func (a *App) wireScanner(ctx context.Context, _ blobArea) (scannerArea, error) 
 	if err := a.startComponent(ctx, &scannerComponent{area: out}); err != nil {
 		return scannerArea{}, err
 	}
-	a.health.AddReadiness(checkVulnScannerTrivy, a.scannerReady(out), false)
+	a.health.AddReadiness(vulnScannerCheck(tool), a.scannerReady(out), false)
 	return out, nil
 }
 

@@ -32,19 +32,21 @@ func (a *App) scannerCall(ctx context.Context, in infra, log *slog.Logger) (*ima
 	if err != nil {
 		return nil, nil, err
 	}
-	if signer, err = signer.ForScans(images.PullTimeout); err != nil {
+	if signer, err = signer.ForScans(images.PullTimeout, a.imageTool()); err != nil {
 		return nil, nil, err
 	}
 	serverName := images.Scanner.ServerName
 	if serverName == "" {
 		serverName = hostOf(images.Scanner.URL)
 	}
-	link, err := httpserver.NewLinkTLS(httpserver.LinkVulnScannerTrivy, cfg.Server, serverName, log, a.tlsOptions(httpserver.LinkVulnScannerTrivy)...)
+	unit := vulnScannerUnit(a.imageTool())
+	link, err := httpserver.NewLinkTLS(unit, cfg.Server, serverName, log, a.tlsOptions(unit)...)
 	if err != nil {
 		return nil, nil, err
 	}
 	o := imagescan.ClientOptions{
 		URL: images.Scanner.URL, Deadline: images.PullTimeout + images.Timeout + scanCallSlack, DetectDeadline: images.Timeout + scanCallSlack,
+		Tool: a.imageTool(),
 	}
 	if link != nil {
 		o.TLS = func() *tls.Config {
@@ -52,7 +54,7 @@ func (a *App) scannerCall(ctx context.Context, in infra, log *slog.Logger) (*ima
 			_ = link.Fit()
 			return link.Config()
 		}
-		if err := a.startComponent(ctx, &linkComponent{name: "link-" + unitVulnScannerTrivy, link: link}); err != nil {
+		if err := a.startComponent(ctx, &linkComponent{name: "link-" + unit, link: link}); err != nil {
 			return nil, nil, err
 		}
 		// The pair loaded with the link: a pair without client authentication is named at start (R-HA-063), not first at a call.

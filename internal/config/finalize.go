@@ -59,6 +59,7 @@ func (c *Config) Validate(r *Report) {
 	c.validateMalwareScanner(r)
 	c.validateMalwareRouteName(r)
 	c.validateScannerReportNames(r)
+	c.validateTrivyImage(r)
 }
 
 // validateShutdownBudget checks the shutdown budget against the pod's grace period (R-HA-011).
@@ -86,6 +87,7 @@ func (c *Config) Finalize(sources map[string]Source) {
 	c.Storage.finalizeEndpoints(sources)
 	c.Server.fillEndpointDefaults()
 	c.Vulnerabilities.Images.finalizeScanDir(c.Storage.Spool.Dir, sources)
+	c.Vulnerabilities.Images.finalizeTool(sources)
 	if c.Server.ShutdownTimeout != 0 {
 		return
 	}

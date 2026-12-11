@@ -820,7 +820,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// scanning reads its database through it (R-REPO-070, R-VULN-044), upstream/clamav while the malware scanning
 		// keeps its database there (R-REPO-075, wire_malware_database.go).
 		Upstream: v1.UpstreamServices{
-			ScannerTrivyInUse: cfg.Vulnerabilities.ReadsThroughScannerTrivy, ClamavInUse: a.malwareDatabaseInUse,
+			ScannerTrivyInUse: cfg.Vulnerabilities.ReadsThroughScannerTrivy, ScannerGrypeInUse: cfg.Vulnerabilities.ReadsThroughScannerGrype,
+			ClamavInUse: a.malwareDatabaseInUse,
 		},
 		// The marker of what a provisioning pipeline writes, read beside the five objects it marks (terraform-provider.md R-TFP-013).
 		Managed: a.managedReader(),

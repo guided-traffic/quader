@@ -21,7 +21,7 @@ import (
 // an artifact waits for its scan.
 type scannerPresence struct{ a *App }
 
-// presence is the answer for a kind of scanner (trivy, clamav).
+// presence is the answer for a kind of scanner (grype, trivy, clamav).
 func (p scannerPresence) presence(ctx context.Context, kind gen.ScannerKindKind) (report.Presence, error) {
 	mode := gen.ScannerKindReplicasNone
 	for _, k := range scannerKinds(p.a.cfg) {
@@ -69,7 +69,7 @@ func readyReplica(ctx context.Context, db *postgres.DB, sys config.System, kind 
 
 // ImageScanners is the answer for the image scanner (report.Scanners).
 func (p scannerPresence) ImageScanners(ctx context.Context) (report.Presence, error) {
-	return p.presence(ctx, gen.ScannerKindKindTrivy)
+	return p.presence(ctx, gen.ScannerKindKind(p.a.imageTool()))
 }
 
 // MalwareScanners is the answer for the malware scanner.

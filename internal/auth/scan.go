@@ -90,7 +90,7 @@ func (s *Stage) byScanToken(r *http.Request, ep EndpointRules) (Result, error) {
 	expires := c.ExpiresAt
 	switch route {
 	case scanRouteRegistry:
-		if c.System != registrytoken.ScanSubject {
+		if !registrytoken.IsScanSubject(c.System) {
 			// A client's registry token is issued on a client endpoint, so its endpoint claim refuses it above; a blob token reaches
 			// no route of the registry.
 			return reject("type_not_accepted")
@@ -99,7 +99,7 @@ func (s *Stage) byScanToken(r *http.Request, ep EndpointRules) (Result, error) {
 		grant.Digest = c.Digest
 		s.o.Metrics.Attempt(string(MethodBearer), "success", "")
 		return Result{
-			Principal:  principal.Principal{Kind: principal.KindSystem, Name: registrytoken.ScanSubject, Status: principal.StatusActive},
+			Principal:  principal.Principal{Kind: principal.KindSystem, Name: c.System, Status: principal.StatusActive},
 			Credential: Credential{Method: MethodBearer, ExpiresAt: &expires, Registry: &grant, ScanID: c.ScanID},
 		}, nil
 	default: // scanRouteBlob
@@ -152,7 +152,8 @@ func (s *Stage) byMalwareScannerCertificate(r *http.Request, ep EndpointRules, m
 // byImageScannerCertificate is the credential of the image scanning's database routes (R-VULN-049, Q-VULN-206): the client certificate
 // the listener's handshake verified, whose name must be the image scanner's (vulnerabilities.images.registry.client_name), and no
 // token. The loader of a scanner pod reads the database before any call reaches its pod, so it holds no token; the database is public
-// data. The principal is the system subject vuln-scanner-trivy with the certificate as its credential, never a registry grant. A
+// data. The principal is the system subject of the route's tool, vuln-scanner-trivy or vuln-scanner-grype (R-VULN-057), with the
+// certificate as its credential, never a registry grant. A
 // request that presents any credential is refused; a plain request reaches the routes only on a listener without TLS (Q-VULN-210).
 func (s *Stage) byImageScannerCertificate(r *http.Request, ep EndpointRules, method Method, present bool) (Result, error) {
 	if present {
@@ -165,8 +166,12 @@ func (s *Stage) byImageScannerCertificate(r *http.Request, ep EndpointRules, met
 			errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "The vulnerability database is read by the image scanner only."))
 	}
 	s.o.Metrics.Attempt(string(MethodClientCertificate), "success", "")
+	subject := registrytoken.ScanSubject
+	if p := r.URL.EscapedPath(); p == registrytoken.GrypeDatabasePath || strings.HasPrefix(p, registrytoken.GrypeDatabasePath+"/") {
+		subject = registrytoken.ScanSubjectGrype
+	}
 	return Result{
-		Principal:  principal.Principal{Kind: principal.KindSystem, Name: registrytoken.ScanSubject, Status: principal.StatusActive},
+		Principal:  principal.Principal{Kind: principal.KindSystem, Name: subject, Status: principal.StatusActive},
 		Credential: Credential{Method: MethodClientCertificate},
 	}, nil
 }

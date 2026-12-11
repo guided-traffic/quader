@@ -1,8 +1,9 @@
 // Package dbloader is the loader of the image scanner's database (docs/spec/vulnerability-scanning.md R-VULN-049, Q-VULN-196,
-// architecture.md Q-ARCH-564): the role scanner of the kind trivy-db, the container database of a pod of vuln-scanner-trivy. It asks the
-// scan listener of packages which database is in use, reads the layer of a database its pod does not hold through the same listener with
-// the pod's certificate and no token, hashes it while it unpacks it (imagescan.UnpackDatabase, the code the worker used before), and
-// renames the directory <dir>/<64 hex> into place only when it is complete. The scanner's container mounts the directory read-only, so no
+// architecture.md Q-ARCH-564): the role scanner of the kind trivy-db or grype-db, the container database of a pod of vuln-scanner-trivy or
+// vuln-scanner-grype (R-VULN-057). It asks the scan listener of packages which database is in use, reads the bytes of a database its pod
+// does not hold through the same listener with the pod's certificate and no token, hashes them while it writes them (the tool's
+// imagescan.DatabaseFormat: Trivy's layer unpacked by Quader, Grype's archive imported by Grype once its bytes are checked), and renames
+// the directory <dir>/<64 hex> into place only when it is complete. The scanner's container mounts the directory read-only, so no
 // analysis and no detection can change what judges the next image. It keeps the newest database and the one before it, for calls that
 // name the previous one while the worker has not read the new one; it removes the older ones before it unpacks a new one. It holds the
 // pod's TLS pair and the internal CA and writes nothing but its directory.
@@ -50,8 +51,10 @@ type Listener struct {
 // Options configure [New].
 type Options struct {
 	Listener Listener
-	// Dir is vulnerabilities.images.database.dir, the volume trivy-db of the pod.
+	// Dir is vulnerabilities.images.database.dir, the database volume of the pod.
 	Dir string
+	// Format is the active tool's database (R-VULN-057); nil is Trivy's.
+	Format imagescan.DatabaseFormat
 	// Budget is the room of the databases' files in Dir (vulnerabilities.images.database.dir_budget; the chart sets it to the volume's
 	// size, vulnScannerTrivy.database.sizeLimit). The sizes of the two files of a database are held from the archive's headers before a
 	// byte is written.
@@ -103,6 +106,9 @@ func New(o Options) (*Loader, error) {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
+	if o.Format == nil {
+		o.Format = imagescan.TrivyDatabase{}
+	}
 	l := &Loader{o: o, http: o.HTTP, held: map[string]int64{}}
 	if l.http == nil {
 		l.http = outbound.LinkClient(outbound.LinkOptions{TLS: o.Listener.TLS})
@@ -133,7 +139,7 @@ func (l *Loader) scan() error {
 				return fmt.Errorf("the leftover %s of an interrupted load: %w", path, err)
 			}
 		case e.IsDir() && imagescan.ValidDigest("sha256:"+e.Name()):
-			if _, ok := imagescan.DatabaseIn(path); !ok {
+			if _, ok := l.o.Format.In(path); !ok {
 				if err := os.RemoveAll(path); err != nil {
 					return err
 				}
@@ -211,11 +217,11 @@ func (l *Loader) Once(ctx context.Context) error {
 	}
 	lctx, cancel := context.WithTimeout(ctx, l.o.Timeout)
 	defer cancel()
-	return l.load(lctx, listing.Digest)
+	return l.load(lctx, listing.Digest, listing.Size)
 }
 
 // noneInUse logs, once per stretch of rounds whose listing names no database, that the installation has none in use, so that a pod's log
-// says why it detects nothing: the main installation has not recorded one (its task vuln-sync-trivy-db has not run, or failed). A listing
+// says why it detects nothing: the main installation has not recorded one (its task vuln-sync-<tool>-db has not run, or failed). A listing
 // that names one ends the stretch; the next that names none logs again.
 func (l *Loader) noneInUse(none bool) {
 	l.mu.Lock()
@@ -223,18 +229,18 @@ func (l *Loader) noneInUse(none bool) {
 	l.toldNone = none
 	l.mu.Unlock()
 	if tell {
-		l.o.Log.Info("the installation names no vulnerability database in use yet, so this pod detects nothing; the loader asks again until the task vuln-sync-trivy-db of the installation records one",
+		l.o.Log.Info("the installation names no vulnerability database in use yet, so this pod detects nothing; the loader asks again until the task vuln-sync-"+l.o.Format.Tool()+"-db of the installation records one",
 			"every", l.o.PollBefore.String())
 	}
 }
 
 // load makes the directory hold the database digest. The databases older than the newest go first; a database that does not fit beside
 // the newest replaces it, and detections answer database_loading meanwhile.
-func (l *Loader) load(ctx context.Context, digest string) error {
+func (l *Loader) load(ctx context.Context, digest string, size int64) error {
 	hex := strings.TrimPrefix(digest, "sha256:")
 	l.dropOlder()
 	started := time.Now()
-	u, err := l.unpack(ctx, digest)
+	u, err := l.unpack(ctx, digest, size)
 	if errors.Is(err, errNoRoom) {
 		newest := l.Held()
 		if len(newest) == 0 {
@@ -245,7 +251,7 @@ func (l *Loader) load(ctx context.Context, digest string) error {
 		if rerr := l.remove(newest[0]); rerr != nil {
 			return rerr
 		}
-		u, err = l.unpack(ctx, digest)
+		u, err = l.unpack(ctx, digest, size)
 	}
 	if err != nil {
 		return err
@@ -262,8 +268,8 @@ func (l *Loader) load(ctx context.Context, digest string) error {
 // errNoRoom is a database whose files do not fit the room left beside the databases the directory holds.
 var errNoRoom = errors.New("the database's volume has no room for the database")
 
-// unpack reads the layer and unpacks it into a directory of its own, renamed to <dir>/<64 hex> once it is complete and checked.
-func (l *Loader) unpack(ctx context.Context, digest string) (imagescan.Unpacked, error) {
+// unpack reads the database's bytes and loads them into a directory of its own, renamed to <dir>/<64 hex> once it is complete and checked.
+func (l *Loader) unpack(ctx context.Context, digest string, size int64) (imagescan.Unpacked, error) {
 	hex := strings.TrimPrefix(digest, "sha256:")
 	tmp, err := os.MkdirTemp(l.o.Dir, unpackPrefix)
 	if err != nil {
@@ -280,7 +286,7 @@ func (l *Loader) unpack(ctx context.Context, digest string) (imagescan.Unpacked,
 		return imagescan.Unpacked{}, err
 	}
 	defer func() { _ = body.Close() }()
-	u, err := imagescan.UnpackDatabase(ctx, body, digest, tmp, l.hold)
+	u, err := l.o.Format.Load(ctx, body, digest, size, tmp, l.hold)
 	if err != nil {
 		return imagescan.Unpacked{}, err
 	}
@@ -353,7 +359,7 @@ func (l *Loader) byAgeLocked() []string {
 	}
 	var all []db
 	for hex := range l.held {
-		at, _ := imagescan.LoadedAt(filepath.Join(l.o.Dir, hex))
+		at, _ := l.o.Format.LoadedAt(filepath.Join(l.o.Dir, hex))
 		all = append(all, db{hex, at})
 	}
 	sort.Slice(all, func(i, j int) bool {
@@ -381,7 +387,7 @@ func (l *Loader) newestLocked(skip string) string {
 
 // listing reads which database is in use.
 func (l *Loader) listing(ctx context.Context) (imagescan.DatabaseListing, error) {
-	res, err := l.get(ctx, registrytoken.TrivyDatabasePath)
+	res, err := l.get(ctx, registrytoken.ScannerDatabasePath(l.o.Format.Tool()))
 	if err != nil {
 		return imagescan.DatabaseListing{}, err
 	}
@@ -396,7 +402,7 @@ func (l *Loader) listing(ctx context.Context) (imagescan.DatabaseListing, error)
 // layer opens the layer of digest; the caller closes it. A layer the listener does not serve (no longer in use, or not held by its
 // repository) is an error the next round may not have.
 func (l *Loader) layer(ctx context.Context, digest string) (io.ReadCloser, error) {
-	res, err := l.get(ctx, registrytoken.TrivyDatabasePath+"/"+digest)
+	res, err := l.get(ctx, registrytoken.ScannerDatabasePath(l.o.Format.Tool())+"/"+digest)
 	if err != nil {
 		return nil, err
 	}

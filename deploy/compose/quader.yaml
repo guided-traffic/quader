@@ -13,7 +13,7 @@ server:
   internal_tls:
     ca_file: /var/run/secrets/quader/tls/ca.crt
   # The names the scan listener admits in a client certificate: the units of the role scanner.
-  scan_clients: [vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam]
+  scan_clients: [vuln-scanner-grype, malware-scanner-clamav, malware-updater-freshclam]
 database:
   host: postgres
   name: quader
@@ -54,13 +54,13 @@ proxy:
 vulnerabilities:
   images:
     scanner:
-      url: https://vuln-scanner-trivy:8080
-      server_name: vuln-scanner-trivy
+      url: https://vuln-scanner-grype:8080
+      server_name: vuln-scanner-grype
       client_name: quader                # the server calls the scanner with its own pair
     registry:
       url: https://quader:8082           # the scan listener
       server_name: quader
-      client_name: vuln-scanner-trivy
+      client_name: vuln-scanner-grype
 malware:
   enabled: false                         # true with the profile malware-scan (compose.yaml); off, nothing is scanned and nothing waits
   scanner:

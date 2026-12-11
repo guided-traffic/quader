@@ -71,7 +71,7 @@ func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 		if _, err := short.Verify(tok.Reveal(), ScanEndpoint, t0.Add(time.Second)); !errors.Is(err, ErrLifetime) {
 			t.Fatalf("a span above the verifier's read_timeout: %v", err)
 		}
-		images, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(time.Hour)
+		images, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(time.Hour, "trivy")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +88,7 @@ func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 		}
 	})
 	t.Run("a signer for both kinds keeps both bounds", func(t *testing.T) {
-		both, err := blobSigner(t).ForScans(5 * time.Minute)
+		both, err := blobSigner(t).ForScans(5*time.Minute, "trivy")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +106,7 @@ func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 // Q-MAL-26: a blob token outside its rule is refused when it is issued and, signed by a holder of the key ring that skipped the
 // check, when it is verified; an image's scan token cannot carry a repository of its own.
 func TestR_MAL_006_ABlobTokenOutsideItsRuleIsRefused(t *testing.T) {
-	s, err := blobSigner(t).ForScans(10 * time.Minute)
+	s, err := blobSigner(t).ForScans(10*time.Minute, "trivy")
 	if err != nil {
 		t.Fatal(err)
 	}

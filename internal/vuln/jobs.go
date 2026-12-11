@@ -26,9 +26,11 @@ const (
 	// during a run waits as the one job behind it, Q-VULN-18).
 	KindRescan = "vuln-rescan"
 	// KindImageScan works off the manifests of images that are due (R-VULN-034): queue vuln, dedup key DedupImageScan, coalesce (the work
-	// is read from a table). KindSyncTrivyDB imports the analyser's vulnerability database (R-VULN-035): queue vuln, exclusive, MaxAttempts 1.
+	// is read from a table). KindSyncTrivyDB imports the analyser's vulnerability database (R-VULN-035): queue vuln, exclusive, MaxAttempts 1;
+	// KindSyncGrypeDB is the same for Grype's (R-VULN-057). Each skips while the installation runs the other tool.
 	KindImageScan   = "vuln-image-scan"
 	KindSyncTrivyDB = "vuln-sync-trivy-db"
+	KindSyncGrypeDB = "vuln-sync-grype-db"
 	// KindFindingsRetention deletes resolved findings past their retention (work package B): queue maintenance.
 	KindFindingsRetention = "vuln-findings-retention"
 	// KindDismissalExpiry returns the dismissed findings whose end passed to the status they had before (R-VULN-031): queue
@@ -79,6 +81,7 @@ const (
 	TaskFindingsRetention = KindFindingsRetention
 	TaskImageScan         = KindImageScan
 	TaskSyncTrivyDB       = KindSyncTrivyDB
+	TaskSyncGrypeDB       = KindSyncGrypeDB
 	TaskDismissalExpiry   = KindDismissalExpiry
 
 	DefaultSyncOSVSchedule           = "*/15 * * * *"
@@ -88,6 +91,7 @@ const (
 	DefaultFindingsRetentionSchedule = "50 3 * * *"
 	DefaultImageScanSchedule         = "*/5 * * * *"
 	DefaultSyncTrivyDBSchedule       = "23 */6 * * *"
+	DefaultSyncGrypeDBSchedule       = "53 */6 * * *"
 	DefaultDismissalExpirySchedule   = "13 * * * *"
 )
 
@@ -109,6 +113,7 @@ func TaskDefaults() []TaskDefault {
 		{TaskFindingsRetention, DefaultFindingsRetentionSchedule, ""},
 		{TaskImageScan, DefaultImageScanSchedule, DedupImageScan},
 		{TaskSyncTrivyDB, DefaultSyncTrivyDBSchedule, ""},
+		{TaskSyncGrypeDB, DefaultSyncGrypeDBSchedule, ""},
 		{TaskDismissalExpiry, DefaultDismissalExpirySchedule, ""},
 	}
 }

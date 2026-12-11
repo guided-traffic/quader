@@ -115,7 +115,7 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 		}
 		out.sync, out.states = sv, sv.States()
 	} else {
-		out.states = vsync.NewStates(in.db, in.caches, vcfg.StaleAfter, time.Now, a.log.With("component", "vulnerabilities"))
+		out.states = vsync.NewStates(in.db, in.caches, vcfg.StaleAfter, a.imageTool(), time.Now, a.log.With("component", "vulnerabilities"))
 	}
 	if o := a.o.Vuln; o != nil && o.States != nil {
 		out.states = o.States
@@ -166,7 +166,7 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 			return internal, err
 		},
 		Enabled: vcfg.Enabled, Enforcement: vuln.Enforcement(vcfg.Enforcement),
-		States: out.states, Evaluator: out.evaluator, Names: store.NewEnforce(in.db), Metrics: m, Audit: in.rec, Images: store.NewImages(in.db),
+		States: out.states, Evaluator: out.evaluator, Names: store.NewEnforce(in.db), Metrics: m, Audit: in.rec, Images: store.NewImages(in.db, a.imageTool()),
 		BaseURL: a.cfg.Server.BaseURL, Log: a.log.With("component", "vuln-enforce"),
 	})
 	return out, nil

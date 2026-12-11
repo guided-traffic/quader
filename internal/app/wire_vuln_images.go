@@ -55,9 +55,12 @@ func (a *App) wireVulnImages(ctx context.Context, in infra, m *vmetrics.Metrics,
 		return nil
 	}
 	log := a.log.With("component", "vuln-images")
-	rows := store.NewImages(in.db)
+	rows := store.NewImages(in.db, a.imageTool())
 	// The database in use is the source state's; the worker only checks that its repository holds the layer (R-VULN-044, R-VULN-048).
-	var database imagescan.Database = databaseInUse{a: a, rows: rows, repo: images.Database.Repository, image: images.Database.Image}
+	var database imagescan.Database = databaseInUse{
+		a: a, rows: rows, repo: images.Database.Repository, image: images.Database.Image,
+		grype: a.imageTool() == config.ScannerToolGrype,
+	}
 	if override := a.o.Vuln; override != nil && override.ImageDatabase != nil {
 		database = override.ImageDatabase
 	}
@@ -73,7 +76,11 @@ func (a *App) wireVulnImages(ctx context.Context, in infra, m *vmetrics.Metrics,
 	if in.queue != nil {
 		queue := in.queue
 		wakeDatabase = func(ctx context.Context, tx meta.Tx) error {
-			_, err := queue.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: vuln.KindSyncTrivyDB, DedupKey: vuln.TaskSyncTrivyDB})
+			kind := vuln.KindSyncTrivyDB
+			if a.imageTool() == config.ScannerToolGrype {
+				kind = vuln.KindSyncGrypeDB
+			}
+			_, err := queue.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: kind, DedupKey: kind})
 			return err
 		}
 		enqueue = func(ctx context.Context, tx meta.Tx, delay time.Duration) error {
@@ -146,10 +153,18 @@ func (a *App) registerVulnImageJobs(r *jobs.Registry) {
 		}
 		return area.sync.RunTrivyDB(ctx, run, run.ID)
 	}
+	grypeDB := func(ctx context.Context, run *jobs.Run) error {
+		area := part[vulnArea](a.parts)
+		if area.sync == nil {
+			return run.SetResult(map[string]string{"skipped": "the vulnerability database is not synced on this replica"})
+		}
+		return area.sync.RunGrypeDB(ctx, run)
+	}
 	r.RegisterKind(vuln.KindImageScan, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Coalesce, MaxAttempts: 3, Handler: scan})
 	r.RegisterKind(vuln.KindSyncTrivyDB, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: db})
+	r.RegisterKind(vuln.KindSyncGrypeDB, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: grypeDB})
 	for _, td := range vuln.TaskDefaults() {
-		if td.Name == vuln.TaskImageScan || td.Name == vuln.TaskSyncTrivyDB {
+		if td.Name == vuln.TaskImageScan || td.Name == vuln.TaskSyncTrivyDB || td.Name == vuln.TaskSyncGrypeDB {
 			r.RegisterTask(td.Name, a.vulnTaskSpec(td))
 		}
 	}

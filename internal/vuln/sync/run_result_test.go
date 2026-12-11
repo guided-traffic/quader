@@ -35,3 +35,25 @@ func TestR_OPS_019_TheResultOfTheOSVSyncIsAnObject(t *testing.T) {
 		t.Fatalf("%s: %v", raw, err)
 	}
 }
+
+// R-VULN-057: each tool's database task skips in an installation of the other tool, and touches no row: Trivy's task finds no image of its
+// database in Grype's repository, and would otherwise record a failure every sixth hour.
+func TestR_VULN_057_TheOtherToolsDatabaseTaskSkips(t *testing.T) {
+	for _, c := range []struct{ tool, other string }{{"grype", "trivy"}, {"trivy", "grype"}} {
+		cfg := config.Vulnerabilities{Enabled: true}
+		cfg.Images.Enabled = true
+		cfg.Images.Scanner.Tool = c.tool
+		s := &Service{o: Options{Config: cfg}}
+		run := &resultRun{}
+		var err error
+		if c.other == "trivy" {
+			err = s.RunTrivyDB(context.Background(), run, "job")
+		} else {
+			err = s.RunGrypeDB(context.Background(), run)
+		}
+		got, _ := run.result.(map[string]string)
+		if err != nil || got["skipped"] != "the image scanning runs "+c.tool {
+			t.Fatalf("%s's task with the tool %s: %v %v", c.other, c.tool, run.result, err)
+		}
+	}
+}

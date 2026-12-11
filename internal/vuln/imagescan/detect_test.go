@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -100,9 +101,18 @@ func testDetectCall(t *testing.T) DetectCall {
 	}
 }
 
-// report answers a detection as the scanner does, with the headers given.
+// reportAnswer answers a detection as a scanner of Trivy does, with the headers given.
 func reportAnswer(db, analyser, body string) func(w http.ResponseWriter, r *http.Request) {
+	return toolReportAnswer(ToolTrivy, db, analyser, body, nil)
+}
+
+// toolReportAnswer answers a detection as a scanner of the tool does, with the headers given and the extra ones.
+func toolReportAnswer(tool, db, analyser, body string, extra map[string]string) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, _ *http.Request) {
+		for k, v := range extra {
+			w.Header().Set(k, v)
+		}
+		w.Header().Set(AnalyserHeader, tool)
 		w.Header().Set("Content-Type", ReportMediaType)
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set(DatabaseHeader, db)
@@ -139,6 +149,7 @@ func TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait(t *testin
 		{"another database", reportAnswer("sha256:"+strings.Repeat("0", 64), testAnalyser, "not a report"), CodeAnalyserFailed, true, 0, false},
 		{"another analyser version", reportAnswer(testDB, "0.78.0", "not a report"), CodeAnalyserFailed, true, 0, false},
 		{"a report of another schema", reportAnswer(testDB, testAnalyser, `{"SchemaVersion":3}`), CodeAnalyserFailed, true, 0, false},
+		{"a report of another tool", toolReportAnswer(ToolGrype, testDB, testAnalyser, goodReport, nil), CodeAnalyserFailed, true, 0, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -155,6 +166,7 @@ func TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait(t *testin
 		s := newScannerStub(t)
 		s.answer = func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set(AnalyserHeader, ToolTrivy)
 			w.Header().Set(DatabaseHeader, testDB)
 			w.Header().Set(AnalyserVersionHeader, testAnalyser)
 			_, _ = w.Write([]byte(goodReport))
@@ -190,6 +202,36 @@ func TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait(t *testin
 		}
 		if !bytes.Equal(body, call.Analysis) || got.Header.Get("Content-Encoding") != "gzip" || got.Header.Get("Authorization") != "" {
 			t.Fatalf("the body is not the stored gzip, or the call carries a credential: %v", got.Header)
+		}
+	})
+	t.Run("a scanner of Grype: its report is read as Grype's, the end of the distribution's support from its header (R-VULN-057)", func(t *testing.T) {
+		report, err := os.ReadFile("testdata/grype/alpine-3.12.report.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := newScannerStub(t)
+		s.answer = toolReportAnswer(ToolGrype, testDB, testAnalyser, string(report), map[string]string{DistributionEOLHeader: "true"})
+		c := s.client(t)
+		c.o.Tool = ToolGrype
+		det, err := c.Detect(t.Context(), testDetectCall(t))
+		if err != nil || det.OSFamily != "alpine" || len(det.Advisories) != 21 || !det.EOSL || det.Analyser != testAnalyser {
+			t.Fatalf("%+v %v", det, err)
+		}
+		// Trivy's report on a scanner of Grype is refused: no report is read as the other tool's.
+		s.answer = toolReportAnswer(ToolGrype, testDB, testAnalyser, goodReport, nil)
+		if _, err := c.Detect(t.Context(), testDetectCall(t)); !isCode(err, CodeAnalyserFailed) {
+			t.Fatalf("%v", err)
+		}
+	})
+	t.Run("422 distribution_unsupported is terminal: the analysis names a distribution the database does not know (R-VULN-057)", func(t *testing.T) {
+		s := newScannerStub(t)
+		s.answer = problem(422, CodeDistributionUnsupported, true)
+		c := s.client(t)
+		c.o.Tool = ToolGrype
+		_, err := c.Detect(t.Context(), testDetectCall(t))
+		var se *ScanError
+		if !errors.As(err, &se) || se.Code != CodeDistributionUnsupported || !se.Terminal || se.Defer != 0 || se.RefusedAnalysis {
+			t.Fatalf("%v (%+v)", err, se)
 		}
 	})
 	t.Run("database_loading is tried three times, each on a new connection", func(t *testing.T) {

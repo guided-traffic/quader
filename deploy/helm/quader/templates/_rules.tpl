@@ -28,7 +28,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
 */}}
 {{- define "quader.rules.all" -}}
 {{- $ns := printf "namespace=%q" .Release.Namespace -}}
-{{- $roles := printf "%s-(api|packages|worker|vuln-scanner-trivy|malware-scanner-clamav)(-.*)?" (include "quader.fullname" .) -}}
+{{- $roles := printf "%s-(api|packages|worker|vuln-scanner-grype|vuln-scanner-trivy|malware-scanner-clamav)(-.*)?" (include "quader.fullname" .) -}}
 {{- $stale := include "quader.seconds" (dig "vulnerabilities" "stale_after" "24h" .Values.config) -}}
 {{- $interval := include "quader.seconds" (dig "backup" "expected_interval" "24h" .Values.config) -}}
 {{- $verifyInterval := include "quader.seconds" (dig "backup" "verify_expected_interval" "24h" .Values.config) -}}
@@ -161,7 +161,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: The spool of a replica is more than 90 percent used.
-    description: What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). On api, packages and worker the spool holds running uploads, and new uploads are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end.
+    description: What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). On api, packages and worker the spool holds running uploads, and new uploads are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end.
 - alert: QuaderTLSCertificateExpiring
   expr: min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds{ {{ $ns }} }) - time() < 14 * 86400 > 0
   for: 1h
@@ -248,7 +248,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     summary: An evaluation of the stored packages against the advisory data failed, and none succeeded within six hours.
     description: The job vuln-evaluate spent its attempts or lost its worker (R-VULN-011, R-VULN-024). Findings stay on the advisory data of the last evaluation that finished, and the packages it was to evaluate stay pending. The job list on System status names the job's error; the worker log names what it failed on.
 - alert: QuaderVulnerabilitySyncWorkerLost
-  expr: sum by (kind) (increase(quader_jobs_completed_total{ {{ $ns }},kind=~"vuln-sync-osv|vuln-sync-osv-full|vuln-sync-kev|vuln-sync-eol|vuln-sync-trivy-db",outcome="reaped" }[6h])) > 0 unless on (kind) (sum by (kind) (increase(quader_jobs_completed_total{ {{ $ns }},kind=~"vuln-sync-osv|vuln-sync-osv-full|vuln-sync-kev|vuln-sync-eol|vuln-sync-trivy-db",outcome="succeeded" }[6h])) > 0)
+  expr: sum by (kind) (increase(quader_jobs_completed_total{ {{ $ns }},kind=~"vuln-sync-osv|vuln-sync-osv-full|vuln-sync-kev|vuln-sync-eol|vuln-sync-trivy-db|vuln-sync-grype-db",outcome="reaped" }[6h])) > 0 unless on (kind) (sum by (kind) (increase(quader_jobs_completed_total{ {{ $ns }},kind=~"vuln-sync-osv|vuln-sync-osv-full|vuln-sync-kev|vuln-sync-eol|vuln-sync-trivy-db|vuln-sync-grype-db",outcome="succeeded" }[6h])) > 0)
   labels:
     severity: warning
   annotations:

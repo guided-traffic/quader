@@ -9,25 +9,28 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/observability/health"
 	"github.com/guided-traffic/quader/internal/vuln/dbloader"
+	"github.com/guided-traffic/quader/internal/vuln/imagescan"
 )
 
-// The loader of the image scanner's database: the role scanner of the kind trivy-db (process.scanner_kind, architecture.md R-ARCH-036,
-// Q-ARCH-564; vulnerability-scanning.md R-VULN-049), the container database of a pod of vuln-scanner-trivy. It builds the area scanner
+// The loader of the image scanner's database: the role scanner of the kind trivy-db or grype-db (process.scanner_kind, architecture.md
+// R-ARCH-036, Q-ARCH-564; vulnerability-scanning.md R-VULN-049, R-VULN-057), the container database of a pod of vuln-scanner-<tool>. It builds the area scanner
 // with the loader alone: it reads the database in use from the scan listener's database routes with the pod's pair and writes it into
 // the directory the scanner's container mounts read-only. It opens no listener but the operations listener (the chart's :8083), reports
-// nothing of itself (the scanner of the pod reports the database), and logs as the unit, vuln-scanner-trivy (Q-HA-373). The role all
+// nothing of itself (the scanner of the pod reports the database), and logs as the unit, vuln-scanner-<tool> (Q-HA-373). The role all
 // builds none of it.
 
-// isTrivyLoader reports whether the process is the loader of the image scanner's database.
-func (a *App) isTrivyLoader() bool {
-	return a.id.Role == config.RoleScanner && a.cfg.Process.ScannerKind == config.ScannerKindTrivyDB
+// isImageLoader reports whether the process is the loader of the image scanner's database.
+func (a *App) isImageLoader() bool {
+	k := a.cfg.Process.ScannerKind
+	return a.id.Role == config.RoleScanner && (k == config.ScannerKindTrivyDB || k == config.ScannerKindGrypeDB)
 }
 
-// wireTrivyLoader builds the area scanner of the loader.
-func (a *App) wireTrivyLoader(ctx context.Context) (scannerArea, error) {
+// wireImageLoader builds the area scanner of the loader.
+func (a *App) wireImageLoader(ctx context.Context) (scannerArea, error) {
 	images := a.cfg.Vulnerabilities.Images
-	log := a.log.With("component", unitVulnScannerTrivy)
-	out := scannerArea{}
+	tool := a.imageTool()
+	log := a.log.With("component", vulnScannerUnit(tool))
+	out := scannerArea{tool: tool}
 	serverName := images.Registry.ServerName
 	if serverName == "" {
 		serverName = hostOf(images.Registry.URL)
@@ -42,6 +45,7 @@ func (a *App) wireTrivyLoader(ctx context.Context) (scannerArea, error) {
 	}
 	o := dbloader.Options{
 		Listener: listener, Dir: images.Database.Dir, Budget: int64(images.Database.DirBudget), Timeout: images.Database.Timeout, Log: log,
+		Format: imagescan.FormatOf(tool, images.Binary),
 	}
 	if ov := a.o.Vuln; ov != nil && ov.LoaderPoll > 0 {
 		o.PollBefore, o.PollAfter = ov.LoaderPoll, ov.LoaderPoll
@@ -52,10 +56,10 @@ func (a *App) wireTrivyLoader(ctx context.Context) (scannerArea, error) {
 	if err := a.startComponent(ctx, &scannerComponent{area: out}); err != nil {
 		return scannerArea{}, err
 	}
-	if err := a.startComponent(ctx, &trivyLoaderLoop{l: out.loader}); err != nil {
+	if err := a.startComponent(ctx, &trivyLoaderLoop{l: out.loader, unit: vulnScannerUnit(tool)}); err != nil {
 		return scannerArea{}, err
 	}
-	a.health.AddReadiness(checkVulnScannerTrivy, a.trivyLoaderReady(out), false)
+	a.health.AddReadiness(vulnScannerCheck(tool), a.trivyLoaderReady(out), false)
 	return out, nil
 }
 
@@ -80,11 +84,12 @@ func (a *App) trivyLoaderReady(s scannerArea) health.CheckFunc {
 // probes wait for neither the scan listener nor the object store behind it.
 type trivyLoaderLoop struct {
 	l      *dbloader.Loader
+	unit   string
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
 
-func (c *trivyLoaderLoop) Name() string { return unitVulnScannerTrivy + "-database" }
+func (c *trivyLoaderLoop) Name() string { return c.unit + "-database" }
 
 func (c *trivyLoaderLoop) Start(ctx context.Context) error {
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))

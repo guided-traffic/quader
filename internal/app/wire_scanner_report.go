@@ -141,7 +141,7 @@ func failingReason(snap health.Snapshot) string {
 func (a *App) scannerKindOf() func(*http.Request) string {
 	names := map[string]string{}
 	if n := a.cfg.Vulnerabilities.Images.Registry.ClientName; n != "" {
-		names[n] = config.ScannerKindTrivy
+		names[n], _ = config.ScannerKinds(a.imageTool()) // the image scanner of the installation's tool (R-VULN-057)
 	}
 	if n := a.cfg.Malware.ScanListener.ClientName; n != "" {
 		names[n] = config.ScannerKindClamav
@@ -243,8 +243,9 @@ func scannerKinds(cfg *config.Config) []gen.ScannerKind {
 	}
 	out := []gen.ScannerKind{}
 	if v := cfg.Vulnerabilities; v.Enabled && v.Images.Enabled {
+		tool := imageToolOf(cfg)
 		out = append(out, gen.ScannerKind{
-			Kind: gen.ScannerKindKindTrivy, Deployment: "vuln-scanner-trivy", Purpose: gen.Vuln, Tool: "Trivy",
+			Kind: gen.ScannerKindKind(tool), Deployment: vulnScannerUnit(tool), Purpose: gen.Vuln, Tool: vulnScannerToolName(tool),
 			Replicas: mode(v.Images.Scanner.URL, v.Images.Registry.ClientName),
 		})
 	}

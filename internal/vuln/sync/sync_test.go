@@ -176,7 +176,7 @@ func TestR_VULN_027_StatesAreReadOncePerChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	s := newStates(nil, reg, 24*time.Hour, func() time.Time { return now }, slog.New(slog.DiscardHandler))
+	s := newStates(nil, reg, 24*time.Hour, "", func() time.Time { return now }, slog.New(slog.DiscardHandler))
 	reads := 0
 	rows := []store.StateSummary{{Ecosystem: "npm", Complete: true, DataEpoch: 3, SyncedAt: now.Add(-time.Hour)}, {Ecosystem: "NuGet", DataEpoch: 0}}
 	var fail error

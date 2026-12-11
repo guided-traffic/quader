@@ -51,12 +51,12 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	v.Images.Enabled = true
 	found := false
 	for _, s := range vulnFactsFrom(v, rows, now).Sources {
-		if string(s.Source) == "trivy" {
+		if string(s.Source) == "grype" {
 			found = s.Ecosystem == "OCI" && s.Mode == gen.VulnerabilityDataFactsSourcesModeRepository && s.State == "empty"
 		}
 	}
 	if !found {
-		t.Error("the image scanning's database is not a source of the block, or not trivy/OCI in the mode repository")
+		t.Error("the image scanning's database is not a source of the block, or not grype/OCI in the mode repository")
 	}
 	v.Images.Enabled = false
 	v.Enabled = false

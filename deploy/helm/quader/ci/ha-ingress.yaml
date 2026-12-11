@@ -114,7 +114,7 @@ tls:
     api: quader-tls-api
     packages: quader-tls-packages
     worker: quader-tls-worker
-    vuln-scanner-trivy: quader-tls-vuln-scanner-trivy
+    vuln-scanner-grype: quader-tls-vuln-scanner-grype
     malware-scanner-clamav: quader-tls-malware-scanner-clamav
     malware-updater-freshclam: quader-tls-malware-updater-freshclam
   minVersion: "1.3"

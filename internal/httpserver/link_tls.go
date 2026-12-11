@@ -30,6 +30,7 @@ import (
 // does its link to the updater (R-MAL-032); the scanner's pull and the updater's seed name the scan listener of packages.
 const (
 	LinkVulnScannerTrivy        = "vuln-scanner-trivy"
+	LinkVulnScannerGrype        = "vuln-scanner-grype"
 	LinkMalwareScannerClamav    = "malware-scanner-clamav"
 	LinkMalwareUpdaterFreshclam = "malware-updater-freshclam"
 	LinkScan                    = "scan"

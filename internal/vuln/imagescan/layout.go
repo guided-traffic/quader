@@ -109,6 +109,8 @@ type Contents struct {
 	// JavaArchives says that a layer holds a regular file named *.jar, *.war, *.ear or *.par. The analysis skips them (javaArchives,
 	// H-810), so its list names none of the Java libraries inside them and an absence of findings does not cover them.
 	JavaArchives bool
+	// Uncompressed is what the layers decompress to, together: the room Grype's analysis takes in its working directory (RoomOf).
+	Uncompressed int64
 }
 
 // BuildLayout writes the manifest, its config and its layers as an OCI layout under dir, verifying every blob against its digest and
@@ -313,6 +315,7 @@ func checkLayer(ctx context.Context, path string, budget *entryBudget, seen *Con
 			return err
 		}
 	}
+	seen.Uncompressed += budget.bytes - counter.left
 	budget.bytes = counter.left
 	return nil
 }

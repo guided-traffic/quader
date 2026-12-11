@@ -1,40 +1,45 @@
 {{- /*
-The image scanning's scanner, the kind vuln-scanner-trivy of the role scanner (R-HA-065, R-HA-066, R-HA-070, ADR-212, ADR-229, Q-HA-372):
-<fullname>-vuln-scanner-trivy runs "quader serve --role scanner" and analyses container images and detects their stored analyses with
-Trivy for the worker. Its second container, database, runs the same image as the loader of Trivy's database (the kind trivy-db,
-R-VULN-049, Q-HA-379): it reads the database in use from the scan listener with the pod's pair into the volume trivy-db, which the
-container quader mounts read-only, so no analysis and no detection can change what judges the next image (Q-VULN-196). The analyser
-itself comes from its own image (trivy.image, the pin TRIVY_IMAGE): the init container trivy copies its binary into the volume trivy-bin,
-which quader mounts read-only at /opt/trivy, where vulnerabilities.images.binary points (R-HA-070, Q-HA-378); the release image holds
-none. The pod holds no secret of PostgreSQL, the object store or Valkey and no key of the key ring: its volumes are the spool, a /tmp per
-container, the configuration file, its own Secret (R-HA-063: the pair it serves and presents, and the internal CA in the same volume),
-trivy-db and trivy-bin, and nothing else; none of the shared extras (extraEnv, extraEnvFrom, extraVolumes, extraVolumeMounts) reaches it (Q-HA-321). It runs under
-an account of its own, <fullname>-vuln-scanner-trivy, that holds nothing (no token, no RBAC, no annotation; quader.unitServiceAccount):
-the chart's account may carry a cloud identity of the object store, the namespace's default whatever the cluster binds to it, and the
-scanner calls no API.
+The image scanning's scanner, the kind vuln-scanner-<tool> of the role scanner (R-HA-065, R-HA-066, R-HA-070, ADR-212, ADR-229, Q-HA-372,
+R-VULN-057): one Deployment for the installation's tool, config.vulnerabilities.images.scanner.tool, grype (the default) or trivy, and none
+for the other. <fullname>-vuln-scanner-grype runs "quader serve --role scanner" of the kind grype: it analyses container images with Syft and
+detects their stored analyses with Grype, both through the program quader-grype of the release image (ADR-373), which keeps one detector per
+database open (ADR-371). <fullname>-vuln-scanner-trivy runs the kind trivy with Trivy, whose binary the init container trivy copies from its
+own image (trivy.image, the pin TRIVY_IMAGE) into the volume trivy-bin, mounted read-only at /opt/trivy (R-HA-070, Q-HA-378). The second
+container, database, runs the same image as the loader of the tool's database (the kind grype-db or trivy-db, R-VULN-049, Q-HA-379): it
+reads the database in use from the scan listener with the pod's pair into the volume <tool>-db, which the container quader mounts read-only,
+so no analysis and no detection can change what judges the next image (Q-VULN-196). The pod holds no secret of PostgreSQL, the object store
+or Valkey and no key of the key ring: its volumes are the spool, a /tmp per container, the configuration file, its own Secret (R-HA-063: the
+pair it serves and presents, and the internal CA in the same volume), <tool>-db and, for Trivy, trivy-bin, and nothing else; none of the
+shared extras (extraEnv, extraEnvFrom, extraVolumes, extraVolumeMounts) reaches it (Q-HA-321). It runs under an account of its own,
+<fullname>-vuln-scanner-<tool>, that holds nothing (no token, no RBAC, no annotation; quader.unitServiceAccount): the chart's account may
+carry a cloud identity of the object store, the namespace's default whatever the cluster binds to it, and the scanner calls no API. Its
+values are the block of its tool, vulnScannerGrype or vulnScannerTrivy.
 
-Beside the Deployment: its PodDisruptionBudget and autoscaler, the two ClusterIP Services of the links (<fullname>-vuln-scanner-trivy on
+Beside the Deployment: its PodDisruptionBudget and autoscaler, the two ClusterIP Services of the links (<fullname>-vuln-scanner-<tool> on
 8080, <fullname>-packages-scan on 8082 of the main packages pods, Q-HA-319, rendered while either scanning is on), and its NetworkPolicy
 of ingress rules only (ADR-154): the scanner admits 8080 from the worker Deployment that claims the queue vuln (Q-HA-320) and 8081 from
 the ops peers; the loader's operations port 8083 gets no rule, only the kubelet's probe reaches it. The rule of the main packages pods
 that admits 8082 from the scanner's pods, the loader's reads included, is one rule more of their own policy (templates/networkpolicy.yaml,
-quader.scanListenRule). Nothing is rendered while the image scanning is off.
+quader.scanListenRule). The scanner's pods reach nothing else: the database comes through the scan listener, and only the worker fetches
+Grype's from its publisher (grype.anchore.io:443, vuln-sync-grype-db). Nothing is rendered while the image scanning is off.
 */ -}}
 {{- if include "quader.imageScanOn" . }}
 {{- $ := . }}
-{{- $r := .Values.vulnScannerTrivy }}
+{{- $tool := include "quader.vulnTool" . }}
+{{- $unit := include "quader.vulnUnit" . }}
+{{- $r := index .Values (include "quader.vulnValuesKey" .) }}
 {{- $fullname := include "quader.fullname" . }}
-{{- $ctx := dict "root" $ "role" "vuln-scanner-trivy" "r" $r "pool" "" }}
-{{- $tlsSecret := include "quader.tlsSecret" (dict "root" . "kind" "vuln-scanner-trivy") }}
+{{- $ctx := dict "root" $ "role" $unit "r" $r "pool" "" }}
+{{- $tlsSecret := include "quader.tlsSecret" (dict "root" . "kind" $unit) }}
 ---
-{{ include "quader.unitServiceAccount" (dict "root" $ "unit" "vuln-scanner-trivy") }}
+{{ include "quader.unitServiceAccount" (dict "root" $ "unit" $unit) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $fullname }}-vuln-scanner-trivy
+  name: {{ $fullname }}-{{ $unit }}
   labels:
-    {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 4 }}
+    {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 4 }}
   {{- with (include "quader.commonAnnotations" $) }}
   annotations:
     {{- . | nindent 4 }}
@@ -43,7 +48,7 @@ spec:
   {{- if not $r.autoscaling.enabled }}
   replicas: {{ $r.replicaCount }}
   {{- else }}
-  {{- $live := lookup "apps/v1" "Deployment" $.Release.Namespace (printf "%s-vuln-scanner-trivy" $fullname) }}
+  {{- $live := lookup "apps/v1" "Deployment" $.Release.Namespace (printf "%s-%s" $fullname $unit) }}
   {{- if $live }}
   replicas: {{ int (dig "spec" "replicas" 1 $live) }}
   {{- end }}
@@ -54,7 +59,7 @@ spec:
     {{- toYaml $r.strategy | nindent 4 }}
   selector:
     matchLabels:
-      {{- include "quader.selectorLabels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 6 }}
+      {{- include "quader.selectorLabels" (dict "root" $ "component" $unit) | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -63,13 +68,13 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 8 }}
+        {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 8 }}
         quader/serve: "true"
         {{- with $r.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
-      serviceAccountName: {{ $fullname }}-vuln-scanner-trivy
+      serviceAccountName: {{ $fullname }}-{{ $unit }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: {{ $r.terminationGracePeriodSeconds }}
@@ -103,8 +108,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- include "quader.topologySpread" $ctx | nindent 6 }}
-      {{- /* The analyser from its own image (R-HA-070, Q-HA-378): the image's own cp copies its binary into trivy-bin as the pod's user and
-      ends; the release image holds no analyser. One volume, no Secret, no configuration, no token. */}}
+      {{- if eq $tool "trivy" }}
+      {{- /* Trivy from its own image (R-HA-070, Q-HA-378): the image's own cp copies its binary into trivy-bin as the pod's user and
+      ends. One volume, no Secret, no configuration, no token. Grype's program is part of the release image (ADR-373) and needs none. */}}
       initContainers:
         - name: trivy
           image: {{ $.Values.trivy.image | quote }}
@@ -120,6 +126,7 @@ spec:
           volumeMounts:
             - name: trivy-bin
               mountPath: /opt/trivy
+      {{- end }}
       containers:
         {{- /* The scanner is the first process of its container: no shell, no init, which the reaper of Q-ARCH-530 relies on. */}}
         - name: quader
@@ -140,6 +147,8 @@ spec:
               protocol: TCP
           env:
             {{- include "quader.podEnv" $ | nindent 12 }}
+            - name: QUADER_PROCESS_SCANNER_KIND
+              value: {{ $tool }}
             - name: QUADER_RUNTIME_MEMORY_LIMIT_BYTES
               valueFrom:
                 resourceFieldRef:
@@ -174,20 +183,22 @@ spec:
             - name: tmp
               mountPath: /tmp
             {{- /* The database, read-only: the analysers this container starts can read it and change nothing of it (Q-VULN-196). */}}
-            - name: trivy-db
-              mountPath: /var/lib/quader/trivy-db
+            - name: {{ $tool }}-db
+              mountPath: /var/lib/quader/scanner-db
               readOnly: true
+            {{- if eq $tool "trivy" }}
             {{- /* The analyser the init container copied, read-only: the copy belongs to the pod's user, the user of every analyser, so only
             this mount keeps one analysis from replacing the binary of the next (Q-HA-378); vulnerabilities.images.binary points here. */}}
             - name: trivy-bin
               mountPath: /opt/trivy
               readOnly: true
+            {{- end }}
             {{- if $.Values.tls.enabled }}
             - name: secret-tls
               mountPath: /var/run/secrets/quader/tls
               readOnly: true
             {{- end }}
-        {{- /* The loader of the database, the kind trivy-db (R-VULN-049, Q-ARCH-564, Q-HA-379): no listener but its operations listener on
+        {{- /* The loader of the database, the kind grype-db or trivy-db (R-VULN-049, Q-ARCH-564, Q-HA-379): no listener but its operations listener on
         :8083 (the scanner holds :8081 of the pod's network), a liveness probe and no readiness probe; the pod's readiness stays the scanner's. */}}
         - name: database
           image: {{ include "quader.image" $ | quote }}
@@ -205,7 +216,7 @@ spec:
           env:
             {{- include "quader.podEnv" $ | nindent 12 }}
             - name: QUADER_PROCESS_SCANNER_KIND
-              value: trivy-db
+              value: {{ $tool }}-db
             - name: QUADER_SERVER_OPS_LISTEN
               value: ":8083"
             - name: QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET
@@ -249,8 +260,8 @@ spec:
               mountPath: /etc/quader/quader.yaml
               subPath: quader.yaml
               readOnly: true
-            - name: trivy-db
-              mountPath: /var/lib/quader/trivy-db
+            - name: {{ $tool }}-db
+              mountPath: /var/lib/quader/scanner-db
             - name: database-tmp
               mountPath: /tmp
             {{- if $.Values.tls.enabled }}
@@ -269,7 +280,7 @@ spec:
             volumeClaimTemplate:
               metadata:
                 labels:
-                  {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 18 }}
+                  {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 18 }}
               spec:
                 accessModes:
                   {{- toYaml $.Values.spool.ephemeral.accessModes | nindent 18 }}
@@ -292,19 +303,21 @@ spec:
         - name: database-tmp
           emptyDir:
             sizeLimit: {{ $.Values.tmp.sizeLimit }}
+        {{- if eq $tool "trivy" }}
         {{- /* The analyser's binary (164,036,768 bytes at the pin), written once by the init container and read-only in quader (R-HA-070). */}}
         - name: trivy-bin
           emptyDir:
             sizeLimit: 256Mi
+        {{- end }}
         {{- /* The database, written by the container database and read-only in quader (R-HA-070, Q-HA-380): it follows spool.type as the spool does,
-        vulnScannerTrivy.database.sizeLimit, room for the newest database and the one before it. */}}
-        - name: trivy-db
+        <block>.database.sizeLimit, room for the newest database and the one before it. */}}
+        - name: {{ $tool }}-db
           {{- if eq $.Values.spool.type "ephemeral" }}
           ephemeral:
             volumeClaimTemplate:
               metadata:
                 labels:
-                  {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 18 }}
+                  {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 18 }}
               spec:
                 accessModes:
                   {{- toYaml $.Values.spool.ephemeral.accessModes | nindent 18 }}
@@ -333,7 +346,7 @@ spec:
                 path: ca.crt
         {{- end }}
 {{- if $r.podDisruptionBudget.enabled }}
-{{- include "quader.pdb" (dict "root" $ "unit" (dict "name" "vuln-scanner-trivy" "role" "vuln-scanner-trivy" "pool" "" "r" $r)) | nindent 0 }}
+{{- include "quader.pdb" (dict "root" $ "unit" (dict "name" $unit "role" $unit "pool" "" "r" $r)) | nindent 0 }}
 {{- end }}
 {{- with $r.autoscaling }}
 {{- if .enabled }}
@@ -341,14 +354,14 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ $fullname }}-vuln-scanner-trivy
+  name: {{ $fullname }}-{{ $unit }}
   labels:
-    {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 4 }}
+    {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ $fullname }}-vuln-scanner-trivy
+    name: {{ $fullname }}-{{ $unit }}
   minReplicas: {{ .minReplicas }}
   maxReplicas: {{ .maxReplicas }}
   metrics:
@@ -382,9 +395,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $fullname }}-vuln-scanner-trivy
+  name: {{ $fullname }}-{{ $unit }}
   labels:
-    {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 4 }}
+    {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 4 }}
   {{- with (include "quader.commonAnnotations" $) }}
   annotations:
     {{- . | nindent 4 }}
@@ -401,7 +414,7 @@ spec:
       appProtocol: https
       {{- end }}
   selector:
-    {{- include "quader.selectorLabels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 4 }}
+    {{- include "quader.selectorLabels" (dict "root" $ "component" $unit) | nindent 4 }}
 {{- if .Values.networkPolicy.enabled }}
 {{- $np := .Values.networkPolicy }}
 {{- $ops := list }}
@@ -411,13 +424,13 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ $fullname }}-vuln-scanner-trivy
+  name: {{ $fullname }}-{{ $unit }}
   labels:
-    {{- include "quader.labels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 4 }}
+    {{- include "quader.labels" (dict "root" $ "component" $unit) | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "quader.selectorLabels" (dict "root" $ "component" "vuln-scanner-trivy") | nindent 6 }}
+      {{- include "quader.selectorLabels" (dict "root" $ "component" $unit) | nindent 6 }}
   policyTypes:
     - Ingress
   ingress:

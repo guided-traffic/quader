@@ -549,6 +549,7 @@ func ReservedPresetIDs() []string {
 		"batch-create", "batch-update", "batch-get", "batch-delete", "quick-setup", // R-REPO-002
 		"switch-on-all", "set-visibility", // R-REPO-073
 		"scanner-trivy", // R-REPO-070
+		"scanner-grype", // R-REPO-070, R-VULN-057
 		"clamav",        // R-REPO-075
 	}
 }

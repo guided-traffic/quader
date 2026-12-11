@@ -195,9 +195,64 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 </details>
 
 <details>
+<summary>vuln-scanner-grype Deployment: quader serve --role scanner, Syft and Grype · 45 values</summary>
+
+The analysis of container images for the worker's image scanning with the default tool, \<fullname\>-vuln-scanner-grype; rendered while config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true and config.vulnerabilities.images.scanner.tool is grype (the default). Syft and Grype are one program of the release image, quader-grype; no init container. No secret of PostgreSQL, the object store or Valkey and no key ring mounts here, and none of the shared extraEnv, extraEnvFrom, extraVolumes and extraVolumeMounts reaches it. The sizes are the measurement's of 2026-12-11: the imported database is 3.78 GB, its import peaks at about 810 MiB of memory, the detector keeps it open.
+
+| Value | Default and description |
+|---|---|
+| `vulnScannerGrype.replicaCount` | `2`; ignored when autoscaling.enabled; the capacity is replicas × config.vulnerabilities.images.scanner.slots |
+| `vulnScannerGrype.minReadySeconds` | `10` |
+| `vulnScannerGrype.revisionHistoryLimit` | `5` |
+| `vulnScannerGrype.strategy.type` | `RollingUpdate` |
+| `vulnScannerGrype.strategy.rollingUpdate.maxSurge` | `1` |
+| `vulnScannerGrype.strategy.rollingUpdate.maxUnavailable` | `0` |
+| `vulnScannerGrype.terminationGracePeriodSeconds` | `60`; an analysis still running at the shutdown timeout is killed and put off by the worker without an attempt |
+| `vulnScannerGrype.spool.sizeLimit` | `16Gi`; the analyses: per slot the largest image (config.vulnerabilities.images.max\_image\_size) plus 64 MiB, validated, and the layers Syft unpacks beside it, checked per image (spool\_too\_small) |
+| `vulnScannerGrype.resources.requests.cpu` | `500m` |
+| `vulnScannerGrype.resources.requests.memory` | `1Gi` |
+| `vulnScannerGrype.resources.requests.ephemeral-storage` | `4Gi`; an image and its unpacked layers on the node's disk |
+| `vulnScannerGrype.resources.limits.memory` | `2Gi`; one analysis per slot (config.vulnerabilities.images.memory\_limit is its soft limit) and the detector that keeps the database open |
+| `vulnScannerGrype.database` | the container database, the loader of Grype's database |
+| `vulnScannerGrype.database.sizeLimit` | `10Gi`; the volume grype-db and the loader's budget: the newest database and the one before it (3.78 GB each on 2026-12-11) and the archive while it is imported; at least 8Gi, validated; follows spool.type |
+| `vulnScannerGrype.database.resources.requests.cpu` | `100m` |
+| `vulnScannerGrype.database.resources.requests.memory` | `1Gi` |
+| `vulnScannerGrype.database.resources.requests.ephemeral-storage` | `4Gi`; one database on the node's disk |
+| `vulnScannerGrype.database.resources.limits.memory` | `1536Mi`; the import of the archive peaks at about 810 MiB |
+| `vulnScannerGrype.autoscaling.enabled` | `false` |
+| `vulnScannerGrype.autoscaling.minReplicas` | `2` |
+| `vulnScannerGrype.autoscaling.maxReplicas` | `4` |
+| `vulnScannerGrype.autoscaling.targetCPUUtilizationPercentage` | `80` |
+| `vulnScannerGrype.autoscaling.targetMemoryUtilizationPercentage` | `0` |
+| `vulnScannerGrype.autoscaling.metrics` | `[]` |
+| `vulnScannerGrype.autoscaling.behavior` | `{}`; Kubernetes defaults |
+| `vulnScannerGrype.podDisruptionBudget.enabled` | `true` |
+| `vulnScannerGrype.podDisruptionBudget.maxUnavailable` | `1` |
+| `vulnScannerGrype.podDisruptionBudget.minAvailable` | `null` |
+| `vulnScannerGrype.podDisruptionBudget.unhealthyPodEvictionPolicy` | `AlwaysAllow` |
+| `vulnScannerGrype.topologySpread.enabled` | `true` |
+| `vulnScannerGrype.topologySpread.nodeTaintsPolicy` | `Honor` |
+| `vulnScannerGrype.topologySpread.zone.maxSkew` | `1` |
+| `vulnScannerGrype.topologySpread.zone.whenUnsatisfiable` | `ScheduleAnyway` |
+| `vulnScannerGrype.topologySpread.host.maxSkew` | `1` |
+| `vulnScannerGrype.topologySpread.host.whenUnsatisfiable` | `DoNotSchedule` |
+| `vulnScannerGrype.topologySpreadConstraints` | `[]` |
+| `vulnScannerGrype.nodeFailureTolerationSeconds` | `60` |
+| `vulnScannerGrype.affinity` | `{}` |
+| `vulnScannerGrype.nodeSelector` | `{}` |
+| `vulnScannerGrype.tolerations` | `[]` |
+| `vulnScannerGrype.priorityClassName` | `""` |
+| `vulnScannerGrype.schedulerName` | `""` |
+| `vulnScannerGrype.podAnnotations` | `{}` |
+| `vulnScannerGrype.podLabels` | `{}` |
+| `vulnScannerGrype.extraEnv` | `[]`; the scanner's own; the shared extraEnv does not reach it |
+
+</details>
+
+<details>
 <summary>vuln-scanner-trivy Deployment: quader serve --role scanner, Trivy · 45 values</summary>
 
-The analysis of container images for the worker's image scanning, \<fullname\>-vuln-scanner-trivy; rendered while config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true. No secret of PostgreSQL, the object store or Valkey and no key ring mounts here, and none of the shared extraEnv, extraEnvFrom, extraVolumes and extraVolumeMounts reaches it.
+The analysis of container images for the worker's image scanning with Trivy, \<fullname\>-vuln-scanner-trivy; rendered while config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true and config.vulnerabilities.images.scanner.tool is trivy. No secret of PostgreSQL, the object store or Valkey and no key ring mounts here, and none of the shared extraEnv, extraEnvFrom, extraVolumes and extraVolumeMounts reaches it.
 
 | Value | Default and description |
 |---|---|
@@ -516,9 +571,9 @@ signing:
 </details>
 
 <details>
-<summary>TLS on Quader's own listeners · 27 values</summary>
+<summary>TLS on Quader's own listeners · 28 values</summary>
 
-Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam) has a pair and a name of its own: \<fullname\>-\<kind\>.\<namespace\>.svc, and \<fullname\>-ops.\<namespace\>.svc for the scrape. With tls.certManager the chart renders a cert-manager Certificate per kind into the Secret \<fullname\>-tls-\<kind\>; tls.existingSecrets names an existing Secret per kind instead. A pod mounts its kind's Secret only, as a directory volume without subPath, so a rotated Secret reaches its pods through the kubelet's atomic swap and the process reloads the files (tls.reloadInterval). tls.\* configures the default client listener :8080 and the operations listener :8081; each entry of endpoints carries its own tls block.
+Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam) has a pair and a name of its own: \<fullname\>-\<kind\>.\<namespace\>.svc, and \<fullname\>-ops.\<namespace\>.svc for the scrape. With tls.certManager the chart renders a cert-manager Certificate per kind into the Secret \<fullname\>-tls-\<kind\>; tls.existingSecrets names an existing Secret per kind instead. A pod mounts its kind's Secret only, as a directory volume without subPath, so a rotated Secret reaches its pods through the kubelet's atomic swap and the process reloads the files (tls.reloadInterval). tls.\* configures the default client listener :8080 and the operations listener :8081; each entry of endpoints carries its own tls block.
 
 | Value | Default and description |
 |---|---|
@@ -527,7 +582,8 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 | `tls.existingSecrets.api` | `""`; example: quader-tls-api (names \<fullname\>-api.\<namespace\>.svc and \<fullname\>-ops.\<namespace\>.svc, usage server auth) |
 | `tls.existingSecrets.packages` | `""`; example: quader-tls-packages (\<fullname\>-packages.\<namespace\>.svc and the ops name, server auth) |
 | `tls.existingSecrets.worker` | `""`; example: quader-tls-worker (\<fullname\>-worker.\<namespace\>.svc and the ops name, server auth and client auth) |
-| `tls.existingSecrets.vuln-scanner-trivy` | `""`; example: quader-tls-vuln-scanner-trivy (\<fullname\>-vuln-scanner-trivy.\<namespace\>.svc and the ops name, server auth and client auth); needed while the image scanning is on |
+| `tls.existingSecrets.vuln-scanner-grype` | `""`; example: quader-tls-vuln-scanner-grype (\<fullname\>-vuln-scanner-grype.\<namespace\>.svc and the ops name, server auth and client auth); needed while the image scanning is on with Grype (the default tool) |
+| `tls.existingSecrets.vuln-scanner-trivy` | `""`; example: quader-tls-vuln-scanner-trivy (\<fullname\>-vuln-scanner-trivy.\<namespace\>.svc and the ops name, server auth and client auth); needed while the image scanning is on with Trivy |
 | `tls.existingSecrets.malware-scanner-clamav` | `""`; example: quader-tls-malware-scanner-clamav (\<fullname\>-malware-scanner-clamav.\<namespace\>.svc and the ops name, server auth and client auth); needed while the malware scanning is on |
 | `tls.existingSecrets.malware-updater-freshclam` | `""`; example: quader-tls-malware-updater-freshclam (\<fullname\>-malware-updater-freshclam.\<namespace\>.svc and the ops name, server and client auth) |
 | `tls.certManager` | the Certificate per kind the chart renders while existingSecrets is empty: \<fullname\>-tls-\<kind\> |

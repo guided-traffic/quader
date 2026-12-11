@@ -23,6 +23,7 @@ import {
   systemBadge,
   systemClientSentence,
   systemRepositoryNames,
+  systemWork,
   upstreamFirst,
   upstreamKeyOf,
   upstreamName,
@@ -54,11 +55,14 @@ describe('The built-in project upstream (R-UI-190)', () => {
 
   it('R-UI-192 the system repositories are known by key in the project upstream only, and asked for by their qualified names', () => {
     expect(isSystemRepository('upstream', 'scanner-trivy')).toBe(true);
+    // R-VULN-057: Grype's database repository is a system repository too, whichever tool the installation runs.
+    expect(isSystemRepository('upstream', 'scanner-grype')).toBe(true);
+    expect(systemWork('scanner-grype')).toBe('image-scanning');
     expect(isSystemRepository('upstream', 'clamav')).toBe(true);
     expect(isSystemRepository('upstream', 'docker-hub')).toBe(false);
     // A team's repository of the same key is a repository like any other.
     expect(isSystemRepository('web', 'scanner-trivy')).toBe(false);
-    expect(systemRepositoryNames()).toEqual(['upstream/scanner-trivy', 'upstream/clamav']);
+    expect(systemRepositoryNames()).toEqual(['upstream/scanner-grype', 'upstream/scanner-trivy', 'upstream/clamav']);
   });
 
   it('R-REPO-075 R-UI-193 clamav is the one system repository that may serve clients, and has Set up client only while it does', () => {
@@ -105,6 +109,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
   const declared = [
     ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
     { key: 'scanner-trivy', stored: 'Image scanning database' },
+    { key: 'scanner-grype', stored: 'Image scanning database (Grype)' },
     { key: 'clamav', stored: 'ClamAV definitions' },
   ];
 
@@ -128,6 +133,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
       expect(repositoryDescription('upstream', 'debian-security', 'Debian security updates')).toBe('Debian-Sicherheitsupdates');
       expect(repositoryDescription('upstream', 'npmjs', 'npm public registry')).toBe('Öffentliche npm-Registry');
       expect(repositoryDescription('upstream', 'scanner-trivy', 'Image scanning database')).toBe('Datenbank der Image-Analyse');
+      expect(repositoryDescription('upstream', 'scanner-grype', 'Image scanning database (Grype)')).toBe('Datenbank der Image-Analyse (Grype)');
       expect(repositoryDescription('upstream', 'clamav', 'ClamAV definitions')).toBe('ClamAV-Definitionen');
       expect(repositoryDescription('upstream', 'docker-hub', 'Docker Hub')).toBe('Docker Hub');
       expect(projectDescription('upstream', 'The public registries this installation offers to every project.')).toBe(

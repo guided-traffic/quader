@@ -6,7 +6,7 @@
 #   ca/                         the stack's own CA (ca.crt, ca.key); only this service mounts it
 #   quader/                     Quader's pair, the CA, the login quader_app, Valkey's and S3 credentials, the key ring, the first administrator's password
 #   migrate/                    the login quader, which owns the schema, for the one-shot service migrate
-#   vuln-scanner-trivy/         the pair of the image scanner and of its database's loader
+#   vuln-scanner-grype/         the pair of the image scanner and of its database's loader
 #   malware-scanner-clamav/     the pair of the malware scanner (profile malware-scan)
 #   malware-updater-freshclam/  the pair of the signature updater (profile malware-scan)
 #   postgres/                   PostgreSQL's pair, the passwords of the superuser postgres and of quader and quader_app
@@ -116,7 +116,7 @@ names="quader"
 [ "$host" = localhost ] || names="$names localhost"
 # shellcheck disable=SC2086 # the names are words
 pair "$S/quader/tls" "$QUADER_UID:$QUADER_UID" $names 127.0.0.1
-pair "$S/vuln-scanner-trivy/tls" "$QUADER_UID:$QUADER_UID" vuln-scanner-trivy
+pair "$S/vuln-scanner-grype/tls" "$QUADER_UID:$QUADER_UID" vuln-scanner-grype
 pair "$S/malware-scanner-clamav/tls" "$QUADER_UID:$QUADER_UID" malware-scanner-clamav
 pair "$S/malware-updater-freshclam/tls" "$QUADER_UID:$QUADER_UID" malware-updater-freshclam
 pair "$S/postgres" "$PG_UID:$PG_UID" postgres
@@ -162,7 +162,7 @@ cp "$S/ca/ca.crt" "$S/s3/certs/CAs/ca.crt"
 own 0 0 "$S/ca"
 own "$QUADER_UID" "$QUADER_UID" "$S/quader"
 own "$QUADER_UID" "$QUADER_UID" "$S/migrate"
-own "$QUADER_UID" "$QUADER_UID" "$S/vuln-scanner-trivy"
+own "$QUADER_UID" "$QUADER_UID" "$S/vuln-scanner-grype"
 own "$QUADER_UID" "$QUADER_UID" "$S/malware-scanner-clamav"
 own "$QUADER_UID" "$QUADER_UID" "$S/malware-updater-freshclam"
 own "$PG_UID" "$PG_UID" "$S/postgres"
@@ -170,7 +170,7 @@ own "$VALKEY_UID" "$VALKEY_GID" "$S/valkey"
 own "$S3_UID" "$S3_UID" "$S/s3"
 
 # The data volumes this script mounts belong to the users that write them (a new named volume belongs to root).
-chown "$QUADER_UID:$QUADER_UID" /data/quader-spool /data/vuln-scanner-trivy-spool /data/vuln-scanner-trivy-db
+chown "$QUADER_UID:$QUADER_UID" /data/quader-spool /data/vuln-scanner-grype-spool /data/vuln-scanner-grype-db
 chown "$PG_UID:$PG_UID" /data/postgres
 chown "$VALKEY_UID:$VALKEY_GID" /data/valkey
 chown "$S3_UID:$S3_UID" /data/s3

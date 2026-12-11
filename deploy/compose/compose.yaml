@@ -1,5 +1,5 @@
 # Quader on one Docker host: one of everything, no high availability (deploy/compose/README.md). One Quader server runs every role
-# (serve --role all) against one PostgreSQL, one Valkey and one S3 store (Silo); the image scanner vuln-scanner-trivy runs beside it. The
+# (serve --role all) against one PostgreSQL, one Valkey and one S3 store (Silo); the image scanner vuln-scanner-grype runs beside it. The
 # malware scanner malware-scanner-clamav and its signature updater need about 1 GiB more and run only with the profile malware-scan:
 #
 #   docker compose up -d                                   Quader without the malware scan (shown as off)
@@ -39,8 +39,8 @@ services:
       - ./init.sh:/init.sh:ro
       - secrets:/secrets
       - quader-spool:/data/quader-spool
-      - vuln-scanner-trivy-spool:/data/vuln-scanner-trivy-spool
-      - vuln-scanner-trivy-db:/data/vuln-scanner-trivy-db
+      - vuln-scanner-grype-spool:/data/vuln-scanner-grype-spool
+      - vuln-scanner-grype-db:/data/vuln-scanner-grype-db
       - postgres-data:/data/postgres
       - valkey-data:/data/valkey
       - s3-data:/data/s3
@@ -193,53 +193,44 @@ services:
       valkey: {condition: service_healthy}
       s3-setup: {condition: service_completed_successfully}
 
-  # ── vuln-scanner-trivy: the image scanning ──────────────────────────────────
-  # The analyser comes from Trivy's own image: this one-shot copies its binary into a volume the scanner mounts read-only.
-  vuln-scanner-trivy-bin:
-    image: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
-    entrypoint: ["cp", "/usr/local/bin/trivy", "/opt/trivy/trivy"]
-    network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    volumes:
-      - vuln-scanner-trivy-bin:/opt/trivy
-
-  vuln-scanner-trivy:
+  # ── vuln-scanner-grype: the image scanning ──────────────────────────────────
+  # Grype is the default tool (R-VULN-057): Syft's analysis and Grype's detection run in quader-grype, which Quader's image ships. Trivy
+  # is chosen with vulnerabilities.images.scanner.tool: trivy in quader.yaml, a service vuln-scanner-trivy of the kind trivy with the
+  # binary of TRIVY_IMAGE copied into /opt/trivy, and the loader of the kind trivy-db; deploy/compose/README.md shows it.
+  vuln-scanner-grype:
     <<: *quader
     command: ["serve", "--role", "scanner"]
-    mem_limit: 1g                           # one analyser at a time (vulnerabilities.images.memory_limit, 512MiB) and the scanner
+    mem_limit: 2g                           # one analysis at a time and the detector, which keeps Grype's database open (R-VULN-046)
     stop_grace_period: 60s
     environment:
-      QUADER_PROCESS_SCANNER_KIND: trivy
-      QUADER_POD_NAME: vuln-scanner-trivy
-      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "1073741824"
+      QUADER_PROCESS_SCANNER_KIND: grype
+      QUADER_POD_NAME: vuln-scanner-grype
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "2147483648"
       QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s
     volumes:
       - ./quader.yaml:/etc/quader/quader.yaml:ro
-      - vuln-scanner-trivy-spool:/var/lib/quader/spool
-      - vuln-scanner-trivy-db:/var/lib/quader/trivy-db:ro
-      - vuln-scanner-trivy-bin:/opt/trivy:ro
-      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: vuln-scanner-trivy}}
+      - vuln-scanner-grype-spool:/var/lib/quader/spool
+      - vuln-scanner-grype-db:/var/lib/quader/scanner-db:ro
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: vuln-scanner-grype}}
     depends_on:
-      vuln-scanner-trivy-bin: {condition: service_completed_successfully}
       quader: {condition: service_started}
 
-  # The loader of Trivy's database: it reads the database in use through the scan listener into the volume the scanner reads.
-  vuln-scanner-trivy-database:
+  # The loader of Grype's database: it reads the database in use through the scan listener and imports it into the volume the scanner
+  # reads.
+  vuln-scanner-grype-database:
     <<: *quader
     command: ["serve", "--role", "scanner"]
-    mem_limit: 256m                         # measured: 45 MiB while it unpacked the database
+    mem_limit: 1536m                        # measured: Grype's import peaked at 808 MiB (R-VULN-046)
     stop_grace_period: 60s
     environment:
-      QUADER_PROCESS_SCANNER_KIND: trivy-db
-      QUADER_POD_NAME: vuln-scanner-trivy
-      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "268435456"
+      QUADER_PROCESS_SCANNER_KIND: grype-db
+      QUADER_POD_NAME: vuln-scanner-grype
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "1610612736"
       QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s
     volumes:
       - ./quader.yaml:/etc/quader/quader.yaml:ro
-      - vuln-scanner-trivy-db:/var/lib/quader/trivy-db
-      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: vuln-scanner-trivy}}
+      - vuln-scanner-grype-db:/var/lib/quader/scanner-db
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: vuln-scanner-grype}}
     depends_on:
       quader: {condition: service_started}
 
@@ -368,9 +359,8 @@ volumes:
   valkey-data:
   s3-data:
   quader-spool:                  # uploads in flight; nothing to back up
-  vuln-scanner-trivy-spool:
-  vuln-scanner-trivy-db:         # Trivy's database, fetched again when missing
-  vuln-scanner-trivy-bin:
+  vuln-scanner-grype-spool:
+  vuln-scanner-grype-db:         # Grype's database, imported (3.6 GB), fetched again when missing
   clamd-run:
   clamd-db:
   clamd-tmp:

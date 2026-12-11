@@ -28,7 +28,7 @@ func (s *Service) dataStates(ctx context.Context) (map[string]DataInfo, []store.
 	out := map[string]DataInfo{}
 	now := s.now()
 	for _, r := range rows {
-		if r.Source != store.SourceOSV && r.Source != store.SourceTrivy {
+		if r.Source != store.SourceOSV && r.Source != imageSourceOf(s.cfg.ImageTool) {
 			continue
 		}
 		out[r.Ecosystem] = DataInfo{Complete: r.State == "complete", Stale: s.stale(r.SyncedAt, now), SyncedAt: r.SyncedAt}
@@ -85,6 +85,8 @@ type ImageState struct {
 	// (R-VULN-051); zero before the first detection.
 	Database    Database
 	ToolVersion string
+	// Tool is the tool of the scan row (R-VULN-057), which names the unit a grade names.
+	Tool string
 }
 
 // Database names a vulnerability database of the image scanning: the digest of its layer and its build time (nil when not known).
@@ -114,7 +116,7 @@ func imageStateOf(m store.ImageManifest, state string) ImageState {
 	return ImageState{
 		Digest: m.Digest, Platform: m.Platform, State: state, ErrorCode: m.ErrorCode, ScannedAt: m.ScannedAt, OSFamily: m.OSFamily, OSName: m.OSName,
 		EOSL: m.EOSL, Packages: m.Packages, JavaArchives: m.JavaArchives, Detected: m.Detected, Judged: m.Judged, CreatedAt: m.CreatedAt, StartedAt: m.StartedAt, Kind: m.Kind,
-		Database: Database{Digest: m.DBDigest, BuiltAt: m.DBBuiltAt}, ToolVersion: m.ToolVersion,
+		Database: Database{Digest: m.DBDigest, BuiltAt: m.DBBuiltAt}, ToolVersion: m.ToolVersion, Tool: m.Tool,
 	}
 }
 
@@ -410,6 +412,8 @@ type TodaysDatabase struct {
 	// SyncedAt is when a run last confirmed it; Stale says that this was longer ago than vulnerabilities.stale_after.
 	SyncedAt *time.Time
 	Stale    bool
+	// Scanner is the unit of the installation's tool, which scans with it (R-VULN-057).
+	Scanner string
 }
 
 // ImageScanning says whether the image scanning is on and wired: TodaysDatabase answers only then.
@@ -424,6 +428,7 @@ func (s *Service) TodaysDatabase(ctx context.Context) (TodaysDatabase, error) {
 	if s.images == nil {
 		return out, nil
 	}
+	out.Scanner = vuln.UnitScanner(s.images.Tool())
 	db, found, err := s.images.DB(ctx)
 	if err != nil || !found {
 		return out, err

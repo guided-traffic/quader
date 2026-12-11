@@ -201,6 +201,8 @@ type Signer struct {
 	lifetime         time.Duration
 	// scanLifetime is vulnerabilities.images.pull_timeout, the bound of a scan token (Q-OCI-229); 0 issues and accepts none.
 	scanLifetime time.Duration
+	// scanSubject is the subject of the scan tokens the signer issues: the unit of the installation's tool (R-VULN-057).
+	scanSubject string
 	// blobLifetime is malware.read_timeout, the bound of a blob token (R-MAL-006); 0 issues and accepts none.
 	blobLifetime time.Duration
 }
@@ -484,7 +486,7 @@ func (c Claims) check() error {
 	}
 	switch c.System {
 	case "":
-	case ScanSubject:
+	case ScanSubject, ScanSubjectGrype:
 		if !c.Repo.IsZero() {
 			return fmt.Errorf("%w: a scan token of an image names its repository in its grant entry, not as a blob token's", ErrMalformed)
 		}

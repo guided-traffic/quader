@@ -40,6 +40,8 @@ type Component struct {
 	Name         string `json:"name"`
 	Version      string `json:"version"`
 	FixedVersion string `json:"fixedVersion,omitempty"`
+	// FixState is the fix's state the analyser reports: fixed, not-fixed, wont-fix (the distribution will not fix it) or empty for unknown.
+	FixState string `json:"fixState,omitempty"`
 	// Path is where a language package was found in the image, empty for an operating-system package.
 	Path string `json:"path,omitempty"`
 }
@@ -56,9 +58,11 @@ type Advisory struct {
 	CVSSVector     string
 	References     []string
 	CWEs           []string
-	Published      time.Time
-	Modified       time.Time
-	Components     []Component
+	// Aliases are the other identifiers of the advisory the analyser names (Grype's related vulnerabilities, R-VULN-057).
+	Aliases    []string
+	Published  time.Time
+	Modified   time.Time
+	Components []Component
 }
 
 // FixedVersions lists the versions of the components that have a fix, sorted and without repeats.
@@ -117,6 +121,7 @@ type vulnerability struct {
 	PkgPath          string          `json:"PkgPath"`
 	InstalledVersion string          `json:"InstalledVersion"`
 	FixedVersion     string          `json:"FixedVersion"`
+	Status           string          `json:"Status"`
 	Severity         string          `json:"Severity"`
 	SeveritySource   string          `json:"SeveritySource"`
 	Title            string          `json:"Title"`
@@ -210,7 +215,7 @@ func addVulnerability(byID map[string]*Advisory, class, typ string, v vulnerabil
 	}
 	c := Component{
 		Type: cut(typ, 64), Class: cut(class, 32), Name: cut(v.PkgName, maxComponentField), Version: cut(v.InstalledVersion, maxComponentField),
-		FixedVersion: cut(v.FixedVersion, maxComponentField), Path: cut(v.PkgPath, maxComponentField),
+		FixedVersion: cut(v.FixedVersion, maxComponentField), FixState: trivyFixState(v.Status), Path: cut(v.PkgPath, maxComponentField),
 	}
 	for _, have := range a.Components {
 		if have == c {

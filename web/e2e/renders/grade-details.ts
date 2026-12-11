@@ -18,7 +18,7 @@ const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
 
 /** Today's database of the walks: built five hours ago, fetched four hours ago. */
 const today = (): Schema<'VulnerabilityDatabase'> => ({
-  scanner: 'vuln-scanner-trivy',
+  scanner: 'vuln-scanner-grype',
   digest: 'sha256:7f3a9c51e2d84b6a0c1f5e9d2b7a4c8e6f0d3b5a9c7e1f2d4b6a8c0e2f4a6b8c',
   builtAt: hoursAgo(5),
   syncedAt: hoursAgo(4),
@@ -45,8 +45,8 @@ function scannedImage(g: Grade, letter: Grade['grade'], open: Partial<typeof zer
     state: 'checked',
     stateSince: null,
     stateCode: null,
-    scanner: 'vuln-scanner-trivy',
-    scannerVersion: '0.77.0',
+    scanner: 'vuln-scanner-grype',
+    scannerVersion: '0.122.1',
     database,
   };
 }

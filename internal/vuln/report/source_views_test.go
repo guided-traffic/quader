@@ -58,7 +58,14 @@ func TestR_VULN_021_OneViewOfTheSourceState(t *testing.T) {
 // repository: it comes from a repository of the installation (R-VULN-044); a stored row of it with the image scanning off is off.
 func TestR_VULN_045_TheDatabaseIsInModeRepositoryWhileTheImageScanningIsOn(t *testing.T) {
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	cfg := SourceConfig{Enabled: true, OSVMode: "online", KEVMode: "online", Ecosystems: []string{"npm"}, StaleAfter: 24 * time.Hour, Images: true}
+	cfg := SourceConfig{Enabled: true, OSVMode: "online", KEVMode: "online", Ecosystems: []string{"npm"}, StaleAfter: 24 * time.Hour, Images: true, ImageSource: SourceTrivy}
+	// R-VULN-057: an installation lists the database of its tool, grype by default, and not the other's.
+	for _, tool := range []string{"", SourceGrype} {
+		views := SourceViews(SourceConfig{Enabled: true, Images: true, ImageSource: tool}, nil, now)
+		if len(views) != 3 || views[1].Source != SourceGrype || views[1].Mode != "repository" {
+			t.Fatalf("the tool %q: %+v", tool, views)
+		}
+	}
 	find := func(views []SourceView) (SourceView, bool) {
 		for _, v := range views {
 			if v.Source == SourceTrivy && v.Ecosystem == "OCI" {

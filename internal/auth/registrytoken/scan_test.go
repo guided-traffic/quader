@@ -15,7 +15,7 @@ const manifestDigest = "sha256:" + "0123456789abcdef0123456789abcdef0123456789ab
 
 func scanSigner(t *testing.T) *Signer {
 	t.Helper()
-	s, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(10 * time.Minute)
+	s, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(10*time.Minute, "trivy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestR_OCI_037_AScanTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 		if _, err := s.Verify(tok.Reveal(), ScanEndpoint, t0.Add(10*time.Minute)); !errors.Is(err, ErrExpired) {
 			t.Fatalf("at its end: %v", err)
 		}
-		short, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(time.Minute)
+		short, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(time.Minute, "trivy")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestR_OCI_037_AScanTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 			t.Fatalf("a signer without a scan lifetime issued one: %v", err)
 		}
 		for _, d := range []time.Duration{30 * time.Second, 2 * time.Hour} {
-			if _, err := plain.ForScans(d); err == nil {
+			if _, err := plain.ForScans(d, "trivy"); err == nil {
 				t.Errorf("pull_timeout %s accepted", d)
 			}
 		}

@@ -86,6 +86,15 @@ func TestR_OPS_048_AnImageScannerReportsTheDatabaseItDetectsWith(t *testing.T) {
 			t.Errorf("%s: admitted", name)
 		}
 	}
+	// R-VULN-057: Grype's scanner reports its archive's digest and the build time its import read, by the same rule.
+	if err := trivy.Validate(config.ScannerKindGrype); err != nil {
+		t.Fatalf("a valid report of Grype's image scanner with its database: %v", err)
+	}
+	grype := trivy
+	grype.Database = "sha256:" + strings.Repeat("ab", 32)
+	if err := grype.Validate(config.ScannerKindGrype); err == nil {
+		t.Error("a digest with its prefix from the kind grype: admitted")
+	}
 	clamav := valid()
 	clamav.DatabaseBuiltAt = &built
 	if err := clamav.Validate(config.ScannerKindClamav); err == nil {

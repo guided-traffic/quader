@@ -19,7 +19,7 @@ func scanRules() EndpointRules {
 
 func TestR_EP_010_TheScanListenerAcceptsAScanTokenAndNothingElse(t *testing.T) {
 	f := newRegistryFixture(t)
-	scans, err := f.signer.ForScans(10 * time.Minute)
+	scans, err := f.signer.ForScans(10*time.Minute, "trivy")
 	if err != nil {
 		t.Fatal(err)
 	}

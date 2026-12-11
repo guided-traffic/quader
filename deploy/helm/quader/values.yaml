@@ -223,9 +223,77 @@ trivy:
     limits:
       memory: 128Mi
 
+# ── vuln-scanner-grype Deployment: quader serve --role scanner, Syft and Grype (R-HA-065, Q-HA-372, R-VULN-057) ────
+# The analysis of container images for the worker's image scanning with the default tool, <fullname>-vuln-scanner-grype; rendered while
+# config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true and config.vulnerabilities.images.scanner.tool is grype
+# (the default). Syft and Grype are one program of the release image, quader-grype (ADR-373); no init container. No secret of PostgreSQL,
+# the object store or Valkey and no key ring mounts here, and none of the shared extraEnv, extraEnvFrom, extraVolumes and extraVolumeMounts
+# reaches it (Q-HA-321). The sizes are the measurement's of 2026-12-11 (Q-HA-550): the imported database is 3.78 GB, its import peaks at
+# about 810 MiB of memory, the detector keeps it open.
+vulnScannerGrype:
+  replicaCount: 2                       # ignored when autoscaling.enabled; the capacity is replicas × config.vulnerabilities.images.scanner.slots
+  minReadySeconds: 10
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  terminationGracePeriodSeconds: 60     # an analysis still running at the shutdown timeout is killed and put off by the worker without an attempt
+  spool:
+    sizeLimit: 16Gi                     # the analyses: per slot the largest image (config.vulnerabilities.images.max_image_size) plus 64 MiB, validated, and the layers Syft unpacks beside it, checked per image (spool_too_small)
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+      ephemeral-storage: 4Gi            # an image and its unpacked layers on the node's disk
+    limits:
+      memory: 2Gi                       # one analysis per slot (config.vulnerabilities.images.memory_limit is its soft limit) and the detector that keeps the database open
+  database:                             # the container database, the loader of Grype's database (R-HA-070, R-VULN-049, R-VULN-057)
+    sizeLimit: 10Gi                     # the volume grype-db and the loader's budget: the newest database and the one before it (3.78 GB each on 2026-12-11) and the archive while it is imported; at least 8Gi, validated; follows spool.type
+    resources:
+      requests:
+        cpu: 100m
+        memory: 1Gi
+        ephemeral-storage: 4Gi          # one database on the node's disk
+      limits:
+        memory: 1536Mi                  # the import of the archive peaks at about 810 MiB (Q-HA-550)
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 0
+    metrics: []
+    behavior: {}                        # Kubernetes defaults
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+    minAvailable: null
+    unhealthyPodEvictionPolicy: AlwaysAllow
+  topologySpread:
+    enabled: true
+    nodeTaintsPolicy: Honor
+    zone:
+      maxSkew: 1
+      whenUnsatisfiable: ScheduleAnyway
+    host:
+      maxSkew: 1
+      whenUnsatisfiable: DoNotSchedule
+  topologySpreadConstraints: []
+  nodeFailureTolerationSeconds: 60
+  affinity: {}
+  nodeSelector: {}
+  tolerations: []
+  priorityClassName: ""
+  schedulerName: ""
+  podAnnotations: {}
+  podLabels: {}
+  extraEnv: []                          # the scanner's own; the shared extraEnv does not reach it (Q-HA-321)
+
 # ── vuln-scanner-trivy Deployment: quader serve --role scanner, Trivy (R-HA-065, Q-HA-372) ────
-# The analysis of container images for the worker's image scanning, <fullname>-vuln-scanner-trivy; rendered while
-# config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true. No secret of PostgreSQL, the object store or Valkey
+# The analysis of container images for the worker's image scanning with Trivy, <fullname>-vuln-scanner-trivy; rendered while
+# config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true and config.vulnerabilities.images.scanner.tool is trivy. No secret of PostgreSQL, the object store or Valkey
 # and no key ring mounts here, and none of the shared extraEnv, extraEnvFrom, extraVolumes and extraVolumeMounts reaches it (Q-HA-321).
 vulnScannerTrivy:
   replicaCount: 2                       # ignored when autoscaling.enabled; the capacity is replicas × config.vulnerabilities.images.scanner.slots
@@ -576,7 +644,7 @@ config:
         de: ""                          # example: "Diese Installation speichert die Adresse jeder Anfrage 30 Tage …"
 
 # ── TLS on Quader's own listeners ────────────────────
-# Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam) has a pair and a name of its own:
+# Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam) has a pair and a name of its own:
 # <fullname>-<kind>.<namespace>.svc, and <fullname>-ops.<namespace>.svc for the scrape (R-HA-063). With tls.certManager the chart
 # renders a cert-manager Certificate per kind into the Secret <fullname>-tls-<kind>; tls.existingSecrets names an existing Secret per
 # kind instead. A pod mounts its kind's Secret only, as a directory volume without subPath, so a rotated Secret reaches its pods
@@ -588,7 +656,8 @@ tls:
     api: ""                             # example: quader-tls-api (names <fullname>-api.<namespace>.svc and <fullname>-ops.<namespace>.svc, usage server auth)
     packages: ""                        # example: quader-tls-packages (<fullname>-packages.<namespace>.svc and the ops name, server auth)
     worker: ""                          # example: quader-tls-worker (<fullname>-worker.<namespace>.svc and the ops name, server auth and client auth)
-    vuln-scanner-trivy: ""              # example: quader-tls-vuln-scanner-trivy (<fullname>-vuln-scanner-trivy.<namespace>.svc and the ops name, server auth and client auth); needed while the image scanning is on
+    vuln-scanner-grype: ""              # example: quader-tls-vuln-scanner-grype (<fullname>-vuln-scanner-grype.<namespace>.svc and the ops name, server auth and client auth); needed while the image scanning is on with Grype (the default tool)
+    vuln-scanner-trivy: ""              # example: quader-tls-vuln-scanner-trivy (<fullname>-vuln-scanner-trivy.<namespace>.svc and the ops name, server auth and client auth); needed while the image scanning is on with Trivy
     malware-scanner-clamav: ""          # example: quader-tls-malware-scanner-clamav (<fullname>-malware-scanner-clamav.<namespace>.svc and the ops name, server auth and client auth); needed while the malware scanning is on
     malware-updater-freshclam: ""       # example: quader-tls-malware-updater-freshclam (<fullname>-malware-updater-freshclam.<namespace>.svc and the ops name, server and client auth)
   certManager:                          # the Certificate per kind the chart renders while existingSecrets is empty: <fullname>-tls-<kind>

@@ -90,7 +90,7 @@ root context.
 {{- else -}}
 {{- $claimsVuln = not (has "vuln" ($u.excludeQueues | default list)) -}}
 {{- end -}}
-{{- /* The image scanning writes nothing to a worker's spool (ADR-229): the analysis and the detection run in vuln-scanner-trivy, whose spool and database volume carry their checks (templates/_vuln.tpl, Q-HA-318, Q-HA-380). */ -}}
+{{- /* The image scanning writes nothing to a worker's spool (ADR-229): the analysis and the detection run in vuln-scanner-<tool>, whose spool and database volume carry their checks (templates/_vuln.tpl, Q-HA-318, Q-HA-380). */ -}}
 {{- if and $claimsVuln $osvOn -}}
 {{- $archive := include "quader.bytes" (dig "max_archive_size" "1GiB" $osv) | int64 -}}
 {{- if gt $archive $budget -}}

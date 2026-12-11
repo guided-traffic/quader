@@ -41,11 +41,11 @@ func TestR_VULN_034_ATerminalFailureNamesWhatJudgedItAndWaitsForNoTime(t *testin
 		})
 	}
 	want := store.Retry{MaxAttempts: 5, Judges: []string{judges.Limits, "release:0.123.0"}}
-	if got := (&Service{o: Options{MaxAttempts: 5, Judges: judges}}).retry(); got.MaxAttempts != want.MaxAttempts || !slices.Equal(got.Judges, want.Judges) {
+	if got := (&Service{o: Options{MaxAttempts: 5, Judges: judges}}).retry(""); got.MaxAttempts != want.MaxAttempts || !slices.Equal(got.Judges, want.Judges) {
 		t.Fatalf("retry %+v, want %+v", got, want)
 	}
 	// Without the bounds wired a terminal failure still names a judge: an empty one would read as a failure that may pass, with no wait.
-	if got := (Judges{}).judgedUnder(CodeTooManyEntries); got != LimitsJudge(ContentLimits{}) {
+	if got := (Judges{}).judgedUnder(CodeTooManyEntries, ""); got != LimitsJudge(ContentLimits{}) {
 		t.Fatalf("judged %q without bounds", got)
 	}
 }
@@ -61,12 +61,42 @@ func TestR_VULN_015_TheGateReadsTheClassOfAFailureFromItsJudge(t *testing.T) {
 		CodeLayerFormat: vuln.MissingImageUnreadable, CodePathTraversal: vuln.MissingImageUnreadable, CodeDigestMismatch: vuln.MissingImageUnreadable,
 		CodeManifestInvalid: vuln.MissingImageUnreadable, CodeReportTooLarge: vuln.MissingImageUnreadable,
 	} {
-		if got := vuln.ImageMissingCause(true, true, judges.judgedUnder(code)); got != want || !got.Terminal() {
+		if got := vuln.ImageMissingCause(true, true, judges.judgedUnder(code, "")); got != want || !got.Terminal() {
 			t.Errorf("%s: %s, want %s", code, got, want)
 		}
 	}
 	if got := vuln.ImageMissingCause(true, true, ""); got != vuln.MissingImageScanRetried || got.Terminal() {
 		t.Errorf("a failure that may pass: %s", got)
+	}
+}
+
+// R-VULN-057, Q-VULN-352: a detection that ends in distribution_unsupported is terminal under the database it ran with, not under the
+// release: it waits for no time, the run that still holds that database does not take it again, and the run of the next database does.
+// The gate reads it as a scan that is tried again, never as one that needs an operator. Unit, milliseconds.
+func TestR_VULN_057_ADistributionTheDatabaseDoesNotKnowIsTriedWithTheNextDatabase(t *testing.T) {
+	r := newJobRig(t, testAnalyser)
+	r.svc.o.Judges = Judges{Release: "0.123.0"}
+	r.scanner.detect = func(DetectCall) (Detection, error) {
+		return Detection{}, &ScanError{Code: CodeDistributionUnsupported, Detail: "the database holds no record of wolfi", Terminal: true}
+	}
+	if err := r.svc.RunScan(t.Context(), &fakeRun{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.rows.failures) != 1 {
+		t.Fatalf("failures %+v", r.rows.failures)
+	}
+	f := r.rows.failures[0]
+	if f.Judged != DatabaseJudge(testDB) || f.Backoff != 0 {
+		t.Fatalf("recorded %+v, want judged under %s and no wait", f, DatabaseJudge(testDB))
+	}
+	if !slices.Contains(r.svc.retry(testDB).Judges, f.Judged) {
+		t.Errorf("the run of the same database takes the row again: %q", r.svc.retry(testDB).Judges)
+	}
+	if next := "sha256:" + strings.Repeat("0", 63) + "1"; slices.Contains(r.svc.retry(next).Judges, f.Judged) {
+		t.Errorf("the run of the next database does not take the row: %q", r.svc.retry(next).Judges)
+	}
+	if got := vuln.ImageMissingCause(true, true, f.Judged); got != vuln.MissingImageScanRetried || got.Terminal() {
+		t.Errorf("the gate reads %s", got)
 	}
 }
 

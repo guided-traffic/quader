@@ -198,7 +198,7 @@ func (v *attestVulns) report() (*report.Service, error) {
 		}
 		cfg := v.a.cfg.Vulnerabilities
 		v.rep, v.err = report.New(report.Options{
-			Store: vulnstore.NewAPI(v.in.db), Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: vulnstore.NewImages(v.in.db),
+			Store: vulnstore.NewAPI(v.in.db), Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: vulnstore.NewImages(v.in.db, v.a.imageTool()),
 			Config: report.Config{
 				Enabled: cfg.Enabled, Enforcement: vuln.Enforcement(cfg.Enforcement), StaleAfter: cfg.StaleAfter,
 				PublicUpstreams: cfg.Matching.PublicUpstreams, Imports: vz.imports,

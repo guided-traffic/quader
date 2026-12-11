@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -115,8 +116,9 @@ type Options struct {
 	RunSlice time.Duration
 	// MaxAttempts bounds the retries of a scan that failed for a reason that may pass.
 	MaxAttempts int
-	// Judges are what a terminal failure is judged under: the bounds and the release (Q-VULN-270). A row judged under neither any more is
-	// due again. An empty Limits stands for the fingerprint of zero bounds, so that a terminal failure always names a judge.
+	// Judges are what a terminal failure is judged under: the bounds and the release (Q-VULN-270), and for a distribution the database does
+	// not know the database in use (R-VULN-057). A row judged under none of them any more is due again. An empty Limits stands for the
+	// fingerprint of zero bounds, so that a terminal failure always names a judge.
 	Judges Judges
 	// Delay postpones a new manifest, so that a pull of a remote image has brought its layers.
 	Delay   time.Duration
@@ -190,7 +192,7 @@ func (s *Service) RunScan(ctx context.Context, run Run) error {
 				return werr
 			}
 		}
-		return s.analyseOnly(ctx, run, err.Error()+"; vuln-sync-trivy-db is woken to store it again, and the detection waits for it")
+		return s.analyseOnly(ctx, run, err.Error()+"; the database's task is woken to store it again, and the detection waits for it")
 	case err != nil:
 		return fmt.Errorf("the vulnerability database: %w", err)
 	}
@@ -207,7 +209,7 @@ func (s *Service) RunScan(ctx context.Context, run Run) error {
 		if err := ctx.Err(); err != nil {
 			return context.Cause(ctx)
 		}
-		due, err := s.o.Images.Due(ctx, digest, s.retry(), s.o.Concurrency)
+		due, err := s.o.Images.Due(ctx, digest, s.retry(digest), s.o.Concurrency)
 		if err != nil {
 			return err
 		}
@@ -274,7 +276,7 @@ func (s *Service) analyseOnly(ctx context.Context, run Run, why string) error {
 		if err := ctx.Err(); err != nil {
 			return context.Cause(ctx)
 		}
-		due, err := s.o.Images.Unanalysed(ctx, s.retry(), s.o.Concurrency+len(seen))
+		due, err := s.o.Images.Unanalysed(ctx, s.retry(""), s.o.Concurrency+len(seen))
 		if err != nil {
 			return err
 		}
@@ -290,7 +292,7 @@ func (s *Service) analyseOnly(ctx context.Context, run Run, why string) error {
 		}
 		if err := s.each(batch, func(d store.ImageDue) error {
 			if _, err := s.analyse(ctx, imageRefOf(d), d.Repo); err != nil {
-				return s.record(ctx, d, err)
+				return s.record(ctx, d, err, "")
 			}
 			return nil
 		}); err != nil {
@@ -383,12 +385,13 @@ func (s *Service) scanOne(ctx context.Context, d store.ImageDue, digest string) 
 	case errors.Is(err, errDatabaseLoading):
 		return err
 	}
-	return s.record(ctx, d, err)
+	return s.record(ctx, d, err, digest)
 }
 
 // record records a scan that did not finish: put off for a reason of the installation, failed for a reason of the image, or failed for a
-// reason the worker's log names. An ended context ends the run instead.
-func (s *Service) record(ctx context.Context, d store.ImageDue, err error) error {
+// reason the worker's log names, with database the digest of the database the detection ran with, empty for an analysis. An ended context
+// ends the run instead.
+func (s *Service) record(ctx context.Context, d store.ImageDue, err error, database string) error {
 	var se *ScanError
 	switch {
 	case ctx.Err() != nil:
@@ -398,28 +401,29 @@ func (s *Service) record(ctx context.Context, d store.ImageDue, err error) error
 		return s.recordDeferred(ctx, d, se)
 	case errors.As(err, &se):
 		s.count(se.Code)
-		return s.recordFailure(ctx, d, se.Code, se.Detail, se.Terminal)
+		return s.recordFailure(ctx, d, se.Code, se.Detail, se.Terminal, database)
 	}
 	s.count("error")
 	s.log.ErrorContext(ctx, "an image could not be scanned", "repository", d.Repo.String(), "name", d.Name, "digest", imageRefOf(d).DigestString(), "error", err)
-	return s.recordFailure(ctx, d, "scan_error", "the scan failed; the worker's log has the cause", false)
+	return s.recordFailure(ctx, d, "scan_error", "the scan failed; the worker's log has the cause", false, database)
 }
 
 // recordFailure records a scan that did not finish. A failure that may pass is due again after a doubling back-off, up to MaxAttempts; a
 // terminal one is not retried after a time: it names what it was judged under and is due again when that changes (Q-VULN-270).
-func (s *Service) recordFailure(ctx context.Context, d store.ImageDue, code, detail string, terminal bool) error {
+func (s *Service) recordFailure(ctx context.Context, d store.ImageDue, code, detail string, terminal bool, database string) error {
 	// The detail holds the scanner's and the analyser's text, which the image's page shows: it passes the log scrubber (R-OPS-013).
 	f := store.ImageFailure{Code: code, Detail: observability.Scrub(detail), Backoff: min(retryBackoff<<min(d.Attempts, 10), maxBackoff)}
 	if terminal {
-		f.Backoff, f.Judged = 0, s.o.Judges.judgedUnder(code)
+		f.Backoff, f.Judged = 0, s.o.Judges.judgedUnder(code, database)
 	}
 	s.log.WarnContext(ctx, "an image could not be scanned", "repository", d.Repo.String(), "name", d.Name, "code", code, "judged", f.Judged)
 	return s.o.Images.Failed(ctx, d.RepoID, d.Name, d.Digest, f)
 }
 
-// retry is what makes a failed row due again: the attempts of a failure that may pass, the judges of a terminal one.
-func (s *Service) retry() store.Retry {
-	return store.Retry{MaxAttempts: s.o.MaxAttempts, Judges: s.o.Judges.all()}
+// retry is what makes a failed row due again: the attempts of a failure that may pass, the judges of a terminal one under the database in
+// use (empty while none is).
+func (s *Service) retry(database string) store.Retry {
+	return store.Retry{MaxAttempts: s.o.MaxAttempts, Judges: s.o.Judges.all(database)}
 }
 
 // recordDeferred records a scan that did not start or did not finish for a reason of the installation (R-VULN-034, Q-VULN-162): the row
@@ -615,14 +619,14 @@ func matchOf(a Advisory, known bool) (evaluate.ImageMatch, error) {
 }
 
 func storedAdvisory(a Advisory) store.ImageAdvisory {
-	sum := sha256.Sum256([]byte(a.ID + "\x00" + a.Title + "\x00" + a.Description + "\x00" + string(a.Severity) + "\x00" + a.CVSSVector + "\x00" + a.Modified.Format(time.RFC3339Nano)))
+	sum := sha256.Sum256([]byte(a.ID + "\x00" + a.Title + "\x00" + a.Description + "\x00" + string(a.Severity) + "\x00" + a.CVSSVector + "\x00" + a.Modified.Format(time.RFC3339Nano) + "\x00" + strings.Join(a.Aliases, ",")))
 	src := "advisory"
 	if a.CVSSScore >= 0 && a.SeveritySource == "" {
 		src = "cvss"
 	}
 	return store.ImageAdvisory{
 		ID: a.ID, Summary: a.Title, Details: a.Description, Modified: orEpoch(a.Modified), Published: a.Published, Severity: a.Severity, SeveritySource: src,
-		CVSSVersion: a.CVSSVersion, CVSSVector: a.CVSSVector, CVSSScore: a.CVSSScore, References: a.References, CWEs: a.CWEs, RecordSHA256: sum[:],
+		CVSSVersion: a.CVSSVersion, CVSSVector: a.CVSSVector, CVSSScore: a.CVSSScore, References: a.References, CWEs: a.CWEs, Aliases: a.Aliases, RecordSHA256: sum[:],
 	}
 }
 

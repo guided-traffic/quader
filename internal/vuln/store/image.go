@@ -19,6 +19,10 @@ import (
 // cover the database without a second mechanism (R-VULN-035).
 const SourceTrivy = "trivy"
 
+// SourceGrype is the source of Grype's database in vuln_source_state, with the ecosystem advisory.EcosystemOCI, as SourceTrivy is
+// Trivy's (R-VULN-057). The source of an image database is the name of the tool that reads it.
+const SourceGrype = "grype"
+
 // The states of vuln_image_scan.state.
 const (
 	ImageScanPending = "pending"
@@ -28,13 +32,24 @@ const (
 
 var errImageTx = errors.New("vuln store: the transaction does not come from the PostgreSQL store")
 
-// Images is the access to the tables of the image scanning.
+// Images is the access to the tables of the image scanning, for the installation's tool (R-VULN-057): the scan rows and the analyses it
+// writes carry the tool, and the database in use is the row of the tool's source.
 type Images struct {
-	run meta.Runner
+	run  meta.Runner
+	tool string
 }
 
-// NewImages returns the access over the transaction runner.
-func NewImages(run meta.Runner) *Images { return &Images{run: run} }
+// NewImages returns the access over the transaction runner for the tool, trivy or grype (vulnerabilities.images.scanner.tool); empty is
+// trivy.
+func NewImages(run meta.Runner, tool string) *Images {
+	if tool == "" {
+		tool = SourceTrivy
+	}
+	return &Images{run: run, tool: tool}
+}
+
+// Tool is the tool the access is for.
+func (s *Images) Tool() string { return s.tool }
 
 func (s *Images) tx(ctx context.Context, fn func(*q.Queries) error) error {
 	return s.run.InTx(ctx, func(tx meta.Tx) error {
@@ -58,13 +73,19 @@ type ImageDue struct {
 
 // Discover adds the scan rows of manifests that have none, at most limit, and reports how many it added. In the same transaction it drops
 // the rows of manifests that are no image to scan (Q-VULN-269, oci_manifests.image), which the selection leaves out and an earlier one
-// queued.
+// queued, and moves the rows of another tool to the one in use, due at once, and drops that tool's analyses (R-VULN-057, Q-VULN-351).
 func (s *Images) Discover(ctx context.Context, delay time.Duration, limit int) (n int64, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) (err error) {
 		if _, err = qs.VulnImageDropAttachments(ctx); err != nil {
 			return err
 		}
-		n, err = qs.VulnImageDiscover(ctx, q.VulnImageDiscoverParams{DelaySeconds: delay.Seconds(), MaxRows: rows32(limit)})
+		if _, err = qs.VulnImageMoveTool(ctx, s.tool); err != nil {
+			return err
+		}
+		if _, err = qs.VulnImageSBOMDropTool(ctx, s.tool); err != nil {
+			return err
+		}
+		n, err = qs.VulnImageDiscover(ctx, q.VulnImageDiscoverParams{DelaySeconds: delay.Seconds(), MaxRows: rows32(limit), Tool: s.tool})
 		return err
 	})
 	return n, err
@@ -206,7 +227,7 @@ type StoredAnalysis struct {
 // SBOM returns the analysis of a manifest digest; found is false when there is none.
 func (s *Images) SBOM(ctx context.Context, digest [32]byte) (a StoredAnalysis, found bool, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) error {
-		rows, err := qs.VulnImageSBOMGet(ctx, digest[:])
+		rows, err := qs.VulnImageSBOMGet(ctx, q.VulnImageSBOMGetParams{Digest: digest[:], Tool: s.tool})
 		if err != nil || len(rows) == 0 {
 			return err
 		}
@@ -220,14 +241,16 @@ func (s *Images) SBOM(ctx context.Context, digest [32]byte) (a StoredAnalysis, f
 func (s *Images) PutSBOM(ctx context.Context, digest [32]byte, a StoredAnalysis) error {
 	return s.tx(ctx, func(qs *q.Queries) error {
 		return qs.VulnImageSBOMPut(ctx, q.VulnImageSBOMPutParams{
-			Digest: digest[:], Analyser: a.Analyser, Sbom: a.SBOM, Packages: rows32(a.Packages), JavaArchives: a.JavaArchives,
+			Digest: digest[:], Tool: s.tool, Analyser: a.Analyser, Sbom: a.SBOM, Packages: rows32(a.Packages), JavaArchives: a.JavaArchives,
 		})
 	})
 }
 
 // DeleteSBOM removes the analysis of a digest: a detection the analyser refused (Q-VULN-202).
 func (s *Images) DeleteSBOM(ctx context.Context, digest [32]byte) error {
-	return s.tx(ctx, func(qs *q.Queries) error { return qs.VulnImageSBOMDelete(ctx, digest[:]) })
+	return s.tx(ctx, func(qs *q.Queries) error {
+		return qs.VulnImageSBOMDelete(ctx, q.VulnImageSBOMDeleteParams{Digest: digest[:], Tool: s.tool})
+	})
 }
 
 // PruneSBOMs removes the analyses nothing refers to any more.
@@ -254,7 +277,7 @@ type ImageDB struct {
 // DB reads the database in use; found is false before a run recorded one.
 func (s *Images) DB(ctx context.Context) (db ImageDB, found bool, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) error {
-		rows, err := qs.VulnImageDBGet(ctx)
+		rows, err := qs.VulnImageDBGet(ctx, s.tool)
 		if err != nil || len(rows) == 0 {
 			return err
 		}
@@ -285,7 +308,7 @@ func (s *Images) DatabaseStale(ctx context.Context, repoID int64, image string, 
 }
 
 // LayerInUse reports whether content of that SHA-256 is the database in use: the exemption the remote-cache cleanup applies to every
-// candidate (storage.md R-STOR-045, Q-VULN-175), through the function vuln_image_database_in_use of migration 00089.
+// candidate (storage.md R-STOR-045, Q-VULN-175), through the function vuln_image_database_in_use (migrations 00089, 00238).
 func (s *Images) LayerInUse(ctx context.Context, sha256 [32]byte) (inUse bool, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) (err error) {
 		inUse, err = qs.VulnImageDatabaseInUse(ctx, sha256[:])
@@ -349,7 +372,9 @@ type ImageManifest struct {
 	// DBDigest is the database of the last detection, DBBuiltAt its build time and ToolVersion the analyser's version the scanner's answer
 	// stated (R-VULN-051); empty and nil before the first detection, and the last two for a row detected before they were recorded.
 	DBDigest, ToolVersion string
-	DBBuiltAt             *time.Time
+	// Tool is the tool of the scan row, trivy or grype (R-VULN-057); empty while the manifest has none.
+	Tool      string
+	DBBuiltAt *time.Time
 }
 
 // The kinds of a manifest that stands for its tag alone (VulnImageManifests, VulnImageGradeScans): an image to scan (or a manifest the
@@ -382,7 +407,7 @@ func (s *Images) Manifests(ctx context.Context, repos []int64, name, tag string)
 			m := ImageManifest{
 				RepoID: r.RepoID, Digest: r.Digest, Platform: r.Platform, State: r.State, ErrorCode: r.ErrorCode, OSFamily: r.OsFamily, OSName: r.OsName,
 				EOSL: r.OsEosl, Packages: int(r.Packages), JavaArchives: r.JavaArchives, Detected: r.Detected, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs),
-				StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind, DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion,
+				StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind, DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion, Tool: r.Tool,
 			}
 			if r.ScannedUs > 0 {
 				at := microTime(r.ScannedUs)
@@ -433,7 +458,7 @@ func (s *Images) GradeScans(ctx context.Context, repos []int64, pairs []NameVers
 			m := TagManifest{Name: r.Name, Tag: r.Version, ImageManifest: ImageManifest{
 				RepoID: r.RepoID, Digest: r.Digest, Platform: r.Platform, State: r.State, OSFamily: r.OsFamily, OSName: r.OsName, EOSL: r.OsEosl,
 				JavaArchives: r.JavaArchives, ErrorCode: r.ErrorCode, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs), StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind,
-				DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion,
+				DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion, Tool: r.Tool,
 			}}
 			if r.ScannedUs > 0 {
 				at := microTime(r.ScannedUs)
@@ -456,7 +481,9 @@ type ImageAdvisory struct {
 	CVSSScore               float64
 	References              []string
 	CWEs                    []string
-	RecordSHA256            []byte
+	// Aliases are the other identifiers of the advisory, Grype's related ones (R-VULN-057).
+	Aliases      []string
+	RecordSHA256 []byte
 }
 
 // ImageApplied is the record of a finished detection.
@@ -497,7 +524,7 @@ func (t *ImageTx) UpsertAdvisory(ctx context.Context, a ImageAdvisory) error {
 	return t.qs.VulnImageUpsertAdvisory(ctx, q.VulnImageUpsertAdvisoryParams{
 		ID: a.ID, ModifiedUs: micros(a.Modified), PublishedUs: micros(a.Published), Summary: a.Summary, Details: a.Details,
 		Severity: string(a.Severity), SeveritySource: a.SeveritySource, CvssVersion: a.CVSSVersion, CvssVector: a.CVSSVector, CvssScore: a.CVSSScore,
-		Refs: refs, CweIds: nn(a.CWEs), RecordSha256: a.RecordSHA256,
+		Refs: refs, CweIds: nn(a.CWEs), Aliases: nn(a.Aliases), RecordSha256: a.RecordSHA256,
 	})
 }
 

@@ -12,6 +12,41 @@ func loadVuln(t *testing.T, file string, env ...string) (*Loaded, error) {
 	return Load(Options{File: "/c.yaml", ReadFile: fakeFS(map[string]string{"/c.yaml": file}), Environ: minimalEnv(env...), Command: CommandMigrate})
 }
 
+// trivyTool chooses Trivy as the image scanning's tool (R-VULN-057); a test appends more keys below images.
+const trivyTool = "vulnerabilities:\n  images:\n    scanner:\n      tool: trivy\n"
+
+// R-VULN-057: a scanner of the image scanning runs the kinds of the installation's tool only, and the loader of either tool reads the tool
+// and the binary it imports with.
+func TestR_VULN_057_AScannerRunsTheKindsOfTheChosenTool(t *testing.T) {
+	for _, c := range []struct {
+		kind, tool string
+		ok         bool
+	}{
+		{"grype", "", true},
+		{"grype-db", "", true},
+		{"trivy", "", false},
+		{"trivy-db", "", false},
+		{"trivy", "trivy", true},
+		{"trivy-db", "trivy", true},
+		{"grype", "trivy", false},
+		{"grype-db", "trivy", false},
+		{"clamav", "trivy", true},
+	} {
+		env := []string{"QUADER_PROCESS_SCANNER_KIND=" + c.kind, "QUADER_VULNERABILITIES_IMAGES_REGISTRY_URL=https://quader-packages-scan.ns.svc:8082"}
+		if c.tool != "" {
+			env = append(env, "QUADER_VULNERABILITIES_IMAGES_SCANNER_TOOL="+c.tool)
+		}
+		err := loadRole(t, "scanner", env...)
+		if refused := err != nil && strings.Contains(err.Error(), "process.scanner_kind is "+c.kind); refused == c.ok {
+			t.Errorf("the kind %s with the tool %q: %v", c.kind, c.tool, err)
+		}
+	}
+	if !ScannerReads("vulnerabilities.images.scanner.tool", ScannerKindGrypeDB) || !ScannerReads("vulnerabilities.images.binary", ScannerKindGrypeDB) ||
+		ScannerReads("vulnerabilities.images.scanner.url", ScannerKindGrypeDB) {
+		t.Error("the loader of Grype's database reads the tool and the binary and not the scanner's link")
+	}
+}
+
 // R-VULN-025: the section's defaults are the specification's.
 func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 	l, err := loadVuln(t, "")
@@ -109,10 +144,23 @@ func TestR_VULN_025_WhatIsAccepted(t *testing.T) {
 	}
 }
 
-// R-VULN-044, Q-VULN-171: the database comes from upstream/scanner-trivy and its image aquasec/trivy-db by default, the tag is no
-// setting, and the scanning reads through the well-known repository exactly while it is on and the setting names it.
+// R-VULN-044, Q-VULN-171, R-VULN-057: the tool is grype by default, whose database comes from upstream/scanner-grype; with trivy it comes
+// from upstream/scanner-trivy and its image aquasec/trivy-db, the tag is no setting, and the scanning reads through the well-known
+// repository exactly while it is on, the tool is its own and the setting names it.
 func TestR_VULN_044_TheDatabaseIsNamedByItsRepositoryAndImage(t *testing.T) {
 	l, err := loadVuln(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := l.Config.Vulnerabilities
+	if v.Images.Scanner.Tool != "grype" || v.Images.Database.Repository != "upstream/scanner-grype" || v.Images.Binary != GrypeBinary ||
+		!v.ReadsThroughScannerGrype() || v.ReadsThroughScannerTrivy() {
+		t.Errorf("the default tool: %+v, binary %s", v.Images.Database, v.Images.Binary)
+	}
+	if l.Sources["vulnerabilities.images.database.repository"].Kind != "derived" {
+		t.Errorf("the repository's source is %+v", l.Sources["vulnerabilities.images.database.repository"])
+	}
+	l, err = loadVuln(t, trivyTool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,13 +168,14 @@ func TestR_VULN_044_TheDatabaseIsNamedByItsRepositoryAndImage(t *testing.T) {
 	if d.Repository != "upstream/scanner-trivy" || d.Image != "aquasec/trivy-db" || d.MaxArchiveSize != 2*GiB || d.Timeout != 15*time.Minute {
 		t.Errorf("database %+v", d)
 	}
-	if !l.Config.Vulnerabilities.ReadsThroughScannerTrivy() {
-		t.Error("the defaults do not read through upstream/scanner-trivy")
+	if !l.Config.Vulnerabilities.ReadsThroughScannerTrivy() || l.Config.Vulnerabilities.Images.Binary != TrivyBinary {
+		t.Error("trivy does not read through upstream/scanner-trivy")
 	}
 	for name, file := range map[string]string{
-		"the image scanning off":  "vulnerabilities:\n  images:\n    enabled: false\n",
-		"the scanning off":        "vulnerabilities:\n  enabled: false\n",
-		"a repository of its own": "vulnerabilities:\n  images:\n    database:\n      repository: ops/scanner-db\n",
+		"the image scanning off":  trivyTool + "    enabled: false\n",
+		"the scanning off":        "vulnerabilities:\n  enabled: false\n  images:\n    scanner:\n      tool: trivy\n",
+		"a repository of its own": trivyTool + "    database:\n      repository: ops/scanner-db\n",
+		"the other tool":          "",
 	} {
 		l, err := loadVuln(t, file)
 		if err != nil {
@@ -136,7 +185,7 @@ func TestR_VULN_044_TheDatabaseIsNamedByItsRepositoryAndImage(t *testing.T) {
 			t.Errorf("%s: upstream/scanner-trivy reads as in use", name)
 		}
 	}
-	l, err = loadVuln(t, "vulnerabilities:\n  images:\n    database:\n      repository: platform/ghcr\n      image: aquasecurity/trivy-db\n")
+	l, err = loadVuln(t, trivyTool+"    database:\n      repository: platform/ghcr\n      image: aquasecurity/trivy-db\n")
 	if err != nil {
 		t.Fatalf("another registry's name in a repository of its own: %v", err)
 	}
@@ -155,8 +204,9 @@ func TestR_VULN_044_TheRefusalsOfTheDatabaseSetting(t *testing.T) {
 	}{
 		{"a repository without a project", "vulnerabilities:\n  images:\n    database:\n      repository: scanner-trivy\n", nil, []string{"vulnerabilities.images.database.repository", "qualified name"}},
 		{"an image that is no image name", "vulnerabilities:\n  images:\n    database:\n      image: Trivy-DB\n", nil, []string{"vulnerabilities.images.database.image", "R-OCI-002"}},
-		{"another registry's name with the well-known repository", "vulnerabilities:\n  images:\n    database:\n      image: aquasecurity/trivy-db\n", nil, []string{"vulnerabilities.images.database.image", "upstream/scanner-trivy", "aquasec/trivy-db"}},
-		{"the same from the environment", "", []string{"QUADER_VULNERABILITIES_IMAGES_DATABASE_IMAGE=aquasecurity/trivy-db"}, []string{"vulnerabilities.images.database.image"}},
+		{"another registry's name with the well-known repository", trivyTool + "    database:\n      image: aquasecurity/trivy-db\n", nil, []string{"vulnerabilities.images.database.image", "upstream/scanner-trivy", "aquasec/trivy-db"}},
+		{"the same from the environment", trivyTool, []string{"QUADER_VULNERABILITIES_IMAGES_DATABASE_IMAGE=aquasecurity/trivy-db"}, []string{"vulnerabilities.images.database.image"}},
+		{"a tool that is none", "vulnerabilities:\n  images:\n    scanner:\n      tool: clair\n", nil, []string{"vulnerabilities.images.scanner.tool"}},
 		{"a key below sources.trivy", "vulnerabilities:\n  sources:\n    trivy:\n      mode: online\n", nil, []string{"trivy"}},
 		{"a size below the bound", "vulnerabilities:\n  images:\n    database:\n      max_archive_size: 1KiB\n", nil, []string{"vulnerabilities.images.database.max_archive_size"}},
 	}

@@ -39,7 +39,11 @@ func ExpectedSources(v config.Vulnerabilities) []ExpectedSource {
 		out = append(out, ExpectedSource{vmetrics.SourceEOL, ""})
 	}
 	if v.Images.Enabled {
-		out = append(out, ExpectedSource{SourceTrivy, advisory.EcosystemOCI})
+		src := SourceGrype
+		if v.Images.Scanner.Tool == SourceTrivy {
+			src = SourceTrivy
+		}
+		out = append(out, ExpectedSource{src, advisory.EcosystemOCI})
 	}
 	return out
 }

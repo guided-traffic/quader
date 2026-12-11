@@ -1,6 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, Schemas, amend } from './answer';
-import { trivyDatabases } from './scanners';
+import { imageScannerDatabases } from './scanners';
 
 /**
  * **Settings › Vulnerability scanning** (R-VULN-053, Q-VULN-298) and the details of an image that waits or failed, which lead an
@@ -50,7 +50,7 @@ function atWork(b: Schema<'VulnerabilityImageScans'>): Schema<'VulnerabilityImag
 
 /** Today's database, in use: built five hours ago, fetched four hours ago. */
 function inUse(b: Schema<'VulnerabilityDatabase'>): Schema<'VulnerabilityDatabase'> {
-  return { ...b, scanner: 'vuln-scanner-trivy', digest: DIGEST, builtAt: hoursAgo(5), syncedAt: hoursAgo(4), stale: false };
+  return { ...b, scanner: 'vuln-scanner-grype', digest: DIGEST, builtAt: hoursAgo(5), syncedAt: hoursAgo(4), stale: false };
 }
 
 /** The database's row among the sources: in use, confirmed four hours ago, imported yesterday; or failing twice with its long text. */
@@ -58,7 +58,7 @@ function sources(failing: boolean): (b: Schema<'VulnerabilitySourceList'>) => Sc
   return (b) => ({
     ...b,
     items: b.items.map((s) =>
-      s.source !== 'trivy'
+      s.source !== 'grype'
         ? s
         : {
             ...s,
@@ -69,8 +69,9 @@ function sources(failing: boolean): (b: Schema<'VulnerabilitySourceList'>) => Sc
             failures: failing ? 2 : 0,
             lastError: failing
               ? {
-                  type: 'about:blank', title: 'Bad Gateway', status: 502, code: 'upstream_failed',
-                  detail: 'mirror.gcr.io/aquasec/trivy-db:2: the upstream registry did not answer (dial tcp 142.250.185.112:443: connect: connection refused)',
+                  type: 'about:blank', title: 'Bad Gateway', status: 502, code: 'upstream_error',
+                  detail:
+                    'the listing of Grype\'s database: Get "https://grype.anchore.io/databases/v6/latest.json": dial tcp 203.0.113.17:443: connect: connection refused',
                 }
               : null,
           },
@@ -104,7 +105,7 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
   await change<'VulnerabilityImageScans'>(page, '**/api/v1/vulnerabilities/image-scans', atWork);
   await change<'VulnerabilityDatabase'>(page, '**/api/v1/vulnerabilities/database', inUse);
   await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources(false));
-  await change<'ScannerList'>(page, '**/api/v1/system/scanners', trivyDatabases('current'));
+  await change<'ScannerList'>(page, '**/api/v1/system/scanners', imageScannerDatabases('current'));
   await reload(page);
   await expect(page.locator('main [data-testid="vuln-last-failure"]')).toBeVisible();
   await expect(blocker(page)).toHaveCount(0);
@@ -114,8 +115,8 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   yield 'scanners';
   await change<'ScannerList'>(page, '**/api/v1/system/scanners', (b) => {
-    const mixed = trivyDatabases('mixed')(b);
-    return { ...mixed, items: mixed.items.map((r) => (r.kind === 'trivy' ? { ...r, database: null } : r)) };
+    const mixed = imageScannerDatabases('mixed')(b);
+    return { ...mixed, items: mixed.items.map((r) => (r.kind === 'grype' ? { ...r, database: null } : r)) };
   });
   await reload(page);
   await expect(blocker(page)).toHaveAttribute('data-blocker', 'loading');
@@ -123,8 +124,8 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
   // The kind reports itself (as in a cluster; the render backend's role all names it as configured nowhere) and no pod of it has.
   await change<'ScannerList'>(page, '**/api/v1/system/scanners', (b) => ({
     ...b,
-    kinds: b.kinds.map((k) => (k.kind === 'trivy' ? { ...k, replicas: 'reporting' } : k)),
-    items: b.items.filter((r) => r.kind !== 'trivy'),
+    kinds: b.kinds.map((k) => (k.kind === 'grype' ? { ...k, replicas: 'reporting' } : k)),
+    items: b.items.filter((r) => r.kind !== 'grype'),
   }));
   await reload(page);
   await expect(blocker(page)).toHaveAttribute('data-blocker', 'no_scanner');

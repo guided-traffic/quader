@@ -44,9 +44,27 @@ const (
 // the tool, because the database is Trivy's own format.
 const TrivyDatabasePath = "/scan/v1/trivy-database"
 
-// IsTrivyDatabasePath reports whether a path is one of the image scanning's database routes: TrivyDatabasePath or a path below it.
+// GrypeDatabasePath is the database route of an installation whose image scanner is Grype (R-VULN-057): the listing of the database in
+// use, and below it /sha256:<64 hex> the archive of that digest, admitted as TrivyDatabasePath is.
+const GrypeDatabasePath = "/scan/v1/grype-database"
+
+// ScannerDatabasePath is the database route of the tool: GrypeDatabasePath for grype, TrivyDatabasePath otherwise.
+func ScannerDatabasePath(tool string) string {
+	if tool == "grype" {
+		return GrypeDatabasePath
+	}
+	return TrivyDatabasePath
+}
+
+// IsTrivyDatabasePath reports whether a path is one of the image scanning's database routes: TrivyDatabasePath, GrypeDatabasePath or a
+// path below one of them. Both admit the image scanner's certificate; the scan listener serves only the active tool's.
 func IsTrivyDatabasePath(p string) bool {
-	return p == TrivyDatabasePath || strings.HasPrefix(p, TrivyDatabasePath+"/")
+	for _, base := range []string{TrivyDatabasePath, GrypeDatabasePath} {
+		if p == base || strings.HasPrefix(p, base+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // BlobPath is the path of the blob route for a digest.

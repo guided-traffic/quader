@@ -51,6 +51,8 @@ type Config struct {
 	Imports vuln.Imports
 	// DatabaseRepository and DatabaseImage are vulnerabilities.images.database.repository and .image.
 	DatabaseRepository, DatabaseImage string
+	// ImageTool is vulnerabilities.images.scanner.tool, whose source row is the image scanning's database (R-VULN-057).
+	ImageTool string
 	// MaxScopeRows overrides DefaultMaxScopeRows; zero keeps it.
 	MaxScopeRows int
 	// ScanCallBound is the deadline of the worker's call of the image scanner (pull_timeout plus timeout plus a minute, R-VULN-048): a
@@ -90,6 +92,8 @@ type ImageReader interface {
 	DB(ctx context.Context) (db store.ImageDB, found bool, err error)
 	// ScanStates reads the scan rows by group and the last failure, for the image scanning's page (R-VULN-053).
 	ScanStates(ctx context.Context, dbDigest string, bound time.Duration) ([]store.ImageScanGroup, *store.ImageScanFailure, error)
+	// Tool is the installation's tool, trivy or grype (R-VULN-057).
+	Tool() string
 }
 
 // Service is the report.

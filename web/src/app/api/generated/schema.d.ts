@@ -7691,7 +7691,8 @@ export interface paths {
          * The advisory sources and their state
          * @description Per source and ecosystem: `mode`, `state`, `stale`, `syncedAt`, `fullSyncedAt`, `attemptedAt`, `failures`, `lastError`,
          *     `records`, `rejected`, `fullRejected`, `unevaluable` and `nextRunAt` (R-VULN-021); for the image scanning's database (the
-         *     source `trivy`, ecosystem `OCI`) `mode: "repository"`, `repository`, `reference` and `repositoryClass` (R-VULN-045).
+         *     source of the installation's tool, `grype` or `trivy`, ecosystem `OCI`, R-VULN-057) `mode: "repository"`, `repository`,
+         *     `reference` and `repositoryClass` (R-VULN-045).
          */
         get: operations["listVulnerabilitySources"];
         put?: never;
@@ -7713,7 +7714,7 @@ export interface paths {
          * Today's vulnerability database of the image scanning
          * @description The database the image scanning detects with today, for the details of an image's grade (R-VULN-052): the digest of its layer,
          *     its build time (`builtAt`), when Quader's run last confirmed it (`syncedAt`), whether that is stale (`vulnerabilities.stale_after`)
-         *     and the unit that scans with it (`vuln-scanner-trivy`). Every caller reads it, an anonymous one included where the endpoint admits
+         *     and the unit that scans with it (`vuln-scanner-grype` or `vuln-scanner-trivy`, the installation's tool, R-VULN-057). Every caller reads it, an anonymous one included where the endpoint admits
          *     anonymous callers: the database is the analyser's public one, and the answer names no repository, no host and no address of the
          *     installation (Q-VULN-293). `digest`, `builtAt` and `syncedAt` are null while no database is in use; `503` while the image
          *     scanning is off.
@@ -12606,20 +12607,20 @@ export interface components {
         };
         ScannerKind: {
             /**
-             * @description The kind of scanner, `process.scanner_kind`; `freshclam` is the malware scanning's updater (R-MAL-032, Q-OPS-224).
+             * @description The kind of scanner, `process.scanner_kind`; `grype` or `trivy`, the image scanning's tool (R-VULN-057); `freshclam` is the malware scanning's updater (R-MAL-032, Q-OPS-224).
              * @enum {string}
              */
-            kind: "trivy" | "clamav" | "freshclam";
+            kind: "grype" | "trivy" | "clamav" | "freshclam";
             /**
              * @description The name of the kind of pod, `<purpose>-scanner-<tool>` (Q-HA-372) or `malware-updater-freshclam`; its Deployment is `<fullname>-<deployment>`.
-             * @example vuln-scanner-trivy
+             * @example vuln-scanner-grype
              */
             deployment: string;
             /** @enum {string} */
             purpose: "vuln" | "malware";
             /**
              * @description The name of the tool the kind runs.
-             * @example Trivy
+             * @example Grype
              */
             tool: string;
             /**
@@ -12636,7 +12637,7 @@ export interface components {
              * @description The kind the replica's client certificate names.
              * @enum {string}
              */
-            kind: "trivy" | "clamav" | "freshclam";
+            kind: "grype" | "trivy" | "clamav" | "freshclam";
             /** @description Random per process start. */
             instanceUid: string;
             /** @description The pod name, else the host name with the process ID. The scanner's own statement, at most 253 characters. */
@@ -12674,7 +12675,7 @@ export interface components {
                 /** @description Calls it runs at a time; 0 for the updater (`freshclam`), which runs no calls. */
                 total: number;
             };
-            /** @description The database the replica works with (Q-OPS-225): the signature database clamd scans with (`clamav`), the set the updater's directory holds (`freshclam`), or the newest database the image scanner's pod holds (`trivy`, R-VULN-049); `null` before its first load and while the updater holds no complete set. */
+            /** @description The database the replica works with (Q-OPS-225): the signature database clamd scans with (`clamav`), the set the updater's directory holds (`freshclam`), or the newest database the image scanner's pod holds (`grype`, `trivy`, R-VULN-049); `null` before its first load and while the updater holds no complete set. */
             database: components["schemas"]["ScannerDatabase"] | null;
             /**
              * @description What a malware scanner (`clamav`) works on now, from its own report (Q-OPS-460): one entry per call its slots hold, the oldest
@@ -12693,13 +12694,13 @@ export interface components {
         };
         ScannerDatabase: {
             /**
-             * @description The version of a signature database (`clamav`, `freshclam`), or the 64 hexadecimal digits of the digest of an image scanner's database layer (`trivy`).
+             * @description The version of a signature database (`clamav`, `freshclam`), or the 64 hexadecimal digits of the digest of an image scanner's database, Trivy's layer (`trivy`) or Grype's archive (`grype`, R-VULN-057).
              * @example main-62.daily-27841.bytecode-339
              */
             version: string;
             /**
              * Format: date-time
-             * @description The build time of the version while it is the version in use (for `trivy` the build time of the database's metadata.json while its digest is the database in use, the source `trivy`'s); for the updater (`freshclam`) the build time of the daily its directory holds, whichever version it is; `null` otherwise.
+             * @description The build time of the version while it is the version in use (for `trivy` the build time of the database's metadata.json while its digest is the database in use, the source `trivy`'s; for `grype` the build time of the archive's listing, the source `grype`'s); for the updater (`freshclam`) the build time of the daily its directory holds, whichever version it is; `null` otherwise.
              */
             builtAt: string | null;
         };
@@ -22829,6 +22830,11 @@ export interface components {
             name: string;
             version: string;
             fixedVersion?: string;
+            /**
+             * @description The state of the fix the analyser reports (R-VULN-057): `fixed` with `fixedVersion`, `not-fixed` while no fix is published, `wont-fix` when the distribution will not fix it. Absent when the analyser reports none.
+             * @enum {string}
+             */
+            fixState?: "fixed" | "not-fixed" | "wont-fix";
             /** @description Where a language package was found in the image. */
             path?: string;
         };
@@ -23143,7 +23149,7 @@ export interface components {
             stateCode: string | null;
             /** @description The qualified name of the repository whose grade it is. */
             repository: string;
-            /** @description An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A. */
+            /** @description An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A. */
             scanner?: string;
             /** @description An image: the analyser's version (Trivy's) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was. */
             scannerVersion?: string;
@@ -23191,7 +23197,7 @@ export interface components {
         };
         /** @description Today's vulnerability database of the image scanning (R-VULN-052). */
         VulnerabilityDatabase: {
-            /** @description The unit that scans images with it, `vuln-scanner-trivy`. */
+            /** @description The unit that scans images with it, `vuln-scanner-grype` or `vuln-scanner-trivy`, the installation's tool (R-VULN-057). */
             scanner: string;
             /** @description The digest of the database in use, `sha256:<hex>`; null while none is. */
             digest: string | null;
@@ -23373,11 +23379,11 @@ export interface components {
         /** @description One source and ecosystem (R-VULN-021). */
         VulnerabilitySourceState: {
             /**
-             * @description `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
+             * @description `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
              * @enum {string}
              */
-            source: "osv" | "kev" | "eol" | "trivy";
-            /** @description The OSV ecosystem; empty for kev and eol; OCI for trivy. */
+            source: "osv" | "kev" | "eol" | "trivy" | "grype";
+            /** @description The OSV ecosystem; empty for kev and eol; OCI for grype and trivy. */
             ecosystem: string;
             /**
              * @description The image scanning's database is always `repository` while the image scanning is on: it comes from a repository of the installation (R-VULN-044).
@@ -23385,15 +23391,15 @@ export interface components {
              */
             mode: "online" | "repository" | "off";
             /**
-             * @description The qualified name of the configured mirror repository in the mode `repository` (R-VULN-005), and for `trivy` the
-             *     database's repository, `vulnerabilities.images.database.repository` (R-VULN-045); else `null`.
+             * @description The qualified name of the configured mirror repository in the mode `repository` (R-VULN-005), and for `grype` and `trivy`
+             *     the database's repository, `vulnerabilities.images.database.repository` (R-VULN-045); else `null`.
              */
             repository: string | null;
-            /** @description For `trivy`, the database's image and tag in its repository, `aquasec/trivy-db:2` by default (R-VULN-045); else `null`. */
+            /** @description For `trivy`, the database's image and tag in its repository, `aquasec/trivy-db:2` by default (R-VULN-045); for `grype` the listing in its repository, `v6/latest.json` (R-VULN-057); else `null`. */
             reference: string | null;
             /**
              * @description For `trivy`, the class of the database's repository when it is a local or remote OCI repository, so that a client shows
-             *     the commands that fill a local one (R-VULN-045, Q-API-380); `null` for every other source and for a repository that does
+             *     the commands that fill a local one (R-VULN-045, Q-API-380); for `grype` `local` while it is a generic local repository; `null` for every other source and for a repository that does
              *     not resolve, whose run fails with `database_repository_invalid`.
              * @enum {string|null}
              */
@@ -23480,7 +23486,7 @@ export interface components {
             enforcement: "enforce" | "report";
             sources: {
                 /** @enum {string} */
-                source: "osv" | "kev" | "eol" | "trivy";
+                source: "osv" | "kev" | "eol" | "trivy" | "grype";
                 ecosystem: string;
                 /** @enum {string} */
                 mode: "online" | "repository" | "off";
@@ -42895,7 +42901,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "scanner": "vuln-scanner-trivy",
+                     *       "scanner": "vuln-scanner-grype",
                      *       "digest": "sha256:5a0c0b8e6c1f4d2a9e7b3c6d8f0a1b2c3d4e5f60718293a4b5c6d7e8f9012345",
                      *       "builtAt": "2026-11-26T06:12:40Z",
                      *       "syncedAt": "2026-11-26T06:23:05Z",

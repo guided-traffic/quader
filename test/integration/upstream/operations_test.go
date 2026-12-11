@@ -34,15 +34,22 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, r, 200, "")
 		list := r.Items(t)
 		presets, all := declared()
-		if len(list) != all || all != presets+2 || list[0]["key"] != "galaxy" || list[presets]["key"] != "scanner-trivy" || list[presets+1]["key"] != "clamav" {
+		// The system repositories: Trivy's database (a remote), Grype's (R-VULN-057, a generic local one) and ClamAV's definitions.
+		if len(list) != all || all != presets+3 || list[0]["key"] != "galaxy" || list[presets]["key"] != "scanner-trivy" ||
+			list[presets+1]["key"] != "scanner-grype" || list[presets+2]["key"] != "clamav" {
 			t.Fatalf("%d items of %d declared, first %v, last %v", len(list), all, list[0]["key"], list[len(list)-1]["key"])
+		}
+		grype := list[presets+1]
+		if grype["state"] != nil || grype["kind"] != "system" || grype["format"] != "generic" || grype["visibility"] != "private" ||
+			grype["displayName"] != "Image scanning database (Grype)" || grype["clients"] != nil {
+			t.Errorf("scanner-grype %v", grype)
 		}
 		sys := list[presets]
 		if sys["state"] != nil || sys["inUse"] != false || fmt.Sprint(sys["fixed"]) != "[state visibility]" || sys["kind"] != "system" {
 			t.Errorf("scanner-trivy %v", sys)
 		}
 		// R-REPO-075, Q-REPO-412: the local system repository has no address and no account an administrator could set.
-		clam := list[presets+1]
+		clam := list[presets+2]
 		addr, _ := clam["address"].(map[string]any)
 		clients, _ := clam["clients"].(map[string]any)
 		if clam["state"] != nil || clam["kind"] != "system" || clam["format"] != "clamav" || clam["visibility"] != "private" ||

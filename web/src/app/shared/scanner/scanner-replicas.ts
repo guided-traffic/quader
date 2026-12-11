@@ -7,7 +7,7 @@ import { DataTable, TableColumn } from '../ui/data-table';
 import { Disclosure } from '../ui/disclosure';
 import { NoValue } from '../ui/no-value';
 import { TimeAgo } from '../ui/time-ago';
-import { podDatabase, scannerGroup } from './scanner-model';
+import { isImageScannerKind, podDatabase, scannerGroup } from './scanner-model';
 
 /** What a scanner's reason code means (R-OPS-048): the readiness check that fails; a code this screen does not know is shown as it is. */
 export function scannerReasonText(reason: string): string | null {
@@ -335,7 +335,7 @@ export function scannerReasonText(reason: string): string | null {
 export class ScannerReplicas {
   /** The answer of `GET /api/v1/system/scanners`. */
   readonly list = input.required<ScannerList>();
-  /** The kind of scanner whose replicas are shown: `trivy`, `clamav`. */
+  /** The kind of scanner whose replicas are shown: `grype`, `trivy`, `clamav`. */
   readonly kind = input.required<string>();
   /** The System page's columns, the settings pages' in a fold, or the settings' columns open (the section **Updater**, R-UI-188). */
   readonly view = input<'system' | 'settings' | 'open'>('settings');
@@ -357,12 +357,12 @@ export class ScannerReplicas {
     return g !== null && (g.purpose === 'malware' || g.rows.some((r: ScannerReplica) => r.database !== null));
   });
   /**
-   * The image scanner (`trivy`): each pod holds a copy of the advisory database that its detections need, so its rows say on every
+   * The image scanner (`grype` or `trivy`, R-VULN-057): each pod holds a copy of the advisory database that its detections need, so its rows say on every
    * screen, the System page too, whether that is the database in use (R-VULN-049, Q-OPS-225, Q-UI-915).
    */
   protected readonly podDatabases = computed(() => {
     const g = this.group();
-    return g !== null && (g.purpose === 'vuln' || g.kind === 'trivy');
+    return g !== null && (g.purpose === 'vuln' || isImageScannerKind(g.kind));
   });
   protected readonly database = podDatabase;
   /** A malware scanner says what it works on (`calls`, R-MAL-041); the other kinds' rows carry none. */

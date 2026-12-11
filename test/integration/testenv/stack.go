@@ -164,6 +164,9 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 	}
 	s.sealed = WriteFile(tb, dir, "2026-10.key", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{42}, 32)))
 	s.base = append(s.environ(host, port, name, cfg.UsernameFile, cfg.PasswordFile), pooler...)
+	// The image scanning's tool of every stack is Trivy (R-VULN-057): the scanner replicas run the in-process fake analyser behind the
+	// seam, and the names, the source row and the database's layout below are Trivy's. Grype's own tests set grype themselves.
+	s.base = append(s.base, "QUADER_VULNERABILITIES_IMAGES_SCANNER_TOOL=trivy")
 	if o.TLS {
 		// Every role gets a pair of its own, as every kind of pod does in the chart (R-HA-063, Q-ARCH-553); Start serves it, and
 		// each end of a link checks the other's name.

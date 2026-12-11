@@ -4,6 +4,8 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"slices"
+	"strconv"
 	"syscall"
 )
 
@@ -14,6 +16,11 @@ import (
 // reaper does nothing unless the process is PID 1.
 type Reaper struct {
 	log *slog.Logger
+	// Spare names the processes the reaper leaves alone: Grype's detectors, which keep the database open between detections
+	// (R-VULN-057, ADR-371). While it names any, every other process is killed one by one instead of with kill(-1).
+	Spare func() []int
+	// procs lists the processes of the container; tests set it.
+	procs func() ([]int, error)
 	// pid1 says the process is its container's first; tests set it false.
 	pid1 bool
 	kill func(pid int, sig syscall.Signal) error
@@ -25,7 +32,7 @@ func NewReaper(log *slog.Logger) *Reaper {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Reaper{log: log, pid1: os.Getpid() == 1, kill: syscall.Kill, wait: reapOne}
+	return &Reaper{log: log, pid1: os.Getpid() == 1, kill: syscall.Kill, wait: reapOne, procs: procPIDs}
 }
 
 // Active reports whether the reaper acts: the process is its container's first.
@@ -37,8 +44,16 @@ func (r *Reaper) Reap() {
 	if !r.Active() {
 		return
 	}
-	if err := r.kill(-1, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
-		r.log.Warn("the scanner could not end the leftover processes of its container", "error", err)
+	var spare []int
+	if r.Spare != nil {
+		spare = r.Spare()
+	}
+	if len(spare) == 0 {
+		if err := r.kill(-1, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			r.log.Warn("the scanner could not end the leftover processes of its container", "error", err)
+		}
+	} else {
+		r.killAllBut(spare)
 	}
 	for n := 0; n < 1024; n++ {
 		pid, err := r.wait()
@@ -47,6 +62,39 @@ func (r *Reaper) Reap() {
 		}
 		r.log.Warn("the scanner ended a process that outlived its analysis", "pid", pid)
 	}
+}
+
+// killAllBut sends SIGKILL to every process of the container but this one and the spared ones.
+func (r *Reaper) killAllBut(spare []int) {
+	pids, err := r.procs()
+	if err != nil {
+		r.log.Warn("the scanner could not list the processes of its container", "error", err)
+		return
+	}
+	self := os.Getpid()
+	for _, pid := range pids {
+		if pid == self || slices.Contains(spare, pid) {
+			continue
+		}
+		if err := r.kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			r.log.Warn("the scanner could not end a leftover process of its container", "pid", pid, "error", err)
+		}
+	}
+}
+
+// procPIDs lists the processes of the container from /proc: the scanner is its first process, so /proc names the container's alone.
+func procPIDs() ([]int, error) {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil, err
+	}
+	var out []int
+	for _, e := range entries {
+		if pid, err := strconv.Atoi(e.Name()); err == nil && e.IsDir() && pid > 0 {
+			out = append(out, pid)
+		}
+	}
+	return out, nil
 }
 
 // reapOne waits for one ended child without blocking: 0 when none has ended.

@@ -14,10 +14,12 @@ import (
 //	                    an operator raises for the image that met them
 //	a code of reading   layer_format, path_traversal, digest_mismatch, manifest_invalid, report_too_large: Quader's own unpacking in the
 //	                    scanner and the analyser the release pins, which change with a release
+//	a code of the data  distribution_unsupported: the database in use, which holds no record of the image's distribution; the next
+//	                    database may (R-VULN-057)
 //
-// Neither class waits for a new vulnerability database: the analysis reads no database, so a new one changes nothing of either.
+// The first two classes do not wait for a new vulnerability database: the analysis reads no database, so a new one changes nothing of them.
 
-// Judges are the two judges of a worker: its bounds and its release.
+// Judges are the two fixed judges of a worker: its bounds and its release. The third, the database in use, is the run's.
 type Judges struct {
 	// Limits is the fingerprint of the bounds ([LimitsJudge]).
 	Limits string
@@ -34,6 +36,9 @@ func LimitsJudge(l ContentLimits) string {
 // ReleaseJudge is the judge of a terminal failure of reading under a release.
 func ReleaseJudge(version string) string { return vuln.JudgedReleasePrefix + version }
 
+// DatabaseJudge is the judge of a terminal failure of the data under the database in use, by its digest.
+func DatabaseJudge(digest string) string { return vuln.JudgedDatabasePrefix + digest }
+
 // boundCode reports whether a terminal code is one of a bound, judged by the bounds rather than by the release.
 func boundCode(code string) bool {
 	switch code {
@@ -43,17 +48,27 @@ func boundCode(code string) bool {
 	return false
 }
 
-// judgedUnder is what a terminal failure of the code is judged under; never empty, so that the row is never read as a failure that may
-// pass.
-func (j Judges) judgedUnder(code string) string {
-	if boundCode(code) {
+// judgedUnder is what a terminal failure of the code is judged under, with database the digest of the database in use; never empty, so
+// that the row is never read as a failure that may pass.
+func (j Judges) judgedUnder(code, database string) string {
+	switch {
+	case boundCode(code):
 		return j.limits()
+	case code == CodeDistributionUnsupported && database != "":
+		return DatabaseJudge(database)
 	}
 	return ReleaseJudge(j.Release)
 }
 
-// all are the judges a terminal row may have been judged under and still stand.
-func (j Judges) all() []string { return []string{j.limits(), ReleaseJudge(j.Release)} }
+// all are the judges a terminal row may have been judged under and still stand, with database the digest of the database in use, empty
+// while none is.
+func (j Judges) all(database string) []string {
+	out := []string{j.limits(), ReleaseJudge(j.Release)}
+	if database != "" {
+		out = append(out, DatabaseJudge(database))
+	}
+	return out
+}
 
 // limits is the fingerprint of the bounds; without one, that of zero bounds.
 func (j Judges) limits() string {

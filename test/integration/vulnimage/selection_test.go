@@ -60,7 +60,7 @@ func newSelectionWith(t *testing.T, settings string) *selection {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	return &selection{flow: f, images: store.NewImages(db), repoID: st.Number(`SELECT id FROM repositories WHERE key = $1`, repoKey)}
+	return &selection{flow: f, images: store.NewImages(db, store.SourceTrivy), repoID: st.Number(`SELECT id FROM repositories WHERE key = $1`, repoKey)}
 }
 
 // pushBlob uploads one blob of the image name.

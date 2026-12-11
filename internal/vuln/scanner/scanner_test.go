@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -222,11 +223,21 @@ type rig struct {
 
 func newRig(t *testing.T, slots int) *rig {
 	t.Helper()
+	return newRigOf(t, slots, nil)
+}
+
+// newRigOf is newRig with an analyser that wraps the rig's fake one; nil is the fake one itself.
+func newRigOf(t *testing.T, slots int, wrap func(*fakeAnalyser) imagescan.Analyser) *rig {
+	t.Helper()
 	r := &rig{t: t, reg: &registry{}, an: &fakeAnalyser{}, sp: &space{budget: 1 << 30}, dir: t.TempDir(), db: t.TempDir()}
 	listener := httptest.NewServer(r.reg)
 	t.Cleanup(listener.Close)
+	var an imagescan.Analyser = r.an
+	if wrap != nil {
+		an = wrap(r.an)
+	}
 	svc, err := New(Options{
-		Analyser: r.an, Registry: Registry{URL: listener.URL}, Space: r.sp, ScanDir: r.dir, DatabaseDir: r.db, Slots: slots, PullTimeout: 5 * time.Second,
+		Analyser: an, Registry: Registry{URL: listener.URL}, Space: r.sp, ScanDir: r.dir, DatabaseDir: r.db, Slots: slots, PullTimeout: 5 * time.Second,
 		Content: imagescan.ContentLimits{MaxLayers: 8, MaxImageBytes: 1 << 20, MaxUncompressedBytes: 1 << 20, MaxEntries: 100},
 		Run:     imagescan.Limits{Timeout: 10 * time.Second, OutputBytes: 1 << 20},
 	})
@@ -550,6 +561,61 @@ func TestR_VULN_036_AnAnalysisHoldsTheRoomOfItsImageAndANewOneThatDoesNotFitIsPu
 	})
 }
 
+// unpackingAnalyser is the fake analyser as Grype's: an analysis needs room for the layers Syft unpacks (R-VULN-057).
+type unpackingAnalyser struct {
+	*fakeAnalyser
+	room int64
+}
+
+func (a unpackingAnalyser) Tool() string                      { return imagescan.ToolGrype }
+func (a unpackingAnalyser) WorkRoom(imagescan.Contents) int64 { return a.room }
+
+// R-VULN-036, R-VULN-057: an analyser that unpacks the layers (Syft) holds that room in the spool beside the image and its margin for
+// the whole analysis; an image whose image, margin and room exceed the budget is spool_too_small, never a half-unpacked disk. Its
+// answer names the tool, and Trivy's, which needs no room, holds only the image and the margin.
+func TestR_VULN_057_AnAnalysisThatUnpacksHoldsTheRoomOfItsLayers(t *testing.T) {
+	const room = 1 << 20
+	r := newRigOf(t, 1, func(a *fakeAnalyser) imagescan.Analyser { return unpackingAnalyser{fakeAnalyser: a, room: room} })
+	d := r.reg.add(imageOf(t, tarOf(t, map[string]string{"etc/os-release": "ID=alpine"})))
+	r.sp.budget = analysisMargin + room
+	if code, p, _ := r.post(t.Context(), callBody("web/docker-local", "app", d, testToken)); code != http.StatusUnprocessableEntity || p.Code != imagescan.CodeSpoolTooSmall {
+		t.Fatalf("an image with its unpacked layers over the budget: %d %+v", code, p)
+	}
+	r.sp.budget = analysisMargin + 2*room
+	r.an.block, r.an.started = make(chan struct{}), make(chan struct{}, 1)
+	done := make(chan *http.Response, 1)
+	go func() {
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, r.srv.URL+imagescan.AnalysesPath, strings.NewReader(callBody("web/docker-local", "app", d, testToken)))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			done <- nil
+			return
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		_ = res.Body.Close()
+		done <- res
+	}()
+	<-r.an.started
+	if held := r.sp.Held(); held < analysisMargin+room {
+		t.Errorf("the analysis holds %d bytes, want at least the margin and the room %d", held, analysisMargin+room)
+	}
+	close(r.an.block)
+	res := <-done
+	if res == nil || res.StatusCode != http.StatusOK || res.Header.Get(imagescan.AnalyserHeader) != imagescan.ToolGrype {
+		t.Fatalf("the answer %v", res)
+	}
+	if r.sp.Held() != 0 {
+		t.Fatalf("held %d after the call", r.sp.Held())
+	}
+
+	trivy := newRig(t, 1)
+	td := trivy.reg.add(imageOf(t, tarOf(t, map[string]string{"etc/os-release": "ID=alpine"})))
+	trivy.sp.budget = analysisMargin + room
+	if code, p, _ := trivy.post(t.Context(), callBody("web/docker-local", "app", td, testToken)); code != http.StatusOK {
+		t.Fatalf("Trivy's analysis in the same budget: %d %+v", code, p)
+	}
+}
+
 func TestR_HA_065_ADrainingScannerAnswersDraining(t *testing.T) {
 	r := newRig(t, 1)
 	d := r.reg.add(imageOf(t, tarOf(t, map[string]string{"a": "1"})))
@@ -585,5 +651,29 @@ func TestR_VULN_036_TheReaperActsOnlyAsTheContainersFirstProcess(t *testing.T) {
 	r.Reap()
 	if len(killed) != 1 || killed[0] != -1 || len(waits) != 0 {
 		t.Fatalf("killed %v, waits left %v", killed, waits)
+	}
+}
+
+// R-VULN-057, ADR-371: Grype's detectors keep the database open between detections, so the reaper spares them and ends every other
+// process but the scanner one by one; with nothing to spare it ends them all with one kill(-1) as before.
+func TestR_VULN_057_TheReaperSparesGrypesDetectors(t *testing.T) {
+	var killed []int
+	self := os.Getpid()
+	r := &Reaper{
+		log: NewReaper(nil).log, pid1: true,
+		kill:  func(pid int, _ syscall.Signal) error { killed = append(killed, pid); return nil },
+		wait:  func() (int, error) { return 0, nil },
+		procs: func() ([]int, error) { return []int{self, 20, 21, 22, 23}, nil },
+		Spare: func() []int { return []int{21, 23} },
+	}
+	r.Reap()
+	if !slices.Equal(killed, []int{20, 22}) {
+		t.Fatalf("killed %v, want every process but the scanner and the detectors 21 and 23", killed)
+	}
+	killed = nil
+	r.Spare = func() []int { return nil }
+	r.Reap()
+	if !slices.Equal(killed, []int{-1}) {
+		t.Fatalf("without a detector killed %v, want kill(-1)", killed)
 	}
 }

@@ -60,14 +60,15 @@ type Report struct {
 	// certificate, spool), empty while the replica is ready or drains.
 	State  string `json:"state"`
 	Reason string `json:"reason,omitempty"`
-	// ToolVersion is the version of the tool the scanner runs (Trivy's, clamd's), empty while it does not know it.
+	// ToolVersion is the version of the tool the scanner runs (Grype's, Trivy's, clamd's), empty while it does not know it.
 	ToolVersion string `json:"toolVersion,omitempty"`
 	// Database is the signature database clamd scans with (the kind clamav), the set the updater's directory holds (the kind freshclam),
-	// or the 64 hexadecimal digits of the digest of the newest database the image scanner's pod holds (the kind trivy, Q-OPS-225); empty
+	// or the 64 hexadecimal digits of the digest of the newest database the image scanner's pod holds (the kinds grype and trivy, Q-OPS-225,
+	// R-VULN-057: Grype's archive's, Trivy's layer's); empty
 	// before the first load and while the directory holds no complete set.
 	Database string `json:"database,omitempty"`
 	// DatabaseBuiltAt is the build time of the daily of the updater's directory (the kind freshclam, R-OPS-048, Q-OPS-224), or of the
-	// image scanner's database's metadata.json (the kind trivy, Q-OPS-225).
+	// image scanner's database (the kinds grype and trivy, Q-OPS-225: the build time Grype's import read, Trivy's metadata.json's).
 	DatabaseBuiltAt *time.Time `json:"databaseBuiltAt,omitempty"`
 	// Slots are a scanner's; the updater runs no calls and reports none (zero).
 	Slots Slots `json:"slots"`
@@ -95,8 +96,8 @@ var (
 	version = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_~-]*$`)
 	// reason is the code of a readiness check's reason, or the name of the check (vulnScannerTrivy) where it gave none.
 	reason = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,31}$`)
-	// trivyDatabase is an image scanner's database: the 64 lower-case hexadecimal digits of its layer's digest.
-	trivyDatabase = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	// imageDatabase is an image scanner's database: the 64 lower-case hexadecimal digits of its archive's or layer's digest.
+	imageDatabase = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	// callDigest is the blob of a malware scanner's call, as the worker's call names it.
 	callDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
@@ -135,7 +136,7 @@ func Decode(body io.Reader) (Report, error) {
 	return r, nil
 }
 
-// Validate checks a report of a scanner of kind (config.ScannerKindTrivy, ScannerKindClamav or ScannerKindFreshclam) against the shape
+// Validate checks a report of a scanner of kind (config.ScannerKindGrype, ScannerKindTrivy, ScannerKindClamav or ScannerKindFreshclam) against the shape
 // the table holds (migrations 00090, 00095 and the detection's): bounded strings of a fixed character set, a known state, slots within the
 // configuration's bounds and none from the updater, an image scanner's database as the 64 hexadecimal digits of its digest, and a build
 // time only from the updater and the image scanner, with the database it belongs to, and calls only from a malware scanner, at most its
@@ -147,13 +148,13 @@ func (r Report) Validate(kind string) error {
 	if err := r.validateCalls(kind); err != nil {
 		return err
 	}
-	updater, trivy := kind == config.ScannerKindFreshclam, kind == config.ScannerKindTrivy
+	updater, image := kind == config.ScannerKindFreshclam, kind == config.ScannerKindGrype || kind == config.ScannerKindTrivy
 	switch {
-	case r.Database != "" && trivy && !trivyDatabase.MatchString(r.Database):
-		return invalid("an image scanner's database must be the 64 lower-case hexadecimal digits of its layer's digest")
-	case r.Database != "" && !trivy && (!bounded(r.Database, 128) || !version.MatchString(r.Database)):
+	case r.Database != "" && image && !imageDatabase.MatchString(r.Database):
+		return invalid("an image scanner's database must be the 64 lower-case hexadecimal digits of its digest")
+	case r.Database != "" && !image && (!bounded(r.Database, 128) || !version.MatchString(r.Database)):
 		return invalid("database must be at most 128 letters, digits or . + _ ~ -")
-	case r.DatabaseBuiltAt != nil && ((!updater && !trivy) || r.Database == ""):
+	case r.DatabaseBuiltAt != nil && ((!updater && !image) || r.Database == ""):
 		return invalid("only the updater and the image scanner name the build time of the database they hold, with that database")
 	case updater && (r.Slots.Total != 0 || r.Slots.InUse != 0):
 		return invalid("the updater runs no calls and reports no slots")

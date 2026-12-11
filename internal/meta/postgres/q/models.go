@@ -2838,6 +2838,7 @@ type VulnImageSbom struct {
 	CreatedAt    pgtype.Timestamptz
 	Packages     int32
 	JavaArchives bool
+	Tool         string
 }
 
 type VulnImageScan struct {
@@ -2862,6 +2863,7 @@ type VulnImageScan struct {
 	ToolVersion  pgtype.Text
 	FailedAt     pgtype.Timestamptz
 	JavaArchives bool
+	Tool         string
 }
 
 type VulnKev struct {

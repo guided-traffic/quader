@@ -289,7 +289,7 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- end -}}
 
 {{- include "quader.validateRoles" . -}}
-{{- include "quader.validateVulnScannerTrivy" . -}}
+{{- include "quader.validateVulnScanner" . -}}
 {{- include "quader.validateMalware" . -}}
 {{- include "quader.validateSignatures" . -}}
 {{- include "quader.validateSigning" . -}}

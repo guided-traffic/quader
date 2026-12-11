@@ -52,7 +52,10 @@ type TrivyDatabaseSource interface {
 // TrivyOptions configure [RegisterTrivyDatabase].
 type TrivyOptions struct {
 	Source TrivyDatabaseSource
-	Log    *slog.Logger
+	// Path is the routes' root: registrytoken.TrivyDatabasePath (the default) or registrytoken.GrypeDatabasePath, the same two routes for
+	// Grype's archive (R-VULN-057).
+	Path string
+	Log  *slog.Logger
 }
 
 // RegisterTrivyDatabase mounts the two routes on the scan listener's router.
@@ -60,9 +63,12 @@ func RegisterTrivyDatabase(mux interface{ Handle(string, http.Handler) }, o Triv
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
+	if o.Path == "" {
+		o.Path = registrytoken.TrivyDatabasePath
+	}
 	h := &trivyHandler{o: o}
-	mux.Handle(TrivyDatabasePattern, http.HandlerFunc(h.listing))
-	mux.Handle(TrivyDatabaseLayerPattern, http.HandlerFunc(h.layer))
+	mux.Handle("GET "+o.Path, http.HandlerFunc(h.listing))
+	mux.Handle("GET "+o.Path+"/{digest}", http.HandlerFunc(h.layer))
 }
 
 type trivyHandler struct{ o TrivyOptions }
@@ -71,7 +77,7 @@ type trivyHandler struct{ o TrivyOptions }
 // client certificate as its credential, which the stage yields for the image scanner's certificate on these routes. A route reached
 // otherwise is a defect of the wiring, answered as nothing found.
 func imageScanner(p caller.Principal) bool {
-	return p.Kind == caller.KindSystem && p.Name == registrytoken.ScanSubject && p.Credential.Registry == nil
+	return p.Kind == caller.KindSystem && registrytoken.IsScanSubject(p.Name) && p.Credential.Registry == nil
 }
 
 func (h *trivyHandler) listing(w http.ResponseWriter, r *http.Request) {

@@ -114,20 +114,20 @@ func TestR_OPS_001_TheKindsSayWhetherTheirReplicasReport(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	if got := modes(config.RoleAll); got != "trivy=none/vuln-scanner-trivy/Trivy clamav=none/malware-scanner-clamav/ClamAV" {
+	if got := modes(config.RoleAll); got != "grype=none/vuln-scanner-grype/Grype clamav=none/malware-scanner-clamav/ClamAV" {
 		t.Errorf("the role all: %s", got)
 	}
-	cfg.Vulnerabilities.Images.Scanner.URL, cfg.Malware.Scanner.URL = "https://quader-vuln-scanner-trivy.ns.svc:8080", "https://quader-malware-scanner-clamav.ns.svc:8080"
-	if got := modes(config.RoleAPI); got != "trivy=unverified/vuln-scanner-trivy/Trivy clamav=unverified/malware-scanner-clamav/ClamAV" {
+	cfg.Vulnerabilities.Images.Scanner.URL, cfg.Malware.Scanner.URL = "https://quader-vuln-scanner-grype.ns.svc:8080", "https://quader-malware-scanner-clamav.ns.svc:8080"
+	if got := modes(config.RoleAPI); got != "grype=unverified/vuln-scanner-grype/Grype clamav=unverified/malware-scanner-clamav/ClamAV" {
 		t.Errorf("without TLS: %s", got)
 	}
 	cfg.Server.TLS.Certificates = []config.TLSCertificate{{CertFile: "c", KeyFile: "k"}}
-	cfg.Vulnerabilities.Images.Registry.ClientName = "quader-vuln-scanner-trivy.ns.svc"
-	if got := modes(config.RoleAPI); got != "trivy=reporting/vuln-scanner-trivy/Trivy clamav=unverified/malware-scanner-clamav/ClamAV" {
+	cfg.Vulnerabilities.Images.Registry.ClientName = "quader-vuln-scanner-grype.ns.svc"
+	if got := modes(config.RoleAPI); got != "grype=reporting/vuln-scanner-grype/Grype clamav=unverified/malware-scanner-clamav/ClamAV" {
 		t.Errorf("without the malware scanner's name: %s", got)
 	}
 	cfg.Malware.ScanListener.ClientName = "quader-malware-scanner-clamav.ns.svc"
-	if got := modes(config.RoleAPI); got != "trivy=reporting/vuln-scanner-trivy/Trivy clamav=reporting/malware-scanner-clamav/ClamAV" {
+	if got := modes(config.RoleAPI); got != "grype=reporting/vuln-scanner-grype/Grype clamav=reporting/malware-scanner-clamav/ClamAV" {
 		t.Errorf("as the chart sets it: %s", got)
 	}
 	cfg.Vulnerabilities.Images.Enabled, cfg.Malware.Enabled = false, false
@@ -143,7 +143,7 @@ func TestR_OPS_001_TheKindsSayWhetherTheirReplicasReport(t *testing.T) {
 		return r
 	}
 	for want, r := range map[string]*http.Request{
-		"trivy":  withNames("quader-vuln-scanner-trivy.ns.svc"),
+		"grype":  withNames("quader-vuln-scanner-grype.ns.svc"),
 		"clamav": withNames("QUADER-MALWARE-SCANNER-CLAMAV.ns.svc"),
 		"":       withNames("quader-worker.ns.svc"),
 	} {
@@ -151,11 +151,21 @@ func TestR_OPS_001_TheKindsSayWhetherTheirReplicasReport(t *testing.T) {
 			t.Errorf("%v: %q, want %q", r.TLS.PeerCertificates[0].DNSNames, got, want)
 		}
 	}
-	if got := kind(withNames("quader-vuln-scanner-trivy.ns.svc", "quader-malware-scanner-clamav.ns.svc")); got != "" {
+	if got := kind(withNames("quader-vuln-scanner-grype.ns.svc", "quader-malware-scanner-clamav.ns.svc")); got != "" {
 		t.Errorf("a certificate of both kinds: %q", got)
 	}
 	if got := kind(httptest.NewRequest("PUT", "/", nil)); got != "" {
 		t.Errorf("no TLS: %q", got)
+	}
+	// R-VULN-057: an installation that scans with Trivy names Trivy's kind and unit.
+	cfg.Vulnerabilities.Images.Enabled = true
+	cfg.Vulnerabilities.Images.Scanner.Tool = config.ScannerToolTrivy
+	cfg.Vulnerabilities.Images.Registry.ClientName = "quader-vuln-scanner-trivy.ns.svc"
+	if got := modes(config.RoleAPI); got != "trivy=reporting/vuln-scanner-trivy/Trivy" {
+		t.Errorf("with Trivy: %s", got)
+	}
+	if got := a.scannerKindOf()(withNames("quader-vuln-scanner-trivy.ns.svc")); got != "trivy" {
+		t.Errorf("Trivy's certificate: %q", got)
 	}
 }
 

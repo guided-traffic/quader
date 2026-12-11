@@ -31,6 +31,8 @@ type UpstreamServices struct {
 	// ScannerTrivyInUse is the image scanning's answer for scanner-trivy; nil reads as not in use. The scanning's package of the
 	// analyser's database supplies it (vulnerability-scanning.md R-VULN-044).
 	ScannerTrivyInUse ScannerInUse
+	// ScannerGrypeInUse is the same answer for scanner-grype (R-VULN-057).
+	ScannerGrypeInUse ScannerInUse
 	// ClamavInUse is the malware scanning's answer for clamav: the scanning is on and malware.database.repository names it
 	// (malware-scanning.md R-MAL-011); nil reads as not in use.
 	ClamavInUse ScannerInUse
@@ -42,6 +44,8 @@ func (u UpstreamServices) inUse(key string) bool {
 	switch key {
 	case wellknown.ScannerTrivyKey:
 		f = u.ScannerTrivyInUse
+	case wellknown.ScannerGrypeKey:
+		f = u.ScannerGrypeInUse
 	case wellknown.ClamavKey:
 		f = u.ClamavInUse
 	}

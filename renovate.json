@@ -310,13 +310,27 @@
       "groupSlug": "kind-node-134"
     },
     {
-      "description": "syft: SYFT_VERSION and SYFT_IMAGE are one version twice in tools/versions.env; make versions-check (tools/sbom-generator/check-pins.sh) fails when their tags differ, so one pull request carries both",
+      "description": "Syft and Grype: SYFT_VERSION and SYFT_IMAGE are one version twice in tools/versions.env, and the module of quader-grype (cmd/quader-grype/go.mod, R-VULN-057, ADR-373) pins Grype and the Syft it embeds; make versions-check fails when the tags or the module's Syft differ from SYFT_VERSION, so one pull request carries all four",
       "matchDepNames": [
         "anchore/syft",
-        "docker.io/anchore/syft"
+        "docker.io/anchore/syft",
+        "github.com/anchore/syft",
+        "github.com/anchore/grype"
       ],
-      "groupName": "syft",
-      "groupSlug": "syft"
+      "groupName": "syft and grype",
+      "groupSlug": "syft-grype"
+    },
+    {
+      "description": "Syft and Grype: a new version of the image scanning's analyser is reviewed by hand, as Trivy's is (Q-HA-381): it makes the scanners analyse every stored image again, and a Grype that reads another database schema than v6 needs the task's and the loader's change",
+      "matchDepNames": [
+        "github.com/anchore/syft",
+        "github.com/anchore/grype"
+      ],
+      "automerge": false,
+      "labels": [
+        "dependencies",
+        "grype-version"
+      ]
     },
     {
       "description": "The four APT clients of the Debian e2e set (E2E_APTCLIENTS_*_IMAGE in tools/versions.env) are four releases, Debian 13 and 12 and Ubuntu 24.04 and 22.04, and each stays on its release; the two Ansible clients (E2E_ANSIBLECLIENTS_*_IMAGE) stay on the Python their ansible-core release runs on; the base of the Terraform clients (E2E_TERRAFORMCLIENTS_BASE_IMAGE) stays on Debian 13; the hf client (E2E_HUGGINGFACECLIENTS_HF_IMAGE) stays on the Python its constraints were resolved on: only the digest of a tag moves; make versions-check (test/e2e/aptclients/check-pins.mjs, test/e2e/ansibleclients/check-pins.mjs, test/e2e/terraformclients/check-pins.mjs, test/e2e/huggingfaceclients/check-pins.mjs) fails when a tag leaves it",

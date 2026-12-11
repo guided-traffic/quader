@@ -14,8 +14,12 @@ import (
 // ring's) is no error there; the role builds nothing that would read one (internal/app).
 func scannerSections(kind string) []string {
 	switch kind {
-	case ScannerKindTrivyDB:
-		return []string{"process", "server", "health", "log", "metrics", "runtime", "vulnerabilities.images.registry", "vulnerabilities.images.database"}
+	case ScannerKindTrivyDB, ScannerKindGrypeDB:
+		// The tool decides the database's format, and Grype's loader imports with the analyser's binary (R-VULN-057).
+		return []string{
+			"process", "server", "health", "log", "metrics", "runtime", "vulnerabilities.images.registry", "vulnerabilities.images.database",
+			"vulnerabilities.images.scanner.tool", "vulnerabilities.images.binary",
+		}
 	case ScannerKindClamav:
 		return []string{"process", "server", "health", "log", "metrics", "runtime", "storage.spool", "malware"}
 	case ScannerKindFreshclam:
@@ -26,7 +30,7 @@ func scannerSections(kind string) []string {
 
 // scannerReads reports whether the role scanner of the kind reads the key or the section at path.
 func scannerReads(path, kind string) bool {
-	if path == "vulnerabilities.enabled" && kind == ScannerKindTrivy {
+	if path == "vulnerabilities.enabled" && (kind == ScannerKindTrivy || kind == ScannerKindGrype) {
 		return true
 	}
 	if path == "system.heartbeat_interval" {
@@ -57,12 +61,13 @@ func (c *Config) validateForScanner(r *Report) {
 	c.validateLinkNames(r)
 	c.validateMalwareScanner(r)
 	c.validateTrivyLoader(r)
+	c.validateScannerTool(r)
 }
 
 // validateTrivyLoader is the loader's part (R-VULN-049, Q-ARCH-564): the scan listener it reads the database from and the directory it
 // writes. The chart sets the first and mounts the second at its default.
 func (c *Config) validateTrivyLoader(r *Report) {
-	if r.Role() != RoleScanner || c.Process.ScannerKind != ScannerKindTrivyDB {
+	if r.Role() != RoleScanner || (c.Process.ScannerKind != ScannerKindTrivyDB && c.Process.ScannerKind != ScannerKindGrypeDB) {
 		return
 	}
 	images := c.Vulnerabilities.Images

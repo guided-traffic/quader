@@ -62,7 +62,7 @@ import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArc
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
 import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
-import { trivyDatabases } from './scanners';
+import { imageScannerDatabases } from './scanners';
 import { threeRoles } from './role-replicas';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
 import { signedFile, signedImage, signedVersions } from './signatures';
@@ -1066,10 +1066,10 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="scanner-replicas"] table')).toHaveCount(3);
   yield '';
   const url = '**/api/v1/system/scanners';
-  await answerWith<'ScannerList'>(page, url, trivyDatabases('mixed'));
+  await answerWith<'ScannerList'>(page, url, imageScannerDatabases('mixed'));
   await expect(page.locator('main [data-testid="scanner-database-lag"]')).toBeVisible();
   yield 'scanners-databases';
-  await answerWith<'ScannerList'>(page, url, trivyDatabases('current'));
+  await answerWith<'ScannerList'>(page, url, imageScannerDatabases('current'));
   await expect(page.locator('main [data-testid="scanner-replicas"] .database-state')).toHaveCount(2);
   await expect(page.locator('main [data-testid="scanner-database-lag"]')).toHaveCount(0);
   yield 'scanners-current';
@@ -1081,7 +1081,7 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="scanners-none-clamav"]')).toBeVisible();
   yield 'scanners-none';
   await answerWith<'ScannerList'>(page, url, (b) => ({ ...b, items: [] }));
-  await expect(page.locator('main [data-testid="scanners-none-trivy"]')).toBeVisible();
+  await expect(page.locator('main [data-testid="scanners-none-grype"]')).toBeVisible();
   yield 'scanners-all';
   await page.unroute(url);
   // Two replicas lost without draining (G4-08): the header's statement with their names and the moment of the last heartbeat, which

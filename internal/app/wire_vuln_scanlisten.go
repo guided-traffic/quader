@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/scanlisten"
+	"github.com/guided-traffic/quader/internal/auth/registrytoken"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
@@ -41,8 +43,12 @@ func (a *App) registerTrivyDatabaseRoutes(router *httpserver.Router) {
 		return
 	}
 	images := a.cfg.Vulnerabilities.Images
+	rows := store.NewImages(in.db, a.imageTool())
+	var source scanlisten.TrivyDatabaseSource = trivyDatabaseSource{a: a, rows: rows, repo: images.Database.Repository, image: images.Database.Image}
+	if a.imageTool() == config.ScannerToolGrype {
+		source = grypeDatabaseSource{a: a, rows: rows, repo: images.Database.Repository}
+	}
 	scanlisten.RegisterTrivyDatabase(router, scanlisten.TrivyOptions{
-		Source: trivyDatabaseSource{a: a, rows: store.NewImages(in.db), repo: images.Database.Repository, image: images.Database.Image},
-		Log:    a.log.With("component", "scan-listener"),
+		Source: source, Path: registrytoken.ScannerDatabasePath(a.imageTool()), Log: a.log.With("component", "scan-listener"),
 	})
 }

@@ -31,7 +31,7 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 	enforcement := vuln.Enforcement(cfg.Enforcement)
 	st := store.NewAPI(in.db)
 	opts := report.Options{
-		Store: st, Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: store.NewImages(in.db),
+		Store: st, Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: store.NewImages(in.db, a.imageTool()),
 		Scanners: scannerPresence{a: a},
 		Config: report.Config{
 			// The deadline of the worker's call of the scanner (R-VULN-048): a mark older than it is a lost call's (Q-VULN-276).
@@ -41,6 +41,7 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 			EOLMode:       cfg.Sources.EOL.Mode,
 			OSVRepository: cfg.Sources.OSV.Repository, KEVRepository: cfg.Sources.KEV.Repository, EOLRepository: cfg.Sources.EOL.Repository,
 			Imports: vz.imports, DatabaseRepository: cfg.Images.Database.Repository, DatabaseImage: cfg.Images.Database.Image,
+			ImageTool: a.imageTool(),
 		},
 	}
 	if in.caches != nil && in.changes != nil {

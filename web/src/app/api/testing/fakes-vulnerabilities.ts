@@ -571,6 +571,14 @@ export function sampleDatabase(over: Partial<VulnerabilitySourceState> = {}): Vu
   });
 }
 
+/**
+ * Grype's database as the sources API answers it (R-VULN-045, R-VULN-057): the row of the default tool, its listing v6/latest.json in
+ * the generic local repository upstream/scanner-grype, current.
+ */
+export function sampleGrypeDatabase(over: Partial<VulnerabilitySourceState> = {}): VulnerabilitySourceState {
+  return sampleDatabase({ source: 'grype', repository: 'upstream/scanner-grype', reference: 'v6/latest.json', repositoryClass: 'local', ...over });
+}
+
 /** The image scanning at work (R-VULN-053): 77 waiting, 11 of them for a free scanner, two in a call, 3 failed over the limits. */
 export function sampleImageScans(over: Partial<VulnerabilityImageScans> = {}): VulnerabilityImageScans {
   return {

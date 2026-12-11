@@ -31,6 +31,10 @@ const AnalysesPath = "/scan/v1/analyses"
 // AnalyserVersionHeader names the analyser version an analysis ran with, on the answer of a call.
 const AnalyserVersionHeader = "Quader-Analyser-Version"
 
+// AnalyserHeader names the tool that answered, on the answer of an analysis and of a detection: trivy or grype (R-VULN-057). The worker
+// refuses an answer of another tool than the one the installation chose, so that no analysis or report of one is read as the other's.
+const AnalyserHeader = "Quader-Analyser"
+
 // JavaArchivesHeader says, on the answer of a call, whether the image's layers hold Java archives the analysis skipped: "true" or
 // "false" (Q-VULN-303, H-810).
 const JavaArchivesHeader = "Quader-Java-Archives"
@@ -134,6 +138,9 @@ type ClientOptions struct {
 	Deadline, DetectDeadline time.Duration
 	// Sleep waits between the tries of a busy answer; nil sleeps.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// Tool is the scanner's tool the installation chose (vulnerabilities.images.scanner.tool, R-VULN-057): every answer must name it.
+	// Empty is trivy.
+	Tool string
 }
 
 // Client calls the scanner. Every call opens a connection of its own and keeps none, so the Service of the scanners spreads the
@@ -159,6 +166,9 @@ func NewClient(o ClientOptions) (*Client, error) {
 	}
 	if o.DetectDeadline <= 0 {
 		o.DetectDeadline = o.Deadline
+	}
+	if o.Tool == "" {
+		o.Tool = ToolTrivy
 	}
 	c := &Client{o: o}
 	// One connection per call (keep-alives off), the link's TLS built for each connection (R-ARCH-038), no redirect.
@@ -215,7 +225,7 @@ func (c *Client) once(ctx context.Context, body []byte) (Analysis, error) {
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode == http.StatusOK {
-		a, err := readAnalysis(res)
+		a, err := readAnalysis(res, c.o.Tool)
 		if err != nil && ctx.Err() == nil && cctx.Err() != nil {
 			return Analysis{}, &ScanError{Code: CodeTimeout, Detail: "the call to the scanner did not end within its deadline"}
 		}
@@ -245,8 +255,11 @@ func (c *Client) broken(ctx, cctx context.Context, wrote bool, err error) error 
 	return &ScanError{Code: CodeScannerUnavailable, Defer: scannerRetryAfter, Detail: "no scanner answered: " + err.Error()}
 }
 
-// readAnalysis reads the answer of an analysis within MaxAnalysisBytes after decoding (R-VULN-043).
-func readAnalysis(res *http.Response) (Analysis, error) {
+// readAnalysis reads the answer of an analysis within MaxAnalysisBytes after decoding (R-VULN-043). The answer must name the tool.
+func readAnalysis(res *http.Response, tool string) (Analysis, error) {
+	if got := res.Header.Get(AnalyserHeader); got != tool {
+		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's answer names the tool %q, the installation %s", cut(got, 16), tool)}
+	}
 	version := res.Header.Get(AnalyserVersionHeader)
 	if !ValidAnalyserVersion(version) {
 		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's answer names no analyser version of at most 32 letters, digits and . + _ ~ -"}

@@ -31,6 +31,10 @@ const DetectionsPath = "/scan/v1/detections"
 // DatabaseHeader names the database a detection ran with, on its answer: "sha256:<64 hex>".
 const DatabaseHeader = "Quader-Database"
 
+// DistributionEOLHeader says, on the answer of a detection by Grype, whether the image's distribution no longer gets security updates by
+// Grype's database: "true" or "false" (R-VULN-057). Trivy says it in its report.
+const DistributionEOLHeader = "Quader-Distribution-EOL"
+
 // ReportMediaType is the media type of a detection's answer: the analyser's JSON report.
 const ReportMediaType = "application/json"
 
@@ -127,7 +131,7 @@ func (c *Client) detectOnce(ctx context.Context, call DetectCall, query string) 
 	if res.StatusCode != http.StatusOK {
 		return Detection{}, detectProblemOf(res)
 	}
-	det, err := readReport(res, call)
+	det, err := readReport(res, call, c.o.Tool)
 	switch {
 	case err != nil && ctx.Err() != nil:
 		return Detection{}, context.Cause(ctx)
@@ -138,11 +142,14 @@ func (c *Client) detectOnce(ctx context.Context, call DetectCall, query string) 
 }
 
 // readReport checks the answer's headers against the call before it reads a byte of the body (R-VULN-048): the report must be JSON, name
-// the database and the analyser version of the call, and decode within MaxReportBytes as the analyser's report (ParseReport: one document,
-// schema version 2, the bounds of an advisory, every text cleaned). An answer that differs spends an attempt as analyser_failed.
-func readReport(res *http.Response, call DetectCall) (Detection, error) {
+// the installation's tool, the database and the analyser version of the call, and decode within MaxReportBytes as that tool's report
+// (ParseReport or ParseGrypeReport: one document, the bounds of an advisory, every text cleaned). An answer that differs spends an
+// attempt as analyser_failed.
+func readReport(res *http.Response, call DetectCall, tool string) (Detection, error) {
 	mt, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	switch {
+	case res.Header.Get(AnalyserHeader) != tool:
+		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's report names the tool %q, the installation %s", cut(res.Header.Get(AnalyserHeader), 16), tool)}
 	case mt != ReportMediaType:
 		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner answered the detection as %q, not %s", cut(mt, 64), ReportMediaType)}
 	case res.Header.Get(DatabaseHeader) != call.Database:
@@ -160,7 +167,11 @@ func readReport(res *http.Response, call DetectCall) (Detection, error) {
 		r = zr
 	}
 	counted := &byteCounter{r: r}
-	det, err := ParseReport(counted, MaxReportBytes)
+	parse := ParseReport
+	if tool == ToolGrype {
+		parse = ParseGrypeReport
+	}
+	det, err := parse(counted, MaxReportBytes)
 	switch {
 	case err != nil && counted.n > MaxReportBytes:
 		return Detection{}, &ScanError{Code: CodeReportTooLarge, Detail: fmt.Sprintf("the scanner's report exceeds %d bytes", MaxReportBytes)}
@@ -168,6 +179,11 @@ func readReport(res *http.Response, call DetectCall) (Detection, error) {
 		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: err.Error()}
 	}
 	det.Analyser = res.Header.Get(AnalyserVersionHeader)
+	if tool == ToolGrype {
+		// Grype's report does not say that the distribution's support ended; the detector reads it from its database and the scanner
+		// states it beside the report.
+		det.EOSL = res.Header.Get(DistributionEOLHeader) == "true"
+	}
 	return det, nil
 }
 
@@ -210,6 +226,10 @@ func detectProblemOf(res *http.Response) error {
 			return &ScanError{Code: CodeAnalyserFailed, Detail: "the analyser refused the stored analysis: " + detail, RefusedAnalysis: true}
 		case CodeTimeout, CodeReportTooLarge:
 			return &ScanError{Code: p.Code, Detail: detail}
+		case CodeDistributionUnsupported:
+			// The analysis names a distribution the database holds no data of: no finding would not mean no vulnerability (R-VULN-057,
+			// Q-VULN-352). The same analysis fails the same way under the same database, so the row is judged under the database in use.
+			return &ScanError{Code: CodeDistributionUnsupported, Detail: detail, Terminal: true}
 		}
 	}
 	// A status or a code the table does not name is the scanner's defect or a hostile answer: one attempt.

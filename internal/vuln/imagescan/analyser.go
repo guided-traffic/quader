@@ -45,6 +45,41 @@ type Analyser interface {
 	Detect(ctx context.Context, sbom, out, scratch, database string, lim Limits) error
 }
 
+// The tools an installation chooses between (vulnerabilities.images.scanner.tool, R-VULN-057): one is active, and its name keys the scan rows,
+// the stored analyses, the database's source row and the units (CLAUDE.md "Naming").
+const (
+	ToolTrivy = "trivy"
+	ToolGrype = "grype"
+)
+
+// ToolOf names the tool of an analyser: an analyser that does not say (a test's fake) is Trivy's.
+func ToolOf(a Analyser) string {
+	if t, ok := a.(interface{ Tool() string }); ok {
+		return t.Tool()
+	}
+	return ToolTrivy
+}
+
+// RoomOf is the room an analysis needs beyond the compressed image and its margin (R-VULN-036): Syft materializes every layer
+// uncompressed in its working directory, Trivy reads the layers as streams and needs none.
+func RoomOf(a Analyser, c Contents) int64 {
+	if r, ok := a.(interface{ WorkRoom(Contents) int64 }); ok {
+		return r.WorkRoom(c)
+	}
+	return 0
+}
+
+// DetectFacts is what a detection found out beside its report: the database dates the image's distribution's end of life in the past.
+// Trivy states it in its report; Grype's report does not, so its detector answers it (R-VULN-057).
+type DetectFacts struct {
+	EOL bool
+}
+
+// FactsDetector is an analyser whose detection answers facts beside the report.
+type FactsDetector interface {
+	DetectFacts(ctx context.Context, sbom, out, scratch, database string, lim Limits) (DetectFacts, error)
+}
+
 // javaArchives are left out of the analysis: reading them needs a second database, of Java artifacts, which quader does not mirror (H-810).
 // Without the option the analyser stops on the first image that holds a JAR, because it refuses to work offline without that database.
 const javaArchives = "**/*.jar,**/*.war,**/*.ear,**/*.par"
@@ -138,13 +173,19 @@ func checkOutput(path string, limit int64) error {
 // run starts one process of the analyser. The environment is empty but for what it needs, so nothing of the scanner reaches it; the
 // process group is killed with the context, and the memory limit, the working directory, HOME and TMPDIR are its own.
 func (t *Trivy) run(ctx context.Context, scratch string, lim Limits, args []string) ([]byte, error) {
+	return runTool(ctx, t.Binary, scratch, lim, args)
+}
+
+// runTool starts one process of an analyser and waits for it. The environment is empty but for what it needs, so nothing of the scanner
+// reaches it; the process group is killed with the context, and the memory limit, the working directory, HOME and TMPDIR are its own.
+func runTool(ctx context.Context, binary, scratch string, lim Limits, args []string) ([]byte, error) {
 	if lim.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, lim.Timeout+30*time.Second)
 		defer cancel()
 	}
 	//nolint:gosec // the binary comes from the configuration and the arguments are built above, not from user input.
-	cmd := exec.CommandContext(ctx, t.Binary, args...)
+	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = scratch
 	cmd.Env = []string{"HOME=" + scratch, "TMPDIR=" + scratch, "PATH="}
 	if lim.MemoryBytes > 0 {

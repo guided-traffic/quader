@@ -31,8 +31,8 @@ becomes its whole trust store. Every key: [Configuration keys](../reference/conf
 
 ## Certificates in the Helm chart
 
-Every kind of pod has a pair of its own: `api`, `packages`, `worker` and each scanner (`vuln-scanner-trivy`, `malware-scanner-clamav`,
-`malware-updater-freshclam`). A pair names `<fullname>-<kind>.<namespace>.svc` and `<fullname>-ops.<namespace>.svc`; those of the worker
+Every kind of pod has a pair of its own: `api`, `packages`, `worker` and each scanner (`vuln-scanner-grype`, or `vuln-scanner-trivy`
+while `config.vulnerabilities.images.scanner.tool` is `trivy`, `malware-scanner-clamav`, `malware-updater-freshclam`). A pair names `<fullname>-<kind>.<namespace>.svc` and `<fullname>-ops.<namespace>.svc`; those of the worker
 and the scanners also allow `client auth`. No pod holds another kind's pair, so a pod taken over cannot pose as another kind.
 
 The plain path is one value: the cert-manager issuer of one CA. The chart then renders the Certificate `<fullname>-tls-<kind>` per kind
@@ -59,7 +59,8 @@ tls:
     api: quader-tls-api                                     # example; server auth
     packages: quader-tls-packages                           # example; server auth
     worker: quader-tls-worker                               # example; server auth and client auth
-    vuln-scanner-trivy: quader-tls-vuln-scanner-trivy       # while the image scanning is on
+    vuln-scanner-grype: quader-tls-vuln-scanner-grype       # while the image scanning is on with Grype
+    vuln-scanner-trivy: quader-tls-vuln-scanner-trivy       # while the image scanning is on with Trivy
     malware-scanner-clamav: quader-tls-malware-scanner-clamav           # while the malware scanning is on
     malware-updater-freshclam: quader-tls-malware-updater-freshclam     # while its signatures come from the updater
 ```

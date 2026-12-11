@@ -3109,6 +3109,10 @@
               "Enabled": true,
               "Schedule": "29 */6 * * *"
             },
+            "vuln-sync-grype-db": {
+              "Enabled": true,
+              "Schedule": "53 */6 * * *"
+            },
             "vuln-sync-kev": {
               "Enabled": true,
               "Schedule": "41 */6 * * *"
@@ -3764,9 +3768,11 @@
           "x-quader-env": "QUADER_PROCESS_ROLE"
         },
         "scanner_kind": {
-          "default": "trivy",
-          "description": "The tool a process of the role scanner wraps: trivy, the analysis of container images and the detection of their stored analyses with Trivy (R-VULN-041, R-VULN-048); trivy-db, the loader of Trivy's database, the second container of a pod of vuln-scanner-trivy, which reads the database in use through the scan listener into the directory the scanner mounts read-only (R-VULN-049, Q-ARCH-564); clamav, the malware scanner with clamd beside it (malware-scanning.md R-MAL-005 to R-MAL-007); or freshclam, the malware scanning's updater beside ClamAV's freshclam, which seeds, lists and serves freshclam's directory to the worker (R-MAL-032, Q-ARCH-562). The chart runs trivy and trivy-db in the Deployment \u003cfullname\u003e-vuln-scanner-trivy, sets clamav on \u003cfullname\u003e-malware-scanner-clamav and freshclam on \u003cfullname\u003e-malware-updater-freshclam. A scanner of the kind trivy-db reads vulnerabilities.images.registry and vulnerabilities.images.database, one of the kind clamav the section malware instead of vulnerabilities.images, one of the kind freshclam malware.updater and malware.scan_listener. Read by the role scanner only.",
+          "default": "grype",
+          "description": "The tool a process of the role scanner wraps; it must be one of vulnerabilities.images.scanner.tool's two or a malware kind (R-VULN-057): grype, the analysis of container images with Syft and the detection of their stored analyses with Grype (R-VULN-057); grype-db, the loader of Grype's database, the second container of a pod of vuln-scanner-grype, which imports the database in use into the directory the scanner mounts read-only (R-VULN-049, R-VULN-057); trivy, the analysis of container images and the detection of their stored analyses with Trivy (R-VULN-041, R-VULN-048); trivy-db, the loader of Trivy's database, the second container of a pod of vuln-scanner-trivy, which reads the database in use through the scan listener into the directory the scanner mounts read-only (R-VULN-049, Q-ARCH-564); clamav, the malware scanner with clamd beside it (malware-scanning.md R-MAL-005 to R-MAL-007); or freshclam, the malware scanning's updater beside ClamAV's freshclam, which seeds, lists and serves freshclam's directory to the worker (R-MAL-032, Q-ARCH-562). The chart runs the tool's two kinds in the Deployment \u003cfullname\u003e-vuln-scanner-\u003ctool\u003e of the tool vulnerabilities.images.scanner.tool names, grype and grype-db or trivy and trivy-db, sets clamav on \u003cfullname\u003e-malware-scanner-clamav and freshclam on \u003cfullname\u003e-malware-updater-freshclam. A scanner of the kind grype-db or trivy-db reads vulnerabilities.images.registry and vulnerabilities.images.database, one of the kind clamav the section malware instead of vulnerabilities.images, one of the kind freshclam malware.updater and malware.scan_listener. Read by the role scanner only.",
           "enum": [
+            "grype",
+            "grype-db",
             "trivy",
             "trivy-db",
             "clamav",
@@ -6216,8 +6222,8 @@
           "additionalProperties": false,
           "properties": {
             "binary": {
-              "default": "/opt/trivy/trivy",
-              "description": "The analyser: the scanner runs the analysis and the detection with it (R-VULN-048). The default is where the chart's init container copies the binary of the analyser's own image (trivy.image, TRIVY_IMAGE of tools/versions.env) into the read-only volume trivy-bin of each scanner pod (R-HA-070); the release image carries no analyser. Read by the scanner only; the worker runs no tool.",
+              "default": "",
+              "description": "The analyser: the scanner runs the analysis and the detection with it (R-VULN-048), and the loader of a scanner pod of Grype imports the database with it (R-VULN-049). Empty (the default) is the tool's own: /opt/trivy/trivy for trivy, where the chart's init container copies the binary of TRIVY_IMAGE, and /usr/local/bin/quader-grype for grype, the program the release image ships (R-VULN-057, ADR-373).",
               "type": "string",
               "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_BINARY"
             },
@@ -6233,13 +6239,13 @@
               "additionalProperties": false,
               "properties": {
                 "dir": {
-                  "default": "/var/lib/quader/trivy-db",
-                  "description": "The directory of the scanner pod's copy of the database: the loader of the kind trivy-db writes each database into \u003cdir\u003e/\u003c64 hex digits of its layer's digest\u003e, renamed into place only when it is complete, and keeps the newest and the one before it; the scanner of the kind trivy mounts it read-only and detects with the database a call names (R-VULN-049). The chart mounts the volume trivy-db there. Read by the role scanner only; the worker reads none of it.",
+                  "default": "/var/lib/quader/scanner-db",
+                  "description": "The directory of the scanner pod's copy of the database: the loader of the kind trivy-db or grype-db writes each database into \u003cdir\u003e/\u003c64 hex digits of its layer's digest\u003e, renamed into place only when it is complete, and keeps the newest and the one before it; the scanner of the kind trivy mounts it read-only and detects with the database a call names (R-VULN-049). The chart mounts the volume trivy-db there. Read by the role scanner only; the worker reads none of it.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR"
                 },
                 "dir_budget": {
-                  "default": "5GiB",
+                  "default": "10GiB",
                   "description": "The room of the databases' files in dir: the loader holds the sizes of a database's two files from the archive's headers before it writes a byte, and a database that does not fit beside the newest replaces it (detections answer database_loading meanwhile). The chart sets it to the volume's size, vulnScannerTrivy.database.sizeLimit (Q-HA-380, Q-VULN-209). Read by the loader of the kind trivy-db only.",
                   "type": [
                     "string",
@@ -6251,7 +6257,7 @@
                 },
                 "image": {
                   "default": "aquasec/trivy-db",
-                  "description": "The image of the database in that repository (R-OCI-002). Only aquasec/trivy-db is accepted while repository is upstream/scanner-trivy, whose include pattern admits that name only; another name is for a repository of an own project, for a registry that publishes the database under another name (ghcr.io: aquasecurity/trivy-db).",
+                  "description": "Trivy only. The image of the database in that repository (R-OCI-002). Only aquasec/trivy-db is accepted while repository is upstream/scanner-trivy, whose include pattern admits that name only; another name is for a repository of an own project, for a registry that publishes the database under another name (ghcr.io: aquasecurity/trivy-db).",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_IMAGE"
                 },
@@ -6267,8 +6273,8 @@
                   "x-quader-type": "bytes"
                 },
                 "repository": {
-                  "default": "upstream/scanner-trivy",
-                  "description": "The qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of the OCI repository the database comes from: the system repository upstream/scanner-trivy, a remote of mirror.gcr.io that is always private and only for the scanner, or a local or remote OCI repository of an own project, for an installation without the internet (R-VULN-044). Whoever may push to such a repository decides what the images are compared with.",
+                  "default": "",
+                  "description": "Empty (the default) is the tool's system repository: upstream/scanner-grype for grype, a generic local repository the task vuln-sync-grype-db writes Grype's published database into (R-VULN-057, ADR-372), or upstream/scanner-trivy for trivy. For grype another value names a generic local repository of an own project that holds v6/latest.json and the archive it names, uploaded by an operator (air-gapped). For trivy: The qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of the OCI repository the database comes from: the system repository upstream/scanner-trivy, a remote of mirror.gcr.io that is always private and only for the scanner, or a local or remote OCI repository of an own project, for an installation without the internet (R-VULN-044). Whoever may push to such a repository decides what the images are compared with.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_REPOSITORY"
                 },
@@ -6281,6 +6287,12 @@
                   "x-quader-maximum": "24h",
                   "x-quader-minimum": "10s",
                   "x-quader-type": "duration"
+                },
+                "url": {
+                  "default": "https://grype.anchore.io/databases/v6/latest.json",
+                  "description": "Grype only. The listing of Grype's published database, its schema v6 (R-VULN-057); https only. The task vuln-sync-grype-db fetches it and the archive it names (beside it at the same address), checks the archive's SHA-256 against the listing and writes both into repository as v6/latest.json and v6/\u003carchive\u003e. Empty: the task fetches nothing and uses what the repository holds, which an operator uploaded (an installation without the internet). The worker's outbound policy must admit the host: grype.anchore.io:443 by default.",
+                  "type": "string",
+                  "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_DATABASE_URL"
                 }
               },
               "type": "object"
@@ -6361,7 +6373,7 @@
               "properties": {
                 "client_name": {
                   "default": "",
-                  "description": "The name by which the scan listener knows the image scanner (the kind trivy): a scanner's report of itself is recorded as a replica of vuln-scanner-trivy only from a client certificate that lists it exactly among its DNS names (R-OPS-048, Q-OPS-223). It must be one of server.scan_clients when that list is set, and differ from malware.scan_listener.client_name. Empty: the scan listener records no image scanner (the role all, where no scanner pod runs). The chart sets \u003cfullname\u003e-vuln-scanner-trivy.\u003cnamespace\u003e.svc.",
+                  "description": "The name by which the scan listener knows the image scanner (the kind trivy or grype): a scanner's report of itself is recorded as a replica of vuln-scanner-\u003ctool\u003e only from a client certificate that lists it exactly among its DNS names (R-OPS-048, Q-OPS-223). It must be one of server.scan_clients when that list is set, and differ from malware.scan_listener.client_name. Empty: the scan listener records no image scanner (the role all, where no scanner pod runs). The chart sets \u003cfullname\u003e-vuln-scanner-\u003ctool\u003e.\u003cnamespace\u003e.svc.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_REGISTRY_CLIENT_NAME"
                 },
@@ -6373,7 +6385,7 @@
                 },
                 "url": {
                   "default": "",
-                  "description": "The scan listener of packages, an origin: https://\u003cfullname\u003e-packages-scan.\u003cnamespace\u003e.svc:8082 in the chart, which sets it. Required in a scanner and in the loader of its database (the kind trivy-db, R-VULN-049); the role all builds neither (Q-ARCH-563). The scanner reads no other address: a call cannot point it elsewhere.",
+                  "description": "The scan listener of packages, an origin: https://\u003cfullname\u003e-packages-scan.\u003cnamespace\u003e.svc:8082 in the chart, which sets it. Required in a scanner and in the loader of its database (the kind trivy-db or grype-db, R-VULN-049); the role all builds neither (Q-ARCH-563). The scanner reads no other address: a call cannot point it elsewhere.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_REGISTRY_URL"
                 }
@@ -6417,7 +6429,7 @@
                 },
                 "server_name": {
                   "default": "",
-                  "description": "The name the worker requires in the scanner's certificate, which must chain to server.internal_tls.ca_file and list it exactly among its DNS names, no wildcard standing for it (Q-ARCH-552); empty is the host of url. The chart sets \u003cfullname\u003e-vuln-scanner-trivy.\u003cnamespace\u003e.svc, the scanner's name (R-HA-063).",
+                  "description": "The name the worker requires in the scanner's certificate, which must chain to server.internal_tls.ca_file and list it exactly among its DNS names, no wildcard standing for it (Q-ARCH-552); empty is the host of url. The chart sets \u003cfullname\u003e-vuln-scanner-\u003ctool\u003e.\u003cnamespace\u003e.svc, the scanner's name (R-HA-063).",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_SCANNER_SERVER_NAME"
                 },
@@ -6429,9 +6441,19 @@
                   "type": "integer",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_SCANNER_SLOTS"
                 },
+                "tool": {
+                  "default": "grype",
+                  "description": "The tool that scans container images in this installation (R-VULN-057): grype (the default), Syft's analysis and Grype's detection in the unit vuln-scanner-grype, or trivy, Trivy's in the unit vuln-scanner-trivy. One tool per installation; the scans and the stored analyses are kept per tool, so a change scans every image again with the new one, and the findings keep their identity per advisory. The chart renders the unit of the tool its value vulnerabilities.images.scanner.tool names.",
+                  "enum": [
+                    "trivy",
+                    "grype"
+                  ],
+                  "type": "string",
+                  "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_SCANNER_TOOL"
+                },
                 "url": {
                   "default": "",
-                  "description": "The scanner's listener, an origin: https://\u003cfullname\u003e-vuln-scanner-trivy.\u003cnamespace\u003e.svc:8080 in the chart, which sets it. Required in a worker while the image scanning is on. The role all builds no image scanner (Q-ARCH-563): with it empty there, the image scanning's job ends at once with the result no image scanner is configured and touches no row; set, the role all calls the scanner at that address.",
+                  "description": "The scanner's listener, an origin: https://\u003cfullname\u003e-vuln-scanner-\u003ctool\u003e.\u003cnamespace\u003e.svc:8080 in the chart, which sets it. Required in a worker while the image scanning is on. The role all builds no image scanner (Q-ARCH-563): with it empty there, the image scanning's job ends at once with the result no image scanner is configured and touches no row; set, the role all calls the scanner at that address.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_IMAGES_SCANNER_URL"
                 }

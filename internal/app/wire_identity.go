@@ -258,7 +258,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		}
 		// The scan listener verifies the worker's scan tokens, which live as long as the scanner's pull may take (R-OCI-037), and its
 		// blob tokens, which live as long as the malware scanner's read may take (R-MAL-006).
-		if signer, err = signer.ForScans(a.cfg.Vulnerabilities.Images.PullTimeout); err != nil {
+		if signer, err = signer.ForScans(a.cfg.Vulnerabilities.Images.PullTimeout, a.imageTool()); err != nil {
 			return authArea{}, err
 		}
 		if signer, err = signer.ForBlobs(a.cfg.Malware.ReadTimeout); err != nil {

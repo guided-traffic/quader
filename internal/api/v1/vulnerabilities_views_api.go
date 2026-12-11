@@ -112,7 +112,7 @@ func (s *Server) GetVulnerabilityDatabase(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.VulnerabilityDatabase{Scanner: vuln.UnitScannerTrivy, BuiltAt: today.Database.BuiltAt, SyncedAt: today.SyncedAt, Stale: today.Stale}
+	out := gen.VulnerabilityDatabase{Scanner: today.Scanner, BuiltAt: today.Database.BuiltAt, SyncedAt: today.SyncedAt, Stale: today.Stale}
 	if today.Database.Digest != "" {
 		out.Digest = &today.Database.Digest
 	}

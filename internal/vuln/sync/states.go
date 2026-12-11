@@ -55,17 +55,22 @@ var _ vuln.States = (*States)(nil)
 
 // NewStates builds the replica's view of the advisory data state over the database and the cache registry. Every role
 // that serves reads it; only the worker's sync service needs more.
-func NewStates(db Database, reg *cache.Registry, staleAfter time.Duration, now func() time.Time, log *slog.Logger) vuln.States {
+// imageSource is the source of the image scanning's database, the installation's tool (store.SourceGrype or store.SourceTrivy, R-VULN-057):
+// its row is the state of the ecosystem OCI.
+func NewStates(db Database, reg *cache.Registry, staleAfter time.Duration, imageSource string, now func() time.Time, log *slog.Logger) vuln.States {
 	if now == nil {
 		now = time.Now
 	}
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return newStates(db, reg, staleAfter, now, log)
+	return newStates(db, reg, staleAfter, imageSource, now, log)
 }
 
-func newStates(db Database, reg *cache.Registry, staleAfter time.Duration, now func() time.Time, log *slog.Logger) *States {
+func newStates(db Database, reg *cache.Registry, staleAfter time.Duration, imageSource string, now func() time.Time, log *slog.Logger) *States {
+	if imageSource == "" {
+		imageSource = store.SourceGrype
+	}
 	s := &States{staleAfter: staleAfter, now: now, log: log, last: map[string]store.StateSummary{}, flights: map[string]*flight{}}
 	s.list = func(ctx context.Context) (rows []store.StateSummary, err error) {
 		err = db.Read(ctx, func(c q.DBTX) (err error) {
@@ -73,9 +78,9 @@ func newStates(db Database, reg *cache.Registry, staleAfter time.Duration, now f
 			if err != nil {
 				return err
 			}
-			// The database of the image scanning is one row more, under its own ecosystem (R-VULN-035).
-			trivy, err := store.Sync{}.List(ctx, c, store.SourceTrivy)
-			rows = append(rows, trivy...)
+			// The database of the image scanning is one row more, under its own ecosystem (R-VULN-035): the row of the installation's tool.
+			image, err := store.Sync{}.List(ctx, c, imageSource)
+			rows = append(rows, image...)
 			return err
 		})
 		return rows, err

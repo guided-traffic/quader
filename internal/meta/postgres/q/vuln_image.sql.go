@@ -74,7 +74,7 @@ const vulnImageDBGet = `-- name: VulnImageDBGet :many
 SELECT s.etag::text AS digest, COALESCE((EXTRACT(EPOCH FROM s.watermark) * 1000000)::bigint, 0)::bigint AS built_us,
        COALESCE((EXTRACT(EPOCH FROM s.synced_at) * 1000000)::bigint, 0)::bigint AS synced_us
   FROM vuln_source_state s
- WHERE s.source = 'trivy' AND s.ecosystem = 'OCI' AND s.state = 'complete' AND s.etag LIKE 'sha256:%'
+ WHERE s.source = $1::text AND s.ecosystem = 'OCI' AND s.state = 'complete' AND s.etag LIKE 'sha256:%'
 `
 
 type VulnImageDBGetRow struct {
@@ -83,12 +83,13 @@ type VulnImageDBGetRow struct {
 	SyncedUs int64
 }
 
-// The database in use (R-VULN-044, Q-VULN-173): the row of the source trivy, ecosystem OCI, once a run recorded a layer. etag is the
-// layer's digest "sha256:<hex>" (archive_sha256 holds the same bytes); the layer itself is an item of the database's repository. The
+// The database in use (R-VULN-044, Q-VULN-173): the row of the tool's source, trivy or grype (R-VULN-057), ecosystem OCI, once a run
+// recorded a database. etag is the digest "sha256:<hex>" of Trivy's layer or Grype's archive (archive_sha256 holds the same bytes); the
+// bytes are an item of the database's repository. The
 // watermark is the build time of its metadata.json, which the run records with it (Q-VULN-208); a row recorded before has none. synced_us
 // is when a run last confirmed it, the time today's database names (R-VULN-052).
-func (q *Queries) VulnImageDBGet(ctx context.Context) ([]VulnImageDBGetRow, error) {
-	rows, err := q.db.Query(ctx, vulnImageDBGet)
+func (q *Queries) VulnImageDBGet(ctx context.Context, tool string) ([]VulnImageDBGetRow, error) {
+	rows, err := q.db.Query(ctx, vulnImageDBGet, tool)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +113,7 @@ SELECT vuln_image_database_in_use($1::bytea)::boolean AS in_use
 `
 
 // The exemption of the remote-cache cleanup (storage.md R-STOR-045, Q-VULN-175): whether a stored file's content is the image
-// scanning's database in use. The cleanup's statement applies it through vuln_image_database_in_use (migration 00089).
+// scanning's database in use. The cleanup's statement applies it through vuln_image_database_in_use (migrations 00089, 00238: either tool's database).
 func (q *Queries) VulnImageDatabaseInUse(ctx context.Context, sha256 []byte) (bool, error) {
 	row := q.db.QueryRow(ctx, vulnImageDatabaseInUse, sha256)
 	var in_use bool
@@ -207,18 +208,19 @@ func (q *Queries) VulnImageDeferred(ctx context.Context, arg VulnImageDeferredPa
 
 const vulnImageDiscover = `-- name: VulnImageDiscover :execrows
 
-INSERT INTO vuln_image_scan (repo_id, name, digest, not_before)
-SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => $1::float8)
+INSERT INTO vuln_image_scan (repo_id, name, digest, not_before, tool)
+SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => $1::float8), $2::text
   FROM oci_manifests m
   JOIN repositories r ON r.id = m.repo_id
  WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active' AND m.image
    AND NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.repo_id = m.repo_id AND s.name = m.name AND s.digest = m.digest)
- LIMIT $2::int
+ LIMIT $3::int
 ON CONFLICT DO NOTHING
 `
 
 type VulnImageDiscoverParams struct {
 	DelaySeconds float64
+	Tool         string
 	MaxRows      int32
 }
 
@@ -231,7 +233,7 @@ type VulnImageDiscoverParams struct {
 // subject or an artifact type a runnable image could carry as well. VulnImageManifests and VulnImageGradeScans count the children of an
 // index by the same column, and VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull.
 func (q *Queries) VulnImageDiscover(ctx context.Context, arg VulnImageDiscoverParams) (int64, error) {
-	result, err := q.db.Exec(ctx, vulnImageDiscover, arg.DelaySeconds, arg.MaxRows)
+	result, err := q.db.Exec(ctx, vulnImageDiscover, arg.DelaySeconds, arg.Tool, arg.MaxRows)
 	if err != nil {
 		return 0, err
 	}
@@ -291,7 +293,7 @@ type VulnImageDueRow struct {
 // name of the repository is what the scan token and the call to the scanner name (R-VULN-041). The rows without a detection (pending, or
 // failed and due) come before the re-detections of scanned rows under a new database, each class by not_before (Q-VULN-200): a pushed
 // image waits for the slots, not for the cycle, and a scanned image keeps its findings while it waits. A terminal failure is due when
-// what it was judged under is none of the judges the job names now (Q-VULN-270): the bounds or the release changed.
+// what it was judged under is none of the judges the job names now (Q-VULN-270): the bounds, the release or the database changed.
 func (q *Queries) VulnImageDue(ctx context.Context, arg VulnImageDueParams) ([]VulnImageDueRow, error) {
 	rows, err := q.db.Query(ctx, vulnImageDue,
 		arg.MaxAttempts,
@@ -581,7 +583,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
        COALESCE(s.java_archives, false)::boolean AS java_archives,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
-       COALESCE(s.tool_version, '')::text AS tool_version,
+       COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
              WHEN m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json') THEN 'index'
              WHEN m.image THEN 'image'
@@ -619,6 +621,7 @@ type VulnImageGradeScansRow struct {
 	DbDigest     string
 	DbBuiltUs    int64
 	ToolVersion  string
+	Tool         string
 	Kind         string
 }
 
@@ -657,6 +660,7 @@ func (q *Queries) VulnImageGradeScans(ctx context.Context, arg VulnImageGradeSca
 			&i.DbDigest,
 			&i.DbBuiltUs,
 			&i.ToolVersion,
+			&i.Tool,
 			&i.Kind,
 		); err != nil {
 			return nil, err
@@ -777,7 +781,7 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives,
        (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
-       COALESCE(s.tool_version, '')::text AS tool_version,
+       COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
              WHEN m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json') THEN 'index'
              WHEN m.image THEN 'image'
@@ -814,6 +818,7 @@ type VulnImageManifestsRow struct {
 	DbDigest     string
 	DbBuiltUs    int64
 	ToolVersion  string
+	Tool         string
 	Kind         string
 }
 
@@ -852,6 +857,7 @@ func (q *Queries) VulnImageManifests(ctx context.Context, arg VulnImageManifests
 			&i.DbDigest,
 			&i.DbBuiltUs,
 			&i.ToolVersion,
+			&i.Tool,
 			&i.Kind,
 		); err != nil {
 			return nil, err
@@ -862,6 +868,24 @@ func (q *Queries) VulnImageManifests(ctx context.Context, arg VulnImageManifests
 		return nil, err
 	}
 	return items, nil
+}
+
+const vulnImageMoveTool = `-- name: VulnImageMoveTool :execrows
+UPDATE vuln_image_scan
+   SET tool = $1::text, state = 'pending', not_before = now(), attempts = 0, error_code = NULL, error_detail = NULL,
+       judged = NULL, started_at = NULL
+ WHERE tool <> $1::text
+`
+
+// The scan rows of another tool than the one in use (R-VULN-057, Q-VULN-351): each is due again at once for the tool in use, its attempts
+// and its failure cleared, so that a change of the tool scans every image again. The findings a row had stay until the new tool's
+// detection replaces them, and the row says that it waits.
+func (q *Queries) VulnImageMoveTool(ctx context.Context, tool string) (int64, error) {
+	result, err := q.db.Exec(ctx, vulnImageMoveTool, tool)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const vulnImageNextNew = `-- name: VulnImageNextNew :one
@@ -957,18 +981,42 @@ func (q *Queries) VulnImageRearm(ctx context.Context, repoID int64) (int64, erro
 }
 
 const vulnImageSBOMDelete = `-- name: VulnImageSBOMDelete :exec
-DELETE FROM vuln_image_sbom WHERE digest = $1
+DELETE FROM vuln_image_sbom WHERE digest = $1 AND tool = $2::text
 `
 
+type VulnImageSBOMDeleteParams struct {
+	Digest []byte
+	Tool   string
+}
+
 // A detection the analyser refused points at the analysis (Q-VULN-202): it goes, and the next attempt analyses the image again.
-func (q *Queries) VulnImageSBOMDelete(ctx context.Context, digest []byte) error {
-	_, err := q.db.Exec(ctx, vulnImageSBOMDelete, digest)
+func (q *Queries) VulnImageSBOMDelete(ctx context.Context, arg VulnImageSBOMDeleteParams) error {
+	_, err := q.db.Exec(ctx, vulnImageSBOMDelete, arg.Digest, arg.Tool)
 	return err
 }
 
-const vulnImageSBOMGet = `-- name: VulnImageSBOMGet :many
-SELECT sbom, analyser::text AS analyser, packages::int AS packages, java_archives FROM vuln_image_sbom WHERE digest = $1
+const vulnImageSBOMDropTool = `-- name: VulnImageSBOMDropTool :execrows
+DELETE FROM vuln_image_sbom WHERE tool <> $1::text
 `
+
+// The analyses another tool made (R-VULN-057): the tool in use does not read them.
+func (q *Queries) VulnImageSBOMDropTool(ctx context.Context, tool string) (int64, error) {
+	result, err := q.db.Exec(ctx, vulnImageSBOMDropTool, tool)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const vulnImageSBOMGet = `-- name: VulnImageSBOMGet :many
+SELECT sbom, analyser::text AS analyser, packages::int AS packages, java_archives FROM vuln_image_sbom
+ WHERE digest = $1 AND tool = $2::text
+`
+
+type VulnImageSBOMGetParams struct {
+	Digest []byte
+	Tool   string
+}
 
 type VulnImageSBOMGetRow struct {
 	Sbom         []byte
@@ -979,8 +1027,8 @@ type VulnImageSBOMGetRow struct {
 
 // The analysis of a manifest digest (R-VULN-043, Q-VULN-199): one per digest, the gzip as the scanner answered it, the analyser version
 // that made it, the image's packages and whether its layers hold Java archives the analysis skipped (Q-VULN-303).
-func (q *Queries) VulnImageSBOMGet(ctx context.Context, digest []byte) ([]VulnImageSBOMGetRow, error) {
-	rows, err := q.db.Query(ctx, vulnImageSBOMGet, digest)
+func (q *Queries) VulnImageSBOMGet(ctx context.Context, arg VulnImageSBOMGetParams) ([]VulnImageSBOMGetRow, error) {
+	rows, err := q.db.Query(ctx, vulnImageSBOMGet, arg.Digest, arg.Tool)
 	if err != nil {
 		return nil, err
 	}
@@ -1006,7 +1054,7 @@ func (q *Queries) VulnImageSBOMGet(ctx context.Context, digest []byte) ([]VulnIm
 
 const vulnImageSBOMPrune = `-- name: VulnImageSBOMPrune :execrows
 DELETE FROM vuln_image_sbom b
- WHERE NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.digest = b.digest)
+ WHERE NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.digest = b.digest AND s.tool = b.tool)
 `
 
 // The analyses no manifest refers to any more. Nothing is pruned by version: a scanner of another version asks for a new analysis.
@@ -1019,14 +1067,15 @@ func (q *Queries) VulnImageSBOMPrune(ctx context.Context) (int64, error) {
 }
 
 const vulnImageSBOMPut = `-- name: VulnImageSBOMPut :exec
-INSERT INTO vuln_image_sbom (digest, analyser, sbom, packages, java_archives)
-VALUES ($1, $2::text, $3, $4::int, $5::boolean)
-ON CONFLICT (digest) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages,
+INSERT INTO vuln_image_sbom (digest, tool, analyser, sbom, packages, java_archives)
+VALUES ($1, $2::text, $3::text, $4, $5::int, $6::boolean)
+ON CONFLICT (digest, tool) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages,
                                    java_archives = EXCLUDED.java_archives, created_at = now()
 `
 
 type VulnImageSBOMPutParams struct {
 	Digest       []byte
+	Tool         string
 	Analyser     string
 	Sbom         []byte
 	Packages     int32
@@ -1037,6 +1086,7 @@ type VulnImageSBOMPutParams struct {
 func (q *Queries) VulnImageSBOMPut(ctx context.Context, arg VulnImageSBOMPutParams) error {
 	_, err := q.db.Exec(ctx, vulnImageSBOMPut,
 		arg.Digest,
+		arg.Tool,
 		arg.Analyser,
 		arg.Sbom,
 		arg.Packages,
@@ -1108,7 +1158,7 @@ UPDATE vuln_image_scan
    SET state = 'scanned', db_digest = $1::text, scanned_at = now(), attempts = 0, error_code = NULL, error_detail = NULL, judged = NULL,
        started_at = NULL, tool_version = NULLIF($2::text, ''),
        db_built_at = (SELECT v.watermark FROM vuln_source_state v
-                       WHERE v.source = 'trivy' AND v.ecosystem = 'OCI' AND v.etag = $1::text),
+                       WHERE v.source = vuln_image_scan.tool AND v.ecosystem = 'OCI' AND v.etag = $1::text),
        os_family = NULLIF($3::text, ''), os_name = NULLIF($4::text, ''), os_eosl = $5::boolean,
        packages = $6::int, java_archives = $7::boolean
  WHERE repo_id = $8::bigint AND name = $9::text AND digest = $10
@@ -1202,7 +1252,7 @@ SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s
    AND ((s.state = 'pending' AND s.not_before <= now())
      OR (s.state = 'failed' AND s.judged IS NULL AND s.not_before <= now() AND s.attempts < $1::int)
      OR (s.state = 'failed' AND s.judged IS NOT NULL AND NOT (s.judged = ANY($2::text[]))))
-   AND NOT EXISTS (SELECT 1 FROM vuln_image_sbom b WHERE b.digest = s.digest)
+   AND NOT EXISTS (SELECT 1 FROM vuln_image_sbom b WHERE b.digest = s.digest AND b.tool = s.tool)
  ORDER BY s.not_before, s.repo_id, s.name, s.digest
  LIMIT $3::int
 `
@@ -1254,17 +1304,17 @@ func (q *Queries) VulnImageUnanalysed(ctx context.Context, arg VulnImageUnanalys
 
 const vulnImageUpsertAdvisory = `-- name: VulnImageUpsertAdvisory :exec
 INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, kind, summary, details, severity, severity_source, cvss_version, cvss_vector,
-                           cvss_score, "references", cwe_ids, record_sha256)
+                           cvss_score, "references", cwe_ids, aliases, record_sha256)
 VALUES ('OCI', $1::text, $1::text, to_timestamp($2::bigint / 1000000.0),
         CASE WHEN $3::bigint = 0 THEN NULL ELSE to_timestamp($3::bigint / 1000000.0) END,
         'vulnerability', $4::text, $5::text, $6::text, $7::text,
         NULLIF($8::text, ''), NULLIF($9::text, ''), NULLIF($10::float8, -1)::numeric(3,1),
-        $11::jsonb, $12::text[], $13)
+        $11::jsonb, $12::text[], $13::text[], $14)
 ON CONFLICT (ecosystem, id) DO UPDATE
    SET modified = EXCLUDED.modified, published = EXCLUDED.published, summary = EXCLUDED.summary, details = EXCLUDED.details,
        severity = EXCLUDED.severity, severity_source = EXCLUDED.severity_source, cvss_version = EXCLUDED.cvss_version,
        cvss_vector = EXCLUDED.cvss_vector, cvss_score = EXCLUDED.cvss_score, "references" = EXCLUDED."references", cwe_ids = EXCLUDED.cwe_ids,
-       record_sha256 = EXCLUDED.record_sha256
+       aliases = EXCLUDED.aliases, record_sha256 = EXCLUDED.record_sha256
  WHERE vuln_advisory.record_sha256 <> EXCLUDED.record_sha256
 `
 
@@ -1281,11 +1331,13 @@ type VulnImageUpsertAdvisoryParams struct {
 	CvssScore      float64
 	Refs           json.RawMessage
 	CweIds         []string
+	Aliases        []string
 	RecordSha256   []byte
 }
 
 // The advisory of an image finding, as the analyser reported it: the findings API, the detail and the filters read the same table as
-// for the package formats. No affected rows: nothing matches it by name.
+// for the package formats. No affected rows: nothing matches it by name. The aliases are the other identifiers Grype's report relates to
+// the advisory (R-VULN-057); Trivy's report names none.
 func (q *Queries) VulnImageUpsertAdvisory(ctx context.Context, arg VulnImageUpsertAdvisoryParams) error {
 	_, err := q.db.Exec(ctx, vulnImageUpsertAdvisory,
 		arg.ID,
@@ -1300,6 +1352,7 @@ func (q *Queries) VulnImageUpsertAdvisory(ctx context.Context, arg VulnImageUpse
 		arg.CvssScore,
 		arg.Refs,
 		arg.CweIds,
+		arg.Aliases,
 		arg.RecordSha256,
 	)
 	return err

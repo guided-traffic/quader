@@ -58,8 +58,8 @@ func TestTheComposeSetupsConfigurationLoads(t *testing.T) {
 			"QUADER_DATABASE_USERNAME_FILE=/var/run/secrets/quader-migrate/username",
 			"QUADER_DATABASE_PASSWORD_FILE=/var/run/secrets/quader-migrate/password",
 		}},
-		{"vuln-scanner-trivy", CommandServe, "scanner", scanner("trivy")},
-		{"vuln-scanner-trivy-database", CommandServe, "scanner", scanner("trivy-db")},
+		{"vuln-scanner-grype", CommandServe, "scanner", scanner("grype")},
+		{"vuln-scanner-grype-database", CommandServe, "scanner", scanner("grype-db")},
 		{"malware-scanner-clamav", CommandServe, "scanner", scanner("clamav")},
 		{"malware-updater-freshclam", CommandServe, "scanner", scanner("freshclam")},
 	} {

@@ -29,11 +29,16 @@ export type SystemWork = 'image-scanning' | 'malware-scan';
 
 /**
  * The system repositories of the project `upstream` (R-REPO-066, R-REPO-070, R-REPO-075): the repositories Quader reads for its own
- * work, `scanner-trivy` (the image scanning's database) and `clamav` (ClamAV's definitions, the malware scan's signature databases),
- * with the work each serves. The product declares their keys (`wellknown.ScannerTrivyKey`, `wellknown.ClamavKey`), so the UI knows them
+ * work, `scanner-grype` and `scanner-trivy` (the image scanning's database of each tool, R-VULN-057) and `clamav` (ClamAV's definitions,
+ * the malware scan's signature databases), with the work each serves. The product declares their keys (`wellknown.ScannerGrypeKey`,
+ * `wellknown.ScannerTrivyKey`, `wellknown.ClamavKey`), so the UI knows them
  * by key as it knows the project, also for a caller who cannot read the admin area's item and its `kind`.
  */
-const SYSTEM_REPOSITORIES: Readonly<Record<string, SystemWork>> = { 'scanner-trivy': 'image-scanning', clamav: 'malware-scan' };
+const SYSTEM_REPOSITORIES: Readonly<Record<string, SystemWork>> = {
+  'scanner-grype': 'image-scanning',
+  'scanner-trivy': 'image-scanning',
+  clamav: 'malware-scan',
+};
 
 /**
  * The system repositories an administrator can open to clients (R-REPO-075, the declaration's flag `Clients`): `clamav`, whose switch
@@ -103,7 +108,7 @@ export function systemClientSentence(key: string | null | undefined, what: 'file
 }
 
 /**
- * The qualified names of the system repositories, `upstream/scanner-trivy` and `upstream/clamav`: the project's page asks
+ * The qualified names of the system repositories, `upstream/scanner-grype`, `upstream/scanner-trivy` and `upstream/clamav`: the project's page asks
  * for them by name (`name` of the list, R-API-063), so its section holds them whatever page of the list they would fall on (R-UI-192).
  */
 export function systemRepositoryNames(): string[] {
@@ -155,6 +160,8 @@ function wellKnownWords(key: string): string | null {
       return $localize`:@@wellknown.repository.npmjs:npm public registry`;
     case 'scanner-trivy':
       return $localize`:@@wellknown.repository.scanner-trivy:Image scanning database`;
+    case 'scanner-grype':
+      return $localize`:@@wellknown.repository.scanner-grype:Image scanning database (Grype)`;
     case CLAMAV_KEY:
       return $localize`:@@wellknown.repository.clamav:ClamAV definitions`;
     default:

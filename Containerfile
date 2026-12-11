@@ -11,10 +11,14 @@
 #   docs        the image guidedtraffic/quader-docs (--target docs): the same distroless base, quader-docs and nothing else
 #   bastion-build  the Bastion's own binary quader-bastion (R-BAS-001, Q-BAS-22), cross-compiled the same way
 #   bastion     the image guidedtraffic/quader-bastion (--target bastion): the same distroless base, quader-bastion and nothing else
-#   final       the distroless base of RUNTIME_BASE_IMAGE (tools/versions.env), the binary and nothing else; the default target
+#   grype-build the image scanning's analyser quader-grype (cmd/quader-grype, R-VULN-057, ADR-373): Syft's and Grype's libraries in a
+#               module of their own, cross-compiled the same way
+#   final       the distroless base of RUNTIME_BASE_IMAGE (tools/versions.env), the binary, quader-grype and nothing else; the default
+#               target
 #
-# The analyser of the image scanning is not in this image: the scanner pods copy it from its own image, TRIVY_IMAGE of
-# tools/versions.env, with an init container of the chart (R-HA-070, ADR-229).
+# Grype, the default tool of the image scanning, is in this image as quader-grype, which the scanner pods of vuln-scanner-grype run
+# (ADR-373). Trivy is not: the scanner pods of vuln-scanner-trivy copy it from its own image, TRIVY_IMAGE of tools/versions.env, with an
+# init container of the chart (R-HA-070, ADR-229).
 #
 # The build arguments come from the pins: make image passes them, and build.yml reads the same
 # files. NODE_VERSION is web/.nvmrc, GO_VERSION the go line of go.mod, RUNTIME_BASE_IMAGE
@@ -66,6 +70,17 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
         -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
       -o /out/quader ./cmd/quader
 
+# The module of quader-grype is its own (cmd/quader-grype/go.mod): its dependencies never reach Quader's binary, and its download is a
+# layer of its own that a change of Quader's sources does not invalidate.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS grype-build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src/cmd/quader-grype
+COPY cmd/quader-grype/go.mod cmd/quader-grype/go.sum ./
+RUN go mod download
+COPY cmd/quader-grype/ ./
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false -ldflags "-s -w" -o /out/quader-grype .
+
 FROM source AS docs-build
 ARG TARGETOS
 ARG TARGETARCH
@@ -109,6 +124,7 @@ ENTRYPOINT ["/usr/local/bin/quader-bastion"]
 
 FROM ${RUNTIME_BASE_IMAGE}
 COPY --from=build /out/quader /usr/local/bin/quader
+COPY --from=grype-build /out/quader-grype /usr/local/bin/quader-grype
 USER 65532:65532
 EXPOSE 8080 8081
 ENTRYPOINT ["/usr/local/bin/quader"]

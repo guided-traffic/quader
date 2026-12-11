@@ -8,14 +8,27 @@
 -- whose layers a runtime unpacks. An index, a chart, a signature, an attestation and an SBOM are left out by what they hold, never by a
 -- subject or an artifact type a runnable image could carry as well. VulnImageManifests and VulnImageGradeScans count the children of an
 -- index by the same column, and VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull.
-INSERT INTO vuln_image_scan (repo_id, name, digest, not_before)
-SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => sqlc.arg(delay_seconds)::float8)
+INSERT INTO vuln_image_scan (repo_id, name, digest, not_before, tool)
+SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => sqlc.arg(delay_seconds)::float8), sqlc.arg(tool)::text
   FROM oci_manifests m
   JOIN repositories r ON r.id = m.repo_id
  WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active' AND m.image
    AND NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.repo_id = m.repo_id AND s.name = m.name AND s.digest = m.digest)
  LIMIT sqlc.arg(max_rows)::int
 ON CONFLICT DO NOTHING;
+
+-- name: VulnImageMoveTool :execrows
+-- The scan rows of another tool than the one in use (R-VULN-057, Q-VULN-351): each is due again at once for the tool in use, its attempts
+-- and its failure cleared, so that a change of the tool scans every image again. The findings a row had stay until the new tool's
+-- detection replaces them, and the row says that it waits.
+UPDATE vuln_image_scan
+   SET tool = sqlc.arg(tool)::text, state = 'pending', not_before = now(), attempts = 0, error_code = NULL, error_detail = NULL,
+       judged = NULL, started_at = NULL
+ WHERE tool <> sqlc.arg(tool)::text;
+
+-- name: VulnImageSBOMDropTool :execrows
+-- The analyses another tool made (R-VULN-057): the tool in use does not read them.
+DELETE FROM vuln_image_sbom WHERE tool <> sqlc.arg(tool)::text;
 
 -- name: VulnImageDropAttachments :execrows
 -- The scan rows of manifests that are no image to scan by VulnImageDiscover's selection (Q-VULN-269). A row of such a manifest was queued
@@ -31,7 +44,7 @@ DELETE FROM vuln_image_scan s
 -- name of the repository is what the scan token and the call to the scanner name (R-VULN-041). The rows without a detection (pending, or
 -- failed and due) come before the re-detections of scanned rows under a new database, each class by not_before (Q-VULN-200): a pushed
 -- image waits for the slots, not for the cycle, and a scanned image keeps its findings while it waits. A terminal failure is due when
--- what it was judged under is none of the judges the job names now (Q-VULN-270): the bounds or the release changed.
+-- what it was judged under is none of the judges the job names now (Q-VULN-270): the bounds, the release or the database changed.
 SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s.attempts::int AS attempts,
        p.key::text AS project_key, r.key::text AS repo_key
   FROM vuln_image_scan s
@@ -74,7 +87,7 @@ SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s
    AND ((s.state = 'pending' AND s.not_before <= now())
      OR (s.state = 'failed' AND s.judged IS NULL AND s.not_before <= now() AND s.attempts < sqlc.arg(max_attempts)::int)
      OR (s.state = 'failed' AND s.judged IS NOT NULL AND NOT (s.judged = ANY(sqlc.arg(judges)::text[]))))
-   AND NOT EXISTS (SELECT 1 FROM vuln_image_sbom b WHERE b.digest = s.digest)
+   AND NOT EXISTS (SELECT 1 FROM vuln_image_sbom b WHERE b.digest = s.digest AND b.tool = s.tool)
  ORDER BY s.not_before, s.repo_id, s.name, s.digest
  LIMIT sqlc.arg(max_rows)::int;
 
@@ -86,7 +99,7 @@ UPDATE vuln_image_scan
    SET state = 'scanned', db_digest = sqlc.arg(db_digest)::text, scanned_at = now(), attempts = 0, error_code = NULL, error_detail = NULL, judged = NULL,
        started_at = NULL, tool_version = NULLIF(sqlc.arg(tool_version)::text, ''),
        db_built_at = (SELECT v.watermark FROM vuln_source_state v
-                       WHERE v.source = 'trivy' AND v.ecosystem = 'OCI' AND v.etag = sqlc.arg(db_digest)::text),
+                       WHERE v.source = vuln_image_scan.tool AND v.ecosystem = 'OCI' AND v.etag = sqlc.arg(db_digest)::text),
        os_family = NULLIF(sqlc.arg(os_family)::text, ''), os_name = NULLIF(sqlc.arg(os_name)::text, ''), os_eosl = sqlc.arg(os_eosl)::boolean,
        packages = sqlc.arg(packages)::int, java_archives = sqlc.arg(java_archives)::boolean
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest);
@@ -177,33 +190,35 @@ SELECT f.id::text AS id
 -- name: VulnImageSBOMGet :many
 -- The analysis of a manifest digest (R-VULN-043, Q-VULN-199): one per digest, the gzip as the scanner answered it, the analyser version
 -- that made it, the image's packages and whether its layers hold Java archives the analysis skipped (Q-VULN-303).
-SELECT sbom, analyser::text AS analyser, packages::int AS packages, java_archives FROM vuln_image_sbom WHERE digest = sqlc.arg(digest);
+SELECT sbom, analyser::text AS analyser, packages::int AS packages, java_archives FROM vuln_image_sbom
+ WHERE digest = sqlc.arg(digest) AND tool = sqlc.arg(tool)::text;
 
 -- name: VulnImageSBOMPut :exec
 -- A new analysis of the digest replaces the one before it, whatever version made that one (Q-VULN-199).
-INSERT INTO vuln_image_sbom (digest, analyser, sbom, packages, java_archives)
-VALUES (sqlc.arg(digest), sqlc.arg(analyser)::text, sqlc.arg(sbom), sqlc.arg(packages)::int, sqlc.arg(java_archives)::boolean)
-ON CONFLICT (digest) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages,
+INSERT INTO vuln_image_sbom (digest, tool, analyser, sbom, packages, java_archives)
+VALUES (sqlc.arg(digest), sqlc.arg(tool)::text, sqlc.arg(analyser)::text, sqlc.arg(sbom), sqlc.arg(packages)::int, sqlc.arg(java_archives)::boolean)
+ON CONFLICT (digest, tool) DO UPDATE SET analyser = EXCLUDED.analyser, sbom = EXCLUDED.sbom, packages = EXCLUDED.packages,
                                    java_archives = EXCLUDED.java_archives, created_at = now();
 
 -- name: VulnImageSBOMDelete :exec
 -- A detection the analyser refused points at the analysis (Q-VULN-202): it goes, and the next attempt analyses the image again.
-DELETE FROM vuln_image_sbom WHERE digest = sqlc.arg(digest);
+DELETE FROM vuln_image_sbom WHERE digest = sqlc.arg(digest) AND tool = sqlc.arg(tool)::text;
 
 -- name: VulnImageSBOMPrune :execrows
 -- The analyses no manifest refers to any more. Nothing is pruned by version: a scanner of another version asks for a new analysis.
 DELETE FROM vuln_image_sbom b
- WHERE NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.digest = b.digest);
+ WHERE NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.digest = b.digest AND s.tool = b.tool);
 
 -- name: VulnImageDBGet :many
--- The database in use (R-VULN-044, Q-VULN-173): the row of the source trivy, ecosystem OCI, once a run recorded a layer. etag is the
--- layer's digest "sha256:<hex>" (archive_sha256 holds the same bytes); the layer itself is an item of the database's repository. The
+-- The database in use (R-VULN-044, Q-VULN-173): the row of the tool's source, trivy or grype (R-VULN-057), ecosystem OCI, once a run
+-- recorded a database. etag is the digest "sha256:<hex>" of Trivy's layer or Grype's archive (archive_sha256 holds the same bytes); the
+-- bytes are an item of the database's repository. The
 -- watermark is the build time of its metadata.json, which the run records with it (Q-VULN-208); a row recorded before has none. synced_us
 -- is when a run last confirmed it, the time today's database names (R-VULN-052).
 SELECT s.etag::text AS digest, COALESCE((EXTRACT(EPOCH FROM s.watermark) * 1000000)::bigint, 0)::bigint AS built_us,
        COALESCE((EXTRACT(EPOCH FROM s.synced_at) * 1000000)::bigint, 0)::bigint AS synced_us
   FROM vuln_source_state s
- WHERE s.source = 'trivy' AND s.ecosystem = 'OCI' AND s.state = 'complete' AND s.etag LIKE 'sha256:%';
+ WHERE s.source = sqlc.arg(tool)::text AND s.ecosystem = 'OCI' AND s.state = 'complete' AND s.etag LIKE 'sha256:%';
 
 -- name: VulnImageDatabaseStale :many
 -- The files of the database's image in its repository that the retention of Q-VULN-175 drops (Q-VULN-194): the layers and the manifests
@@ -223,24 +238,25 @@ SELECT i.path::text AS path
 
 -- name: VulnImageDatabaseInUse :one
 -- The exemption of the remote-cache cleanup (storage.md R-STOR-045, Q-VULN-175): whether a stored file's content is the image
--- scanning's database in use. The cleanup's statement applies it through vuln_image_database_in_use (migration 00089).
+-- scanning's database in use. The cleanup's statement applies it through vuln_image_database_in_use (migrations 00089, 00238: either tool's database).
 SELECT vuln_image_database_in_use(sqlc.arg(sha256)::bytea)::boolean AS in_use;
 
 -- name: VulnImageUpsertAdvisory :exec
 -- The advisory of an image finding, as the analyser reported it: the findings API, the detail and the filters read the same table as
--- for the package formats. No affected rows: nothing matches it by name.
+-- for the package formats. No affected rows: nothing matches it by name. The aliases are the other identifiers Grype's report relates to
+-- the advisory (R-VULN-057); Trivy's report names none.
 INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, kind, summary, details, severity, severity_source, cvss_version, cvss_vector,
-                           cvss_score, "references", cwe_ids, record_sha256)
+                           cvss_score, "references", cwe_ids, aliases, record_sha256)
 VALUES ('OCI', sqlc.arg(id)::text, sqlc.arg(id)::text, to_timestamp(sqlc.arg(modified_us)::bigint / 1000000.0),
         CASE WHEN sqlc.arg(published_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(published_us)::bigint / 1000000.0) END,
         'vulnerability', sqlc.arg(summary)::text, sqlc.arg(details)::text, sqlc.arg(severity)::text, sqlc.arg(severity_source)::text,
         NULLIF(sqlc.arg(cvss_version)::text, ''), NULLIF(sqlc.arg(cvss_vector)::text, ''), NULLIF(sqlc.arg(cvss_score)::float8, -1)::numeric(3,1),
-        sqlc.arg(refs)::jsonb, sqlc.arg(cwe_ids)::text[], sqlc.arg(record_sha256))
+        sqlc.arg(refs)::jsonb, sqlc.arg(cwe_ids)::text[], sqlc.arg(aliases)::text[], sqlc.arg(record_sha256))
 ON CONFLICT (ecosystem, id) DO UPDATE
    SET modified = EXCLUDED.modified, published = EXCLUDED.published, summary = EXCLUDED.summary, details = EXCLUDED.details,
        severity = EXCLUDED.severity, severity_source = EXCLUDED.severity_source, cvss_version = EXCLUDED.cvss_version,
        cvss_vector = EXCLUDED.cvss_vector, cvss_score = EXCLUDED.cvss_score, "references" = EXCLUDED."references", cwe_ids = EXCLUDED.cwe_ids,
-       record_sha256 = EXCLUDED.record_sha256
+       aliases = EXCLUDED.aliases, record_sha256 = EXCLUDED.record_sha256
  WHERE vuln_advisory.record_sha256 <> EXCLUDED.record_sha256;
 
 -- name: VulnImageKnownExploited :many
@@ -329,7 +345,7 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives,
        (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
-       COALESCE(s.tool_version, '')::text AS tool_version,
+       COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
              WHEN m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json') THEN 'index'
              WHEN m.image THEN 'image'
@@ -416,7 +432,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
        COALESCE(s.java_archives, false)::boolean AS java_archives,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
-       COALESCE(s.tool_version, '')::text AS tool_version,
+       COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
              WHEN m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json') THEN 'index'
              WHEN m.image THEN 'image'

@@ -107,6 +107,9 @@ func KnownCallerKinds() []CallerKind {
 // (ha-and-helm.md Q-HA-373).
 const ScanCredential = "vuln-scanner-trivy" //nolint:gosec // G101: the name of the unit that read, not a credential
 
+// ScanCredentialGrype is the same column while the installation scans with Grype (R-VULN-057): the unit that read is vuln-scanner-grype.
+const ScanCredentialGrype = "vuln-scanner-grype" //nolint:gosec // G101: the name of the unit that read, not a credential
+
 // MalwareScanCredential is the credential column of the malware scanner's reads of a blob on the scan listener, charged to the
 // subject system under the repository its blob token names (Q-LIM-80), under the name of the unit that read (Q-HA-373).
 const MalwareScanCredential = "malware-scanner-clamav"
@@ -181,8 +184,8 @@ func SubjectOf(c Caller) (Subject, bool) {
 		// with the scanner's name as the credential, limited by nothing, and they take no parallel lease (Q-LIM-66, Q-LIM-80).
 		s := System()
 		s.Credential = ScanCredential
-		if c.System == MalwareScanCredential {
-			s.Credential = MalwareScanCredential
+		if c.System == MalwareScanCredential || c.System == ScanCredentialGrype {
+			s.Credential = c.System
 		}
 		return s, true
 	}

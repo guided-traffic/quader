@@ -1721,6 +1721,302 @@
       },
       "additionalProperties": false
     },
+    "vulnScannerGrype": {
+      "type": "object",
+      "properties": {
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minReadySeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revisionHistoryLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "strategy": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "RollingUpdate",
+                "Recreate"
+              ]
+            },
+            "rollingUpdate": {
+              "type": "object",
+              "properties": {
+                "maxSurge": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                },
+                "maxUnavailable": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "spool": {
+          "type": "object",
+          "properties": {
+            "sizeLimit": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "description": "Kubernetes quantity"
+            }
+          },
+          "additionalProperties": false
+        },
+        "database": {
+          "type": "object",
+          "description": "The container database, the loader of Trivy's database (R-HA-070, R-VULN-049)",
+          "properties": {
+            "sizeLimit": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "description": "Kubernetes quantity: the volume trivy-db and the loader's budget, at least 4Gi"
+            },
+            "resources": {
+              "type": "object",
+              "properties": {
+                "requests": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "description": "Kubernetes quantity"
+                  }
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "description": "Kubernetes quantity"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "description": "Kubernetes quantity"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "description": "Kubernetes quantity"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "podDisruptionBudget": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxUnavailable": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ]
+            },
+            "minAvailable": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ]
+            },
+            "unhealthyPodEvictionPolicy": {
+              "type": "string",
+              "enum": [
+                "AlwaysAllow",
+                "IfHealthyBudget"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "topologySpread": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "nodeTaintsPolicy": {
+              "type": "string",
+              "enum": [
+                "Honor",
+                "Ignore"
+              ]
+            },
+            "zone": {
+              "type": "object",
+              "properties": {
+                "maxSkew": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "whenUnsatisfiable": {
+                  "type": "string",
+                  "enum": [
+                    "DoNotSchedule",
+                    "ScheduleAnyway"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "host": {
+              "type": "object",
+              "properties": {
+                "maxSkew": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "whenUnsatisfiable": {
+                  "type": "string",
+                  "enum": [
+                    "DoNotSchedule",
+                    "ScheduleAnyway"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "nodeFailureTolerationSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "priorityClassName": {
+          "type": "string"
+        },
+        "schedulerName": {
+          "type": "string"
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "podLabels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "extraEnv": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "autoscaling": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "minReplicas": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxReplicas": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "targetCPUUtilizationPercentage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "targetMemoryUtilizationPercentage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "behavior": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "The Deployment <fullname>-vuln-scanner-grype, the image scanning's scanner of the role scanner with Syft and Grype (R-HA-065, Q-HA-372, R-VULN-057): rendered while config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true and config.vulnerabilities.images.scanner.tool is grype (the default)"
+    },
     "vulnScannerTrivy": {
       "type": "object",
       "properties": {
@@ -2015,7 +2311,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "The Deployment <fullname>-vuln-scanner-trivy, the image scanning's scanner of the role scanner (R-HA-065, Q-HA-372): rendered while config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true"
+      "description": "The Deployment <fullname>-vuln-scanner-trivy, the image scanning's scanner of the role scanner with Trivy (R-HA-065, Q-HA-372): rendered while config.vulnerabilities.enabled and config.vulnerabilities.images.enabled are true and config.vulnerabilities.images.scanner.tool is trivy"
     },
     "clamav": {
       "type": "object",
@@ -4622,6 +4918,9 @@
               "type": "string"
             },
             "worker": {
+              "type": "string"
+            },
+            "vuln-scanner-grype": {
               "type": "string"
             },
             "vuln-scanner-trivy": {

@@ -77,7 +77,7 @@ func TestRolesDeployments(t *testing.T) {
 		_, docs := render(t, rolesSet())
 		want := []string{
 			"quader-api", "quader-api-admin", "quader-api-ep-customers", "quader-malware-scanner-clamav", "quader-malware-updater-freshclam", "quader-packages", "quader-packages-ep-customers",
-			"quader-packages-npm", "quader-vuln-scanner-trivy", "quader-worker", "quader-worker-bulk", "quader-worker-vuln",
+			"quader-packages-npm", "quader-vuln-scanner-grype", "quader-worker", "quader-worker-bulk", "quader-worker-vuln",
 		}
 		if got := deploymentNames(docs); !equalStrings(got, want) {
 			t.Fatalf("Deployments = %v, want %v", got, want)
@@ -120,14 +120,14 @@ func TestRolesDeployments(t *testing.T) {
 		for _, d := range ofKind(docs, "Deployment") {
 			name := str(d, "metadata", "name")
 			role, _, _ := strings.Cut(strings.TrimPrefix(name, "quader-"), "-")
-			if name == "quader-vuln-scanner-trivy" || name == "quader-malware-scanner-clamav" || name == "quader-malware-updater-freshclam" { // the three kinds of the role scanner, a component each (R-HA-065, R-HA-068, R-HA-069, Q-HA-372)
+			if name == "quader-vuln-scanner-grype" || name == "quader-malware-scanner-clamav" || name == "quader-malware-updater-freshclam" { // the three kinds of the role scanner, a component each (R-HA-065, R-HA-068, R-HA-069, Q-HA-372)
 				role = strings.TrimPrefix(name, "quader-")
 			}
 			labels := at(d, "spec", "template", "metadata", "labels")
 			if got := str(labels, "app.kubernetes.io/component"); got != role {
 				t.Errorf("%s component = %q, want %q", name, got, role)
 			}
-			if role == "vuln-scanner-trivy" || role == "malware-scanner-clamav" || role == "malware-updater-freshclam" {
+			if role == "vuln-scanner-grype" || role == "malware-scanner-clamav" || role == "malware-updater-freshclam" {
 				// The scanner has no pools; quader/pool belongs to the serving roles only (R-HA-028, R-HA-065).
 				if at(labels, "quader/pool") != nil {
 					t.Errorf("%s carries quader/pool = %v, which only the pods of api, packages and worker do", name, at(labels, "quader/pool"))
@@ -157,7 +157,7 @@ func TestRolesDeployments(t *testing.T) {
 		for _, d := range ofKind(docs, "Deployment") {
 			name := str(d, "metadata", "name")
 			role, _, _ := strings.Cut(strings.TrimPrefix(name, "quader-"), "-")
-			if name == "quader-vuln-scanner-trivy" || name == "quader-malware-scanner-clamav" || name == "quader-malware-updater-freshclam" {
+			if name == "quader-vuln-scanner-grype" || name == "quader-malware-scanner-clamav" || name == "quader-malware-updater-freshclam" {
 				role = "scanner"
 			}
 			pod := at(d, "spec", "template", "spec")
@@ -253,7 +253,7 @@ func TestRolesServices(t *testing.T) {
 			"quader-packages-npm":                {"quader-packages-npm"},
 			"quader-ep-customers":                {"quader-packages-ep-customers"},
 			"quader-api-ep-customers":            {"quader-api-ep-customers"},
-			"quader-vuln-scanner-trivy":          {"quader-vuln-scanner-trivy"},
+			"quader-vuln-scanner-grype":          {"quader-vuln-scanner-grype"},
 			"quader-malware-scanner-clamav-pods": {"quader-malware-scanner-clamav"}, // headless, the replicas the scan controller calls (Q-HA-500)
 			"quader-malware-updater-freshclam":   {"quader-malware-updater-freshclam"},
 			"quader-packages-scan":               {"quader-packages"}, // the main packages pods only, which serve the scan listener (R-HA-066)
@@ -301,7 +301,7 @@ func TestRolesServices(t *testing.T) {
 		_, docs := render(t, rolesSet())
 		want := map[string][]int{
 			"quader-api": {8080, 8081}, "quader-packages": {8080, 8082, 8081}, "quader-api-admin": {8080, 8081}, "quader-packages-npm": {8080, 8081},
-			"quader-worker": {8081}, "quader-worker-vuln": {8081}, "quader-worker-bulk": {8081}, "quader-vuln-scanner-trivy": {8080, 8081},
+			"quader-worker": {8081}, "quader-worker-vuln": {8081}, "quader-worker-bulk": {8081}, "quader-vuln-scanner-grype": {8080, 8081},
 			"quader-api-ep-customers": {8443, 8081}, "quader-packages-ep-customers": {8443, 8081},
 		}
 		for n, ports := range want {
@@ -545,7 +545,7 @@ func TestRolesNetworkPolicy(t *testing.T) {
 						t.Errorf("%s: 8080 has a from, want from anywhere by default", n)
 					}
 				case len(p) == 1 && p[0] == 8082:
-					if !has || len(from) != 3 || str(from[0], "podSelector", "matchLabels", "app.kubernetes.io/component") != "vuln-scanner-trivy" ||
+					if !has || len(from) != 3 || str(from[0], "podSelector", "matchLabels", "app.kubernetes.io/component") != "vuln-scanner-grype" ||
 						str(from[1], "podSelector", "matchLabels", "app.kubernetes.io/component") != "malware-scanner-clamav" ||
 						str(from[2], "podSelector", "matchLabels", "app.kubernetes.io/component") != "malware-updater-freshclam" {
 						t.Errorf("%s: 8082 from %v, want the pods of the two scanners and the updater only", n, from)
@@ -572,7 +572,7 @@ func TestRolesNetworkPolicy(t *testing.T) {
 			got = append(got, str(np, "metadata", "name"))
 		}
 		sort.Strings(got)
-		if want := []string{"quader-api", "quader-malware-scanner-clamav", "quader-malware-updater-freshclam", "quader-migrate", "quader-packages", "quader-vuln-scanner-trivy", "quader-worker"}; !equalStrings(got, want) {
+		if want := []string{"quader-api", "quader-malware-scanner-clamav", "quader-malware-updater-freshclam", "quader-migrate", "quader-packages", "quader-vuln-scanner-grype", "quader-worker"}; !equalStrings(got, want) {
 			t.Errorf("policies = %v, want %v", got, want)
 		}
 		if _, d := render(t, required(), backupSets()...); find(d, "NetworkPolicy", "quader-backup") == nil {

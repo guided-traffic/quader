@@ -16,7 +16,8 @@ import (
 // ScannerRecord is what a report writes into a row, checked by the route before (scanreport.Report.Validate).
 type ScannerRecord struct {
 	Name, Node, Version, Revision, State, Reason, ToolVersion, Database string
-	// DatabaseBuiltAt is the build time the updater reports of the set its directory holds (the kind freshclam); zero otherwise.
+	// DatabaseBuiltAt is the build time the updater reports of the set its directory holds (the kind freshclam) or an image scanner of the
+	// database its pod holds (the kinds grype and trivy, Q-OPS-225); zero otherwise.
 	DatabaseBuiltAt   time.Time
 	SlotsInUse, Slots int
 	// Calls are a malware scanner's calls in flight (Q-OPS-460); nil for the other kinds.
@@ -85,7 +86,8 @@ type ScannerReplica struct {
 	Lost                                                            bool
 	ToolVersion, DatabaseVersion                                    string
 	// DatabaseBuiltAt is the build time the updater reported of the set its directory holds (the kind freshclam), else the build time of
-	// the signature database in use when the row names that version; zero otherwise.
+	// the signature database in use when the row names that version, or an image scanner's build time while the row names the digest of
+	// the source of its kind, the database in use (Q-OPS-225, R-VULN-057); zero otherwise.
 	DatabaseBuiltAt   time.Time
 	SlotsInUse, Slots int
 	// Calls are what a malware scanner reported it works on (Q-OPS-460), the oldest first; nil for the other kinds.

@@ -20,8 +20,23 @@ import (
 // for vulnerabilities.images.pull_timeout.
 
 // ScanSubject is the system subject of a scan token (R-AUTHZ-002): the claim s, and the name of the principal of kind system the
-// stage of the scan listener yields. It is the name of the unit that reads, vuln-scanner-trivy (ha-and-helm.md Q-HA-373).
+// stage of the scan listener yields. It is the name of the unit that reads, vuln-scanner-trivy (ha-and-helm.md Q-HA-373), or
+// ScanSubjectGrype in an installation whose image scanner is Grype (R-VULN-057).
 const ScanSubject = "vuln-scanner-trivy"
+
+// ScanSubjectGrype is the system subject of a scan token in an installation whose image scanner is Grype (R-VULN-057, Q-HA-550).
+const ScanSubjectGrype = "vuln-scanner-grype"
+
+// ScanSubjectOf is the scan subject of the tool: the name of the unit that runs it.
+func ScanSubjectOf(tool string) string {
+	if tool == "grype" {
+		return ScanSubjectGrype
+	}
+	return ScanSubject
+}
+
+// IsScanSubject reports whether s is the subject of a scan token of an image, of either tool.
+func IsScanSubject(s string) bool { return s == ScanSubject || s == ScanSubjectGrype }
 
 // ScanEndpoint is the endpoint claim of a scan token: the reserved endpoint of the scan listener (R-EP-001, R-ARCH-037).
 const ScanEndpoint = "scan"
@@ -34,13 +49,15 @@ var ErrNoScans = errors.New("registrytoken: this signer issues and accepts no sc
 
 // ForScans returns a signer that issues and verifies scan tokens with the lifetime pullTimeout
 // (vulnerabilities.images.pull_timeout, 1 minute to 1 hour, Q-OCI-229) besides the registry tokens of s. A scan token is checked
-// against this bound and never against oci.token_lifetime.
-func (s *Signer) ForScans(pullTimeout time.Duration) (*Signer, error) {
+// against this bound and never against oci.token_lifetime. The tokens it issues name the subject of the tool
+// (vulnerabilities.images.scanner.tool, R-VULN-057).
+func (s *Signer) ForScans(pullTimeout time.Duration, tool string) (*Signer, error) {
 	if pullTimeout < time.Minute || pullTimeout > MaxLifetime {
 		return nil, fmt.Errorf("registrytoken: the scan lifetime %s is not between 1m and %s", pullTimeout, MaxLifetime)
 	}
 	out := *s
 	out.scanLifetime = pullTimeout
+	out.scanSubject = ScanSubjectOf(tool)
 	return &out, nil
 }
 
@@ -100,7 +117,7 @@ func (s *Signer) IssueScan(repo qname.Repo, name, digest string, now time.Time) 
 	sid := base64.RawURLEncoding.EncodeToString(raw)
 	now = now.Truncate(time.Second)
 	tok, err := s.Issue(Claims{
-		System: ScanSubject, ScanID: sid, Digest: digest, Endpoint: ScanEndpoint,
+		System: s.scanSubject, ScanID: sid, Digest: digest, Endpoint: ScanEndpoint,
 		IssuedAt: now, ExpiresAt: now.Add(s.scanLifetime),
 		Grant: Grant{Entries: []Entry{{Repo: repo, Name: name, Actions: Pull}}},
 	})

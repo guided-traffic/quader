@@ -74,6 +74,7 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 	analysis := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", AnalysisMediaType)
 		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set(AnalyserHeader, ToolTrivy)
 		w.Header().Set(AnalyserVersionHeader, "0.77.0")
 		w.Header().Set(JavaArchivesHeader, "true")
 		zw := gzip.NewWriter(w)
@@ -98,16 +99,24 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 		{"503 scanner_disk_failed", problem(503, CodeScannerDiskFailed, false), CodeScannerDiskFailed, false, false, time.Minute},
 		{"409 repository_disabled", problem(409, CodeRepositoryDisabled, false), CodeRepositoryDisabled, false, false, time.Minute},
 		{"an answer that is no analysis", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(AnalyserHeader, ToolTrivy)
 			w.Header().Set(AnalyserVersionHeader, "0.77.0")
 			w.Header().Set("Content-Encoding", "gzip")
 			_, _ = w.Write([]byte("not gzip"))
 		}, CodeAnalyserFailed, true, false, 0},
 		{"an analysis without the analyser version", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{}")) }, CodeAnalyserFailed, true, false, 0},
 		{"an analysis that does not say whether the image holds Java archives", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(AnalyserHeader, ToolTrivy)
 			w.Header().Set(AnalyserVersionHeader, "0.77.0")
 			_, _ = w.Write([]byte("{}"))
 		}, CodeAnalyserFailed, true, false, 0},
 		{"an unknown code", problem(422, "rm -rf", true), CodeAnalyserFailed, true, false, 0},
+		{"an analysis of another tool than the installation's (R-VULN-057)", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(AnalyserHeader, ToolGrype)
+			w.Header().Set(AnalyserVersionHeader, "0.77.0")
+			w.Header().Set(JavaArchivesHeader, "false")
+			_, _ = w.Write([]byte("{}"))
+		}, CodeAnalyserFailed, true, false, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

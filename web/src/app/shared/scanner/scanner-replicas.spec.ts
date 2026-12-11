@@ -1,5 +1,5 @@
 import { ScannerList } from '../../api/system-api';
-import { sampleScannerReplica, sampleScanners, withUpdater } from '../../api/testing/fakes';
+import { sampleGrypeScanners, sampleScannerReplica, sampleScanners, withUpdater } from '../../api/testing/fakes';
 import { expectAccessible, renderScreen, text } from '../../testing/screen';
 import { databaseLag, podDatabase, scannerGroups, waitingScanners } from './scanner-model';
 import { ScannerReplicas } from './scanner-replicas';
@@ -157,6 +157,12 @@ describe('The scanner replicas (R-OPS-048)', () => {
     expect(podDatabase(sampleScannerReplica({ database: current }))).toBe('current');
     // ClamAV's rows name the database they scan with; the installation's statement is the image scanner's alone.
     expect(databaseLag(scannerGroups(sampleScanners()).find((g) => g.kind === 'clamav')!)).toBeNull();
+    // R-VULN-057: Grype's unit is the image scanner as Trivy's is, also where only a row names it.
+    const grype = scannerGroups(sampleGrypeScanners(current)).find((g) => g.kind === 'grype')!;
+    expect([grype.deployment, grype.tool]).toEqual(['vuln-scanner-grype', 'Grype']);
+    expect(databaseLag(grype)).toEqual({ ready: 1, lagging: 0 });
+    const unnamed = scannerGroups({ kinds: [], items: sampleGrypeScanners(null).items.filter((r) => r.kind === 'grype') })[0]!;
+    expect([unnamed.deployment, databaseLag(unnamed)]).toEqual(['vuln-scanner-grype', { ready: 1, lagging: 1 }]);
   });
 
   it('R-OPS-048 a kind without a replica says why, in a sentence, for each way it can have none', async () => {

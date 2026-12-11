@@ -6854,6 +6854,7 @@ func (e RoleName) Valid() bool {
 const (
 	ScannerKindKindClamav    ScannerKindKind = "clamav"
 	ScannerKindKindFreshclam ScannerKindKind = "freshclam"
+	ScannerKindKindGrype     ScannerKindKind = "grype"
 	ScannerKindKindTrivy     ScannerKindKind = "trivy"
 )
 
@@ -6863,6 +6864,8 @@ func (e ScannerKindKind) Valid() bool {
 	case ScannerKindKindClamav:
 		return true
 	case ScannerKindKindFreshclam:
+		return true
+	case ScannerKindKindGrype:
 		return true
 	case ScannerKindKindTrivy:
 		return true
@@ -6914,6 +6917,7 @@ func (e ScannerKindReplicas) Valid() bool {
 const (
 	ScannerReplicaKindClamav    ScannerReplicaKind = "clamav"
 	ScannerReplicaKindFreshclam ScannerReplicaKind = "freshclam"
+	ScannerReplicaKindGrype     ScannerReplicaKind = "grype"
 	ScannerReplicaKindTrivy     ScannerReplicaKind = "trivy"
 )
 
@@ -6923,6 +6927,8 @@ func (e ScannerReplicaKind) Valid() bool {
 	case ScannerReplicaKindClamav:
 		return true
 	case ScannerReplicaKindFreshclam:
+		return true
+	case ScannerReplicaKindGrype:
 		return true
 	case ScannerReplicaKindTrivy:
 		return true
@@ -9988,6 +9994,7 @@ func (e VulnerabilityDataFactsSourcesMode) Valid() bool {
 // Defines values for VulnerabilityDataFactsSourcesSource.
 const (
 	VulnerabilityDataFactsSourcesSourceEol   VulnerabilityDataFactsSourcesSource = "eol"
+	VulnerabilityDataFactsSourcesSourceGrype VulnerabilityDataFactsSourcesSource = "grype"
 	VulnerabilityDataFactsSourcesSourceKev   VulnerabilityDataFactsSourcesSource = "kev"
 	VulnerabilityDataFactsSourcesSourceOsv   VulnerabilityDataFactsSourcesSource = "osv"
 	VulnerabilityDataFactsSourcesSourceTrivy VulnerabilityDataFactsSourcesSource = "trivy"
@@ -9997,6 +10004,8 @@ const (
 func (e VulnerabilityDataFactsSourcesSource) Valid() bool {
 	switch e {
 	case VulnerabilityDataFactsSourcesSourceEol:
+		return true
+	case VulnerabilityDataFactsSourcesSourceGrype:
 		return true
 	case VulnerabilityDataFactsSourcesSourceKev:
 		return true
@@ -10159,6 +10168,27 @@ func (e VulnerabilityGradeGrade) Valid() bool {
 	case GradeNA:
 		return true
 	case GradeS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VulnerabilityImageComponentFixState.
+const (
+	Fixed    VulnerabilityImageComponentFixState = "fixed"
+	NotFixed VulnerabilityImageComponentFixState = "not-fixed"
+	WontFix  VulnerabilityImageComponentFixState = "wont-fix"
+)
+
+// Valid indicates whether the value is a known member of the VulnerabilityImageComponentFixState enum.
+func (e VulnerabilityImageComponentFixState) Valid() bool {
+	switch e {
+	case Fixed:
+		return true
+	case NotFixed:
+		return true
+	case WontFix:
 		return true
 	default:
 		return false
@@ -10432,6 +10462,7 @@ func (e VulnerabilitySourceStateRepositoryClass) Valid() bool {
 // Defines values for VulnerabilitySourceStateSource.
 const (
 	VulnerabilitySourceStateSourceEol   VulnerabilitySourceStateSource = "eol"
+	VulnerabilitySourceStateSourceGrype VulnerabilitySourceStateSource = "grype"
 	VulnerabilitySourceStateSourceKev   VulnerabilitySourceStateSource = "kev"
 	VulnerabilitySourceStateSourceOsv   VulnerabilitySourceStateSource = "osv"
 	VulnerabilitySourceStateSourceTrivy VulnerabilitySourceStateSource = "trivy"
@@ -10441,6 +10472,8 @@ const (
 func (e VulnerabilitySourceStateSource) Valid() bool {
 	switch e {
 	case VulnerabilitySourceStateSourceEol:
+		return true
+	case VulnerabilitySourceStateSourceGrype:
 		return true
 	case VulnerabilitySourceStateSourceKev:
 		return true
@@ -23465,10 +23498,10 @@ type ScannerCall struct {
 
 // ScannerDatabase defines model for ScannerDatabase.
 type ScannerDatabase struct {
-	// BuiltAt The build time of the version while it is the version in use (for `trivy` the build time of the database's metadata.json while its digest is the database in use, the source `trivy`'s); for the updater (`freshclam`) the build time of the daily its directory holds, whichever version it is; `null` otherwise.
+	// BuiltAt The build time of the version while it is the version in use (for `trivy` the build time of the database's metadata.json while its digest is the database in use, the source `trivy`'s; for `grype` the build time of the archive's listing, the source `grype`'s); for the updater (`freshclam`) the build time of the daily its directory holds, whichever version it is; `null` otherwise.
 	BuiltAt *time.Time `json:"builtAt"`
 
-	// Version The version of a signature database (`clamav`, `freshclam`), or the 64 hexadecimal digits of the digest of an image scanner's database layer (`trivy`).
+	// Version The version of a signature database (`clamav`, `freshclam`), or the 64 hexadecimal digits of the digest of an image scanner's database, Trivy's layer (`trivy`) or Grype's archive (`grype`, R-VULN-057).
 	Version string `json:"version"`
 }
 
@@ -23477,7 +23510,7 @@ type ScannerKind struct {
 	// Deployment The name of the kind of pod, `<purpose>-scanner-<tool>` (Q-HA-372) or `malware-updater-freshclam`; its Deployment is `<fullname>-<deployment>`.
 	Deployment string `json:"deployment"`
 
-	// Kind The kind of scanner, `process.scanner_kind`; `freshclam` is the malware scanning's updater (R-MAL-032, Q-OPS-224).
+	// Kind The kind of scanner, `process.scanner_kind`; `grype` or `trivy`, the image scanning's tool (R-VULN-057); `freshclam` is the malware scanning's updater (R-MAL-032, Q-OPS-224).
 	Kind    ScannerKindKind    `json:"kind"`
 	Purpose ScannerKindPurpose `json:"purpose"`
 
@@ -23491,7 +23524,7 @@ type ScannerKind struct {
 	Tool string `json:"tool"`
 }
 
-// ScannerKindKind The kind of scanner, `process.scanner_kind`; `freshclam` is the malware scanning's updater (R-MAL-032, Q-OPS-224).
+// ScannerKindKind The kind of scanner, `process.scanner_kind`; `grype` or `trivy`, the image scanning's tool (R-VULN-057); `freshclam` is the malware scanning's updater (R-MAL-032, Q-OPS-224).
 type ScannerKindKind string
 
 // ScannerKindPurpose defines model for ScannerKind.Purpose.
@@ -23518,7 +23551,7 @@ type ScannerReplica struct {
 	// first, at most `slots.total`; the scanner's own statement, as its slots are (H-1161). `null` for the other kinds.
 	Calls *[]ScannerCall `json:"calls"`
 
-	// Database The database the replica works with (Q-OPS-225): the signature database clamd scans with (`clamav`), the set the updater's directory holds (`freshclam`), or the newest database the image scanner's pod holds (`trivy`, R-VULN-049); `null` before its first load and while the updater holds no complete set.
+	// Database The database the replica works with (Q-OPS-225): the signature database clamd scans with (`clamav`), the set the updater's directory holds (`freshclam`), or the newest database the image scanner's pod holds (`grype`, `trivy`, R-VULN-049); `null` before its first load and while the updater holds no complete set.
 	Database *ScannerDatabase `json:"database"`
 
 	// HeartbeatAt The last report, by the database's clock.
@@ -27981,7 +28014,7 @@ type VulnerabilityDatabase struct {
 	// Digest The digest of the database in use, `sha256:<hex>`; null while none is.
 	Digest *string `json:"digest"`
 
-	// Scanner The unit that scans images with it, `vuln-scanner-trivy`.
+	// Scanner The unit that scans images with it, `vuln-scanner-grype` or `vuln-scanner-trivy`, the installation's tool (R-VULN-057).
 	Scanner string `json:"scanner"`
 
 	// Stale The last confirmation is older than `vulnerabilities.stale_after`.
@@ -28188,7 +28221,7 @@ type VulnerabilityGrade struct {
 	// Runtimes The runtimes the version declares (npm `engines.node`, a NuGet package's target frameworks, an Ansible collection's `requires_ansible`), each judged against the end-of-life data of the source `eol` (R-VULN-038, R-VULN-056): the facts behind `endOfLife` and those that did not cap it. Absent for a version that declares none and for every format without a declaration.
 	Runtimes *[]VulnerabilityRuntime `json:"runtimes,omitempty"`
 
-	// Scanner An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A.
+	// Scanner An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A.
 	Scanner *string `json:"scanner,omitempty"`
 
 	// ScannerVersion An image: the analyser's version (Trivy's) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was.
@@ -28226,9 +28259,12 @@ type VulnerabilityGradeGrade string
 // VulnerabilityImageComponent A package inside a container image that an advisory affects (R-VULN-012).
 type VulnerabilityImageComponent struct {
 	// Class os-pkgs for an operating-system package, lang-pkgs for a language package.
-	Class        string  `json:"class"`
-	FixedVersion *string `json:"fixedVersion,omitempty"`
-	Name         string  `json:"name"`
+	Class string `json:"class"`
+
+	// FixState The state of the fix the analyser reports (R-VULN-057): `fixed` with `fixedVersion`, `not-fixed` while no fix is published, `wont-fix` when the distribution will not fix it. Absent when the analyser reports none.
+	FixState     *VulnerabilityImageComponentFixState `json:"fixState,omitempty"`
+	FixedVersion *string                              `json:"fixedVersion,omitempty"`
+	Name         string                               `json:"name"`
 
 	// Path Where a language package was found in the image.
 	Path *string `json:"path,omitempty"`
@@ -28237,6 +28273,9 @@ type VulnerabilityImageComponent struct {
 	Type    string `json:"type"`
 	Version string `json:"version"`
 }
+
+// VulnerabilityImageComponentFixState The state of the fix the analyser reports (R-VULN-057): `fixed` with `fixedVersion`, `not-fixed` while no fix is published, `wont-fix` when the distribution will not fix it. Absent when the analyser reports none.
+type VulnerabilityImageComponentFixState string
 
 // VulnerabilityImageScanFailure A failed image scan with everything it carried (R-VULN-053).
 type VulnerabilityImageScanFailure struct {
@@ -28474,7 +28513,7 @@ type VulnerabilitySourceList struct {
 type VulnerabilitySourceState struct {
 	AttemptedAt *time.Time `json:"attemptedAt"`
 
-	// Ecosystem The OSV ecosystem; empty for kev and eol; OCI for trivy.
+	// Ecosystem The OSV ecosystem; empty for kev and eol; OCI for grype and trivy.
 	Ecosystem string `json:"ecosystem"`
 
 	// Failures Consecutive failed runs.
@@ -28490,22 +28529,22 @@ type VulnerabilitySourceState struct {
 	NextRunAt *time.Time                   `json:"nextRunAt"`
 	Records   int                          `json:"records"`
 
-	// Reference For `trivy`, the database's image and tag in its repository, `aquasec/trivy-db:2` by default (R-VULN-045); else `null`.
+	// Reference For `trivy`, the database's image and tag in its repository, `aquasec/trivy-db:2` by default (R-VULN-045); for `grype` the listing in its repository, `v6/latest.json` (R-VULN-057); else `null`.
 	Reference *string `json:"reference"`
 
 	// Rejected The records the last run, full or incremental, rejected (R-VULN-004).
 	Rejected int `json:"rejected"`
 
-	// Repository The qualified name of the configured mirror repository in the mode `repository` (R-VULN-005), and for `trivy` the
-	// database's repository, `vulnerabilities.images.database.repository` (R-VULN-045); else `null`.
+	// Repository The qualified name of the configured mirror repository in the mode `repository` (R-VULN-005), and for `grype` and `trivy`
+	// the database's repository, `vulnerabilities.images.database.repository` (R-VULN-045); else `null`.
 	Repository *string `json:"repository"`
 
 	// RepositoryClass For `trivy`, the class of the database's repository when it is a local or remote OCI repository, so that a client shows
-	// the commands that fill a local one (R-VULN-045, Q-API-380); `null` for every other source and for a repository that does
+	// the commands that fill a local one (R-VULN-045, Q-API-380); for `grype` `local` while it is a generic local repository; `null` for every other source and for a repository that does
 	// not resolve, whose run fails with `database_repository_invalid`.
 	RepositoryClass *VulnerabilitySourceStateRepositoryClass `json:"repositoryClass"`
 
-	// Source `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
+	// Source `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
 	Source      VulnerabilitySourceStateSource `json:"source"`
 	Stale       bool                           `json:"stale"`
 	State       VulnerabilitySourceStateState  `json:"state"`
@@ -28517,11 +28556,11 @@ type VulnerabilitySourceState struct {
 type VulnerabilitySourceStateMode string
 
 // VulnerabilitySourceStateRepositoryClass For `trivy`, the class of the database's repository when it is a local or remote OCI repository, so that a client shows
-// the commands that fill a local one (R-VULN-045, Q-API-380); `null` for every other source and for a repository that does
+// the commands that fill a local one (R-VULN-045, Q-API-380); for `grype` `local` while it is a generic local repository; `null` for every other source and for a repository that does
 // not resolve, whose run fails with `database_repository_invalid`.
 type VulnerabilitySourceStateRepositoryClass string
 
-// VulnerabilitySourceStateSource `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
+// VulnerabilitySourceStateSource `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
 type VulnerabilitySourceStateSource string
 
 // VulnerabilitySourceStateState defines model for VulnerabilitySourceState.State.

@@ -23,7 +23,7 @@ func testStates(t *testing.T) (*States, *cache.Registry, func() time.Time) {
 	}
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	return newStates(nil, reg, 24*time.Hour, clock, slog.New(slog.DiscardHandler)), reg, clock
+	return newStates(nil, reg, 24*time.Hour, "", clock, slog.New(slog.DiscardHandler)), reg, clock
 }
 
 // R-VULN-027, R-ARCH-032: the callers of a miss share one refill (single-flight), not one query each.

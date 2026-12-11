@@ -495,6 +495,8 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	  echo "trivy: TRIVY_IMAGE '$(TRIVY_IMAGE)' is not <repository>:<tag>@sha256:<digest>"; fail=1; fi; \
 	if grep -Eq '^TRIVY_(VERSION|SHA256_[A-Z0-9_]*)=' tools/versions.env; then echo "trivy: tools/versions.env pins the release archive beside TRIVY_IMAGE"; fail=1; fi; \
 	if grep -Eiq '^FROM[[:space:]].*[[:space:]]AS[[:space:]]+trivy([[:space:]]|$$)|^ARG[[:space:]]+TRIVY_' Containerfile; then echo "trivy: the Containerfile builds the analyser or takes a pin of it, which only TRIVY_IMAGE carries"; fail=1; fi; \
+	have="$$(awk '$$1=="github.com/anchore/" "syft" {print $$2}' cmd/quader-grype/go.mod)"; \
+	if [ "$$have" != "$(SYFT_VERSION)" ]; then echo "syft: cmd/quader-grype/go.mod pins $$have, SYFT_VERSION is $(SYFT_VERSION)"; fail=1; fi; \
 	if [ "$(PROMTOOL_OS)" = linux ] && [ -x "$(TRIVY_BIN)" ]; then have="$$($(TRIVY_BIN) --version | sed -n 's/^Version: \(.*\)/\1/p')"; \
 	  if [ "$$have" != "$(TRIVY_TAG)" ]; then echo "trivy: $(TRIVY_BIN) is $$have, TRIVY_IMAGE is $(TRIVY_TAG)"; fail=1; fi; fi; \
 	if command -v trivy >/dev/null; then have="$$(trivy --version | sed -n 's/^Version: \(.*\)/\1/p')"; \

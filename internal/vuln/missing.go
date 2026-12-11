@@ -20,7 +20,7 @@ const (
 	// MissingImageNotScanned: an image whose scan has not finished yet: it waits for its turn or is under way.
 	MissingImageNotScanned MissingCause = "image_not_scanned"
 	// MissingImageScanRetried: an image whose scan failed for a reason that may pass (a timeout, a layer still on its way); it is tried
-	// again with a back-off.
+	// again with a back-off, or with the next database where the database in use knows nothing of its distribution (R-VULN-057).
 	MissingImageScanRetried MissingCause = "image_scan_retried"
 	// MissingImageOverLimits: an image whose scan stopped at a bound of the scanning (too large, too many layers or files); it is not tried
 	// again until an operator raises the bound.
@@ -31,10 +31,12 @@ const (
 )
 
 // The prefixes of what a terminal failure of an image scan was judged under (vuln_image_scan.judged, R-VULN-034, Q-VULN-270): a code of a
-// bound names the bounds, a code of reading the release. The image scanning writes them and [ImageMissingCause] reads the class from them.
+// bound names the bounds, a code of reading the release, a distribution the database does not know the database (R-VULN-057). The image
+// scanning writes them and [ImageMissingCause] reads the class from them.
 const (
-	JudgedLimitsPrefix  = "limits:"
-	JudgedReleasePrefix = "release:"
+	JudgedLimitsPrefix   = "limits:"
+	JudgedReleasePrefix  = "release:"
+	JudgedDatabasePrefix = "database:"
 )
 
 // Terminal reports whether the cause needs an operator: the scan will not be tried again on its own.
@@ -43,8 +45,8 @@ func (c MissingCause) Terminal() bool {
 }
 
 // ImageMissingCause is the cause of an image whose detection has never finished (R-VULN-015, R-VULN-034): no database while none has been
-// imported; else the state of its scan row: a failure judged under the bounds or the release is terminal, another failure is tried again,
-// and a pending row or none is not scanned yet.
+// imported; else the state of its scan row: a failure judged under the bounds or the release is terminal, one judged under the database
+// and another failure are tried again, and a pending row or none is not scanned yet.
 func ImageMissingCause(databaseImported, failed bool, judged string) MissingCause {
 	switch {
 	case !databaseImported:
@@ -53,6 +55,8 @@ func ImageMissingCause(databaseImported, failed bool, judged string) MissingCaus
 		return MissingImageNotScanned
 	case strings.HasPrefix(judged, JudgedLimitsPrefix):
 		return MissingImageOverLimits
+	case strings.HasPrefix(judged, JudgedDatabasePrefix):
+		return MissingImageScanRetried
 	case judged != "":
 		return MissingImageUnreadable
 	}

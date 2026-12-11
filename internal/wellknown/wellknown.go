@@ -1,7 +1,7 @@
 // Package wellknown names the built-in project upstream and the repositories the product declares in it (repositories-and-proxy.md
 // R-REPO-066 to R-REPO-070, R-REPO-075, authorization.md R-AUTHZ-041, ADR-209, ADR-211, ADR-222): one remote repository per upstream
-// preset of the format catalog, and the system repositories of the product's own work, today scanner-trivy (a remote) and
-// clamav (a local repository of ClamAV's definitions).
+// preset of the format catalog, and the system repositories of the product's own work, today scanner-trivy (a remote),
+// scanner-grype (a generic local repository of Grype's database) and clamav (a local repository of ClamAV's definitions).
 //
 // It is a leaf (the format catalog, qname and the standard library), so the repository model, the project service, the
 // authorization engine and the edge read one set of names, states and declarations. The reconcile of `quader migrate` brings the
@@ -45,6 +45,19 @@ const (
 // ScannerTrivy is the qualified name of the image scanning's database repository: upstream/scanner-trivy.
 var ScannerTrivy = qname.Repo{Project: ProjectKey, Key: ScannerTrivyKey}
 
+// The system repository of Grype's database (vulnerability-scanning.md R-VULN-057, R-REPO-070, ADR-372): a generic local repository
+// that the task vuln-sync-grype-db writes the published archive and its listing into, v6/latest.json and v6/<archive>, and that an
+// operator of an installation without internet access uploads the two files into.
+const (
+	// ScannerGrypeKey is the key of the repository in the project upstream.
+	ScannerGrypeKey = "scanner-grype"
+	// ScannerGrypeDisplayName names the repository on the admin page and is its description (R-UI-187).
+	ScannerGrypeDisplayName = "Image scanning database (Grype)"
+)
+
+// ScannerGrype is the qualified name of Grype's database repository: upstream/scanner-grype.
+var ScannerGrype = qname.Repo{Project: ProjectKey, Key: ScannerGrypeKey}
+
 // The system repository of ClamAV's definitions (R-REPO-075, Q-REPO-413, ADR-225): a local repository of the format clamav that the
 // malware scanning's database task writes in process and that serves the company's ClamAV installations while an administrator has
 // switched "ClamAV definition updates" on.
@@ -68,7 +81,7 @@ const (
 // R-REPO-002: the literal sub-paths of R-REPO-073 and the keys of the system repositories (R-REPO-062, Q-REPO-387). The catalog
 // refuses them at registration (catalog.ReservedPresetIDs); TestReservedKeysAreTheCatalogs holds the two lists together.
 func ReservedKeys() []string {
-	return []string{PathSwitchOnAll, PathSetVisibility, ScannerTrivyKey, ClamavKey}
+	return []string{PathSwitchOnAll, PathSetVisibility, ScannerTrivyKey, ScannerGrypeKey, ClamavKey}
 }
 
 // IsProject reports whether a project key names the built-in project.
@@ -198,6 +211,9 @@ func Declared(cat *catalog.Registry) []Declaration {
 	if _, ok := catalog.Or(cat).Lookup(string(scannerTrivyFormat)); ok {
 		out = append(out, scannerTrivy())
 	}
+	if _, ok := catalog.Or(cat).Lookup(string(scannerGrypeFormat)); ok {
+		out = append(out, scannerGrype())
+	}
 	if _, ok := catalog.Or(cat).Lookup(string(clamavFormat)); ok {
 		out = append(out, clamav())
 	}
@@ -213,6 +229,19 @@ func scannerTrivy() Declaration {
 		Key: ScannerTrivyKey, Format: scannerTrivyFormat, Class: catalog.Remote, Kind: KindSystem, DisplayName: ScannerTrivyDisplayName,
 		URL: ScannerTrivyURL, ExtraHosts: []catalog.PresetHost{}, Allow: []string{ScannerTrivyImage},
 		Private: true, Level: systemLevel, ScanningOff: true, UnusedRetentionHours: ScannerTrivyRetentionHours,
+	}
+}
+
+// scannerGrypeFormat is the format of scanner-grype: Grype's database is a zstd archive and a JSON listing, no OCI artifact.
+const scannerGrypeFormat catalog.ID = "generic"
+
+// scannerGrype is the declaration of Grype's database repository (R-VULN-057, ADR-372): a generic local repository, private and
+// fixed so, created whatever the installation's tool, so that a switch of the tool finds it; the task of the other tool leaves it
+// alone.
+func scannerGrype() Declaration {
+	return Declaration{
+		Key: ScannerGrypeKey, Format: scannerGrypeFormat, Class: catalog.Local, Kind: KindSystem, DisplayName: ScannerGrypeDisplayName,
+		Private: true, Level: systemLevel, ScanningOff: true,
 	}
 }
 

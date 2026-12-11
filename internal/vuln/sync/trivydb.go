@@ -99,10 +99,15 @@ func (r *DatabaseRefusal) Unwrap() []error {
 
 // RunTrivyDB is the handler of vuln-sync-trivy-db. Like the other sources it records what ended a failing run on its row, and it leaves the
 // database in use as it is: the images are evaluated against the last good one until a new one has been recorded. jobID is the run's
-// job, which the upstream log names.
+// job, which the upstream log names. An installation that scans with Grype skips it.
 func (s *Service) RunTrivyDB(ctx context.Context, run Run, jobID string) error {
-	if !s.o.Config.Enabled || !s.o.Config.Images.Enabled {
+	switch {
+	case !s.o.Config.Enabled || !s.o.Config.Images.Enabled:
 		return run.SetResult(map[string]string{"skipped": "the image scanning is off"})
+	case s.o.Config.Images.Scanner.Tool != store.SourceTrivy:
+		// An installation that scans with Grype (the default, R-VULN-057) neither fetches Trivy's database nor records a failure of it:
+		// its database repository is Grype's, which holds no image of Trivy's database.
+		return run.SetResult(map[string]string{"skipped": "the image scanning runs " + s.o.Config.Images.Scanner.Tool})
 	}
 	var at attempt
 	res, err := guarded(ctx, s, store.SourceTrivy, advisory.EcosystemOCI, kindFull, &at, func() (Result, error) {

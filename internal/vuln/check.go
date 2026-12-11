@@ -109,6 +109,18 @@ func NoScannerCode(code string) bool {
 	return false
 }
 
-// UnitScannerTrivy is the unit that scans an image for vulnerabilities, the name a grade names of who checked it (R-VULN-051): the scanner
-// of the kind trivy with its analyser. A package is matched by the worker against the advisory data, which is no scanner unit.
-const UnitScannerTrivy = "vuln-scanner-trivy"
+// UnitScannerTrivy and UnitScannerGrype are the units that scan an image for vulnerabilities, the name a grade names of who checked it
+// (R-VULN-051, R-VULN-057): the scanner of the installation's tool with its analyser. A package is matched by the worker against the
+// advisory data, which is no scanner unit.
+const (
+	UnitScannerTrivy = "vuln-scanner-trivy"
+	UnitScannerGrype = "vuln-scanner-grype"
+)
+
+// UnitScanner is the unit of the tool, trivy or grype: vuln-scanner-<tool>.
+func UnitScanner(tool string) string {
+	if tool == "grype" {
+		return UnitScannerGrype
+	}
+	return UnitScannerTrivy
+}

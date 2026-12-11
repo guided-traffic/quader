@@ -21,8 +21,10 @@ const (
 	SourceKEV = "kev"
 	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056); its ecosystem is "".
 	SourceEOL = "eol"
-	// SourceTrivy is the vulnerability database of the image scanning; it has one ecosystem, OCI.
+	// SourceTrivy is the vulnerability database of the image scanning with Trivy; it has one ecosystem, OCI. SourceGrype is Grype's
+	// (R-VULN-057); an installation lists the one of its tool.
 	SourceTrivy = "trivy"
+	SourceGrype = "grype"
 )
 
 // SourceView is one source and ecosystem as the sources operation shows it (R-VULN-021).
@@ -55,6 +57,9 @@ type SourceConfig struct {
 	// Images is vulnerabilities.images.enabled: the image scanning's database is read from its repository, mode repository, exactly
 	// while it is on (R-VULN-044, R-VULN-045).
 	Images bool
+	// ImageSource is the source of the image scanning's database, the installation's tool: SourceGrype or SourceTrivy (R-VULN-057); empty
+	// is SourceGrype, the default.
+	ImageSource string
 	// Ecosystems are the ecosystems the OSV source imports (config EffectiveEcosystems).
 	Ecosystems []string
 	// StaleAfter is vulnerabilities.stale_after; zero never marks a source stale.
@@ -74,8 +79,9 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 	for _, e := range cfg.Ecosystems {
 		configured[SourceOSV+"\x00"+e] = true
 	}
+	image := imageSourceOf(cfg.ImageSource)
 	if cfg.Images {
-		configured[SourceTrivy+"\x00"+advisory.EcosystemOCI] = true
+		configured[image+"\x00"+advisory.EcosystemOCI] = true
 	}
 	keys := map[string]bool{}
 	for k := range configured {
@@ -103,7 +109,7 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 			mode = cfg.KEVMode
 		case r.Source == SourceEOL:
 			mode = cfg.EOLMode
-		case r.Source == SourceTrivy:
+		case r.Source == SourceTrivy || r.Source == SourceGrype:
 			mode = "repository"
 		default:
 			mode = cfg.OSVMode
@@ -134,6 +140,11 @@ func (s *Service) Sources(ctx context.Context, nextRun func(task string) *time.T
 			task = vuln.TaskSyncTrivyDB
 			if v.Mode == "repository" {
 				s.databaseRepository(ctx, v)
+			}
+		case v.Source == SourceGrype:
+			task = vuln.TaskSyncGrypeDB
+			if v.Mode == "repository" {
+				s.grypeRepository(ctx, v)
 			}
 		case v.Mode != "repository":
 		case v.Source == SourceKEV:
@@ -174,10 +185,32 @@ func (s *Service) databaseRepository(ctx context.Context, v *SourceView) {
 	}
 }
 
+// grypeRepository names Grype's database on its row (R-VULN-045, R-VULN-057): the repository of the setting, the listing in it and the
+// class of the repository while it is a generic local one, the only kind it may be.
+func (s *Service) grypeRepository(ctx context.Context, v *SourceView) {
+	v.Repository, v.Reference = s.cfg.DatabaseRepository, "v6/latest.json"
+	name, err := qname.ParseRepo(s.cfg.DatabaseRepository)
+	if err != nil || s.repo == nil {
+		return
+	}
+	r, err := s.repo.ByName(ctx, name)
+	if err == nil && r.Format == "generic" && r.Class == repository.Local {
+		v.RepositoryClass = string(r.Class)
+	}
+}
+
+// imageSourceOf is the source of a configured tool: SourceGrype unless it is SourceTrivy.
+func imageSourceOf(tool string) string {
+	if tool == SourceTrivy {
+		return SourceTrivy
+	}
+	return SourceGrype
+}
+
 func (s *Service) sourceConfig() SourceConfig {
 	return SourceConfig{
 		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, EOLMode: s.cfg.EOLMode, Ecosystems: s.cfg.Imports.Ecosystems(),
-		StaleAfter: s.cfg.StaleAfter, Images: s.cfg.Imports.Images(),
+		StaleAfter: s.cfg.StaleAfter, Images: s.cfg.Imports.Images(), ImageSource: s.cfg.ImageTool,
 	}
 }
 

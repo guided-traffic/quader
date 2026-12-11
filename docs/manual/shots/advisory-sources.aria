@@ -38,6 +38,18 @@
       - cell "Next run <time>":
         - text: Next run
         - time: <time>
+    - row "Image database for the image scanning Mode upstream/scanner-grype v6/latest.json The image database comes from this repository alone. State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
+      - rowheader "Image database for the image scanning"
+      - cell "Mode upstream/scanner-grype v6/latest.json The image database comes from this repository alone.":
+        - text: Mode
+        - link "upstream/scanner-grype":
+          - /url: /ui/admin/upstream/scanner-grype
+        - text: v6/latest.json The image database comes from this repository alone.
+      - cell "State Not imported yet"
+      - cell "Failures 0"
+      - cell "Records 0"
+      - cell "Rejected 0"
+      - cell "Unevaluable 0"
     - row "CISA KEV Mode Off State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
       - rowheader "CISA KEV"
       - cell "Mode Off"
@@ -60,18 +72,6 @@
       - cell "Next run <time>":
         - text: Next run
         - time: <time>
-    - row "Image database for the image scanning Mode upstream/scanner-trivy aquasec/trivy-db:2 The image database comes from this repository alone. State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
-      - rowheader "Image database for the image scanning"
-      - cell "Mode upstream/scanner-trivy aquasec/trivy-db:2 The image database comes from this repository alone.":
-        - text: Mode
-        - link "upstream/scanner-trivy":
-          - /url: /ui/admin/upstream/scanner-trivy
-        - text: aquasec/trivy-db:2 The image database comes from this repository alone.
-      - cell "State Not imported yet"
-      - cell "Failures 0"
-      - cell "Records 0"
-      - cell "Rejected 0"
-      - cell "Unevaluable 0"
 - group "Run <time>":
   - button "Run the incremental sync <time>"
   - button "Run a full sync <time>"

@@ -1,9 +1,9 @@
 - region "scannerlive 6, ready 5":
   - heading "scannerlive 6, ready 5" [level=3]
-  - region "vuln-scanner-trivylive 2, ready 2":
-    - heading "vuln-scanner-trivylive 2, ready 2" [level=4]
-    - table "Replicas of vuln-scanner-trivy":
-      - caption: Replicas of vuln-scanner-trivy
+  - region "vuln-scanner-grypelive 2, ready 2":
+    - heading "vuln-scanner-grypelive 2, ready 2" [level=4]
+    - table "Replicas of vuln-scanner-grype":
+      - caption: Replicas of vuln-scanner-grype
       - rowgroup:
         - row "Name Node Version State State changed About the column State changed Heartbeat Tool About the column Tool":
           - columnheader "Name"
@@ -18,8 +18,8 @@
             - text: Tool
             - button "About the column Tool"
       - rowgroup:
-        - row "quader-vuln-scanner-trivy-7d9f6c5b8-01xyz Node pool-a-7x2k Version dev State Ready State changed <time> Heartbeat <time> Tool Trivy 0.67.2 Database in use built <time>":
-          - rowheader "quader-vuln-scanner-trivy-7d9f6c5b8-01xyz"
+        - row "quader-vuln-scanner-grype-6b8d4f7c9-01xyz Node pool-a-7x2k Version dev State Ready State changed <time> Heartbeat <time> Tool Grype 0.122.1 Database in use built <time>":
+          - rowheader "quader-vuln-scanner-grype-6b8d4f7c9-01xyz"
           - cell "Node pool-a-7x2k"
           - cell "Version dev"
           - cell "State Ready"
@@ -29,11 +29,11 @@
           - cell "Heartbeat <time>":
             - text: Heartbeat
             - time: <time>
-          - cell "Tool Trivy 0.67.2 Database in use built <time>":
-            - text: Tool Trivy 0.67.2 Database in use built
+          - cell "Tool Grype 0.122.1 Database in use built <time>":
+            - text: Tool Grype 0.122.1 Database in use built
             - time: <time>
-        - row "quader-vuln-scanner-trivy-7d9f6c5b8-02xyz Node pool-b-3m9q Version dev State Ready State changed <time> Heartbeat <time> Tool Trivy 0.67.2 Database in use built <time>":
-          - rowheader "quader-vuln-scanner-trivy-7d9f6c5b8-02xyz"
+        - row "quader-vuln-scanner-grype-6b8d4f7c9-02xyz Node pool-b-3m9q Version dev State Ready State changed <time> Heartbeat <time> Tool Grype 0.122.1 Database in use built <time>":
+          - rowheader "quader-vuln-scanner-grype-6b8d4f7c9-02xyz"
           - cell "Node pool-b-3m9q"
           - cell "Version dev"
           - cell "State Ready"
@@ -43,8 +43,8 @@
           - cell "Heartbeat <time>":
             - text: Heartbeat
             - time: <time>
-          - cell "Tool Trivy 0.67.2 Database in use built <time>":
-            - text: Tool Trivy 0.67.2 Database in use built
+          - cell "Tool Grype 0.122.1 Database in use built <time>":
+            - text: Tool Grype 0.122.1 Database in use built
             - time: <time>
   - region "malware-scanner-clamavlive 3, ready 2":
     - heading "malware-scanner-clamavlive 3, ready 2" [level=4]
