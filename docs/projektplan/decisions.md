@@ -5,6 +5,28 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-11 · A model's card, a module's README and a provider's documentation
+
+The owner: "Hugging Faces hat zu den meinsten Modellen eine "Model Card", die ich als eine Art Doku verstehe. Ähnlich wie bei Ansible würde
+ich erwarten, dass wir diese Model Card auch bei betrachten des Models abbilden." Package HF-7 builds it. Asked then "dann gilt das auch für
+terraform? Wurde dort an eine Doku Seite gedacht?": it had not been; package TF-DOC shows a module's README from its archive. A provider's
+zip holds only its executable, so the choice was put to him: (a) a link to the upstream registry's page, (b) fetch the pages through the
+upstream registry's documentation API, (c) a local provider's publish carries an archive of its `docs/` folder, shown as pages. The owner:
+"Option C, und bereite bitte vor später auch den docs ordner von upstream providern herunterzuladen". Package TF-PDOC builds (c) with a store
+that does not depend on where the pages came from, researches where both public registries serve a version's pages, and specifies the
+remote's fetch as a later package.
+
+## 2026-12-11 · A hash is a detail
+
+Seeing the Hugging Face model page list commits by their short hash, the owner: "Wir hatten mal besprochen, einfache UI, details auf
+verlangen. Jetzt sehe ich wieder Hashes als Standard-Merkmal. Das gefällt mir nicht. … Bitte untersuche das nochmal und versuche (wenn
+möglich eine besser art der identifizierung zu finden). Hashes sind ab sofort immer Detail. Natürlich wollen wir hashes anbieten wo immer
+sie gebraucht werden. Wenn ein Protocol es erlaubt, präsentieren wir einem berechtigtem Client gerne vor dem Download den Hash den er
+benötigt oder wüncht. Hashes auf technischer Ebene gerne und jede sinnvolle Art, aber im UI immer ein Detail des Artefakts." Recorded as a
+product rule in [CLAUDE.md](../../CLAUDE.md). Package UI-HASH writes it into the spec, adds a render check that holds every screen to it,
+fixes the screens that break it and names a held Hugging Face commit by the branches and tags that point at it now, else by the one it was
+fetched under ("formerly main"), with the upstream's date; its hash moves to the commit's details.
+
 ## 2026-12-11 · Block L starts now
 
 Block T landed in full on 2026-12-11 (v0.250.0). Asked whether block L starts in the same session, whose leave had named block T only, the

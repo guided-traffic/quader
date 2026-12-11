@@ -1,6 +1,6 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-10. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-11. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
@@ -8,9 +8,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
    ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
-   - **In work:** HF-3 (the test upstream, then the integration area).
-   - **Next:** HF-5 (the e2e leg) after HF-3. P-STOR, P-REPO, HF-6, HF-12 (the format and its remote, HF-1 and HF-2 as one package) and
-     HF-4 (the screens) landed on 2026-12-11; the owner's answer on what the model check counts as malware is in §4.
+   - **In work:** HF-5 (the e2e leg with `hf` and llama.cpp, and the nightly set) and HF-7 (the model card on the model's pages, the
+     owner's wish of 2026-12-11). P-STOR, P-REPO, HF-6, HF-12 (the format and its remote, HF-1 and HF-2 as one package), HF-4 (the
+     screens) and HF-3 (the test upstream and the integration area) landed on 2026-12-11; the owner's answer on what the model check
+     counts as malware is in §4.
+   - **In work beside it:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
+     spec, a render check that holds every screen to it, the screens that break it, a Hugging Face commit named by its branches and tags.
+   - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
+     TF-DOC (a module's README) in work; TF-PDOC (a provider's documentation published with it, the remote's fetch prepared) next, when a
+     builder's slot is free.
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
@@ -143,6 +149,9 @@ Acts only he can do:
   mapping that grants `deploy` on it to the release job of `build.yml` on a `v*` tag (the conditions are in
   [releasing.md](../developer/releasing.md#secrets-and-settings)). The issuer can come from his Helm values, which the lander prepares
   in his Flux checkout on his word.
+- **A Hugging Face account for one live probe** of the answers the spec marks [NV] (formats/huggingface.md): whether a gated model the
+  account has not accepted answers 401 or 403, and whether a private model answers 401 `RepoNotFound` anonymously. The test upstream
+  answers by the spec's choice (the builder of HF-3, 2026-12-11).
 - **A person on Windows** for the NuGet rows nobody ran: nuget.exe and the .NET SDK on Windows, the Visual Studio 2022 checklist
   ([R-NUGET-027](../spec/formats/nuget.md#r-nuget-027--acceptance-test-suite)), Visual Studio and WinDbg against the symbol server
   ([H-2855](../spec/formats/nuget.md#h-2855--visual-studio-and-windbg-were-not-run-against-the-symbol-server)).

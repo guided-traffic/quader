@@ -95,6 +95,12 @@ repository type, but allow detailed settings."
   load, a list's new question and an act that waits for the server show the mark's three rows of stones with the sentence of what loads,
   never a spinner of their own and never the answer of the question before ([R-UI-217](docs/spec/api-and-ui.md#r-ui-217--every-load-shows-the-spinner-the-owner-picked),
   `<quader-loading>`, `[quaderBusy]` of `web/src/app/shared/ui/`).
+- **A hash is a detail** (owner, 2026-12-11: "Hashes sind nie das "einfache", keine Mensch ließt einen Hash und denkt, achso das ist
+  diese Version. … Hashes sind ab sofort immer Detail. Natürlich wollen wir hashes anbieten wo immer sie gebraucht werden. … Hashes auf
+  technischer Ebene gerne und jede sinnvolle Art, aber im UI immer ein Detail des Artefakts."): in the UI a commit hash, a digest, a
+  checksum or a fingerprint never names or labels anything (no column, title, heading, breadcrumb step or link text); a thing is named by
+  what a person recognises (a version, a tag, a branch, a date) and the hash stands in its details, with a copy action. Protocols, APIs,
+  setup snippets and URLs keep every hash they need, and a client gets the hash it asks for before a download wherever the protocol allows.
 - **Every UI change is rendered and looked at before it lands** (hard rule 11 of [rules.md](docs/projektplan/rules.md#2--hard-rules)): both schemes, wide and
   narrow, realistic data. The renders are never committed.
 
