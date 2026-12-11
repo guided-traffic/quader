@@ -207,9 +207,11 @@ func TestR_STOR_110_TheRecordAgainstTheDatabase(t *testing.T) {
 	})
 	t.Run("R-STOR-110 beyond 100 intervals of a connection and replica in a day the last one counts occurrences", func(t *testing.T) {
 		p := newPG(t)
+		// the cap counts the intervals of the event's UTC day: all 100 start in today's first seconds, so that none falls into
+		// yesterday when the test runs just after midnight
 		p.exec(t, `INSERT INTO quader.storage_events (connection_id, kind, replica, started_at, ended_at, last_seen_at, code)
-			SELECT 'primary', 'unreachable', 'web-0', now() - make_interval(secs => g), now() - make_interval(secs => g), now(), 'timeout'
-			  FROM generate_series(1, 100) AS g`)
+			SELECT 'primary', 'unreachable', 'web-0', d + make_interval(secs => g), d + make_interval(secs => g), now(), 'timeout'
+			  FROM generate_series(1, 100) AS g, date_trunc('day', now(), 'UTC') AS d`)
 		id, capped, err := history.PG{DB: p.db}.OpenEvent(ctx, "web-0", history.Event{
 			Connection: "primary", Kind: history.KindUnreachable,
 			Started: time.Now(), Code: "timeout",
