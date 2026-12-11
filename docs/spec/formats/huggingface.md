@@ -479,7 +479,9 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   stored, the size alone once every one is); the setup dialog.
 - **Version page**: the commit's files from its listing, each with path, size, whether it is stored and its digest (a large file's SHA-256,
   a small file's git blob ID); a file not stored is listed, not linked. The page lists the first 1,000 files by path and says how many the
-  listing names ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)).
+  listing names ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)). Its heading and the breadcrumb name the
+  commit by its first twelve hex digits, as the model page does, with the whole hash as their title and a copy of it after the heading,
+  so that neither breaks at 390 px.
 - Both pages read only what the remote stored (the model infos, the refs and the listings): opening them sends no request upstream.
 - The page shows what it loads with the owner's spinner and reads itself again while a background download of the model runs
   (R-UI-213, R-UI-217; [Q-HF-41](#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue)).

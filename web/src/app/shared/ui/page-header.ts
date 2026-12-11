@@ -9,7 +9,8 @@ import { AddressField } from '../address-field';
  * object are the page's tabs, under the header; a way up to a list is the breadcrumb. A list's page may show its number of
  * entries after the heading (`count`). A picture of the page (projected with `art`, the flow on Set up client, Q-UI-800) stands at the
  * row's end and decides itself where it shows. The object's own picture (projected with `picture`, a package's icon, R-NUGET-038) stands
- * before the heading.
+ * before the heading. A heading that shortens its name (a model commit's hash) carries the whole as its title (`headingTitle`) and an
+ * act on it after it (projected with `heading-end`, the copy of the whole).
  */
 @Component({
   selector: 'quader-page-header',
@@ -20,9 +21,10 @@ import { AddressField } from '../address-field';
       <div class="page-header-main">
         <div class="page-header-title">
           <ng-content select="[picture]" />
-          <h1 tabindex="-1" [attr.translate]="name() ? 'no' : null"
+          <h1 tabindex="-1" [attr.translate]="name() ? 'no' : null" [attr.title]="headingTitle()"
             >{{ heading() }}@if (count() !== null) {&ngsp;<span class="badge heading-count" translate="no">{{ count() }}</span>}</h1
           >
+          <ng-content select="[heading-end]" />
         </div>
         @if (description()) {
           <p class="page-header-description" [attr.translate]="descriptionAsWritten() ? 'no' : null">{{ description() }}</p>
@@ -73,6 +75,16 @@ import { AddressField } from '../address-field';
       gap: var(--quader-space-3);
     }
 
+    /* An act on the heading's name (projected with \`heading-end\`: the copy of a commit's whole hash where the heading shows its short
+       one) stands after it, on the middle of its first line: a box exactly as high as that line centres it, also where the button is
+       taller than the line (32 px against 30 at 390 px). */
+    quader-page-header .page-header-title > [heading-end] {
+      display: flex;
+      flex: none;
+      align-items: center;
+      block-size: calc(var(--quader-heading-1) * 1.25);
+    }
+
     /* The number of the list's entries after its noun ("Members 2", Q-UI-550): the neutral badge of a count, as a tab carries it,
        a space and 4 px after the word. */
     quader-page-header h1 .heading-count {
@@ -112,6 +124,8 @@ export class PageHeader {
   readonly heading = input.required<string>();
   /** The heading is a name (a key, a package name): it is not translated. */
   readonly name = input(false);
+  /** The heading's tooltip: the whole of what it shortens (a model commit's hash); none when null. */
+  readonly headingTitle = input<string | null>(null);
   /** A list's number of entries, a neutral badge after the heading (Q-UI-550); none when null. */
   readonly count = input<number | null>(null);
   /** One muted sentence under the heading; nothing when empty. */

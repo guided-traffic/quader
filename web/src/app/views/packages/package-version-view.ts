@@ -97,7 +97,7 @@ import {
   VERSION_PROPERTIES,
   VersionPropertiesInputs,
 } from '../acts';
-import { MODEL_FORMAT } from './model-commit';
+import { MODEL_FORMAT, shortCommit } from './model-commit';
 import { ModelFileRow, modelFiles } from './model-files';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
@@ -504,8 +504,17 @@ export class PackageVersionView {
   protected readonly activeTab = computed(() => this.tabs()[this.activeIndex()]?.id);
 
 
-  /** The page's title: the package and the version, as a reader names it. */
-  protected readonly heading = computed(() => `${this.pkg()?.name ?? this.name()} ${this.shown() ?? ''}`.trimEnd());
+  /**
+   * The page's title: the package and the version, as a reader names it; a model's commit by its short hash, as on the model's page,
+   * so that the heading does not break at 390 px (R-HF-014).
+   */
+  protected readonly heading = computed(() => {
+    const shown = this.shown() ?? '';
+    return `${this.pkg()?.name ?? this.name()} ${this.commit() ? shortCommit(shown) : shown}`.trimEnd();
+  });
+  /** The whole hash of the model's commit the page shows, the heading's title and its copy action's value; null for another format. */
+  protected readonly commit = computed(() => (this.format() === MODEL_FORMAT ? this.shown() : null));
+  protected readonly copyCommit = $localize`:@@pkg.ver.copy-commit:Copy commit hash`;
   /** The facts of a role an Ansible Galaxy remote read (R-ANS-056); null for every other version. */
   protected readonly role = computed(() => roleFacts(this.detail()));
   /** The remote that holds the role, whose tab Upstream decides it. */

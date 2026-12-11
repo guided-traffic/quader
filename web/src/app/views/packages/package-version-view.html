@@ -1,4 +1,8 @@
-<quader-page-header [heading]="heading()" [name]="true" [description]="description()" [descriptionAsWritten]="true">
+<quader-page-header [heading]="heading()" [headingTitle]="commit()" [name]="true" [description]="description()" [descriptionAsWritten]="true">
+  <!-- A model's commit is headed by its short hash (R-HF-014): the whole is the heading's title and this copy's value. -->
+  @if (commit(); as c) {
+    <quader-copy-button heading-end [value]="c" [label]="copyCommit" />
+  }
   <!-- The picture the package embeds (NuGet's icon, R-NUGET-038), read through this installation's API: never an address the package
        names. Decorative: the heading names the package. -->
   @if (icon(); as src) {

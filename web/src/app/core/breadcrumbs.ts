@@ -11,6 +11,8 @@ export interface Crumb {
   readonly commands: readonly string[] | null;
   /** The label is data (a repository key, a user name): not translated, not hyphenated by the browser. */
   readonly literal: boolean;
+  /** The whole value where the label shortens it (a model commit's hash), the step's tooltip; absent otherwise. */
+  readonly title?: string;
 }
 
 /** A crumb declared on a route's `data.crumbs` (the area names and wrapper routes that have no title). */
@@ -59,6 +61,8 @@ export class Breadcrumbs {
 
   /** The display names a page gave to the values of its address (Q-UI-1317): the step shows the name, not the key. */
   private readonly names = signal<ReadonlyMap<string, string>>(new Map());
+  /** The values of the address a page shortened (a model commit's hash): the step carries the whole value as its title. */
+  private readonly shortened = signal<ReadonlySet<string>>(new Set());
 
   /**
    * A page names what its address holds by its display name, where the address holds a key (a role read through a remote is `role/16`
@@ -70,10 +74,22 @@ export class Breadcrumbs {
     this.names.update((m) => new Map(m).set(value, display));
   }
 
+  /**
+   * A page shows a value of its address shortened (a model commit's hash by its first twelve characters, R-HF-014), as its heading
+   * does: the trail's step shows `short` and carries the whole value as its title, so that the trail does not break at 390 px.
+   */
+  shorten(value: string, short: string): void {
+    this.name(value, short);
+    if (value !== short && short !== '' && !this.shortened().has(value)) this.shortened.update((s) => new Set(s).add(value));
+  }
+
   /** The trail; empty when it would only repeat the page title. */
   readonly trail = computed<readonly Crumb[]>(() => {
     const names = this.names();
-    const crumbs = collect(this.snapshot().root, this.session.state() !== 'anonymous').map((c) => (c.literal && names.has(c.label) ? { ...c, label: names.get(c.label)! } : c));
+    const shortened = this.shortened();
+    const crumbs = collect(this.snapshot().root, this.session.state() !== 'anonymous').map((c) =>
+      c.literal && names.has(c.label) ? { ...c, label: names.get(c.label)!, ...(shortened.has(c.label) ? { title: c.label } : {}) } : c,
+    );
     return crumbs.length > 1 ? crumbs : [];
   });
 

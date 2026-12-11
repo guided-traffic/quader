@@ -275,9 +275,9 @@
             @for (crumb of breadcrumbs.trail(); track $index; let last = $last) {
               <li>
                 @if ((last && !breadcrumbs.belowTrail()) || !crumb.commands) {
-                  <span [attr.aria-current]="last ? 'page' : null" [attr.translate]="crumb.literal ? 'no' : null">{{ crumb.label }}</span>
+                  <span [attr.aria-current]="last ? 'page' : null" [attr.translate]="crumb.literal ? 'no' : null" [attr.title]="crumb.title ?? null">{{ crumb.label }}</span>
                 } @else {
-                  <a [routerLink]="crumb.commands" [attr.translate]="crumb.literal ? 'no' : null">{{ crumb.label }}</a>
+                  <a [routerLink]="crumb.commands" [attr.translate]="crumb.literal ? 'no' : null" [attr.title]="crumb.title ?? null">{{ crumb.label }}</a>
                 }
               </li>
             }

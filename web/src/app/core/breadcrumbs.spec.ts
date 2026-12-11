@@ -172,6 +172,19 @@ describe('Breadcrumbs', () => {
     expect(trail[3]?.link).toBe('//projects/web/packages/ansible/role/16');
   });
 
+  it('R-HF-014 a model commit a page shortens stands in the trail by its short hash, the whole hash its title, the link kept', async () => {
+    const commit = 'a1ccdd569b8539aa8860f3d1203122b239d1ef2a';
+    await trailAt(`/projects/web/packages/huggingface/acme/support-chat-1b@${commit}`);
+    const crumbs = TestBed.inject(Breadcrumbs);
+    crumbs.shorten(commit, 'a1ccdd569b85');
+    const last = crumbs.trail().at(-1)!;
+    expect(last.label).toBe('a1ccdd569b85');
+    expect(last.title).toBe(commit);
+    expect(last.commands?.join('/')).toBe(`//projects/web/packages/huggingface/acme/support-chat-1b@${commit}`);
+    // A name given by name() carries no title.
+    expect(crumbs.trail().at(-2)?.title).toBeUndefined();
+  });
+
   it('R-UI-002 a nested system screen reads area, screen group, screen', async () => {
     expect((await trailAt('/admin/system/jobs')).map((c) => c.label)).toEqual(['Admin area', 'System status', 'Jobs']);
   });

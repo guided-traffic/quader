@@ -16,6 +16,7 @@ import { spokenText } from '../../testing/axe';
 import { expectAccessible, inProject, renderScreen, settle, steppedClock, text } from '../../testing/screen';
 import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { PackageMemory } from './package-memory';
+import { Breadcrumbs } from '../../core/breadcrumbs';
 import { PackageVersionPage } from './package-version';
 import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
@@ -1189,5 +1190,27 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
       v.metadata = { ...v.metadata, fileCount: 1_204 };
     }, 'acme/tiny-llm');
     expect(text(r.root.querySelector('.model-files-more')!)).toBe('The first 4 of 1,204 files, by path.');
+  });
+
+  it('R-HF-014 the heading and the trail name the commit by its short hash, with the whole as their title and the heading\'s copy', async () => {
+    const commit = 'a'.repeat(40);
+    const shorten = vi.spyOn(Breadcrumbs.prototype, 'shorten');
+    const r = await open({ format: 'huggingface', version: commit }, (fake) => modelFixture(fake), 'acme/tiny-llm');
+    const h1 = r.root.querySelector('quader-page-header h1')!;
+    expect(text(h1)).toBe(`acme/tiny-llm ${'a'.repeat(12)}`);
+    expect(h1.getAttribute('title')).toBe(commit);
+    const copy = r.root.querySelector('quader-page-header [heading-end] button')!;
+    expect(copy.getAttribute('aria-label')).toBe('Copy commit hash');
+    expect(shorten).toHaveBeenCalledWith(commit, 'a'.repeat(12));
+    await expectAccessible(r.root);
+    shorten.mockClear();
+
+    // Another format's version keeps its whole name, without a title or a copy.
+    const npm = await open();
+    expect(text(npm.root.querySelector('quader-page-header h1')!)).toBe('@team-a/ui 1.4.0');
+    expect(npm.root.querySelector('quader-page-header h1')!.hasAttribute('title')).toBe(false);
+    expect(npm.root.querySelector('quader-page-header [heading-end]')).toBeNull();
+    expect(shorten).not.toHaveBeenCalled();
+    shorten.mockRestore();
   });
 });
