@@ -372,7 +372,14 @@
               }
             }
             @case ('documentation') {
-              @if (activeTab() === 'documentation') {
+              @if (activeTab() === 'documentation' && providerDocs()) {
+                <quader-terraform-docs
+                  [packageId]="d.packageId"
+                  [version]="d.version"
+                  [doc]="doc()"
+                  [severalRepositories]="repositoriesShown() && d.repositories.length > 1"
+                />
+              } @else if (activeTab() === 'documentation') {
                 <quader-ansible-docs
                   [packageId]="d.packageId"
                   [version]="d.version"

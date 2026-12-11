@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/terraform/providerdocs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -184,10 +185,45 @@ func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64
 		return unchanged, err
 	}
 	signed, err := s.cosign(ctx, qs, v, rendered, keys.signers)
-	if err != nil || (!wrote && !signed) {
+	if err != nil {
+		return unchanged, err
+	}
+	documented, err := s.rebuildDocs(ctx, qs, repoID, g)
+	if err != nil || (!wrote && !signed && !documented) {
 		return unchanged, err
 	}
 	return written, nil
+}
+
+// rebuildDocs writes the documentation set of a proven version from the archive its publish stored (R-TF-011, R-TF-023), when the
+// version holds the archive and no set: the reader is the publish's, so the pages are those the publish wrote. An archive the reader
+// refuses now leaves the version without a set; the job goes on. It reports whether it wrote a set.
+func (s *Store) rebuildDocs(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup) (bool, error) {
+	var archive *providerItem
+	for i := range g.items {
+		if strings.HasPrefix(g.items[i].file, "publisher/") && strings.HasSuffix(g.items[i].file, "_docs.tar.gz") {
+			archive = &g.items[i]
+		}
+	}
+	if archive == nil || archive.Size > providerdocs.MaxArchiveBytes {
+		return false, nil
+	}
+	have, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{RepoID: repoID, Name: g.name, Version: g.ver})
+	if err != nil || len(have) > 0 {
+		return false, err
+	}
+	var d [32]byte
+	copy(d[:], archive.Sha256)
+	r, err := s.o.Blobs.Open(ctx, d, archive.Size)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = r.Close() }()
+	set, err := providerdocs.Read(ctx, r)
+	if err != nil {
+		return false, nil //nolint:nilerr // an archive the reader refuses is a version without documentation, not a failure of the job
+	}
+	return true, putDocSet(ctx, qs, repoID, g.name, g.ver, set)
 }
 
 // cosign stores the signatures of the keys that sign now that a proven version lacks; the key of its publish has its own file. It

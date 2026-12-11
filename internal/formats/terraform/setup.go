@@ -101,11 +101,11 @@ EOF
 `
 
 // providerPublishTemplate uploads every file of a provider's release with one multipart request (R-TF-006, R-TF-012 item 4): the zips,
-// the manifest, and the publisher's SHA256SUMS and its signature where the release has them; each part is named by its file, and curl
-// sends a file's own name. A file the release does not have is left out. Like the module's, it needs no bound host and reads the token
+// the manifest, and the publisher's SHA256SUMS, its signature and the archive of the documentation (R-TF-023) where the release has
+// them; each part is named by its file, and curl sends a file's own name. A file the release does not have is left out. Like the module's, it needs no bound host and reads the token
 // from its standard input.
 const providerPublishTemplate = `set --
-for f in ` + exampleReleaseDir + `/*.zip ` + exampleReleaseDir + `/*_manifest.json ` + exampleReleaseDir + `/*_SHA256SUMS ` + exampleReleaseDir + `/*_SHA256SUMS.sig; do
+for f in ` + exampleReleaseDir + `/*.zip ` + exampleReleaseDir + `/*_manifest.json ` + exampleReleaseDir + `/*_SHA256SUMS ` + exampleReleaseDir + `/*_SHA256SUMS.sig ` + exampleReleaseDir + `/*_docs.tar.gz; do
   if [ -e "$f" ]; then set -- "$@" -F "file=@$f"; fi
 done
 curl -fsS --config - -X PUT "$@" "{{.RegistryURL}}upload/providers/` + exampleProvider + `/` + exampleProviderVersion + `" <<EOF

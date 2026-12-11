@@ -6004,6 +6004,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packages/{packageId}/versions/{version}/provider-docs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the index of a Terraform provider version's documentation
+         * @description The index of the documentation of a visible Terraform provider version (formats/terraform.md R-TF-023): its source, the number of
+         *     its pages and of the files of its source that are no page, and its pages grouped as the public registries group them, the kinds
+         *     in the order overview, guides, resources, data sources, ephemeral resources, list resources, actions, functions, each by
+         *     subcategory. The documentation is the wiki part of the repository (R-AUTHZ-034): a caller who may not read the wiki, a version that
+         *     is not visible and a version without documentation get the answer of a version that does not exist. `repository` selects the
+         *     repository (`<projectKey>/<repoKey>`); without it the first repository the caller may read that holds the version with
+         *     documentation is used, local before remote. A virtual repository is resolved to the member that serves the version. The answer
+         *     names the repository it was read from. A read never queries an upstream.
+         */
+        get: operations["getTerraformProviderDocs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+                /** @description The kind of the page, as the index names it. */
+                kind: components["schemas"]["TerraformProviderDocKind"];
+                /** @description The name of the page within its kind, as the index names it. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one page of a Terraform provider version's documentation
+         * @description One page of the documentation of a visible Terraform provider version as sanitized HTML, rendered as the README operation renders
+         *     a README (R-TF-023, R-API-029, R-UI-008): external images are replaced by links, and the registry's callouts (`->`, `~>`, `!>`)
+         *     are quotes. A page the index does not list is `404`, and so is every page the wiki rule of the index refuses. The `ETag` is a strong
+         *     tag over the source, the renderer version and the image policy.
+         */
+        get: operations["getTerraformProviderDocPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens": {
         parameters: {
             query?: never;
@@ -18612,6 +18676,9 @@ export interface components {
              *       range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
              *       wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
              *       `role`.
+             *     - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
+             *       `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
+             *       caller who may not read the wiki of the repository and for a version without documentation).
              *     - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
              *       `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
              *       `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
@@ -18622,6 +18689,7 @@ export interface components {
              */
             metadata: {
                 docs?: components["schemas"]["PackageVersionDocs"];
+                providerDocs?: components["schemas"]["TerraformProviderDocHead"];
             } & {
                 [key: string]: unknown;
             };
@@ -18684,6 +18752,15 @@ export interface components {
              *     every state: the file operation answers it under the name `changelog` also while the state is `none`.
              */
             changelog: boolean;
+        };
+        /**
+         * @description The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
+         *     that the page shows its tab without a probing request.
+         */
+        TerraformProviderDocHead: {
+            source: components["schemas"]["TerraformProviderDocSource"];
+            /** Format: int32 */
+            pages: number;
         };
         /**
          * @description What the reader of a package file's data archive kept (formats/debian.md R-DEB-039). For the states `pending` and `unavailable`
@@ -19024,6 +19101,71 @@ export interface components {
              * Format: int32
              * @description The number of external images replaced by links.
              */
+            externalImagesBlocked: number;
+        };
+        /**
+         * @description A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
+         * @enum {string}
+         */
+        TerraformProviderDocKind: "overview" | "guides" | "resources" | "data-sources" | "ephemeral-resources" | "list-resources" | "actions" | "functions";
+        /**
+         * @description Where a documentation set came from; `publish` is the archive the publish carried, `registry` an upstream registry's (R-TF-024).
+         * @enum {string}
+         */
+        TerraformProviderDocSource: "publish" | "registry";
+        /** @description The index of a provider version's documentation (R-TF-023). */
+        TerraformProviderDocIndex: {
+            /** @description The repository the documentation was read from, `<projectKey>/<repoKey>`. */
+            repository: string;
+            source: components["schemas"]["TerraformProviderDocSource"];
+            /** Format: int32 */
+            pages: number;
+            /**
+             * Format: int32
+             * @description The files of the source that are no page (another folder or extension, a second file of a page).
+             */
+            ignored: number;
+            /** Format: date-time */
+            builtAt: string;
+            groups: components["schemas"]["TerraformProviderDocGroup"][];
+        };
+        TerraformProviderDocGroup: {
+            kind: components["schemas"]["TerraformProviderDocKind"];
+            /** Format: int32 */
+            count: number;
+            /** @description The pages without a subcategory first (`name` empty), then the subcategories by name. */
+            subcategories: components["schemas"]["TerraformProviderDocSubcategory"][];
+        };
+        TerraformProviderDocSubcategory: {
+            name: string;
+            entries: components["schemas"]["TerraformProviderDocEntry"][];
+        };
+        TerraformProviderDocEntry: {
+            /** @description The page's name within its kind, its address below `provider-docs/<kind>/`. */
+            slug: string;
+            /** @description The front matter's `page_title`; empty without one. */
+            title: string;
+            /**
+             * @description The name a configuration writes the page's subject by: `<type>_<slug>` of a resource, a data source, an ephemeral resource, a
+             *     list resource or an action, the function's name; empty for a guide and the overview.
+             */
+            name: string;
+        };
+        /** @description One page of a provider version's documentation (R-TF-023). */
+        TerraformProviderDocPage: {
+            repository: string;
+            kind: components["schemas"]["TerraformProviderDocKind"];
+            slug: string;
+            title: string;
+            name: string;
+            subcategory: string;
+            /** @description The front matter's `description`, as text. */
+            description: string;
+            /** @description The page's Markdown as sanitized HTML. */
+            html: string;
+            /** @description The page was cut at the source's bound of 500 KB, or the rendered HTML exceeded a limit of R-UI-008. */
+            truncated: boolean;
+            /** Format: int32 */
             externalImagesBlocked: number;
         };
         /**
@@ -39652,6 +39794,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackageDocFile"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getTerraformProviderDocs: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+                 *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+                 *     member that serves the version document.
+                 */
+                repository?: components["parameters"]["DocRepository"];
+            };
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The index. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerraformProviderDocIndex"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getTerraformProviderDocPage: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+                 *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+                 *     member that serves the version document.
+                 */
+                repository?: components["parameters"]["DocRepository"];
+            };
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+                /** @description The kind of the page, as the index names it. */
+                kind: components["schemas"]["TerraformProviderDocKind"];
+                /** @description The name of the page within its kind, as the index names it. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerraformProviderDocPage"];
                 };
             };
             304: components["responses"]["NotModified"];

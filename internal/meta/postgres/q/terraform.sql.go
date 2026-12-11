@@ -140,6 +140,22 @@ func (q *Queries) TerraformClearTombstone(ctx context.Context, arg TerraformClea
 	return err
 }
 
+const terraformDeleteDocSet = `-- name: TerraformDeleteDocSet :exec
+DELETE FROM tf_doc_sets WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+`
+
+type TerraformDeleteDocSetParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The documentation set of a provider version, with its pages, before the set that replaces it (R-TF-023).
+func (q *Queries) TerraformDeleteDocSet(ctx context.Context, arg TerraformDeleteDocSetParams) error {
+	_, err := q.db.Exec(ctx, terraformDeleteDocSet, arg.RepoID, arg.Name, arg.Version)
+	return err
+}
+
 const terraformDeleteKeySignatures = `-- name: TerraformDeleteKeySignatures :execrows
 DELETE FROM tf_signatures WHERE repo_id = $1::bigint AND fingerprint = $2::text
 `
@@ -190,6 +206,150 @@ type TerraformDeleteVersionParams struct {
 func (q *Queries) TerraformDeleteVersion(ctx context.Context, arg TerraformDeleteVersionParams) error {
 	_, err := q.db.Exec(ctx, terraformDeleteVersion, arg.RepoID, arg.Name, arg.Version)
 	return err
+}
+
+const terraformDocEntries = `-- name: TerraformDocEntries :many
+SELECT p.kind, p.slug, p.title, p.subcategory FROM tf_doc_pages p
+ WHERE p.repo_id = $1::bigint AND p.name = $2::text AND p.version = $3::text
+ ORDER BY p.kind, p.slug
+`
+
+type TerraformDocEntriesParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type TerraformDocEntriesRow struct {
+	Kind        string
+	Slug        string
+	Title       string
+	Subcategory string
+}
+
+// The index of a set: every page without its body.
+func (q *Queries) TerraformDocEntries(ctx context.Context, arg TerraformDocEntriesParams) ([]TerraformDocEntriesRow, error) {
+	rows, err := q.db.Query(ctx, terraformDocEntries, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformDocEntriesRow{}
+	for rows.Next() {
+		var i TerraformDocEntriesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Slug,
+			&i.Title,
+			&i.Subcategory,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformDocPage = `-- name: TerraformDocPage :many
+SELECT p.title, p.subcategory, p.description, p.body, p.truncated FROM tf_doc_pages p
+ WHERE p.repo_id = $1::bigint AND p.name = $2::text AND p.version = $3::text
+   AND p.kind = $4::text AND p.slug = $5::text
+`
+
+type TerraformDocPageParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	Kind    string
+	Slug    string
+}
+
+type TerraformDocPageRow struct {
+	Title       string
+	Subcategory string
+	Description string
+	Body        string
+	Truncated   bool
+}
+
+// One page of a set.
+func (q *Queries) TerraformDocPage(ctx context.Context, arg TerraformDocPageParams) ([]TerraformDocPageRow, error) {
+	rows, err := q.db.Query(ctx, terraformDocPage,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Kind,
+		arg.Slug,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformDocPageRow{}
+	for rows.Next() {
+		var i TerraformDocPageRow
+		if err := rows.Scan(
+			&i.Title,
+			&i.Subcategory,
+			&i.Description,
+			&i.Body,
+			&i.Truncated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformDocSet = `-- name: TerraformDocSet :many
+SELECT d.source, d.pages, d.ignored, d.built_at FROM tf_doc_sets d
+ WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = $3::text
+`
+
+type TerraformDocSetParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type TerraformDocSetRow struct {
+	Source  string
+	Pages   int32
+	Ignored int32
+	BuiltAt pgtype.Timestamptz
+}
+
+// The head of a version's set, none when it has none.
+func (q *Queries) TerraformDocSet(ctx context.Context, arg TerraformDocSetParams) ([]TerraformDocSetRow, error) {
+	rows, err := q.db.Query(ctx, terraformDocSet, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformDocSetRow{}
+	for rows.Next() {
+		var i TerraformDocSetRow
+		if err := rows.Scan(
+			&i.Source,
+			&i.Pages,
+			&i.Ignored,
+			&i.BuiltAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const terraformFingerprintKnown = `-- name: TerraformFingerprintKnown :one
@@ -444,6 +604,72 @@ func (q *Queries) TerraformPublicKeys(ctx context.Context, repoID int64) ([]Terr
 		return nil, err
 	}
 	return items, nil
+}
+
+const terraformPutDocPages = `-- name: TerraformPutDocPages :exec
+INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
+SELECT $1::bigint, $2::text, $3::text, p.kind, p.slug, p.title, p.subcategory, p.description,
+       p.body, p.truncated
+  FROM (SELECT unnest($4::text[]) AS kind, unnest($5::text[]) AS slug, unnest($6::text[]) AS title,
+               unnest($7::text[]) AS subcategory, unnest($8::text[]) AS description,
+               unnest($9::text[]) AS body, unnest($10::boolean[]) AS truncated) p
+`
+
+type TerraformPutDocPagesParams struct {
+	RepoID        int64
+	Name          string
+	Version       string
+	Kinds         []string
+	Slugs         []string
+	Titles        []string
+	Subcategories []string
+	Descriptions  []string
+	Bodies        []string
+	Truncated     []bool
+}
+
+// The pages of a set in one statement: hashicorp/aws has 2,786 (R-TF-023).
+func (q *Queries) TerraformPutDocPages(ctx context.Context, arg TerraformPutDocPagesParams) error {
+	_, err := q.db.Exec(ctx, terraformPutDocPages,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Kinds,
+		arg.Slugs,
+		arg.Titles,
+		arg.Subcategories,
+		arg.Descriptions,
+		arg.Bodies,
+		arg.Truncated,
+	)
+	return err
+}
+
+const terraformPutDocSet = `-- name: TerraformPutDocSet :exec
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::int,
+        $6::int)
+`
+
+type TerraformPutDocSetParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	Source  string
+	Pages   int32
+	Ignored int32
+}
+
+func (q *Queries) TerraformPutDocSet(ctx context.Context, arg TerraformPutDocSetParams) error {
+	_, err := q.db.Exec(ctx, terraformPutDocSet,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Source,
+		arg.Pages,
+		arg.Ignored,
+	)
+	return err
 }
 
 const terraformPutFile = `-- name: TerraformPutFile :execrows
@@ -1084,11 +1310,13 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                    JOIN tf_signatures s ON s.repo_id = k.repo_id AND s.fingerprint = k.fingerprint
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
-       f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
+       f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
+       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
   JOIN tf_files f ON f.repo_id = v.repo_id AND f.name = v.name AND f.version = v.version
+  LEFT JOIN tf_doc_sets d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
  WHERE pv.id = ANY($2::bigint[])
  ORDER BY pv.id, f.file
 `
@@ -1117,12 +1345,14 @@ type TerraformViewRowsRow struct {
 	Sha256      []byte
 	Size        int64
 	H1          string
+	DocsSource  string
+	DocsPages   int32
 }
 
-// The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
-// each zip's h1: hash, which its details show (R-TF-013). The signing key is the one the download answer names: the primary key when a
-// stored signature of it exists, else the publish's (R-TF-021). A module's README is named always and its text read only when asked
-// for (R-TF-022): a list never carries it.
+// The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key,
+// each zip's h1: hash, which its details show (R-TF-013), and the head of its documentation set (R-TF-023). The signing key is the one
+// the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
+// named always and its text read only when asked for (R-TF-022): a list never carries it.
 func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsParams) ([]TerraformViewRowsRow, error) {
 	rows, err := q.db.Query(ctx, terraformViewRows, arg.Readme, arg.Ids)
 	if err != nil {
@@ -1151,6 +1381,8 @@ func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsPa
 			&i.Sha256,
 			&i.Size,
 			&i.H1,
+			&i.DocsSource,
+			&i.DocsPages,
 		); err != nil {
 			return nil, err
 		}

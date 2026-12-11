@@ -1,0 +1,113 @@
+// The documentation of a Terraform provider version (R-TF-023): one column, the index or one page. The index grows the page and never
+// scrolls by itself (R-UI-215); the entries of a subcategory flow in columns as wide as a long resource name.
+
+:host {
+  display: block;
+}
+
+.tfdocs-filter {
+  max-inline-size: 28rem;
+  margin-block-end: var(--quader-space-4);
+}
+
+.tfdocs-overview {
+  margin: 0 0 var(--quader-space-4);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--quader-space-1);
+  }
+
+  .material-icons {
+    font-size: 1.25rem;
+  }
+}
+
+.tfdocs-group {
+  margin-block-end: var(--quader-space-5);
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--quader-space-2);
+    margin: 0 0 var(--quader-space-2);
+    font: var(--quader-type-title-medium);
+  }
+
+  h4 {
+    margin: var(--quader-space-3) 0 var(--quader-space-1);
+    color: var(--quader-text-muted);
+    font: var(--quader-type-label-large);
+  }
+}
+
+.tfdocs-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 18rem auto;
+  column-gap: var(--quader-space-5);
+
+  li {
+    break-inside: avoid;
+    padding-block: var(--quader-space-1);
+    overflow-wrap: anywhere;
+  }
+}
+
+.code-name {
+  font-family: var(--quader-font-mono);
+}
+
+.tfdocs-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--quader-space-3);
+  color: var(--quader-text-muted);
+
+  p {
+    margin: 0;
+  }
+}
+
+.tfdocs-trail {
+  margin-block-end: var(--quader-space-3);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--quader-space-1);
+  }
+
+  .material-icons {
+    font-size: 1.125rem;
+  }
+}
+
+.tfdocs-page-head {
+  margin-block-end: var(--quader-space-4);
+  padding-block-end: var(--quader-space-3);
+  border-block-end: 1px solid var(--quader-border);
+
+  h2 {
+    margin: 0;
+    font: var(--quader-type-headline-small);
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: var(--quader-space-1) 0 0;
+  }
+}
+
+.tfdocs-kind,
+.doc-source {
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+}
+
+.doc-source {
+  margin-block: var(--quader-space-4) 0;
+}

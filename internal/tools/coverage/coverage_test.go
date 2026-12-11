@@ -269,8 +269,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1515 since a model file is checked by Quader's own model check (R-MAL-044, P1; the owner, 2026-12-10).
 		// 1518 since a Terraform module's page shows its README (R-TF-022) and a model's card is its README with its facts shown
 		// (R-HF-018, R-HF-019): three P2 requirements of the owner's wishes of 2026-12-11.
-		if len(m.Reqs) != 1518 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 82 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1518 (753, 682, 82)",
+		// 1520 since a Terraform provider's documentation is published with it and a remote's fetch of it is specified (R-TF-023 and
+		// R-TF-024, P2).
+		if len(m.Reqs) != 1520 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 84 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1520 (753, 682, 84)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

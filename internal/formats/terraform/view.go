@@ -78,6 +78,12 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		if want.Has(formats.ViewDetails) {
 			d.Metadata = Metadata(r.Version)
 			d.HasReadme = r.HasReadme
+			if r.Docs != nil {
+				// The documentation of a provider version is wiki content (R-AUTHZ-034, R-TF-023): the core drops the member for a
+				// caller who may not read the wiki, and the page shows no tab of it.
+				d.Metadata["providerDocs"] = map[string]any{"source": r.Docs.Source, "pages": r.Docs.Pages}
+				d.WikiMetadata = []string{"providerDocs"}
+			}
 		}
 		if want.Has(formats.ViewReadme) {
 			d.Readme, d.ReadmeFile = r.Readme.Text, r.Readme.File

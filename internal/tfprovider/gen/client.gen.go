@@ -1002,6 +1002,42 @@ func (e SignatureRole) Valid() bool {
 	}
 }
 
+// Defines values for TerraformProviderDocKind.
+const (
+	Actions            TerraformProviderDocKind = "actions"
+	DataSources        TerraformProviderDocKind = "data-sources"
+	EphemeralResources TerraformProviderDocKind = "ephemeral-resources"
+	Functions          TerraformProviderDocKind = "functions"
+	Guides             TerraformProviderDocKind = "guides"
+	ListResources      TerraformProviderDocKind = "list-resources"
+	Overview           TerraformProviderDocKind = "overview"
+	Resources          TerraformProviderDocKind = "resources"
+)
+
+// Valid indicates whether the value is a known member of the TerraformProviderDocKind enum.
+func (e TerraformProviderDocKind) Valid() bool {
+	switch e {
+	case Actions:
+		return true
+	case DataSources:
+		return true
+	case EphemeralResources:
+		return true
+	case Functions:
+		return true
+	case Guides:
+		return true
+	case ListResources:
+		return true
+	case Overview:
+		return true
+	case Resources:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VisibilityLevel.
 const (
 	VisibilityLevelInternal VisibilityLevel = "internal"
@@ -2956,6 +2992,9 @@ type SyncSettings struct {
 	// Paused No sync of the repository starts a run; a run in progress goes on.
 	Paused *bool `json:"paused,omitempty"`
 }
+
+// TerraformProviderDocKind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
+type TerraformProviderDocKind string
 
 // UpstreamPreset defines model for UpstreamPreset.
 type UpstreamPreset struct {

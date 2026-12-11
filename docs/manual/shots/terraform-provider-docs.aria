@@ -1,0 +1,43 @@
+- region "Documentation":
+  - heading "Documentation" [level=2]
+  - paragraph:
+    - link "Overview":
+      - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=overview%2Findex
+  - heading "Guides 1" [level=3]
+  - list:
+    - listitem:
+      - link "Getting started":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=guides%2Fgetting-started
+  - heading "Resources 4" [level=3]
+  - list:
+    - listitem:
+      - link "inventory_tag":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=resources%2Ftag
+  - heading "Items" [level=4]
+  - list:
+    - listitem:
+      - link "inventory_item":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=resources%2Fitem
+    - listitem:
+      - link "inventory_item_label":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=resources%2Fitem_label
+  - heading "Storage" [level=4]
+  - list:
+    - listitem:
+      - link "inventory_shelf":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=resources%2Fshelf
+  - heading "Data sources 1" [level=3]
+  - heading "Items" [level=4]
+  - list:
+    - listitem:
+      - link "inventory_item":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=data-sources%2Fitem
+  - heading "Functions 1" [level=3]
+  - list:
+    - listitem:
+      - link "sku":
+        - /url: /ui/projects/platform/packages/terraform/acme/inventory@0.3.0?tab=documentation&doc=functions%2Fsku
+  - paragraph:
+    - text: Published with the provider,
+    - time: <time>
+    - text: "·Repository: platform/modules"

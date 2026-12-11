@@ -85,6 +85,8 @@ func (Format) Descriptor() formats.Descriptor {
 			// provider names alike (R-TF-020, repositories-and-proxy.md R-REPO-022, R-REPO-023).
 			PriorityMembers: true,
 			PinsAndClaims:   true,
+			// The documentation a provider publish carries is wiki content (R-TF-023, R-AUTHZ-034); the protocol serves none of it.
+			Wiki: true,
 			// The public registries as one-click choices (R-TF-018): the hosts their download answers name for the zips, SHA256SUMS
 			// and its signature, which receive no credential of the remote. The Terraform Registry's terms bound it to a cache of what
 			// is installed (Q-TF-13); no format of Quader mirrors a provider registry whole.

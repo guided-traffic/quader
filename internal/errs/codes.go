@@ -992,6 +992,8 @@ const (
 	CodeTerraformVersionDeleted = "terraform_version_deleted"
 	// CodeTerraformChecksumsMismatch: terraform_checksums_mismatch (Unprocessable).
 	CodeTerraformChecksumsMismatch = "terraform_checksums_mismatch"
+	// CodeTerraformInvalidDocs: terraform_invalid_docs (Unprocessable), R-TF-023.
+	CodeTerraformInvalidDocs = "terraform_invalid_docs"
 	// CodeTerraformKeyState: terraform_key_state (Conflict), R-TF-021.
 	CodeTerraformKeyState = "terraform_key_state"
 	// CodeTerraformNoNextKey: terraform_no_next_key (Conflict), R-TF-021.
@@ -1475,6 +1477,7 @@ var registry = []CodeInfo{
 	{CodeTerraformInvalidName, Unprocessable, "Invalid Terraform module address", "A module namespace or name is 1 to 64 ASCII letters, digits, - and _, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits."},
 	{CodeTerraformInvalidVersion, Unprocessable, "Invalid Terraform version", "A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped."},
 	{CodeTerraformInvalidArchive, Unprocessable, "Invalid Terraform archive", "The upload is not a module archive or a provider version Quader accepts: for a module neither a zip archive nor a gzip-compressed tar archive, a link, a device, an absolute name or one that leaves the archive, or no *.tf, *.tf.json, *.tofu or *.tofu.json at the archive's root; for a provider a part that is no file of the version, a zip without the provider's executable at its root, or a manifest without protocol versions. The detail names the rule. Nothing was stored."},
+	{CodeTerraformInvalidDocs, Unprocessable, "Invalid Terraform provider documentation", "The archive of a provider's documentation is not one Quader reads: not a gzip-compressed tar archive, an entry that is a link, a device, an absolute name or one that leaves the archive or is nested too deep, or no page of docs/ (or of the legacy website/docs/) in it. The detail names the rule. Nothing of the publish was stored."},
 	{CodeTerraformChecksumsMismatch, Unprocessable, "SHA256SUMS does not match the upload", "The uploaded SHA256SUMS of a provider version names a file that was not uploaded, names one twice, gives a file another SHA-256 than its bytes have, or leaves out an uploaded zip. The detail names the line. Nothing was stored."},
 	{CodeTerraformVersionExists, Conflict, "Terraform version exists", "The version is stored with other bytes. A version is immutable: publish the changed module under a new version."},
 	{CodeTerraformVersionDeleted, Conflict, "Terraform version deleted", "The version was deleted and its number is never accepted again, whatever the bytes: lock files and pipelines may pin it. Publish under a new version."},

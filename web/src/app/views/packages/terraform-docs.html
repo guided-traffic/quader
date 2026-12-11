@@ -1,0 +1,118 @@
+@if (indexFailure(); as f) {
+  <quader-error-notice [error]="f" (retry)="indexFailure.retry()" />
+} @else if (index.isLoading() && !indexValue()) {
+  <quader-loading size="page" i18n="@@docs.loading">Loading the documentation.</quader-loading>
+} @else if (indexValue(); as idx) {
+  @if (open(); as o) {
+    <nav class="tfdocs-trail" aria-label="Documentation" i18n-aria-label="@@tfdocs.trail.label">
+      <a [routerLink]="[]" [queryParams]="{ doc: null }" queryParamsHandling="merge" data-testid="tfdocs-index-link">
+        <span class="material-icons" aria-hidden="true">arrow_back</span>
+        <ng-container i18n="@@tfdocs.trail.index">All pages</ng-container>
+      </a>
+    </nav>
+    @if (pageFailure(); as pf) {
+      <quader-error-notice [error]="pf" (retry)="pageFailure.retry()" />
+    } @else if (page.isLoading() && !pageValue()) {
+      <quader-loading i18n="@@docs.page.loading">Loading the page.</quader-loading>
+    } @else if (pageValue(); as p) {
+      <article class="tfdocs-page" data-testid="tfdocs-page">
+        <header class="tfdocs-page-head">
+          <p class="tfdocs-kind">
+            {{ kindLabel(p.kind) }}
+            @if (p.subcategory) {
+              <span class="dot-before" translate="no">{{ p.subcategory }}</span>
+            }
+          </p>
+          @if (!opensWithHeading(p)) {
+            <!-- A page that does not name itself in its first line gets its name and description here. -->
+            <h2 [attr.translate]="p.name ? 'no' : null">{{ pageHeading(p) }}</h2>
+            @if (p.description) {
+              <p class="tfdocs-description">{{ p.description }}</p>
+            }
+          }
+        </header>
+        <quader-package-readme [readme]="asReadme(p)" />
+      </article>
+    }
+  } @else {
+    <section class="tfdocs-index" data-testid="tfdocs-index" aria-labelledby="tfdocs-index-heading">
+      <h2 id="tfdocs-index-heading" class="visually-hidden" i18n="@@docs.tree.heading">Documentation</h2>
+      @if (filterShown()) {
+        <label class="filter-field tfdocs-filter">
+          <span class="material-icons" aria-hidden="true">filter_list</span>
+          <input
+            class="filter-input"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Filter the pages by name"
+            i18n-aria-label="@@tfdocs.filter.label"
+            placeholder="Filter the pages by name"
+            i18n-placeholder="@@tfdocs.filter.label"
+            [value]="filter()"
+            (input)="filter.set($any($event.target).value)"
+            (keydown.escape)="filter.set('')"
+          />
+        </label>
+      }
+      @for (g of groups(); track g.kind) {
+        @if (g.kind === 'overview') {
+          <!-- The overview is one page, index.md: a link of its own above the groups. -->
+          <p class="tfdocs-overview" data-kind="overview">
+            <a [routerLink]="[]" [queryParams]="{ doc: overviewDoc }" queryParamsHandling="merge"
+              [attr.data-doc]="overviewDoc">
+              <span class="material-icons" aria-hidden="true">description</span>
+              {{ kindLabel(g.kind) }}
+            </a>
+          </p>
+        } @else {
+        <section class="tfdocs-group" [attr.data-kind]="g.kind">
+          <h3>
+            {{ kindLabel(g.kind) }}
+            <span class="badge">{{ g.count }}</span>
+          </h3>
+          @for (s of g.subcategories; track s.name) {
+            @if (s.name) {
+              <h4 translate="no">{{ s.name }}</h4>
+            }
+            <ul class="tfdocs-entries">
+              @for (e of s.entries; track e.slug) {
+                <li>
+                  <a
+                    [routerLink]="[]"
+                    [queryParams]="{ doc: docParam(g.kind, e.slug) }"
+                    queryParamsHandling="merge"
+                    [attr.data-doc]="docParam(g.kind, e.slug)"
+                    [class.code-name]="!!e.name"
+                    [attr.translate]="e.name ? 'no' : null"
+                    >{{ entryLabel(e) }}</a
+                  >
+                </li>
+              }
+            </ul>
+          }
+        </section>
+        }
+      } @empty {
+        <div class="tfdocs-none" data-testid="tfdocs-no-match">
+          <p i18n="@@tfdocs.filter.none">No page matches the filter.</p>
+          <button type="button" class="btn btn-default" (click)="filter.set('')" i18n="@@tfdocs.filter.clear">Clear the filter</button>
+        </div>
+      }
+      <p class="doc-source" data-testid="tfdocs-source">
+        @if (idx.source === 'registry') {
+          <ng-container i18n="@@tfdocs.source.registry">Taken from the upstream registry</ng-container>
+        } @else {
+          <ng-container i18n="@@tfdocs.source.publish">Published with the provider</ng-container>
+        }{{ ', ' }}<time [attr.datetime]="idx.builtAt">{{
+          idx.builtAt | time
+        }}</time>
+        @if (severalRepositories()) {
+          <span class="dot-before"
+            ><ng-container i18n="@@docs.source.repository">Repository</ng-container>{{ ': ' }}<span translate="no">{{ idx.repository }}</span></span
+          >
+        }
+      </p>
+    </section>
+  }
+}

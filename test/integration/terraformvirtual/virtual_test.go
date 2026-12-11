@@ -55,6 +55,7 @@ func TestR_TF_020_AVirtualRepository(t *testing.T) {
 	t.Run("the network mirror serves each host from its members", e.mirrorByHost)
 	t.Run("a publish goes to the deploy target through the virtual repository's gate, and a claim keeps a name to its member", e.upload)
 	t.Run("a remote member that serves modules", e.remoteModules)
+	t.Run("a provider version's documentation is read from the member it comes from", e.memberDocs)
 }
 
 // merge: tf-a holds acme/compute/aws 1.0.0 as a tar.gz, tf-b 1.0.0 as a zip and 1.1.0. The virtual repository lists both versions,

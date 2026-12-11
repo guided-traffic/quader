@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -18,6 +19,8 @@ const (
 	CodeVersionDeleted = errs.CodeTerraformVersionDeleted
 	// CodeChecksumsMismatch is the 422 of an uploaded SHA256SUMS that does not describe the uploaded files (R-TF-006).
 	CodeChecksumsMismatch = errs.CodeTerraformChecksumsMismatch
+	// CodeInvalidDocs is the 422 of a documentation's archive the reader refuses (R-TF-023).
+	CodeInvalidDocs = errs.CodeTerraformInvalidDocs
 )
 
 // uploadOnly is the refusal of content that reaches a local repository by any other way than the upload route: a copy, a move, a raw
@@ -35,6 +38,23 @@ func asErr(err error, target **errs.Error) bool { return errors.As(err, target) 
 
 func invalidArchive(detail string) error {
 	return errs.E(errs.Unprocessable, CodeInvalidArchive, detail)
+}
+
+// docsError keeps a bound crossed (413) and turns every refusal of the documentation's reader into terraform_invalid_docs with the
+// reader's rule (R-TF-023).
+func docsError(err error) error {
+	var e *errs.Error
+	switch {
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
+		return ioError(err)
+	case untrusted.IsTooLarge(err):
+		return err
+	case asErr(err, &e) && e.Kind == errs.Unprocessable:
+		return errs.E(errs.Unprocessable, CodeInvalidDocs, "The documentation's archive is refused: "+e.Detail)
+	case asErr(err, &e):
+		return err
+	}
+	return errs.E(errs.Unprocessable, CodeInvalidDocs, "The documentation's archive cannot be read: "+err.Error())
 }
 
 func invalidName(detail string) error {

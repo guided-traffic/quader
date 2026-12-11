@@ -158,7 +158,7 @@ func ParseMirrorPath(p string) (MirrorStored, bool) {
 	case len(seg) == 6:
 		rel := mp.Release(s.Version)
 		f, err := rel.classify(seg[5])
-		if err != nil || f.Kind == providerFileManifest || f.Name != canonicalName(rel, f) {
+		if err != nil || f.Kind == providerFileManifest || f.Kind == providerFileDocs || f.Name != canonicalName(rel, f) {
 			return MirrorStored{}, false
 		}
 		s.File, s.Kind, s.OS, s.Arch = seg[5], f.Kind, f.OS, f.Arch

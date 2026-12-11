@@ -24,6 +24,7 @@ import { checkWaits, worstGrade } from '../../shared/vulnerability/grade-words';
 import { barSeverityOf, blockedRepositories, PackageVulnerabilities } from '../vulnerabilities/package-vulnerabilities';
 import { AnsibleContents } from './ansible-contents';
 import { AnsibleDocs } from './ansible-docs';
+import { TerraformDocs } from './terraform-docs';
 import { DebChangelog, DebCopyright, DebFiles } from './deb-contents';
 import { AnsibleRoleFacts, AnsibleRoleReadmeNote, roleFacts, roleRemote } from './ansible-role';
 import { DeliveryNote } from './delivery-note';
@@ -220,6 +221,7 @@ interface TabEntry {
     DeliveryNote,
     AnsibleContents,
     AnsibleDocs,
+    TerraformDocs,
     NgComponentOutlet,
     DebChangelog,
     DebCopyright,
@@ -374,6 +376,14 @@ export class PackageVersionView {
     return a !== null && (a.state !== 'none' || this.detail()?.hasReadme === true || a.changelog);
   });
   protected readonly docsNone = computed(() => this.docsAnnounced() && this.docsAnnouncement()?.state === 'none');
+  /**
+   * What `metadata.providerDocs` of a Terraform provider version announces (R-TF-023): absent without documentation and for a caller who
+   * may not read the wiki of the repository, and then there is no Documentation tab and no request.
+   */
+  protected readonly providerDocs = computed(() => {
+    const d = this.detail();
+    return d?.format === 'terraform' && this.documentation() ? (d.metadata.providerDocs ?? null) : null;
+  });
   /** The tab Import log the page provides (R-UI-063, views/acts.ts); none in an application without the main installation's acts. */
   protected readonly importLog = inject(VERSION_IMPORT_LOG, { optional: true });
   /** The local repository that holds the version: the Import log tab reads its tasks (R-UI-063). */
@@ -402,7 +412,9 @@ export class PackageVersionView {
     return [
       ...(this.docsFirst() ? readme : []),
       ...(gradedFirst ? vulnerabilities : []),
-      ...(this.docsAnnounced() ? [{ id: 'documentation' as const, label: $localize`:@@pkg.tab.documentation:Documentation` }] : []),
+      ...(this.docsAnnounced() || this.providerDocs() !== null
+        ? [{ id: 'documentation' as const, label: $localize`:@@pkg.tab.documentation:Documentation` }]
+        : []),
       ...(this.docsAnnounced() && announcement?.state !== 'none'
         ? [
             {
@@ -427,6 +439,8 @@ export class PackageVersionView {
   });
   /** Whether the tab that is open needs the tree: asked of the announced tabs, so the tree is requested only when its tab is shown. */
   private readonly wantsDocs = computed(() => {
+    // A Terraform provider's documentation is no tree: its tab reads its own index (R-TF-023).
+    if (!this.docsAnnounced()) return false;
     const tabs = this.announcedTabs();
     const first = tabs.find((t) => t.id !== 'readme' || this.detail()?.hasReadme === true)?.id;
     const open = tabs.find((t) => t.id === this.tab())?.id ?? first;

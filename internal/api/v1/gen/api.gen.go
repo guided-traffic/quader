@@ -8404,6 +8404,60 @@ func (e TechnicalTokenCreatedState) Valid() bool {
 	}
 }
 
+// Defines values for TerraformProviderDocKind.
+const (
+	Actions            TerraformProviderDocKind = "actions"
+	DataSources        TerraformProviderDocKind = "data-sources"
+	EphemeralResources TerraformProviderDocKind = "ephemeral-resources"
+	Functions          TerraformProviderDocKind = "functions"
+	Guides             TerraformProviderDocKind = "guides"
+	ListResources      TerraformProviderDocKind = "list-resources"
+	Overview           TerraformProviderDocKind = "overview"
+	Resources          TerraformProviderDocKind = "resources"
+)
+
+// Valid indicates whether the value is a known member of the TerraformProviderDocKind enum.
+func (e TerraformProviderDocKind) Valid() bool {
+	switch e {
+	case Actions:
+		return true
+	case DataSources:
+		return true
+	case EphemeralResources:
+		return true
+	case Functions:
+		return true
+	case Guides:
+		return true
+	case ListResources:
+		return true
+	case Overview:
+		return true
+	case Resources:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TerraformProviderDocSource.
+const (
+	TerraformProviderDocSourcePublish  TerraformProviderDocSource = "publish"
+	TerraformProviderDocSourceRegistry TerraformProviderDocSource = "registry"
+)
+
+// Valid indicates whether the value is a known member of the TerraformProviderDocSource enum.
+func (e TerraformProviderDocSource) Valid() bool {
+	switch e {
+	case TerraformProviderDocSourcePublish:
+		return true
+	case TerraformProviderDocSourceRegistry:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerraformSigningKeyAlgorithm.
 const (
 	Rsa TerraformSigningKeyAlgorithm = "rsa"
@@ -21089,6 +21143,9 @@ type PackageVersion struct {
 	//   range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 	//   wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
 	//   `role`.
+	// - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
+	//   `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
+	//   caller who may not read the wiki of the repository and for a version without documentation).
 	// - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
 	//   `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
 	//   `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
@@ -21147,6 +21204,9 @@ type PackageVersion struct {
 //     range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 //     wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
 //     `role`.
+//   - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
+//     `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
+//     caller who may not read the wiki of the repository and for a version without documentation).
 //   - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
 //     `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
 //     `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
@@ -21157,8 +21217,12 @@ type PackageVersion struct {
 type PackageVersion_Metadata struct {
 	// Docs The announcement of the documentation of a version, `metadata.docs` of the version details for the format Ansible Galaxy
 	// (R-ANS-036, Q-API-263), so that the page chooses its tabs without a probing request.
-	Docs                 *PackageVersionDocs    `json:"docs,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-"`
+	Docs *PackageVersionDocs `json:"docs,omitempty"`
+
+	// ProviderDocs The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
+	// that the page shows its tab without a probing request.
+	ProviderDocs         *TerraformProviderDocHead `json:"providerDocs,omitempty"`
+	AdditionalProperties map[string]interface{}    `json:"-"`
 }
 
 // PackageVersionContents What the reader of a package file's data archive kept (formats/debian.md R-DEB-039). For the states `pending` and `unavailable`
@@ -25826,6 +25890,88 @@ type TechnicalTokenSecret struct {
 	Scope TokenScope `json:"scope"`
 }
 
+// TerraformProviderDocEntry defines model for TerraformProviderDocEntry.
+type TerraformProviderDocEntry struct {
+	// Name The name a configuration writes the page's subject by: `<type>_<slug>` of a resource, a data source, an ephemeral resource, a
+	// list resource or an action, the function's name; empty for a guide and the overview.
+	Name string `json:"name"`
+
+	// Slug The page's name within its kind, its address below `provider-docs/<kind>/`.
+	Slug string `json:"slug"`
+
+	// Title The front matter's `page_title`; empty without one.
+	Title string `json:"title"`
+}
+
+// TerraformProviderDocGroup defines model for TerraformProviderDocGroup.
+type TerraformProviderDocGroup struct {
+	Count int32 `json:"count"`
+
+	// Kind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
+	Kind TerraformProviderDocKind `json:"kind"`
+
+	// Subcategories The pages without a subcategory first (`name` empty), then the subcategories by name.
+	Subcategories []TerraformProviderDocSubcategory `json:"subcategories"`
+}
+
+// TerraformProviderDocHead The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
+// that the page shows its tab without a probing request.
+type TerraformProviderDocHead struct {
+	Pages int32 `json:"pages"`
+
+	// Source Where a documentation set came from; `publish` is the archive the publish carried, `registry` an upstream registry's (R-TF-024).
+	Source TerraformProviderDocSource `json:"source"`
+}
+
+// TerraformProviderDocIndex The index of a provider version's documentation (R-TF-023).
+type TerraformProviderDocIndex struct {
+	BuiltAt time.Time                   `json:"builtAt"`
+	Groups  []TerraformProviderDocGroup `json:"groups"`
+
+	// Ignored The files of the source that are no page (another folder or extension, a second file of a page).
+	Ignored int32 `json:"ignored"`
+	Pages   int32 `json:"pages"`
+
+	// Repository The repository the documentation was read from, `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
+
+	// Source Where a documentation set came from; `publish` is the archive the publish carried, `registry` an upstream registry's (R-TF-024).
+	Source TerraformProviderDocSource `json:"source"`
+}
+
+// TerraformProviderDocKind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
+type TerraformProviderDocKind string
+
+// TerraformProviderDocPage One page of a provider version's documentation (R-TF-023).
+type TerraformProviderDocPage struct {
+	// Description The front matter's `description`, as text.
+	Description           string `json:"description"`
+	ExternalImagesBlocked int32  `json:"externalImagesBlocked"`
+
+	// Html The page's Markdown as sanitized HTML.
+	Html string `json:"html"`
+
+	// Kind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
+	Kind        TerraformProviderDocKind `json:"kind"`
+	Name        string                   `json:"name"`
+	Repository  string                   `json:"repository"`
+	Slug        string                   `json:"slug"`
+	Subcategory string                   `json:"subcategory"`
+	Title       string                   `json:"title"`
+
+	// Truncated The page was cut at the source's bound of 500 KB, or the rendered HTML exceeded a limit of R-UI-008.
+	Truncated bool `json:"truncated"`
+}
+
+// TerraformProviderDocSource Where a documentation set came from; `publish` is the archive the publish carried, `registry` an upstream registry's (R-TF-024).
+type TerraformProviderDocSource string
+
+// TerraformProviderDocSubcategory defines model for TerraformProviderDocSubcategory.
+type TerraformProviderDocSubcategory struct {
+	Entries []TerraformProviderDocEntry `json:"entries"`
+	Name    string                      `json:"name"`
+}
+
 // TerraformSigningKey A signing key of a local Terraform repository (R-TF-008, R-TF-021). The private key is never part of an answer.
 type TerraformSigningKey struct {
 	Algorithm TerraformSigningKeyAlgorithm `json:"algorithm"`
@@ -29747,6 +29893,25 @@ type GetPackageVersionLicenseParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// GetTerraformProviderDocsParams defines parameters for GetTerraformProviderDocs.
+type GetTerraformProviderDocsParams struct {
+	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+	// member that serves the version document.
+	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
+}
+
+// GetTerraformProviderDocPageParams defines parameters for GetTerraformProviderDocPage.
+type GetTerraformProviderDocPageParams struct {
+	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+	// member that serves the version document.
+	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetPackageVersionReadmeParams defines parameters for GetPackageVersionReadme.
 type GetPackageVersionReadmeParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -32590,6 +32755,14 @@ func (a *PackageVersion_Metadata) UnmarshalJSON(b []byte) error {
 		delete(object, "docs")
 	}
 
+	if raw, found := object["providerDocs"]; found {
+		err = json.Unmarshal(raw, &a.ProviderDocs)
+		if err != nil {
+			return fmt.Errorf("error reading 'providerDocs': %w", err)
+		}
+		delete(object, "providerDocs")
+	}
+
 	if len(object) != 0 {
 		a.AdditionalProperties = make(map[string]interface{})
 		for fieldName, fieldBuf := range object {
@@ -32613,6 +32786,13 @@ func (a PackageVersion_Metadata) MarshalJSON() ([]byte, error) {
 		object["docs"], err = json.Marshal(a.Docs)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'docs': %w", err)
+		}
+	}
+
+	if a.ProviderDocs != nil {
+		object["providerDocs"], err = json.Marshal(a.ProviderDocs)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'providerDocs': %w", err)
 		}
 	}
 
@@ -34120,6 +34300,12 @@ type ServerInterface interface {
 	// GetPackageVersionLicense Read the licence file a version's package embeds
 	// (GET /api/v1/packages/{packageId}/versions/{version}/license)
 	GetPackageVersionLicense(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionLicenseParams)
+	// GetTerraformProviderDocs Read the index of a Terraform provider version's documentation
+	// (GET /api/v1/packages/{packageId}/versions/{version}/provider-docs)
+	GetTerraformProviderDocs(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetTerraformProviderDocsParams)
+	// GetTerraformProviderDocPage Read one page of a Terraform provider version's documentation
+	// (GET /api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug})
+	GetTerraformProviderDocPage(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, kind TerraformProviderDocKind, slug string, params GetTerraformProviderDocPageParams)
 	// GetPackageVersionReadme Read the rendered README of a version
 	// (GET /api/v1/packages/{packageId}/versions/{version}/readme)
 	GetPackageVersionReadme(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionReadmeParams)
@@ -43340,6 +43526,147 @@ func (siw *ServerInterfaceWrapper) GetPackageVersionLicense(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPackageVersionLicense(w, r, packageId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTerraformProviderDocs operation middleware
+func (siw *ServerInterfaceWrapper) GetTerraformProviderDocs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTerraformProviderDocsParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTerraformProviderDocs(w, r, packageId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTerraformProviderDocPage operation middleware
+func (siw *ServerInterfaceWrapper) GetTerraformProviderDocPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "kind" -------------
+	var kind TerraformProviderDocKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTerraformProviderDocPageParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTerraformProviderDocPage(w, r, packageId, version, kind, slug, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -62865,6 +63192,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs", wrapper.GetPackageVersionDocs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}", wrapper.GetPackageVersionDocEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs/files/{file}", wrapper.GetPackageVersionDocFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/provider-docs", wrapper.GetTerraformProviderDocs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}", wrapper.GetTerraformProviderDocPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens", wrapper.CreateUploadToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup", wrapper.GetClientSetup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/guide", wrapper.GetRepositoryGuide)

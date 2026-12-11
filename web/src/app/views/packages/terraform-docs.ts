@@ -1,0 +1,91 @@
+import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { PackageReadme, TerraformProviderDocPage } from '../../api/packages-api';
+import { PackageReads } from '../../api/package-reads';
+import { ErrorNotice } from '../../shared/error-notice';
+import { failureOf, valueOf } from '../../shared/paged-resource';
+import { Loading } from '../../shared/ui/loading';
+import { TimePipe } from '../../shared/time-pipe';
+import { PackageReadmeView } from './package-readme';
+import { FILTER_MIN_PAGES, docParam, entryLabel, filterGroups, kindLabel, parseDocParam } from './terraform-docs-model';
+
+/**
+ * The Documentation tab of a Terraform provider version (R-TF-023): the index of its pages, or one page. The index is the answer of
+ * `getTerraformProviderDocs`: the overview first, then the guides, resources, data sources and the other kinds, each grouped by its
+ * subcategory; it grows the page and never scrolls by itself (R-UI-215), and a filter by name narrows it when it is long. A page is one
+ * call of `getTerraformProviderDocPage`, addressed by the query parameter `doc` (`<kind>/<slug>`), so a link, a reload and the back
+ * button open it again; a `doc` that names no page shows the index. The HTML of a page is bound the way the README is.
+ */
+@Component({
+  selector: 'quader-terraform-docs',
+  imports: [ErrorNotice, Loading, PackageReadmeView, RouterLink, TimePipe],
+  templateUrl: './terraform-docs.html',
+  styleUrl: './terraform-docs.scss',
+})
+export class TerraformDocs {
+  private readonly api = inject(PackageReads);
+
+  readonly packageId = input.required<string>();
+  readonly version = input.required<string>();
+  /** The open page, `<kind>/<slug>`; absent for the index. */
+  readonly doc = input<string | undefined>();
+  /** The version is held by more than one repository: the source line names the one the documentation was read from. */
+  readonly severalRepositories = input(false);
+
+  protected readonly kindLabel = kindLabel;
+  protected readonly entryLabel = entryLabel;
+  protected readonly docParam = docParam;
+  /** The overview is the page `index.md`, the slug `index` (R-TF-023). */
+  protected readonly overviewDoc = docParam('overview', 'index');
+
+  protected readonly index = resource({
+    params: () => ({ id: this.packageId(), version: this.version() }),
+    loader: ({ params }) => this.api.providerDocs(params.id, params.version),
+  });
+  protected readonly indexValue = computed(() => valueOf(this.index) ?? null);
+  /** The index's failure, kept while its notice reads it again (R-UI-216). */
+  protected readonly indexFailure = failureOf(this.index);
+
+  /** The page the address names, once the index holds it. */
+  protected readonly open = computed(() => {
+    const want = parseDocParam(this.doc());
+    const idx = this.indexValue();
+    if (!want || !idx) return null;
+    const group = idx.groups.find((g) => g.kind === want.kind);
+    const held = group?.subcategories.some((s) => s.entries.some((e) => e.slug === want.slug));
+    return held ? want : null;
+  });
+
+  protected readonly page = resource({
+    params: () => {
+      const o = this.open();
+      return o ? { id: this.packageId(), version: this.version(), kind: o.kind, slug: o.slug } : undefined;
+    },
+    loader: ({ params }) => this.api.providerDocPage(params.id, params.version, params.kind, params.slug),
+  });
+  protected readonly pageValue = computed(() => valueOf(this.page) ?? null);
+  protected readonly pageFailure = failureOf(this.page);
+
+  /** The filter of the index; it narrows the list as one types, on this page only. */
+  protected readonly filter = signal('');
+  protected readonly filterShown = computed(() => (this.indexValue()?.pages ?? 0) >= FILTER_MIN_PAGES);
+  protected readonly groups = computed(() => filterGroups(this.indexValue()?.groups ?? [], this.filter()));
+
+  /** The page as the README component draws it: sanitized HTML with its notes. */
+  protected asReadme(p: TerraformProviderDocPage): PackageReadme {
+    return { contentType: 'text/markdown', html: p.html, truncated: p.truncated, externalImagesBlocked: p.externalImagesBlocked };
+  }
+
+  /**
+   * Whether the rendered page opens with a heading of its own, as tfplugindocs writes every page ("# inventory_item (Resource)" and
+   * the description below it): then the header repeats neither.
+   */
+  protected opensWithHeading(p: TerraformProviderDocPage): boolean {
+    return /^\s*<h[12][\s>]/i.test(p.html);
+  }
+
+  /** The heading of a page: the name a configuration writes, else its title. */
+  protected pageHeading(p: TerraformProviderDocPage): string {
+    return p.name || p.title || p.slug;
+  }
+}

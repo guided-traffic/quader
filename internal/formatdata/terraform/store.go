@@ -23,12 +23,13 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migrations 00228, 00230, 00232 and 00235 are data (R-BAK-004, R-TF-008, R-TF-021): a restore brings back the rows of the stored
-// versions with their items, the tombstones that keep a deleted number from being published again, the signing keys with their sealed
-// private keys and the signatures of a rotation, so that the restored signatures verify with the keys the download answers name; the
-// reindex rebuilds the rows of the versions, never a tombstone, a key or a signature.
+// The tables of migrations 00228, 00230, 00232, 00235 and 00236 are data (R-BAK-004, R-TF-008, R-TF-021, R-TF-023): a restore brings
+// back the rows of the stored versions with their items, the tombstones that keep a deleted number from being published again, the
+// signing keys with their sealed private keys and the signatures of a rotation, so that the restored signatures verify with the keys the
+// download answers name, and the documentation sets, of which a remote's could not be read again from its source; the reindex rebuilds
+// the rows of the versions and a published version's set from its archive, never a tombstone, a key or a signature.
 func init() {
-	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys", "tf_signatures"} {
+	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys", "tf_signatures", "tf_doc_sets", "tf_doc_pages"} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }
@@ -209,6 +210,9 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, readme boo
 				RepoID: r.RepoID, Name: r.Name, Version: r.Version, Kind: r.Kind, SortKey: r.SortKey, PublishedBy: r.PublishedBy, PublishedAt: r.PublishedAt,
 				Protocols: providerProtocols(r.Kind, r.Protocols), SignedBy: r.SignedBy, Readme: rows.Readme{File: r.ReadmeFile, Text: r.Readme},
 			}})
+			if r.DocsSource != "" {
+				out[len(out)-1].Docs = &rows.DocHead{Source: r.DocsSource, Pages: int(r.DocsPages)}
+			}
 		}
 		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size, H1: r.H1}
 		copy(f.SHA256[:], r.Sha256)

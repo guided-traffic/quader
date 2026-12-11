@@ -24,7 +24,8 @@ func TestR_ANS_037_ThePartMarkerIsValidated(t *testing.T) {
 	}
 }
 
-// TestR_ANS_037_TheDocumentListsTheWikiOperations: the three documentation operations and the README operation are declared wiki content, and no other operation is,
+// TestR_ANS_037_TheDocumentListsTheWikiOperations: the three documentation operations, the README operation and the two of a Terraform
+// provider's documentation (R-TF-023) are declared wiki content, and no other operation is,
 // so a test and the check that runs before a handler can list the wiki surface from the document (Q-API-260).
 func TestR_ANS_037_TheDocumentListsTheWikiOperations(t *testing.T) {
 	doc := testDocument(t)
@@ -35,7 +36,10 @@ func TestR_ANS_037_TheDocumentListsTheWikiOperations(t *testing.T) {
 		}
 	}
 	sort.Strings(got)
-	want := []string{"getPackageVersionDocEntry", "getPackageVersionDocFile", "getPackageVersionDocs", "getPackageVersionReadme"}
+	want := []string{
+		"getPackageVersionDocEntry", "getPackageVersionDocFile", "getPackageVersionDocs", "getPackageVersionReadme",
+		"getTerraformProviderDocPage", "getTerraformProviderDocs",
+	}
 	if len(got) != len(want) {
 		t.Fatalf("wiki operations = %v, want %v", got, want)
 	}

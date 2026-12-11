@@ -2381,6 +2381,29 @@ type TechnicalToken struct {
 	Revision         int64
 }
 
+type TfDocPage struct {
+	RepoID      int64
+	Name        string
+	Version     string
+	Kind        string
+	Slug        string
+	Title       string
+	Subcategory string
+	Description string
+	Body        string
+	Truncated   bool
+}
+
+type TfDocSet struct {
+	RepoID  int64
+	Name    string
+	Version string
+	Source  string
+	Pages   int32
+	Ignored int32
+	BuiltAt pgtype.Timestamptz
+}
+
 type TfFile struct {
 	RepoID  int64
 	Name    string

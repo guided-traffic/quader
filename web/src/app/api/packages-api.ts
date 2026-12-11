@@ -29,6 +29,12 @@ export type PackageDocOptionConfiguration = Schema<'PackageDocOptionConfiguratio
 export type PackageDocReturnValue = Schema<'PackageDocReturnValue'>;
 export type PackageDocFile = Schema<'PackageDocFile'>;
 export type PackageVersionDocs = Schema<'PackageVersionDocs'>;
+export type TerraformProviderDocHead = Schema<'TerraformProviderDocHead'>;
+export type TerraformProviderDocIndex = Schema<'TerraformProviderDocIndex'>;
+export type TerraformProviderDocGroup = Schema<'TerraformProviderDocGroup'>;
+export type TerraformProviderDocEntry = Schema<'TerraformProviderDocEntry'>;
+export type TerraformProviderDocKind = Schema<'TerraformProviderDocKind'>;
+export type TerraformProviderDocPage = Schema<'TerraformProviderDocPage'>;
 export type PackageDeprecation = Schema<'PackageDeprecation'>;
 export type PackageDeprecationInput = Schema<'PackageDeprecationInput'>;
 export type PackageVersionContents = Schema<'PackageVersionContents'>;
@@ -223,6 +229,23 @@ export class HttpPackagesApi extends PackagesApi {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+
+  override async providerDocs(packageId: string, version: string): Promise<TerraformProviderDocIndex | null> {
+    try {
+      return (await this.client.getJson<TerraformProviderDocIndex>(`${packageUrl(packageId)}/versions/${seg(version)}/provider-docs`)).body;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  override async providerDocPage(packageId: string, version: string, kind: string, slug: string): Promise<TerraformProviderDocPage> {
+    return (
+      await this.client.getJson<TerraformProviderDocPage>(
+        `${packageUrl(packageId)}/versions/${seg(version)}/provider-docs/${seg(kind)}/${seg(slug)}`,
+      )
+    ).body;
   }
 
   override async namespace(format: string, name: string, project?: string): Promise<PackageNamespace> {

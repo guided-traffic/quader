@@ -16,6 +16,8 @@ import {
   PackageVersion,
   PackageVersionContents,
   PackageVersionSummary,
+  TerraformProviderDocIndex,
+  TerraformProviderDocPage,
   VersionFilters,
 } from '../../app/api/packages-api';
 import { Child, FileReads, Item } from '../../app/api/file-reads';
@@ -167,6 +169,15 @@ export class BastionPackageReads extends PackageReads {
   override docFile(packageId: string, version: string, file: string): Promise<PackageDocFile> {
     const path = file.split('/').map(seg).join('/');
     return this.times.with(packageId, version, 'docFile', this.data.get<PackageDocFile>(`${versionPath(packageId, version)}/docs/files/${path}`));
+  }
+
+  /** The catalogue keeps no documentation of a Terraform provider: the version has none to show. */
+  override async providerDocs(): Promise<TerraformProviderDocIndex | null> {
+    return null;
+  }
+
+  override async providerDocPage(): Promise<TerraformProviderDocPage> {
+    throw notHeld();
   }
 
   override async namespace(): Promise<PackageNamespace> {

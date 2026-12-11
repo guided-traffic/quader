@@ -36,7 +36,9 @@ address for a team's modules and providers, merged over its members; and a modul
   (migration [00228](../../internal/meta/postgres/migrations/00228_terraform_versions.sql), extended by
   [00230](../../internal/meta/postgres/migrations/00230_terraform_providers.sql) with `protocols`, `signed_by` and `h1`, by
   [00235](../../internal/meta/postgres/migrations/00235_terraform_module_readme.sql) with a module's `readme` and `readme_file`) are written by
-  the storage hooks in the transaction that writes or removes the item; `tf_signing_keys` (00230) by the creation hook.
+  the storage hooks in the transaction that writes or removes the item; `tf_signing_keys` (00230) by the creation hook;
+  `tf_doc_sets` and `tf_doc_pages` ([00236](../../internal/meta/postgres/migrations/00236_terraform_provider_docs.sql)), a provider
+  version's documentation, by the provider's `OnCommit` and the reindex, and removed with `tf_versions` by its cascade.
 - **Every local repository has a key from its creation.** `bindTerraformCreateHook` of
   [wire_formats.go](../../internal/app/wire_formats.go) registers the creation hook (Q-REPO-273, Q-REPO-520); `CreateFirstKey` of
   [keys.go](../../internal/formatdata/terraform/keys.go) generates an RSA-3072 key dated an hour before the database's clock, seals the
@@ -51,7 +53,7 @@ address for a team's modules and providers, merged over its members; and a modul
   signature; only the archive route and the provider file route declare `DownloadGrant`
   ([formats.md](formats.md#what-a-download-grant-needs-of-a-format)).
 - **The publisher's files are kept, never served.** They are stored below `providers/<ns>/<type>/<version>/publisher/`, which no route
-  matches; [signatures.go](../../internal/formats/terraform/signatures.go) declares the publisher's signature to the signature layer
+  matches, the documentation's archive among them (read again only by the reindex); [signatures.go](../../internal/formats/terraform/signatures.go) declares the publisher's signature to the signature layer
   (Q-SIG-440), so a gate judges a provider zip by it and refuses a module archive.
 - **Immutable, with tombstones.** The same bytes again answer `200`, other bytes (or another set of platforms) `409
   terraform_version_exists`; a trash or a delete of any file of a version writes a tombstone for the whole version, after which the
@@ -64,7 +66,8 @@ flowchart LR
   pupload -- "Store.Sign (primary key)" --> keys[(tf_signing_keys)]
   upload -- "Ingest().Commit(CreateOnly)" --> items[(items)]
   pupload -- "Commit(lead zip + Companions)" --> items
-  items -- "OnCommit (hooks.go)" --> rows[(packages, package_versions<br/>tf_versions, tf_files)]
+  items -- "OnCommit (hooks.go)" --> rows[(packages, package_versions<br/>tf_versions, tf_files<br/>tf_doc_sets, tf_doc_pages)]
+  ui[screens] -- "getTerraformProviderDocs, …DocPage (wiki)" --> docsapi[terraform_docs.go] --> rows
   tf[terraform / tofu] -- "GET …/versions" --> handlers[handlers.go<br/>provider_handlers.go]
   handlers -- "Packages().Versions" --> rows
   handlers -- "Store.ServedKey, StoredSignature" --> keys
@@ -96,6 +99,9 @@ flowchart LR
 | [hooks.go](../../internal/formats/terraform/hooks.go) | `OnCommit` (a module's or a provider's generic version with its `attributes`, a companion's link, the format's rows, `package.published`), `OnItemsRemoved` (the tombstone of each version a file belongs to, and the rows' deletion at a delete), `OnItemsRestored` (the tombstone cleared) |
 | [errors.go](../../internal/formats/terraform/errors.go) | `WriteError` as problem details and the format's codes `terraform_*` |
 | [signatures.go](../../internal/formats/terraform/signatures.go) | The publisher's signature over its `SHA256SUMS` (role `publisher`), the gate's kinds, every module archive and provider zip attested ([signatures.md](../spec/signatures.md) R-SIG-002, R-SIG-044, R-SIG-063, Q-SIG-440) |
+| [providerdocs/](../../internal/formats/terraform/providerdocs/read.go) | The documentation's reader (R-TF-023): `Read` over `untrusted.NewTarGz`, the two layouts and their kinds, `FrontMatter` (a subset of YAML, nothing resolved), `Callouts` (`->`, `~>`, `!>` as quotes), `Index` (the groups by kind, subcategory, slug); the fixture of `testdata` is `tfplugindocs`' output for terraform-provider-null v3.2.4 |
+| [internal/formatdata/terraform/docs.go](../../internal/formatdata/terraform/docs.go), [internal/api/v1/terraform_docs.go](../../internal/api/v1/terraform_docs.go) | The set's statements (`putDocSet`, `DocHead`, `DocIndex`, `DocPage`); the two operations, the candidates of a virtual repository by `docsCandidates` with the wiki's check per member, the page rendered by `readme` with a strong ETag |
+| [web/…/terraform-docs.ts](../../web/src/app/views/packages/terraform-docs.ts), [terraform-docs-model.ts](../../web/src/app/views/packages/terraform-docs-model.ts) | The tab **Documentation** of a provider version: the index with its filter from 12 pages, one page per `?doc=<kind>/<slug>` |
 | [view.go](../../internal/formats/terraform/view.go), [cleanup.go](../../internal/formats/terraform/cleanup.go) | The package view (precedence, stored versions; the details of a version: a module's archive, a provider's protocols, platforms with file, `zh:` and `h1:`, `signedBy` and `keyId`) and the release line of the cleanup |
 | [setup.go](../../internal/formats/terraform/setup.go), [guide/](../../internal/formats/terraform/guide/) | The snippets of both clients on the bound host (`SetupData.BoundHost`): `TF_TOKEN_<host>` per shell through the template function `hostvar`, the `credentials` block a shell appends for a host with a port, the module call, the provider's requirement with its local name `<package-leaf>`, `init`, the publish of a module and of a provider's release directory; a version page's install by its kind (`required-providers`, `provider-unbound` of the kind `provider`); without a bound host the sentence of how one is bound. The guide names the bound host the same way, its token section one per client ([Q-TF-35](../spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes), [Q-TF-36](../spec/formats/terraform.md#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)) |
 | [internal/formats/setup.go](../../internal/formats/setup.go) `HostVariable`, `SetupFuncs`, `SetupPackageLeafRef`; [endpoint.go](../../internal/httpserver/endpoint.go) `BoundHost` | The variable's name of a host (punycode, `.` as `_`, `-` as `__`, none with a port), the placeholder of a package's last segment, and the host an endpoint binds to a repository, with the port of its base URL (ADR-346) |
@@ -247,14 +253,15 @@ answers and nothing is stored:
 
 1. The path's provider address and version (`422 terraform_invalid_name`, `terraform_invalid_version`), the multipart boundary.
 2. The parts: each file name against the release's names, each zip spooled and inspected under `providerZipLimits`
-   (`422 terraform_invalid_archive`, `413`).
+   (`422 terraform_invalid_archive`, `413`); the documentation's archive, when sent, spooled and read by `providerdocs.Read`
+   (`422 terraform_invalid_docs`, `413`).
 3. The publisher's `SHA256SUMS` against the uploaded files (`422 terraform_checksums_mismatch`).
 4. `deploy` on every stored path, ownership of the name, the tombstone (`409 terraform_version_deleted`), the stored version (`200` for
-   the same zips, `409 terraform_version_exists` otherwise).
+   the same zips and the same documentation's SHA-256, `409 terraform_version_exists` otherwise).
 5. `SHA256SUMS` rendered and signed (`409 conflict` without a primary key).
 6. `Commit` of the lead zip with `CreateOnly` and the companions: the other zips, Quader's `SHA256SUMS` and `.sig` (`Generated`), the
-   publisher's manifest, `SHA256SUMS` and `.sig` below `publisher/`. `OnCommit` writes the generic version, the format's rows and
-   `package.published`; each companion's `OnCommit` links its item to the version.
+   publisher's manifest, `SHA256SUMS`, `.sig` and documentation's archive below `publisher/`. `OnCommit` writes the generic version,
+   the format's rows with the documentation's set and `package.published`; each companion's `OnCommit` links its item to the version.
 
 The answer is `201` with `{"namespace","type","version","protocols","platforms":[{"os","arch","filename","zh","h1"}],"keyId"}`.
 
@@ -274,7 +281,9 @@ step) and groups them by version folder; the last folder of a full batch waits f
 version (Q-TF-57): `SHA256SUMS` read through the blob store equals `RenderSHA256SUMS` of the zips' digests, and its `.sig` verifies
 under any key of the repository, retired ones included; that key becomes `signed_by`, and the protocols come from the publisher's
 manifest or default to `["5.0"]`. It then adds the signature of every key that signs now and is missing (`cosign`), and raises the
-package's revision when it changed anything. The result counts `providersRead`, `providersWritten` and `providersSkipped`.
+package's revision when it changed anything. The result counts `providersRead`, `providersWritten` and `providersSkipped`. A proven
+version that holds a documentation's archive and no set gets the set read from it (`rebuildDocs`); an archive the reader refuses now
+leaves the version without one.
 
 ## A remote's modules
 
@@ -362,6 +371,8 @@ R-TF-022: the README at a module's root is read once, when the version is stored
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) (shard c) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run]; with the README read of the case `fetched once` (TF-DOC) 2.2 s, the cases 0.31 s and 0.09 s [V, 2026-12-11, one run of three areas] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 400 bytes, each with a README below its top directory |
 | Unit | [moduledoc](../../internal/formats/terraform/moduledoc/moduledoc_test.go), [readme_test.go](../../internal/formats/terraform/readme_test.go) | 0.01 s each, the packages 0.22 s and 0.36 s [V, 2026-12-11] | `module-nested.tar.gz` (689 B) and `module-nested.zip` (1.6 KB) of `testdata`, a module with a 410-byte README, a submodule and an example, made with bsdtar 3.5.3 and Info-ZIP 3.0 and accepted by `terraform validate` of Terraform 1.17.3; crafted archives of a few hundred bytes; a 64 KiB README and a 4 MiB one for the bounds; a zip whose README fails its CRC |
 | Integration | `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of [terraformlocal](../../test/integration/terraformlocal/readme_test.go) (shard a) | 2.1 s and 2.4 s, most of it the replica of role `api` [V, 2026-12-11, two runs of three areas] | the nested fixture and `module-v2.tar.gz`; the README read on the web and the api replica, `404` without one, the README columns emptied in the database and the reindex run |
+| Unit | [providerdocs](../../internal/formats/terraform/providerdocs), [provider_docs_upload_test.go](../../internal/formats/terraform/provider_docs_upload_test.go), the kit's wiki check | under 1 s [V, 2026-12-11] | the `docs/` of terraform-provider-null v3.2.4 as `tfplugindocs` wrote it (6 KB); crafted archives under 1 KB |
+| Integration | `TestR_TF_023_AProviderVersionShowsItsDocumentation` ([terraformlocal](../../test/integration/terraformlocal/docs_test.go)); the subtest `memberDocs` of `terraformvirtual` | 4.9 s, most of it the replica of role `api`; `memberDocs` 0.37 s [V, 2026-12-11] | archives of three pages and of one, under 1 KB; a replica of role `api` |
 | e2e | `TestTerraformRemoteModules` of the set `terraform` | 1.0 s, two `init` of 0.18 to 0.30 s; the stub's step 8 s warm, 18 s cold ([e2e.md](e2e.md#the-terraform-tests)) | the stub of `deploy/dev/terraformstub.yaml`; two `init` of one module of about 300 bytes |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery

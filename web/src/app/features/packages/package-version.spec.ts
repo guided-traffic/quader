@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -976,8 +976,82 @@ describe('The page of a version (R-UI-111)', () => {
     });
   });
 
+  describe('Terraform provider documentation', () => {
+    const groupsOf = (r: Opened) =>
+      [...r.root.querySelectorAll('[data-testid="tfdocs-index"] .tfdocs-group')].map((g) => ({
+        heading: text(g.querySelector('h3')!),
+        subcategories: [...g.querySelectorAll('h4')].map((h) => text(h)),
+        entries: [...g.querySelectorAll('a')].map((a) => text(a)),
+      }));
+
+    it('R-TF-023 a provider version with documentation opens on its index: the overview, then each kind by subcategory', async () => {
+      const r = await open({ format: 'terraform', version: '0.3.0' }, (fake) => terraformProviderDocsFixture(fake), 'acme/inventory');
+      expect(tabLabels(r)[0]).toBe('Documentation');
+      expect(text(r.root.querySelector('.tfdocs-overview a')!)).toContain('Overview');
+      expect(groupsOf(r)).toEqual([
+        { heading: 'Guides 1', subcategories: [], entries: ['Getting started'] },
+        { heading: 'Resources 3', subcategories: ['Items', 'Storage'], entries: ['inventory_tag', 'inventory_item', 'inventory_shelf'] },
+        { heading: 'Data sources 1', subcategories: ['Items'], entries: ['inventory_item'] },
+      ]);
+      // Short: no filter.
+      expect(r.root.querySelector('.tfdocs-filter')).toBeNull();
+      const link = r.root.querySelector<HTMLAnchorElement>('[data-doc="resources/item"]')!;
+      expect(link.getAttribute('href')).toContain('doc=resources%2Fitem');
+      await expectAccessible(r.root);
+    });
+
+    it('R-TF-023 a page has its own address and shows its kind, subcategory and rendered body', async () => {
+      const r = await open(
+        { format: 'terraform', version: '0.3.0', tab: 'documentation', doc: 'resources/item' },
+        (fake) => terraformProviderDocsFixture(fake),
+        'acme/inventory',
+      );
+      const page = r.root.querySelector('[data-testid="tfdocs-page"]')!;
+      expect(text(page.querySelector('.tfdocs-kind')!)).toBe('Resources Items');
+      // The page names itself in its first line: the header repeats neither its name nor its description.
+      expect(page.querySelector('.tfdocs-page-head h2')).toBeNull();
+      expect(page.querySelector('.tfdocs-description')).toBeNull();
+      expect(text(page.querySelector('.readme')!)).toContain('The page item.');
+      expect(r.fake.providerDocCalls).toEqual(['index', 'resources/item']);
+      expect(r.root.querySelector('[data-testid="tfdocs-index-link"]')!.getAttribute('href')).not.toContain('doc=');
+      await expectAccessible(r.root);
+      // A page that starts with its text gets its name in the header.
+      await set(r, { doc: 'guides/getting-started' });
+      expect(text(r.root.querySelector('.tfdocs-page-head h2')!)).toBe('Getting started');
+      await expectAccessible(r.root);
+      // A value that names no page shows the index and reads no page.
+      await set(r, { doc: 'resources/nope' });
+      expect(r.root.querySelector('[data-testid="tfdocs-index"]')).not.toBeNull();
+      expect(r.fake.providerDocCalls).toEqual(['index', 'resources/item', 'guides/getting-started']);
+    });
+
+    it('R-TF-023 a long index is filtered by name, and a filter that matches nothing says so', async () => {
+      const r = await open(
+        { format: 'terraform', version: '0.3.0', tab: 'documentation' },
+        (fake) => terraformProviderDocsFixture(fake, 20),
+        'acme/inventory',
+      );
+      const input = r.root.querySelector<HTMLInputElement>('.tfdocs-filter input')!;
+      input.value = 'shelf';
+      input.dispatchEvent(new Event('input'));
+      await settle(r.fixture);
+      expect(groupsOf(r)).toEqual([{ heading: 'Resources 1', subcategories: ['Storage'], entries: ['inventory_shelf'] }]);
+      input.value = 'nothing';
+      input.dispatchEvent(new Event('input'));
+      await settle(r.fixture);
+      expect(text(r.root.querySelector('[data-testid="tfdocs-no-match"] p')!)).toBe('No page matches the filter.');
+      await expectAccessible(r.root);
+    });
+
+    it('R-TF-023 a provider version without documentation shows no Documentation tab and asks for none', async () => {
+      const r = await open({ format: 'terraform', version: '0.3.0' }, terraformProviderFixture, 'acme/inventory');
+      expect(tabLabels(r)).not.toContain('Documentation');
+      expect(r.fake.providerDocCalls).toEqual([]);
+    });
+  });
+
   describe('Ansible Galaxy', () => {
-    const collection = (inputs: Record<string, unknown> = {}, setup?: (fake: FakePackagesApi) => void) =>
+    const collection =(inputs: Record<string, unknown> = {}, setup?: (fake: FakePackagesApi) => void) =>
       open({ format: 'ansible', version: '1.2.0', ...inputs }, (fake) => {
         ansibleFixture(fake);
         setup?.(fake);

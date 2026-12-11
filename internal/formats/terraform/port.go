@@ -27,6 +27,9 @@ type Store interface {
 	ViewRows(ctx context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error)
 	// Stored lists at most limit versions of a package a repository serves, newest first by the time they were published.
 	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// PutDocSet writes the documentation set of a provider version in tx (R-TF-023), replacing one it holds; the version's row must
+	// exist. The publish writes the set of its archive, a remote's fill the set of its upstream registry (R-TF-024).
+	PutDocSet(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, set rows.DocSet) error
 
 	// Sign makes the binary detached signatures of data (a rendered SHA256SUMS) with the keys that sign (R-TF-008, R-TF-021): the
 	// primary key's first, then the next key's while a rotation runs. The private keys are opened for this call alone and never leave

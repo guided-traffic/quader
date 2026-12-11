@@ -10,7 +10,8 @@ Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, 
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
 the format, and both go before Hugging Face (the owner, 2026-12-10: "Phase A und B vor HF"). The pipeline's state lives outside Quader
 (Q-TF-19). Built in nine packages, TF-1 to TF-9, on 2026-12-10 and 2026-12-11; the virtual repository over a remote member that
-serves modules was a tenth, TF-8b.
+serves modules was a tenth, TF-8b. A provider's documentation, published with it and shown as pages, came with TF-PDOC
+(R-TF-023, 2026-12-11); the remote's fetch of an upstream's documentation is prepared, not built (R-TF-024).
 
 This page specifies how Quader serves the registry protocols of Terraform and OpenTofu: the format `terraform` for local, remote and
 virtual repositories; how a host bound to a repository answers service discovery; how a local repository takes module archives and
@@ -96,13 +97,19 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | Network mirror: `:hostname/:namespace/:type/index.json` answers `{"versions":{"<v>":{}}}`, `:hostname/:namespace/:type/:version.json` answers `{"archives":{"<os>_<arch>":{"url","hashes"}}}` with optional `hashes`; enabled only in the CLI configuration's `provider_installation`; credentials of the mirror's host (with its port) go with the JSON requests and never with the archives; Terraform `main` takes `h1:` and `zh:` hashes alike (`providerreqs.PreferredHashes`) | the mirror protocol (both projects); source | R-TF-015 |
 | Address grammar: provider type of letters, digits and `-`, no `--`; provider namespace may also hold `_`, not first or last (new in v0.5.0); module namespace and name `^[0-9A-Za-z](?:[0-9A-Za-z-_]{0,62}[0-9A-Za-z])?$`, not lower-cased; module system `^[0-9a-z]{1,64}$` | terraform-registry-address v0.5.0 | R-TF-003, Q-TF-2 |
 | `TF_TOKEN_<host>` (Terraform 1.2.0 and later, every OpenTofu): dots as `_`, hyphens as `__`, Unicode as punycode; the variable's name has no form for a port | the CLI configuration pages; `collectCredentialsFromEnv` of both clients (`main`) | R-TF-009, Q-TF-10 |
+| A provider's documentation is the folder `docs/` of its source repository: `index.md`, `guides/`, `resources/`, `data-sources/`, `ephemeral-resources/`, `list-resources/`, `actions/`, `functions/`, one Markdown file per page named without the provider's prefix, each with a YAML front matter `page_title` (required only for a guide), `subcategory` and `description`; the legacy layout `website/docs/` with `r/`, `d/` and `*.html.markdown` or `*.html.md` is still read; the callouts `->`, `~>`, `!>` open a note or a warning; a page above 500 KB is cut | [V] 2026-12-11, one `curl` of developer.hashicorp.com/terraform/registry/providers/docs | R-TF-023, Q-TF-76, Q-TF-77 |
+| registry.terraform.io lists a version's pages in `GET /v1/providers/<ns>/<type>` under `docs` (id, title, path, slug, category, subcategory, language), hashicorp/aws 6.75.0 with 2,786 entries: resources 1,769, data-sources 687, list-resources 291, actions 12, ephemeral-resources 11, guides 11, functions 4, overview 1; 270 subcategories, the longest slug 65 characters, the longest title 73 | [V] 2026-12-11, one `curl` | R-TF-024, Q-TF-78 |
+| registry.terraform.io's v2: `GET /v2/providers/<ns>/<type>?include=provider-versions` gives the version's numeric ID; `GET /v2/provider-docs?filter[provider-version]=<id>&filter[category]=<c>&filter[language]=hcl&page[size]=100` lists pages without their content (the answer of the guides of aws 6.75.0 showed no paging links); `GET /v2/provider-docs/<doc id>` answers one page's `content` with its front matter, `category`, `slug`, `subcategory`, `title` and `truncated` (aws's overview: 46,651 bytes) | [V] 2026-12-11, one `curl` each | R-TF-024 |
+| registry.opentofu.org serves no documentation API of its own; its documentation is the static `https://api.opentofu.org/registry/docs/providers/<ns>/<type>/v<version>/index.json` (aws 6.75.0: 793,405 bytes, groups `index`, `resources` 1,769, `datasources` 687, `functions` 4, `guides` 11, no ephemeral or list resources and no actions; each entry `name`, `title`, `subcategory`, `description`, `edit_link` into a fork at the tag; the version's `license` and `incompatible_license`) and one page as `…/v<version>/<kind>/<name>.md` (`text/markdown`, with its front matter) | [V] 2026-12-11, one `curl` each | R-TF-024 |
 | OSV's list of ecosystems (49 entries on 2026-12-10) names no Terraform or OpenTofu ecosystem; endoflife.date has `terraform` and `opentofu` products | `curl` of `ecosystems.txt` and `/api/v1/products/<p>` | Q-TF-16, Q-TF-17 |
 
 Not verified: that the Terraform 1.5.7 binary accepts Quader's signature (its library does, above; the e2e set proves the binary, R-TF-008);
 that `terraform init` never runs the provider's
 executable (the e2e set's tiny provider proves it); the name of the executable inside a provider zip that each client accepts beyond the
 prefix `terraform-provider-<type>`; the current text of registry.terraform.io's terms (its page is a script application; Q-TF-13 rests
-on secondary quotes of 2023); which client log level prints a grant-bearing URL (H-2961).
+on secondary quotes of 2023); which client log level prints a grant-bearing URL (H-2961). [NV]: whether the v2 list of provider-docs
+pages past 100 entries (the resources of aws), whether api.opentofu.org bounds its requests, and the terms of either for a copy of the
+documentation (R-TF-024).
 
 </details>
 
@@ -316,6 +323,7 @@ Status: **Built** (TF-4, the e2e set's provider cases TF-5, the upload through a
 | `terraform-provider-<type>_<version>_manifest.json` | no | `metadata.protocol_versions`; without the file, `["5.0"]` |
 | `terraform-provider-<type>_<version>_SHA256SUMS` | no | compared with Quader's digests, then kept |
 | `terraform-provider-<type>_<version>_SHA256SUMS.sig` | no, and only with the file above | the publisher's signature, kept (R-TF-008) |
+| `terraform-provider-<type>_<version>_docs.tar.gz` | no | the provider's documentation (R-TF-023), kept below `publisher/` |
 
 - `<version>` in the file names is the path's version without a leading `v`; another file name answers `422`.
 - Each zip is untrusted input (`untrusted.NewZip`): a regular file at its root whose name starts with `terraform-provider-<type>` (the
@@ -334,7 +342,7 @@ Status: **Built** (TF-4, the e2e set's provider cases TF-5, the upload through a
 - Action `deploy` on every stored path; `201` with
   `{"namespace","type","version","protocols":[…],"platforms":[{"os","arch","filename","zh":"zh:<hex>","h1":"h1:…"}],"keyId"}`, the
   platforms sorted by file name and `keyId` the 64-bit ID of the key that signed. The same zips again answer `200` with the stored
-  version's answer; a version without a primary key (a repository that was not created through the creation hook) is `409` `conflict`.
+  version's answer, with the same documentation archive or again without one (Q-TF-80); a version without a primary key (a repository that was not created through the creation hook) is `409` `conflict`.
 
 Acceptance criteria:
 
@@ -356,6 +364,7 @@ Acceptance criteria:
   bytes `409` `terraform_version_exists`, a body that is no zip `422` `terraform_invalid_archive`, a `SHA256SUMS` that does not match `422`
   `terraform_checksums_mismatch`); e2e: `TestTerraformProviders` (TF-5, see R-TF-007), whose release directory the publish snippet
   uploads unchanged.
+- **Built** (TF-PDOC, the documentation's part): see R-TF-023.
 
 ### R-TF-007 · Provider registry protocol
 Priority: **P2** · Covers: PKG-TF-007
@@ -596,6 +605,10 @@ Acceptance criteria:
   `providersWritten` and `providersSkipped`. Unit: `TestR_TF_011_TheReindexGroupsAProviderVersionsFiles`; integration:
   `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` of `terraformlocal` (the rows of a version deleted in the
   database and rebuilt, the download answer and its signature read again).
+- **Built** (TF-PDOC, the documentation): a provider version's documentation set goes with its row (R-TF-023): the trash keeps it for the
+  restore, the delete removes it (`ON DELETE CASCADE` from `tf_versions`), and the reindex writes a set that is missing from the stored
+  archive `publisher/…_docs.tar.gz` (`providersWritten` counts it). Unit: `TestR_TF_023_TheTrashKeepsTheDocumentation`; integration:
+  `TestR_TF_023_AProviderVersionShowsItsDocumentation` of `terraformlocal` (the reindex and the delete).
 
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
@@ -653,6 +666,8 @@ Acceptance criteria:
   install through it and the answers of the mirror), and the local class's sections name the class local.
   `TestR_TF_012_TheSetupOfATerraformRepository` (unit, a remote's case), the kit's guide check for both classes and
   `TestTerraformMirror` (e2e `terraform`, which runs them unchanged).
+- **Built** (TF-PDOC): `<client>.publish.provider` takes `dist/*_docs.tar.gz` too where the directory has it; the guide's publish section
+  says in one line how the archive is made (`tar -czf … docs` after `tfplugindocs generate`) and what refuses it.
 
 ### R-TF-013 · Screens
 Priority: **P2** · Covers: PKG-TF-001
@@ -707,6 +722,9 @@ Acceptance criteria:
   change that runs shows the spinner. Render `repository-terraform-keys` (the administrator: folded, opened, the import form, a next key
   with three versions left, one with none, the promotion's confirmation; the next key put into the real answer in the browser); it is not
   in the budget, so it renders when the format's code changed and every night.
+- **Built** (TF-PDOC, the documentation): a provider version with documentation has the tab **Documentation**, first (R-TF-023); one
+  without shows nothing of it. Renders `package-version-terraform-provider-docs` (the index) and
+  `package-version-terraform-provider-doc-page` (a resource's page), English and German; not in the budget.
 
 ### R-TF-014 · The test suites
 Priority: **P2** · Covers: quader-only
@@ -975,6 +993,8 @@ Acceptance criteria:
   name, a module when the upstream names no modules.v1) is "not served" (repositories-and-proxy.md Q-REPO-538).
 - **Built** (TF-8, tests): `TestR_TF_020_AVirtualRepository` of [test/integration/terraformvirtual](../../../test/integration/terraformvirtual),
   one subtest per rule; the unit tests `TestR_TF_020_*` and the kit's check 5.
+- **Built** (TF-PDOC): a provider version's documentation read through a virtual repository is the set of the member its route takes
+  for the version (R-TF-023); the subtest `memberDocs` (a version of `tf-b` alone, read on the replica of role `api`).
 
 ### R-TF-021 · Key rotation
 Priority: **P2** · Covers: PKG-TF-010
@@ -1083,6 +1103,102 @@ Acceptance criteria:
   `TestR_TF_017_ARemotesGitHubModules` of `terraformremote` (the stub's archives carry a README below their top directory). The seed's
   module (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)) has a README with a usage block and two tables.
 
+### R-TF-023 · A provider's documentation, published with it and shown as pages
+Priority: **P2** · Covers: quader-only
+
+Status: **Built** (TF-PDOC).
+
+A provider's zip holds only its executable; the public registries build their documentation pages from the folder `docs/` of the
+provider's source, which neither protocol carries. A local repository takes that folder with the publish and shows it with the version.
+
+```mermaid
+flowchart LR
+  A["tfplugindocs generate<br/>tar -czf …_docs.tar.gz docs"] --> B["PUT upload/providers/…<br/>optional part …_docs.tar.gz"]
+  B --> C{"untrusted reader<br/>(providerdocs)"}
+  C -- refused --> D["422 terraform_invalid_docs<br/>nothing stored"]
+  C -- pages --> E["one transaction: version,<br/>files, tf_doc_sets, tf_doc_pages"]
+  E --> F["getTerraformProviderDocs<br/>getTerraformProviderDocPage"]
+  F --> G["tab Documentation:<br/>index, page per address"]
+```
+
+- **The part.** `terraform-provider-<type>_<version>_docs.tar.gz`, a gzip-compressed tar of `docs/` as `tfplugindocs` writes it
+  ([Q-TF-76](#q-tf-76--the-documentation-is-one-targz-part-of-the-publish)), optional, at most one. It is kept as the publisher's file
+  `publisher/…_docs.tar.gz`, which no route serves, and read again by the reindex.
+- **The reader** ([providerdocs](../../../internal/formats/terraform/providerdocs/read.go)) is untrusted input: the bounded tar reader of
+  R-ARCH-027; no link, no absolute name, no `..`, no name deeper than 16 segments, no control character; at most 64 MiB uploaded, 10,000
+  entries, 16 MiB per file, 64 MiB of Markdown and 5,000 pages
+  ([Q-TF-79](#q-tf-79--the-bounds-are-those-of-the-largest-provider-and-the-registrys-cut)). It takes `docs/index.md` and the Markdown
+  files of `guides/`, `resources/`, `data-sources/`, `ephemeral-resources/`, `list-resources/`, `actions/` and `functions/`, and the legacy
+  `website/docs/` only when `docs/` holds no page
+  ([Q-TF-77](#q-tf-77--the-legacy-layout-is-read-when-docs-holds-no-page)); every other file is passed over and counted (`ignored`). A
+  structure it refuses, or an archive without a page, answers `422` `terraform_invalid_docs` with the rule; a bound crossed `413`; the
+  version is not published.
+- **A page** is its kind (the registries' category), its slug (the file name without extension), the front matter's `page_title`,
+  `subcategory` and `description` (bounded to 512, 256 and 4,096 bytes, one line), and the Markdown after it, cut at 500 KB as the
+  registries cut it (`truncated`).
+- **The stored set** ([Q-TF-78](#q-tf-78--the-set-is-a-head-row-and-a-row-per-page-whatever-its-source)) is `tf_doc_sets` (`source`
+  `publish` or `registry`, the counts, `built_at`) and `tf_doc_pages`, written in the publish's transaction, keyed by the version and
+  removed with its row; delete, restore and reindex carry it (R-TF-011). Nothing in it depends on the source: R-TF-024 writes the same.
+- **A re-publish** of the same zips is the same version only with the same archive, or again without one
+  ([Q-TF-80](#q-tf-80--a-re-publish-is-the-same-version-only-with-the-same-documentation)).
+- **The operations** of the screens, both `x-quader-part: wiki`
+  ([Q-TF-81](#q-tf-81--the-documentation-is-wiki-content)), on the roles `web` and `api`:
+  `GET /api/v1/packages/{packageId}/versions/{version}/provider-docs` (`getTerraformProviderDocs`): the index, the overview first, then
+  guides, resources, data sources, ephemeral resources, list resources, actions and functions, each by subcategory (none first, then by
+  name) and by slug; an entry names what a configuration writes (`<type>_<slug>` of a resource-like page, the slug of a function).
+  `…/provider-docs/{kind}/{slug}` (`getTerraformProviderDocPage`): one page rendered by the README renderer of R-UI-008 (sanitized,
+  external images as links), the callouts `->`, `~>`, `!>` as quotes, with a strong `ETag`. A version without a set, a repository whose
+  wiki the caller may not read and a page the set does not hold answer `404`. `?repository=` names the repository; a virtual one is read
+  from the member its route takes for the version (R-TF-020), as Ansible's documentation is (R-ANS-036).
+- **The version details** carry `metadata.providerDocs` (`source`, `pages`), wiki content too, so the page shows its tab without a
+  probing request.
+- **The screen** ([terraform-docs.ts](../../../web/src/app/views/packages/terraform-docs.ts),
+  [Q-TF-83](#q-tf-83--one-column-the-index-or-a-page-each-with-its-address)): the tab **Documentation**, first, only when the version
+  announces a set. The index is one column that grows the page; from 12 pages on a filter by name stands above it. A page has its own
+  address, `?tab=documentation&doc=<kind>/<slug>`, with a link back to the index.
+- **The search** does not find a provider by a resource's name
+  ([Q-TF-82](#q-tf-82--the-search-does-not-find-a-provider-by-a-resources-name)).
+
+Acceptance criteria:
+
+- The reader's layouts, every refusal, the cut and the ignored count with a fixture the real tool made; the grouping of the index
+  (unit).
+- A publish with documentation answers the index and a page, also on a replica of role `api`; one without answers none; a broken archive
+  answers `422` and stores nothing; delete and reindex carry the set (integration area `terraformlocal`); a virtual repository reads its
+  member's set (`terraformvirtual`).
+- The tab, the index, the filter and a page (web unit); both schemes, wide and narrow, English and German (renders).
+
+- **Built** (TF-PDOC): [providerdocs](../../../internal/formats/terraform/providerdocs) (the reader, the front matter, the callouts, the
+  index), the part in [provider_files.go](../../../internal/formats/terraform/provider_files.go) and
+  [provider_upload.go](../../../internal/formats/terraform/provider_upload.go), the set's write in
+  [hooks.go](../../../internal/formats/terraform/hooks.go) and [docs.go](../../../internal/formatdata/terraform/docs.go), migration
+  `00236_terraform_provider_docs.sql`, the operations in [terraform_docs.go](../../../internal/api/v1/terraform_docs.go), the tab in
+  [terraform-docs.ts](../../../web/src/app/views/packages/terraform-docs.ts). Fixture: the `docs/` of hashicorp/terraform-provider-null
+  v3.2.4, generated by `tfplugindocs` ([testdata](../../../internal/formats/terraform/providerdocs/testdata/README.md)). Unit:
+  `TestR_TF_023_*` of `providerdocs`, `TestR_TF_023_APublishCarriesItsDocumentation`, `TestR_TF_023_TheTrashKeepsTheDocumentation` and the
+  kit's wiki check (check 15) over a publish with documentation; web: `terraform-docs-model.spec.ts` and the cases `R-TF-023` of
+  `package-version.spec.ts`; integration: `TestR_TF_023_AProviderVersionShowsItsDocumentation` (`terraformlocal`) and `memberDocs`
+  (`terraformvirtual`).
+
+### R-TF-024 · A remote fetches its provider's documentation
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built (a later package)**. Prepared: the stored shape of R-TF-023, `source` `registry`, and the facts of the research table.
+
+- **What.** For a provider version a remote filled (R-TF-016), the documentation its upstream serves: registry.terraform.io's v2
+  `provider-docs` (a list per category, then one request per page), registry.opentofu.org's static `index.json` and one `.md` per page.
+- **When.** After the fill of the version, as a job of the queue `index`, never on the install's path; bounded in requests (pages of the
+  version at most 5,000, Q-TF-79) and bytes (500 KB a page), paced against the upstream.
+- **What is shown.** The same tab and operations, `source` `registry`; a version whose set is not fetched yet, or only in part, says so,
+  and a page the upstream does not serve is not in the index.
+- **Patterns and terms.** A remote's include and exclude patterns decide which versions are fetched, as they decide the fill
+  (R-TF-019); the upstream's terms decide whether a copy may be kept at all (Q-TF-13).
+
+Open questions: one request per page means about 2,800 requests for hashicorp/aws on registry.terraform.io; whether a page is fetched
+only when it is opened, and kept then; whether the v2 list pages past 100 entries; whether the OpenTofu registry's terms or its license
+fields (`incompatible_license`) bound the copy; whether a virtual repository's set may come from a remote member when a local member holds
+the version without one.
+
 ## Test plan
 
 Each behaviour once, at the cheapest tier that shows it (CLAUDE.md, "Tests stay runnable"). Estimated seconds are [I] until the
@@ -1097,6 +1213,7 @@ packages measure them; payloads are bytes to kilobytes.
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
 | e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version with its README, provider version | one module, one provider | at most 12 pairs |
+| Unit, `providerdocs`; integration `terraformlocal`, `terraformvirtual` | the documentation's reader, index, publish, wiki rule, reindex, delete, virtual member (R-TF-023) | the null provider's `docs/` (6 KB), archives under 1 KB | under 1; 4.9 and 0.4 measured |
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
   but does not run it (`TestTerraformProviders`).
@@ -1183,6 +1300,8 @@ code by tests; the decision IDs below are reserved for those edits:
 - **Remotes.** A remote verifies the upstream's signature before it stores a provider; it cannot verify a module, for which the
   registries announce no digest, and it does not fetch module locations outside GitHub: both gaps are on the security page
   ([H-2965, H-2963](../../security/terraform.md#what-this-does-not-cover)).
+- **Documentation.** The archive is untrusted input, read by the bounded reader; its Markdown is rendered by the README renderer and is
+  wiki content (R-TF-023, [security page](../../security/terraform.md)).
 - **Dependency confusion.** An address names its host, so a local provider and a public provider of the same name are distinct to the
   client; inside one virtual repository, claims and the shadowing check decide (R-TF-020).
 
@@ -1926,6 +2045,97 @@ Status: **Decided by the development agent** (TF-DOC) — selected from the opti
 | (c) Read on the first README read and store it | A lazy fill | A write on a read path | No job to start | A read that writes; the replica of the role `api` would write rows |
 
 **Choice:** (a). **Applied in the spec:** R-TF-022, R-TF-011.
+
+### Q-TF-76 · The documentation is one tar.gz part of the publish
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `terraform-provider-<type>_<version>_docs.tar.gz`, tar.gz only (chosen) | One part named in the release's naming | One reader | `tar -czf … docs` is on every runner; the reader of the module archives is the same kind; the stored file is read again by the reindex | A zip-only toolchain packs with tar |
+| (b) zip and tar.gz | Two names | Two readers, two refusal sets | Either tool | Twice the untrusted surface for one folder |
+| (c) The Markdown files as parts of their own | No archive | A part per page, hundreds for a large provider | No archive | Multipart of thousands of parts; no layout |
+
+**Choice:** (a). **Applied in the spec:** R-TF-006, R-TF-023.
+
+### Q-TF-77 · The legacy layout is read when docs holds no page
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Read `website/docs/` (`r/`, `d/`, `guides/`, `functions/`, `*.html.markdown`, `*.html.md`) when `docs/` holds no page (chosen) | The registries' order | Two folder maps in one reader | A provider that never moved (hashicorp/aws) publishes as it is | Two layouts in one archive: `docs/` wins, the other's files count as ignored |
+| (b) `docs/` only | One layout | — | Smaller | The largest providers keep the legacy layout |
+
+**Choice:** (a). **Applied in the spec:** R-TF-023.
+
+### Q-TF-78 · The set is a head row and a row per page, whatever its source
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `tf_doc_sets` (source, counts) and `tf_doc_pages` (kind, slug, title, subcategory, description, body), kinds the registries' categories (chosen) | Rows keyed by the version, cascading from `tf_versions` | One table more than (b) | A page is one indexed read; the index reads no body; a remote writes the same rows with `source` `registry` | Bodies in the database: about 1 KB to 500 KB a page |
+| (b) Keep the archive only and read a page out of it | No rows | Every read unpacks | No duplicate | A remote has no archive; a read of a page reads the archive |
+| (c) One JSON document per version | One row | Small | One write | A page read loads the whole set (aws: tens of MB) |
+
+**Choice:** (a). **Applied in the spec:** R-TF-023, R-TF-024.
+
+### Q-TF-79 · The bounds are those of the largest provider and the registry's cut
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) 64 MiB uploaded, 10,000 entries, 5,000 pages, 16 MiB a file, 64 MiB of Markdown, depth 16; a page cut at 500 KB (chosen) | hashicorp/aws 6.75.0 has 2,786 pages (registry.terraform.io, 2026-12-11) | — | Room for the largest provider; the cut is the registries' | A larger set is refused, not cut |
+| (b) Cut the set at a page count | Keep the first pages | — | Never refuses | An index that silently lacks pages |
+
+**Choice:** (a). **Applied in the spec:** R-TF-023.
+
+### Q-TF-80 · A re-publish is the same version only with the same documentation
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `200` when the zips and the archive's SHA-256 (attribute `docs`) are the same, or both have none; else `409` `terraform_version_exists` (chosen) | The documentation is part of the sealed version | One attribute | Immutable like the zips; a retry of the same release passes | Documentation cannot be added to a published version |
+| (b) Ignore the archive on a re-publish | — | — | A retry without docs passes | The stored set differs from what the request sent |
+
+**Choice:** (a). **Applied in the spec:** R-TF-006, R-TF-023.
+
+### Q-TF-81 · The documentation is wiki content
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Wiki content: the operations `x-quader-part: wiki`, `metadata.providerDocs` a wiki member, the format's fact `Wiki` (chosen) | R-AUTHZ-034's rule for documentation | None: the core's check | One rule for every format's documentation; a repository with a private wiki keeps it private | A reader of the version who may not read the wiki sees no tab |
+| (b) The version's read permission | Readable with the artifacts | — | Simpler | A second rule beside R-AUTHZ-034 |
+
+**Choice:** (a). The wiki's visibility is at most the artifacts' (R-AUTHZ-034), so a reader of a public repository reads both unless
+its wiki was set lower. **Applied in the spec:** R-TF-023.
+
+### Q-TF-82 · The search does not find a provider by a resource's name
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Not built (chosen) | The package search finds a provider by its name, as before | — | No leak | `aws_s3_bucket` does not find hashicorp/aws |
+| (b) The view adapter's `Find` matches the slugs | One query | Small | Found by a resource | `Find`'s answer is intersected with what the caller may read, not with the wiki: a name of a private wiki would find its version (R-AUTHZ-034) |
+
+**Choice:** (a), until the core's search intersects with the wiki permission. **Applied in the spec:** R-TF-023.
+
+### Q-TF-83 · One column: the index or a page, each with its address
+
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The index grows the page; a page replaces it, addressed by `doc=<kind>/<slug>` (chosen) | One column | — | One scrollbar (R-UI-215) for an index of thousands of pages; every page a link | The index is one step away while a page is read |
+| (b) The two panes of Ansible's documentation | A tree beside the page | — | The tree stays in view | The tree pane scrolls by itself |
+
+**Choice:** (a). **Applied in the spec:** R-TF-023.
 
 ## What this does not cover
 

@@ -16485,6 +16485,103 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/packages/{packageId}/versions/{version}/provider-docs:
+    parameters:
+      - $ref: "#/components/parameters/PackageId"
+      - $ref: "#/components/parameters/PackageVersionPath"
+    get:
+      operationId: getTerraformProviderDocs
+      tags: [packages]
+      summary: Read the index of a Terraform provider version's documentation
+      description: |
+        The index of the documentation of a visible Terraform provider version (formats/terraform.md R-TF-023): its source, the number of
+        its pages and of the files of its source that are no page, and its pages grouped as the public registries group them, the kinds
+        in the order overview, guides, resources, data sources, ephemeral resources, list resources, actions, functions, each by
+        subcategory. The documentation is the wiki part of the repository (R-AUTHZ-034): a caller who may not read the wiki, a version that
+        is not visible and a version without documentation get the answer of a version that does not exist. `repository` selects the
+        repository (`<projectKey>/<repoKey>`); without it the first repository the caller may read that holds the version with
+        documentation is used, local before remote. A virtual repository is resolved to the member that serves the version. The answer
+        names the repository it was read from. A read never queries an upstream.
+      x-quader-permission:
+        public: true
+      x-quader-part: wiki
+      parameters:
+        - $ref: "#/components/parameters/DocRepository"
+      responses:
+        "200":
+          description: The index.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerraformProviderDocIndex"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}:
+    parameters:
+      - $ref: "#/components/parameters/PackageId"
+      - $ref: "#/components/parameters/PackageVersionPath"
+      - name: kind
+        in: path
+        required: true
+        description: The kind of the page, as the index names it.
+        schema:
+          $ref: "#/components/schemas/TerraformProviderDocKind"
+      - name: slug
+        in: path
+        required: true
+        description: The name of the page within its kind, as the index names it.
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
+    get:
+      operationId: getTerraformProviderDocPage
+      tags: [packages]
+      summary: Read one page of a Terraform provider version's documentation
+      description: |
+        One page of the documentation of a visible Terraform provider version as sanitized HTML, rendered as the README operation renders
+        a README (R-TF-023, R-API-029, R-UI-008): external images are replaced by links, and the registry's callouts (`->`, `~>`, `!>`)
+        are quotes. A page the index does not list is `404`, and so is every page the wiki rule of the index refuses. The `ETag` is a strong
+        tag over the source, the renderer version and the image policy.
+      x-quader-permission:
+        public: true
+      x-quader-part: wiki
+      parameters:
+        - $ref: "#/components/parameters/DocRepository"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The page.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerraformProviderDocPage"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -40038,6 +40135,8 @@ components:
           properties:
             docs:
               $ref: "#/components/schemas/PackageVersionDocs"
+            providerDocs:
+              $ref: "#/components/schemas/TerraformProviderDocHead"
           description: |
             Format-specific, owned by the format page; a member that does not apply is absent, and every value is text a publisher or
             an upstream wrote. The screens show them in the blocks of R-UI-221. A deprecation is `deprecation` of the version, not a
@@ -40063,6 +40162,9 @@ components:
               range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
               wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
               `role`.
+            - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
+              `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
+              caller who may not read the wiki of the repository and for a version without documentation).
             - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042): `digest`, `mediaType`, `size`, `artifactType`, `kind`,
               `platforms`, `attestations`, the facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`,
               `repositoryUrl`, `revision`, `created`, `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held
@@ -40145,6 +40247,19 @@ components:
           description: |
             Whether the repository the documentation is read from keeps a changelog of the version (formats/ansible.md R-ANS-053), in
             every state: the file operation answers it under the name `changelog` also while the state is `none`.
+    TerraformProviderDocHead:
+      type: object
+      additionalProperties: false
+      required: [source, pages]
+      description: |
+        The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
+        that the page shows its tab without a probing request.
+      properties:
+        source:
+          $ref: "#/components/schemas/TerraformProviderDocSource"
+        pages:
+          type: integer
+          format: int32
     PackageVersionContents:
       type: object
       additionalProperties: false
@@ -40751,6 +40866,111 @@ components:
           type: integer
           format: int32
           description: The number of external images replaced by links.
+    TerraformProviderDocKind:
+      type: string
+      enum: [overview, guides, resources, data-sources, ephemeral-resources, list-resources, actions, functions]
+      description: A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
+    TerraformProviderDocSource:
+      type: string
+      enum: [publish, registry]
+      description: Where a documentation set came from; `publish` is the archive the publish carried, `registry` an upstream registry's (R-TF-024).
+    TerraformProviderDocIndex:
+      type: object
+      additionalProperties: false
+      required: [repository, source, pages, ignored, builtAt, groups]
+      description: The index of a provider version's documentation (R-TF-023).
+      properties:
+        repository:
+          type: string
+          description: The repository the documentation was read from, `<projectKey>/<repoKey>`.
+        source:
+          $ref: "#/components/schemas/TerraformProviderDocSource"
+        pages:
+          type: integer
+          format: int32
+        ignored:
+          type: integer
+          format: int32
+          description: The files of the source that are no page (another folder or extension, a second file of a page).
+        builtAt:
+          type: string
+          format: date-time
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/TerraformProviderDocGroup"
+    TerraformProviderDocGroup:
+      type: object
+      additionalProperties: false
+      required: [kind, count, subcategories]
+      properties:
+        kind:
+          $ref: "#/components/schemas/TerraformProviderDocKind"
+        count:
+          type: integer
+          format: int32
+        subcategories:
+          type: array
+          description: The pages without a subcategory first (`name` empty), then the subcategories by name.
+          items:
+            $ref: "#/components/schemas/TerraformProviderDocSubcategory"
+    TerraformProviderDocSubcategory:
+      type: object
+      additionalProperties: false
+      required: [name, entries]
+      properties:
+        name:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TerraformProviderDocEntry"
+    TerraformProviderDocEntry:
+      type: object
+      additionalProperties: false
+      required: [slug, title, name]
+      properties:
+        slug:
+          type: string
+          description: The page's name within its kind, its address below `provider-docs/<kind>/`.
+        title:
+          type: string
+          description: The front matter's `page_title`; empty without one.
+        name:
+          type: string
+          description: |
+            The name a configuration writes the page's subject by: `<type>_<slug>` of a resource, a data source, an ephemeral resource, a
+            list resource or an action, the function's name; empty for a guide and the overview.
+    TerraformProviderDocPage:
+      type: object
+      additionalProperties: false
+      required: [repository, kind, slug, title, name, subcategory, description, html, truncated, externalImagesBlocked]
+      description: One page of a provider version's documentation (R-TF-023).
+      properties:
+        repository:
+          type: string
+        kind:
+          $ref: "#/components/schemas/TerraformProviderDocKind"
+        slug:
+          type: string
+        title:
+          type: string
+        name:
+          type: string
+        subcategory:
+          type: string
+        description:
+          type: string
+          description: The front matter's `description`, as text.
+        html:
+          type: string
+          description: The page's Markdown as sanitized HTML.
+        truncated:
+          type: boolean
+          description: The page was cut at the source's bound of 500 KB, or the rendered HTML exceeded a limit of R-UI-008.
+        externalImagesBlocked:
+          type: integer
+          format: int32
     ClientSnippet:
       type: object
       description: |

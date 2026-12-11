@@ -1705,12 +1705,40 @@ async function publishModules(ctx: APIRequestContext, auth: Record<string, strin
  * each holding the provider's executable at its root, and the manifest that names the plugin protocol. Quader writes and signs the
  * `SHA256SUMS`, so the version page shows its key ID and each platform's hashes.
  */
+/**
+ * The documentation of the seeded provider as tfplugindocs lays out `docs/` (R-TF-023): the overview with a callout, a guide, resources in
+ * two subcategories, a data source and a function; about 2 KB.
+ */
+function providerDocs(type: string): Buffer {
+  const page = (title: string, subcategory: string, description: string, body: string) =>
+    Buffer.from(
+      `---\npage_title: "${title}"\n${subcategory ? `subcategory: "${subcategory}"\n` : ''}description: |-\n  ${description}\n---\n\n${body}\n`,
+    );
+  const resource = (name: string, what: string, sub: string, kind = 'Resource') =>
+    page(`${type}_${name} ${kind} - ${type}`, sub, what, `# ${type}_${name} (${kind})\n\n${what}\n\n## Example Usage\n\n\`\`\`terraform\n` +
+      `resource "${type}_${name}" "example" {\n  name = "example"\n}\n\`\`\`\n\n## Schema\n\n### Required\n\n- \`name\` (String) The name.\n\n` +
+      `### Read-Only\n\n- \`id\` (String) The identifier.`);
+  return tarGz([
+    ['docs/index.md', page(`Provider: ${type}`, '', `The ${type} provider manages the items of an inventory.`,
+      `# ${type} Provider\n\nThe provider manages the items, shelves and tags of an inventory.\n\n` +
+      `-> The provider reads its token from \`INVENTORY_TOKEN\`.\n\n## Example Usage\n\n\`\`\`terraform\nprovider "${type}" {}\n\`\`\``)],
+    ['docs/guides/getting-started.md', page('Getting started', '', 'The first item of an inventory.', '# Getting started\n\nCreate a shelf, then an item on it.')],
+    ['docs/resources/item.md', resource('item', 'Manages one item of the inventory.', 'Items')],
+    ['docs/resources/item_label.md', resource('item_label', 'Prints the label of an item.', 'Items')],
+    ['docs/resources/shelf.md', resource('shelf', 'Manages a shelf that holds items.', 'Storage')],
+    ['docs/resources/tag.md', resource('tag', 'Manages a tag of items.', '')],
+    ['docs/data-sources/item.md', resource('item', 'Reads one item of the inventory.', 'Items', 'Data Source')],
+    ['docs/functions/sku.md', page('sku function - inventory', '', 'Formats a stock keeping unit.', '# function: sku\n\nFormats a stock keeping unit.')],
+  ]);
+}
+
 async function publishProvider(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
   const p = terraformProvider;
-  const type = p.name.split('/')[1];
+  const type = p.name.split('/')[1] ?? p.name;
   const file = (name: string, buffer: Buffer, mimeType: string) => ({ name, mimeType, buffer });
   const multipart: Record<string, ReturnType<typeof file>> = {
     manifest: file(`terraform-provider-${type}_${p.version}_manifest.json`, Buffer.from('{"version":1,"metadata":{"protocol_versions":["6.0"]}}'), 'application/json'),
+    docs: file(`terraform-provider-${type}_${p.version}_docs.tar.gz`, providerDocs(type), 'application/gzip'),
   };
   for (const platform of p.platforms) {
     const zip = zipArchive([{ name: `terraform-provider-${type}_v${p.version}`, data: Buffer.from(`#!/bin/sh\necho ${type} ${platform}\n`) }]);
@@ -1718,8 +1746,17 @@ async function publishProvider(ctx: APIRequestContext, auth: Record<string, stri
   }
   const url = `/api/terraform/${otherProject}/${p.repo}/upload/providers/${p.name}/${p.version}`;
   const res = await patient(() => ctx.put(url, { multipart, headers: auth }));
-  // The same files again answer 200, other bytes of a version that exists 409 (R-TF-006).
+  // The same files again answer 200, other bytes of a version that exists 409 (R-TF-006). The seed's files are the same bytes on every
+  // run, so a 409 is an instance seeded before the documentation: its version stays sealed without it, and the documentation's screens
+  // find no tab until the instance is purged.
   await expectStatus(res, [200, 201, 409], `terraform publish ${p.name} ${p.version}`);
+  if (res.status() === 409) {
+    console.warn(
+      `seed: ${p.name} ${p.version} was seeded before its documentation and keeps the version without it; ` +
+        'the screens package-version-terraform-provider-docs and -doc-page fail until the instance is purged ' +
+        '(make ui-dev-down UI_INSTANCE=<n> PURGE=1)',
+    );
+  }
 }
 
 /**

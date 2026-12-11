@@ -1,0 +1,181 @@
+package v1
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/providerdocs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/packages/readme"
+	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// The documentation operations of a Terraform provider version (formats/terraform.md R-TF-023): the index and one page. Both are wiki
+// content (x-quader-part: wiki, R-AUTHZ-034), read rows only and never an upstream. The repository is resolved as the Ansible
+// documentation's is (docsCandidates): the one the query names, a virtual one by the member its route for the version takes, or the
+// first that holds the version, local before remote; the first of them whose wiki the caller may read and that holds a set answers.
+
+// TerraformDocStore is the part of the Terraform data port the documentation operations read.
+type TerraformDocStore interface {
+	DocHead(ctx context.Context, repoID int64, name, ver string) (rows.DocHead, bool, error)
+	DocIndex(ctx context.Context, repoID int64, name, ver string) (rows.DocIndex, bool, error)
+	DocPage(ctx context.Context, repoID int64, name, ver, kind, slug string) (rows.DocPage, bool, error)
+}
+
+// providerDocsRead is a documentation read resolved to one repository.
+type providerDocsRead struct {
+	st        TerraformDocStore
+	readme    *readme.Renderer
+	name, ver string
+	repo      repository.Repository
+}
+
+// resolveProviderDocs finds the repository a read of a provider version's documentation is answered from. A version the caller cannot
+// see, a format other than Terraform, a repository whose wiki the caller may not read and a version without documentation are all the
+// 404 of a version that does not exist.
+func (s *Server) resolveProviderDocs(r *http.Request, id gen.PackageId, version gen.PackageVersionPath, repoParam *gen.DocRepository) (*providerDocsRead, error) {
+	ps, err := s.packageServices()
+	if err != nil {
+		return nil, err
+	}
+	st := s.o.TerraformDocs
+	if st == nil {
+		return nil, unavailable("The Terraform provider documentation")
+	}
+	format, name, ok := view.ParseID(id)
+	if !ok || format != "terraform" {
+		return nil, docsNotFound()
+	}
+	ctx, scopeOf, err := s.packageScopes(r, ps)
+	if err != nil {
+		return nil, err
+	}
+	sc, err := scopeOf(view.ScopeRequest{Formats: []string{format}, ExactName: name})
+	if err != nil {
+		return nil, err
+	}
+	d, found, err := ps.View.Version(ctx, sc, format, name, version)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, docsNotFound()
+	}
+	held := map[qname.Repo]string{}
+	for _, e := range d.Repositories {
+		held[e.Repo] = e.Class
+	}
+	cands, err := s.docsCandidates(ctx, ps, held, repoParam, name, version)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cands {
+		// The wiki of the repository the documentation would come from (R-AUTHZ-034): the caller's read scope decides, without an audit
+		// event.
+		if !sc.MayReadWiki(c.Name, name, version) {
+			continue
+		}
+		if _, has, err := st.DocHead(ctx, c.NumericID(), name, version); err != nil {
+			return nil, err
+		} else if has {
+			return &providerDocsRead{st: st, readme: ps.Readme, name: name, ver: version, repo: c}, nil
+		}
+	}
+	return nil, docsNotFound()
+}
+
+// providerType is the type of a provider's package name, the prefix of its resources: the last segment of "<ns>/<type>" or of a
+// mirrored provider's "<hostname>/<ns>/<type>".
+func providerType(name string) string { return name[strings.LastIndexByte(name, '/')+1:] }
+
+// GetTerraformProviderDocs implements GET /api/v1/packages/{packageId}/versions/{version}/provider-docs (R-TF-023).
+func (s *Server) GetTerraformProviderDocs(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath, params gen.GetTerraformProviderDocsParams) {
+	d, err := s.resolveProviderDocs(r, id, version, params.Repository)
+	var idx rows.DocIndex
+	found := false
+	if err == nil {
+		idx, found, err = d.st.DocIndex(r.Context(), d.repo.NumericID(), d.name, d.ver)
+	}
+	if err == nil && !found {
+		err = docsNotFound()
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getTerraformProviderDocs"))
+		return
+	}
+	out := gen.TerraformProviderDocIndex{
+		Repository: repoName(d.repo), Source: gen.TerraformProviderDocSource(idx.Source), BuiltAt: idx.BuiltAt,
+		Pages: int32(min(idx.Pages, 1<<30)), Ignored: int32(min(idx.Ignored, 1<<30)), //nolint:gosec // bounded
+		Groups: []gen.TerraformProviderDocGroup{},
+	}
+	for _, g := range providerdocs.Index(idx.Entries, providerType(d.name)) {
+		og := gen.TerraformProviderDocGroup{
+			Kind: gen.TerraformProviderDocKind(g.Kind), Count: int32(min(g.Count, 1<<30)), //nolint:gosec // bounded
+			Subcategories: make([]gen.TerraformProviderDocSubcategory, 0, len(g.Subcategories)),
+		}
+		for _, sub := range g.Subcategories {
+			os := gen.TerraformProviderDocSubcategory{Name: sub.Name, Entries: make([]gen.TerraformProviderDocEntry, 0, len(sub.Entries))}
+			for _, e := range sub.Entries {
+				os.Entries = append(os.Entries, gen.TerraformProviderDocEntry{Slug: e.Slug, Title: e.Title, Name: e.Name})
+			}
+			og.Subcategories = append(og.Subcategories, os)
+		}
+		out.Groups = append(out.Groups, og)
+	}
+	writeJSON(w, r, http.StatusOK, out)
+}
+
+// GetTerraformProviderDocPage implements GET /api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug} (R-TF-023):
+// the page rendered by the README renderer, with a strong tag over its source, the renderer version and the image policy.
+func (s *Server) GetTerraformProviderDocPage(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath,
+	kind gen.TerraformProviderDocKind, slug string, params gen.GetTerraformProviderDocPageParams,
+) {
+	d, err := s.resolveProviderDocs(r, id, version, params.Repository)
+	var p rows.DocPage
+	found := false
+	if err == nil {
+		p, found, err = d.st.DocPage(r.Context(), d.repo.NumericID(), d.name, d.ver, string(kind), slug)
+	}
+	if err == nil && !found {
+		err = errs.E(errs.NotFound, errs.CodeNotFound, "The documentation has no such page.")
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getTerraformProviderDocPage"))
+		return
+	}
+	tag := providerDocTag(d.readme, p)
+	if NotModified(w, r, tag) {
+		return
+	}
+	res := d.readme.Render(providerdocs.Callouts(p.Body))
+	out := gen.TerraformProviderDocPage{
+		Repository: repoName(d.repo), Kind: kind, Slug: slug, Title: p.Title, Name: providerdocs.Name(p.Kind, slug, providerType(d.name)),
+		Subcategory: p.Subcategory, Description: p.Description, Html: res.HTML, Truncated: p.Truncated || res.Truncated,
+		ExternalImagesBlocked: res.ExternalImagesBlocked,
+	}
+	w.Header().Set("ETag", tag)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSONKeepCache(w, r, http.StatusOK, out)
+}
+
+// providerDocTag is the strong tag of a page: its source, the renderer version and the image policy (the README rule of R-API-029).
+func providerDocTag(rd *readme.Renderer, p rows.DocPage) string {
+	h := sha256.New()
+	for _, s := range []string{
+		p.Kind, p.Slug, p.Title, p.Subcategory, p.Description, strconv.FormatBool(p.Truncated), p.Body,
+		strconv.Itoa(readme.Version), rd.PolicyHash(),
+	} {
+		h.Write([]byte(s))
+		h.Write([]byte{0})
+	}
+	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+}

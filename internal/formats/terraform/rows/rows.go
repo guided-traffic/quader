@@ -1,5 +1,6 @@
 // Package rows holds the values of the terraform format's data port (Q-ARCH-193): what the side tables tf_versions, tf_files and
-// tf_tombstones keep of a version (formats/terraform.md R-TF-003, R-TF-004, R-TF-006, R-TF-011), what the package view reads back, the
+// tf_tombstones keep of a version (formats/terraform.md R-TF-003, R-TF-004, R-TF-006, R-TF-011), the documentation set of a provider
+// version in tf_doc_sets and tf_doc_pages (R-TF-023), what the package view reads back, the
 // signing keys of tf_signing_keys without their private part (R-TF-008) and what their rotation stores (R-TF-021), and the rendering
 // of a version's SHA256SUMS, which the publish signs and the data package's jobs compare with a stored one. The format
 // (internal/formats/terraform) and its data package (internal/formatdata/terraform) share them; the package imports nothing but the
@@ -85,6 +86,86 @@ type ViewRow struct {
 	Version
 	// HasReadme says that the version has a README, whether or not its text was read.
 	HasReadme bool
+	// Docs is the head of the version's documentation set (R-TF-023); nil when it has none.
+	Docs *DocHead
+}
+
+// The kinds of a page of a provider's documentation (R-TF-023): the categories the public registries group a provider's pages by, as
+// registry.terraform.io's API names them. DocKinds is the order of the index.
+const (
+	DocOverview           = "overview"
+	DocGuides             = "guides"
+	DocResources          = "resources"
+	DocDataSources        = "data-sources"
+	DocEphemeralResources = "ephemeral-resources"
+	DocListResources      = "list-resources"
+	DocActions            = "actions"
+	DocFunctions          = "functions"
+)
+
+// DocKinds are the kinds of a page in the order of the index (R-TF-023).
+func DocKinds() []string {
+	return []string{DocOverview, DocGuides, DocResources, DocDataSources, DocEphemeralResources, DocListResources, DocActions, DocFunctions}
+}
+
+// DocKindOrder is the place of a kind in the order of the index; an unknown kind comes last.
+func DocKindOrder(kind string) int {
+	for i, k := range DocKinds() {
+		if k == kind {
+			return i
+		}
+	}
+	return len(DocKinds())
+}
+
+// The sources of a documentation set (R-TF-023, R-TF-024): the archive of a publish, or an upstream registry's documentation of a
+// remote's provider version. Nothing else of the set depends on its source.
+const (
+	DocSourcePublish  = "publish"
+	DocSourceRegistry = "registry"
+)
+
+// DocPage is one page of a provider version's documentation (R-TF-023).
+type DocPage struct {
+	// Kind is one of DocKinds; Slug the page's name within its kind: the file name without the provider's prefix and the extension,
+	// "index" for the overview.
+	Kind, Slug string
+	// Title, Subcategory and Description are the front matter's page_title, subcategory and description; "" where it has none.
+	Title, Subcategory, Description string
+	// Body is the Markdown without its front matter, cut at the bound of a page.
+	Body string
+	// Truncated says that Body was cut.
+	Truncated bool
+}
+
+// DocSet is the documentation of a provider version as one source delivers it (R-TF-023).
+type DocSet struct {
+	// Source is DocSourcePublish or DocSourceRegistry.
+	Source string
+	// Pages are in the order of the index.
+	Pages []DocPage
+	// Ignored counts the files of the source that are no page: another folder, another extension, a second page of a name.
+	Ignored int
+}
+
+// DocHead is what the package view announces of a set: its source and the number of its pages.
+type DocHead struct {
+	Source string
+	Pages  int
+}
+
+// DocEntry is a page in the index of a set: everything but its body.
+type DocEntry struct {
+	Kind, Slug, Title, Subcategory string
+}
+
+// DocIndex is the index of a set (R-TF-023): its head, when it was written, how many files its source held that are no page, and its
+// pages in the order of the index.
+type DocIndex struct {
+	DocHead
+	Ignored int
+	BuiltAt time.Time
+	Entries []DocEntry
 }
 
 // The states of a signing key (R-TF-008); next and retired are the rotation's (R-TF-021).

@@ -61,7 +61,7 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 	}
 	publish := "tar -czf network.tar.gz -C ./network .\ncurl -fsS --config - -T network.tar.gz \"" + registry +
 		"upload/modules/acme/network/aws/1.2.0\" <<EOF\nheader = \"Authorization: Bearer ${QUADER_TOKEN}\"\nEOF\n"
-	publishProvider := "set --\nfor f in dist/*.zip dist/*_manifest.json dist/*_SHA256SUMS dist/*_SHA256SUMS.sig; do\n" +
+	publishProvider := "set --\nfor f in dist/*.zip dist/*_manifest.json dist/*_SHA256SUMS dist/*_SHA256SUMS.sig dist/*_docs.tar.gz; do\n" +
 		"  if [ -e \"$f\" ]; then set -- \"$@\" -F \"file=@$f\"; fi\ndone\n" +
 		"curl -fsS --config - -X PUT \"$@\" \"" + registry + "upload/providers/acme/inventory/0.3.0\" <<EOF\n" +
 		"header = \"Authorization: Bearer ${QUADER_TOKEN}\"\nEOF\n"

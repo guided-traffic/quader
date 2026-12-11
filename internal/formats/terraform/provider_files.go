@@ -13,7 +13,8 @@ import (
 )
 
 // The files of one provider version (R-TF-006). A release names each file after the provider's type and the version: the zip of a
-// platform, the manifest with the protocol versions, SHA256SUMS and its signature.
+// platform, the manifest with the protocol versions, SHA256SUMS and its signature, and the archive of the provider's documentation
+// (R-TF-023, Q-TF-76).
 type providerFileKind int
 
 const (
@@ -21,6 +22,7 @@ const (
 	providerFileManifest
 	providerFileSums
 	providerFileSumsSig
+	providerFileDocs
 )
 
 // providerFile is one file of a provider version, named as R-TF-006 names it.
@@ -76,6 +78,9 @@ func resignedKeyID(r providerRelease, name string) (keyID string, ok bool) {
 // ManifestName is the release's manifest.
 func (r providerRelease) ManifestName() string { return r.prefix() + "manifest.json" }
 
+// DocsName is the archive of the provider's documentation (R-TF-023, Q-TF-76): its docs/ folder as a gzip-compressed tar archive.
+func (r providerRelease) DocsName() string { return r.prefix() + "docs.tar.gz" }
+
 // providerPlatformWord is the grammar of a zip's os and arch (R-TF-003).
 var providerPlatformWord = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 
@@ -94,6 +99,8 @@ func (r providerRelease) classify(name string) (providerFile, error) {
 		f.Kind = providerFileSums
 	case "SHA256SUMS.sig":
 		f.Kind = providerFileSumsSig
+	case "docs.tar.gz":
+		f.Kind = providerFileDocs
 	default:
 		platform, ok := strings.CutSuffix(rest, ".zip")
 		osName, arch, two := strings.Cut(platform, "_")
@@ -106,8 +113,8 @@ func (r providerRelease) classify(name string) (providerFile, error) {
 }
 
 func (r providerRelease) badName(name string) error {
-	return untrusted.Refused(fmt.Sprintf("The file %q is not a file of this version: a part is named %s, %s, %s or %s.",
-		shortName(name), r.ZipName("<os>", "<arch>"), r.ManifestName(), r.SumsName(), r.SumsSigName()))
+	return untrusted.Refused(fmt.Sprintf("The file %q is not a file of this version: a part is named %s, %s, %s, %s or %s.",
+		shortName(name), r.ZipName("<os>", "<arch>"), r.ManifestName(), r.SumsName(), r.SumsSigName(), r.DocsName()))
 }
 
 // shortName cuts a name taken from a request for a message.
@@ -128,10 +135,12 @@ const (
 	maxProviderPreamble      = 64 << 10
 )
 
-// providerParts is what readProviderParts kept of the small files; the zips went to the caller.
+// providerParts is what readProviderParts kept of the small files; the zips and the documentation's archive went to the caller.
 type providerParts struct {
 	// Zips are the platforms in the order of the request.
 	Zips []providerFile
+	// Docs is the documentation's archive, nil when it was not sent.
+	Docs *providerFile
 	// Protocols are the manifest's protocol versions, ["5.0"] without a manifest.
 	Protocols []string
 	// Manifest, Sums and Sig are the uploaded bytes, nil when the file was not sent.
@@ -141,10 +150,10 @@ type providerParts struct {
 }
 
 // readProviderParts reads the multipart/form-data body of a provider publish: one part per file, the part's file name naming it
-// (R-TF-006, Q-TF-7). Each zip is handed to zip as it arrives, in the request's order; the caller spools it. A part without a file
-// name, a name that is not a file of the release, a file sent twice, a signature without SHA256SUMS or a body without a zip is
-// refused (422).
-func readProviderParts(body io.Reader, boundary string, rel providerRelease, zip func(providerFile, io.Reader) error) (*providerParts, error) {
+// (R-TF-006, Q-TF-7). Each zip and the documentation's archive are handed to spool as they arrive, in the request's order; the caller
+// spools them. A part without a file name, a name that is not a file of the release, a file sent twice, a signature without SHA256SUMS
+// or a body without a zip is refused (422).
+func readProviderParts(body io.Reader, boundary string, rel providerRelease, spool func(providerFile, io.Reader) error) (*providerParts, error) {
 	pre := &preambleLimit{r: body, left: maxProviderPreamble}
 	mr := multipart.NewReader(pre, boundary)
 	out := &providerParts{}
@@ -162,7 +171,7 @@ func readProviderParts(body io.Reader, boundary string, rel providerRelease, zip
 		if err != nil {
 			return nil, err
 		}
-		if err := out.take(f, part, zip); err != nil {
+		if err := out.take(f, part, spool); err != nil {
 			return nil, err
 		}
 	}
@@ -195,7 +204,7 @@ func providerPart(part *multipart.Part, rel providerRelease, seen map[string]boo
 	return f, nil
 }
 
-func (p *providerParts) take(f providerFile, r io.Reader, zip func(providerFile, io.Reader) error) error {
+func (p *providerParts) take(f providerFile, r io.Reader, spool func(providerFile, io.Reader) error) error {
 	var err error
 	switch f.Kind {
 	case providerFileZip:
@@ -203,7 +212,10 @@ func (p *providerParts) take(f providerFile, r io.Reader, zip func(providerFile,
 			return untrusted.TooLarge(fmt.Sprintf("A provider version has at most %d platforms.", maxProviderZips))
 		}
 		p.Zips = append(p.Zips, f)
-		return zip(f, r)
+		return spool(f, r)
+	case providerFileDocs:
+		p.Docs = &f
+		return spool(f, r)
 	case providerFileManifest:
 		p.ManifestName = f.Name
 		if p.Manifest, err = untrusted.ReadAll(r, maxProviderManifestBytes); err != nil {

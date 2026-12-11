@@ -37,10 +37,10 @@ SELECT EXISTS (
 DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
 -- name: TerraformViewRows :many
--- The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
--- each zip's h1: hash, which its details show (R-TF-013). The signing key is the one the download answer names: the primary key when a
--- stored signature of it exists, else the publish's (R-TF-021). A module's README is named always and its text read only when asked
--- for (R-TF-022): a list never carries it.
+-- The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key,
+-- each zip's h1: hash, which its details show (R-TF-013), and the head of its documentation set (R-TF-023). The signing key is the one
+-- the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
+-- named always and its text read only when asked for (R-TF-022): a list never carries it.
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
        v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
        CASE WHEN sqlc.arg(readme)::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
@@ -48,11 +48,13 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                    JOIN tf_signatures s ON s.repo_id = k.repo_id AND s.fingerprint = k.fingerprint
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
-       f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
+       f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
+       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
   JOIN tf_files f ON f.repo_id = v.repo_id AND f.name = v.name AND f.version = v.version
+  LEFT JOIN tf_doc_sets d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY pv.id, f.file;
 
@@ -269,3 +271,38 @@ SELECT k.id::text AS id, k.private_key::text AS private_key
 
 -- name: UpdateSealedTerraformKey :exec
 UPDATE tf_signing_keys SET private_key = sqlc.arg(sealed)::text WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: TerraformDeleteDocSet :exec
+-- The documentation set of a provider version, with its pages, before the set that replaces it (R-TF-023).
+DELETE FROM tf_doc_sets WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+
+-- name: TerraformPutDocSet :exec
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(source)::text, sqlc.arg(pages)::int,
+        sqlc.arg(ignored)::int);
+
+-- name: TerraformPutDocPages :exec
+-- The pages of a set in one statement: hashicorp/aws has 2,786 (R-TF-023).
+INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, p.kind, p.slug, p.title, p.subcategory, p.description,
+       p.body, p.truncated
+  FROM (SELECT unnest(sqlc.arg(kinds)::text[]) AS kind, unnest(sqlc.arg(slugs)::text[]) AS slug, unnest(sqlc.arg(titles)::text[]) AS title,
+               unnest(sqlc.arg(subcategories)::text[]) AS subcategory, unnest(sqlc.arg(descriptions)::text[]) AS description,
+               unnest(sqlc.arg(bodies)::text[]) AS body, unnest(sqlc.arg(truncated)::boolean[]) AS truncated) p;
+
+-- name: TerraformDocSet :many
+-- The head of a version's set, none when it has none.
+SELECT d.source, d.pages, d.ignored, d.built_at FROM tf_doc_sets d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text;
+
+-- name: TerraformDocEntries :many
+-- The index of a set: every page without its body.
+SELECT p.kind, p.slug, p.title, p.subcategory FROM tf_doc_pages p
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND p.version = sqlc.arg(version)::text
+ ORDER BY p.kind, p.slug;
+
+-- name: TerraformDocPage :many
+-- One page of a set.
+SELECT p.title, p.subcategory, p.description, p.body, p.truncated FROM tf_doc_pages p
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND p.version = sqlc.arg(version)::text
+   AND p.kind = sqlc.arg(kind)::text AND p.slug = sqlc.arg(slug)::text;

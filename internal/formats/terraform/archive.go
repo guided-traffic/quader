@@ -206,7 +206,7 @@ func archiveError(err error) error {
 		return ioError(err)
 	case untrusted.IsTooLarge(err):
 		return err
-	case asErr(err, &e) && e.Code == CodeInvalidArchive:
+	case asErr(err, &e) && (e.Code == CodeInvalidArchive || e.Code == CodeInvalidDocs):
 		return err
 	case asErr(err, &e) && e.Kind == errs.Unprocessable:
 		return invalidArchive("The archive is refused: " + e.Detail)

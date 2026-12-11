@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -16,8 +17,10 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/providerdocs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The media types of the stored files of a provider version.
@@ -26,6 +29,7 @@ const (
 	mediaSums      = "text/plain; charset=utf-8"
 	mediaSignature = "application/pgp-signature"
 	mediaManifest  = "application/json"
+	mediaDocs      = "application/gzip"
 )
 
 // providerPublish is what a provider publish hands OnCommit with its lead, the first zip by name (R-TF-006): the version as a whole.
@@ -45,6 +49,9 @@ type providerPublish struct {
 	files []publishedFile
 	// guard is what the request found of a first version (R-TF-020).
 	guard publishGuard
+	// docs is the documentation the publish carried (R-TF-023), nil without its archive; docsSum the archive's SHA-256 in hex.
+	docs    *rows.DocSet
+	docsSum string
 	// versionID is the generic version the lead's OnCommit inserted, at the time of the package's new revision.
 	versionID formats.VersionID
 	at        time.Time
@@ -70,6 +77,12 @@ type spooledZip struct {
 	file  providerFile
 	sp    formats.Spooled
 	facts providerZipFacts
+}
+
+// spooledDocs is the uploaded archive of the documentation after its read (R-TF-023).
+type spooledDocs struct {
+	sp  formats.Spooled
+	set rows.DocSet
 }
 
 // providerUpload is PUT upload/providers/<ns>/<type>/<version> (R-TF-006, Q-TF-7): the release in one multipart/form-data request,
@@ -100,7 +113,13 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	pkg, ver := pr.Package(), sv.String
 	rel := pr.Release(ver)
 	var zips []spooledZip
+	var docs *spooledDocs
 	parts, err := readProviderParts(rq.Body, boundary, rel, func(pf providerFile, r io.Reader) error {
+		if pf.Kind == providerFileDocs {
+			d, err := spoolDocs(ctx, rq, r)
+			docs = d
+			return err
+		}
 		z, err := spoolZip(ctx, rq, rel, pf, r)
 		if err == nil {
 			zips = append(zips, z)
@@ -115,6 +134,10 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	})
 	if err := checkPublisherSums(parts, zips); err != nil {
 		return err
+	}
+	docsSum := ""
+	if docs != nil {
+		docsSum = hex.EncodeToString(docs.sp.Digests().SHA256)
 	}
 	paths := providerPaths(pkg, ver, rel, zips, parts)
 	for _, p := range paths {
@@ -141,7 +164,7 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 		if v.Version != ver {
 			continue
 		}
-		if a, ok := providerAttributesOf(v.Attributes); ok && samePlatforms(a.Platforms, platforms) {
+		if a, ok := providerAttributesOf(v.Attributes); ok && samePlatforms(a.Platforms, platforms) && a.Docs == docsSum {
 			return writeProviderAnswer(w, http.StatusOK, pr, ver, a)
 		}
 		return versionExists(pr.Display(), ver)
@@ -161,9 +184,12 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	}
 	pub := &providerPublish{
 		provider: pr, version: ver, protocols: parts.Protocols, platforms: platforms, signedBy: sigs[0].Fingerprint, sigs: sigs,
-		lead: platforms[0].File, leadH1: platforms[0].H1, guard: guard,
+		lead: platforms[0].File, leadH1: platforms[0].H1, guard: guard, docsSum: docsSum,
 	}
-	companions, err := providerCompanions(ctx, rq, pub, rel, zips, parts, rendered, sigs[0].Signature)
+	if docs != nil {
+		pub.docs = &docs.set
+	}
+	companions, err := providerCompanions(ctx, rq, pub, rel, zips, docs, parts, rendered, sigs[0].Signature)
 	if err != nil {
 		return err
 	}
@@ -174,9 +200,12 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	}); err != nil {
 		return err
 	}
-	return writeProviderAnswer(w, http.StatusCreated, pr, ver, providerAttributes{
-		Kind: "provider", Protocols: pub.protocols, Platforms: platforms, SignedBy: pub.signedBy,
-	})
+	return writeProviderAnswer(w, http.StatusCreated, pr, ver, pub.attributes())
+}
+
+// attributes are the generic version's attributes of the publish (R-TF-006, R-TF-023).
+func (p *providerPublish) attributes() providerAttributes {
+	return providerAttributes{Kind: "provider", Protocols: p.protocols, Platforms: p.platforms, SignedBy: p.signedBy, Docs: p.docsSum}
 }
 
 // multipartBoundary reads the boundary of a multipart/form-data body; any other body is 400.
@@ -208,6 +237,29 @@ func spoolZip(ctx context.Context, rq *formats.Request, rel providerRelease, pf 
 	return spooledZip{file: pf, sp: sp, facts: facts}, nil
 }
 
+// spoolDocs spools the archive of the documentation and reads its pages (R-TF-023): the archive is untrusted input, read once as a
+// stream outside any transaction. A refusal of its structure is 422 terraform_invalid_docs naming the rule, a bound 413; either way
+// nothing of the publish is stored.
+func spoolDocs(ctx context.Context, rq *formats.Request, r io.Reader) (*spooledDocs, error) {
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, r, formats.IngestOptions{MediaType: mediaDocs, MaxSize: providerdocs.MaxArchiveBytes})
+	if err != nil {
+		return nil, ioError(err)
+	}
+	if sp.Size() > providerdocs.MaxArchiveBytes {
+		return nil, untrusted.TooLarge(fmt.Sprintf("The documentation's archive is larger than %d bytes.", providerdocs.MaxArchiveBytes))
+	}
+	rc, err := sp.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	set, err := providerdocs.Read(ctx, rc)
+	if err != nil {
+		return nil, docsError(err)
+	}
+	return &spooledDocs{sp: sp, set: set}, nil
+}
+
 // checkPublisherSums compares an uploaded SHA256SUMS with the uploaded zips and manifest, by the names the request gave them.
 func checkPublisherSums(parts *providerParts, zips []spooledZip) error {
 	if parts.Sums == nil {
@@ -227,7 +279,7 @@ func checkPublisherSums(parts *providerParts, zips []spooledZip) error {
 }
 
 // providerPaths are the stored paths of a publish: the zips in name order (the first is the lead), Quader's SHA256SUMS and its
-// signature, and the publisher's manifest, SHA256SUMS and signature where they were sent.
+// signature, and the publisher's documentation, manifest, SHA256SUMS and signature where they were sent.
 func providerPaths(pkg, ver string, rel providerRelease, zips []spooledZip, parts *providerParts) []string {
 	out := make([]string, 0, len(zips)+5)
 	for _, z := range zips {
@@ -244,6 +296,9 @@ func providerPaths(pkg, ver string, rel providerRelease, zips []spooledZip, part
 // SHA256SUMS it signs.
 func publisherFiles(rel providerRelease, parts *providerParts) []string {
 	var out []string
+	if parts.Docs != nil {
+		out = append(out, dirPublisher+"/"+rel.DocsName())
+	}
 	if parts.Manifest != nil {
 		out = append(out, dirPublisher+"/"+rel.ManifestName())
 	}
@@ -287,7 +342,7 @@ func samePlatforms(stored, uploaded []providerPlatformAttr) bool {
 
 // providerCompanions spools the generated and the publisher's files and names every file of the publish but the lead.
 func providerCompanions(ctx context.Context, rq *formats.Request, pub *providerPublish, rel providerRelease, zips []spooledZip,
-	parts *providerParts, sums, sig []byte,
+	docs *spooledDocs, parts *providerParts, sums, sig []byte,
 ) ([]formats.Companion, error) {
 	pkg, ver := pub.provider.Package(), pub.version
 	lead := zips[0]
@@ -309,6 +364,14 @@ func providerCompanions(ctx context.Context, rq *formats.Request, pub *providerP
 	extras := []extra{{rel.SumsName(), mediaSums, sums, true}, {rel.SumsSigName(), mediaSignature, sig, true}}
 	for _, name := range publisherFiles(rel, parts) {
 		switch {
+		case strings.HasSuffix(name, "_docs.tar.gz"):
+			path := ProviderFilePath(pkg, ver, name)
+			out = append(out, formats.Companion{
+				Spooled: docs.sp, Path: formats.Path{Path: path}, MediaType: mediaDocs,
+				Payload: &providerCompanion{pub: pub, file: name, properties: fileProperties(pub.provider)},
+			})
+			pub.files = append(pub.files, fileOf(path, docs.sp))
+			continue
 		case strings.HasSuffix(name, "_manifest.json"):
 			extras = append(extras, extra{name, mediaManifest, parts.Manifest, false})
 		case strings.HasSuffix(name, ".sig"):

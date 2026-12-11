@@ -19,6 +19,8 @@ import {
   PackageVersionContents,
   PackageVersionSummary,
   PackagesApi,
+  TerraformProviderDocIndex,
+  TerraformProviderDocPage,
   VersionFilters,
   packageIconUrl,
   packageLicenseUrl,
@@ -674,6 +676,44 @@ export function terraformProviderFixture(fake: FakePackagesApi): void {
   });
 }
 
+/**
+ * Adds {@link TERRAFORM_PROVIDER} 0.3.0 with its documentation (R-TF-023): the overview, a guide, resources in two subcategories and one
+ * without, and a data source; `resources` more resources make the index long enough for its filter.
+ */
+export function terraformProviderDocsFixture(fake: FakePackagesApi, resources = 0): void {
+  terraformProviderFixture(fake);
+  const page = (kind: TerraformProviderDocPage['kind'], slug: string, name: string, title: string, subcategory = '', description = '') => ({
+    repository: 'infra/terraform', kind, slug, name, title, subcategory, description, truncated: false, externalImagesBlocked: 0,
+    // Every page opens with its heading as tfplugindocs writes it, but the guide, which starts with its text.
+    html: `${kind === 'guides' ? '' : `<h1 id="user-content-${slug}">${name || title}</h1>\n`}<p>The page ${slug}.</p>\n`,
+  });
+  const pages = [
+    page('overview', 'index', '', 'Provider: Inventory', '', 'The inventory provider.'),
+    page('guides', 'getting-started', '', 'Getting started'),
+    page('resources', 'item', 'inventory_item', 'inventory_item Resource', 'Items', 'Manages one item of the inventory.'),
+    page('resources', 'shelf', 'inventory_shelf', 'inventory_shelf Resource', 'Storage'),
+    page('resources', 'tag', 'inventory_tag', 'inventory_tag Resource'),
+    ...Array.from({ length: resources }, (_, i) => page('resources', `bin_${i}`, `inventory_bin_${i}`, `inventory_bin_${i} Resource`, 'Storage')),
+    page('data-sources', 'item', 'inventory_item', 'inventory_item Data Source', 'Items'),
+  ];
+  const groups: TerraformProviderDocIndex['groups'] = [];
+  for (const p of pages) {
+    let g = groups.find((x) => x.kind === p.kind);
+    if (!g) groups.push((g = { kind: p.kind, count: 0, subcategories: [] }));
+    let sub = g.subcategories.find((x) => x.name === p.subcategory);
+    if (!sub) g.subcategories.push((sub = { name: p.subcategory, entries: [] }));
+    sub.entries.push({ slug: p.slug, title: p.title, name: p.name });
+    g.count++;
+  }
+  for (const g of groups) g.subcategories.sort((a, b) => (a.name === '' ? -1 : b.name === '' ? 1 : a.name.localeCompare(b.name)));
+  const v = fake.versionList.find((x) => x.packageId === TERRAFORM_PROVIDER.id && x.version === '0.3.0')!;
+  v.metadata = { ...v.metadata, providerDocs: { source: 'publish', pages: pages.length } };
+  fake.providerDocFixtures.set(`${TERRAFORM_PROVIDER.id}@0.3.0`, {
+    index: { repository: 'infra/terraform', source: 'publish', pages: pages.length, ignored: 0, builtAt: '2026-12-01T00:00:00.000Z', groups },
+    pages: new Map(pages.map((p) => [`${p.kind}/${p.slug}`, p])),
+  });
+}
+
 /** The role `geerlingguy.pip`a remote of a Galaxy read (formats/ansible.md R-ANS-056): the package `role/16`, shown by its owner and name. */
 export const ROLE_PACKAGE: PackageSummary = {
   id: 'pkg_01JBQ9ROLE16',
@@ -831,6 +871,10 @@ export class FakePackagesApi extends PackagesApi {
   readmeCalls: string[] = [];
   /** The documentation by `<packageId>@<version>`; a version without an entry answers 404 (R-ANS-036). */
   docFixtures = new Map<string, DocsFixture>();
+  /** The documentation of Terraform provider versions by `<packageId>@<version>` (R-TF-023): the index and its pages by `<kind>/<slug>`. */
+  providerDocFixtures = new Map<string, { index: TerraformProviderDocIndex; pages: Map<string, TerraformProviderDocPage> }>();
+  /** The calls of the provider documentation's operations, `index` or `<kind>/<slug>`. */
+  providerDocCalls: string[] = [];
   /** What the reader of a Debian data archive kept, by `<packageId>@<version>`; a version without one is `pending` (R-DEB-039). */
   contentsFixtures = new Map<string, PackageVersionContents>();
   contentsCalls: string[] = [];
@@ -1027,6 +1071,18 @@ export class FakePackagesApi extends PackagesApi {
       throw e;
     }
     return this.docFixtures.get(`${packageId}@${v}`) ?? null;
+  }
+
+  override async providerDocs(packageId: string, v: string): Promise<TerraformProviderDocIndex | null> {
+    this.providerDocCalls.push('index');
+    return this.providerDocFixtures.get(`${packageId}@${v}`)?.index ?? null;
+  }
+
+  override async providerDocPage(packageId: string, v: string, kind: string, slug: string): Promise<TerraformProviderDocPage> {
+    this.providerDocCalls.push(`${kind}/${slug}`);
+    const page = this.providerDocFixtures.get(`${packageId}@${v}`)?.pages.get(`${kind}/${slug}`);
+    if (!page) throw notFound();
+    return page;
   }
 
   override async docs(packageId: string, v: string, query: DocsQuery = {}): Promise<PackageDocTree | null> {

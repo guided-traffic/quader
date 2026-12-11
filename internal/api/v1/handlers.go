@@ -334,6 +334,8 @@ type Options struct {
 	DebKeys DebKeyStore
 	// TerraformKeys is the data port's read of the Terraform signing keys (terraform_keys.go); nil answers it with 503.
 	TerraformKeys TerraformKeyStore
+	// TerraformDocs is the data port's read of a provider version's documentation (terraform_docs.go); nil answers it with 503.
+	TerraformDocs TerraformDocStore
 	// Ansible is the data port's management group behind the Ansible Galaxy operations (ansible_stub.go); nil answers them with 503.
 	Ansible AnsibleStore
 	// AnsibleHost returns the Host of the management operations a format decides, through which a signature posted to a virtual

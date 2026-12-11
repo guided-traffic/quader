@@ -4554,6 +4554,32 @@ qualifiers, which the Hub does not read.
 
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-007; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-015.
 
+### ADR-366 · A Terraform provider's documentation is a stored set of pages, whatever its source, and wiki content
+
+**Status:** Decided by the development agent on 2026-12-11, building package TF-PDOC
+([R-TF-023](spec/formats/terraform.md#r-tf-023--a-providers-documentation-published-with-it-and-shown-as-pages)). An addition:
+`ContractVersion` stays as it is; the format's `Facts.Wiki` turns on.
+
+**Context.** Neither Terraform protocol carries a provider's documentation; the public registries build it from the provider's `docs/`
+folder at their own end. A local repository can only take it with the publish; a remote (R-TF-024) will read it from the upstream's API
+page by page. Ansible's documentation is a tree read from the collection's own files, which a remote does not have in that form.
+
+**Decision.** The documentation is a set of rows per provider version (`tf_doc_sets`, `tf_doc_pages`), each page with the registries'
+kind, a slug, the front matter's title, subcategory and description, and its Markdown; `source` says whether a publish or the upstream
+wrote it, and nothing else depends on it. The publish takes it as one optional tar.gz part read by a bounded reader. Two operations of
+the management API read the index and a page; both, and the version details' `providerDocs`, are wiki content (R-AUTHZ-034).
+
+**Consequences.** The screens, the API and a virtual repository's member resolution are the same for both sources, so R-TF-024 adds a
+writer and no reader. The set is written in the version's transaction and removed by the cascade of its row; a reindex rebuilds a
+publish's set from the stored archive. The pages are database rows that no quota counts (H-3084 of the security page).
+
+**Alternatives considered.** Serving pages out of the stored archive: no archive exists for a remote, and every read would unpack it.
+One JSON document per version: a page read would load the whole set, tens of MB for the largest provider. The version's read permission
+instead of the wiki's: a second rule beside R-AUTHZ-034 for the same kind of content.
+
+**Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-023, R-TF-024, Q-TF-76 to Q-TF-83; [authorization.md](spec/authorization.md)
+R-AUTHZ-034.
+
 ### ADR-368 · A Quader token has a second spelling, the Hugging Face Hub's, read only on the routes that declare it
 
 **Status:** Decided by the owner on 2026-12-11 (option b: "Quader nimmt sein eigenes Token auf den HF-Routen auch als 'hf_qdrpat<Rest>'
@@ -15235,10 +15261,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-47 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+55 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 47 questions</summary>
+<summary>Q-TF: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15289,6 +15315,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-70](spec/formats/terraform.md#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored) | A module's README is read once, when the version is stored | Decided by the development agent | (a) Read in the pass that checks the archive at the publish and the fill, and by the reindex; stored as two columns of `tf_versions` | — |
 | [Q-TF-71](spec/formats/terraform.md#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version) | A README is cut at 64 KiB and never refuses a version | Decided by the development agent | (a) Helm's ranking of the spellings at the module's root; the first 64 KiB as valid UTF-8; a README that cannot be read stores the version without one | — |
 | [Q-TF-72](spec/formats/terraform.md#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex) | A version stored before gets its README from the reindex | Decided by the development agent | (a) The reindex reads the README of every stored archive; nothing else fills it | — |
+| [Q-TF-76](spec/formats/terraform.md#q-tf-76--the-documentation-is-one-targz-part-of-the-publish) | The documentation is one tar.gz part of the publish | Decided by the development agent | (a) `terraform-provider-<type>_<version>_docs.tar.gz`, tar.gz only | [ADR-366](#adr-366--a-terraform-providers-documentation-is-a-stored-set-of-pages-whatever-its-source-and-wiki-content) |
+| [Q-TF-77](spec/formats/terraform.md#q-tf-77--the-legacy-layout-is-read-when-docs-holds-no-page) | The legacy layout is read when docs holds no page | Decided by the development agent | (a) Read `website/docs/` (`r/`, `d/`, `guides/`, `functions/`, `*.html.markdown`, `*.html.md`) when `docs/` holds no page | — |
+| [Q-TF-78](spec/formats/terraform.md#q-tf-78--the-set-is-a-head-row-and-a-row-per-page-whatever-its-source) | The set is a head row and a row per page, whatever its source | Decided by the development agent | (a) `tf_doc_sets` (source, counts) and `tf_doc_pages` (kind, slug, title, subcategory, description, body), kinds the registries' categories | — |
+| [Q-TF-79](spec/formats/terraform.md#q-tf-79--the-bounds-are-those-of-the-largest-provider-and-the-registrys-cut) | The bounds are those of the largest provider and the registry's cut | Decided by the development agent | (a) 64 MiB uploaded, 10,000 entries, 5,000 pages, 16 MiB a file, 64 MiB of Markdown, depth 16; a page cut at 500 KB | — |
+| [Q-TF-80](spec/formats/terraform.md#q-tf-80--a-re-publish-is-the-same-version-only-with-the-same-documentation) | A re-publish is the same version only with the same documentation | Decided by the development agent | (a) `200` when the zips and the archive's SHA-256 (attribute `docs`) are the same, or both have none; else `409` `terraform_version_exists` | — |
+| [Q-TF-81](spec/formats/terraform.md#q-tf-81--the-documentation-is-wiki-content) | The documentation is wiki content | Decided by the development agent | (a) Wiki content: the operations `x-quader-part: wiki`, `metadata.providerDocs` a wiki member, the format's fact `Wiki` | — |
+| [Q-TF-82](spec/formats/terraform.md#q-tf-82--the-search-does-not-find-a-provider-by-a-resources-name) | The search does not find a provider by a resource's name | Decided by the development agent | (a), until the core's search intersects with the wiki permission. | — |
+| [Q-TF-83](spec/formats/terraform.md#q-tf-83--one-column-the-index-or-a-page-each-with-its-address) | One column: the index or a page, each with its address | Decided by the development agent | (a) The index grows the page; a page replaces it, addressed by `doc=<kind>/<slug>` | [ADR-366](#adr-366--a-terraform-providers-documentation-is-a-stored-set-of-pages-whatever-its-source-and-wiki-content) |
 
 </details>
 

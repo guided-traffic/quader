@@ -72,6 +72,7 @@ func conformance() formattest.Fixture {
 		pubSums   = pv + "publisher/terraform-provider-inventory_0.3.0_SHA256SUMS"
 		pubSig    = pv + "publisher/terraform-provider-inventory_0.3.0_SHA256SUMS.sig"
 		pubManif  = pv + "publisher/terraform-provider-inventory_0.3.0_manifest.json"
+		pubDocs   = pv + "publisher/terraform-provider-inventory_0.3.0_docs.tar.gz"
 		inventory = "acme/inventory"
 	)
 	provider := func(publisher bool, vs ...string) func(h *formattest.Host) error {
@@ -164,6 +165,8 @@ func conformance() formattest.Fixture {
 			{Name: "provider download", Path: "v1/providers/acme/inventory/0.3.0/download/linux/amd64", Seed: provider(false, "0.3.0")},
 			{Name: "provider download of a platform the version lacks", Path: "v1/providers/acme/inventory/0.3.0/download/windows/amd64", Seed: provider(false, "0.3.0"), Status: http.StatusNotFound},
 			{Name: "provider zip", Path: "v1/" + zip, Seed: provider(false, "0.3.0")},
+			{Name: "provider download of a version with documentation", Path: "v1/providers/acme/inventory/0.3.0/download/linux/amd64", Seed: publishProviderDocs("0.3.0")},
+			{Name: "provider versions of a version with documentation", Path: "v1/providers/acme/inventory/versions", Seed: publishProviderDocs("0.3.0")},
 			{Name: "provider SHA256SUMS", Path: "v1/" + sums, Seed: provider(true, "0.3.0")},
 			{Name: "provider SHA256SUMS.sig", Path: "v1/" + sums + ".sig", Seed: provider(true, "0.3.0")},
 			{Name: "provider zip of an unknown version", Path: "v1/providers/acme/inventory/9.9.9/terraform-provider-inventory_9.9.9_linux_amd64.zip", Status: http.StatusNotFound},
@@ -202,6 +205,7 @@ func conformance() formattest.Fixture {
 			{Name: "the publisher's SHA256SUMS", Seed: provider(true, "0.3.0"), Path: pubSums, Want: formats.GateArtifact},
 			{Name: "the publisher's signature", Seed: provider(true, "0.3.0"), Path: pubSig, Want: formats.GateSignatureFile},
 			{Name: "the publisher's manifest", Seed: provider(true, "0.3.0"), Path: pubManif, Want: formats.GateNone},
+			{Name: "the publisher's documentation", Seed: publishProviderDocs("0.3.0"), Path: pubDocs, Want: formats.GateNone},
 			{Name: "Quader's SHA256SUMS", Seed: provider(true, "0.3.0"), Path: sums, Want: formats.GateNone},
 		},
 		NoRevision: map[string]string{},
@@ -214,9 +218,8 @@ func conformance() formattest.Fixture {
 			NoDependencies: "a module names its dependencies in its HCL, which Quader does not parse (Q-TF-16)",
 			Seed:           func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
-		Skip: map[formattest.Check]string{
-			formattest.CheckWiki: "no wiki content: Quader reads no README of a module (Q-TF-16)",
-		},
+		// The documentation of a provider version is wiki content (R-TF-023); no answer of the protocol carries it.
+		WikiSamples: []string{docsSample},
 	}
 }
 

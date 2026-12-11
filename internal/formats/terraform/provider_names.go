@@ -122,7 +122,7 @@ func ParseProviderPath(p string) (ProviderStored, bool) {
 		return s, true
 	case len(seg) == 5:
 		f, err := rel.classify(seg[4])
-		if err != nil || f.Kind == providerFileManifest || f.Name != canonicalName(rel, f) {
+		if err != nil || f.Kind == providerFileManifest || f.Kind == providerFileDocs || f.Name != canonicalName(rel, f) {
 			return ProviderStored{}, false
 		}
 		s.File, s.Kind, s.OS, s.Arch = seg[4], f.Kind, f.OS, f.Arch
@@ -145,6 +145,8 @@ func canonicalName(rel providerRelease, f providerFile) string {
 		return rel.ZipName(f.OS, f.Arch)
 	case providerFileManifest:
 		return rel.ManifestName()
+	case providerFileDocs:
+		return rel.DocsName()
 	case providerFileSums:
 		return rel.SumsName()
 	default:

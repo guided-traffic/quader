@@ -67,7 +67,7 @@
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"
-    - text: "$ set -- $ for f in dist/*.zip dist/*_manifest.json dist/*_SHA256SUMS dist/*_SHA256SUMS.sig; do if [ -e \"$f\" ]; then set -- \"$@\" -F \"file=@$f\"; fi done $ curl -fsS --config - -X PUT \"$@\" \"https://localhost:<port>/api/terraform/platform/modules/upload/providers/acme/inventory/0.3.0\" <<EOF header = \"Authorization: Bearer ${QUADER_TOKEN}\" EOF"
+    - text: "$ set -- $ for f in dist/*.zip dist/*_manifest.json dist/*_SHA256SUMS dist/*_SHA256SUMS.sig dist/*_docs.tar.gz; do if [ -e \"$f\" ]; then set -- \"$@\" -F \"file=@$f\"; fi done $ curl -fsS --config - -X PUT \"$@\" \"https://localhost:<port>/api/terraform/platform/modules/upload/providers/acme/inventory/0.3.0\" <<EOF header = \"Authorization: Bearer ${QUADER_TOKEN}\" EOF"
 - region "Guide":
   - heading "Guide" [level=2]
   - heading "What this repository is" [level=3]:

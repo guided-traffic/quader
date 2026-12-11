@@ -650,6 +650,18 @@ func (a *App) terraformKeyStore() v1.TerraformKeyStore {
 	return nil
 }
 
+// terraformDocStore is the Terraform data port's read of a provider's documentation (R-TF-023), nil on a replica without the port.
+func (a *App) terraformDocStore() v1.TerraformDocStore {
+	fp := part[formatPortsArea](a.parts)
+	if fp.bindings == nil {
+		return nil
+	}
+	if s, ok := fp.bindings.Get(terraformformat.ID).(v1.TerraformDocStore); ok {
+		return s
+	}
+	return nil
+}
+
 // debKeyStore is the Debian data port's key group for the management API, nil on a replica without the port.
 func (a *App) debKeyStore() v1.DebKeyStore {
 	fp := part[formatPortsArea](a.parts)

@@ -2,7 +2,8 @@
 
 Status: built for the local class's modules and providers ([R-TF-002 to R-TF-008, R-TF-010 and
 R-TF-011](../spec/formats/terraform.md)), the key rotation (R-TF-021), the remote class: its providers through the network mirror
-(R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017), and virtual repositories (R-TF-020); the developer view is
+(R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017), virtual repositories (R-TF-020) and a provider's documentation
+published with it (R-TF-023); the developer view is
 [terraform.md](../developer/terraform.md).
 
 Perspective: what a caller can put into a local Terraform repository through the two upload routes, what stands between an uploaded
@@ -10,7 +11,8 @@ archive or provider release and the stored rows, what Quader signs and with whic
 bound host and by path, what the URLs a download answer hands out give whoever holds them, and what keeps a deleted version number from
 coming back. The mechanisms are the uploads ([upload.go](../../internal/formats/terraform/upload.go),
 [provider_upload.go](../../internal/formats/terraform/provider_upload.go)), the archive and zip readers
-([archive.go](../../internal/formats/terraform/archive.go), [provider_zip.go](../../internal/formats/terraform/provider_zip.go) over
+([archive.go](../../internal/formats/terraform/archive.go), [provider_zip.go](../../internal/formats/terraform/provider_zip.go),
+[providerdocs](../../internal/formats/terraform/providerdocs/read.go) over
 [internal/formats/untrusted](../../internal/formats/untrusted)), the commit and removal hooks
 ([hooks.go](../../internal/formats/terraform/hooks.go)), the signature declaration
 ([signatures.go](../../internal/formats/terraform/signatures.go)), the data port
@@ -23,7 +25,7 @@ and the management API's read of the keys ([terraform_keys.go](../../internal/ap
 ```
  publisher (person, CI job): a token of the repository's endpoint
       │ PUT upload/modules/<ns>/<name>/<system>/<version>, the archive as the body
-      │ PUT upload/providers/<ns>/<type>/<version>, multipart: zips, manifest, publisher's SHA256SUMS and .sig
+      │ PUT upload/providers/<ns>/<type>/<version>, multipart: zips, manifest, publisher's SHA256SUMS and .sig, docs.tar.gz
       ▼
  upload: name and version grammar ──▶ spool ──▶ archive or zip reader (names only, bounded, nothing extracted)
       │   ──▶ publisher's SHA256SUMS against the uploaded files ──▶ deploy on every path ──▶ ownership ──▶ tombstone ──▶ stored number
@@ -84,6 +86,28 @@ the role `publisher` (signatures.md Q-SIG-440), so a repository's signature gate
 is served only when the publisher's signature over the `SHA256SUMS` that names it verifies against an anchor, and a module archive,
 which no signature can cover, is refused. That closed H-3006 on 2026-12-10, the gap of the modules-only format whose gate passed
 everything.
+
+## The provider's documentation
+
+The optional part `…_docs.tar.gz` of a provider publish is untrusted input like the zips (R-TF-023). It is spooled under the same
+preamble and part rules, then read once by the documentation reader, never extracted:
+
+| Check | Answer |
+|---|---|
+| No gzip-compressed tar; a link, a device; an absolute name, a `..` segment, a backslash, NUL or a control character, an empty or `.` segment; a name deeper than 16 folders | `422` `terraform_invalid_docs`, the rule named |
+| More than 64 MiB uploaded, 10,000 entries, 5,000 pages, 16 MiB in a file or 64 MiB of Markdown; the 30-second read of R-ARCH-028 | `413` |
+| No page in `docs/` nor in the legacy `website/docs/` | `422` `terraform_invalid_docs` |
+| Any other file | passed over and counted, never stored as a page |
+
+A refusal publishes nothing: the check runs before the commit, and the rows are written in the commit's transaction. The front matter is
+read by a small parser of its own (keys `page_title`, `subcategory`, `description`, one line each, bounded); no YAML library sees the
+bytes. A page's Markdown is cut at 500 KB and stored as text.
+
+**What a reader gets.** A page is rendered by the README renderer of R-UI-008, which sanitizes the HTML and turns an external image into
+a link; nothing of the archive is served as a file (the archive lies below `publisher/`, which no route matches). The pages are wiki
+content (R-AUTHZ-034, Q-TF-81): the two operations answer `404` to a caller who reads the version but not the wiki, and the version
+details leave `providerDocs` out for that caller. A virtual repository reads the set of the member its route takes, under that member's
+wiki level.
 
 ## The signing key
 
@@ -349,6 +373,20 @@ Live with R-TF-016 (TF-6). The keys are the download answer's own, as for a clie
 that the upstream signed what it served, not who published the provider. A registry that is compromised or serves a provider under a
 publisher's name with its own key passes, and the version is stored and served to every reader of the remote. A remote pins no key of a
 publisher.
+
+### H-3083 · A provider's documentation passes no signature gate
+
+Live with R-TF-023 (TF-PDOC), real for a repository whose signature gate is `onlyVerified`: the gate judges the zips by the publisher's
+`SHA256SUMS` signature, but the documentation's archive is no artifact of the gate (`GateNone`) and the publisher's `SHA256SUMS` does not
+name it. Whoever holds `deploy` and publishes a version whose zips an anchor signed can put any text beside them, links included. The
+re-publish rule (Q-TF-80) keeps it from changing afterwards.
+
+### H-3084 · The pages of a provider's documentation are not counted against the repository's quota
+
+Live with R-TF-023 (TF-PDOC). The quota counts the stored files' bytes, which is the compressed archive; the pages it expands to are
+rows of the database, up to 64 MiB of Markdown per version at a compression ratio of up to 100. Real for a holder of `deploy` who
+publishes many versions with large documentation: the database grows past what the quota admits. Bounded by the reader's limits per
+version and by `deploy`.
 
 ### H-2963 · Remote module locations outside GitHub bypass Quader
 

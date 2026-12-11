@@ -15,6 +15,8 @@ import {
   PackageVersion,
   PackageVersionContents,
   PackageVersionSummary,
+  TerraformProviderDocIndex,
+  TerraformProviderDocPage,
   VersionFilters,
 } from './packages-api';
 
@@ -46,6 +48,13 @@ export abstract class PackageReads {
     name: string,
     repository?: string,
   ): Promise<PackageDocEntry>;
+  /**
+   * The index of a Terraform provider version's documentation (R-TF-023), or `null` for a 404 or a refusal: the documentation is wiki
+   * content, and a caller who may not read it is told what a version without documentation is told.
+   */
+  abstract providerDocs(packageId: string, version: string): Promise<TerraformProviderDocIndex | null>;
+  /** One page of a Terraform provider version's documentation as sanitized HTML (R-TF-023). */
+  abstract providerDocPage(packageId: string, version: string, kind: string, slug: string): Promise<TerraformProviderDocPage>;
   /** The README or a Markdown file of the documentation as sanitized HTML. */
   abstract docFile(packageId: string, version: string, file: string, repository?: string): Promise<PackageDocFile>;
   /**

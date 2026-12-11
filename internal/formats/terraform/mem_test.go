@@ -29,6 +29,8 @@ type memStore struct {
 	retired       []string
 	// signatures are the stored signatures by version and fingerprint.
 	signatures map[string]map[string][]byte
+	// docs are the documentation sets by version (R-TF-023).
+	docs map[string]rows.DocSet
 }
 
 var _ Store = (*memStore)(nil)
@@ -36,8 +38,19 @@ var _ Store = (*memStore)(nil)
 func newMem() *memStore {
 	return &memStore{
 		versions: map[string]rows.Version{}, tombstones: map[string]rows.Tombstone{}, primary: memKeyFingerprint,
-		signatures: map[string]map[string][]byte{},
+		signatures: map[string]map[string][]byte{}, docs: map[string]rows.DocSet{},
 	}
+}
+
+func (m *memStore) PutDocSet(_ context.Context, _ formats.Tx, repoID int64, name, ver string, set rows.DocSet) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := memKey(repoID, name, ver)
+	if _, ok := m.versions[k]; !ok {
+		return fmt.Errorf("the documentation of %s %s before its version's row", name, ver)
+	}
+	m.docs[k] = set
+	return nil
 }
 
 func memKey(repoID int64, name, ver string) string {
@@ -69,6 +82,7 @@ func (m *memStore) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, 
 	}
 	if purge {
 		delete(m.versions, k)
+		delete(m.docs, k)
 	}
 	return nil
 }
@@ -97,7 +111,11 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, readme bo
 			if !readme {
 				v.Readme.Text = ""
 			}
-			out = append(out, rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has})
+			r := rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has}
+			if d, ok := m.docs[memKey(k.RepoID, k.Name, k.Version)]; ok {
+				r.Docs = &rows.DocHead{Source: d.Source, Pages: len(d.Pages)}
+			}
+			out = append(out, r)
 		}
 	}
 	return out, nil

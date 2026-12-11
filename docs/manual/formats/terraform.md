@@ -60,7 +60,28 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | The number of a deleted version | `409 terraform_version_deleted`, for good |
 | An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
 
-Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB; the READMEs of its submodules and examples are not shown. A module without one simply has no README tab, and its publish succeeds all the same. The version's page lists a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB, not those of its submodules and examples. A module without one has no README tab. The version's page lists a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+
+## A provider's documentation
+
+Publish the provider's `docs/` folder with the version, and its page gets the tab **Documentation**: an index by kind and subcategory, and a page per document.
+
+```sh
+tfplugindocs generate
+tar -czf dist/terraform-provider-inventory_0.3.0_docs.tar.gz docs   # example
+```
+
+**Set up client** sends it with the zips; without `docs/`, the legacy `website/docs/` is read.
+
+![The tab Documentation of a provider version: the overview, a guide, resources by subcategory, a data source and a function](../shots/terraform-provider-docs.light.png)
+
+| What happens | Answer |
+|---|---|
+| A link, an absolute name or `..` in the archive, or no page | `422 terraform_invalid_docs`, nothing published |
+| More than 64 MiB, 10,000 entries or 5,000 pages | `413` |
+| The version again with another archive or none | `409 terraform_version_exists` |
+
+The documentation belongs to the repository's wiki: whoever may not read the wiki sees no tab.
 
 ## A remote repository: providers of a public registry
 
@@ -118,9 +139,9 @@ Every local repository has its own key: RSA, generated when the repository is cr
 2. A job signs every stored provider version with the next key; the jobs screen shows its progress. Meanwhile every new version is signed with both keys, and the key file serves both. If the job stopped, **Sign every version with the next key** starts it again.
 3. **Promote the next key** once it has signed every version. The old key is retired, and its private key is erased.
 
-From then on every download answer names the new key. Terraform and OpenTofu trust the key the answer names, so the next `init` installs as before and prints the new key ID; lock files keep their hashes. Only a script that compares the printed key ID needs the new one. **Remove the next key** drops it before a promotion, with its signatures.
+Terraform and OpenTofu trust the key the download answer names, so the next `init` installs as before and prints the new key ID; lock files keep their hashes. Only a script that compares the printed key ID needs the new one. **Remove the next key** drops it before a promotion, with its signatures.
 
-A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), with manage) rebuilds Quader's records of the modules and provider versions from the stored files, each module's README included: a module stored before Quader showed READMEs gets its README this way. A provider version comes back only when its stored `SHA256SUMS` matches the zips and its signature verifies under one of the repository's keys. It also gets the current key's signature where that is missing, such as for a version restored from the trash after a promotion.
+A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), with manage) rebuilds Quader's records of the modules and provider versions from the stored files, with each module's README and each provider's documentation. A provider version comes back only when its stored `SHA256SUMS` matches the zips and its signature verifies under one of the repository's keys; it also gets the current key's signature where that is missing.
 
 ## Not available
 
@@ -128,3 +149,4 @@ A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), wi
 - A state backend: keep the state in a bucket of its own.
 - A reindex from the repository's page: use the API.
 - The inputs and outputs of a module as a table: read them in its README.
+- A search by a resource's name: open the provider's **Documentation**.

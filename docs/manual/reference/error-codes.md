@@ -398,7 +398,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>35 codes</summary>
+<summary>36 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -432,6 +432,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `subject_or_email_required` | **Address or subject required.** The provider has a public issuer, where anyone chooses a username: its first sign-in claims a pending link only by a verified address equal to the user's. Give the user's e-mail address, or the subject of the identity, which links it at once. |
 | `terraform_checksums_mismatch` | **SHA256SUMS does not match the upload.** The uploaded SHA256SUMS of a provider version names a file that was not uploaded, names one twice, gives a file another SHA-256 than its bytes have, or leaves out an uploaded zip. The detail names the line. Nothing was stored. |
 | `terraform_invalid_archive` | **Invalid Terraform archive.** The upload is not a module archive or a provider version Quader accepts: for a module neither a zip archive nor a gzip-compressed tar archive, a link, a device, an absolute name or one that leaves the archive, or no \*.tf, \*.tf.json, \*.tofu or \*.tofu.json at the archive's root; for a provider a part that is no file of the version, a zip without the provider's executable at its root, or a manifest without protocol versions. The detail names the rule. Nothing was stored. |
+| `terraform_invalid_docs` | **Invalid Terraform provider documentation.** The archive of a provider's documentation is not one Quader reads: not a gzip-compressed tar archive, an entry that is a link, a device, an absolute name or one that leaves the archive or is nested too deep, or no page of docs/ (or of the legacy website/docs/) in it. The detail names the rule. Nothing of the publish was stored. |
 | `terraform_invalid_name` | **Invalid Terraform module address.** A module namespace or name is 1 to 64 ASCII letters, digits, - and \_, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits. |
 | `terraform_invalid_version` | **Invalid Terraform version.** A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped. |
 | `terraform_key_unsupported` | **Unsupported Terraform signing key.** The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify. |

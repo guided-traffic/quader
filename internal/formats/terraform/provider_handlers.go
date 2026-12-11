@@ -22,6 +22,9 @@ type providerAttributes struct {
 	Platforms []providerPlatformAttr `json:"platforms"`
 	// SignedBy is the fingerprint of the key that signed the version's SHA256SUMS.
 	SignedBy string `json:"signedBy"`
+	// Docs is the SHA-256 (hex) of the documentation's archive the publish carried (R-TF-023); "" without one. A publish of the same
+	// zips again is the same version only with the same archive, or again without one.
+	Docs string `json:"docs,omitempty"`
 }
 
 // providerPlatformAttr is one platform of a version: its zip's stored name, SHA-256 (hex) and h1: hash.

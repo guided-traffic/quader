@@ -1,7 +1,9 @@
 package terraform
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"os"
+	"sort"
 	"sync"
 	"time"
 
@@ -33,6 +36,55 @@ type providerUpload struct {
 	publisher bool
 	// zips overrides the zips' bytes by platform ("linux_amd64"); nil keeps the fixtures.
 	zips map[string][]byte
+	// docs is the archive of the documentation (R-TF-023), sent as its part when not nil.
+	docs []byte
+}
+
+// docsSample is a sentence of the documentation docsArchive builds, the wiki text of the conformance fixture (R-AUTHZ-034).
+const docsSample = "Manages one item of the inventory."
+
+// docsArchive is the documentation of acme/inventory as tfplugindocs lays it out: the overview, a resource with a subcategory and a
+// guide, a few hundred bytes. extra adds files by name; a body of "->" makes that name a symbolic link to index.md.
+func docsArchive(extra map[string]string) []byte {
+	files := map[string]string{
+		"docs/index.md": "---\npage_title: \"Provider: Inventory\"\ndescription: |-\n  The inventory provider.\n---\n\n# Inventory Provider\n\n" +
+			"-> The provider reads its token from `INVENTORY_TOKEN`.\n",
+		"docs/resources/item.md": "---\npage_title: \"inventory_item Resource - inventory\"\nsubcategory: \"Items\"\ndescription: |-\n  " + docsSample +
+			"\n---\n\n# inventory_item (Resource)\n\n" + docsSample + "\n",
+		"docs/guides/getting-started.md": "---\npage_title: \"Getting started\"\n---\n\n# Getting started\n",
+	}
+	for name, body := range extra {
+		files[name] = body
+	}
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for _, name := range names {
+		hdr := &tar.Header{Name: name, Mode: 0o644, Size: int64(len(files[name])), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}
+		if files[name] == "->" {
+			hdr = &tar.Header{Name: name, Mode: 0o777, Linkname: "index.md", ModTime: time.Unix(0, 0), Typeflag: tar.TypeSymlink}
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			panic(err)
+		}
+		if hdr.Typeflag == tar.TypeReg {
+			if _, err := io.WriteString(tw, files[name]); err != nil {
+				panic(err)
+			}
+		}
+	}
+	if err := tw.Close(); err != nil {
+		panic(err)
+	}
+	if err := gz.Close(); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
 }
 
 func (u providerUpload) parts() ([]part, error) {
@@ -60,6 +112,9 @@ func (u providerUpload) parts() ([]part, error) {
 			return nil, err
 		}
 		out = append(out, part{file: rel.SumsName(), body: string(text)}, part{file: rel.SumsSigName(), body: string(sig)})
+	}
+	if u.docs != nil {
+		out = append(out, part{file: rel.DocsName(), body: string(u.docs)})
 	}
 	return out, nil
 }
@@ -137,6 +192,18 @@ func publishProvider(ver string, publisher bool) func(h *formattest.Host) error 
 		r, err := providerUpload{ver: ver, publisher: publisher}.send(h)
 		if err == nil && r.Code != http.StatusCreated {
 			err = fmt.Errorf("publish provider %s: status %d: %s", ver, r.Code, r.Body.String())
+		}
+		return err
+	}
+}
+
+// publishProviderDocs publishes acme/inventory at ver with the publisher's files and the documentation of docsArchive, and fails on any
+// answer but 201.
+func publishProviderDocs(ver string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := providerUpload{ver: ver, publisher: true, docs: docsArchive(nil)}.send(h)
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("publish provider %s with docs: status %d: %s", ver, r.Code, r.Body.String())
 		}
 		return err
 	}

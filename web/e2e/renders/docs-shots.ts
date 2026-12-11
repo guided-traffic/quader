@@ -125,6 +125,14 @@ export const docsShots: readonly DocsShot[] = [
       [/\b[0-9A-F]{16}\b/g, '<key id>'],
     ],
   },
+  // And a provider version's documentation (R-TF-023), the index of the pages its publish carried.
+  {
+    id: 'terraform-provider-docs',
+    screen: 'package-version-terraform-provider-docs',
+    kind: 'plain',
+    state: '',
+    region: 'main quader-terraform-docs',
+  },
   // Administer, access (docs/manual/administer/): one screen of each page, as an Owner of the project or an administrator.
   { id: 'project-members', screen: 'members', kind: 'power', state: '', region: 'main quader-project-members-page' },
   {

@@ -4630,6 +4630,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },
   // A Terraform provider's version: its protocols and the key ID of Quader's signature, and its platforms with both hashes (R-TF-013).
   { id: 'package-version-terraform-provider', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A provider version's documentation (R-TF-023): its index by kind and subcategory, and one resource's page.
+  { id: 'package-version-terraform-provider-docs', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation`, kinds: ['plain'], de: true },
+  {
+    id: 'package-version-terraform-provider-doc-page',
+    path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation&doc=resources%2Fitem`,
+    kinds: ['plain'],
+    de: true,
+  },
   // A collection of thirty versions and 96 entries of documentation: the strip, the switch and the panel in German at 1,024 px too.
   { id: 'package-ansible-thirty', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], walk: manyVersionsHead(), de: true },
   // The head of a version's page per format: the verb's button and its panel (Q-UI-1241).

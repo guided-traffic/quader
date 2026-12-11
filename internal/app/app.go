@@ -787,7 +787,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The backup runs, the summary and the backup block of the system information (wire_backup_gauges.go).
 		Backup: a.backupAPI(),
 		// The signing keys of the Debian repositories (wire_formats.go).
-		DebKeys: a.debKeyStore(), TerraformKeys: a.terraformKeyStore(), Ansible: a.ansibleStore(), AnsibleDocsReads: a.ansibleDocsMetrics(), DebContents: a.debContentsStore(), Reindexers: a.reindexers(),
+		DebKeys: a.debKeyStore(), TerraformKeys: a.terraformKeyStore(), TerraformDocs: a.terraformDocStore(), Ansible: a.ansibleStore(), AnsibleDocsReads: a.ansibleDocsMetrics(), DebContents: a.debContentsStore(), Reindexers: a.reindexers(),
 		// A signature posted through a virtual Ansible Galaxy repository is decided by the format as a publish through it (R-SIG-031).
 		AnsibleHost: func() formats.Host { return part[managementHostArea](a.parts).host },
 		// The deprecation of a version or a package, written by its format through the format host (R-API-085).
