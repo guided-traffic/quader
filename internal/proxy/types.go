@@ -162,6 +162,10 @@ type Request struct {
 	// AlwaysVerify makes Expected binding whatever integrity.checksumPolicy says (a
 	// format whose protocol addresses by digest, npm: R-REPO-041).
 	AlwaysVerify bool
+	// DigestFixed says that the request's address fixes Expected (formats.DigestAddressed: a digest in the path, a by-hash path, a
+	// commit's listing): two flights of the address verify one digest, so the withheld tail of a body verified against a SHA-256 or
+	// stronger leaves before the commit (R-REPO-078 rule 2).
+	DigestFixed bool
 	// MaxBytes bounds a metadata document below the repository's and the system's
 	// limits (a format's MaxDocumentBytes); 0 keeps them. An artifact is bounded by
 	// the repository's and the system's limits alone.

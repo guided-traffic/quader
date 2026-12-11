@@ -71,6 +71,41 @@ func classifyStatusSniffed(rem Remote, resp *http.Response, sniffed []byte) fail
 	return f
 }
 
+// RefusalReader is an optional interface of an [Adapter]: the format reads an upstream's 401 or 403 as an answer of its own (R-REPO-078
+// rule 3, Q-REPO-512): missing, or a refusal of its own; neither, and an adapter without it, leave the classification of R-REPO-029
+// (502 upstream_auth_failed). formathost adapts formats.RefusalReader to it.
+type RefusalReader interface {
+	// ReadRefusal reads the 401 or 403 status with its headers for the request made for path ("" for a request without one).
+	ReadRefusal(path string, status int, header http.Header) (missing bool, refusal *errs.Error)
+}
+
+// readRefusal asks the request's adapter about an upstream's 401 or 403. ok is false when the format reads nothing of it.
+func (f *fetcher) readRefusal(resp *http.Response) (missing bool, refusal *errs.Error, ok bool) {
+	s := resp.StatusCode
+	rr, has := f.rq.Adapter.(RefusalReader)
+	if !has || (s != http.StatusUnauthorized && s != http.StatusForbidden) {
+		return false, nil, false
+	}
+	missing, refusal = rr.ReadRefusal(f.rq.Path, s, resp.Header)
+	return missing, refusal, missing || refusal != nil
+}
+
+// refused ends a fetch whose upstream's 401 or 403 the format read (R-REPO-078 rule 3): missing is the upstream's 404 with a negative
+// entry, unless a stored document is revalidated, which keeps being served as after any failure and gets no gone mark (as a stood 401,
+// Q-OCI-127); a refusal of the format's own is every waiting request's answer. Neither counts toward the circuit and the refusal is not
+// cached.
+func (f *fetcher) refused(ctx context.Context, resp *http.Response, missing bool, refusal *errs.Error) flightResult {
+	if missing && !f.haveStored {
+		return f.notFound(ctx, resp)
+	}
+	f.exchanged() // no body is read: the upstream's share ends (Q-REPO-235)
+	if refusal == nil {
+		refusal = errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+	}
+	f.clientFailure(ctx, refusal)
+	return flightResult{err: refusal, status: resp.StatusCode}
+}
+
 // retryAfterOf reads Retry-After (seconds or an HTTP date), capped at max; a missing
 // or unreadable value is max, so the circuit does not reopen faster than the
 // operator configured.

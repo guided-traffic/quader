@@ -305,6 +305,13 @@ func digestsBind(d formats.Descriptor, caps formats.RemoteCaps, p formats.Path) 
 	return d.VerifyAnnouncedDigests || (caps.Digests != nil && caps.Digests.AddressedByDigest(p))
 }
 
+// digestFixed says whether the address p fixes the digest the format announces for it ([formats.DigestAddressed]): the withheld tail
+// of its fill then leaves at verification, before the commit (R-REPO-078 rule 2).
+func digestFixed(f formats.Format, p formats.Path) bool {
+	caps := formats.RemoteCapabilities(f.Descriptor().ID)
+	return caps.Digests != nil && caps.Digests.AddressedByDigest(p)
+}
+
 // downloadUnitOf is the engine's form of a format's download unit (operations-and-observability.md R-OPS-049, R-OPS-053).
 func downloadUnitOf(u formats.DownloadUnit) proxy.DownloadUnit {
 	switch u {
@@ -333,6 +340,7 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		Facts:        serveKeyOf(r.h, rq.RepoRef(), p),
 		Adapter:      newAdapter(f, rq.Repo, rq.RepoRef(), r.h.o.Deps),
 		AlwaysVerify: alwaysVerify(f, p),
+		DigestFixed:  digestFixed(f, p),
 		MaxBytes:     f.Descriptor().MaxDocumentBytes,
 		Unit:         downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:     &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},
@@ -830,6 +838,18 @@ func (a *adapter) ReadToken(ctx context.Context, status int, body []byte) (strin
 func (a *adapter) StoodMissing(path string, header http.Header) bool {
 	sr, ok := a.handshake().(proxy.StoodReader)
 	return ok && sr.StoodMissing(path, header)
+}
+
+var _ proxy.RefusalReader = (*adapter)(nil)
+
+// ReadRefusal implements [proxy.RefusalReader] over the format's [formats.RefusalReader]; a format without one reads nothing, and the
+// engine answers 502 upstream_auth_failed (R-REPO-078 rule 3).
+func (a *adapter) ReadRefusal(path string, status int, header http.Header) (bool, *errs.Error) {
+	if a.caps.Refusal == nil {
+		return false, nil
+	}
+	r := a.caps.Refusal.ReadRefusal(formats.Path{Path: path}, status, header)
+	return r.Missing, r.Err
 }
 
 var _ proxy.Revalidator = (*adapter)(nil)

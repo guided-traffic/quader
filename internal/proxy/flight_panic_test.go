@@ -68,7 +68,7 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/a", Kind: Metadata, Adapter: panickingAdapter{}}
 		f := kv.NewFlightKey(1, rq.Path, rq.Variant)
 		key := f.String()
-		fl, leader := e.joinOrLead(key)
+		fl, leader := e.joinOrLead(key, nil)
 		if !leader {
 			t.Fatal("the first request does not lead the flight")
 		}

@@ -68,7 +68,10 @@ type flightResult struct {
 // usable reports whether the result answers the requests that waited for it. An
 // empty result (an artifact streamed to its leader's client only, a refresh that
 // could not be stored, an outcome of a background request that is its own) leaves the followers to fetch themselves.
-func (r flightResult) usable() bool { return r.err != nil || r.doc != nil || r.negative || r.stored }
+func (r flightResult) usable() bool { return r.err != nil || r.usableStored() }
+
+// usableStored reports whether the flight left something to read: a document, an artifact or a negative entry.
+func (r flightResult) usableStored() bool { return r.doc != nil || r.negative || r.stored }
 
 // flight is the fetch of one cache entry on this replica: one request leads, the
 // others on this replica join it (R-REPO-026 step 2).
@@ -76,6 +79,9 @@ type flight struct {
 	done   chan struct{}
 	joined atomic.Int64
 	res    flightResult
+	// bg is the background slot of the request that leads the flight, nil for a client's: a client's request that finds the flight
+	// pre-empts it while its upstream exchange runs (R-REPO-078 rule 1). Set when the flight is made, never changed.
+	bg *bgSlot
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -180,13 +186,15 @@ const (
 	endGone
 )
 
-func (e *Engine) joinOrLead(key string) (*flight, bool) {
+// joinOrLead returns the flight of key on this replica, or makes one that the caller leads; bg is the leader's background slot, nil
+// for a client's request.
+func (e *Engine) joinOrLead(key string, bg *bgSlot) (*flight, bool) {
 	e.fmu.Lock()
 	defer e.fmu.Unlock()
 	if fl, ok := e.flights[key]; ok {
 		return fl, false
 	}
-	fl := &flight{done: make(chan struct{})}
+	fl := &flight{done: make(chan struct{}), bg: bg}
 	e.flights[key] = fl
 	return fl, true
 }
@@ -249,7 +257,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		deadline = time.Now().Add(st.refresh)
 	}
 	for round := 0; ; round++ {
-		fl, leader := e.joinOrLead(key)
+		fl, leader := e.joinOrLead(key, slotLeader(rq))
 		fl.enter()
 		if leader {
 			panics.Go(e.log, "a remote's fetch", func() { e.runFlight(ctx, f, key, fl, rq, st) }, nil)
@@ -260,6 +268,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 			return flightResult{}, end
 		}
 		st.collapsed = true
+		e.preemptFlight(rq, fl)
 		fl.joined.Add(1)
 		if end := e.awaitOrLeave(ctx, fl, deadline); end != endDone {
 			return flightResult{}, end
@@ -353,11 +362,26 @@ func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, f
 	defer cancel()
 	ctx, abandon := fl.bind(dctx)
 	defer abandon(nil)
+	if rq.slot != nil {
+		// A pre-emption ends every step of a background request's flight, a wait for another replica's holder included, not only its
+		// fetch (R-REPO-078 rule 1).
+		stop := context.AfterFunc(rq.slot.ctx, func() {
+			if cause := context.Cause(rq.slot.ctx); errors.Is(cause, ErrPreempted) {
+				abandon(cause)
+			}
+		})
+		defer stop()
+	}
 	defer e.endFlight(key, fl)
 	fl.res = e.contained(func() flightResult { return e.quiesced(e.lead(ctx, f, rq, st, fl)) })
-	if errors.Is(context.Cause(ctx), errAbandoned) && dctx.Err() == nil {
+	switch {
+	case errors.Is(context.Cause(ctx), errAbandoned) && dctx.Err() == nil:
 		// Every waiter left before the fetch held its slot: nothing was sent, and whatever step saw the cancellation answers nobody.
 		fl.res = flightResult{own: errAbandoned}
+	case rq.slot != nil && errors.Is(context.Cause(rq.slot.ctx), ErrPreempted) && !fl.res.usableStored():
+		// A client's request pre-empted the background fetch before its fetch ran under the slot (R-REPO-078 rule 1): whatever step saw
+		// the cancellation is the leader's own, so the client that pre-empted it fetches for itself.
+		fl.res = flightResult{own: ErrPreempted}
 	}
 }
 
@@ -394,7 +418,7 @@ loop:
 			}
 			break loop
 		}
-		h, ok, err := e.o.Flights.Acquire(ctx, f)
+		h, ok, err := e.acquireFlight(ctx, f, rq)
 		switch {
 		case err != nil && errors.Is(err, kv.ErrUnavailable):
 			bypass = bypassValkey
@@ -408,6 +432,7 @@ loop:
 			break loop
 		}
 		st.role = roleWaiter // another replica holds the flight: whatever follows, we waited
+		e.yieldFlight(ctx, f, rq)
 		res, decided, stop := e.waitOnce(ctx, f, rq, st, waitUntil)
 		if decided {
 			return res

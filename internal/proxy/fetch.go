@@ -575,6 +575,9 @@ func (f *fetcher) respond(ctx context.Context, resp *http.Response, idle *atomic
 		// mark is set from a 401, which would stop the cached manifests and blobs of the image being served (R-REPO-029, Q-OCI-127).
 		return f.notFound(ctx, resp)
 	}
+	if missing, refusal, ok := f.readRefusal(resp); ok {
+		return f.refused(ctx, resp, missing, refusal) // the format's reading of a 401 or 403 (R-REPO-078 rule 3)
+	}
 	var sniffed []byte
 	if f.rq.background() {
 		// The mirror's own classification of a throttling answer (R-REPO-054); a client keeps R-REPO-029's.

@@ -85,6 +85,11 @@ const (
 type FlightLock interface {
 	// Acquire tries once. ok is false while another holder has the flight.
 	Acquire(ctx context.Context, f FlightKey) (h *FlightHold, ok bool, err error)
+	// AcquireBackground is Acquire for a background fetch (R-REPO-055): the lock names its holder as one, so that a client's
+	// request that waits for it can make it yield (R-REPO-078 rule 1).
+	AcquireBackground(ctx context.Context, f FlightKey) (h *FlightHold, ok bool, err error)
+	// HeldInBackground reports whether the holder of the flight took it with AcquireBackground; false when nobody holds it.
+	HeldInBackground(ctx context.Context, f FlightKey) (bool, error)
 	// Wait returns when the holder publishes an outcome, when the lock is
 	// gone, or when ctx ends. The caller then repeats the proxy's checks and
 	// may call Acquire again.
@@ -223,7 +228,38 @@ func (l *flightLock) fail(ctx context.Context, err error) error {
 	return err
 }
 
+// backgroundMark ends the token of a hold taken by AcquireBackground. A token is "<instance uid>.<random>" with a random part
+// that holds no dot, so no other token ends with it.
+const backgroundMark = ".bg"
+
 func (l *flightLock) Acquire(ctx context.Context, f FlightKey) (*FlightHold, bool, error) {
+	return l.acquire(ctx, f, "")
+}
+
+func (l *flightLock) AcquireBackground(ctx context.Context, f FlightKey) (*FlightHold, bool, error) {
+	return l.acquire(ctx, f, backgroundMark)
+}
+
+func (l *flightLock) HeldInBackground(ctx context.Context, f FlightKey) (bool, error) {
+	if l.v == nil {
+		return false, ErrUnavailable
+	}
+	if !f.valid() {
+		return false, errInvalidFlightKey
+	}
+	k, _, err := l.keys(f)
+	if err != nil {
+		return false, l.fail(ctx, err)
+	}
+	token, found, err := l.v.get(ctx, k)
+	if err != nil {
+		return false, l.fail(ctx, err)
+	}
+	return found && strings.HasSuffix(token, backgroundMark), nil
+}
+
+// acquire is Acquire with mark appended to the hold's token.
+func (l *flightLock) acquire(ctx context.Context, f FlightKey, mark string) (*FlightHold, bool, error) {
 	if l.v == nil {
 		return nil, false, ErrUnavailable
 	}
@@ -234,7 +270,7 @@ func (l *flightLock) Acquire(ctx context.Context, f FlightKey) (*FlightHold, boo
 	if err != nil {
 		return nil, false, l.fail(ctx, err)
 	}
-	token := l.uid + "." + randomToken()
+	token := l.uid + "." + randomToken() + mark
 	ok, err := l.v.setNX(ctx, k, token)
 	if err != nil {
 		return nil, false, l.fail(ctx, err)

@@ -14,7 +14,8 @@ import (
 )
 
 // withheldTail is the part of an artifact the leader's own client does not get until
-// the whole body has been verified and its entry has committed (R-REPO-041).
+// the whole body has been verified and its entry has committed (R-REPO-041), or only verified
+// when its address fixes the digest (R-REPO-078 rule 2).
 const withheldTail = 64 << 10
 
 // writeTimeout bounds one write to the leader's own client: a stalled client must
@@ -88,7 +89,8 @@ func storedMatches(want Digests, have blob.Digests) bool {
 
 // stream is the leader's own client during a fetch: the body goes to it while it is
 // fetched, except for the last withheldTail bytes, which are released only by finish
-// after the verification and the commit. A client that goes away, or stalls, stops
+// after the verification and the commit (the verification alone where the address fixes the
+// digest, R-REPO-078 rule 2). A client that goes away, or stalls, stops
 // receiving and never stops the fetch (R-REPO-026 "detached fetch").
 //
 // The status line goes out with the first byte that is not withheld. A body that
@@ -170,12 +172,16 @@ func (s *stream) flushLocked(b []byte) bool {
 	return err == nil
 }
 
-// finish releases the withheld tail after the entry has committed. It reports
-// whether the client received a complete response; false with started==false means
-// no byte went out and the caller serves the entry itself.
+// finish releases the withheld tail after the entry has committed, or at verification when the address fixes the digest (R-REPO-078
+// rule 2), and flushes it, so that the client has its last byte while the handler still waits for the flight. It reports whether the
+// client received a complete response; false with started==false means no byte went out and the caller serves the entry itself. A
+// second call does nothing.
 func (s *stream) finish() (complete bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.done {
+		return true
+	}
 	if s.dead || !s.begun {
 		return false
 	}
@@ -183,6 +189,7 @@ func (s *stream) finish() (complete bool) {
 		s.dead = true
 		return false
 	}
+	_ = s.ctl.Flush()
 	s.hold = nil
 	s.done = true
 	return true

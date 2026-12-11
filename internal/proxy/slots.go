@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -302,6 +303,20 @@ func (s *slots) take(r *bgRun) {
 	if s.bg[r.repo]--; s.bg[r.repo] <= 0 {
 		delete(s.bg, r.repo)
 	}
+}
+
+// preemptRun pre-empts the background fetch r for a client's request of the item it fetches (R-REPO-078 rule 1): whoever else joined its
+// flight. It reports false, and does nothing, when r has ended its upstream exchange (it left the running fetches then) or was pre-empted
+// already.
+func (s *slots) preemptRun(r *bgRun) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.gone || !slices.Contains(s.runs[r.repo], r) {
+		return false
+	}
+	s.take(r)
+	s.broadcast()
+	return true
 }
 
 // forget removes a background fetch from the running ones. The caller holds mu.

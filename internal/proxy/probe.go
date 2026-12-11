@@ -91,6 +91,13 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	case s == http.StatusNotFound || s == http.StatusGone:
 		return ProbeResult{Outcome: NotServed}, nil
 	}
+	if missing, _, ok := f.readRefusal(resp); ok {
+		// The format's reading of a 401 or 403 (R-REPO-078 rule 3): missing is not served; its own refusal decides nothing.
+		if missing {
+			return ProbeResult{Outcome: NotServed}, nil
+		}
+		return ProbeResult{Outcome: Undetermined}, nil
+	}
 	res := f.failed(ctx, classifyStatus(rem, resp))
 	return ProbeResult{Outcome: Undetermined, RetryAfter: retryOf(res)}, nil
 }

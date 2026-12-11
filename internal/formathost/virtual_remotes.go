@@ -107,11 +107,13 @@ func (v *vremotes) request(ctx context.Context, rc virtual.RemoteCall) (proxy.Re
 	return proxy.Request{
 		Remote: rem, Path: rc.Path, Variant: rc.Variant, Kind: kind, Package: pkg,
 		Adapter:      newAdapter(f, &repo, ref, v.o.Deps),
-		AlwaysVerify: alwaysVerify(f, formats.Path{Path: rc.Path}), MaxBytes: f.Descriptor().MaxDocumentBytes,
-		Unit:        downloadUnitOf(f.Descriptor().DownloadUnit),
-		Populate:    &callPopulate{d: v.o.Decider, rc: rc, info: info},
-		Caller:      proxy.CallerFacts{Principal: rc.Subject.ID, Endpoint: rc.Endpoint},
-		Undelivered: memberUndelivered(ctx, v.o.Deps.Bindings, rc, pkg, info, kind),
+		AlwaysVerify: alwaysVerify(f, formats.Path{Path: rc.Path}),
+		DigestFixed:  digestFixed(f, formats.Path{Path: rc.Path}),
+		MaxBytes:     f.Descriptor().MaxDocumentBytes,
+		Unit:         downloadUnitOf(f.Descriptor().DownloadUnit),
+		Populate:     &callPopulate{d: v.o.Decider, rc: rc, info: info},
+		Caller:       proxy.CallerFacts{Principal: rc.Subject.ID, Endpoint: rc.Endpoint},
+		Undelivered:  memberUndelivered(ctx, v.o.Deps.Bindings, rc, pkg, info, kind),
 	}, nil
 }
 

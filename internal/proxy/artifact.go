@@ -414,6 +414,13 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 	case s == http.StatusNotFound || s == http.StatusGone || f.stoodMissing(resp):
 		return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent()), CacheStatus{Forwarded: "uri-miss", FwdStatus: s})
 	}
+	if missing, refusal, ok := f.readRefusal(resp); ok {
+		// The format's reading of a 401 or 403 (R-REPO-078 rule 3): a HEAD stores nothing, so missing writes no negative entry here.
+		if missing {
+			refusal = errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+		}
+		return withStatus(refusal, CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode})
+	}
 	res := f.failed(ctx, classifyStatus(rem, resp))
 	return withStatus(res.err, CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode})
 }
@@ -469,6 +476,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 			return f.fillRefused(err, resp.StatusCode)
 		}
 	}
+	early := f.tailAtVerification(ctx, tee, sp)
 	var changed [32]byte
 	declared := items.Expected{SHA256: rq.Expected.SHA256, SHA512: rq.Expected.SHA512, SHA1: rq.Expected.SHA1}
 	final := f.finalAddress(resp)
@@ -485,10 +493,8 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeObjectStoreUnavail {
 			// The body has no verdict of its own: the row of its digest decides whether it may pass (R-MAL-013). A refused body
 			// that already streamed is cut, which the answer of the flight does with a started stream.
-			if rq.Unstored != nil {
-				if refused := rq.Unstored(ctx, sp.SHA256); refused != nil {
-					return flightResult{err: refused, status: resp.StatusCode}
-				}
+			if refused := f.unstoredRefusal(ctx, sp, early); refused != nil {
+				return flightResult{err: refused, status: resp.StatusCode}
 			}
 			if held && f.st.stream != nil && resp.ContentLength >= 0 {
 				tee = f.replay(sp, resp) // verified, and inspected where the format inspects, so the leader's client may have it now
@@ -497,11 +503,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		}
 		return flightResult{err: err}
 	}
-	if tee != nil {
-		if tee.finish() { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)
-			stored := committed.Item
-			f.st.streamed = &stored
-		}
+	if f.finishTail(tee, early) { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)
+		stored := committed.Item
+		f.st.streamed = &stored
 	}
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	return flightResult{stored: true, status: resp.StatusCode}
@@ -529,6 +533,56 @@ func inspectedHeld(rq Request) bool {
 	}
 	s, ok := rq.Adapter.(StreamedFill)
 	return !ok || !s.StreamsFill(rq.Path)
+}
+
+// earlyTail is what became of the withheld tail at verification (R-REPO-078 rule 2).
+type earlyTail struct {
+	// sent: the tail left before the commit; complete: the leader's client received the whole body.
+	sent, complete bool
+	// refused is the gate's refusal of the body before the store holds it (Request.Unstored): the leader's client never completes.
+	refused error
+}
+
+// tailAtVerification releases the withheld tail to the leader's client before the commit (R-REPO-078 rule 2, Q-REPO-511) when the
+// request's address fixes a digest of SHA-256 or stronger that binds and that the body was verified against: two flights of one address
+// verify one digest, so no client completes with other bytes than the store keeps, and a commit that fails or loses costs the store its
+// entry and the client nothing. Everything else keeps the tail until the commit (R-REPO-041). The body is not stored yet, so it first
+// passes the gate of a body the store does not hold (Request.Unstored, R-MAL-013), whose refusal is the leader's answer.
+func (f *fetcher) tailAtVerification(ctx context.Context, tee *stream, sp *items.Spooled) earlyTail {
+	rq := f.rq
+	if tee == nil || !rq.DigestFixed || !rq.Expected.Strong() || !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+		return earlyTail{}
+	}
+	if rq.Unstored != nil {
+		if refused := rq.Unstored(ctx, sp.SHA256); refused != nil {
+			return earlyTail{refused: refused}
+		}
+	}
+	return earlyTail{sent: true, complete: tee.finish()}
+}
+
+// unstoredRefusal is the gate of a body the object store could not take (R-MAL-013): asked once, at verification when the tail left
+// then (R-REPO-078 rule 2), else here.
+func (f *fetcher) unstoredRefusal(ctx context.Context, sp *items.Spooled, early earlyTail) error {
+	switch {
+	case early.refused != nil:
+		return early.refused
+	case early.sent || f.rq.Unstored == nil:
+		return nil
+	}
+	return f.rq.Unstored(ctx, sp.SHA256)
+}
+
+// finishTail releases the withheld tail after the commit, unless it left at verification or the gate refused the body there, and
+// reports whether the leader's client received the whole body.
+func (f *fetcher) finishTail(tee *stream, early earlyTail) bool {
+	switch {
+	case tee == nil || early.refused != nil:
+		return false // a refused body that streamed is cut by the flight's answer (artifactAnswer)
+	case early.sent:
+		return early.complete
+	}
+	return tee.finish()
 }
 
 // fillRefused ends a fetch whose fill hook refused the artifact: nothing is stored, no

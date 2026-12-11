@@ -451,6 +451,16 @@ func (remoteAdapter) BeforeArtifact(_ context.Context, _ formats.Host, _ *format
 	return formats.Digests{SHA256: sum}, nil
 }
 
+var _ formats.DigestAddressed = remoteAdapter{}
+
+// AddressedByDigest says that a manifest by digest and a blob are named by their digest, which BeforeArtifact announces: the withheld
+// tail of their fill leaves at verification, before the commit (repositories-and-proxy.md R-REPO-078 rule 2). Their digests bind
+// anyway (Descriptor.VerifyAnnouncedDigests).
+func (remoteAdapter) AddressedByDigest(p formats.Path) bool {
+	t, err := parseTarget(p)
+	return err == nil && (t.kind == dirManifests || t.kind == dirBlobs)
+}
+
 var _ formats.SharedContent = remoteAdapter{}
 
 // SharedSource names the stored blob of another image name of the same remote that a missing blob of a name is linked to instead of

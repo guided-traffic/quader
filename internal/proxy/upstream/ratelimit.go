@@ -85,8 +85,9 @@ func LimitHeaders(h http.Header) map[string]string {
 // RateLimitOf classifies an answer as a rate limit (R-REPO-054): 429; 503 with a Retry-After header or with the S3 code
 // SlowDown in body (the first SlowDownSniffBytes of the body; nil when it was not read); 403, 429 or 503 whose
 // RateLimit-Remaining or X-RateLimit-Remaining is 0. The wait comes from Retry-After (delta seconds or an HTTP date, RFC
-// 9110 section 10.2.3), else from RateLimit-Reset (seconds) or X-RateLimit-Reset (seconds since the epoch); a value in
-// the past or one that does not parse counts as absent. now is the clock the dates are read against.
+// 9110 section 10.2.3), else from the parameter t of the structured field RateLimit (R-REPO-078 rule 4), else from
+// RateLimit-Reset (seconds) or X-RateLimit-Reset (seconds since the epoch); a value in the past or one that does not parse
+// counts as absent. now is the clock the dates are read against.
 func RateLimitOf(status int, h http.Header, body []byte, now time.Time) (RateLimit, bool) {
 	quota := remainingZero(h)
 	var rl RateLimit
@@ -106,6 +107,8 @@ func RateLimitOf(status int, h http.Header, body []byte, now time.Time) (RateLim
 		return RateLimit{}, false
 	}
 	if d, ok := retryAfter(h.Get("Retry-After"), now); ok {
+		rl.Wait, rl.Hinted = d, true
+	} else if d, ok := RateLimitWait(h.Get("RateLimit")); ok {
 		rl.Wait, rl.Hinted = d, true
 	} else if d, ok := resetOf(h, now); ok {
 		rl.Wait, rl.Hinted = d, true
@@ -188,6 +191,65 @@ func retryAfter(v string, now time.Time) (time.Duration, bool) {
 func isDelta(v string) bool {
 	_, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
 	return err == nil
+}
+
+// RateLimitWait reads the wait of the structured field RateLimit of the IETF draft (R-REPO-078 rule 4, Q-REPO-513): a list of
+// policies, each `"<policy>";r=<remaining>;t=<seconds>`, as huggingface.co sends it. The wait is the largest t of the policies whose r is
+// 0, else the largest t of all of them, capped at [MaxRateLimitWait]. ok is false when no policy has a t that is a non-negative integer.
+func RateLimitWait(v string) (time.Duration, bool) {
+	all, spent := int64(-1), int64(-1)
+	for _, member := range splitOutsideQuotes(v, ',') {
+		params := splitOutsideQuotes(member, ';')[1:] // the first part is the policy's name
+		t, r := int64(-1), int64(-1)
+		for _, p := range params {
+			k, val, _ := strings.Cut(p, "=")
+			n, err := strconv.ParseInt(strings.TrimSpace(val), 10, 64)
+			if err != nil || n < 0 {
+				continue
+			}
+			switch strings.TrimSpace(k) {
+			case "t":
+				t = n
+			case "r":
+				r = n
+			}
+		}
+		if t < 0 {
+			continue
+		}
+		all = max(all, t)
+		if r == 0 {
+			spent = max(spent, t)
+		}
+	}
+	if spent >= 0 {
+		all = spent
+	}
+	if all < 0 {
+		return 0, false
+	}
+	return min(time.Duration(min(all, maxRetryAfterSeconds))*time.Second, MaxRateLimitWait), true
+}
+
+// splitOutsideQuotes splits a structured field value at sep where sep stands outside a string (RFC 9651 section 3.3.3: a string is
+// in double quotes, with backslash escapes).
+func splitOutsideQuotes(v string, sep byte) []string {
+	var out []string
+	quoted, escaped, start := false, false, 0
+	for i := range len(v) {
+		switch c := v[i]; {
+		case escaped:
+			escaped = false
+		case quoted && c == '\\':
+			escaped = true
+		case c == '"':
+			quoted = !quoted
+		case !quoted && c == sep:
+			out = append(out, v[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, v[start:])
 }
 
 // resetOf reads RateLimit-Reset (delta seconds) and X-RateLimit-Reset (seconds since the epoch).

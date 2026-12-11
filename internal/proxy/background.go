@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 )
 
@@ -162,6 +163,51 @@ func (e *Engine) listenYield() {
 		return
 	}
 	e.stopYield = cancel
+}
+
+// A client's request takes an artifact from a background fetch (R-REPO-078 rule 1, Q-REPO-510): a background fetch of the item a
+// client asks for, whose upstream exchange has not ended, is pre-empted at once instead of being waited for, and the client's request
+// leads a fetch of its own once the flight is released. On this replica the client finds the flight ([Engine.preemptFlight]); on
+// another replica it finds the flight lock held by a background fetch and raises mirror_yield, which the holder's process answers
+// as it answers a client that waits for a slot ([Engine.yieldFlight]). A background fetch past its exchange holds no running
+// background fetch any more ([slotHold.exchanged]) and is waited for (H-2927).
+
+// preemptFlight is rule 1 on this replica: a client's request that joins the flight of a background request pre-empts that request's
+// fetch while its exchange runs, and raises mirror_yield for the repository, as a client fetch that waits for a slot does.
+func (e *Engine) preemptFlight(rq Request, fl *flight) {
+	if rq.background() || fl.bg == nil || !e.slots.preemptRun(fl.bg.hold.run) {
+		return
+	}
+	e.raiseYield(rq.Remote.id)
+}
+
+// slotLeader is the background slot a request leads its flight under: the slot of the item it was taken for. A discovery document
+// resolved under the item's slot leads under none, so a client that asks for that document does not pre-empt the item's fetch.
+func slotLeader(rq Request) *bgSlot {
+	if rq.slot == nil || !rq.slot.owns(rq) {
+		return nil
+	}
+	return rq.slot
+}
+
+// acquireFlight takes the cross-replica lock of a flight; the lock of a background request's item names its holder as one.
+func (e *Engine) acquireFlight(ctx context.Context, f kv.FlightKey, rq Request) (*kv.FlightHold, bool, error) {
+	if slotLeader(rq) != nil {
+		return e.o.Flights.AcquireBackground(ctx, f)
+	}
+	return e.o.Flights.Acquire(ctx, f)
+}
+
+// yieldFlight is rule 1 across replicas: a client's request that is about to wait for a flight another process holds for a background
+// fetch raises mirror_yield for the repository. The holder pre-empts its fetch unless the fetch is past its exchange, and releases the
+// flight failed, which ends the wait. A lock that cannot be read raises nothing: the request waits as R-REPO-026 says.
+func (e *Engine) yieldFlight(ctx context.Context, f kv.FlightKey, rq Request) {
+	if rq.background() {
+		return
+	}
+	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg {
+		e.raiseYield(rq.Remote.id)
+	}
 }
 
 // bgSlot is the background slot a pass's request holds while it goes through the flights of R-REPO-026 (Q-REPO-179). It is taken

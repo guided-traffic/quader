@@ -484,6 +484,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Shared, _ = ra.(SharedContent)
 		c.Remote.Auth, _ = ra.(Authenticator)
 		c.Remote.Stood, _ = ra.(StoodChallengeReader)
+		c.Remote.Refusal, _ = ra.(RefusalReader)
 		c.Remote.Exchange, _ = ra.(CredentialExchanger)
 		c.Remote.Revalidate, _ = ra.(Revalidator)
 		c.Remote.Names, _ = ra.(NameServer)

@@ -189,9 +189,12 @@ type FactsGate interface {
 	BeforeArtifactWith(ctx context.Context, h Host, rq *Request, p Path, have ServeFacts) (Digests, ServeFacts, error)
 }
 
-// DigestAddressed is an optional interface of a [RemoteAdapter]: a path whose name is the digest of its content (Debian's by-hash
-// files, R-DEB-021). The digests [RemoteAdapter.BeforeArtifact] announces for such a path bind the fill whatever
-// integrity.checksumPolicy says, as [Descriptor.VerifyAnnouncedDigests] makes them bind for every path of a format.
+// DigestAddressed is an optional interface of a [RemoteAdapter]: a path whose address fixes the digest of its content, because its name
+// is the digest (Debian's by-hash files, R-DEB-021; an OCI blob) or it names an immutable revision whose listing gives the digest (a
+// Hugging Face commit). The digests [RemoteAdapter.BeforeArtifact] announces for such a path bind the fill whatever
+// integrity.checksumPolicy says, as [Descriptor.VerifyAnnouncedDigests] makes them bind for every path of a format, and the withheld
+// tail of a body verified against a SHA-256 or stronger leaves before the commit (repositories-and-proxy.md R-REPO-078 rule 2). A path
+// whose announced digest can change while its address stays (a document refreshed between two flights) is not one.
 type DigestAddressed interface {
 	AddressedByDigest(p Path) bool
 }
@@ -312,6 +315,29 @@ type StoodChallengeReader interface {
 	StoodMissing(p Path, header http.Header) bool
 }
 
+// RefusalReader is an optional interface of a [RemoteAdapter]: the format reads an upstream's 401 or 403 as an answer of its own
+// (repositories-and-proxy.md R-REPO-078 rule 3, Q-REPO-512), where its upstream tells a resource the remote's account may not read
+// (Hugging Face: a gated model) or one that does not exist apart from a refused credential. Unlike [StoodChallengeReader] it needs no
+// [Authenticator] and reads a 403 as well. Without it, or when it reads nothing, the 401 or 403 is 502 upstream_auth_failed
+// (R-REPO-029). Neither answer counts against the upstream's circuit, and a refusal is not cached. Register reads it off the remote
+// adapter into RemoteCaps.Refusal.
+type RefusalReader interface {
+	// ReadRefusal reads the upstream's answer status (401 or 403) with its headers, for the request made for p (the zero Path for a
+	// request without one: a mirror pass's discovery request). The format reads its upstream's own words from the headers and bounds
+	// what of them it puts in a message. The zero UpstreamRefusal leaves the answer to the engine.
+	ReadRefusal(p Path, status int, header http.Header) UpstreamRefusal
+}
+
+// UpstreamRefusal is what [RefusalReader.ReadRefusal] makes of an upstream's 401 or 403: at most one of its fields is set.
+type UpstreamRefusal struct {
+	// Missing: the upstream does not have the resource. The engine answers 404 with a negative entry, as [StoodChallengeReader] does;
+	// a stored document keeps being served (no gone mark is set from a 401 or 403).
+	Missing bool
+	// Err is the format's own refusal: its kind gives the status, its code and message what the format's WriteError renders (Hugging
+	// Face: GatedRepo). Every request of the flight receives it.
+	Err *errs.Error
+}
+
 // Revalidator is an optional interface of a [RemoteAdapter]: an expired stored document is revalidated by a request of the
 // format's own kind instead of the engine's conditional GET (OCI: a HEAD whose digest header says whether a tag still
 // points at the stored manifest, R-OCI-022). Register reads it off the adapter once ([RemoteCapabilities]).
@@ -367,6 +393,8 @@ type RemoteCaps struct {
 	Auth Authenticator
 	// Stood is the adapter's reading of a 401 that stood after the handshake (Q-OCI-127); nil for an adapter that has none.
 	Stood StoodChallengeReader
+	// Refusal is the adapter's reading of an upstream's 401 or 403 (R-REPO-078 rule 3); nil for an adapter that leaves them 502.
+	Refusal RefusalReader
 	// Exchange is the adapter's exchange of the stored credential at a realm (R-ANS-019); nil for an adapter that has none.
 	Exchange CredentialExchanger
 	// Revalidate is the adapter's own revalidation request; nil for the engine's conditional GET (R-OCI-022).
