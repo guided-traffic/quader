@@ -1,7 +1,7 @@
 # Hugging Face model repositories
 
-Status: L1 partly built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1;
-the packages are in [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md)). Package HF-12 built the format with its class
+Status: L1 built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1) on
+2026-12-11. Package HF-12 built the format with its class
 `remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area,
 HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
 specifies phase L1: a remote repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets,
@@ -936,7 +936,7 @@ carries code, a pickle that imports functions it calls on load (H-2929 of [malwa
 | (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible; a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need; ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
 | (c) The format's weight files exempt from the switch | Served whatever the switch says | No work | Opens the gap the switch exists to close |
 
-**Choice:** (b), package HF-6 of [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md).
+**Choice:** (b), package HF-6 of Hugging Face L1.
 
 **Applied in the spec:** PKG-HF-017 above; [malware-scanning.md](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)
 R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11 (package HF-6), which close H-2929.

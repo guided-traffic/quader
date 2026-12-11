@@ -4621,6 +4621,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-huggingface-files', path: `${ver(O, hfModel, modelCommits.main)}?tab=files`, kinds: ['plain'], de: true },
   { id: 'package-version-huggingface-held', path: `${ver(O, hfModel, modelCommits.quantized)}?tab=files`, kinds: ['plain'] },
   { id: 'package-version-huggingface-details', path: `${ver(O, hfModel, modelCommits.main)}?tab=details`, kinds: ['plain'] },
+  // A commit's model card, the tab it opens on, with the licence, the base model and the task of its front matter on the facts line
+  // (R-HF-018, R-HF-019); the model's page above shows the card of the commit main names.
+  { id: 'package-version-huggingface-card', path: ver(O, hfModel, modelCommits.main), kinds: ['plain'], de: true },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.

@@ -649,7 +649,7 @@ Acceptance criteria:
 ### R-STOR-114 · A remote's fill is bounded by its artifact limit and the spool, not by the upload limit
 Priority: **P2** · Covers: quader-only
 
-Built (package P-STOR of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md)): `Store.Ingest` of
+Built (package P-STOR of Hugging Face L1): `Store.Ingest` of
 [store.go](../../internal/blob/store.go) lowers an upload's bound to `storage.upload.max_size` and leaves a fill's (`IngestOptions.Fill`, set by
 `fetcher.spool` of [fetch.go](../../internal/proxy/fetch.go)) to the remote's limit; `Spool.Admits` of [spool.go](../../internal/blob/spool.go)
 refuses a body larger than the whole budget, asked by `Spool.Ingest` and by the engine's `admitBody` before a fill's first byte. Needed by

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
-import { FakePackagesApi, ansibleDocsFixture, ansibleFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
+import { FakePackagesApi, MODEL_PACKAGE, ansibleDocsFixture, ansibleFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
 import { FakeRemoteDownloadsApi, downloadRow } from '../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadsApi } from '../../api/remote-downloads-api';
 import { LIVE_FAST_MS } from '../../core/live-refresh';
@@ -446,6 +446,32 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
     expect(text(second!.querySelector('.size-line')!)).toBe('5.4 GiB');
     expect(text(second!.querySelector('.ref')!)).toBe('gguf');
     await expectAccessible(r.root);
+  });
+
+  it('R-HF-018 the model card is the README of the commit main names, headed by the branch and not by a hash', async () => {
+    const r = await model();
+    const card = r.root.querySelector('.pkg-readme')!;
+    expect(text(card.querySelector('h2')!)).toBe('Model card of main');
+    expect(text(card.querySelector('quader-package-readme')!)).toContain('A tiny model for tests.');
+    expect(r.fake.readmeCalls).toEqual([`${MODEL_PACKAGE.id}@${'a'.repeat(40)}`]);
+    await expectAccessible(r.root);
+  });
+
+  it('R-HF-018 a model whose commit main names has no card shows none', async () => {
+    const r = await renderScreen(
+      PackageDetail,
+      inProject({
+        inputs: { format: 'huggingface', name: 'acme/tiny-llm' },
+        setup: (get) => {
+          const fake = get(PackagesApi) as FakePackagesApi;
+          modelFixture(fake);
+          const main = fake.versionList.find((v) => v.packageId === MODEL_PACKAGE.id && v.version === 'a'.repeat(40))!;
+          main.readme = null;
+          main.hasReadme = false;
+        },
+      }),
+    );
+    expect(r.root.querySelector('.pkg-readme')).toBeNull();
   });
 
   it('R-HF-014 the filter finds a commit by its branch', async () => {

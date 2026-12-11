@@ -58,13 +58,13 @@
 
 @if (readme()) {
   @if (inRow()) {
-    <quader-disclosure class="readme-fold" [heading]="readmeHeading" [level]="3" data-testid="upstream-readme">
+    <quader-disclosure class="readme-fold" [heading]="readmeHeading()" [level]="3" data-testid="upstream-readme">
       <ng-container *ngTemplateOutlet="body" />
     </quader-disclosure>
   } @else {
     <section class="readme-section" aria-labelledby="upstream-readme-title" data-testid="upstream-readme">
       <h3 id="upstream-readme-title" class="readme-title">
-        <ng-container i18n="@@upstream.docs.readme">README</ng-container>
+        {{ readmeHeading() }}
         @if (choices().length > 0) {
           &ngsp;<ng-container *ngTemplateOutlet="picker" />
         } @else if (answer()?.version; as v) {

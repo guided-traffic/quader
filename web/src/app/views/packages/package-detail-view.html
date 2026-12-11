@@ -225,11 +225,21 @@
     <quader-error-notice [error]="f" (retry)="readmeFailure.retry()" />
   } @else if (readme.hasValue() && readme.value(); as r) {
     <section class="pkg-readme" aria-labelledby="pkg-readme-heading">
-      <h2 id="pkg-readme-heading">
-        README&ngsp;<span class="muted"
-          ><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ p.latestVersion }}</span></span
-        >
-      </h2>
+      @if (modelCard(); as card) {
+        <!-- A model's card, of the commit its branch main names, which the heading names by the branch, never by a hash (R-HF-018). -->
+        <h2 id="pkg-readme-heading">
+          <ng-container i18n="@@pkg.model-card">Model card</ng-container>
+          @if (card.main; as branch) {
+            &ngsp;<span class="muted"><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ branch }}</span></span>
+          }
+        </h2>
+      } @else {
+        <h2 id="pkg-readme-heading">
+          README&ngsp;<span class="muted"
+            ><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ p.latestVersion }}</span></span
+          >
+        </h2>
+      }
       <quader-package-readme [readme]="r" />
     </section>
   }

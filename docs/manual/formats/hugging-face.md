@@ -19,7 +19,7 @@ A Hugging Face repository is a remote: nobody uploads to it. A model is a packag
 | **Hub access token (optional)** | the upstream | a token of a Hub account, for gated and private models |
 | **Largest file in bytes** | **Upstream details** | `50000000000` # default; a larger file is refused before it is fetched |
 | The cache periods | **Upstream details** | how long a branch's commit and an answer "not found" are kept before the Hub is asked again |
-| **Start the download when a version is asked for** | **Upstream details** | on # default: a client that reads a model's information starts the download of its files in the background |
+| **Start the download when a version is asked for** | **Upstream details** | on # default: a client that reads a model's information or a file's headers starts the download of the files and the model card in the background |
 | **Files to download ahead** | **Advanced settings**, **Hugging Face settings** | `*.json`, `*.safetensors`, `*.txt`, `*.model`, `*.jinja` # default |
 
 The token is the remote's one Hub account. **Everyone who may read the repository reads what that account may**: a gated model the account was granted, a private model it can see. Once Quader holds a file, its members and the repository's visibility alone decide who reads it.
@@ -50,6 +50,18 @@ A model's page lists the commits the repository holds, each by the first twelve 
 A commit's **Files** tab lists every file of its listing with its size and digest (the SHA-256 of a large file, the git blob ID of a small one) and whether Quader stores it. A stored file's path is its download; a file not stored is listed without a link: a client that asks for it makes Quader fetch it. The tab lists the first 1,000 files by path and says how many the listing names.
 
 Both pages read only what the repository stored, never the Hub, and read themselves again every few seconds while a background download of the model runs.
+
+## The model card
+
+A model's card is the `README.md` of a commit. Quader fetches it with the commit, after the files a client asked for, when **Start the download when a version is asked for** is on.
+
+| Where | What it shows |
+|---|---|
+| The model's page | the card of the commit `main` names, headed **Model card of main** |
+| A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
+| The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
+
+Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; a picture stored in the model itself is left out. A commit whose card the Hub did not serve, or that has none, shows no card; its files are served as before.
 
 ## Limits
 

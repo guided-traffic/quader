@@ -193,8 +193,25 @@ export class PackageDetailView {
     params: () => this.latestKey(),
     loader: ({ params }) => this.api.version(params.id, params.version),
   });
+  /**
+   * A model's card is the README of the commit its branch main names, else of the latest commit (formats/huggingface.md R-HF-018): the
+   * branch is what a client loads by default. `main` is the branch the heading names, null where no commit carries it; null for another
+   * format and while the commits load.
+   */
+  protected readonly modelCard = computed(() => {
+    const p = this.pkg();
+    const commits = valueOf(this.versions);
+    if (!p || !this.model() || commits === undefined) return null;
+    const main = commits.find((v) => (v.refs ?? []).some((r) => r.name === 'main' && r.kind === 'branch'));
+    return { id: p.id, version: main?.version ?? p.latestVersion, main: main ? 'main' : null };
+  });
   private readonly readmeKey = computed(
     () => {
+      // A commit without a card answers no README, so a model's page asks for the card without the commit's details first.
+      if (this.model()) {
+        const card = this.modelCard();
+        return card ? { id: card.id, version: card.version } : undefined;
+      }
       const d = valueOf(this.latest);
       // The README of an Ansible collection is the first page of its documentation, on the version's page (R-UI-060).
       return d?.hasReadme && d.format !== 'ansible' ? { id: d.packageId, version: d.version } : undefined;

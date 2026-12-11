@@ -4415,7 +4415,7 @@ Acceptance criteria:
 ### R-REPO-078 · What a remote of large files needs of the engine
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-11, package P-REPO of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md)), each rule for every format. Needed
+Built (2026-12-11, package P-REPO of Hugging Face L1), each rule for every format. Needed
 by [formats/huggingface.md](formats/huggingface.md) R-HF-010 and R-HF-011, whose files run to 50 GB and whose clients read with short
 timeouts.
 

@@ -51,7 +51,52 @@ const small = (path: string, size: number): StubFile => {
 const large = (path: string, size: number): StubFile => ({ path, content: null, size, lfs: true });
 
 const config = JSON.stringify({ architectures: ['LlamaForCausalLM'], hidden_size: 2048, num_hidden_layers: 22, vocab_size: 32000 }, null, 2);
-const readme = '---\nlicense: apache-2.0\npipeline_tag: text-generation\n---\n# support-chat-1b\n\nA small model for the first answer of a support chat.\n';
+/**
+ * The model card (formats/huggingface.md R-HF-018, R-HF-019): a front matter the pages show three facts of, and a body as the Hub's
+ * cards are written: a heading, prose, a list, a table, a code block, and an image on the Hub, which the README shows as a link.
+ */
+const readme = [
+  '---',
+  'license: apache-2.0',
+  'base_model: acme/support-base-1b',
+  'pipeline_tag: text-generation',
+  'library_name: transformers',
+  'language:',
+  '- en',
+  '- de',
+  'tags:',
+  '- chat',
+  '- support',
+  '---',
+  '',
+  '# support-chat-1b',
+  '',
+  'A small model for the first answer of a support chat: it greets, asks for the order number and hands over to a person.',
+  '',
+  '![Answer quality by model size](https://huggingface.co/acme/support-chat-1b/resolve/main/quality.png)',
+  '',
+  '## Use',
+  '',
+  '```python',
+  'from transformers import pipeline',
+  '',
+  'chat = pipeline("text-generation", model="acme/support-chat-1b")',
+  'print(chat("Where is my parcel?")[0]["generated_text"])',
+  '```',
+  '',
+  '## Evaluation',
+  '',
+  '| Benchmark | Score |',
+  '|---|---|',
+  '| first-answer accuracy | 0.81 |',
+  '| hand-over precision | 0.93 |',
+  '',
+  '## Limits',
+  '',
+  '- English and German only.',
+  '- Not for medical, legal or financial advice.',
+  '',
+].join('\n');
 const attributes = '*.gguf filter=lfs diff=lfs merge=lfs -text\n*.safetensors filter=lfs diff=lfs merge=lfs -text\n*.onnx filter=lfs diff=lfs merge=lfs -text\n';
 
 /** The files of each commit, by its ref; the first of each list's held files are what the seed fetches. */

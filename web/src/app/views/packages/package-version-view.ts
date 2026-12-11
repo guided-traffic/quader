@@ -392,10 +392,12 @@ export class PackageVersionView {
     // format that leads with its documentation shows it first (R-UI-218): its README tab stands even where the version has none, and
     // says so (Q-UI-1245).
     const gradedFirst = this.grade() !== null && this.grade()?.grade !== 'N/A';
-    // A role's README tab is there before its README is: it says why there is none yet (R-ANS-056).
+    // A role's README tab is there before its README is: it says why there is none yet (R-ANS-056). A model's README is its model card,
+    // and its tab says so (formats/huggingface.md R-HF-018).
+    const readmeLabel = d?.format === MODEL_FORMAT ? $localize`:@@pkg.tab.model-card:Model card` : $localize`:@@pkg.tab.readme:README`;
     const readme: TabEntry[] =
       d && this.documentation() && ((d.format !== 'ansible' && (d.hasReadme || this.leads())) || roleFacts(d) !== null)
-        ? [{ id: 'readme', label: $localize`:@@pkg.tab.readme:README` }]
+        ? [{ id: 'readme', label: readmeLabel }]
         : [];
     return [
       ...(this.docsFirst() ? readme : []),
@@ -791,6 +793,17 @@ export class PackageVersionView {
     if (d.licenses.length > 0 || d.format !== 'oci') return d.licenses;
     const labeled = imageFact(d.metadata, 'licenses');
     return labeled !== '' ? [labeled] : [];
+  });
+  /**
+   * A model's base models and task from its card's front matter, facts of the facts line beside the licence (formats/huggingface.md
+   * R-HF-019); null for another format and a commit whose card names neither.
+   */
+  protected readonly modelFacts = computed(() => {
+    const d = this.detail();
+    if (d?.format !== MODEL_FORMAT) return null;
+    const baseModels = strings(d.metadata['baseModels']);
+    const task = typeof d.metadata['task'] === 'string' ? d.metadata['task'] : '';
+    return baseModels.length > 0 || task !== '' ? { baseModels, task } : null;
   });
   /** The other tags of the image's digest (R-OCI-041), each a link to its page. */
   protected readonly otherTags = computed(() => this.detail()?.aliases ?? []);

@@ -141,7 +141,8 @@ export interface DocPages {
     | 'a-models-commits-and-files'
     | 'configure-the-client'
     | 'create-a-repository'
-    | 'limits';
+    | 'limits'
+    | 'the-model-card';
   'formats/files':
     | 'browse'
     | 'publish-a-file-only-its-address-opens'

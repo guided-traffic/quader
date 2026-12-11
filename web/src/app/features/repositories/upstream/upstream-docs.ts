@@ -89,7 +89,8 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
 
 /**
  * Whether a format's upstream serves a README the tab reads (R-CUR-028), and whether it keeps one per version, so the tab switches back
- * through them: npm's registry keeps the latest version's only (Q-CUR-261).
+ * through them: npm's registry keeps the latest version's only (Q-CUR-261). A Hugging Face model's is the model card of the commit its
+ * default branch names (formats/huggingface.md R-HF-018): no picker of commits, which a hash would name.
  */
 const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version'>> = {
   npm: 'latest',
@@ -98,7 +99,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   deb: 'none',
   oci: 'none',
   terraform: 'none',
-  huggingface: 'none',
+  huggingface: 'latest',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */
@@ -173,7 +174,10 @@ export class UpstreamDocs {
   });
   protected readonly deprecation = computed(() => this.about()?.deprecation ?? null);
   protected readonly reasons = computed(() => (this.deprecation()?.reasons ?? []).map(deprecationReasonText).join('; '));
-  protected readonly readmeHeading = $localize`:@@upstream.docs.readme:README`;
+  /** A model's README is its model card (formats/huggingface.md R-HF-018), and its heading says so. */
+  protected readonly readmeHeading = computed(() =>
+    this.format() === 'huggingface' ? $localize`:@@pkg.model-card:Model card` : $localize`:@@upstream.docs.readme:README`,
+  );
   /** The sentence around the host the upstream keeps the README on, which stands as a value of its own (Q-UI-1213). */
   protected readonly unreachable = computed(() =>
     aroundValue((host) => $localize`:@@upstream.docs.unreachable:The upstream keeps this README on ${host}:host:, a host this repository does not reach; Quader did not ask there.`),

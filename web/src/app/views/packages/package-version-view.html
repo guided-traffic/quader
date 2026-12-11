@@ -162,6 +162,22 @@
         } @else if (licenses().length > 0) {
           <span translate="no">{{ licenses().join(', ') }}</span>
         }
+        <!-- A model's base models and task, from its card's front matter (formats/huggingface.md R-HF-019). -->
+        @if (modelFacts(); as mf) {
+          @if (mf.baseModels.length > 0) {
+            <span data-testid="model-base"
+              ><ng-container i18n="@@pkg.fact.base-model">{mf.baseModels.length, plural, =1 {Base model} other {Base models}}</ng-container>&ngsp;<span
+                translate="no"
+                >{{ mf.baseModels.join(', ') }}</span
+              ></span
+            >
+          }
+          @if (mf.task !== '') {
+            <span data-testid="model-task"
+              ><ng-container i18n="@@pkg.fact.task">Task</ng-container>&ngsp;<span translate="no">{{ mf.task }}</span></span
+            >
+          }
+        }
       </span>
     </p>
     <!-- The version's links in one row under its facts, in every format (R-UI-221, Q-UI-1313). -->

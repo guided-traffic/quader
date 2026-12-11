@@ -1183,6 +1183,24 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
     await expectAccessible(r.root);
   });
 
+  it('R-HF-018 R-HF-019 a commit opens on its model card, with the licence, the base model and the task of its front matter on the facts line', async () => {
+    const r = await open({ format: 'huggingface', version: 'a'.repeat(40) }, (fake) => modelFixture(fake), 'acme/tiny-llm');
+    expect(text(r.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('Model card');
+    expect(text(r.root.querySelector('quader-package-readme')!)).toContain('A tiny model for tests.');
+    const facts = text(r.root.querySelector('.facts-line')!);
+    expect(facts).toContain('apache-2.0');
+    expect(text(r.root.querySelector('[data-testid="model-base"]')!)).toBe('Base model acme/tiny-base');
+    expect(text(r.root.querySelector('[data-testid="model-task"]')!)).toBe('Task text-generation');
+    expect(facts).not.toMatch(/[0-9a-f]{12}/);
+    await expectAccessible(r.root);
+
+    // A commit without a card has no tab of it and no facts of a front matter.
+    const other = await open({ format: 'huggingface', version: 'b'.repeat(40) }, (fake) => modelFixture(fake), 'acme/tiny-llm');
+    expect([...other.root.querySelectorAll('[role="tab"]')].map((t) => text(t))).not.toContain('Model card');
+    expect(other.root.querySelector('[data-testid="model-base"]')).toBeNull();
+    expect(other.root.querySelector('[data-testid="model-task"]')).toBeNull();
+  });
+
   it('R-HF-014 a listing of more files than the page lists says how many of them it shows', async () => {
     const r = await open({ format: 'huggingface', version: 'a'.repeat(40), tab: 'files' }, (fake) => {
       modelFixture(fake);

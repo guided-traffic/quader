@@ -460,20 +460,33 @@ function modelVersion(commit: string, refs: readonly { name: string; kind: strin
 
 /**
  * Adds the model `acme/tiny-llm` with two commits: `aaaa…`, which `main` and the tag `v1.0` resolve to and of which the remote holds the
- * small files and one quantisation, and `bbbb…`, the branch `gguf`, every file held.
+ * small files and one quantisation, and its model card with the licence, the base model and the task of its front matter
+ * (formats/huggingface.md R-HF-018, R-HF-019); and `bbbb…`, the branch `gguf`, every file held, without a card.
  */
 export function modelFixture(fake: FakePackagesApi): void {
   fake.packages.push(MODEL_PACKAGE);
+  const main = modelVersion(
+    'a'.repeat(40),
+    [
+      { name: 'main', kind: 'branch' },
+      { name: 'v1.0', kind: 'tag' },
+    ],
+    ['.gitattributes', 'config.json', 'model-q4.gguf'],
+    '2026-11-08T00:00:00.000Z',
+  );
   fake.versionList.push(
-    modelVersion(
-      'a'.repeat(40),
-      [
-        { name: 'main', kind: 'branch' },
-        { name: 'v1.0', kind: 'tag' },
-      ],
-      ['.gitattributes', 'config.json', 'model-q4.gguf'],
-      '2026-11-08T00:00:00.000Z',
-    ),
+    {
+      ...main,
+      metadata: { ...main.metadata, baseModels: ['acme/tiny-base'], task: 'text-generation' },
+      licenses: ['apache-2.0'],
+      hasReadme: true,
+      readme: {
+        contentType: 'text/markdown',
+        html: '<h1>tiny-llm</h1>\n<p>A tiny model for tests.</p>',
+        truncated: false,
+        externalImagesBlocked: 0,
+      },
+    },
     modelVersion(
       'b'.repeat(40),
       [{ name: 'gguf', kind: 'branch' }],
