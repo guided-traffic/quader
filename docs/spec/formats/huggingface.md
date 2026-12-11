@@ -2,8 +2,8 @@
 
 Status: L1 partly built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1;
 the packages are in [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md)). Package HF-12 built the format with its class
-`remote` on 2026-12-11, tested at the unit and kit tier; the refusal reader of R-HF-010 (`GatedRepo`, an upstream's `RepoNotFound`), the
-test upstream, the integration area and the e2e leg (HF-3) and the screens (HF-4) are open. Each requirement names what is built. This page specifies phase L1: a remote
+`remote` on 2026-12-11, tested at the unit and kit tier; the test upstream and the integration area (HF-3), the e2e leg (HF-5) and the screens
+(HF-4) are open. Each requirement names what is built. This page specifies phase L1: a remote
 repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets, uploads and Xet are L3 and stay in
 [Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
 
@@ -347,10 +347,12 @@ stub's CDN host receives no `Authorization`; an anonymous `whoami-v2` answers 40
 ### R-HF-010 · Errors in the Hub's shape
 Priority: **P2** · Covers: PKG-HF-018
 
-Status: **Partly built** (HF-12): the shape, `RepoNotFound`, `RevisionNotFound`, `EntryNotFound` with `X-Repo-Commit` and the rate
-limit's headers ([errors.go](../../../internal/formats/huggingface/errors.go), unit `TestR_HF_010_ErrorsTakeTheHubsShape`). The two rows
-of an upstream refusal the format reads (`GatedRepo`, the upstream's 401 with `RepoNotFound`) wait for the engine's reader of R-REPO-078
-rule 3 (package P-REPO).
+Status: **Built** (HF-12): the shape, `RepoNotFound`, `RevisionNotFound`, `EntryNotFound` with `X-Repo-Commit` and the rate limit's
+headers, Quader's and the upstream's ([errors.go](../../../internal/formats/huggingface/errors.go), unit
+`TestR_HF_010_ErrorsTakeTheHubsShape`); the two rows of an upstream refusal through the engine's reader of R-REPO-078 rule 3
+([refusal.go](../../../internal/formats/huggingface/refusal.go), unit `TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer`). Only the
+upstream's code is read, never its message. A 403 with `RepoNotFound` and every other 401 or 403 stay the engine's 502
+`upstream_auth_failed`. The integration criterion is HF-3's.
 
 Every error on a route of the format carries the body `{"error": "<message>"}` and the headers `X-Error-Message: <message>` and, where a
 row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer)):
@@ -362,7 +364,7 @@ row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-u
 | No such revision | 404 | `RevisionNotFound` |
 | No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
 | The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message says that the remote's Hub account must accept the model's conditions on the Hub | `GatedRepo` |
-| The upstream or Quader limits the rate (R-REPO-029) | 429 with `Retry-After` and `RateLimit: "quader";r=0;t=<seconds>`, which the client waits for [V-code] | — |
+| The upstream or Quader limits the rate (R-REPO-029; the engine's 503 `upstream_rate_limited` included, whose wait is the upstream's `Retry-After` or the `t` of its `RateLimit`, R-REPO-078 rule 4) | 429 with `Retry-After` and `RateLimit: "quader";r=0;t=<seconds>`, which the client waits for [V-code] | — |
 | A file above the limit or the spool (R-HF-011) | 502 `upstream_item_too_large` | — |
 | Every other answer of the engine (R-REPO-029) | its status | — |
 
@@ -376,8 +378,11 @@ gated model, recorded in the test, ends with 403 `GatedRepo`).
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-012
 
 Status: **Built** (HF-12) for the format's part: the 50 GB value of a new remote (ADR-358) and the refusal of a file the listing declares
-larger at the `HEAD` and before the fetch of the `GET`. The spool, streaming and commit rows are the engine's (R-REPO-078, R-STOR-114);
-the integration criteria are HF-3's.
+larger at the `HEAD` and before the fetch of the `GET`; a stored file's path names its commit, so the format declares it addressed by its
+digest (`AddressedByDigest` of [refusal.go](../../../internal/formats/huggingface/refusal.go), unit
+`TestR_HF_011_AFileOfACommitIsAddressedByItsDigest`) and an LFS file's tail leaves at verification (R-REPO-078 rule 2); a file in git
+announces no SHA-256 and keeps its tail until the commit. The spool, streaming and commit rows are the engine's (R-REPO-078,
+R-STOR-114); the integration criteria are HF-3's.
 
 - **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 50000000000`, the client's own limit, as the value in the field
   ([Q-HF-11](#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)). A file the listing declares

@@ -4422,9 +4422,9 @@ timeouts.
 | Rule | Where it is built |
 |---|---|
 | 1 | `preemptFlight`, `acquireFlight` and `yieldFlight` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
-| 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest) |
-| 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); no format implements it yet |
-| 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go) |
+| 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest, a Hugging Face file of a commit) |
+| 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); implemented by Hugging Face ([refusal.go](../../internal/formats/huggingface/refusal.go)) |
+| 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go), read by `RateLimitOf` for a mirror pass and a background download and by `retryAfterOf` of [classify.go](../../internal/proxy/classify.go) for the circuit a client's request opens, there capped at `availability.circuitOpenSeconds` as `Retry-After` is |
 
 ```mermaid
 sequenceDiagram
@@ -4468,7 +4468,8 @@ sequenceDiagram
    ([Q-REPO-513](#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too)). Besides `Retry-After`,
    `RateLimit-Reset` and `X-RateLimit-Reset` (`RateLimitOf` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go)), the wait is
    the parameter `t` of the structured field `RateLimit` (`"<policy>";r=<remaining>;t=<seconds>`), as `huggingface.co` sends it
-   ([llm-models.md](../projektplan/llm-models.md) §2.5, [V-live]); `Retry-After` wins where both are present.
+   ([llm-models.md](../projektplan/llm-models.md) §2.5, [V-live]); `Retry-After` wins where both are present. The circuit a client's
+   request opens on a 429 (R-REPO-029) reads the same two, capped at the remote's `availability.circuitOpenSeconds`.
 
 Acceptance criteria:
 

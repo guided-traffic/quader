@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -257,6 +258,14 @@ func TestR_HF_010_ErrorsTakeTheHubsShape(t *testing.T) {
 		{"other path", base + "nope", errs.E(errs.NotFound, errs.CodeNotFound, "gone"), 404, map[string]string{headerErrorCode: codeEntryNotFound}},
 		{"anonymous", base + whoamiPath, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "sign in"), 401, map[string]string{"WWW-Authenticate": defaultChallenge}},
 		{"rate", base + "api/models/acme/tiny", errs.E(errs.RateLimited, errs.CodeRateLimited, "slow"), 429, map[string]string{"Retry-After": "1", "RateLimit": `"quader";r=0;t=1`}},
+		{
+			"upstream rate", base + "api/models/acme/tiny", errs.E(errs.Unavailable, errs.CodeUpstreamRateLimited, "slow", errs.WithRetryAfter(2*time.Minute)), 429,
+			map[string]string{"Retry-After": "120", "RateLimit": `"quader";r=0;t=120`},
+		},
+		{
+			"unavailable", base + "api/models/acme/tiny", errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "down", errs.WithRetryAfter(time.Minute)), 503,
+			map[string]string{"Retry-After": "60", "RateLimit": ""},
+		},
 	} {
 		r := httptest.NewRequest(http.MethodGet, tc.path, nil)
 		w := httptest.NewRecorder()

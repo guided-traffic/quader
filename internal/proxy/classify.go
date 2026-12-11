@@ -106,11 +106,14 @@ func (f *fetcher) refused(ctx context.Context, resp *http.Response, missing bool
 	return flightResult{err: refusal, status: resp.StatusCode}
 }
 
-// retryAfterOf reads Retry-After (seconds or an HTTP date), capped at max; a missing
-// or unreadable value is max, so the circuit does not reopen faster than the
-// operator configured.
+// retryAfterOf reads Retry-After (seconds or an HTTP date), else the t of the structured field RateLimit, as huggingface.co sends its
+// wait (R-REPO-078 rule 4, as RateLimitOf reads it for a mirror pass), capped at max; a missing or unreadable value is max, so the
+// circuit does not reopen faster than the operator configured.
 func retryAfterOf(h http.Header, max time.Duration) time.Duration {
 	d, ok := upstream.ParseRetryAfter(h.Get("Retry-After"), time.Now())
+	if !ok {
+		d, ok = upstream.RateLimitWait(h.Get("RateLimit"))
+	}
 	if !ok {
 		d = max
 	}

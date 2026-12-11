@@ -439,3 +439,32 @@ func TestR_REPO_078_AFormatReadsAnUpstreamsRefusalAsAnAnswerOfItsOwn(t *testing.
 		t.Fatalf("a 503 opened %d transactions, the baseline %d: the count does not see the circuit", txs, base)
 	}
 }
+
+// R-REPO-078 rule 4 (Q-REPO-513) on a client's path: the circuit a 429 opens stays open for the upstream's Retry-After, else for the t of
+// the structured field RateLimit, as huggingface.co sends its wait; either is capped at the circuit's open period, and without both the
+// circuit's open period applies. Unit tier, microseconds, no data.
+func TestR_REPO_078_TheClientCircuitReadsTheWaitOfTheFieldRateLimit(t *testing.T) {
+	const open = 10 * time.Minute
+	hdr := func(kv ...string) http.Header {
+		h := http.Header{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			h.Set(kv[i], kv[i+1])
+		}
+		return h
+	}
+	for _, c := range []struct {
+		name string
+		h    http.Header
+		want time.Duration
+	}{
+		{"the field's t", hdr("RateLimit", `"api";r=0;t=120`), 120 * time.Second},
+		{"Retry-After wins", hdr("Retry-After", "30", "RateLimit", `"api";r=0;t=120`), 30 * time.Second},
+		{"capped at the open period", hdr("RateLimit", `"api";r=0;t=3600`), open},
+		{"a t of zero is one second", hdr("RateLimit", `"api";r=0;t=0`), time.Second},
+		{"neither", hdr("RateLimit", `"api";r=0`), open},
+	} {
+		if got := retryAfterOf(c.h, open); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

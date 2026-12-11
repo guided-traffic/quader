@@ -39,7 +39,8 @@ const defaultChallenge = `Bearer realm="quader"`
 
 // WriteError renders an error in the Hub's shape (R-HF-010). The chain's refusals on the format's paths are rendered here too
 // (Q-ARCH-214). A 404 without a code of its own is RepoNotFound on a path of a model (a model the upstream does not have, or one the
-// caller may not read, R-AUTHZ-016) and EntryNotFound on any other path (R-HF-003).
+// caller may not read, R-AUTHZ-016) and EntryNotFound on any other path (R-HF-003). A rate limit of the upstream, which the engine
+// answers 503 (R-REPO-029), is a 429 with the RateLimit field here, as Quader's own: huggingface_hub waits for its t (R-HF-010).
 func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	p, e := errs.ProblemFor(r, err, "")
 	text := p.Detail
@@ -57,6 +58,7 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	h.Set("Content-Type", "application/json")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set(headerErrorMessage, text)
+	status := p.Status
 	switch e.Kind {
 	case errs.Unauthenticated:
 		c := e.Challenge
@@ -69,11 +71,13 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 			h.Set("Allow", strings.Join(e.Allow, ", "))
 		}
 	case errs.RateLimited:
-		secs := retryAfterSeconds(e.RetryAfter)
-		h.Set("Retry-After", secs)
-		// huggingface_hub sleeps for the t of the RateLimit field plus one second (R-HF-010).
-		h.Set("RateLimit", `"quader";r=0;t=`+secs)
+		rateLimit(h, e.RetryAfter)
 	case errs.Unavailable:
+		if e.Code == errs.CodeUpstreamRateLimited || e.Code == errs.CodeMirrorRateLimited {
+			status = http.StatusTooManyRequests
+			rateLimit(h, e.RetryAfter)
+			break
+		}
 		h.Set("Retry-After", retryAfterSeconds(e.RetryAfter))
 	default:
 		if e.RetryAfter > 0 {
@@ -84,7 +88,7 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if mErr != nil { // cannot happen: a string only
 		body = []byte(`{"error":"internal error"}`)
 	}
-	w.WriteHeader(p.Status)
+	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
 	}
@@ -128,6 +132,14 @@ func headerText(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// rateLimit writes the wait of a 429 twice: Retry-After, and the RateLimit field whose t huggingface_hub sleeps for, plus one second
+// (R-HF-010).
+func rateLimit(h http.Header, wait time.Duration) {
+	secs := retryAfterSeconds(wait)
+	h.Set("Retry-After", secs)
+	h.Set("RateLimit", `"quader";r=0;t=`+secs)
 }
 
 // retryAfterSeconds is a wait in whole seconds, at least one.
