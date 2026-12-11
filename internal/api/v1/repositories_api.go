@@ -473,9 +473,12 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		UpstreamPresets           []gen.UpstreamPreset `json:"upstreamPresets"`
 		DefaultMetadataTTLSeconds *int                 `json:"defaultMetadataTtlSeconds"`
 		DefaultNotFoundTTLSeconds *int                 `json:"defaultNotFoundTtlSeconds"`
-		PatternSubject            string               `json:"patternSubject"`
-		PriorityMembers           bool                 `json:"priorityMembers"`
-		PinsAndClaims             bool                 `json:"pinsAndClaims"`
+		// DefaultMaxArtifactBytes is the catalog fact Facts.DefaultMaxArtifactBytes: the artifact limit a remote of the format stores
+		// when its document omits it (Q-HF-11), the value the creation form puts in the field.
+		DefaultMaxArtifactBytes *int64 `json:"defaultMaxArtifactBytes"`
+		PatternSubject          string `json:"patternSubject"`
+		PriorityMembers         bool   `json:"priorityMembers"`
+		PinsAndClaims           bool   `json:"pinsAndClaims"`
 		// ChecksumSidecars is the catalog fact Facts.ChecksumSidecars: the format answers and checks checksum files beside a file (R-STOR-010).
 		ChecksumSidecars bool `json:"checksumSidecars"`
 		// VulnerabilityScanning says whether the format is scanned, by the vulnerability adapter (R-VULN-009) or the image scanning (R-VULN-033), so the screens know whether a repository
@@ -518,7 +521,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			Name: string(d.ID), DisplayName: d.DisplayName, Classes: []string{}, Clients: []client{}, Layout: d.Layout,
 			UpstreamPresets:  presetsOf(d.UpstreamPresets),
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
-			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, PatternSubject: string(d.PatternSubject), PathPatterns: d.NoPackageDocument == "",
+			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, DefaultMaxArtifactBytes: d.DefaultMaxArtifactBytes, PatternSubject: string(d.PatternSubject), PathPatterns: d.NoPackageDocument == "",
 			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{},
 		}

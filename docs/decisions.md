@@ -4481,6 +4481,30 @@ The format reading the binding from the request's Host header: it names one host
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/terraform.md](spec/formats/terraform.md) R-TF-020.
 
+### ADR-358 · A format may declare the artifact limit a new remote of it stores
+
+**Status:** Decided by the development agent on 2026-12-11, building package HF-1 of Hugging Face L1
+([Q-HF-11](spec/formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)).
+An addition: `ContractVersion` stays 21.
+
+**Context.** A remote's `limits.maxArtifactBytes` was `null` unless the document set it, so every remote took the system value
+(`proxy.max_artifact_bytes`, 10 GiB). Model files reach 50 GB; a plain user would meet a limit he never set at the first large file.
+
+**Decision.** `catalog.Facts.DefaultMaxArtifactBytes` (nil: none). A remote document that omits the member stores the format's value,
+as it stores the format's cache periods; an explicit `null` keeps the system value, so absence and `null` are read apart
+(`presentInt64` of `internal/repository`). `GET /api/v1/formats` serves it as `defaultMaxArtifactBytes`, the value a creation form
+puts in the field. `Register` refuses it below one byte and on a format without the class remote.
+
+**Consequences.** A merge patch that sets the member to `null` removes it (RFC 7396) and so stores the format's value again; a `PUT`
+with `null` chooses the system value. `internal/formats/testdata/contract.txt` records the field.
+
+**Alternatives considered.** A default applied when the limit is read, not stored: the field would show `null` while 50 GB applied,
+against "a default is a value in the field". The system value raised for every format: every remote of every format could then fill
+the spool with one artifact.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-040; [formats/huggingface.md](spec/formats/huggingface.md)
+R-HF-011.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -13414,7 +13438,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-8](spec/formats/huggingface.md#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page) | A commit's listing is fetched whole, stored once and served in one page | Decided by the development agent | (a) All pages merged into one document, served in one page | — |
 | [Q-HF-9](spec/formats/huggingface.md#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1) | Every file is verified: LFS files by SHA-256, git files by their git blob SHA-1 | Decided by the development agent | (a) Always verified | — |
 | [Q-HF-10](spec/formats/huggingface.md#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer) | Errors in the Hub's shape; an upstream refusal the format reads is its own answer | Decided by the development agent | (a) `{"error"}` (the `npm` shape) with `X-Error-Code` and `X-Error-Message`; `RepoNotFound` and `GatedRepo` of the upstream read by the format | — |
-| [Q-HF-11](spec/formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field) | A remote's artifact limit is 50 GB, the client's own limit, as a value in the field | Decided by the development agent | (a) 50,000,000,000 for a new remote of the format | — |
+| [Q-HF-11](spec/formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field) | A remote's artifact limit is 50 GB, the client's own limit, as a value in the field | Decided by the development agent | (a) 50,000,000,000 for a new remote of the format | [ADR-358](#adr-358--a-format-may-declare-the-artifact-limit-a-new-remote-of-it-stores) |
 | [Q-HF-12](spec/formats/huggingface.md#q-hf-12--the-model-info-of-one-revision-and-a-head-of-one-file-are-the-probes) | The model info of one revision and a `HEAD` of one file are the probes | Decided by the development agent | (a), the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja`: what `from_pretrained` reads of a safetensors model at its top level. | — |
 | [Q-HF-13](spec/formats/huggingface.md#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts) | The setup names the endpoint and the token, no timeouts | Decided by the development agent | (a); the guide names `HF_HUB_DOWNLOAD_TIMEOUT` under troubleshooting. | — |
 | [Q-HF-14](spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp) | The e2e clients are `hf` and llama.cpp | Decided by the development agent | (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp | — |

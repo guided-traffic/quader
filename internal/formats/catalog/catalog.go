@@ -128,6 +128,11 @@ type Facts struct {
 	// exist for the format.
 	DefaultMetadataTTLSeconds *int
 	DefaultNotFoundTTLSeconds *int
+	// DefaultMaxArtifactBytes is the artifact limit (remote.limits.maxArtifactBytes, R-REPO-040) that a remote repository of the
+	// format stores when its request omits the member, as the cache periods are stored: the value in the field, not a rule
+	// applied later, so that an explicit null still chooses the system value (Q-HF-11). Nil: the system value. Register refuses
+	// it below one byte and on a format without the class remote.
+	DefaultMaxArtifactBytes *int64
 	// ChecksumRequireUnsupported is true for a format whose upstream announces no digest the
 	// engine could verify an artifact against, so that `integrity.checksumPolicy: require` could
 	// only ever refuse every artifact. A remote repository of the format cannot be created or
@@ -616,6 +621,9 @@ func check(e Entry) error {
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)
 	}
+	if err := checkDefaultMaxArtifactBytes(e.Facts); err != nil {
+		return err
+	}
 	if err := checkPresets(e.Facts); err != nil {
 		return err
 	}
@@ -631,6 +639,15 @@ func check(e Entry) error {
 			return fmt.Errorf("%q lists class %q invalidly", e.ID, c)
 		}
 		seen[c] = true
+	}
+	return nil
+}
+
+// checkDefaultMaxArtifactBytes refuses a default artifact limit below one byte or on a format without the class remote, whose
+// repositories have no limits section to store it in (Q-HF-11).
+func checkDefaultMaxArtifactBytes(f Facts) error {
+	if l := f.DefaultMaxArtifactBytes; l != nil && (*l < 1 || !f.Supports(Remote)) {
+		return fmt.Errorf("%q declares the default artifact limit %d, which needs the class remote and at least one byte (Q-HF-11)", f.ID, *l)
 	}
 	return nil
 }

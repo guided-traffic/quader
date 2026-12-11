@@ -660,7 +660,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a).
 
-**Applied in the spec:** R-HF-001, R-HF-011.
+**Applied in the spec:** R-HF-001, R-HF-011; the catalog fact and its storing in [R-REPO-040](../repositories-and-proxy.md#r-repo-040--size-and-concurrency-limits) (built, HF-1; the format declares its value when it registers).
 
 ### Q-HF-12 · The model info of one revision and a `HEAD` of one file are the probes
 

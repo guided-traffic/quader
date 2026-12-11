@@ -17,6 +17,7 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     upstreamPresets: [],
     defaultMetadataTtlSeconds: null,
     defaultNotFoundTtlSeconds: null,
+    defaultMaxArtifactBytes: null,
     patternSubject: 'name',
     pathPatterns: true,
     priorityMembers: false,

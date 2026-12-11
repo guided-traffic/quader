@@ -994,6 +994,7 @@ catalog.Facts: field ChecksumAlwaysVerified bool
 catalog.Facts: field ChecksumRequireUnsupported bool
 catalog.Facts: field ChecksumSidecars bool
 catalog.Facts: field Classes []Class
+catalog.Facts: field DefaultMaxArtifactBytes *int64
 catalog.Facts: field DefaultMetadataTTLSeconds *int
 catalog.Facts: field DefaultNotFoundTTLSeconds *int
 catalog.Facts: field DisplayName string

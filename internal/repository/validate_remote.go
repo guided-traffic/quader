@@ -475,8 +475,13 @@ func (r *remoteResolver) limits(s *RemoteSettings, in remoteInput) {
 		l = *in.Limits
 	}
 	s.Limits = RemoteLimits{
-		MaxArtifactBytes: l.MaxArtifactBytes, MaxMetadataBytes: l.MaxMetadataBytes,
+		MaxArtifactBytes: l.MaxArtifactBytes.v, MaxMetadataBytes: l.MaxMetadataBytes,
 		MaxConcurrentFetches: intOr(l.MaxConcurrentFetches, 64),
+	}
+	if !l.MaxArtifactBytes.set && r.info.DefaultMaxArtifactBytes != nil {
+		// The format's limit is stored as the value in the field (Q-HF-11); an explicit null keeps the system value.
+		v := *r.info.DefaultMaxArtifactBytes
+		s.Limits.MaxArtifactBytes = &v
 	}
 	for _, b := range []struct {
 		pointer string

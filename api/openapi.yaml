@@ -9264,6 +9264,7 @@ paths:
                     upstreamPresets: []
                     defaultMetadataTtlSeconds: null
                     defaultNotFoundTtlSeconds: 1800
+                    defaultMaxArtifactBytes: null
                     patternSubject: path
                     pathPatterns: true
                     priorityMembers: false
@@ -37495,7 +37496,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, patternSubject, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
       properties:
         name:
           type: string
@@ -37538,6 +37539,14 @@ components:
           type: [integer, "null"]
         defaultNotFoundTtlSeconds:
           type: [integer, "null"]
+        defaultMaxArtifactBytes:
+          type: [integer, "null"]
+          format: int64
+          minimum: 1
+          description: |
+            The artifact limit a remote repository of the format stores when its document omits `remote.limits.maxArtifactBytes`
+            (R-REPO-040, Q-HF-11): the value a creation form puts in the field. Null: the system value
+            (`proxy.max_artifact_bytes`), which an explicit null also chooses.
         patternSubject:
           type: string
           enum: [name, path]

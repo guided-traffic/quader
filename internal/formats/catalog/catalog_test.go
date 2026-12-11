@@ -44,6 +44,9 @@ func TestR_REPO_003_RegisterRefusesAMalformedEntry(t *testing.T) {
 		// R-AUTHZ-018: an ownership default needs package names and is enforce or off.
 		"an ownership default without package names": {Facts: Facts{ID: "noown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath, OwnershipDefault: OwnershipEnforce}},
 		"an ownership default out of the set":        {Facts: Facts{ID: "badown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, OwnershipDefault: "sometimes"}, Names: lower{}},
+		// Q-HF-11: a default artifact limit is a remote's, of at least one byte.
+		"a default artifact limit without the class remote": {Facts: Facts{ID: "nolim", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath, DefaultMaxArtifactBytes: new(int64(1))}},
+		"a default artifact limit of no byte":               {Facts: Facts{ID: "zerolim", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectPath, DefaultMaxArtifactBytes: new(int64(0))}},
 	}
 	for name, e := range bad {
 		t.Run("R-REPO-003 Register panics on "+name, func(t *testing.T) {

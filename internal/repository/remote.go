@@ -371,9 +371,22 @@ type availabilityInput struct {
 }
 
 type remoteLimitsInput struct {
-	MaxArtifactBytes     *int64 `json:"maxArtifactBytes"`
-	MaxMetadataBytes     *int64 `json:"maxMetadataBytes"`
-	MaxConcurrentFetches *int   `json:"maxConcurrentFetches"`
+	MaxArtifactBytes     presentInt64 `json:"maxArtifactBytes"`
+	MaxMetadataBytes     *int64       `json:"maxMetadataBytes"`
+	MaxConcurrentFetches *int         `json:"maxConcurrentFetches"`
+}
+
+// presentInt64 is a nullable member whose absence differs from its null: an omitted maxArtifactBytes takes the format's default
+// (catalog.Facts.DefaultMaxArtifactBytes), an explicit null the system value (R-REPO-040, Q-HF-11).
+type presentInt64 struct {
+	set bool
+	v   *int64
+}
+
+// UnmarshalJSON runs only for a member the request holds, null included.
+func (p *presentInt64) UnmarshalJSON(b []byte) error {
+	p.set = true
+	return json.Unmarshal(b, &p.v)
 }
 
 // decodeRemote reads the `remote` section strictly: an object without a duplicate

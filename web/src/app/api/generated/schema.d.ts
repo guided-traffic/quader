@@ -16934,6 +16934,13 @@ export interface components {
             upstreamPresets: components["schemas"]["UpstreamPreset"][];
             defaultMetadataTtlSeconds: number | null;
             defaultNotFoundTtlSeconds: number | null;
+            /**
+             * Format: int64
+             * @description The artifact limit a remote repository of the format stores when its document omits `remote.limits.maxArtifactBytes`
+             *     (R-REPO-040, Q-HF-11): the value a creation form puts in the field. Null: the system value
+             *     (`proxy.max_artifact_bytes`), which an explicit null also chooses.
+             */
+            defaultMaxArtifactBytes: number | null;
             /** @enum {string} */
             patternSubject: "name" | "path";
             /**
@@ -33819,6 +33826,7 @@ export interface operations {
                      *           "upstreamPresets": [],
                      *           "defaultMetadataTtlSeconds": null,
                      *           "defaultNotFoundTtlSeconds": 1800,
+                     *           "defaultMaxArtifactBytes": null,
                      *           "patternSubject": "path",
                      *           "pathPatterns": true,
                      *           "priorityMembers": false,

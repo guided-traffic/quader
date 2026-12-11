@@ -1579,11 +1579,16 @@ type FormatDescriptor struct {
 	// Clients The native clients of the format (FMT-002), in the format's order. A format with clients ships a
 	// guide for every class and client (R-UI-049, `GET /api/v1/formats/{format}/guide`); empty for a format
 	// without one. generic, addressed with any HTTP client, names curl (R-GENERIC-016).
-	Clients                   []FormatClient `json:"clients"`
-	DefaultMetadataTtlSeconds *int           `json:"defaultMetadataTtlSeconds"`
-	DefaultNotFoundTtlSeconds *int           `json:"defaultNotFoundTtlSeconds"`
-	DisplayName               *string        `json:"displayName,omitempty"`
-	Layout                    string         `json:"layout"`
+	Clients []FormatClient `json:"clients"`
+
+	// DefaultMaxArtifactBytes The artifact limit a remote repository of the format stores when its document omits `remote.limits.maxArtifactBytes`
+	// (R-REPO-040, Q-HF-11): the value a creation form puts in the field. Null: the system value
+	// (`proxy.max_artifact_bytes`), which an explicit null also chooses.
+	DefaultMaxArtifactBytes   *int64  `json:"defaultMaxArtifactBytes"`
+	DefaultMetadataTtlSeconds *int    `json:"defaultMetadataTtlSeconds"`
+	DefaultNotFoundTtlSeconds *int    `json:"defaultNotFoundTtlSeconds"`
+	DisplayName               *string `json:"displayName,omitempty"`
+	Layout                    string  `json:"layout"`
 
 	// Mirror Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
 	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.

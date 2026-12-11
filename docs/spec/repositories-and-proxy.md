@@ -249,6 +249,7 @@ API:
       ],
       "defaultMetadataTtlSeconds": 7200,
       "defaultNotFoundTtlSeconds": 1800,
+      "defaultMaxArtifactBytes": null,
       "patternSubject": "name",
       "priorityMembers": true,
       "pinsAndClaims": true,
@@ -2637,7 +2638,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `availability.mode` | `online` or `offline` | `online` | | RMT-030 | R-REPO-030 |
 | `availability.failureThreshold` | Consecutive failures that open the circuit | `5` | 1–100 | RMT-029 | R-REPO-029 |
 | `availability.circuitOpenSeconds` | Assumed-offline period, `0` = never | `300` | 0–86400 | RMT-029 | R-REPO-029 |
-| `limits.maxArtifactBytes` | Per-artifact limit, `null` = system default | `null` | | — | R-REPO-040 |
+| `limits.maxArtifactBytes` | Per-artifact limit, `null` = system default | the format's default where it declares one (`defaultMaxArtifactBytes`, [Q-HF-11](formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)), else `null`; an explicit `null` is kept | ≥ 1 | — | R-REPO-040 |
 | `limits.maxMetadataBytes` | Per-document limit, `null` = system default | `null` | | — | R-REPO-040 |
 | `limits.maxConcurrentFetches` | Upstream fetches of this repository in flight across all replicas, shared out per replica (Q-REPO-8) | `64` | 1–4096 | — | R-REPO-040 |
 | `mode` | `pullThrough` or `mirror` | `pullThrough` | | API-082 | R-REPO-050 |
@@ -4274,7 +4275,8 @@ Priority: **MVP** · Covers: quader-only
   `maxMetadataBytes`, MUST be refused: at once when `Content-Length` announces it, otherwise by
   aborting when the limit is crossed. Nothing is stored; the client gets 502
   `upstream_item_too_large`; nothing is negatively cached, so raising the limit takes effect at once.
-  The repository value applies when set, else the system value.
+  The repository value applies when set, else the system value. A format may declare a default (`DefaultMaxArtifactBytes`), which a
+  document that omits the member stores as its value; an explicit `null` keeps the system value (Q-HF-11).
 - **Fetch slots.** Two limits apply to every upstream fetch, shadowing-check probes included
   (R-REPO-048):
   - `proxy.max_concurrent_fetches` protects the replica itself and counts per replica. A fetch counts from the moment
