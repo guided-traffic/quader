@@ -1307,6 +1307,7 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
     expect(pairs).toEqual([
       ['Commit hash', commit],
       ['Branches and tags', 'main, v1.0'],
+      ['Committed', expect.stringContaining('07.11.2026')],
     ]);
     expect(facts.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy commit hash');
     await expectAccessible(r.root);

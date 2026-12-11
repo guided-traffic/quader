@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { formatSize } from '../../features/packages/format-size';
 import { VersionSize } from './version-size';
+import { TableColumn } from '../../shared/ui/data-table';
 
 /*
  * A Hugging Face model's commit in the rows of its page (formats/huggingface.md R-HF-014): named by commit-name.ts, never by its hash
@@ -9,6 +10,19 @@ import { VersionSize } from './version-size';
 
 /** The format whose versions are commits with refs and a declared size. */
 export const MODEL_FORMAT = 'huggingface';
+
+/**
+ * The column of a commit's date in a list of a model's commits (formats/huggingface.md Q-HF-55): the upstream's date of the commit, which
+ * orders the list, newest first; `sortable` where the list sorts.
+ */
+export function committedColumn(sortable = true): TableColumn {
+  return {
+    id: 'committed',
+    label: $localize`:@@pkg.commit.committed:Committed`,
+    help: $localize`:@@pkg.help.committed:When the commit was made, as Hugging Face dates it. None for a commit whose date the repository did not record.`,
+    sortable,
+  };
+}
 
 /** What the size line says of a commit: the size held alone, or the size held of the declared size while some of it is not stored. */
 export function heldText(held: number | null, declared: number | null): string | null {

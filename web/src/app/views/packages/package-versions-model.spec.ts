@@ -2,6 +2,7 @@ import { PackageVersionSummary } from '../../api/packages-api';
 import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import {
+  DEFAULT_COMMIT_SORT,
   DEFAULT_VERSION_SORT,
   distTagsOf,
   filterVersions,
@@ -183,6 +184,30 @@ describe('The commits of a Hugging Face model (formats/huggingface.md R-HF-014)'
       [['gguf'], 2_000, 2_000],
       [[], 5, null],
     ]);
+  });
+
+  it('R-HF-014 R-UI-283 the commits open newest first by their date, an undated one as the oldest; the commit itself sorts nothing', () => {
+    // The server's order is the hashes': cccc…, bbbb…, aaaa…; the dates say aaaa… is the newest, cccc… has none.
+    const dated = versionRows(
+      [
+        summary(commit('c'), { publishedAt: '2026-11-09T00:00:00Z' }),
+        summary(commit('b'), { publishedAt: '2026-11-02T00:00:00Z', committedAt: '2026-11-01T16:00:00Z' }),
+        summary(commit('a'), { publishedAt: '2026-11-08T00:00:00Z', committedAt: '2026-11-07T09:30:00Z' }),
+        summary(commit('d'), { publishedAt: '2026-11-01T00:00:00Z' }),
+      ],
+      new Map(),
+      [],
+    );
+    expect(parseVersionSort(undefined, true)).toEqual(DEFAULT_COMMIT_SORT);
+    expect(order(sortVersions(dated, DEFAULT_COMMIT_SORT))).toEqual([commit('a'), commit('b'), commit('c'), commit('d')]);
+    // Turned, the undated first, of them the one stored first.
+    expect(order(sortVersions(dated, parseVersionSort('committed', true)))).toEqual([commit('d'), commit('c'), commit('b'), commit('a')]);
+    // A sort by the commit, which is its hash's, is no sort of a model's list; the date's is none of another format's.
+    expect(parseVersionSort('version', true)).toEqual(DEFAULT_COMMIT_SORT);
+    expect(parseVersionSort('-version', true)).toEqual(DEFAULT_COMMIT_SORT);
+    expect(parseVersionSort('committed')).toEqual(DEFAULT_VERSION_SORT);
+    expect(versionSortParam(DEFAULT_COMMIT_SORT, true)).toBeNull();
+    expect(versionSortParam(parseVersionSort('-published', true), true)).toBe('-published');
   });
 
   it('R-HF-014 the search finds a commit by a ref, case-insensitive, and by a part of its hash', () => {

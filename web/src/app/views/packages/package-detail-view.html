@@ -169,7 +169,17 @@
               <quader-security-cell [grade]="v.grade" [malware]="v.malware" kind="version" [image]="format() === 'oci'" [format]="format()" />
             </td>
           }
-          <td class="time">
+          <!-- A model's commit's date, which orders the commits (formats/huggingface.md Q-HF-55); none where the remote recorded none. -->
+          @if (dated()) {
+            <td class="time">
+              @if (v.committedAt; as at) {
+                <quader-time-ago [at]="at" absolute="title" />
+              } @else {
+                <quader-no-value />
+              }
+            </td>
+          }
+          <td class="time" [class.narrow-drop]="dated()">
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
           </td>
           @if (downloads()) {
@@ -224,13 +234,12 @@
     <quader-error-notice [error]="f" (retry)="readmeFailure.retry()" />
   } @else if (readme.hasValue() && readme.value(); as r) {
     <section class="pkg-readme" aria-labelledby="pkg-readme-heading">
-      @if (modelCard(); as card) {
-        <!-- A model's card, of the commit its branch main names, which the heading names by the branch, never by a hash (R-HF-018). -->
+      @if (modelCard()) {
+        <!-- A model's card, of its latest commit, which the heading names as Latest does, never by a hash (R-HF-018, Q-HF-56). -->
         <h2 id="pkg-readme-heading">
-          <ng-container i18n="@@pkg.model-card">Model card</ng-container>
-          @if (card.main; as branch) {
-            &ngsp;<span class="muted"><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ branch }}</span></span>
-          }
+          <ng-container i18n="@@pkg.model-card">Model card</ng-container>&ngsp;<span class="muted"
+            ><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ latestShown()?.name }}</span></span
+          >
         </h2>
       } @else {
         <h2 id="pkg-readme-heading">

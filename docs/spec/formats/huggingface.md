@@ -499,9 +499,11 @@ recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hoo
 names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
 [hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). The latest commit (Q-HF-53): `ViewLatest` of
 [view.go](../../../internal/formats/huggingface/view.go) over the port's `LatestFacts`, one statement for a page's models, and the
-replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. Unit `TestR_HF_014_*`; the web unit tests of
+replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. The order of
+the commits (HF-SORT, Q-HF-55): the column **Committed** and its key in [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts),
+`newestCommitsFirst` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) for an opened model. Unit `TestR_HF_014_*`; the web unit tests of
 `package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts`, `model-files.spec.ts`
-and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingface`, `package-huggingface-versions`,
+and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingface`, `repository-huggingface`, `package-huggingface-versions`,
 `package-version-huggingface-files`, `package-version-huggingface-held`, `package-version-huggingface-details`,
 `package-version-huggingface-card` and `package-version-huggingface-former` against the seed's stub of the Hub
 ([models.ts](../../../web/e2e/renders/models.ts): a branch that moved and a commit fetched by its hash beside the three named ones). The
@@ -539,9 +541,19 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
 
 - **Model page** (the package view): the model ID; **Latest** names the package's latest commit by its name, as the package list, a
   repository's content and the search do (`latestRefs`, `latestCommittedAt` of the package, which the adapter's summary describe reads
-  without the listing); its versions are the commits the remote holds, each by its name, with its date and the size held of the commit's
-  declared size ("1.9 GiB of 5.4 GiB" while a file is not stored, the size alone once every one is); the model card of the commit `main`
-  names, headed "Model card of main" (R-HF-018); the setup dialog.
+  without the listing); its versions are the commits the remote holds, each by its name, with the size held of the commit's declared size
+  ("1.9 GiB of 5.4 GiB" while a file is not stored, the size alone once every one is); the model card of the latest commit, headed by
+  its name (R-HF-018, [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit)); the setup dialog.
+- **The order of the commits** ([Q-HF-55](#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash)): the
+  model page and a model opened in a repository's content list the commits newest first by the upstream's date (`committedAt`), shown in
+  the column **Committed**; the column **Commit** sorts nothing, since the server's order of the versions is the hashes'. A list whose
+  commits carry no date (the Bastion's) has no column **Committed** and opens on **Fetched**, newest first.
+
+  | Column | Holds | Sorts |
+  |---|---|---|
+  | **Commit** | the commit's name and the size held | nothing |
+  | **Committed** | the upstream's date; none where the remote recorded none | newest first by default; an undated commit as the oldest, of two the one stored later first |
+  | **Fetched** | when the remote stored the commit; beside **Committed** no column below 64 rem, a line of each stacked row | both ways |
 - **Version page**: opens on the tab **Model card** when the commit holds one (R-HF-018), its licence, base model and task on the facts
   line (R-HF-019); the heading and the breadcrumb name the commit by its name; the commit's hash, with its copy action, is a fact of the
   tab **Details**; the address keeps the hash. The tab **Files** lists the commit's files from its listing, each with path, size and
@@ -646,8 +658,9 @@ flowchart LR
 - **Images.** An external image is a link ("N external images are shown as links", `ExternalImagesBlocked`) unless its origin is one of
   `ui.readme.external_image_origins`. A relative image (`![](assets/chart.png)`, a file of the same commit) is dropped by the renderer, as
   for every format's README: no request for it leaves the page, and the commit's file is not served inline.
-- **Model page.** It shows the card of the commit the branch `main` names, else of the newest commit, headed "Model card of main" (or
-  "Model card"): no hash names it.
+- **Model page.** It shows the card of the package's latest commit (`latestVersion`, the one `main` names, Q-HF-53), headed by its name
+  as **Latest** names it ("Model card of main, v1.0", [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit)):
+  no hash names it.
 - **A model the remote does not hold** (the tab **Upstream**, R-CUR-028): the card of the commit the lookup named, read through and not
   stored (`discover.Documented.Readme`). A commit is read as it is; a branch, a tag or no revision resolves by its model info, which the
   lookup read. One request beyond the lookup, `{org}/{name}/resolve/{commit}/README.md` with the remote's account, at most 1 MiB
@@ -1152,7 +1165,8 @@ A model's versions are commits; the "latest version" of the package list is the 
 | (c) The newest commit by the date it was stored | A recent card | Not what a client loads; a date of the store, not of the model |
 
 **Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018. Since [Q-HF-53](#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names)
-the latest commit is the one `main` names wherever the remote holds it, so (a) and (b) name the same commit there.
+the latest commit is the one `main` names wherever the remote holds it, so (a) and (b) name the same commit; the page reads it from the
+package since [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit).
 
 ### Q-HF-49 · A Quader token in the Hub's spelling on every route of the format
 
@@ -1208,6 +1222,40 @@ document's content is a read of its blob (one statement and the object store), t
 rounds, a shared machine): 160 statements and a median of 0.55 s per read before HF-LATEST, 63 statements and 0.13 s after
 (`HuggingFaceLatestFacts` and `PackageViewVersions` added, the 100 blob reads gone once the documents are kept; the summary's 50
 `HuggingFaceStoredDocuments` stay). **Applied in the spec:** R-HF-014, the data port's row of the format's parts.
+
+### Q-HF-55 · A model's commits are listed newest first by their date, never by their hash
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-SORT; it stands until the owner objects.
+
+The server's order of a model's versions is the hashes' (the format's `SortKey`), and the lists showed it: the model page opened on
+"Commit ↓", a repository's content on the ten highest hashes, so a commit no ref names ("formerly preview") could stand above `main`'s and
+the newest commit could be cut from the ten. A hash orders nothing a person knows (R-UI-283).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser sorts by the upstream's date (`committedAt`), shown in a column **Committed**; the column **Commit** sorts nothing; a model opened in a repository's content reads every commit and shows the ten newest (chosen) | The order is the one the row shows; no API change; the package page already reads every commit (Q-UI-452), and a remote holds the commits clients asked for, tens, one request of 500 | An opened model reads all its commits, not ten |
+| (b) A sort `committedAt` of the version list, every page read whole and sorted on the server | API clients get the order too | Every page describes every commit of the model; a generic sort only one format fills; the package page sorts in the browser all the same |
+| (c) The format's order is the date (`SortKey` from the commit's date) | `-version` is right everywhere | The key is made of the version's text alone; a contract change and a rewrite of every stored key |
+| (d) The column **Commit** sorts by the date, no column of its own | One column fewer | "Commit ↓" reads as an order of commits, and the date that decides it shows only for a commit no ref names |
+
+**Choice:** (a). A commit without a recorded date sorts as the oldest, of two such the one stored later first; the store's date keeps
+its column **Fetched**, which gives its room below 64 rem (Q-UI-308), where the table would else stand as blocks at 1024 px. The API's
+`sort=-version` stays the format's order. **Applied in the spec:** R-HF-014; [api-and-ui.md](../api-and-ui.md)
+R-UI-110, R-UI-052, R-UI-283.
+
+### Q-HF-56 · A model's page reads its card from the package's latest commit
+
+Status: **Decided by the development agent on 2026-12-11**, building HF-SORT; it stands until the owner objects.
+
+The page found the commit `main` names in its list of commits ([Q-HF-48](#q-hf-48--a-models-page-shows-the-card-of-the-commit-main-names)),
+so the card waited for the list, and the page worked out a second time what the server's Latest already says (Q-HF-53).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The card of the package's `latestVersion`, headed by its name as **Latest** names it (`latestRefs`, `latestCommittedAt`) (chosen) | One rule, the server's, for Latest and the card; the card is read beside the list, not after it; a remote without `main`'s commit shows the card of the commit Latest names | The heading reads "Model card of main, v1.0" where it read "Model card of main" |
+| (b) Keep finding `main` in the list | Nothing to change | Two rules that can disagree; the card waits for every commit |
+
+**Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018.
 
 ## What this does not cover
 

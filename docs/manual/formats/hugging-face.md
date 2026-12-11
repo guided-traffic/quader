@@ -45,7 +45,7 @@ llama-cli -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF
 
 ## A model's commits and files
 
-A model's page lists the commits the repository holds, each named by the branches and tags that resolve to it now, with when the repository stored its first file. A commit no branch or tag names any more keeps the name it was stored under: **formerly main**. A commit a client fetched by its hash alone is named by the Hub's date of the commit: **Commit of** and the date. **Latest**, the package list and the search name a model's latest commit the same way. The page also shows how much of the commit the repository holds: **1.9 GiB of 5.4 GiB** while files of the commit's listing are not stored, the size alone once every file is. The filter finds a commit by its hash or by a branch's or a tag's name.
+A model's page lists the commits the repository holds, newest first by the Hub's date of the commit (**Committed**), each named by the branches and tags that resolve to it now, with when the repository stored its first file (**Fetched**). A model opened in the repository's list shows its ten newest the same way. A commit no branch or tag names any more keeps the name it was stored under: **formerly main**. A commit a client fetched by its hash alone is named by the Hub's date of the commit: **Commit of** and the date. **Latest**, the package list and the search name a model's latest commit the same way. The page also shows how much of the commit the repository holds: **1.9 GiB of 5.4 GiB** while files of the commit's listing are not stored, the size alone once every file is. The filter finds a commit by its hash or by a branch's or a tag's name.
 
 | Name of a commit | When |
 |---|---|
@@ -65,7 +65,7 @@ A model's card is the `README.md` of a commit. Quader fetches it with the commit
 
 | Where | What it shows |
 |---|---|
-| The model's page | the card of the commit `main` names, headed **Model card of main** |
+| The model's page | the card of the latest commit, the one `main` names, headed by its name: **Model card of main, v1.0** |
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 

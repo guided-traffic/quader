@@ -53,7 +53,7 @@ import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
 import { MODEL_DOWNLOADING, PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
-import { HeldSize, MODEL_FORMAT } from './model-commit';
+import { HeldSize, MODEL_FORMAT, committedColumn } from './model-commit';
 import { commitName, latestName } from './commit-name';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
@@ -206,23 +206,19 @@ export class PackageDetailView {
     loader: ({ params }) => this.api.version(params.id, params.version),
   });
   /**
-   * A model's card is the README of the commit its branch main names, else of the latest commit (formats/huggingface.md R-HF-018): the
-   * branch is what a client loads by default. `main` is the branch the heading names, null where no commit carries it; null for another
-   * format and while the commits load.
+   * A model's card is the README of its latest commit, the one its branch main names (formats/huggingface.md R-HF-018, Q-HF-56): the
+   * package's `latestVersion`, read with the package and not from its commits; the heading names it as Latest does. Null for another
+   * format.
    */
   protected readonly modelCard = computed(() => {
     const p = this.pkg();
-    const commits = valueOf(this.versions);
-    if (!p || !this.model() || commits === undefined) return null;
-    const main = commits.find((v) => (v.refs ?? []).some((r) => r.name === 'main' && r.kind === 'branch'));
-    return { id: p.id, version: main?.version ?? p.latestVersion, main: main ? 'main' : null };
+    return p && this.model() ? { id: p.id, version: p.latestVersion } : null;
   });
   private readonly readmeKey = computed(
     () => {
       // A commit without a card answers no README, so a model's page asks for the card without the commit's details first.
       if (this.model()) {
-        const card = this.modelCard();
-        return card ? { id: card.id, version: card.version } : undefined;
+        return this.modelCard() ?? undefined;
       }
       const d = valueOf(this.latest);
       // The README of an Ansible collection is the first page of its documentation, on the version's page (R-UI-060).
@@ -258,7 +254,16 @@ export class PackageDetailView {
   protected readonly rows = computed(() =>
     versionRows(valueOf(this.versions) ?? [], this.grades(), distTagsOf(valueOf(this.latest)?.metadata)),
   );
-  protected readonly sortState = computed<TableSort>(() => parseVersionSort(this.sort()));
+  /**
+   * The rows are a model's commits of which one carries the upstream's date (formats/huggingface.md Q-HF-55): the column Committed. A list
+   * without one (the Bastion's, whose commits carry no date) has none and its date sort is the store's.
+   */
+  protected readonly dated = computed(() => this.model() && this.rows().some((r) => r.committedAt !== null));
+  /** The sort of the address; a model's commits by their date, never by their hash (formats/huggingface.md Q-HF-55). */
+  protected readonly sortState = computed<TableSort>(() => {
+    const s = parseVersionSort(this.sort(), this.model());
+    return s.column === 'committed' && !this.dated() ? { column: 'published', direction: s.direction } : s;
+  });
   /** The text as typed: the table follows at once, the address with it (no request is made). */
   protected readonly draft = linkedSignal(() => this.q() ?? '');
   protected readonly matching = computed(() => {
@@ -311,12 +316,15 @@ export class PackageDetailView {
         : this.model()
           ? $localize`:@@repo.content.hf.version:Commit`
           : $localize`:@@pkg.ver.version:Version`,
-      sortable: true,
+      // A model's commit sorts by its date, in its own column, never by its hash (formats/huggingface.md Q-HF-55).
+      sortable: !this.model(),
     },
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708), sorted by the grade; a table
     // with only one of them keeps its own column (an Ansible collection or a Debian package has no grade).
     ...securityColumns('version', this.graded(), this.malwareShown(), 'vulnerabilities', true),
-    { id: 'published', label: this.arrived(), sortable: true },
+    // A model's commits by their date; the store's date then gives its room below 64 rem (Q-UI-308).
+    ...(this.dated() ? [committedColumn()] : []),
+    { id: 'published', label: this.arrived(), sortable: true, ...(this.dated() ? { narrow: true } : {}) },
     ...(this.downloads()
       ? [
           {
@@ -495,7 +503,7 @@ export class PackageDetailView {
   }
 
   protected changeSort(next: TableSort): void {
-    void this.router.navigate([], { queryParams: { sort: versionSortParam(next) }, queryParamsHandling: 'merge' });
+    void this.router.navigate([], { queryParams: { sort: versionSortParam(next, this.model()) }, queryParamsHandling: 'merge' });
   }
 
   protected more(): void {

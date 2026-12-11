@@ -4949,7 +4949,8 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   (`vulnerabilityGrade` from `include=vulnerabilities`, R-VULN-039, Q-VULN-154) as `<quader-grade>` (R-UI-094) and sorts by grade
   (`sort=grade`, worst first as `-grade`, on the server over the whole list, Q-UI-373). The versions list of an item is `…/versions?repository=…` with its
   `…/vulnerabilities?repository=…` report, one request each per opened item.
-- The row of an item opens in place (`collapse-region`) to its ten newest versions, newest first by the format's order (R-API-029),
+- The row of an item opens in place (`collapse-region`) to its ten newest versions, newest first by the format's order (R-API-029; a
+  model's commits by their date, read whole and sorted in the browser, [formats/huggingface.md](formats/huggingface.md) Q-HF-55),
   under a head of their own, with no scroll and no "Load more"; where the item holds more, a link under them, **All 103 tags** or **All 33
   versions** (the count of the row), leads to the table of the package's versions (its page, or `…/-/versions` where the package's page is
   its newest version, R-UI-218), which lists every version with filter, sort and "Load more" (R-UI-110,
@@ -8819,6 +8820,8 @@ owner's reference screen's; its look is Quader's own.
 - **Sort**: the highest version first by the format's precedence (the server's order); every column but Repositories sorts both
   ways in the browser over the whole list, **Security** by the grade; equal keys keep the highest version first. The sort is the
   address's `sort` (`-published`, `vulnerabilities`, …), the default left out ([Q-UI-452](#q-ui-452--the-versions-are-searched-sorted-and-paged-in-the-browser-over-the-whole-list)).
+  A model's commits, whose order on the server is their hashes', open newest first by their date in the column **Committed**, and their
+  column **Commit** sorts nothing (R-UI-283, [formats/huggingface.md](formats/huggingface.md) Q-HF-55).
 - **Search**: a field **Filter versions** above the table, 18 rem wide, narrows the rows to those whose version or one of whose tags
   holds the typed text, case-insensitive, at once and without a request; the address's `q` follows without a new history entry,
   and "N of M versions" says how many match.
@@ -14216,7 +14219,8 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   fingerprint and its key ID, whole or cut to a few characters.
 - **Never primary.** A hash is never a list's column, a row's title, a heading, a step of the breadcrumb, a link's text or a summary
   line. A thing is named as a person knows it: a version by its name, a model's commit by its branches and tags, an image by its tags and
-  platform, a file by its path, an image's part by its role ("Layer 2 of linux/arm64"), a find by its file.
+  platform, a file by its path, an image's part by its role ("Layer 2 of linux/arm64"), a find by its file. A list is not ordered by a
+  hash: a model's commits by their date ([formats/huggingface.md](formats/huggingface.md) Q-HF-55).
 - **Where a hash stands.** In the tab or section **Details** of the thing, a disclosure's body, a detail card or a tooltip (R-UI-256), a
   dialog of technical details, a log (an import's messages), and a code block of a command or an address; in the system's
   monospace face with a copy action that copies it whole, the text whole or, in a table's narrow cell, cut with the whole as its title

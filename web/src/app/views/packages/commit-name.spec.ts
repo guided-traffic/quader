@@ -1,4 +1,6 @@
-import { commitName, latestName, refsOf } from './commit-name';
+import { PackageVersionSummary } from '../../api/packages-api';
+import { PageFetcher } from '../../api/pagination';
+import { commitName, latestName, newestCommitsFirst, refsOf } from './commit-name';
 import { formatTime } from '../../shared/time-format';
 
 describe('A Hugging Face commit is named as a person knows it, never by its hash (R-UI-283)', () => {
@@ -47,5 +49,47 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(latestName({ latestVersion: hash, latestRefs: [{ name: 'main', kind: 'branch' }], updatedAt })).toBe('main');
     expect(latestName({ latestVersion: hash, latestRefs: [], latestCommittedAt: at, updatedAt })).toBe(`Commit of ${formatTime(at, { part: 'stamp' })}`);
     expect(latestName({ latestVersion: '1.4.0', updatedAt })).toBe('1.4.0');
+  });
+});
+
+describe("A model's newest commits by their date (formats/huggingface.md R-HF-014)", () => {
+  const commit = (c: string, publishedAt: string, committedAt?: string): PackageVersionSummary => ({
+    version: c.repeat(40),
+    prerelease: false,
+    publishedAt,
+    sizeBytes: 1,
+    sizePartial: false,
+    repositories: ['web/hf-remote'],
+    downloadCount: 0,
+    lastDownloadedAt: null,
+    ...(committedAt ? { committedAt } : {}),
+  });
+
+  it('R-HF-014 R-UI-283 a list of the newest few reads every commit and pages them newest first by date, an undated one last, never by hash', async () => {
+    // The server's order, the hashes': eeee… first, whose date is the oldest; dddd… has none.
+    const server = [
+      commit('e', '2026-11-09T00:00:00Z', '2026-10-20T12:00:00Z'),
+      commit('d', '2026-11-10T00:00:00Z'),
+      commit('c', '2026-11-02T00:00:00Z', '2026-11-01T16:00:00Z'),
+      commit('b', '2026-11-08T00:00:00Z', '2026-11-07T09:30:00Z'),
+      commit('a', '2026-11-03T00:00:00Z', '2026-11-03T00:00:00Z'),
+    ];
+    const asked: (string | null)[] = [];
+    const fetch: PageFetcher<PackageVersionSummary> = async (cursor) => {
+      asked.push(cursor);
+      const from = cursor === null ? 0 : 3;
+      return { items: server.slice(from, from + 3), nextCursor: from === 0 ? 'next' : null };
+    };
+    const newest = newestCommitsFirst(fetch);
+    const first = await newest(null, 2);
+    expect(first.items.map((v) => v.version[0])).toEqual(['b', 'a']);
+    expect(first.nextCursor).not.toBeNull();
+    // Every page of the server's list was read for it.
+    expect(asked).toEqual([null, 'next']);
+    const rest = await newest(first.nextCursor, 2);
+    expect(rest.items.map((v) => v.version[0])).toEqual(['c', 'e']);
+    const last = await newest(rest.nextCursor, 2);
+    expect(last.items.map((v) => v.version[0])).toEqual(['d']);
+    expect(last.nextCursor).toBeNull();
   });
 });

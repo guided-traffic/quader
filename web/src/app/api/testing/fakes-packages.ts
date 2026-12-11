@@ -408,11 +408,12 @@ export const MODEL_PACKAGE: PackageSummary = {
     { name: 'main', kind: 'branch' },
     { name: 'v1.0', kind: 'tag' },
   ],
+  latestCommittedAt: '2026-11-07T09:30:00.000Z',
   keywords: [],
   repositories: ['web/hf-remote'],
   createdAt: '2026-11-01T00:00:00.000Z',
-  updatedAt: '2026-11-08T00:00:00.000Z',
-  versionCount: 2,
+  updatedAt: '2026-11-09T00:00:00.000Z',
+  versionCount: 3,
   downloadCount: 0,
 };
 
@@ -420,7 +421,13 @@ export const MODEL_PACKAGE: PackageSummary = {
  * A commit of `acme/tiny-llm` as the view adapter describes it (internal/formats/huggingface/screens.go): its refs, the size its listing
  * declares and every file of the listing; the remote holds the files `stored` names.
  */
-function modelVersion(commit: string, refs: readonly { name: string; kind: string }[], stored: readonly string[], publishedAt: string): FakeVersion {
+function modelVersion(
+  commit: string,
+  refs: readonly { name: string; kind: string }[],
+  stored: readonly string[],
+  publishedAt: string,
+  committedAt: string,
+): FakeVersion {
   const listing = [
     { path: '.gitattributes', sizeBytes: 1_519, digest: 'a6344aac8c09253b3b630fb776ae94478aa0275b', digestKind: 'git-sha1' },
     { path: 'config.json', sizeBytes: 684, digest: '3f1e5b2c9d0a7e8f6b4c2a1d0e9f8a7b6c5d4e3f', digestKind: 'git-sha1' },
@@ -453,6 +460,7 @@ function modelVersion(commit: string, refs: readonly { name: string; kind: strin
     hasReadme: false,
     metadata: {
       refs,
+      committedAt,
       declaredSizeBytes: listing.reduce((n, f) => n + f.sizeBytes, 0),
       filePrefix: prefix,
       files: listing,
@@ -465,9 +473,11 @@ function modelVersion(commit: string, refs: readonly { name: string; kind: strin
 }
 
 /**
- * Adds the model `acme/tiny-llm` with two commits: `aaaa…`, which `main` and the tag `v1.0` resolve to and of which the remote holds the
- * small files and one quantisation, and its model card with the licence, the base model and the task of its front matter
- * (formats/huggingface.md R-HF-018, R-HF-019); and `bbbb…`, the branch `gguf`, every file held, without a card.
+ * Adds the model `acme/tiny-llm` with three commits, newest first by the upstream's date and last by their hashes (formats/huggingface.md
+ * Q-HF-55): `aaaa…`, which `main` and the tag `v1.0` resolve to and of which the remote holds the small files and one quantisation, and
+ * its model card with the licence, the base model and the task of its front matter (R-HF-018, R-HF-019); `bbbb…`, the branch `gguf`,
+ * every file held, without a card; and `cccc…`, stored through the branch `preview`, which names another commit now, the oldest commit and
+ * the one stored last.
  */
 export function modelFixture(fake: FakePackagesApi): void {
   fake.packages.push(MODEL_PACKAGE);
@@ -479,6 +489,7 @@ export function modelFixture(fake: FakePackagesApi): void {
     ],
     ['.gitattributes', 'config.json', 'model-q4.gguf'],
     '2026-11-08T00:00:00.000Z',
+    '2026-11-07T09:30:00.000Z',
   );
   fake.versionList.push(
     {
@@ -498,7 +509,9 @@ export function modelFixture(fake: FakePackagesApi): void {
       [{ name: 'gguf', kind: 'branch' }],
       ['.gitattributes', 'config.json', 'model-q4.gguf', 'model-q8.gguf'],
       '2026-11-02T00:00:00.000Z',
+      '2026-11-01T16:00:00.000Z',
     ),
+    modelVersion('c'.repeat(40), [{ name: 'preview', kind: 'former' }], ['config.json'], '2026-11-09T00:00:00.000Z', '2026-10-20T12:00:00.000Z'),
   );
 }
 
@@ -967,11 +980,14 @@ export class FakePackagesApi extends PackagesApi {
   override versions(packageId: string, filters: VersionFilters = {}): PageFetcher<PackageVersionSummary> {
     this.versionFilters.push(filters);
     // The server's order (Q-API-431): the versions the format ranks, highest first, then the strings it does not rank (an image's
-    // `latest`, `main`, `sha-…`) newest first by their time. A version here is what the fixtures use: digits and dots, a suffix.
-    const ranked = (v: string): boolean => /^v?\d+(\.\d+)*([-+].*)?$/.test(v);
+    // `latest`, `main`, `sha-…`) newest first by their time. A version here is what the fixtures use: digits and dots, a suffix; a
+    // Hugging Face commit, which the format ranks by its text (internal/formats/huggingface/view.go SortKey).
+    const commit = (v: string): boolean => /^[0-9a-f]{40}$/.test(v);
+    const ranked = (v: string): boolean => /^v?\d+(\.\d+)*([-+].*)?$/.test(v) || commit(v);
     const byVersion = (a: PackageVersionSummary, b: PackageVersionSummary): number => {
       if (ranked(a.version) !== ranked(b.version)) return ranked(a.version) ? -1 : 1;
       if (!ranked(a.version)) return b.publishedAt.localeCompare(a.publishedAt) || a.version.localeCompare(b.version);
+      if (commit(a.version) && commit(b.version)) return b.version < a.version ? -1 : b.version > a.version ? 1 : 0;
       return b.version.localeCompare(a.version, undefined, { numeric: true });
     };
     const order = (a: PackageVersionSummary, b: PackageVersionSummary): number => {
@@ -1008,9 +1024,12 @@ export class FakePackagesApi extends PackagesApi {
             ...(withDigest && digest ? { digest } : {}),
             ...(filters.include?.includes('state') && typeof v.metadata['state'] === 'string' ? { state: v.metadata['state'] } : {}),
             ...(filters.include?.includes('kind') && typeof v.metadata['kind'] === 'string' ? { kind: v.metadata['kind'] } : {}),
-            // A Hugging Face commit's refs and declared size, from the members of its metadata (formats/huggingface.md R-HF-014).
+            // A Hugging Face commit's refs, date and declared size, from the members of its metadata (formats/huggingface.md R-HF-014).
             ...(filters.include?.includes('refs') && Array.isArray(v.metadata['refs'])
               ? { refs: v.metadata['refs'] as PackageVersionSummary['refs'] }
+              : {}),
+            ...(filters.include?.includes('refs') && typeof v.metadata['committedAt'] === 'string'
+              ? { committedAt: v.metadata['committedAt'] }
               : {}),
             ...(filters.include?.includes('declaredSize') && typeof v.metadata['declaredSizeBytes'] === 'number'
               ? { declaredSizeBytes: v.metadata['declaredSizeBytes'] }

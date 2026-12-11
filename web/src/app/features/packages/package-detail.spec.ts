@@ -427,10 +427,11 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
   it('R-UI-283 R-HF-014 the commits stand by the branches and tags that resolve to them, never by their hash, with the size held of the declared size', async () => {
     const r = await model();
     expect(r.fake.versionFilters.at(-1)).toMatchObject({ include: ['refs', 'declaredSize'] });
-    expect(text(r.root.querySelector('.pkg-meta')!)).toContain('2 commits');
+    expect(text(r.root.querySelector('.pkg-meta')!)).toContain('3 commits');
     expect(text(r.root.querySelector('.pkg-meta')!)).toContain('Latest main, v1.0');
     expect(text(r.root.querySelector('.versions-table thead th')!)).toMatch(/^Commit/);
-    const [first, second] = versionCells(r.root);
+    const [first, second, third] = versionCells(r.root);
+    expect(text(third!.querySelector('a')!)).toBe('formerly preview');
     const link = first!.querySelector('a')!;
     expect(text(link)).toBe('main, v1.0');
     expect(link.getAttribute('href')).toBe(`/projects/web/packages/huggingface/acme/tiny-llm@${'a'.repeat(40)}`);
@@ -445,13 +446,79 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
     await expectAccessible(r.root);
   });
 
-  it('R-HF-018 the model card is the README of the commit main names, headed by the branch and not by a hash', async () => {
+  it('R-HF-014 R-UI-283 the commits stand newest first by their date, which a column of its own shows and sorts; the commit sorts by nothing', async () => {
+    const r = await model();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const names = () => versionCells(r.root).map((c) => text(c.querySelector('a')!));
+    const heads = [...r.root.querySelectorAll('.versions-table thead th')];
+    const head = (label: string) => heads.find((th) => text(th).replace(/(info|arrow_downward|arrow_upward|unfold_more)+$/, '').trim() === label)!;
+    // By their hashes the server lists cccc… (formerly preview, the oldest commit, stored last) first; by the date it stands last.
+    expect(r.fake.versionFilters.at(-1)).toMatchObject({ sort: '-version' });
+    expect(names()).toEqual(['main, v1.0', 'gguf', 'formerly preview']);
+    expect(head('Committed').getAttribute('aria-sort')).toBe('descending');
+    expect(head('Commit').querySelector('button')).toBeNull();
+    expect(head('Commit').hasAttribute('aria-sort')).toBe(false);
+    // Turned, the oldest first; the address carries it, and the default is left out.
+    head('Committed').querySelector('button')!.click();
+    expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: 'committed' }, queryParamsHandling: 'merge' });
+    await set(r, { sort: 'committed' });
+    expect(names()).toEqual(['formerly preview', 'gguf', 'main, v1.0']);
+    // The store's date sorts in its own column; an address of a sort by the commit is the default.
+    await set(r, { sort: '-published' });
+    expect(names()).toEqual(['formerly preview', 'main, v1.0', 'gguf']);
+    await set(r, { sort: 'version' });
+    expect(names()).toEqual(['main, v1.0', 'gguf', 'formerly preview']);
+    await expectAccessible(r.root);
+  });
+
+  it('R-HF-014 commits that carry no date (the Bastion\'s) have no column Committed and stand newest first by when they were stored', async () => {
+    const r = await renderScreen(
+      PackageDetail,
+      inProject({
+        inputs: { format: 'huggingface', name: 'acme/tiny-llm' },
+        setup: (get) => {
+          const fake = get(PackagesApi) as FakePackagesApi;
+          modelFixture(fake);
+          for (const v of fake.versionList) if (v.packageId === MODEL_PACKAGE.id) v.metadata = { ...v.metadata, committedAt: undefined };
+        },
+      }),
+    );
+    expect([...r.root.querySelectorAll('.versions-table thead th')].some((th) => text(th).startsWith('Committed'))).toBe(false);
+    expect(versionCells(r.root).map((c) => text(c.querySelector('a')!))).toEqual(['formerly preview', 'main, v1.0', 'gguf']);
+    expect(text(r.root.querySelector('.versions-table th[aria-sort="descending"]')!)).toMatch(/^Fetched/);
+  });
+
+  it('R-HF-018 the model card is the README of the latest commit, headed by its name and not by a hash', async () => {
     const r = await model();
     const card = r.root.querySelector('.pkg-readme')!;
-    expect(text(card.querySelector('h2')!)).toBe('Model card of main');
+    expect(text(card.querySelector('h2')!)).toBe('Model card of main, v1.0');
     expect(text(card.querySelector('quader-package-readme')!)).toContain('A tiny model for tests.');
     expect(r.fake.readmeCalls).toEqual([`${MODEL_PACKAGE.id}@${'a'.repeat(40)}`]);
     await expectAccessible(r.root);
+  });
+
+  it('R-HF-018 the card is of the commit the package names its latest, not of the one the list of commits names main', async () => {
+    const r = await renderScreen(
+      PackageDetail,
+      inProject({
+        inputs: { format: 'huggingface', name: 'acme/tiny-llm' },
+        setup: (get) => {
+          const fake = get(PackagesApi) as FakePackagesApi;
+          modelFixture(fake);
+          // The server's Latest (Q-HF-53) is the branch gguf's commit: the card follows it, whatever the commits' refs say.
+          fake.packages = fake.packages.map((p) =>
+            p.id === MODEL_PACKAGE.id ? { ...p, latestVersion: 'b'.repeat(40), latestRefs: [{ name: 'gguf', kind: 'branch' as const }] } : p,
+          );
+          const gguf = fake.versionList.find((v) => v.packageId === MODEL_PACKAGE.id && v.version === 'b'.repeat(40))!;
+          gguf.hasReadme = true;
+          gguf.readme = { contentType: 'text/markdown', html: '<p>The GGUF build.</p>', truncated: false, externalImagesBlocked: 0 };
+        },
+      }),
+    );
+    const fake = r.get(PackagesApi) as FakePackagesApi;
+    expect(fake.readmeCalls).toEqual([`${MODEL_PACKAGE.id}@${'b'.repeat(40)}`]);
+    expect(text(r.root.querySelector('.pkg-readme h2')!)).toBe('Model card of gguf');
+    expect(text(r.root.querySelector('.pkg-readme quader-package-readme')!)).toContain('The GGUF build.');
   });
 
   it('R-HF-018 a model whose commit main names has no card shows none', async () => {

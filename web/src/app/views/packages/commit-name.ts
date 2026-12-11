@@ -1,4 +1,5 @@
-import { PackageSummary, PackageVersionRef } from '../../api/packages-api';
+import { PackageSummary, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
+import { PageFetcher, collectAll } from '../../api/pagination';
 import { formatTime } from '../../shared/time-format';
 
 /*
@@ -24,6 +25,35 @@ export function commitName(
   if (dated !== '') return $localize`:@@pkg.commit.of:Commit of ${dated}:date:`;
   const stored = formatTime(storedAt, { part: 'stamp' });
   return stored !== '' ? $localize`:@@pkg.commit.stored:Commit stored ${stored}:date:` : $localize`:@@pkg.commit.plain:Commit`;
+}
+
+/**
+ * A commit's keys of its order (formats/huggingface.md Q-HF-55), the first deciding: the upstream's date of the commit, where the remote
+ * recorded none the oldest time; then when the remote stored it. A commit's hash orders nothing (R-UI-283).
+ */
+export function commitKeys(c: { readonly committedAt?: string | null; readonly publishedAt: string }): readonly [number, number] {
+  return [c.committedAt ? Date.parse(c.committedAt) : Number.NEGATIVE_INFINITY, Date.parse(c.publishedAt)];
+}
+
+/** The newer of two commits first by their keys (commitKeys); two of the same keys keep their order. */
+function newerCommitFirst(a: PackageVersionSummary, b: PackageVersionSummary): number {
+  const [ka, kb] = [commitKeys(a), commitKeys(b)];
+  const i = ka[0] !== kb[0] ? 0 : 1;
+  return ka[i] === kb[i] ? 0 : ka[i] > kb[i] ? -1 : 1;
+}
+
+/**
+ * A model's commits newest first (formats/huggingface.md Q-HF-55), a page at a time, for a list that shows the newest few: every page of
+ * the server's list (the format's order, which is the hashes') is read and sorted in the browser, as the package's page does
+ * (Q-UI-452); the cursor is the place in that order. The list must ask for `include=refs`, which carries the dates.
+ */
+export function newestCommitsFirst(fetch: PageFetcher<PackageVersionSummary>): PageFetcher<PackageVersionSummary> {
+  return async (cursor, limit) => {
+    const all = (await collectAll(fetch)).sort(newerCommitFirst);
+    const from = cursor === null ? 0 : Number(cursor);
+    const to = from + limit;
+    return { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null };
+  };
 }
 
 /** The refs of a commit from a version's metadata (`refs`, R-API-029); members of another shape are skipped. */

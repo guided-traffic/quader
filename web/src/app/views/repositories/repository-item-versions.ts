@@ -25,8 +25,8 @@ import { ImageTags } from '../packages/image-tags';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { ContentShape } from './content-shape';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
-import { MODEL_FORMAT } from '../packages/model-commit';
-import { commitName } from '../packages/commit-name';
+import { MODEL_FORMAT, committedColumn } from '../packages/model-commit';
+import { commitName, newestCommitsFirst } from '../packages/commit-name';
 
 /**
  * How many versions an opened item lists: its newest, and a link to the package's page for all of them (R-UI-215, Q-UI-1111). The
@@ -42,7 +42,8 @@ export const OPENED_OTHER_TAGS = 4;
  * (R-API-029) under a head of their own and, where it holds more than they show, a link to the package's page that lists them all
  * (R-UI-215, Q-UI-1111); no scroll and no **Load more**. For an image its ten newest images (`group=content`, Q-UI-1130): the leading
  * tag with the image's other tags and its signatures' badge, the size and pushed time of the leading tag, its digest a detail behind the
- * checksums button (R-UI-283); for a package its versions, a model's commits by their branches and tags; the grade of each in this repository (R-UI-094), and at the end of each row the button with
+ * checksums button (R-UI-283); for a package its versions, a model's commits by their branches and tags, its ten newest by their date
+ * (formats/huggingface.md Q-HF-55); the grade of each in this repository (R-UI-094), and at the end of each row the button with
  * the format's client verb (**Pull**, **Install**) that opens the version's commands, one per client (`<quader-client-command-menu>`,
  * Q-UI-1066). A command is the server's install snippet (R-API-030) for this repository, so it carries this installation's real
  * address. A system repository of the project `upstream` and a disabled repository have no command: they answer no client (Q-UI-898,
@@ -100,6 +101,15 @@ export const OPENED_OTHER_TAGS = 4;
                 />}</span
             >
           </th>
+          @if (dated()) {
+            <td>
+              @if (v.committedAt; as at) {
+                <quader-time-ago [at]="at" absolute="title" />
+              } @else {
+                <quader-no-value />
+              }
+            </td>
+          }
           <td>
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
           </td>
@@ -226,6 +236,8 @@ export class RepositoryItemVersions {
   protected readonly commitName = commitName;
   /** The item is a Hugging Face model: its commits are named by their branches and tags (R-UI-283, formats/huggingface.md R-HF-014). */
   protected readonly model = computed(() => this.pkg().format === MODEL_FORMAT);
+  /** A commit shown carries the upstream's date: the column Committed (formats/huggingface.md Q-HF-55); the Bastion's carry none. */
+  protected readonly dated = computed(() => this.model() && this.versions.items().some((v) => !!v.committedAt));
   /** How many of an image's other tags a row names (Q-UI-1130). */
   protected readonly otherTags = OPENED_OTHER_TAGS;
   /**
@@ -250,6 +262,8 @@ export class RepositoryItemVersions {
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel }];
+    // A model's commits stand newest first by their date, which its own column shows (formats/huggingface.md Q-HF-55).
+    if (this.dated()) columns.push(committedColumn(false));
     columns.push({ id: 'published', label: s.publishedLabel });
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708); a table with only one of
     // them keeps its own.
@@ -283,14 +297,14 @@ export class RepositoryItemVersions {
       untracked(() => {
         // The newest first by the format's order (R-API-029); an image's list by content, one row per manifest with its digest
         // (Q-API-432) and its kind, so that a chart's row offers Helm's commands (R-OCI-042). A short or empty page with a cursor is
-        // read on until the ten are there (R-API-010, `PagedList`).
-        void this.versions.start(
-          this.api.versions(id, {
-            repository: [repository],
-            sort: '-version',
-            ...(images ? { group: 'content' as const, include: ['kind'] } : model ? { include: ['refs'] } : {}),
-          }),
-        );
+        // read on until the ten are there (R-API-010, `PagedList`). A model's ten newest commits by their date, never by their hash: every
+        // commit is read and sorted here (formats/huggingface.md Q-HF-55).
+        const fetch = this.api.versions(id, {
+          repository: [repository],
+          sort: '-version',
+          ...(images ? { group: 'content' as const, include: ['kind'] } : model ? { include: ['refs'] } : {}),
+        });
+        void this.versions.start(model ? newestCommitsFirst(fetch) : fetch);
       });
     });
     // While a version shown here waits for its scan (queued, scanning), its grade passes on its own: the rows are read again every

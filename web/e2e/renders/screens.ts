@@ -4407,6 +4407,9 @@ export const screens: readonly Screen[] = [
   // The Pull panel opens at its final size: held with its bars, then answered (R-UI-217's exception, the owner, 2026-12-02).
   { id: 'repository-oci-pull', path: `${P}/repositories/images`, kinds: ['plain'], walk: pullPanelWalk, de: true },
   { id: 'repository-oci-signed', path: `${P}/repositories/images`, kinds: ['plain'], walk: imageOpened('portal/web', false), de: true },
+  // A Hugging Face model opened in its row (formats/huggingface.md Q-HF-55, models.ts): its commits newest first by their date, never by
+  // their hash, the commit no branch names any more and the one fetched by its hash below main's.
+  { id: 'repository-huggingface', path: `${O}/repositories/${hfModel.key}`, kinds: ['plain'], walk: rowOpened, de: true },
   // Every state of a check by its cause in the list and the opened item (R-VULN-039, Q-UI-1120): a word beside the N/A shield, the
   // sentence as the tooltip; the German words in the narrow cell.
   { id: 'repository-oci-scan-states', path: `${P}/repositories/images`, kinds: ['plain'], walk: scanStatesList, de: true },
@@ -4615,8 +4618,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-ansible-versions', path: table(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], tables: versionList },
   // A Terraform module's versions and the newest one's details: its archive, size and SHA-256 (R-TF-013).
   { id: 'package-terraform-versions', path: pkg(O, terraformModule), kinds: ['plain'], tables: versionList },
-  // A Hugging Face model's commits (formats/huggingface.md R-HF-014, models.ts): each named by its branches and tags, else as formerly
-  // named or by its date, never by its hash (R-UI-283), with the size held of its declared size, the newest held in part; its files,
+  // A Hugging Face model's commits (formats/huggingface.md R-HF-014, models.ts): newest first by their date, each named by its branches
+  // and tags, else as formerly named or by its date, never by its hash (R-UI-283, Q-HF-55), with the size held of its declared size, the
+  // newest held in part; its files,
   // stored or not, with the longest name of a quantiser; a commit a moved branch named, its hash and refs in Details; the setup of its
   // remote.
   { id: 'package-huggingface-versions', path: pkg(O, hfModel), kinds: ['plain'], tables: versionList, de: true },

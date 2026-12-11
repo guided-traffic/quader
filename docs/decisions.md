@@ -13709,10 +13709,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-30 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+32 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 30 questions</summary>
+<summary>Q-HF: 32 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13746,6 +13746,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-49](spec/formats/huggingface.md#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format) | A Quader token in the Hub's spelling on every route of the format | Decided by the owner on 2026-12-11 | (b) The Hub spelling of the same token on the format's routes | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it) |
 | [Q-HF-53](spec/formats/huggingface.md#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names) | A model's latest commit is the one its default branch names | Decided by the development agent on 2026-12-11 | (a) The commit `main` names by the newest stored document that names it; where the remote holds none, the stored commit with the newest upstream date; else the order of the versions | [ADR-370](#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | [Q-HF-54](spec/formats/huggingface.md#q-hf-54--a-stored-documents-content-is-kept-in-the-replicas-cache-by-its-blob) | A stored document's content is kept in the replica's cache by its blob | Decided by the development agent on 2026-12-11 | (a) The data port keeps the content of a document of at most 1 MiB by its blob's SHA-256 in the registered cache `huggingface_documents` (32 MiB, an hour's safety period) | — |
+| [Q-HF-55](spec/formats/huggingface.md#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash) | A model's commits are listed newest first by their date, never by their hash | Decided by the development agent on 2026-12-11 | (a) The browser sorts by the upstream's date (`committedAt`), shown in a column **Committed**; the column **Commit** sorts nothing; a model opened in a repository's content reads every commit and shows the ten newest | — |
+| [Q-HF-56](spec/formats/huggingface.md#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit) | A model's page reads its card from the package's latest commit | Decided by the development agent on 2026-12-11 | (a) The card of the package's `latestVersion`, headed by its name as **Latest** names it (`latestRefs`, `latestCommittedAt`) | — |
 
 </details>
 

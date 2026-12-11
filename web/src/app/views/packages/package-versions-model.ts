@@ -5,6 +5,7 @@ import { SignatureStatus } from '../../api/signatures-api';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { SortDirection, TableSort } from '../../shared/ui/data-table';
 import { gradeRank } from '../../shared/vulnerability/grade-words';
+import { commitKeys } from './commit-name';
 
 /*
  * The versions table of a package page (R-UI-110): one row per version (for an image one row per image, its tags as the leading
@@ -67,10 +68,17 @@ export interface VersionRow {
 
 /** The sortable columns, by the name the address carries (`?sort=-published`). */
 export const VERSION_SORT_COLUMNS = ['version', 'vulnerabilities', 'published', 'fetched'] as const;
-export type VersionSortColumn = (typeof VERSION_SORT_COLUMNS)[number];
+/**
+ * The sortable columns of a model's commits (formats/huggingface.md Q-HF-55): no sort by the commit, whose order is its hash's (R-UI-283);
+ * `committed`, the upstream's date of the commit, in its place.
+ */
+export const COMMIT_SORT_COLUMNS = ['committed', 'vulnerabilities', 'published', 'fetched'] as const;
+export type VersionSortColumn = (typeof VERSION_SORT_COLUMNS)[number] | (typeof COMMIT_SORT_COLUMNS)[number];
 
 /** The table opens on the highest version first (Q-UI-452). */
 export const DEFAULT_VERSION_SORT: TableSort = { column: 'version', direction: 'desc' };
+/** A model's commits open on the newest commit first, by the upstream's date (formats/huggingface.md Q-HF-55). */
+export const DEFAULT_COMMIT_SORT: TableSort = { column: 'committed', direction: 'desc' };
 
 /** How many rows the table shows at first and adds with each **Show more** (Q-UI-452). */
 export const VERSION_PAGE = 50;
@@ -111,17 +119,22 @@ export function versionRows(
   }));
 }
 
-/** The sort of the address: `version`, `-published`, …; anything else is the default. */
-export function parseVersionSort(raw: string | null | undefined): TableSort {
+/**
+ * The sort of the address: `version`, `-published`, …, of a model's commits (`commits`) `committed`, …; anything else is the default,
+ * the highest version first or a model's newest commit first.
+ */
+export function parseVersionSort(raw: string | null | undefined, commits = false): TableSort {
   const desc = raw?.startsWith('-') ?? false;
   const column = desc ? raw!.slice(1) : (raw ?? '');
-  if (!(VERSION_SORT_COLUMNS as readonly string[]).includes(column)) return DEFAULT_VERSION_SORT;
+  const columns: readonly string[] = commits ? COMMIT_SORT_COLUMNS : VERSION_SORT_COLUMNS;
+  if (!columns.includes(column)) return commits ? DEFAULT_COMMIT_SORT : DEFAULT_VERSION_SORT;
   return { column, direction: desc ? 'desc' : 'asc' };
 }
 
 /** The address's form of a sort; null for the default, which the address leaves out. */
-export function versionSortParam(sort: TableSort): string | null {
-  if (sort.column === DEFAULT_VERSION_SORT.column && sort.direction === DEFAULT_VERSION_SORT.direction) return null;
+export function versionSortParam(sort: TableSort, commits = false): string | null {
+  const fallback = commits ? DEFAULT_COMMIT_SORT : DEFAULT_VERSION_SORT;
+  if (sort.column === fallback.column && sort.direction === fallback.direction) return null;
   return `${sort.direction === 'desc' ? '-' : ''}${sort.column}`;
 }
 
@@ -137,18 +150,21 @@ export function filterVersions(rows: readonly VersionRow[], text: string): reado
   return rows.filter((r) => holds(r.version) || r.tags.some(holds) || (r.aliases ?? []).some(holds) || r.refs.some((ref) => holds(ref.name)));
 }
 
-function key(r: VersionRow, column: string): number {
+/** A row's keys of a column, the first deciding. */
+function keys(r: VersionRow, column: string): readonly number[] {
   switch (column) {
     case 'vulnerabilities':
-      return gradeRank(r.grade);
+      return [gradeRank(r.grade)];
     case 'published':
-      return Date.parse(r.publishedAt);
+      return [Date.parse(r.publishedAt)];
     case 'fetched':
       // Never downloaded sorts as the oldest time: last when the newest come first.
-      return r.lastDownloadedAt === null ? Number.NEGATIVE_INFINITY : Date.parse(r.lastDownloadedAt);
+      return [r.lastDownloadedAt === null ? Number.NEGATIVE_INFINITY : Date.parse(r.lastDownloadedAt)];
+    case 'committed':
+      return commitKeys(r);
     default:
       // The version order: a lower place is a higher version.
-      return -r.order;
+      return [-r.order];
   }
 }
 
@@ -159,9 +175,11 @@ function key(r: VersionRow, column: string): number {
 export function sortVersions(rows: readonly VersionRow[], sort: TableSort): VersionRow[] {
   const sign = (d: SortDirection): number => (d === 'desc' ? -1 : 1);
   return [...rows].sort((a, b) => {
-    const ka = key(a, sort.column);
-    const kb = key(b, sort.column);
-    if (ka !== kb) return ka < kb ? -sign(sort.direction) : sign(sort.direction);
+    const ka = keys(a, sort.column);
+    const kb = keys(b, sort.column);
+    for (let i = 0; i < ka.length; i++) {
+      if (ka[i] !== kb[i]) return ka[i]! < kb[i]! ? -sign(sort.direction) : sign(sort.direction);
+    }
     return a.order - b.order;
   });
 }
