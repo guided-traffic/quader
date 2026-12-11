@@ -23,7 +23,7 @@ tables, the operations, the audit types and the signal area are specified and ar
 | The discovery contract: `Lister` (`MirrorMethods`, `MirrorNames`, `MirrorPlan`, `MirrorHosts`), `Upstream` (`Get`, `Document`), `PageRequest`, `Page`, `Plan`, `Item`, `Cursor`, `Scope`, `RateLimited`, `AsRateLimited`, `ErrMethodUnavailable`, `LiteralPrefix`, `Bounding` | [internal/mirror/discover](../../internal/mirror/discover/discover.go) (leaf) | shared; a change is an addition to the frozen contract (ADR-152) and a note to A, B and C |
 | The format contract's alias `formats.MirrorLister`, `RemoteCaps.Mirror`, the catalog fact `Entry.Mirror` | [internal/formats/remote.go](../../internal/formats/remote.go), [formats.go](../../internal/formats/formats.go), [catalog.go](../../internal/formats/catalog/catalog.go), [testdata/contract.txt](../../internal/formats/testdata/contract.txt) | shared (ADR-152) |
 | The listers: npm's and NuGet's remote adapters implement `discover.Lister`, so the catalog fact `Mirror` is true for both and `mode: mirror` is accepted (R-REPO-050) | [internal/formats/npm/mirror.go](../../internal/formats/npm/mirror.go) (A, built), [internal/formats/nuget/mirror.go](../../internal/formats/nuget/mirror.go) and its siblings (B, built) | A and B own their formats; C builds the engine |
-| The typed rate-limit outcome `RateLimit`, `RateLimitOf`, `RateLimitError` (returned by the background requests of the engine) | [internal/proxy/upstream/ratelimit.go](../../internal/proxy/upstream/ratelimit.go) | C |
+| The typed rate-limit outcome `RateLimit`, `RateLimitOf`, `RateLimitWait` (the `t` of the field `RateLimit`, R-REPO-078 rule 4), `RateLimitError` (returned by the background requests of the engine) | [internal/proxy/upstream/ratelimit.go](../../internal/proxy/upstream/ratelimit.go) | C |
 | The fetch priority `proxy.Priority`, `Request.Priority`, `BackgroundShare`, the background slots, pre-emption and the yield (built by C1, see [The remote engine's side](#the-remote-engines-side-c1)) | [internal/proxy/types.go](../../internal/proxy/types.go), [slots.go](../../internal/proxy/slots.go), [fetch.go](../../internal/proxy/fetch.go) (`acquireSlot`) | C |
 | `remote.mode`, `remote.mirror` with defaults, validation, the bound rule, the delegate rule, the read-back of an earlier stored section; the codes `mirror_unbounded`, `mirror_restricted` | [internal/repository/remote.go](../../internal/repository/remote.go), [validate_mirror.go](../../internal/repository/validate_mirror.go), [delegated.go](../../internal/repository/delegated.go), [internal/errs/codes.go](../../internal/errs/codes.go) | shared; C and D read, nobody changes without the spec |
 | OpenAPI: `RemoteSettings.mode`, `RemoteSettings.mirror`, `MirrorSettings`, and from the API half of D the operations `getRepositoryMirror` and `runRepositoryMirror`, the schemas `MirrorStatus`, `MirrorPass`, `MirrorPassSummary`, `MirrorErrors`, `MirrorRateLimit`, `MirrorBound`, `MirrorMethod`, `MirrorBoundKind`, `MirrorRunRequest` and `FormatDescriptor.mirror` | [api/openapi.yaml](../../api/openapi.yaml), the generated `web/src/app/api/generated/schema.d.ts` | D |
@@ -438,8 +438,8 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 - **What ends a background fetch.** The flight runs detached from the context of the request that leads it (`Engine.detached`), so the
   fetch is not cancelled by the caller's context directly. The background slot links it to the pass instead (`bgSlot.link` in
   [background.go](../../internal/proxy/background.go)): the fetch runs under a context that the slot's context ends. A pre-emption (a client
-  fetch or the yield) ends it always, with the cause `ErrPreempted`. The end of the pass's context ends it too, unless a follower of this
-  replica joined the flight by then; a client waits for such a fetch, so it finishes (R-REPO-055). The shutdown ends every fetch
+  fetch or the yield, or a client's request for the same item while its exchange runs, R-REPO-078 rule 1) ends it always, with the cause `ErrPreempted`. The end of the pass's context ends it too, unless a follower of this
+  replica joined the flight by then; a client waits for such a fetch, so it finishes (R-REPO-055); a client joins without pre-empting only a fetch past its exchange. The shutdown ends every fetch
   (R-ARCH-024). When the pass's context ends, `Fill` returns at once (`ctx.Err()`, or `ErrPreempted` after a pre-emption) and its deferred
   release gives the slot back then, so a joined fetch that finishes afterwards no longer counts in the slot counters.
 - **Where a background slot ends.** A slot has two parts (R-REPO-040, [Q-REPO-235](../spec/repositories-and-proxy.md#q-repo-235--the-repositorys-share-of-a-fetch-slot-ends-with-the-upstream-exchange-the-replicas-slot-with-the-fetch)).
@@ -518,9 +518,9 @@ Tests: [window_test.go](../../internal/mirror/window_test.go), [background_upstr
   classification of a background answer), [allowed_mirror_test.go](../../internal/proxy/upstream/allowed_mirror_test.go),
   [without_credentials_test.go](../../internal/outbound/without_credentials_test.go), [mirror_host_test.go](../../internal/formathost/mirror_host_test.go),
   [wire_mirror_host_test.go](../../internal/app/wire_mirror_host_test.go).
-- Integration ([test/integration/proxy](../../test/integration/proxy)): `mirror_test.go` (pre-emption on one replica with `maxConcurrentFetches` 2, the joined fetch, the signal across two
+- Integration ([test/integration/proxy](../../test/integration/proxy)): `mirror_test.go` (pre-emption on one replica with `maxConcurrentFetches` 2, the signal across two
   replicas on the real Valkey, the circuit, the credentials of `Get`, the upstream log), `mirror_host_test.go` (the host over the real engine: the populate event, `Present`, the
-  mapping of the errors, `Admits`).
+  mapping of the errors, `Admits`), `largefiles_test.go` (R-REPO-078: a client's request on one replica takes the item of the worker's background download, and holds the whole body while its commit is held).
 
 ## Signatures in a pass (signatures.md R-SIG-025)
 

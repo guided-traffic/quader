@@ -1851,9 +1851,10 @@ type FactsGate interface {
 	BeforeArtifactWith(ctx context.Context, h Host, rq *Request, p Path, have ServeFacts) (Digests, ServeFacts, error)
 }
 
-// DigestAddressed: a path whose name is the digest of its content (Debian's by-hash files, R-DEB-021). The digests BeforeArtifact
-// announces for such a path bind the fill whatever integrity.checksumPolicy says, as Descriptor.VerifyAnnouncedDigests does for every
-// path of a format (ADR-319).
+// DigestAddressed: a path whose address fixes the digest of its content: its name is the digest (Debian's by-hash files, R-DEB-021; an
+// OCI blob) or it names an immutable revision whose listing gives it (a Hugging Face commit). The digests BeforeArtifact announces for
+// such a path bind the fill whatever integrity.checksumPolicy says, as Descriptor.VerifyAnnouncedDigests does for every path of a format
+// (ADR-319), and the withheld tail of a body verified against a SHA-256 or stronger leaves before the commit (R-REPO-078 rule 2, ADR-357).
 type DigestAddressed interface {
 	AddressedByDigest(p Path) bool
 }
@@ -1888,6 +1889,20 @@ type Authenticator interface {
 // engine then answers the request as a 404 of the upstream, with a negative entry, and keeps the remembered challenge (Q-OCI-127).
 type StoodChallengeReader interface {
 	StoodMissing(p Path, header http.Header) bool
+}
+
+// RefusalReader: an optional interface of the remote adapter, found by type assertion; it needs no Authenticator. The format reads an
+// upstream's 401 or 403 for the request made for p as an answer of its own (R-REPO-078 rule 3, ADR-357): UpstreamRefusal.Missing is the
+// upstream's 404 with a negative entry (a revalidated stored document keeps being served), UpstreamRefusal.Err the format's own refusal
+// (its kind the status, its code and message what the format's WriteError renders), not cached. Neither counts toward the circuit; the
+// zero UpstreamRefusal, and an adapter without it, leave 502 upstream_auth_failed (R-REPO-029).
+type RefusalReader interface {
+	ReadRefusal(p Path, status int, header http.Header) UpstreamRefusal
+}
+
+type UpstreamRefusal struct {
+	Missing bool
+	Err     *errs.Error
 }
 
 // CredentialExchanger: an optional interface of the remote adapter, found by type assertion: the upstream is called with a short-lived
@@ -1942,6 +1957,7 @@ type RemoteCaps struct {
 	Shared    SharedContent   // the stored path a missing artifact is linked to instead of fetched (Q-OCI-280); nil for none
 	Auth       Authenticator // the token handshake with the upstream; nil for a format whose upstreams authenticate by the credential alone
 	Stood      StoodChallengeReader // the reading of a 401 that stood after the handshake; nil for none
+	Refusal    RefusalReader        // the reading of an upstream's 401 or 403 (R-REPO-078 rule 3); nil leaves them 502
 	Exchange   CredentialExchanger  // the exchange of the stored credential at a single-sign-on realm; nil for none
 	Revalidate Revalidator   // the format's own revalidation request; nil for the engine's conditional GET
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise
@@ -2893,7 +2909,8 @@ that assertion in `CapabilitiesOf` alone). Today there are twenty-two: `ItemsRes
 `NoVersionLine`) and `CleanupProtector` (`Capabilities.CleanupProtector`, with `Protection` and its kinds `ProtectedDistTag` and
 `ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)), `DependencyRanges` (`Capabilities.DependencyRanges`, with `RangeVerdict` and its values `RangeHolds`, `RangeOutside` and `RangeUnknown`, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
 `FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
-[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
+[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `RefusalReader` (`RemoteCaps.Refusal`,
+[ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and
 `VulnerabilityAdapter` on the format (`Capabilities.Vulnerability`, R-VULN-009,
 [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter)). `MirrorLister` also

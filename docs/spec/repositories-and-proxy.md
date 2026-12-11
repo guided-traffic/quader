@@ -3,8 +3,7 @@
 Status: built, except R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
 entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031,
-R-REPO-036 (custom upstream headers) and the named proxies of R-REPO-037, all P1. Not built either: R-REPO-078 (P2, what a remote of large files needs of the engine; the
-Hugging Face plan's package P-REPO).
+R-REPO-036 (custom upstream headers) and the named proxies of R-REPO-037, all P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -4415,31 +4414,55 @@ Acceptance criteria:
 ### R-REPO-078 · What a remote of large files needs of the engine
 Priority: **P2** · Covers: quader-only
 
-Not built: package P-REPO of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md). Needed by
-[formats/huggingface.md](formats/huggingface.md) R-HF-010 and R-HF-011, whose files run to 50 GB and whose clients read with short
-timeouts; each rule holds for every format.
+Built (2026-12-11, package P-REPO of [huggingface-plan.md](../projektplan/plans/huggingface-plan.md)), each rule for every format. Needed
+by [formats/huggingface.md](formats/huggingface.md) R-HF-010 and R-HF-011, whose files run to 50 GB and whose clients read with short
+timeouts.
+
+| Rule | Where it is built |
+|---|---|
+| 1 | `preemptFlight`, `acquireFlight` and `yieldFlight` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
+| 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest) |
+| 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); no format implements it yet |
+| 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go) |
+
+```mermaid
+sequenceDiagram
+  participant C as Client (replica A)
+  participant V as Valkey flight lock
+  participant W as Worker (background download)
+  W->>V: AcquireBackground (token ends in .bg)
+  C->>V: Acquire: held
+  C->>V: HeldInBackground: yes
+  C-->>W: mirror_yield (repository)
+  W->>W: pre-empts the download in its exchange
+  W->>V: Release failed
+  C->>V: Acquire: won, fetch and stream
+```
 
 1. **A client's request takes an artifact from a background fetch**
    ([Q-REPO-510](#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for)). A client's request that finds
    the flight of the artifact it asks for led by a background fetch (a pass, a background download, a run of R-REPO-055) whose upstream
    exchange has not ended raises `mirror_yield` for the repository at once, as a client fetch that waits for a slot does (R-REPO-055),
    and waits only for that flight's release: the pre-empted flight is released with `failed`, and the client's request leads a fetch of
-   its own and streams it (R-REPO-041). The flight lock names whether its holder is a background fetch. A background fetch past its
-   exchange is not pre-empted; a client then waits for its commit
+   its own and streams it (R-REPO-041). The flight lock names whether its holder is a background fetch. On the background fetch's own
+   replica the client's request pre-empts that fetch directly, a follower of another background request notwithstanding. A background
+   fetch past its exchange (Q-REPO-235) is not pre-empted; a client then waits for its commit
    ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
 2. **The withheld tail leaves once the body is verified against a digest its address fixes**
    ([Q-REPO-511](#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest)). When the artifact's announced
    digest is SHA-256 or stronger and the format declares it fixed by the request's address (a commit's listing, a by-hash path, a digest
-   in the URL), the leader's client receives the withheld tail (R-REPO-041) once the body is verified and the format's inspection passed,
-   before the commit. A commit that then fails, or that loses to another flight, costs the store its entry and the client nothing: both
+   in the URL), the leader's client receives the withheld tail (R-REPO-041) once the body is verified, the format's inspection passed and
+   the gate of an unstored body (R-MAL-013) let it through, before the commit. A commit that then fails, or that loses to another flight, costs the store its entry and the client nothing: both
    flights verified the same digest. Without such a digest the tail waits for the commit, as R-REPO-041 says.
 3. **A format reads an upstream's refusal as an answer of its own**
    ([Q-REPO-512](#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own)). A remote adapter may implement an
    optional reader of an upstream's 401 or 403 (beside `StoodChallengeReader` of [remote.go](../../internal/formats/remote.go), without
    needing an `Authenticator`) that names the answer: missing (404 with a negative entry, as `StoodMissing` does) or a refusal of the
    format's own (status, code and message, which the format's `WriteError` renders). Neither counts against the upstream's circuit, and
-   the refusal is not cached. Without the reader a 401 or 403 stays 502 `upstream_auth_failed` (R-REPO-029, `classifyStatusSniffed` of
-   [classify.go](../../internal/proxy/classify.go)).
+   the refusal is not cached. Without the reader, or when it reads nothing, a 401 or 403 stays 502 `upstream_auth_failed` (R-REPO-029,
+   `classifyStatusSniffed` of [classify.go](../../internal/proxy/classify.go)). The reader answers an artifact's GET and HEAD and the
+   shadowing check's probe (R-REPO-048: missing is not served, a refusal decides nothing); a query passed to the upstream
+   (R-ARCH-032) keeps the 502.
 4. **The wait of a rate limit is read from the field `RateLimit` too**
    ([Q-REPO-513](#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too)). Besides `Retry-After`,
    `RateLimit-Reset` and `X-RateLimit-Reset` (`RateLimitOf` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go)), the wait is
@@ -4448,15 +4471,23 @@ timeouts; each rule holds for every format.
 
 Acceptance criteria:
 
-- Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it and receives its first byte from
-  its own fetch within 100 ms of the release; a background fetch whose exchange has ended is not pre-empted.
+- Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it, raises `mirror_yield` and
+  receives its first byte from its own fetch within a second; a background fetch whose exchange has ended is not pre-empted and the
+  client is served from its commit. The lock's token of a background holder names it as one (`internal/cluster/kv`).
 - Unit (`internal/proxy`): with the commit held on purpose, the leader's client of a body verified against a SHA-256 its address fixes
-  receives its last byte; with a SHA-1 alone the last 64 KiB wait for the commit.
-- Unit (`internal/proxy`): an adapter's reader turns a 401 into a 404 with a negative entry and a 403 into its own refusal; neither moves
-  the circuit.
-- Unit (`internal/proxy/upstream`): `RateLimit: "resolvers";r=0;t=135` waits 135 s; with `Retry-After: 10` beside it, 10 s.
+  receives its last byte, also after a gate of an unstored body that passes it; with a SHA-1 alone, an address that fixes nothing or a
+  gate that refuses the body, the last 64 KiB wait for the commit.
+- Unit (`internal/proxy`): an adapter's reader turns a 401 into a 404 with a negative entry and a 403 into its own refusal, which is not
+  cached; neither moves the circuit; a 403 the reader reads nothing of, and a 401 without the reader, stay 502 `upstream_auth_failed`.
+- Unit (`internal/proxy/upstream`): `RateLimit: "resolvers";r=0;t=135` waits 135 s; with `Retry-After: 10` beside it, 10 s; of several
+  policies the spent one's `t` counts.
 - Integration (`proxy`, shard a): with a client-serving replica and a worker, the worker's background download of a stub artifact that
-  arrives at 1 KiB per 100 ms is pre-empted by a client's request on the replica, whose first byte arrives within 2 s.
+  arrives at 1 KiB per 100 ms is pre-empted by a client's request on the replica, whose first byte arrives within 2 s; with the commit
+  held, that client holds the whole body, verified against the SHA-256 its address fixes.
+
+Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go),
+[ratelimit_test.go](../../internal/proxy/upstream/ratelimit_test.go), [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go)
+and [the integration area's largefiles_test.go](../../test/integration/proxy/largefiles_test.go).
 
 ### R-REPO-042 · Unexpected content types
 Priority: **MVP** · Covers: RMT-023
@@ -5240,8 +5271,8 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
   have no pass, fence or window of the pass; each run has a window of its own below `B` (R-REPO-054).
 - **Slots.** A background fetch takes a fetch slot of the replica it runs on: the replica's `proxy.max_concurrent_fetches`
   and a per-repository background counter; it never queues: it waits outside the slots until one is free. It takes the
-  cross-replica flight of R-REPO-026 like any fetch, so a client that asks for the same item joins it as a follower or a
-  waiter instead of fetching twice. A background fetch takes its slot before it enters a flight (Q-REPO-179), so that no client waits for a flight whose fetch has not begun;
+  cross-replica flight of R-REPO-026 like any fetch, so a request that asks for the same item joins it as a follower or a
+  waiter instead of fetching twice; a client's request takes it over while its exchange runs (R-REPO-078 rule 1). A background fetch takes its slot before it enters a flight (Q-REPO-179), so that no client waits for a flight whose fetch has not begun;
   the first build of the e2e mirror tests measured `npm ci` at 41 s against 12 s before that rule ([developer/e2e.md](../developer/e2e.md#the-mirror-tests)).
 - **The end of the exchange** (Q-REPO-235). The background counter and the repository's share are returned when the
   upstream exchange of the item the slot was taken for ends (R-REPO-040), the replica's slot when the fetch ends. From
@@ -5268,7 +5299,7 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
   entry, no negative entry; its flight is released with `failed`, so that a waiter fetches for itself at once (R-REPO-026);
   the item stays in the pass and is fetched again later. A pre-emption is neither a failure of the item nor a rate-limit
   answer, moves no circuit and is counted in `quader_mirror_preempted_total{repo}`.
-- A background fetch that a follower of its own replica has joined is not pre-empted.
+- A background fetch that a follower of its own replica has joined is not pre-empted for a slot or by the signal; a client's request that joins it while its exchange runs pre-empts it (R-REPO-078 rule 1).
 
 Acceptance criteria:
 
@@ -12037,7 +12068,7 @@ Component: the flights of R-REPO-026. Subject: a client that asks for an artifac
 the same replica, a waiter on another), or while any fetch of it commits. Live for every format. The client receives nothing until the
 entry has committed, or for `proxy.fetch_wait_timeout_seconds` (120 s), after which it fetches the whole artifact again; a resume after a
 dropped connection is such a request while the first fetch runs on, detached; a drain cancels a fill still running 5 s before its deadline
-(R-STOR-004 step 8). R-REPO-078 closes it for a background fetch only. What makes it real: an artifact whose transfer or commit lasts longer
+(R-STOR-004 step 8). R-REPO-078 rule 1 closes it for a background fetch whose upstream exchange runs, and rule 2 gives the leader's own client its last bytes before the commit where the address fixes the digest; a follower, a waiter and a client of a fetch past its exchange still wait. What makes it real: an artifact whose transfer or commit lasts longer
 than a client's read timeout (a model file of tens of GB, `huggingface_hub`'s seconds); the client's retry after the commit is served from
 the store.
 
@@ -12046,4 +12077,4 @@ the store.
 Component: the remote request path (R-REPO-025). Subject: a client that resumes with `Range` an artifact the remote has not stored. Live for
 every format. The whole artifact is fetched first, then the range is served: the client receives no byte for the whole transfer and the
 commit. What makes it real: a resume of a large file after a fill failed or was cut; `huggingface_hub` and llama.cpp resume with
-`Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)).
+`Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)). R-REPO-078 leaves it as it is: a ranged request takes over a background fetch (rule 1) and then waits for its own whole transfer and commit; the tail released at verification (rule 2) serves a whole body only.

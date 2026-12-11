@@ -4481,6 +4481,35 @@ The format reading the binding from the request's Host header: it names one host
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/terraform.md](spec/formats/terraform.md) R-TF-020.
 
+### ADR-357 · The format contract gains the reader of an upstream's refusal
+
+**Status:** Decided by the development agent on 2026-12-11, building package P-REPO of the Hugging Face plan
+([Q-REPO-511](spec/repositories-and-proxy.md#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest),
+[Q-REPO-512](spec/repositories-and-proxy.md#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own)). An addition:
+`ContractVersion` stays 21.
+
+**Context.** The engine answered every upstream 401 and 403 with 502 `upstream_auth_failed`; only a format with a token handshake read a
+stood 401 as missing (`StoodChallengeReader`). The Hub answers a gated model and, to an anonymous request, a private or unknown one with
+401 or 403 and a code of its own. And the withheld tail of R-REPO-041 waited for the commit, which for a file of tens of GB takes minutes.
+
+**Decision.**
+
+- The contract gains the optional interface `RefusalReader` on a remote adapter (`ReadRefusal(p, status, header) UpstreamRefusal`,
+  `RemoteCaps.Refusal`): `Missing` is the upstream's 404 with a negative entry, `Err` the format's own refusal. It needs no
+  `Authenticator`. `formathost` adapts it to `proxy.RefusalReader`.
+- `DigestAddressed` keeps its method and widens its meaning: a path whose address fixes the digest, by its name or by an immutable
+  revision. The host sets `proxy.Request.DigestFixed` for it, and the engine releases the withheld tail of a body verified against a
+  SHA-256 or stronger before the commit. OCI's remote adapter implements it for a manifest by digest and a blob.
+- `internal/formats/testdata/contract.txt` records the additions.
+
+**Consequences.** A format that implements neither changes nothing: its 401 and 403 stay 502, its tail waits for the commit. OCI's blobs
+reach their client before the commit. The Hugging Face remote (package HF-12) implements both.
+
+**Alternatives considered.** The Hub's codes in the engine's classification (`classify.go` would learn one upstream's headers). A new
+interface for the address-fixed digest beside `DigestAddressed` (two declarations of one fact a format could make disagree).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-078.
+
 ### ADR-358 · A format may declare the artifact limit a new remote of it stores
 
 **Status:** Decided by the development agent on 2026-12-11, building package HF-1 of Hugging Face L1
@@ -14513,8 +14542,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-504](spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes) | A change of `ansible.authUrl` is a change of where the credential goes | Decided by the development agent on 2026-12-09 | (a) Any difference of the member counts: set, moved (host or path) or removed | — |
 | [Q-REPO-505](spec/repositories-and-proxy.md#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it) | The cache of a disabled remote is deleted on request, by a job, and a remote that serves keeps it | Decided by the development agent on 2026-12-09 | (a) `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache` with `manage`, only for a remote that is disabled; `202` with the job `remote-cache-delete`, which removes every cached file in batches of 500 through the item store as `remote-cache-cleanup` does, the person as the actor of each removal, `repository.cache_deleted` for the request | — |
 | [Q-REPO-510](spec/repositories-and-proxy.md#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for) | A client's request pre-empts a background fetch of the artifact it asks for | Decided by the development agent | (b) The client pre-empts it | — |
-| [Q-REPO-511](spec/repositories-and-proxy.md#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest) | The withheld tail leaves at verification when the address fixes the digest | Decided by the development agent | (b) At verification when a digest of SHA-256 or stronger is fixed by the address | — |
-| [Q-REPO-512](spec/repositories-and-proxy.md#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own) | A format reads an upstream's 401 or 403 as an answer of its own | Decided by the development agent | (b) An optional reader on the remote adapter | — |
+| [Q-REPO-511](spec/repositories-and-proxy.md#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest) | The withheld tail leaves at verification when the address fixes the digest | Decided by the development agent | (b) At verification when a digest of SHA-256 or stronger is fixed by the address | [ADR-357](#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal) |
+| [Q-REPO-512](spec/repositories-and-proxy.md#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own) | A format reads an upstream's 401 or 403 as an answer of its own | Decided by the development agent | (b) An optional reader on the remote adapter | [ADR-357](#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal) |
 | [Q-REPO-513](spec/repositories-and-proxy.md#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too) | The wait of a rate limit is read from the `t` of the field `RateLimit` too | Decided by the development agent | (b) Read `t` | — |
 | [Q-REPO-520](spec/repositories-and-proxy.md#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one) | A local Terraform repository gets its signing key from the creation hook, and only a local one | Decided by the development agent | (a) The creation hook of Q-REPO-273 generates the key for the class `local` only | — |
 | [Q-REPO-530](spec/repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first) | The delete of a repository whose claims decided names asks first | Decided by the development agent under Q-REPO-6's line | (a) The delete asks as the removal of its claims would, in the transaction that detaches and marks it; the checks count the claims of a repository being deleted as gone | — |
