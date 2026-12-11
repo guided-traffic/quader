@@ -113,8 +113,12 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(isApprove);
 
   const viewer = (await (await page.request.get('/api/v1/auth/whoami')).json()) as { principal: { name: string } };
-  await page.route(isApprove, (route: Route) => route.fulfill({ status: 204 }));
-  await recordAs(page, (l) => ({ ...l, status: 'approved', decidedBy: viewer.principal.name }));
+  // The record turns decided only once the decision is sent: the page reads its pending login every 2 seconds, and a record changed
+  // before the click took the form away under it (CI, 2026-12-11).
+  await page.route(isApprove, async (route: Route) => {
+    await recordAs(page, (l) => ({ ...l, status: 'approved', decidedBy: viewer.principal.name }));
+    await route.fulfill({ status: 204 });
+  });
   await page.locator('main form.decision button.btn-confirm').click();
   await expect(page.locator('main [data-testid="cli-login-state"]')).toBeVisible();
   yield 'approved';
@@ -127,8 +131,10 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
 
   await page.goto(`/ui/cli-login/${await startNpmLogin(page)}`);
   await opened(page);
-  await page.route(isDeny, (route: Route) => route.fulfill({ status: 204 }));
-  await recordAs(page, (l) => ({ ...l, status: 'denied', decidedBy: viewer.principal.name }));
+  await page.route(isDeny, async (route: Route) => {
+    await recordAs(page, (l) => ({ ...l, status: 'denied', decidedBy: viewer.principal.name }));
+    await route.fulfill({ status: 204 });
+  });
   await page.locator('main form.decision button.btn-default').click();
   await expect(page.locator('main [data-testid="cli-login-state"]')).toBeVisible();
   yield 'denied';
