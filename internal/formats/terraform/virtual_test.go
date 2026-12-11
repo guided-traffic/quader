@@ -9,7 +9,11 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_TF_020_TheMergeKeepsTheWinnersEntry: the merged list is newest first, each version's entry is the one of the member that comes
@@ -71,22 +75,71 @@ func TestR_TF_020_AMemberLeftOutListsWhatItHolds(t *testing.T) {
 	}
 }
 
-// TestR_TF_020_TheDownloadLocationOfAMember: a location that names a member's archive of the version is the member's own and is
-// rewritten to the virtual repository's address; an upstream's location is passed on. Microseconds.
+// TestR_TF_020_TheDownloadLocationOfAMember: a location that is the member's own archive address of the version, with or without a
+// grant, is the member's and is rewritten to the virtual repository's address; every other location is passed on, also an upstream's
+// that ends as this protocol's archive route does, which a remote member whose upstream is another Quader answers (R-TF-017, R-TF-018).
+// Microseconds.
 func TestR_TF_020_TheDownloadLocationOfAMember(t *testing.T) {
+	const member = "https://q.example/api/terraform/infra/tf-remote/v1/modules/acme/network/aws/1.0.0/"
+	archiveURL := func(typ string) string { return member + archiveFile(typ) }
 	for _, c := range []struct {
 		loc, typ string
 		own      bool
 	}{
-		{"https://q.example/api/terraform/infra/tf-a/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?grant=x", ArchiveTarGz, true},
-		{"https://q.example/api/terraform/infra/tf-a/v1/modules/acme/network/aws/1.0.0/archive.zip", ArchiveZip, true},
-		{"https://q.example/api/terraform/infra/tf-a/v1/modules/acme/network/aws/1.1.0/archive.zip", "", false},
+		{member + "archive.tar.gz?qdr_exp=1&qdr_sig=x", ArchiveTarGz, true},
+		{member + "archive.zip", ArchiveZip, true},
+		{"https://q.example/api/terraform/infra/tf-remote/v1/modules/acme/network/aws/1.1.0/archive.zip", "", false},
+		{"https://q.example/api/terraform/infra/tf-a/v1/modules/acme/network/aws/1.0.0/archive.tar.gz", "", false},
+		{"https://upstream.example/api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_sig=x", "", false},
 		{"git::https://github.example/acme/terraform-aws-network?ref=v1.0.0", "", false},
 	} {
-		typ, own := ownArchive(c.loc, "acme/network/aws", "1.0.0")
+		typ, own := ownArchive(c.loc, archiveURL)
 		if typ != c.typ || own != c.own {
 			t.Errorf("ownArchive(%q) = %q, %v; want %q, %v", c.loc, typ, own, c.typ, c.own)
 		}
+	}
+}
+
+// TestR_TF_020_ARemoteMembersListIsMergedAsItAnswers: a remote member's module list takes part in the merge as the remote answers it when
+// addressed (R-TF-017): a version outside the grammar is passed over and the member's other versions stay, a version it holds that its
+// upstream's list dropped is listed (Q-REPO-494), and a version its delivery rules refuse is not, though it is in the list and held
+// (R-TF-019, remote-curation.md R-CUR-003). Milliseconds, no data.
+func TestR_TF_020_ARemoteMembersListIsMergedAsItAnswers(t *testing.T) {
+	const pkg = "acme/network/aws"
+	ref := fixtureMember(2, "tf-remote", formats.Remote)
+	remote, err := repository.WithRules(repository.Repository{ID: "2", Name: ref.Name, Class: repository.Remote, Format: string(ID)},
+		rc.AllExceptBlocked, []rules.Rule{{Kind: rc.KindVersion, Name: pkg, Version: "1.2.0", Effect: rc.Block}}, rules.Canon{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newMem()
+	for _, v := range []string{"0.9.0", "1.2.0"} {
+		if err := m.PutVersion(context.Background(), nil, rows.Version{
+			RepoID: ref.ID, Name: pkg, Version: v, Kind: rows.KindModule, SortKey: version.Key(v), Files: []rows.File{{Name: "archive.tar.gz"}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Class: formats.Virtual, Data: m, Resolver: noShadow{}, Members: []repository.Repository{remote}})
+	rq, err := h.NewRequest(context.Background(), http.MethodGet, "v1/modules/"+pkg+"/versions", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := []formats.MemberDocument{
+		{Member: fixtureMember(1, "tf-a", formats.Local), Tier: formats.TierLocal, Doc: moduleList("tf-a", "1.0.0")},
+		{Member: ref, Tier: formats.TierRemote, Position: 1, Doc: moduleList("tf-remote", "1.2.0", "1.1.0", "1.0.0", "1.0.0+build.7")},
+	}
+	out, err := virtualAdapter{}.Merge(rq.Context(), rq, formats.Path{Path: VersionsDocumentPath(pkg)}, parts)
+	if err != nil || len(out.LeftOut) > 0 {
+		t.Fatalf("merge: %v, left out %v", err, out.LeftOut)
+	}
+	var got []string
+	for _, e := range fixtureEntries(out.Doc) {
+		src, _ := e["src"].(string)
+		got = append(got, e["version"].(string)+"@"+src)
+	}
+	if want := []string{"1.1.0@tf-remote", "1.0.0@tf-a", "0.9.0@"}; !slices.Equal(got, want) {
+		t.Fatalf("merged %v, want %v", got, want)
 	}
 }
 

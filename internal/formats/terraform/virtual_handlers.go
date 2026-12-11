@@ -190,7 +190,8 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 		return res.unserved(plan, notFound("The repository holds no version "+ver+" of the module "+m.Display()+"."))
 	}
 	loc := answer.header.Get("X-Terraform-Get")
-	if typ, own := ownArchive(loc, pkg, ver); own {
+	links := rq.Host.Links(res.served.rq)
+	if typ, own := ownArchive(loc, func(typ string) string { return links.Path(protocolV1 + ArchivePath(pkg, ver, typ)) }); own {
 		if loc, err = rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ))); err != nil {
 			return err
 		}
@@ -202,14 +203,14 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 	return nil
 }
 
-// ownArchive reports whether a location names a repository's archive of the version, and of which type.
-func ownArchive(loc, pkg, ver string) (string, bool) {
-	u, err := url.Parse(loc)
-	if err != nil || u.Opaque != "" {
-		return "", false
-	}
+// ownArchive reports whether a member's location names the member's own archive of the version, and of which type: the address its
+// handler builds (archiveURL of the type, the member's links), with whatever query its grant added. An upstream's location a remote
+// member passes on is never its own, also one whose path ends as this protocol's archive route does (another Quader's archive): that
+// location is the client's to fetch, as from the remote addressed directly (R-TF-017).
+func ownArchive(loc string, archiveURL func(typ string) string) (string, bool) {
+	addr, _, _ := strings.Cut(loc, "?")
 	for _, typ := range []string{ArchiveTarGz, ArchiveZip} {
-		if strings.HasSuffix(u.Path, "/"+protocolV1+ArchivePath(pkg, ver, typ)) {
+		if addr == archiveURL(typ) {
 			return typ, true
 		}
 	}

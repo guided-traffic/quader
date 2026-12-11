@@ -19,8 +19,9 @@ import (
 //
 // Two documents are merged, each at the canonical path a member answers it at: a module's version list at
 // modules/<ns>/<name>/<system>/versions and a provider's at providers/<ns>/<type>/versions. The merge reads the members' answers in
-// the protocol's shape and keeps each version's entry as its member wrote it, so a remote member that serves modules joins without a
-// change of the merge: its document at the same path is a part like a local member's.
+// the protocol's shape and keeps each version's entry as its member wrote it. A remote member that serves modules (R-TF-017) brings the
+// upstream's list it stored at the same path; the merge reads it as the remote answers it when addressed (remoteEntries): with the
+// versions the remote holds and without those its delivery rules refuse.
 
 // Format.Virtual is the adapter of the virtual class.
 func (Format) Virtual() formats.VirtualAdapter { return virtualAdapter{} }
@@ -138,8 +139,8 @@ type listEntry struct {
 }
 
 // parseList reads the entries of a version list in the protocol's shape: {"modules":[{"versions":[…]}]} for a module,
-// {"versions":[…]} for a provider. A document of another shape, or an entry without a valid version, is a document the registry
-// cannot read.
+// {"versions":[…]} for a provider. A document of another shape, or an entry that is no object with a version string, is a document the
+// registry cannot read; an entry whose version is outside the grammar is passed over.
 func parseList(doc []byte, provider bool) ([]listEntry, error) {
 	var raws []json.RawMessage
 	if provider {
@@ -173,7 +174,9 @@ func parseList(doc []byte, provider bool) ([]listEntry, error) {
 		}
 		v := strings.TrimPrefix(e.Version, "v")
 		if !version.Valid(v) {
-			return nil, unreadableList(nil)
+			// Outside the grammar of R-TF-003: Quader can neither store nor serve it, and a remote's own list leaves it out
+			// (parseModuleVersions); the member's other versions stay.
+			continue
 		}
 		out = append(out, listEntry{version: v, raw: r})
 	}
@@ -186,8 +189,8 @@ func unreadableList(cause error) error {
 
 // Merge applies the per-version source rule (R-TF-020, R-REPO-020): the entry of a version comes from the lowest (tier, position) member
 // that holds it, with every field that member wrote, and a remote member the caller may not fill supplies only the versions it has cached
-// (R-AUTHZ-008). A remote member whose list cannot be read is left out (ADR-325) with the versions it holds still listed (Q-REPO-500).
-// The merged list is in the protocol's shape, newest first.
+// (R-AUTHZ-008). A remote member's part is its list as it answers it (remoteEntries); one whose list cannot be read is left out (ADR-325)
+// with the versions it holds still listed (Q-REPO-500). The merged list is in the protocol's shape, newest first.
 func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	l, ok := mergedListOf(p)
 	if !ok {
@@ -216,7 +219,7 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 		es, err := parseList(d.Doc, l.provider)
 		switch {
 		case formats.LeavesOut(ctx, d, err):
-			held, herr := heldEntries(ctx, rq, d.Member, l)
+			held, herr := remoteEntries(ctx, rq, d, l, nil)
 			if herr != nil {
 				return formats.MergeResult{}, herr
 			}
@@ -225,6 +228,10 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 			continue
 		case err != nil:
 			return formats.MergeResult{}, err
+		case d.Tier != formats.TierLocal:
+			if es, err = remoteEntries(ctx, rq, d, l, es); err != nil {
+				return formats.MergeResult{}, err
+			}
 		}
 		offer(d, es)
 	}
@@ -266,6 +273,27 @@ func renderList(entries []json.RawMessage, provider bool) ([]byte, error) {
 	return marshalProviderDoc(struct {
 		Modules []module `json:"modules"`
 	}{[]module{{entries}}})
+}
+
+// remoteEntries is a remote member's part as the member answers its list when addressed (remoteModuleVersions, R-TF-017): the entries of
+// its document, then the versions it holds that the document lacks, an upstream's dropped version among them (Q-REPO-494), less every
+// version its delivery rules refuse (R-TF-019, remote-curation.md R-CUR-003 point 3). A member left out has no entries: its part is what
+// it holds, less what its rules refuse.
+func remoteEntries(ctx context.Context, rq *formats.Request, d formats.MemberDocument, l mergedList, es []listEntry) ([]listEntry, error) {
+	held, err := heldEntries(ctx, rq, d.Member, l)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range held {
+		if !slices.ContainsFunc(es, func(e listEntry) bool { return e.version == h.version }) {
+			es = append(es, h)
+		}
+	}
+	rules := formats.MemberDelivery(rq, d.Member)
+	if rules == nil {
+		return es, nil
+	}
+	return slices.DeleteFunc(es, func(e listEntry) bool { return !rules.Set.Decide(l.pkg, e.version).Delivered }), nil
 }
 
 // heldEntries are the versions a remote member holds of the package, read from its rows (R-TF-016), as entries of the list: a module's
