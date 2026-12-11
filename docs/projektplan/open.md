@@ -12,9 +12,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
-     by its branches and tags). **In work:** UI-HASH2, the screens it left
-     ([H-3074](../spec/api-and-ui.md#h-3074--keys-stored-blobs-and-builds-are-still-named-by-their-hash)), and HF-LATEST, a model's
-     Latest is its default branch's commit ([H-3073](../spec/api-and-ui.md#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)).
+     by its branches and tags). **Built and gated, to land first in the next session:** UI-HASH2 (keys, stored blobs, builds and
+     audit entries named in a person's words, H-3074 closed, `hashGaps` gone; commits `60fafa78b`, `0866b45bf` on branch
+     `worktree-agent-a8465d318a8720d71`) and HF-LATEST (a model's Latest is the commit its default branch names, H-3073 closed; commit
+     `95e385ff5` on `worktree-agent-acea7ffb62601823b`), both on `67e30af6c`. Their combined lander gate ran in the worktree
+     `landing2` at `fd520abda`: if `.out/lander/gate.txt` there shows every step ok, pick the three commits onto origin/main and push
+     after a short check of what main gained since; otherwise run the gate again.
+   - **Next: HF-SORT** (named by HF-LATEST's builder): a model's commit list sorts by hash ("Commit ↓") by default, so a commit no
+     ref names ("formerly preview") can stand first while Latest is `main`; sort it by `committedAt`, newest first, with no visible sort
+     by hash (R-UI-283), and let the web model card (Q-HF-48) read its commit from the package's `latestVersion`/`latestRefs` instead of
+     working out `main` from the version list. Web unit tests and the renders of `package-version-huggingface*`.
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
      TF-DOC (a module's README), HF-7 (a model's card) and TF-PDOC (a provider's documentation published with it) landed on
      2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
@@ -24,7 +31,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 2. **A second image scanner** ([decisions.md](decisions.md#2026-12-11--grype-beside-trivy-one-scanner-per-installation)): **in work:**
    VULN-GRYPE, Grype beside Trivy, the operator picks one per installation, Grype by default; after its release the owner's
-   installation switches to Grype.
+   installation switches to Grype (his word: adjust `apps/quader` of his Flux checkout, then check the scanner pods and the database
+   sync).
+   - **State on 2026-12-11, built, not landed:** six commits on branch `worktree-agent-a87278b414c66e39f` (worktree
+     `.claude/worktrees/agent-a87278b414c66e39f`) on `67e30af6c`, from `53dc3bd4a` to `cf0b042fd`. The last one, `cf0b042fd`, is typed
+     `style:`, which this repository does not use: fold it into the commit before it when landing. Migration `00238_vuln_image_tool`,
+     requirement count 1523 (MVP 753, P1 685, P2 84), ADR-371 (one long-lived detector per database directory: opening the database took
+     6.7 to 11.7 s, measured on linux/arm64 under load), ADR-372 (the database in a generic local repository, `v6/latest.json` and the
+     archive), ADR-373 (Syft and Grype built into one program, `quader-grype`, in the release image, `SYFT_VERSION` v1.57.2).
+     Green: build, vet, unit, cyclo, chart-lint and chart-test, the integration areas `vulnimage`, `vulnsync` and `coordination`, the web
+     tests, `build:embed`, the release image build. Not run yet, in this order: the full `make lint` and `make generate-check` after its
+     last fix, the integration areas and web tests on the rebased tree, `e2e (vuln)` on kind (it scans with Grype now), the renders of
+     `admin-advisory-sources|admin-settings-vulnerabilities|admin-system$|all-repositories-system`. Then the lander gate.
+     Its open points: the settings screen's banner says a database loads "in under a minute" (Grype's import takes 1 to 2 min); the SQL
+     function `vuln_image_database_in_use` covers only the source `trivy`; H-3096, H-3097.
+     For his installation: the worker pods fetch `grype.anchore.io:443` (his worker carries `gnp/internet-https`); a Grype pod's two containers request
+     600m CPU and 2 GiB of memory (limits 2 GiB and 1.5 GiB), volumes 16 GiB spool and 10 GiB `grype-db`, two replicas.
 
 ## 2 · Open work
 
@@ -105,6 +127,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
   MAL-MC2, 2026-12-11).
+- **A stacked audit item's fingerprint button drops to its own line at 390 px** under a wrapped name (`quader-parts-text` is
+  inline-block): readable, for a style pass (the builder of UI-HASH2, 2026-12-11).
+- **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
+  it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
+- **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
+  harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
+  HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
 
@@ -156,6 +185,9 @@ of 2026-12-11.
 
 Acts only he can do:
 
+- **Once, if he wants it at once: "Scan everything again"** in the administration of his installation. A model file that the model
+  check's earlier list marked `infected` is corrected by its next scan, at the latest after `rescan_cycle` (30 days); MAL-MC2 adds no
+  migration of stored verdicts, by the pre-alpha rule.
 - **The provider's publish to his installation** (TFP-6; until then the release job attaches the files to the GitHub release and
   skips the publish with a notice): the Actions variables `QUADER_URL` and `QUADER_TERRAFORM_REPOSITORY` (`<project>/<repository>`);
   in his installation a CI issuer of kind `github` (`https://token.actions.githubusercontent.com`), a local Terraform repository and a
