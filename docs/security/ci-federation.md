@@ -385,6 +385,23 @@ reads and publishes by its mappings' grants alone. Every event a CI token causes
 [Q-AUTHZ-447](../spec/authorization.md#q-authz-447--a-provisioning-write-names-the-job-as-its-actor)). The choice owns the token, and
 disabling, replacing or deleting it revokes the whole token ([Q-CI-128](../spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token)).
 
+**What it writes is marked, and the marker is no authorization.** A write of a project, a member, a repository, a policy or a CI
+mapping that carries the Terraform provider's header `Quader-Managed-By: terraform` and a provisioning token stores the choice's
+principal and the time with the object ([R-TFP-013](../spec/terraform-provider.md#r-tfp-013--an-object-a-pipeline-writes-is-marked-as-the-pipelines),
+`markingWriter` of [authorize.go](../../internal/api/v1/authorize.go), [internal/managed](../../internal/managed/managed.go)). The header
+is the client's claim and is read only from a provisioning token
+([Q-TFP-29](../spec/terraform-provider.md#q-tfp-29--the-header-marks-only-from-a-provisioning-choices-token)): sent with any other
+credential it marks nothing, so no caller can put a pipeline's notice on an object or name itself in one. No decision of authorization
+reads the table `managed_marker`: a marked object is written, restricted and deleted by whoever may do so on an unmarked one, and the
+screen only adds a notice and a sentence to the restricting act's confirmation. The markers go with the object and with the choice's
+principal (a cascade, also from an issuer's deletion).
+
+| Request | Marks |
+|---|---|
+| provisioning token, header `terraform` | yes, with the choice's principal |
+| provisioning token, no header (a script of the pipeline) | no |
+| any other token or a session, with or without the header | no; a marker already there stays |
+
 ## Package ownership of a GitLab project
 
 An inline grant that writes carries `ownership: bind_project` unless it says `none`. A write such a grant allows is checked for
@@ -454,6 +471,11 @@ The gaps of the spec page whose mechanisms this page describes ([ci-federation.m
 - [H-30](../spec/ci-federation.md#h-30--path-only-read-mappings-on-private-issuers-follow-released-paths): path-only read mappings on private issuers follow released paths; dormant while "Public issuer" keeps its default, live only where an administrator switches it off on a GitLab where people other than trusted ones can create groups or projects.
 - [H-2981](../spec/ci-federation.md#h-2981--a-provisioning-pipeline-can-give-lasting-access-to-others), [H-2982](../spec/ci-federation.md#h-2982--whoever-may-push-the-pinned-branch-provisions-the-installation): what a provisioning pipeline writes outlives its token, and whoever may push its branch provisions.
 - [H-3010](../spec/authorization.md#h-3010--a-narrowed-choice-is-bound-by-the-project-of-the-path): a narrowed choice is bound by the project of the path.
+- [H-2995](../spec/terraform-provider.md#h-2995--a-restriction-made-in-the-screen-is-given-back-by-the-pipelines-next-run),
+  [H-3031](../spec/terraform-provider.md#h-3031--an-object-the-pipeline-imported-or-never-changed-carries-no-marker),
+  [H-3032](../spec/terraform-provider.md#h-3032--the-notice-names-the-choice-not-the-code-that-declares-the-object-today) (the
+  provider's page): a restriction in the screen is given back by the pipeline's next run; an imported or unchanged object carries no
+  marker; the notice names the choice, not the code.
 
 npm's trusted-publishing exchange, which would rest on these mappings, is not built; its gap
 [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish) is linked on [npm.md](npm.md).

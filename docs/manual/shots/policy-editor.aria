@@ -1,6 +1,11 @@
 - heading "release-pipeline-readers-of-the-customer-portal" [level=1]
 - text: Permission policy
 - paragraph: Project policy of web-frontend
+- note:
+  - text: · Managed by
+  - code: ci:gitlab-internal/provisioning:platform-infrastructure
+  - text: · its next run undoes a change made here · last written
+  - time: <time>
 - navigation "Sections of this policy":
   - list:
     - listitem:

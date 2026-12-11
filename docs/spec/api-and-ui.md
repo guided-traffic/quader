@@ -38103,6 +38103,31 @@ R-UI-028; [repository-file.ts](../../web/src/app/features/repositories/content/r
 [access-holders.ts](../../web/src/app/features/permissions/access-holders.ts) (`explainable`). Tests: `repository-content.spec.ts`
 (`R-UI-010 a file's Details list who holds which permission on it for the reader the effective read admits; a row explains only to who
 may explain`); the render `files-file-effective`.
+
+### Q-UI-1915 · A marked object says so in one line, and each act that takes its access away names the pipeline
+
+Status: **Decided by the development agent** (2026-12-11), building terraform-provider.md R-TFP-013 (TFP-8); it stands until the
+owner objects.
+
+Context: the owner chose a notice and no hold
+([Q-TFP-12](terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold)). The API answers
+`managedBy` on the read of one project, repository, policy or mapping, on the members of a project and on the CI view's mappings.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One muted line under the heading, the member's in its row; the pipeline's sentence added to the act's confirmation; a confirmation of its own only where the act had none (chosen) | `<quader-managed-by-note>`, `managedConfirmLine` | calm: no banner, no new step for an unmarked object; one sentence, one component | a policy's save names the pipeline for every change of a marked policy, the diff dialog cannot tell a widening from a narrowing |
+| (b) A warning banner on every marked view | | cannot be missed | a wall of banners on a provisioned installation, where most objects are marked |
+| (c) Only in the confirmations | | nothing on the views | who opens an object learns only at the act that a pipeline owns it |
+
+**Choice:** (a). The line reads "Managed by `<principal>` · its next run undoes a change made here · last written `<time>`". The acts
+that ask, on a marked object: a member removed or its role lowered (`roleLowered`), a project's or a repository's visibility lowered
+(`visibilityLowered`), a policy deleted, a policy's save (its diff dialog), a mapping deleted (the list of a tier reads the one mapping
+first), a mapping's save that may take access away (`mappingRestricted`: switched off, its conditions changed, a grant lost, its tokens
+shorter), a mapping disabled in the CI view, a grant, a repository or an action of the CI view removed. The sentence: "This is managed by
+the pipeline `<principal>`. Its next run writes back what its code declares, so access taken away here comes back unless its code changes
+too." **Applied:** R-TFP-013; [managed-by.ts](../../web/src/app/shared/managed-by.ts),
+[managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts). Tests: `managed-by.spec.ts`, `project-members.spec.ts`
+(`R-TFP-013 a member a pipeline manages …`); the states `confirm-managed` and `policy-diff-managed`.
 ### Q-UI-1885 · A job's progress names its unit by a code, and the screens say it in words
 
 Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.

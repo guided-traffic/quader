@@ -62,6 +62,7 @@ sections:
       - { id: scim-provisioning, kind: task }
       - { id: tokens, kind: task }
       - { id: ci-systems, kind: task }
+      - { id: pipeline-managed-objects, kind: concept }
       - { id: ci-provider-connections, kind: task }
       - { id: provisioning-pipelines, kind: task }
       - { id: repositories, kind: task }

@@ -26,7 +26,13 @@
       - cell "Remove user:priya":
         - button "Remove user:priya"
     - row "Sam Taylor @sam Direct member Reader Remove user:sam":
-      - rowheader "Sam Taylor @sam"
+      - rowheader "Sam Taylor @sam":
+        - text: Sam Taylor @sam
+        - note:
+          - text: · Managed by
+          - code: ci:gitlab-internal/provisioning:platform-infrastructure
+          - text: · last written
+          - time: <time>
       - cell "Direct member"
       - cell "Reader":
         - combobox "Role of user:sam":

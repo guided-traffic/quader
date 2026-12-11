@@ -5,6 +5,10 @@ Status: the core is built (TFP-3): the provider, its client, the shared rules of
 format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`; and the policies and CI
 mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`. The
 module, the release and the marker are not built; the spec's status line says which package brings each. Requirements:
+`quader_project_member` and the data source `quader_project`; and the repositories (TFP-4): `quader_repository` with its generated
+format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`; and the marker of what a
+pipeline writes (TFP-8, below). The policies and CI mappings, the module and the release are not built; the spec's status line says
+which package brings each. Requirements:
 [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
@@ -35,7 +39,7 @@ flowchart LR
 | [cmd/terraform-provider-quader/main.go](../../cmd/terraform-provider-quader/main.go) | `providerserver.Serve`; `-address` (default `terraform.local/quader/quader`, the release names the real one), `-debug` |
 | [provider.go](../../internal/tfprovider/provider.go) | `New(version)`, the provider block, configure: the endpoint's scheme (Q-TFP-17), the token, the defaults, the version warning; `configured` hands the `*api` to a resource |
 | [token.go](../../internal/tfprovider/token.go) | `resolveToken`: `token`, `QUADER_TOKEN`, `TF_TOKEN_<host>`; `tokenVariable` |
-| [api.go](../../internal/tfprovider/api.go) | `api`, `newAPI` (TLS from `ca_file`, no redirect followed), `Do` with the retries, `Quader-Authz-Min-Epoch` and the one resend after `authz_epoch_unknown` (Q-TFP-13), `retryAfter`, `backoffFor` (Q-TFP-14) |
+| [api.go](../../internal/tfprovider/api.go) | `api`, `newAPI` (TLS from `ca_file`, no redirect followed), `Do` with the retries, `Quader-Authz-Min-Epoch` and the one resend after `authz_epoch_unknown` (Q-TFP-13), `retryAfter`, `backoffFor` (Q-TFP-14); `prepare` sets `Quader-Managed-By: terraform` on every request (R-TFP-013) |
 | [rules.go](../../internal/tfprovider/rules.go) | `newIdempotencyKey`, `setETag` and `etagOf` (private state, Q-TFP-16), `gone` (a refresh's 404), `waitJob` (a 202's job) |
 | [diag.go](../../internal/tfprovider/diag.go) | `diagnose`: a problem to diagnostics; `attrs` maps a pointer of `errors[]` to an attribute path; the 401, the 403 `ci_token_restricted`, the 412 with `currentEtag`, the 409 of a value the Helm values declare |
 | [project.go](../../internal/tfprovider/project.go) | `quader_project`: replace with `If-Match`, then `/visibility` with the new ETag |
@@ -111,6 +115,31 @@ flowchart LR
 | an inline grant's `ownership`, a triggering user's `if_unknown`: the resolved default reads as left out | `inlineState`, `triggeringUserState` | `TestR_TFP_009_AnInlineGrantsDefaultsReadAsLeftOut` |
 
 A server change that writes another member in its own form adds it to these functions and a row to their test.
+## The marker of what a pipeline writes
+
+The provider only sends the header; the server decides and stores (R-TFP-013, [ADR-348](../decisions.md#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions)).
+
+```mermaid
+flowchart LR
+  p["provider: api.prepare<br/>Quader-Managed-By: terraform"] --> e["edge: markingWriter<br/>header + provisioning token?"]
+  e -->|"yes: managed.WithWriter"| s["service write<br/>managed.MarkTx in its transaction"]
+  e -->|"no"| s2["service write<br/>marks nothing"]
+  s --> t[("managed_marker")]
+  t --> r["API answers: managedBy<br/>managed_api.go"]
+  r --> ui["UI: quader-managed-by-note,<br/>the confirmations"]
+```
+
+| Where | What |
+|---|---|
+| [internal/managed](../../internal/managed/managed.go) | `Header`, `WriterOf` (who marks, Q-TFP-29), `WithWriter`/`WriterFrom`, `MarkTx` per kind, `Reader` (`Of`, `One`, `Members`), `OneTx` for a create's answer |
+| [authorize.go](../../internal/api/v1/authorize.go) | `markingWriter`: the header and `provisioningOf` of the principal |
+| [managed_api.go](../../internal/api/v1/managed_api.go) | `markerOf` (a read), `markerInTx` (a create's answer), `markerAfterWrite` (an update's answer, logged and left out on a failed read) |
+| [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql), [managed.sql](../../internal/meta/postgres/queries/managed.sql) | the table, a cascading key per kind and from the writer's principal (Q-TFP-30); the upserts and the reads |
+| `MarkTx` calls | `project.CreateIn`, `Replace`, `SetVisibility` ([crud.go](../../internal/project/crud.go), [visibility.go](../../internal/project/visibility.go)), `putMember` ([members.go](../../internal/project/members.go)), `createTx`/`updateTx` ([repository/service.go](../../internal/repository/service.go)), the policy store's `CreateIn`/`Update` ([authz/store.go](../../internal/authz/store.go)), `createTx`/`replaceTx` ([ci/mappings_write.go](../../internal/ci/mappings_write.go)) |
+| [managed-by.ts](../../web/src/app/shared/managed-by.ts), [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts) | which acts restrict, the confirmation's sentence, the notice |
+
+A resource of a new kind adds a column with its cascading key, a unique index, an upsert and a `MarkTx` call in its service's write;
+its read answers `managedBy` through `markerOf`.
 
 ## How to add a resource
 
@@ -129,10 +158,12 @@ A server change that writes another member in its own form adds it to these func
 | Tier | Where | Run | Measured |
 |---|---|---|---|
 | Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job), [ci_mapping_test.go](../../internal/tfprovider/ci_mapping_test.go) (the server's forms, the import IDs, the tiers' grants) | `go test ./internal/tfprovider/` | 0.5 s |
+| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server, the header on every request), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job) | `go test ./internal/tfprovider/` | 0.5 s |
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |
 | Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 30 s for eight tests: 11 s the two repository tests, 7 s the policy and the CI mapping |
 | Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 29 s |
 | Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 29 s for six tests, 13 s of them the two repository tests; 2.7 s for the provisioning token's |
+| Integration, area `projects` | [managed_test.go](../../test/integration/projects/managed_test.go): the marker of R-TFP-013 with the real exchange's tokens | `test/integration/run.sh ./test/integration/projects/` | 6.8 s for the two tests |
 | Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 31 s |
 
 The area's `proxy` in [env_test.go](../../test/integration/tfprovider/env_test.go) sits between the provider and the replica: it can

@@ -54,7 +54,7 @@
       - cell "Mappings 3"
       - cell "Signing keys Not fetched yet"
       - cell "Source API"
-    - row "gitlab-internal Disabled Kind gitlab Issuer URL https://gitlab.renders.invalid Audiences quader Projects Available Mappings 5 Signing keys Not fetched yet Source API":
+    - row "gitlab-internal Disabled Kind gitlab Issuer URL https://gitlab.renders.invalid Audiences quader Projects Available Mappings 6 Signing keys Not fetched yet Source API":
       - rowheader "gitlab-internal Disabled":
         - link "gitlab-internal":
           - /url: /ui/admin/ci/gitlab-internal
@@ -63,7 +63,7 @@
       - cell "Issuer URL https://gitlab.renders.invalid"
       - cell "Audiences quader"
       - cell "Projects Available"
-      - cell "Mappings 5"
+      - cell "Mappings 6"
       - cell "Signing keys Not fetched yet"
       - cell "Source API"
     - row "gitlab-onprem Disabled Kind gitlab Issuer URL https://gitlab.onprem.renders.invalid Audiences quader Projects Not available Mappings 1 Signing keys Not fetched yet Source API":

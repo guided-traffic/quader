@@ -4263,6 +4263,36 @@ change of the provider's form functions and their tests.
 respelled configuration still plans an update. A typed condition block: a condition is recursive to depth four.
 
 **Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-004, R-TFP-009, R-TFP-010.
+### ADR-348 · What a provisioning pipeline writes is marked in one table, by the edge's decision and the services' transactions
+
+**Status:** Decided by the development agent on 2026-12-11, building R-TFP-013 for the owner's marker without a lock
+([Q-TFP-11](spec/terraform-provider.md#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing),
+[Q-TFP-12](spec/terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold),
+[Q-TFP-29](spec/terraform-provider.md#q-tfp-29--the-header-marks-only-from-a-provisioning-choices-token),
+[Q-TFP-30](spec/terraform-provider.md#q-tfp-30--one-table-a-cascading-key-per-kind-and-the-writers-principal-end-the-marker),
+[Q-TFP-31](spec/terraform-provider.md#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not),
+[Q-UI-1915](spec/api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline)).
+
+**Context.** Five kinds of object (project, member, repository, policy, CI mapping) are written by five services; who wrote them is
+known at the edge, which authenticated the request; the marker has to be stored with the write, end with its object and with the
+choice, and must never be read by an authorization.
+
+**Decision.**
+- The edge decides who marks: `markingWriter` of `internal/api/v1/authorize.go` puts a `managed.Writer` into the request's context when
+  the header `Quader-Managed-By: terraform` comes with a provisioning choice's token. The provider sends the header in `api.prepare`.
+- The services mark: `managed.MarkTx` in the write's transaction, after the write's own checks; it does nothing without a writer.
+- One table `managed_marker`, a cascading key per kind and `writer_id` cascading from `principal`.
+- The API reads the marker for its answers through `managed.Reader` (`Options.Managed`); a create's answer reads it in the create's
+  transaction, an update's answer after the commit, logged and left out when the read fails.
+
+**Consequences.** A sixth kind adds a column, a unique index, an upsert and a `MarkTx` call in its service. The ETag of an object does
+not change with its marker; the JSON answers are `no-store`, so only a client that keeps an ETag itself sees a stale `managedBy`
+after a choice's deletion. An object imported or unchanged carries no marker (H-3031); a replaced choice keeps its markers (H-3032).
+
+**Alternatives considered.** The services read the header: the request reaches no service. A column on each table: five migrations of
+hot tables and a statement per table at a choice's end. A lock (Q-TFP-11 (c), (d)): declined by the owner.
+
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-013; [api-and-ui.md](spec/api-and-ui.md) Q-UI-1915.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -14887,10 +14917,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-24 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+27 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 24 questions</summary>
+<summary>Q-TFP: 27 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14904,8 +14934,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-8](spec/terraform-provider.md#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential) | No resource of the first cut issues a credential | Decided by the development agent on 2026-12-10 | (a) None in the first cut; later an ephemeral `quader_technical_token` for a static token | — |
 | [Q-TFP-9](spec/terraform-provider.md#q-tfp-9--the-provider-takes-a-ready-token-and-the-pipeline-exchanges-before-init) | The provider takes a ready token and the pipeline exchanges before init | Decided by the development agent on 2026-12-10 | (a) A ready token; the exchange is a step of the pipeline | — |
 | [Q-TFP-10](spec/terraform-provider.md#q-tfp-10--the-provider-is-published-only-to-the-owners-installation-while-quader-is-on-major-version-0) | The provider is published only to the owner's installation while Quader is on major version 0 | Decided by the owner on 2026-12-10 | (a) Only the installation's own Terraform repository | — |
-| [Q-TFP-11](spec/terraform-provider.md#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing) | The Helm values lead and lock; Terraform covers more, marks what it writes and locks nothing | Decided by the owner on 2026-12-10 | values first. | — |
-| [Q-TFP-12](spec/terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold) | A restriction of a marked object in the screen gets a notice, not a hold | Decided by the owner on 2026-12-10 | (b) A notice in the screen | — |
+| [Q-TFP-11](spec/terraform-provider.md#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing) | The Helm values lead and lock; Terraform covers more, marks what it writes and locks nothing | Decided by the owner on 2026-12-10 | values first. | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
+| [Q-TFP-12](spec/terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold) | A restriction of a marked object in the screen gets a notice, not a hold | Decided by the owner on 2026-12-10 | (b) A notice in the screen | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 | [Q-TFP-13](spec/terraform-provider.md#q-tfp-13--a-412-authz_epoch_unknown-drops-the-epoch-and-sends-the-request-once-more) | A 412 authz_epoch_unknown drops the epoch and sends the request once more | Decided by the development agent on 2026-12-10 | (a) Drop the epoch and send once more | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-TFP-14](spec/terraform-provider.md#q-tfp-14--a-wait-between-two-attempts-is-at-most-a-minute) | A wait between two attempts is at most a minute | Decided by the development agent on 2026-12-10 | (a) Backoff from 0.5 s doubling to 8 s; `Retry-After` honoured up to 60 s | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-TFP-15](spec/terraform-provider.md#q-tfp-15--the-generated-client-covers-only-the-operations-the-provider-calls) | The generated client covers only the operations the provider calls | Decided by the development agent on 2026-12-10 | (a) `include-operation-ids` in `internal/tfprovider/gen/cfg.yaml` | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
@@ -14918,15 +14948,18 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-25](spec/terraform-provider.md#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole) | What a policy or a CI mapping grants is the configuration's whole | Decided by the development agent on 2026-12-11 | (a) What grants is the code's; `description`, `enabled`, `labels` keep the server's value | [ADR-347](#adr-347--the-providers-policies-and-ci-mappings-hold-what-they-grant-as-the-codes-whole-compared-in-the-servers-form) |
 | [Q-TFP-26](spec/terraform-provider.md#q-tfp-26--a-value-the-server-stores-in-its-own-form-is-compared-in-that-form) | A value the server stores in its own form is compared in that form | Decided by the development agent on 2026-12-11 | (a) The plan keeps the state's value when the configuration's is the same in the server's form; the read keeps the configuration's spelling | [ADR-347](#adr-347--the-providers-policies-and-ci-mappings-hold-what-they-grant-as-the-codes-whole-compared-in-the-servers-form) |
 | [Q-TFP-27](spec/terraform-provider.md#q-tfp-27--a-mappings-attributes-are-the-apis-members-and-a-tier-has-only-the-grants-it-takes) | A mapping's attributes are the API's members, and a tier has only the grants it takes | Decided by the development agent on 2026-12-11 | (a) The API's members in snake case; the project resource without the three grants | [ADR-347](#adr-347--the-providers-policies-and-ci-mappings-hold-what-they-grant-as-the-codes-whole-compared-in-the-servers-form) |
+| [Q-TFP-29](spec/terraform-provider.md#q-tfp-29--the-header-marks-only-from-a-provisioning-choices-token) | The header marks only from a provisioning choice's token | Decided by the development agent on 2026-12-11 | (a) The header and a provisioning token, both | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
+| [Q-TFP-30](spec/terraform-provider.md#q-tfp-30--one-table-a-cascading-key-per-kind-and-the-writers-principal-end-the-marker) | One table, a cascading key per kind, and the writer's principal end the marker | Decided by the development agent on 2026-12-11 | (a) One table `managed_marker` with a column and a cascading foreign key per kind, and `writer_id` cascading from `principal` | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
+| [Q-TFP-31](spec/terraform-provider.md#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not) | The reads of one object carry the marker, the lists do not | Decided by the development agent on 2026-12-11 | (a) The read of one object, the answer of its write, the members of a project and the mappings of the CI view | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 
 </details>
 
 ### Q-UI
 
-977 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+978 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 977 questions</summary>
+<summary>Q-UI: 978 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15907,6 +15940,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1912](spec/api-and-ui.md#q-ui-1912--a-provisioning-choice-is-named-by-its-repository-branch-and-environment) | A provisioning choice is named by its repository, branch and environment | Decided by the development agent on 2026-12-10 | (a); the name stands in the dialog's audit hint, `ci:<issuer>/provisioning:<name>`. | — |
 | [Q-UI-1913](spec/api-and-ui.md#q-ui-1913--a-choice-saved-with-a-warning-keeps-the-dialog-open-with-it) | A choice saved with a warning keeps the dialog open with it | Decided by the development agent on 2026-12-10 | (a); the row says the same under the pipeline while the choice has no environment. | — |
 | [Q-UI-1914](spec/api-and-ui.md#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route) | A provisioning choice is managed on its own page and addressed by its own route | Decided by the development agent on 2026-12-10 | (a) The Mappings tab leaves the choices out; the CI view's **Edit** of a choice opens Provisioning pipelines, its enable and delete use the choice's own route | — |
+| [Q-UI-1915](spec/api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline) | A marked object says so in one line, and each act that takes its access away names the pipeline | Decided by the development agent | (a) One muted line under the heading, the member's in its row; the pipeline's sentence added to the act's confirmation; a confirmation of its own only where the act had none | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 
 </details>
 

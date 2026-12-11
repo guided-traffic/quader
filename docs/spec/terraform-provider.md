@@ -432,31 +432,50 @@ Acceptance criteria:
 ### R-TFP-013 · An object a pipeline writes is marked as the pipeline's
 Priority: **P1** · Covers: quader-only
 
-Not built. The owner chose on 2026-12-10 a marker and no lock ([Q-TFP-11](#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing),
+Built (TFP-8, 2026-12-11): the table `managed_marker` ([00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql)),
+[internal/managed](../../internal/managed/managed.go) (`WriterOf`, `MarkTx`, the reader), `markingWriter` of
+[authorize.go](../../internal/api/v1/authorize.go), the answers of [managed_api.go](../../internal/api/v1/managed_api.go), the provider's
+header in `api.prepare` ([api.go](../../internal/tfprovider/api.go)), and in the UI the notice `<quader-managed-by-note>`
+([managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts)) with the confirmations of
+[managed-by.ts](../../web/src/app/shared/managed-by.ts). Tests: `TestR_TFP_013_AProvisioningWriteMarksAndAScreenWriteKeepsIt` and
+`TestR_TFP_013_TheHeaderMarksWithTheWriter` (area `projects`), the unit tests of `internal/managed` and `internal/tfprovider`, the specs
+of `managed-by.spec.ts` and `project-members.spec.ts`; the manual's page
+[Objects a pipeline manages](../manual/administer/pipeline-managed-objects.md). The owner chose on 2026-12-10 a marker and no lock
+([Q-TFP-11](#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing),
 [Q-TFP-12](#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold)).
 
-- **Which writes mark.** A create or an update of a project, a project member, a repository, a project policy or a CI mapping (the
-  resources of the first cut) by the CI token of a provisioning choice (R-CI-040, R-CI-041), or by any other credential with the
-  provider's header `Quader-Managed-By: terraform`. The server stores the writing principal and the time with the object. The
-  principal is the server's; the header is the client's claim and grants nothing, so a client that sends it only adds a notice.
+- **Which writes mark.** A create or an update of a project (its visibility included), a project member, a repository, a policy
+  (a project's or the installation's) or a CI mapping (the resources of the first cut and the installation's policies) that carries the provider's header `Quader-Managed-By: terraform` and is
+  authenticated by the CI token of a provisioning choice (R-CI-040, R-CI-041) whose scope asks for `admin`
+  ([Q-TFP-29](#q-tfp-29--the-header-marks-only-from-a-provisioning-choices-token)). The server stores the choice's principal and the
+  time with the object, in the write's transaction. The header of any other credential marks nothing, and a provisioning token without
+  the header (a script of the pipeline) marks nothing either. The provider sends the header on every request.
 - **What it does not do.** No write is refused because of a marker: the screen, the API and other pipelines change a marked object as
-  before. A write without the mark (a person's session, a token without the header) leaves the marker as it is.
-- **The read.** The read of each of these objects answers
+  before. A write that does not mark (a person's session, another token, a provisioning token without the header) leaves the marker as
+  it is. No authorization reads the marker.
+- **The read.** The read of one project, repository, policy or CI mapping, the answer of its create or update, each member of
+  the list of a project's members and each mapping of the CI view's pipelines answer
   `"managedBy": {"principal": "ci:gitlab-com/provisioning:platform", "lastWrite": "2026-12-10T13:50:00Z"}` *(example)*; the member is
-  absent on an unmarked object.
-- **The screen.** A marked object's detail and edit view says "Managed by `<principal>` · its next run undoes a change made here",
-  with the time of its last write. An act that removes or lowers access on a marked object (a member removed or its role lowered, the
-  visibility lowered, a policy or a CI mapping deleted or narrowed) says in its confirmation that the pipeline gives the access back at
-  its next run unless its code changes too (Q-TFP-12).
+  absent on an unmarked object, and the lists of projects, repositories, policies and mappings do not carry it
+  ([Q-TFP-31](#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not)). A body that sends it back has it ignored.
+- **The screen.** A marked object's detail and edit view (the project's settings, the repository's settings, the policy's editor, the
+  mapping's editor) and a marked member's row say "Managed by `<principal>` · its next run undoes a change made here · last written
+  `<time>`" ([Q-UI-1915](api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline)).
+  An act that removes or lowers access on a marked object (a member removed or its role lowered, a project's or a repository's
+  visibility lowered, a policy or a CI mapping deleted, a policy's or a mapping's save that may take access away, a mapping disabled, a
+  grant or an action of the CI view removed) says in its confirmation that the pipeline gives the access back at its next run unless
+  its code changes too (Q-TFP-12).
 - **The end.** The marker goes with its object. Deleting a provisioning choice deletes the markers that name its principal in the same
-  transaction. An object the code stops declaring without a destroy (a `removed` block, `terraform state rm`) keeps its marker; the
-  time of the last write shows its age.
+  transaction, also when an issuer's deletion takes the choice with it; disabling or replacing a choice keeps them
+  ([Q-TFP-30](#q-tfp-30--one-table-a-cascading-key-per-kind-and-the-writers-principal-end-the-marker)). An object the code stops
+  declaring without a destroy (a `removed` block, `terraform state rm`) keeps its marker; the time of the last write shows its age.
 
 Acceptance criteria:
 
-- A project created through a provisioning choice's token reads `managedBy` with the choice's principal; a change of its display
-  name in a person's session succeeds and leaves the marker.
-- A write in a person's session with the header `Quader-Managed-By: terraform` marks the object with that person.
+- A project created through a provisioning choice's token with the header reads `managedBy` with the choice's principal; a change of
+  its display name with an administrator's token succeeds and leaves the marker and its time.
+- The header with an administrator's token, or a provisioning token without the header, marks nothing; the header with a provisioning
+  token marks a project, a member, a repository, a policy and a CI mapping; deleting the choice deletes those markers.
 
 ## Security notes
 
@@ -475,6 +494,8 @@ Acceptance criteria:
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 29 measured for the eight tests |
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`); drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), 2.7 for the provisioning token's, plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `projects` | R-TFP-013: the marking write and the screen's write that keeps it; who marks, the five kinds, the end with the choice ([managed_test.go](../../test/integration/projects/managed_test.go)) | ID tokens of `test/oidcstub`; no artifact | 6.8 measured for the two tests, about 5 of them the stack's start |
+| Web unit (`web/src/app`) | the restricting acts, the confirmation's sentence and the notice ([managed-by.spec.ts](../../web/src/app/shared/managed-by.spec.ts)); a marked member's notice, its role lowered and its removal ([project-members.spec.ts](../../web/src/app/features/projects/project-members.spec.ts)) | fixtures | under 0.2 measured |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 12 measured for TFP-3's |
 
@@ -875,6 +896,56 @@ R-CI-024).
 **Choice:** (a).
 
 **Applied in the spec:** R-TFP-009.
+### Q-TFP-29 · The header marks only from a provisioning choice's token
+
+Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 (TFP-8) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-TFP-013 first let either mark: a provisioning choice's token, or any credential with the header
+`Quader-Managed-By: terraform`. The header is the client's claim.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The header and a provisioning token, both (chosen) | `managed.WriterOf`: a write marks when the header is `terraform` and the request authenticated with a provisioning choice's token whose scope asks for `admin` | the marker names only a pipeline whose next run really writes the code back; a person's or another script's header cannot make an object look managed | a person who runs Terraform from a laptop leaves no marker |
+| (b) Any credential with the header | the marker names whoever sent it | a laptop's apply is marked too | any token can put a notice on any object it may write, naming itself; the notice's promise ("its next run undoes a change") holds for no laptop |
+| (c) Every write of a provisioning token, header or not | no header | nothing for the provider to send | a pipeline's script that fixes one value by `curl` marks it although no code declares it |
+
+**Choice:** (a). The header is read in `markingWriter` of the edge's authorize wrapper and put into the request's context; the services
+mark in the write's transaction.
+
+**Applied in the spec:** R-TFP-013.
+
+### Q-TFP-30 · One table, a cascading key per kind, and the writer's principal end the marker
+
+Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 (TFP-8) — selected from the options below; it stands
+until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One table `managed_marker` with a column and a cascading foreign key per kind, and `writer_id` cascading from `principal` (chosen) | a row per marked object | the marker goes with its object and with the choice's principal without a statement in any delete path, an issuer's cascade included; one place to read; the five object tables stay as they are | five nullable columns and a check that one is set |
+| (b) Two columns on each of the five tables | `managed_by`, `managed_at` beside the object | one read with the object | five migrations of hot tables; a choice's end needs a statement per table |
+| (c) A table keyed by kind and ID, no foreign key | generic | a new kind needs no column | the marker outlives its object; a cleanup in every delete path |
+
+**Choice:** (a). The end of a choice is its principal's deletion (`deleteOf` and the issuer's cascade both delete it), not the
+revocation of its tokens: disabling or replacing a choice ends its tokens (Q-CI-128) and keeps its markers, since its code still
+declares the objects (H-3032).
+
+**Applied in the spec:** R-TFP-013; [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql).
+
+### Q-TFP-31 · The reads of one object carry the marker, the lists do not
+
+Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 (TFP-8) — selected from the options below; it stands
+until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The read of one object, the answer of its write, the members of a project and the mappings of the CI view (chosen) | where a view shows one object or acts on it | the views that show the notice and the confirmations that name the pipeline have it; one query a page where a list acts | the list of a tier's mappings reads the one mapping before its delete asks |
+| (b) Every list too | `managedBy` on every item | no extra read | a query per list for a member most lists never show |
+| (c) A resource of its own (`/managed-markers`) | the UI asks separately | the objects' documents unchanged | a second request per view; two answers that can disagree |
+
+**Choice:** (a). A member's write answers without it; the list read after the write carries it.
+
+**Applied in the spec:** R-TFP-013; `ManagedBy` in [openapi.yaml](../../api/openapi.yaml).
 
 
 ## What this does not cover
@@ -904,7 +975,7 @@ whatever was published. Live for every pipeline that takes the provider from Qua
 Component: the marker of R-TFP-013 and the pipeline's apply. Subject: an object the pipeline's code declares (a member, a role, the
 visibility, a policy, a CI mapping) whose access an Owner removed or lowered in the screen. The next apply writes the code's value
 again; nothing refuses it, and the pipeline's log shows it as an ordinary change. Live for members and a project's visibility since the
-provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is not built yet (R-TFP-013). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
+provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is built (R-TFP-013, TFP-8). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
 What protects: the restricting act's notice (Q-TFP-12), the drift in the plan of the pipeline's log, and the audit event of the
 re-grant, whose actor is the job (Q-AUTHZ-447).
 
@@ -912,6 +983,21 @@ re-grant, whose actor is the job (Q-AUTHZ-447).
   endpoints, webhooks, settings.
 - Validate-only writes, which would let a plan ask the server whether a change would be accepted.
 - A provisioning choice declared in the values file for a first pipeline without a person's sign-in.
+
+### H-3031 · An object the pipeline imported or never changed carries no marker
+
+Component: the marker of R-TFP-013. Subject: an object a pipeline brings under its code by `terraform import`, or one its code declares
+the way it already is, so that the apply writes nothing. A marker is written only with a write; a read, an import and an apply without
+a change write none. Live from TFP-8 for every imported object until its first changed apply; the screen shows no notice and its
+restricting acts ask nothing more than for any object, while the next apply that changes the object gives a restriction back. What
+protects: the drift in the plan of the pipeline's log, and the audit event of the re-grant (Q-AUTHZ-447).
+
+### H-3032 · The notice names the choice, not the code that declares the object today
+
+Component: the marker of R-TFP-013. Subject: a marked object whose pipeline no longer declares it: its code dropped the resource
+without a destroy, or an administrator replaced or disabled the choice (a replace keeps its principal and so its markers,
+Q-TFP-30). The notice still names the choice until the object is deleted or the choice is; the time of the last write shows its age.
+Live from TFP-8. It errs on the safe side: the reader is told a pipeline may give access back where none will.
 
 ### H-3018 · An update whose answer was lost fails as changed outside Terraform
 

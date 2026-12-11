@@ -204,6 +204,17 @@
           - button "Actions for 4712"
       - row:
         - cell
+      - row "Grants of 4790 4790 ref main platform-infrastructure None 0 repositories None Actions for 4790":
+        - rowheader "Grants of 4790 4790 ref main":
+          - button "Grants of 4790"
+          - text: 4790 ref main
+        - cell "platform-infrastructure"
+        - cell "None 0 repositories"
+        - cell "None"
+        - cell "Actions for 4790":
+          - button "Actions for 4790"
+      - row:
+        - cell
       - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend-publishes-npm web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish deploy, read 4 repositories <time> Actions for acme/customer-portal/web-frontend":
         - rowheader "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711":
           - button "Grants of acme/customer-portal/web-frontend"
