@@ -179,21 +179,14 @@ Terraform and the newest OpenTofu against `tf-registry.quader.localhost` (6.7 s 
 
 ## What TF-5 and TFP-6 build on
 
-- **TF-5 (client surface):** the key panel reads `listTerraformSigningKeys` (above); the e2e set publishes with the multipart request of
-  R-TF-006 (the part names are free, the file names decide) and installs a two-platform provider; `setup.go` is replaced by the bound
-  host's data and the `TF_TOKEN_<host>` lines (whether the clients expand the `credentials` block's `${QUADER_TOKEN}` is not verified,
-  so the page's caption has the reader put the token in its place); the e2e set proves that both clients send the escaped paths as the
-  grant signed them; the guide's headings are units of [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts);
-  `FORMAT_CLIENTS` names `terraform` and `tofu`; the render set lists `terraform` with an empty budget.
+- **TF-5's provider part:** the key panel reads `listTerraformSigningKeys` (above); the e2e set publishes with the multipart request
+  of R-TF-006 (the part names are free, the file names decide) and installs a two-platform provider.
 - **TFP-6 (the provider's release upload):** `PUT /api/terraform/<project>/<key>/upload/providers/<ns>/<type>/<version>`, multipart
   with the zips as GoReleaser names them (`terraform-provider-<type>_<version>_<os>_<arch>.zip`),
   `terraform-provider-<type>_<version>_manifest.json` and, when the release is signed, `…_SHA256SUMS` and `…_SHA256SUMS.sig`; `201`
   for a new version, `200` for the same zips again, so a retried release step is safe.
-- **TF-4 (providers):** `rows.KindProvider` and the `kind` columns exist; `RemoveVersion` takes the tombstone's kind; the version
-  `attributes` carry what the download answer needs without a read of the format's tables; discovery gains `providers.v1` in
-  `discovery` of handlers.go. Declaring signatures there makes a module archive `GateArtifact` ([H-3006](../security/terraform.md#h-3006--the-signature-gate-of-a-terraform-repository-passes-every-module)).
 - **TF-5 (client surface), built for modules:** the CLI configuration expands no variable, so the snippets put the token into
   `TF_TOKEN_<host>` or have the shell write the block with the token expanded; the e2e set proves that every client's request of a module
   with upper case, `_` and `-` in its address reaches the folded package and that each client reads the archive through its grant; the
   render set's budget names the creation, the setup (unbound and bound) and the module's versions. The provider's half (the platform
-  table, the signing-key panel, the provider snippets and e2e cases) follows TF-4.
+  table, the signing-key panel, the provider snippets and e2e cases) is TF-5's next part.

@@ -14800,7 +14800,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:912</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:913</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -14808,7 +14808,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:944</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:945</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -56866,25 +56866,74 @@
         <source>Save as `.yarnrc.yml` in your project.</source>
       </segment>
     </unit>
-    <unit id="setup.caption.terraformrc">
+    <unit id="setup.caption.tf-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:199</note>
+        <note category="location">src/app/features/setup/clients.ts:203</note>
       </notes>
       <segment>
-        <source>Add to `~/.terraformrc`, with your token in place of QUADER_TOKEN.</source>
+        <source>Terraform and OpenTofu read the token of this host from this variable.</source>
       </segment>
     </unit>
-    <unit id="setup.caption.tofurc">
+    <unit id="setup.fold.cmd">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:201</note>
+        <note category="location">src/app/features/setup/clients.ts:209</note>
+        <note category="location">src/app/features/setup/clients.ts:360</note>
       </notes>
       <segment>
-        <source>Add to `~/.tofurc`, with your token in place of QUADER_TOKEN.</source>
+        <source>In cmd</source>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-credentials-block">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:213</note>
+      </notes>
+      <segment>
+        <source>The way for a host with a port, which no variable can name. Only you can read the file.</source>
+      </segment>
+    </unit>
+    <unit id="setup.fold.tofurc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:214</note>
+      </notes>
+      <segment>
+        <source>In .tofurc</source>
+      </segment>
+    </unit>
+    <unit id="setup.fold.terraformrc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:214</note>
+      </notes>
+      <segment>
+        <source>In .terraformrc</source>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-module">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:219</note>
+      </notes>
+      <segment>
+        <source>Add to one of your `.tf` files.</source>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-init">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:222</note>
+      </notes>
+      <segment>
+        <source>Run it in the directory of your `.tf` files: it installs the module.</source>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:225</note>
+      </notes>
+      <segment>
+        <source>Packs the module&apos;s directory and uploads it as one version. Replace the marked values.</source>
       </segment>
     </unit>
     <unit id="setup.caption.publish-dir">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:205</note>
+        <note category="location">src/app/features/setup/clients.ts:229</note>
       </notes>
       <segment>
         <source>Run in the directory of the package.</source>
@@ -56892,7 +56941,7 @@
     </unit>
     <unit id="setup.caption.publish-berry">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:207</note>
+        <note category="location">src/app/features/setup/clients.ts:231</note>
       </notes>
       <segment>
         <source>Add to `.yarnrc.yml`, then run `yarn npm publish`.</source>
@@ -56900,7 +56949,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-generic">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:209</note>
+        <note category="location">src/app/features/setup/clients.ts:233</note>
       </notes>
       <segment>
         <source>For npm 10, pnpm 10 on npm 10 and Yarn 1. A pipeline step exchanges the job&apos;s ID token for a short-lived Quader token and revokes it again as its last step.</source>
@@ -56908,7 +56957,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-native">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:211</note>
+        <note category="location">src/app/features/setup/clients.ts:235</note>
       </notes>
       <segment>
         <source>For npm 11.5.1 and later, pnpm 11 and 12 and Yarn 4. The client exchanges the job&apos;s ID token itself.</source>
@@ -56916,7 +56965,7 @@
     </unit>
     <unit id="setup.caption.nuget-source-argument">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:216</note>
+        <note category="location">src/app/features/setup/clients.ts:240</note>
       </notes>
       <segment>
         <source>The client takes the token only as an argument, which the process list shows; nuget.config keeps it in the variable.</source>
@@ -56924,8 +56973,8 @@
     </unit>
     <unit id="setup.caption.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:228</note>
-        <note category="location">src/app/features/setup/clients.ts:230</note>
+        <note category="location">src/app/features/setup/clients.ts:252</note>
+        <note category="location">src/app/features/setup/clients.ts:254</note>
       </notes>
       <segment>
         <source>Save next to your solution. Every package then comes through this repository.</source>
@@ -56933,7 +56982,7 @@
     </unit>
     <unit id="setup.fold.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:228</note>
+        <note category="location">src/app/features/setup/clients.ts:252</note>
       </notes>
       <segment>
         <source>As a nuget.config file</source>
@@ -56941,7 +56990,7 @@
     </unit>
     <unit id="setup.caption.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:233</note>
+        <note category="location">src/app/features/setup/clients.ts:257</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: put this line there in place of another `source`.</source>
@@ -56949,7 +56998,7 @@
     </unit>
     <unit id="setup.fold.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:234</note>
+        <note category="location">src/app/features/setup/clients.ts:258</note>
       </notes>
       <segment>
         <source>In paket.dependencies</source>
@@ -56957,7 +57006,7 @@
     </unit>
     <unit id="setup.caption.vs-packagereference">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:237</note>
+        <note category="location">src/app/features/setup/clients.ts:261</note>
       </notes>
       <segment>
         <source>Add to the project file inside an `ItemGroup`, then restore.</source>
@@ -56965,7 +57014,7 @@
     </unit>
     <unit id="setup.caption.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:241</note>
+        <note category="location">src/app/features/setup/clients.ts:265</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: add this repository there as a `source`.</source>
@@ -56973,7 +57022,7 @@
     </unit>
     <unit id="setup.fold.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:241</note>
+        <note category="location">src/app/features/setup/clients.ts:265</note>
       </notes>
       <segment>
         <source>With Paket</source>
@@ -56981,7 +57030,7 @@
     </unit>
     <unit id="setup.caption.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:243</note>
+        <note category="location">src/app/features/setup/clients.ts:267</note>
       </notes>
       <segment>
         <source>A directive of an F# script or a .NET notebook.</source>
@@ -56989,7 +57038,7 @@
     </unit>
     <unit id="setup.fold.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:243</note>
+        <note category="location">src/app/features/setup/clients.ts:267</note>
       </notes>
       <segment>
         <source>In a script or a notebook</source>
@@ -56997,7 +57046,7 @@
     </unit>
     <unit id="setup.caption.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:245</note>
+        <note category="location">src/app/features/setup/clients.ts:269</note>
       </notes>
       <segment>
         <source>The first lines of a C# file that `dotnet run` runs on its own, from .NET 10.</source>
@@ -57005,7 +57054,7 @@
     </unit>
     <unit id="setup.fold.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:245</note>
+        <note category="location">src/app/features/setup/clients.ts:269</note>
       </notes>
       <segment>
         <source>In a file-based app</source>
@@ -57013,8 +57062,8 @@
     </unit>
     <unit id="setup.caption.cake">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:247</note>
-        <note category="location">src/app/features/setup/clients.ts:249</note>
+        <note category="location">src/app/features/setup/clients.ts:271</note>
+        <note category="location">src/app/features/setup/clients.ts:273</note>
       </notes>
       <segment>
         <source>A directive of a Cake script.</source>
@@ -57022,7 +57071,7 @@
     </unit>
     <unit id="setup.fold.cake-addin">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:247</note>
+        <note category="location">src/app/features/setup/clients.ts:271</note>
       </notes>
       <segment>
         <source>As a Cake add-in</source>
@@ -57030,7 +57079,7 @@
     </unit>
     <unit id="setup.fold.cake-tool">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:249</note>
+        <note category="location">src/app/features/setup/clients.ts:273</note>
       </notes>
       <segment>
         <source>As a Cake tool</source>
@@ -57038,7 +57087,7 @@
     </unit>
     <unit id="setup.fold.pmc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:251</note>
+        <note category="location">src/app/features/setup/clients.ts:275</note>
       </notes>
       <segment>
         <source>In the Package Manager console</source>
@@ -57046,7 +57095,7 @@
     </unit>
     <unit id="setup.caption.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:253</note>
+        <note category="location">src/app/features/setup/clients.ts:277</note>
       </notes>
       <segment>
         <source>The version goes into `Directory.Packages.props`, the reference into the project file.</source>
@@ -57054,7 +57103,7 @@
     </unit>
     <unit id="setup.fold.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:253</note>
+        <note category="location">src/app/features/setup/clients.ts:277</note>
       </notes>
       <segment>
         <source>With Central Package Management</source>
@@ -57062,7 +57111,7 @@
     </unit>
     <unit id="setup.caption.curl-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:267</note>
+        <note category="location">src/app/features/setup/clients.ts:291</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The function sends no credential: this repository can be read without signing in.</source>
@@ -57070,7 +57119,7 @@
     </unit>
     <unit id="setup.caption.curl-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:268</note>
+        <note category="location">src/app/features/setup/clients.ts:292</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The token stays off curl&apos;s command line.</source>
@@ -57078,7 +57127,7 @@
     </unit>
     <unit id="setup.caption.wget-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:273</note>
+        <note category="location">src/app/features/setup/clients.ts:297</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The function sends no credential: this repository can be read without signing in.</source>
@@ -57086,7 +57135,7 @@
     </unit>
     <unit id="setup.caption.wget-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:274</note>
+        <note category="location">src/app/features/setup/clients.ts:298</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The token stays off wget&apos;s command line.</source>
@@ -57094,7 +57143,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:279</note>
+        <note category="location">src/app/features/setup/clients.ts:303</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.</source>
@@ -57102,7 +57151,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:280</note>
+        <note category="location">src/app/features/setup/clients.ts:304</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. The token stays in the session, off every command line.</source>
@@ -57110,7 +57159,7 @@
     </unit>
     <unit id="setup.caption.file-checksum">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:285</note>
+        <note category="location">src/app/features/setup/clients.ts:309</note>
       </notes>
       <segment>
         <source>Checks the download against the SHA-256 on the file&apos;s page.</source>
@@ -57118,7 +57167,7 @@
     </unit>
     <unit id="setup.caption.curl-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:292</note>
+        <note category="location">src/app/features/setup/clients.ts:316</note>
       </notes>
       <segment>
         <source>Replacing a file also needs the overwrite permission.</source>
@@ -57126,7 +57175,7 @@
     </unit>
     <unit id="setup.caption.oci-login-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:299</note>
+        <note category="location">src/app/features/setup/clients.ts:323</note>
       </notes>
       <segment>
         <source>Not needed to pull: this repository can be read without signing in.</source>
@@ -57134,7 +57183,7 @@
     </unit>
     <unit id="setup.caption.oci-login">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:300</note>
+        <note category="location">src/app/features/setup/clients.ts:324</note>
       </notes>
       <segment>
         <source>Sign in once on each machine.</source>
@@ -57142,7 +57191,7 @@
     </unit>
     <unit id="setup.caption.oci-pull-secret">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:304</note>
+        <note category="location">src/app/features/setup/clients.ts:328</note>
       </notes>
       <segment>
         <source>Creates an image pull secret. Name it under `imagePullSecrets` of your pods.</source>
@@ -57150,7 +57199,7 @@
     </unit>
     <unit id="setup.fold.kubernetes">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:305</note>
+        <note category="location">src/app/features/setup/clients.ts:329</note>
       </notes>
       <segment>
         <source>For a Kubernetes cluster</source>
@@ -57158,7 +57207,7 @@
     </unit>
     <unit id="setup.caption.oci-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:310</note>
+        <note category="location">src/app/features/setup/clients.ts:334</note>
       </notes>
       <segment>
         <source>Name a local image below this repository, then push it.</source>
@@ -57166,7 +57215,7 @@
     </unit>
     <unit id="setup.caption.helm-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:312</note>
+        <note category="location">src/app/features/setup/clients.ts:336</note>
       </notes>
       <segment>
         <source>Package the chart, then push it below this repository.</source>
@@ -57174,7 +57223,7 @@
     </unit>
     <unit id="setup.caption.oci-buildx">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:314</note>
+        <note category="location">src/app/features/setup/clients.ts:338</note>
       </notes>
       <segment>
         <source>Or build for two platforms and push in one go.</source>
@@ -57182,7 +57231,7 @@
     </unit>
     <unit id="setup.caption.apt-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:317</note>
+        <note category="location">src/app/features/setup/clients.ts:341</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.</source>
@@ -57190,7 +57239,7 @@
     </unit>
     <unit id="setup.caption.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:321</note>
+        <note category="location">src/app/features/setup/clients.ts:345</note>
       </notes>
       <segment>
         <source>Verifies against the archive&apos;s own keyring instead of a key of Quader&apos;s.</source>
@@ -57198,7 +57247,7 @@
     </unit>
     <unit id="setup.fold.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:322</note>
+        <note category="location">src/app/features/setup/clients.ts:346</note>
       </notes>
       <segment>
         <source>Remote without upstream keys</source>
@@ -57206,7 +57255,7 @@
     </unit>
     <unit id="setup.caption.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:326</note>
+        <note category="location">src/app/features/setup/clients.ts:350</note>
       </notes>
       <segment>
         <source>Install the key file as above first.</source>
@@ -57214,7 +57263,7 @@
     </unit>
     <unit id="setup.fold.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:326</note>
+        <note category="location">src/app/features/setup/clients.ts:350</note>
       </notes>
       <segment>
         <source>As a one-line .list file</source>
@@ -57222,7 +57271,7 @@
     </unit>
     <unit id="setup.caption.apt-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:328</note>
+        <note category="location">src/app/features/setup/clients.ts:352</note>
       </notes>
       <segment>
         <source>The package is in the index within moments.</source>
@@ -57230,7 +57279,7 @@
     </unit>
     <unit id="setup.caption.ansible-cfg">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:330</note>
+        <note category="location">src/app/features/setup/clients.ts:354</note>
       </notes>
       <segment>
         <source>Save next to your playbooks, or as `~/.ansible.cfg`.</source>
@@ -57238,23 +57287,15 @@
     </unit>
     <unit id="setup.caption.ansible-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:332</note>
+        <note category="location">src/app/features/setup/clients.ts:356</note>
       </notes>
       <segment>
         <source>`ansible.cfg` does not expand variables, so the token comes from this one.</source>
       </segment>
     </unit>
-    <unit id="setup.fold.cmd">
-      <notes>
-        <note category="location">src/app/features/setup/clients.ts:336</note>
-      </notes>
-      <segment>
-        <source>In cmd</source>
-      </segment>
-    </unit>
     <unit id="setup.caption.ansible-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:339</note>
+        <note category="location">src/app/features/setup/clients.ts:363</note>
       </notes>
       <segment>
         <source>A role download falls back to `~/.netrc`. One line serves every repository on this host.</source>
@@ -57262,7 +57303,7 @@
     </unit>
     <unit id="setup.fold.roles">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:340</note>
+        <note category="location">src/app/features/setup/clients.ts:364</note>
       </notes>
       <segment>
         <source>To install roles</source>
@@ -57270,7 +57311,7 @@
     </unit>
     <unit id="setup.caption.ansible-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:345</note>
+        <note category="location">src/app/features/setup/clients.ts:369</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy collection install -r requirements.yml`.</source>
@@ -57278,8 +57319,8 @@
     </unit>
     <unit id="setup.fold.requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:346</note>
-        <note category="location">src/app/features/setup/clients.ts:356</note>
+        <note category="location">src/app/features/setup/clients.ts:370</note>
+        <note category="location">src/app/features/setup/clients.ts:380</note>
       </notes>
       <segment>
         <source>With a requirements.yml</source>
@@ -57287,7 +57328,7 @@
     </unit>
     <unit id="setup.caption.freshclam-conf">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:349</note>
+        <note category="location">src/app/features/setup/clients.ts:373</note>
       </notes>
       <segment>
         <source>Put this line into `freshclam.conf` of each ClamAV installation. `PrivateMirror` replaces ClamAV&apos;s own network.</source>
@@ -57295,7 +57336,7 @@
     </unit>
     <unit id="setup.caption.freshclam-run">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:351</note>
+        <note category="location">src/app/features/setup/clients.ts:375</note>
       </notes>
       <segment>
         <source>Run it once: it fetches each database whole, then reports each as up to date.</source>
@@ -57303,7 +57344,7 @@
     </unit>
     <unit id="setup.caption.ansible-role-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:355</note>
+        <note category="location">src/app/features/setup/clients.ts:379</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy role install -r requirements.yml`.</source>
@@ -57311,7 +57352,7 @@
     </unit>
     <unit id="setup.caption.ansible-publish-server">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:359</note>
+        <note category="location">src/app/features/setup/clients.ts:383</note>
       </notes>
       <segment>
         <source>Publishes an archive built with `ansible-galaxy collection build` to the server of `ansible.cfg`, with the token in its variable.</source>
@@ -57319,7 +57360,7 @@
     </unit>
     <unit id="setup.caption.verify-npm-signatures">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:361</note>
+        <note category="location">src/app/features/setup/clients.ts:385</note>
       </notes>
       <segment>
         <source>Run it in your project: checks the registry signatures of every installed package, this installation&apos;s of your own packages included.</source>
@@ -57327,7 +57368,7 @@
     </unit>
     <unit id="setup.caption.verify-attestation">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:365</note>
+        <note category="location">src/app/features/setup/clients.ts:389</note>
       </notes>
       <segment>
         <source>Checks with cosign, offline, that this installation received the artifact and what its checks found. Replace the marked values.</source>
