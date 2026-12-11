@@ -76,12 +76,13 @@ OCI has the same SHA-256 and is stored once.
 
 In the order of reach per unit of work:
 
-- 🟡 **L1 · Hugging Face, remote, the read path without Xet** ([formats/huggingface.md](../spec/formats/huggingface.md), [plan](plans/huggingface-plan.md), specified 2026-12-10; built after block T). The origin of almost every weight local tools use; Ollama's `hf.co`
-  path ends in its `resolve` URLs too. One format: the Hub HTTP API (model info, tree, refs, `resolve` with the Hub's headers), which
-  carries GGUF, safetensors, MLX and ONNX alike. One variable (`HF_ENDPOINT`, `MODEL_ENDPOINT` for llama.cpp) points transformers,
-  diffusers, vLLM, SGLang, mlx_lm, llama.cpp, LocalAI, RamaLama and NIM at Quader. The plain read path serves every file up to 50 GB
-  without Xet. With it a host-root binding of the format (Ollama's view needs it). Gated models need the acceptance per user at the
-  upstream.
+- 🟢 **L1 · Hugging Face, remote, the read path without Xet** ([formats/huggingface.md](../spec/formats/huggingface.md), built
+  2026-12-11): a remote of the Hub's read API (model info, tree, refs, `resolve` with the Hub's headers) for GGUF, safetensors, MLX and
+  ONNX alike, every file up to 50 GB without Xet, verified against its commit's listing; one variable (`HF_ENDPOINT`) points `hf`,
+  huggingface_hub, transformers, vLLM, llama.cpp and mlx_lm at Quader; a gated model is read with the remote's one account and, once
+  stored, Quader's permissions alone decide (Q-HF-15); Quader's own model check beside ClamAV (R-MAL-044); the model's pages with its
+  commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
+  the renders of the format. The Ollama view's host-root binding is L2; local and virtual repositories, datasets and Xet are L3.
 - ⚪ **L2 · Ollama, a format of its own on the OCI format's internals** (its manifest parser, blob store, upload sessions and remote
   engine): a remote of `registry.ollama.ai`, a local class, and the Ollama view on the Hugging Face format (hf.co builds an Ollama
   `/v2/` from GGUF repositories on the fly). Not a mode of the OCI format, because five things differ: names of exactly

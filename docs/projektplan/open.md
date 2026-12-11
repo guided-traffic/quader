@@ -6,18 +6,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
-   ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
-   - **In work:** HF-7 (the model card on the model's pages, the owner's wish of 2026-12-11). P-STOR, P-REPO, HF-6, HF-12 (the format
-     and its remote, HF-1 and HF-2 as one package), HF-4 (the screens), HF-3 (the test upstream and the integration area) and HF-5 (the
-     e2e leg with `hf` and llama.cpp, and the nightly set) landed on 2026-12-11.
-   - **In work beside it:** MAL-MC2, only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11), and
+1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
+   2026-12-11 (FULL.md L1 🟢). What comes after it in block L (L2 Ollama, L3) or block B waits for the owner's word, since his leave
+   named L1.
+   - **In work:** MAL-MC2, only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11), and
      HF-TOK, a Quader token in the Hub's spelling so llama.cpp sends it (H-3068).
-   - **In work beside it:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
+   - **In work:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
      spec, a render check that holds every screen to it, the screens that break it, a Hugging Face commit named by its branches and tags.
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
-     TF-DOC (a module's README) landed on 2026-12-11; TF-PDOC (a provider's documentation published with it, the remote's fetch
-     prepared) built, landing.
+     TF-DOC (a module's README) and HF-7 (a model's card) landed on 2026-12-11; TF-PDOC (a provider's documentation published
+     with it, the remote's fetch prepared) built, landing.
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 

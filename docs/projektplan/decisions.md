@@ -46,7 +46,7 @@ fetched under ("formerly main"), with the upstream's date; its hash moves to the
 ## 2026-12-11 · Block L starts now
 
 Block T landed in full on 2026-12-11 (v0.250.0). Asked whether block L starts in the same session, whose leave had named block T only, the
-owner chose "Block L starten": Hugging Face L1 is built after its [plan](plans/huggingface-plan.md), at most four builders at a time,
+owner chose "Block L starten": Hugging Face L1 is built after its plan, at most four builders at a time,
 landed as block T was.
 
 ## 2026-12-10 · Block T is built now
