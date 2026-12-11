@@ -6,7 +6,7 @@ These scripts are what it runs; they assume the root of a checkout as the workin
 | Script | What it does |
 |---|---|
 | [gate.sh](gate.sh) (`make lander-gate`) | Every check of a landing once, each to its end, a log per check and a summary in `.out/lander/gate.txt`; exit 1 when one failed |
-| [pick.py](pick.py) | Cherry-picks a series, keeps both sides of a conflict in a docs page or the migration checksums, merges the German translations unit by unit, writes the generated files again; stops on anything else |
+| [pick.py](pick.py) | Cherry-picks a series, keeps both sides of a conflict in a docs page or the migration checksums where both only added lines (stops where both changed the same lines), merges the German translations unit by unit, writes the generated files again; stops on anything else |
 | [xlf_merge.py](xlf_merge.py) | The three-way merge of `web/src/locale/messages.de.xlf` by unit that `pick.py` calls |
 | [watch.sh](watch.sh) | Follows the workflow run of a pushed commit on `main` job by job: the first red job, Semantic Release's result, the end |
 
