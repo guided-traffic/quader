@@ -1,6 +1,8 @@
 package formats
 
 import (
+	"net/url"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -88,6 +90,22 @@ type SetupTemplate struct {
 	// and offers no literal one (Invoke-WebRequest -OutFile of Windows PowerShell 5.1, formats/generic.md Q-GENERIC-19).
 	// It places the same examples. "" keeps Template for every name.
 	WildcardNameTemplate string
+	// Classes are the classes of repository the template is for, as GuideSection.Classes: empty for every class. A remote Terraform
+	// repository's providers are installed through its network mirror, which a local one does not serve, and a local one is published
+	// to, which a remote is not (formats/terraform.md R-TF-012).
+	Classes []Class
+}
+
+// SetupTemplatesOf are the setup templates of a format for a repository of a class: those that name the class or none.
+func SetupTemplatesOf(f Format, c Class) []SetupTemplate {
+	all := f.SetupTemplates()
+	out := make([]SetupTemplate, 0, len(all))
+	for _, t := range all {
+		if len(t.Classes) == 0 || slices.Contains(t.Classes, c) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // SetupTokenRef is how a setup template spells the reference to the token, exactly:
@@ -203,6 +221,18 @@ func HostVariable(prefix, host string) string {
 
 // SetupFuncs are the template functions of [SetupTemplate.Template] and [GuideSection.Markdown] that do not quote: the quoting
 // functions are the API's (shell, powershell, cmd, xml), the address functions too (schemeless, hostname, trimslash, registryhost).
+// hostport gives a URL's host with its port, the form in which Terraform and OpenTofu name the host of a credentials block
+// (formats/terraform.md R-TF-012); a value that is no URL gives itself.
 func SetupFuncs() template.FuncMap {
-	return template.FuncMap{"hostvar": HostVariable}
+	return template.FuncMap{"hostvar": HostVariable, "hostport": HostPort}
+}
+
+// HostPort is the host of a URL with its port, as the URL writes it ("quader.example.com:8443"); a value without a host is returned as
+// it is.
+func HostPort(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return raw
+	}
+	return u.Host
 }

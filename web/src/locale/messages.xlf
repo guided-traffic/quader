@@ -3320,7 +3320,7 @@
     </unit>
     <unit id="wellknown.repository.debian-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:146</note>
+        <note category="location">src/app/core/upstream-project.ts:148</note>
       </notes>
       <segment>
         <source>Debian security updates</source>
@@ -3328,7 +3328,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:148</note>
+        <note category="location">src/app/core/upstream-project.ts:150</note>
       </notes>
       <segment>
         <source>Ubuntu security updates</source>
@@ -3336,7 +3336,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-ports">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:150</note>
+        <note category="location">src/app/core/upstream-project.ts:152</note>
       </notes>
       <segment>
         <source>Ubuntu ports</source>
@@ -3344,7 +3344,7 @@
     </unit>
     <unit id="wellknown.repository.npmjs">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:152</note>
+        <note category="location">src/app/core/upstream-project.ts:154</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -3352,7 +3352,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:154</note>
+        <note category="location">src/app/core/upstream-project.ts:156</note>
       </notes>
       <segment>
         <source>Image scanning database</source>
@@ -3360,7 +3360,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:156</note>
+        <note category="location">src/app/core/upstream-project.ts:158</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -22197,6 +22197,46 @@
         <source>Troubleshooting</source>
       </segment>
     </unit>
+    <unit id="guide.title.terraform.remote.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:104</note>
+      </notes>
+      <segment>
+        <source>What a remote repository is</source>
+      </segment>
+    </unit>
+    <unit id="guide.title.terraform.remote.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:105</note>
+      </notes>
+      <segment>
+        <source>Point the clients at the mirror</source>
+      </segment>
+    </unit>
+    <unit id="guide.title.terraform.remote.authenticate">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
+      </notes>
+      <segment>
+        <source>Give the client a token</source>
+      </segment>
+    </unit>
+    <unit id="guide.title.terraform.remote.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
+      </notes>
+      <segment>
+        <source>Install a provider</source>
+      </segment>
+    </unit>
+    <unit id="guide.title.terraform.remote.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
+      </notes>
+      <segment>
+        <source>Troubleshooting</source>
+      </segment>
+    </unit>
     <unit id="guide.copy-code">
       <notes>
         <note category="location">src/app/features/guides/guide-view.ts:59</note>
@@ -32539,7 +32579,7 @@
     <unit id="upstream.hosts.send">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:23</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:372,374</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:376,378</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:91,93</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:305,306</note>
       </notes>
@@ -32651,8 +32691,8 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:88</note>
         <note category="location">src/app/features/repositories/repository-create.ts:396</note>
         <note category="location">src/app/features/repositories/repository-detail.html:304,305</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:71</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:168,170</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:72</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:172,174</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:65,66</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:272,273</note>
       </notes>
@@ -32663,8 +32703,8 @@
     <unit id="upstream.auth">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:90</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:72</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:205,207</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:73</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:209,211</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:35,36</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:402,403</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:433,434</note>
@@ -32676,8 +32716,8 @@
     <unit id="upstream.username">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:92</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:73</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:223,225</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:74</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:227,229</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:42</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:440</note>
       </notes>
@@ -32688,8 +32728,8 @@
     <unit id="upstream.password">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:94</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:74</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:242,244</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:75</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:246,248</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:51,52</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:450,451</note>
       </notes>
@@ -32701,8 +32741,8 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:96</note>
         <note category="location">src/app/features/repositories/repository-detail.html:308,310</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:75</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:347,348</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:76</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:351,352</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:71,72</note>
         <note category="location">src/app/features/upstream/registry-presets.ts:213</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:287,288</note>
@@ -32714,8 +32754,8 @@
     <unit id="upstream.metadata-ttl">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:98</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:77</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:396,398</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:78</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:400,402</note>
       </notes>
       <segment>
         <source>Metadata cache period in seconds</source>
@@ -32724,8 +32764,8 @@
     <unit id="upstream.notfound-ttl">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:100</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:80</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:422,424</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:81</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:426,428</note>
       </notes>
       <segment>
         <source>Negative cache period in seconds</source>
@@ -32735,8 +32775,8 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:104</note>
         <note category="location">src/app/features/repositories/repository-detail.html:327,329</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:85</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:518,520</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:86</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:522,524</note>
       </notes>
       <segment>
         <source>Offline</source>
@@ -32745,8 +32785,8 @@
     <unit id="upstream.download-on-probe">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:109</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:87</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:496,498</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:88</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:500,502</note>
       </notes>
       <segment>
         <source>Start the download when a version is asked for</source>
@@ -39302,7 +39342,7 @@
     <unit id="upstream.url.required">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:698</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:197,199</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:201,203</note>
       </notes>
       <segment>
         <source>Enter the address of the registry, such as https://registry.example.com/.</source>
@@ -39600,8 +39640,8 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:301,302</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:652</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:89</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:117,118</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:90</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:118,119</note>
       </notes>
       <segment>
         <source>Upstream</source>
@@ -39610,7 +39650,7 @@
     <unit id="upstream.hosts.none">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:313,315</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:382,384</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:386,388</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:101,104</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:315,317</note>
       </notes>
@@ -39909,7 +39949,7 @@
     <unit id="upstream.auth.basic">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:295</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:96</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:97</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:15</note>
       </notes>
       <segment>
@@ -39919,7 +39959,7 @@
     <unit id="upstream.auth.bearer">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:297</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:98</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:99</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:16</note>
       </notes>
       <segment>
@@ -41691,7 +41731,7 @@
     <unit id="repo.warning.unused-cache-removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:33</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:478,481</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:482,485</note>
       </notes>
       <segment>
         <source>Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</source>
@@ -42927,8 +42967,8 @@
     </unit>
     <unit id="upstream.unused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:83</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:449,450</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:84</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:453,454</note>
       </notes>
       <segment>
         <source>Remove cached files no client used</source>
@@ -42936,7 +42976,7 @@
     </unit>
     <unit id="upstream.auth.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:100</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:101</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:14</note>
       </notes>
       <segment>
@@ -42945,7 +42985,7 @@
     </unit>
     <unit id="upstream.intro.registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:118,120</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:119,121</note>
       </notes>
       <segment>
         <source>The registry this repository fetches from.</source>
@@ -42953,7 +42993,7 @@
     </unit>
     <unit id="upstream.presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:123,124</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:124,125</note>
       </notes>
       <segment>
         <source>Well-known registries</source>
@@ -42961,7 +43001,7 @@
     </unit>
     <unit id="wellknown.central">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:140</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:144</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.displayName }}"/> is offered to every project as <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ c.name }}"/></pc>.</pc> A virtual repository can list it instead of a remote of your own.</source>
@@ -42969,7 +43009,7 @@
     </unit>
     <unit id="wellknown.central.link">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:140,142</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:144,146</note>
       </notes>
       <segment>
         <source>New virtual repository</source>
@@ -42977,7 +43017,7 @@
     </unit>
     <unit id="upstream.own-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:150,151</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:154,155</note>
       </notes>
       <segment>
         <source>Registries of this installation</source>
@@ -42985,7 +43025,7 @@
     </unit>
     <unit id="upstream.url.hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:185,186</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:189,190</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or one of this installation, or enter the address of another.</source>
@@ -42993,7 +43033,7 @@
     </unit>
     <unit id="upstream.url.hint-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:187,188</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:191,192</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or enter the address of another.</source>
@@ -43001,7 +43041,7 @@
     </unit>
     <unit id="upstream.url.hint-own">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:189,190</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:193,194</note>
       </notes>
       <segment>
         <source>Choose a registry of this installation or enter the address of another.</source>
@@ -43009,7 +43049,7 @@
     </unit>
     <unit id="upstream.url.hint-required">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:192,194</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:196,198</note>
       </notes>
       <segment>
         <source>This format has no well-known upstream: enter the address of the registry.</source>
@@ -43017,7 +43057,7 @@
     </unit>
     <unit id="upstream.password.address-changed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:259,261</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:263,265</note>
       </notes>
       <segment>
         <source>The address differs from the stored one, so the stored password is not kept for it: type it again to save, or remove it.</source>
@@ -43025,7 +43065,7 @@
     </unit>
     <unit id="upstream.password.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:264,266</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:268,270</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:775</note>
       </notes>
       <segment>
@@ -43034,7 +43074,7 @@
     </unit>
     <unit id="upstream.password.reference">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:270,272</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:274,276</note>
       </notes>
       <segment>
         <source>A reference to a secret file or variable is stored. Leave the field empty to keep it; type a password to replace it.</source>
@@ -43042,7 +43082,7 @@
     </unit>
     <unit id="upstream.password.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:275,277</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:279,281</note>
       </notes>
       <segment>
         <source>Sealed when you save, then never shown again. With bearer authentication this is the token.</source>
@@ -43050,7 +43090,7 @@
     </unit>
     <unit id="upstream.password.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:293,295</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:297,299</note>
       </notes>
       <segment>
         <source>Remove the stored password</source>
@@ -43058,7 +43098,7 @@
     </unit>
     <unit id="upstream.test">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:305,306</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:309,310</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:465,466</note>
       </notes>
       <segment>
@@ -43067,7 +43107,7 @@
     </unit>
     <unit id="upstream.test.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:309,312</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:313,316</note>
       </notes>
       <segment>
         <source>The test does not use the stored password; type it to test with it.</source>
@@ -43075,7 +43115,7 @@
     </unit>
     <unit id="upstream.test.running">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:315,317</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:319,321</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:487,489</note>
       </notes>
       <segment>
@@ -43084,7 +43124,7 @@
     </unit>
     <unit id="upstream.test.foreign">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:325,327</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:329,331</note>
       </notes>
       <segment>
         <source> The registry asks for a login at <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ host }}"/></pc>,</pc> which this repository may not reach. Allow it as a further host if it is the registry&apos;s own token service. </source>
@@ -43092,7 +43132,7 @@
     </unit>
     <unit id="upstream.test.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:329</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:333</note>
       </notes>
       <segment>
         <source>Allow</source>
@@ -43100,7 +43140,7 @@
     </unit>
     <unit id="upstream.details">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:341,342</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:345,346</note>
       </notes>
       <segment>
         <source>Upstream details</source>
@@ -43108,7 +43148,7 @@
     </unit>
     <unit id="upstream.hosts.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:349,351</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:353,355</note>
       </notes>
       <segment>
         <source> Hosts the upstream&apos;s documents and its token service may lead to. Only a host that receives the credential gets it. </source>
@@ -43116,7 +43156,7 @@
     </unit>
     <unit id="upstream.hosts.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:353,355</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:357,359</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:77,79</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:291,293</note>
       </notes>
@@ -43126,7 +43166,7 @@
     </unit>
     <unit id="upstream.hosts.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:375</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:379</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:94</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:309,310</note>
       </notes>
@@ -43136,7 +43176,7 @@
     </unit>
     <unit id="upstream.hosts.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:386,387</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:390,391</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:104,106</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:319,321</note>
       </notes>
@@ -43146,7 +43186,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:413,415</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:417,419</note>
       </notes>
       <segment>
         <source> How long fetched metadata is served without asking the upstream again. </source>
@@ -43154,7 +43194,7 @@
     </unit>
     <unit id="upstream.notfound-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:439,441</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:443,445</note>
       </notes>
       <segment>
         <source> How long a &quot;not found&quot; answer of the upstream is remembered. </source>
@@ -43162,7 +43202,7 @@
     </unit>
     <unit id="upstream.unused.never">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:457,458</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:461,462</note>
       </notes>
       <segment>
         <source>Never: keep every cached file</source>
@@ -43170,7 +43210,7 @@
     </unit>
     <unit id="upstream.unused.after">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:458,460</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:462,464</note>
       </notes>
       <segment>
         <source>After a period without a download</source>
@@ -43178,7 +43218,7 @@
     </unit>
     <unit id="upstream.unused.days">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:472,474</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:476,478</note>
       </notes>
       <segment>
         <source>days</source>
@@ -43186,7 +43226,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:499,502</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:503,506</note>
       </notes>
       <segment>
         <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -43194,7 +43234,7 @@
     </unit>
     <unit id="upstream.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:521,523</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:525,527</note>
       </notes>
       <segment>
         <source> The upstream is not contacted: clients get what is already stored. </source>
@@ -43202,7 +43242,7 @@
     </unit>
     <unit id="upstream.credential-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:712</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:722</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:354</note>
       </notes>
       <segment>
@@ -43211,7 +43251,7 @@
     </unit>
     <unit id="upstream.unused.days-label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:769</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:779</note>
       </notes>
       <segment>
         <source>Days without a download</source>
@@ -45437,7 +45477,7 @@
     <unit id="upstream.docs.readme">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:67,68</note>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:172</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:174</note>
       </notes>
       <segment>
         <source>README</source>
@@ -45577,7 +45617,7 @@
     </unit>
     <unit id="upstream.docs.readme-switch">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:161</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:163</note>
       </notes>
       <segment>
         <source>README of version <ph id="0" equiv="version" disp="this.readmeVersion() ?? &apos;&apos;"/>, switch the version</source>
@@ -45585,7 +45625,7 @@
     </unit>
     <unit id="upstream.docs.dependencies-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:168</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:170</note>
       </notes>
       <segment>
         <source>Dependencies of <ph id="0" equiv="version" disp="v"/></source>
@@ -45593,7 +45633,7 @@
     </unit>
     <unit id="pkg.meta.dependencies">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:168</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:170</note>
         <note category="location">src/app/views/packages/package-version-view.html:626,627</note>
       </notes>
       <segment>
@@ -45602,7 +45642,7 @@
     </unit>
     <unit id="upstream.docs.unreachable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:175</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:177</note>
       </notes>
       <segment>
         <source>The upstream keeps this README on <ph id="0" equiv="host" disp="host"/>, a host this repository does not reach; Quader did not ask there.</source>
@@ -45610,7 +45650,7 @@
     </unit>
     <unit id="upstream.docs.limited">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:186</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:188</note>
       </notes>
       <segment>
         <source>The upstream rate-limits this repository until <ph id="0" equiv="time" disp="clockAfter(seconds)"/>; the README is read after that.</source>
@@ -46017,9 +46057,17 @@
         <source>Rule: <ph id="0" equiv="subject" disp="by.subject"/></source>
       </segment>
     </unit>
+    <unit id="upstream.terms.terraform-registry">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:107</note>
+      </notes>
+      <segment>
+        <source>The Terraform Registry&apos;s terms allow its use with Terraform only and forbid storing a significant portion of its content: the repository keeps only the versions its users install.</source>
+      </segment>
+    </unit>
     <unit id="upstream.hint.docker-hub">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:110</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:124</note>
       </notes>
       <segment>
         <source>Search for an image name, for example nginx; official images are under library/&lt;name&gt;.</source>
@@ -46027,7 +46075,7 @@
     </unit>
     <unit id="upstream.hint.docker-hub-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:112</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:126</note>
       </notes>
       <segment>
         <source>Docker Hub&apos;s search is not available at the moment; enter an image&apos;s full name, for example library/nginx, or open a namespace.</source>
@@ -46035,7 +46083,7 @@
     </unit>
     <unit id="upstream.hint.quay">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:114</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:128</note>
       </notes>
       <segment>
         <source>Search for an image name or a word of the description, for example prometheus.</source>
@@ -46043,7 +46091,7 @@
     </unit>
     <unit id="upstream.hint.ghcr">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:116</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:130</note>
       </notes>
       <segment>
         <source>ghcr.io offers no search; enter an image&apos;s full name, for example stefanprodan/podinfo.</source>
@@ -46051,7 +46099,7 @@
     </unit>
     <unit id="upstream.hint.gitlab">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:118</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:132</note>
       </notes>
       <segment>
         <source>GitLab&apos;s registry offers no search; open a project to see its images, or enter an image&apos;s full name.</source>
@@ -46059,7 +46107,7 @@
     </unit>
     <unit id="upstream.hint.oci-registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:120</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:134</note>
       </notes>
       <segment>
         <source>This registry offers no search; enter an image&apos;s full name.</source>
@@ -46067,7 +46115,7 @@
     </unit>
     <unit id="upstream.hint.npm-registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:122</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:136</note>
       </notes>
       <segment>
         <source>Search for a package name, a keyword or a maintainer, for example express; a search takes 2 to 64 characters.</source>
@@ -46075,7 +46123,7 @@
     </unit>
     <unit id="upstream.hint.npm-no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:124</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:138</note>
       </notes>
       <segment>
         <source>This registry offers no search; enter a package&apos;s exact name, for example express.</source>
@@ -46083,7 +46131,7 @@
     </unit>
     <unit id="upstream.hint.nuget-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:126</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:140</note>
       </notes>
       <segment>
         <source>Search for a package ID or a word of the description, for example Serilog; id:, owner: and tags: narrow the search.</source>
@@ -46091,7 +46139,7 @@
     </unit>
     <unit id="upstream.hint.nuget-no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:128</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:142</note>
       </notes>
       <segment>
         <source>This NuGet upstream offers no search; enter a package&apos;s exact ID, for example Serilog.</source>
@@ -46099,7 +46147,7 @@
     </unit>
     <unit id="upstream.hint.galaxy">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:130</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:144</note>
       </notes>
       <segment>
         <source>Search for a namespace, a collection name, a tag or a word of the description, for example docker.</source>
@@ -46107,7 +46155,7 @@
     </unit>
     <unit id="upstream.hint.galaxy-no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:132</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:146</note>
       </notes>
       <segment>
         <source>This Galaxy offers no search; open a namespace or enter a collection&apos;s exact name, for example community.general.</source>
@@ -46115,7 +46163,7 @@
     </unit>
     <unit id="upstream.hint.apt-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:134</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:148</note>
       </notes>
       <segment>
         <source>Search for words of a package&apos;s name or description, for example nginx; Quader searches only the suites whose index it has read.</source>
@@ -46123,7 +46171,7 @@
     </unit>
     <unit id="upstream.hint.no-search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:136</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:150</note>
       </notes>
       <segment>
         <source>This upstream offers no search; enter a package&apos;s exact name.</source>
@@ -46131,7 +46179,7 @@
     </unit>
     <unit id="upstream.level.scope">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:147</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:161</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -46139,7 +46187,7 @@
     </unit>
     <unit id="upstream.level.namespace">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:149</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:163</note>
       </notes>
       <segment>
         <source>Namespace</source>
@@ -46147,7 +46195,7 @@
     </unit>
     <unit id="upstream.level.project">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:151</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:165</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -46155,7 +46203,7 @@
     </unit>
     <unit id="upstream.level.suite">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:153</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:167</note>
       </notes>
       <segment>
         <source>Suite</source>
@@ -46163,7 +46211,7 @@
     </unit>
     <unit id="upstream.level.component">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:155</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:169</note>
       </notes>
       <segment>
         <source>Component</source>
@@ -46171,7 +46219,7 @@
     </unit>
     <unit id="upstream.level.architecture">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:157</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:171</note>
       </notes>
       <segment>
         <source>Architecture</source>
@@ -46179,7 +46227,7 @@
     </unit>
     <unit id="upstream.unknown.scope">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:170</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:184</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no scope “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -46187,7 +46235,7 @@
     </unit>
     <unit id="upstream.unknown.namespace">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:172</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:186</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no namespace “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -46195,7 +46243,7 @@
     </unit>
     <unit id="upstream.unknown.project">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:174</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:188</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no public project “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -46203,7 +46251,7 @@
     </unit>
     <unit id="upstream.unknown.suite">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:176</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:190</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no suite “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -46211,7 +46259,7 @@
     </unit>
     <unit id="upstream.unknown.component">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:178</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:192</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no component “<ph id="1" equiv="name" disp="name"/>” in this suite.</source>
@@ -46219,7 +46267,7 @@
     </unit>
     <unit id="upstream.unknown.architecture">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:180</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:194</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no architecture “<ph id="1" equiv="name" disp="name"/>” in this suite.</source>
@@ -46227,7 +46275,7 @@
     </unit>
     <unit id="upstream.unknown.level">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:182</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:196</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> has no level “<ph id="1" equiv="name" disp="name"/>”.</source>
@@ -46235,7 +46283,7 @@
     </unit>
     <unit id="upstream.rule.char">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:191</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:205</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="char" disp="char"/>”</source>
@@ -46243,7 +46291,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:195</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:209</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters and digits in this name, no <ph id="1" equiv="chars" disp="chars"/>.</source>
@@ -46251,7 +46299,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-only">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:196</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:210</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters and digits in this name.</source>
@@ -46259,7 +46307,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-underscore">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:199</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:213</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters, digits and underscores in this name, no <ph id="1" equiv="chars" disp="chars"/>.</source>
@@ -46267,7 +46315,7 @@
     </unit>
     <unit id="upstream.rule.lowercase-digits-underscore-only">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:200</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:214</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="upstream" disp="upstream"/> allows only lowercase letters, digits and underscores in this name.</source>
@@ -46275,7 +46323,7 @@
     </unit>
     <unit id="upstream.unknown.suggestion">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:208</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:222</note>
       </notes>
       <segment>
         <source>Did you mean “<ph id="0" equiv="name" disp="name"/>”?</source>
@@ -46283,7 +46331,7 @@
     </unit>
     <unit id="upstream.flag.deprecated">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:215</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:229</note>
       </notes>
       <segment>
         <source>Deprecated</source>
@@ -46291,7 +46339,7 @@
     </unit>
     <unit id="upstream.flag.yanked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:217</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:231</note>
       </notes>
       <segment>
         <source>Yanked</source>
@@ -46299,7 +46347,7 @@
     </unit>
     <unit id="upstream.flag.unlisted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:219</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:233</note>
       </notes>
       <segment>
         <source>Unlisted</source>
@@ -46307,7 +46355,7 @@
     </unit>
     <unit id="upstream.flag.prerelease">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:221</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:235</note>
       </notes>
       <segment>
         <source>Pre-release</source>
@@ -46315,7 +46363,7 @@
     </unit>
     <unit id="upstream.flag.official">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:223</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:237</note>
       </notes>
       <segment>
         <source>Official</source>
@@ -46323,7 +46371,7 @@
     </unit>
     <unit id="upstream.flag.verified">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:225</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:239</note>
       </notes>
       <segment>
         <source>Verified publisher</source>
@@ -46331,7 +46379,7 @@
     </unit>
     <unit id="upstream.flag.vulnerable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:227</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:241</note>
       </notes>
       <segment>
         <source>Vulnerable</source>
@@ -46339,7 +46387,7 @@
     </unit>
     <unit id="upstream.flag.insecure">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:229</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:243</note>
       </notes>
       <segment>
         <source>Insecure</source>
@@ -46347,7 +46395,7 @@
     </unit>
     <unit id="upstream.flag.unsigned-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:231</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:245</note>
       </notes>
       <segment>
         <source>Unsigned index</source>
@@ -46355,7 +46403,7 @@
     </unit>
     <unit id="upstream.verdict.none-known">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:244</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:258</note>
       </notes>
       <segment>
         <source>No known vulnerability</source>
@@ -46363,7 +46411,7 @@
     </unit>
     <unit id="upstream.verdict.malicious">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:248</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:262</note>
       </notes>
       <segment>
         <source>Known as malicious</source>
@@ -46371,7 +46419,7 @@
     </unit>
     <unit id="upstream.verdict.triage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:250</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:264</note>
       </notes>
       <segment>
         <source>Blocked in triage</source>
@@ -46379,7 +46427,7 @@
     </unit>
     <unit id="upstream.verdict.missing-data">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:252</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:266</note>
       </notes>
       <segment>
         <source>Vulnerability data incomplete</source>
@@ -46387,7 +46435,7 @@
     </unit>
     <unit id="upstream.verdict.blocked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:254</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:268</note>
       </notes>
       <segment>
         <source>Blocked: vulnerability</source>
@@ -46395,7 +46443,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered.oci">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:272</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:286</note>
       </notes>
       <segment>
         <source>An image is analysed for vulnerabilities once its platforms are stored.</source>
@@ -46403,7 +46451,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:280</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:295</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -46411,7 +46459,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:311</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:327</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -46419,7 +46467,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:312</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:328</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -46427,7 +46475,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:314</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:330</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -46435,7 +46483,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:317</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:333</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -46443,7 +46491,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:318</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:334</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -46451,7 +46499,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:321</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:337</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -46459,7 +46507,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:322</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:338</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -46467,7 +46515,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:324</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:340</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>
@@ -57445,7 +57493,7 @@
     <unit id="setup.fold.cmd">
       <notes>
         <note category="location">src/app/features/setup/clients.ts:215</note>
-        <note category="location">src/app/features/setup/clients.ts:372</note>
+        <note category="location">src/app/features/setup/clients.ts:388</note>
       </notes>
       <segment>
         <source>In cmd</source>
@@ -57499,9 +57547,33 @@
         <source>Run it in the directory of your `.tf` files: it installs the modules and providers.</source>
       </segment>
     </unit>
+    <unit id="setup.caption.tf-mirror">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:237</note>
+      </notes>
+      <segment>
+        <source>Installs every provider through this repository&apos;s network mirror. Only you can read the file.</source>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-mirror-provider">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:241</note>
+      </notes>
+      <segment>
+        <source>A provider of the upstream: add the requirement under its own address to one of your `.tf` files.</source>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-mirror-init">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:247</note>
+      </notes>
+      <segment>
+        <source>Run it in the directory of your `.tf` files: it installs the providers through the mirror.</source>
+      </segment>
+    </unit>
     <unit id="setup.caption.tf-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:234</note>
+        <note category="location">src/app/features/setup/clients.ts:250</note>
       </notes>
       <segment>
         <source>Packs the module&apos;s directory and uploads it as one version. Replace the marked values.</source>
@@ -57509,7 +57581,7 @@
     </unit>
     <unit id="setup.caption.tf-publish-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:237</note>
+        <note category="location">src/app/features/setup/clients.ts:253</note>
       </notes>
       <segment>
         <source>A provider: uploads the files of its release in the directory as one version. Replace the marked values.</source>
@@ -57517,7 +57589,7 @@
     </unit>
     <unit id="setup.caption.publish-dir">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:241</note>
+        <note category="location">src/app/features/setup/clients.ts:257</note>
       </notes>
       <segment>
         <source>Run in the directory of the package.</source>
@@ -57525,7 +57597,7 @@
     </unit>
     <unit id="setup.caption.publish-berry">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:243</note>
+        <note category="location">src/app/features/setup/clients.ts:259</note>
       </notes>
       <segment>
         <source>Add to `.yarnrc.yml`, then run `yarn npm publish`.</source>
@@ -57533,7 +57605,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-generic">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:245</note>
+        <note category="location">src/app/features/setup/clients.ts:261</note>
       </notes>
       <segment>
         <source>For npm 10, pnpm 10 on npm 10 and Yarn 1. A pipeline step exchanges the job&apos;s ID token for a short-lived Quader token and revokes it again as its last step.</source>
@@ -57541,7 +57613,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-native">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:247</note>
+        <note category="location">src/app/features/setup/clients.ts:263</note>
       </notes>
       <segment>
         <source>For npm 11.5.1 and later, pnpm 11 and 12 and Yarn 4. The client exchanges the job&apos;s ID token itself.</source>
@@ -57549,7 +57621,7 @@
     </unit>
     <unit id="setup.caption.nuget-source-argument">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:252</note>
+        <note category="location">src/app/features/setup/clients.ts:268</note>
       </notes>
       <segment>
         <source>The client takes the token only as an argument, which the process list shows; nuget.config keeps it in the variable.</source>
@@ -57557,8 +57629,8 @@
     </unit>
     <unit id="setup.caption.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:264</note>
-        <note category="location">src/app/features/setup/clients.ts:266</note>
+        <note category="location">src/app/features/setup/clients.ts:280</note>
+        <note category="location">src/app/features/setup/clients.ts:282</note>
       </notes>
       <segment>
         <source>Save next to your solution. Every package then comes through this repository.</source>
@@ -57566,7 +57638,7 @@
     </unit>
     <unit id="setup.fold.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:264</note>
+        <note category="location">src/app/features/setup/clients.ts:280</note>
       </notes>
       <segment>
         <source>As a nuget.config file</source>
@@ -57574,7 +57646,7 @@
     </unit>
     <unit id="setup.caption.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:269</note>
+        <note category="location">src/app/features/setup/clients.ts:285</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: put this line there in place of another `source`.</source>
@@ -57582,7 +57654,7 @@
     </unit>
     <unit id="setup.fold.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:270</note>
+        <note category="location">src/app/features/setup/clients.ts:286</note>
       </notes>
       <segment>
         <source>In paket.dependencies</source>
@@ -57590,7 +57662,7 @@
     </unit>
     <unit id="setup.caption.vs-packagereference">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:273</note>
+        <note category="location">src/app/features/setup/clients.ts:289</note>
       </notes>
       <segment>
         <source>Add to the project file inside an `ItemGroup`, then restore.</source>
@@ -57598,7 +57670,7 @@
     </unit>
     <unit id="setup.caption.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:277</note>
+        <note category="location">src/app/features/setup/clients.ts:293</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: add this repository there as a `source`.</source>
@@ -57606,7 +57678,7 @@
     </unit>
     <unit id="setup.fold.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:277</note>
+        <note category="location">src/app/features/setup/clients.ts:293</note>
       </notes>
       <segment>
         <source>With Paket</source>
@@ -57614,7 +57686,7 @@
     </unit>
     <unit id="setup.caption.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:279</note>
+        <note category="location">src/app/features/setup/clients.ts:295</note>
       </notes>
       <segment>
         <source>A directive of an F# script or a .NET notebook.</source>
@@ -57622,7 +57694,7 @@
     </unit>
     <unit id="setup.fold.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:279</note>
+        <note category="location">src/app/features/setup/clients.ts:295</note>
       </notes>
       <segment>
         <source>In a script or a notebook</source>
@@ -57630,7 +57702,7 @@
     </unit>
     <unit id="setup.caption.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:281</note>
+        <note category="location">src/app/features/setup/clients.ts:297</note>
       </notes>
       <segment>
         <source>The first lines of a C# file that `dotnet run` runs on its own, from .NET 10.</source>
@@ -57638,7 +57710,7 @@
     </unit>
     <unit id="setup.fold.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:281</note>
+        <note category="location">src/app/features/setup/clients.ts:297</note>
       </notes>
       <segment>
         <source>In a file-based app</source>
@@ -57646,8 +57718,8 @@
     </unit>
     <unit id="setup.caption.cake">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:283</note>
-        <note category="location">src/app/features/setup/clients.ts:285</note>
+        <note category="location">src/app/features/setup/clients.ts:299</note>
+        <note category="location">src/app/features/setup/clients.ts:301</note>
       </notes>
       <segment>
         <source>A directive of a Cake script.</source>
@@ -57655,7 +57727,7 @@
     </unit>
     <unit id="setup.fold.cake-addin">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:283</note>
+        <note category="location">src/app/features/setup/clients.ts:299</note>
       </notes>
       <segment>
         <source>As a Cake add-in</source>
@@ -57663,7 +57735,7 @@
     </unit>
     <unit id="setup.fold.cake-tool">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:285</note>
+        <note category="location">src/app/features/setup/clients.ts:301</note>
       </notes>
       <segment>
         <source>As a Cake tool</source>
@@ -57671,7 +57743,7 @@
     </unit>
     <unit id="setup.fold.pmc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:287</note>
+        <note category="location">src/app/features/setup/clients.ts:303</note>
       </notes>
       <segment>
         <source>In the Package Manager console</source>
@@ -57679,7 +57751,7 @@
     </unit>
     <unit id="setup.caption.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:289</note>
+        <note category="location">src/app/features/setup/clients.ts:305</note>
       </notes>
       <segment>
         <source>The version goes into `Directory.Packages.props`, the reference into the project file.</source>
@@ -57687,7 +57759,7 @@
     </unit>
     <unit id="setup.fold.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:289</note>
+        <note category="location">src/app/features/setup/clients.ts:305</note>
       </notes>
       <segment>
         <source>With Central Package Management</source>
@@ -57695,7 +57767,7 @@
     </unit>
     <unit id="setup.caption.curl-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:303</note>
+        <note category="location">src/app/features/setup/clients.ts:319</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The function sends no credential: this repository can be read without signing in.</source>
@@ -57703,7 +57775,7 @@
     </unit>
     <unit id="setup.caption.curl-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:304</note>
+        <note category="location">src/app/features/setup/clients.ts:320</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The token stays off curl&apos;s command line.</source>
@@ -57711,7 +57783,7 @@
     </unit>
     <unit id="setup.caption.wget-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:309</note>
+        <note category="location">src/app/features/setup/clients.ts:325</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The function sends no credential: this repository can be read without signing in.</source>
@@ -57719,7 +57791,7 @@
     </unit>
     <unit id="setup.caption.wget-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:310</note>
+        <note category="location">src/app/features/setup/clients.ts:326</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The token stays off wget&apos;s command line.</source>
@@ -57727,7 +57799,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:315</note>
+        <note category="location">src/app/features/setup/clients.ts:331</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.</source>
@@ -57735,7 +57807,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:316</note>
+        <note category="location">src/app/features/setup/clients.ts:332</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. The token stays in the session, off every command line.</source>
@@ -57743,7 +57815,7 @@
     </unit>
     <unit id="setup.caption.file-checksum">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:321</note>
+        <note category="location">src/app/features/setup/clients.ts:337</note>
       </notes>
       <segment>
         <source>Checks the download against the SHA-256 on the file&apos;s page.</source>
@@ -57751,7 +57823,7 @@
     </unit>
     <unit id="setup.caption.curl-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:328</note>
+        <note category="location">src/app/features/setup/clients.ts:344</note>
       </notes>
       <segment>
         <source>Replacing a file also needs the overwrite permission.</source>
@@ -57759,7 +57831,7 @@
     </unit>
     <unit id="setup.caption.oci-login-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:335</note>
+        <note category="location">src/app/features/setup/clients.ts:351</note>
       </notes>
       <segment>
         <source>Not needed to pull: this repository can be read without signing in.</source>
@@ -57767,7 +57839,7 @@
     </unit>
     <unit id="setup.caption.oci-login">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:336</note>
+        <note category="location">src/app/features/setup/clients.ts:352</note>
       </notes>
       <segment>
         <source>Sign in once on each machine.</source>
@@ -57775,7 +57847,7 @@
     </unit>
     <unit id="setup.caption.oci-pull-secret">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:340</note>
+        <note category="location">src/app/features/setup/clients.ts:356</note>
       </notes>
       <segment>
         <source>Creates an image pull secret. Name it under `imagePullSecrets` of your pods.</source>
@@ -57783,7 +57855,7 @@
     </unit>
     <unit id="setup.fold.kubernetes">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:341</note>
+        <note category="location">src/app/features/setup/clients.ts:357</note>
       </notes>
       <segment>
         <source>For a Kubernetes cluster</source>
@@ -57791,7 +57863,7 @@
     </unit>
     <unit id="setup.caption.oci-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:346</note>
+        <note category="location">src/app/features/setup/clients.ts:362</note>
       </notes>
       <segment>
         <source>Name a local image below this repository, then push it.</source>
@@ -57799,7 +57871,7 @@
     </unit>
     <unit id="setup.caption.helm-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:348</note>
+        <note category="location">src/app/features/setup/clients.ts:364</note>
       </notes>
       <segment>
         <source>Package the chart, then push it below this repository.</source>
@@ -57807,7 +57879,7 @@
     </unit>
     <unit id="setup.caption.oci-buildx">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:350</note>
+        <note category="location">src/app/features/setup/clients.ts:366</note>
       </notes>
       <segment>
         <source>Or build for two platforms and push in one go.</source>
@@ -57815,7 +57887,7 @@
     </unit>
     <unit id="setup.caption.apt-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:353</note>
+        <note category="location">src/app/features/setup/clients.ts:369</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.</source>
@@ -57823,7 +57895,7 @@
     </unit>
     <unit id="setup.caption.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:357</note>
+        <note category="location">src/app/features/setup/clients.ts:373</note>
       </notes>
       <segment>
         <source>Verifies against the archive&apos;s own keyring instead of a key of Quader&apos;s.</source>
@@ -57831,7 +57903,7 @@
     </unit>
     <unit id="setup.fold.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:358</note>
+        <note category="location">src/app/features/setup/clients.ts:374</note>
       </notes>
       <segment>
         <source>Remote without upstream keys</source>
@@ -57839,7 +57911,7 @@
     </unit>
     <unit id="setup.caption.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:362</note>
+        <note category="location">src/app/features/setup/clients.ts:378</note>
       </notes>
       <segment>
         <source>Install the key file as above first.</source>
@@ -57847,7 +57919,7 @@
     </unit>
     <unit id="setup.fold.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:362</note>
+        <note category="location">src/app/features/setup/clients.ts:378</note>
       </notes>
       <segment>
         <source>As a one-line .list file</source>
@@ -57855,7 +57927,7 @@
     </unit>
     <unit id="setup.caption.apt-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:364</note>
+        <note category="location">src/app/features/setup/clients.ts:380</note>
       </notes>
       <segment>
         <source>The package is in the index within moments.</source>
@@ -57863,7 +57935,7 @@
     </unit>
     <unit id="setup.caption.ansible-cfg">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:366</note>
+        <note category="location">src/app/features/setup/clients.ts:382</note>
       </notes>
       <segment>
         <source>Save next to your playbooks, or as `~/.ansible.cfg`.</source>
@@ -57871,7 +57943,7 @@
     </unit>
     <unit id="setup.caption.ansible-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:368</note>
+        <note category="location">src/app/features/setup/clients.ts:384</note>
       </notes>
       <segment>
         <source>`ansible.cfg` does not expand variables, so the token comes from this one.</source>
@@ -57879,7 +57951,7 @@
     </unit>
     <unit id="setup.caption.ansible-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:375</note>
+        <note category="location">src/app/features/setup/clients.ts:391</note>
       </notes>
       <segment>
         <source>A role download falls back to `~/.netrc`. One line serves every repository on this host.</source>
@@ -57887,7 +57959,7 @@
     </unit>
     <unit id="setup.fold.roles">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:376</note>
+        <note category="location">src/app/features/setup/clients.ts:392</note>
       </notes>
       <segment>
         <source>To install roles</source>
@@ -57895,7 +57967,7 @@
     </unit>
     <unit id="setup.caption.ansible-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:381</note>
+        <note category="location">src/app/features/setup/clients.ts:397</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy collection install -r requirements.yml`.</source>
@@ -57903,8 +57975,8 @@
     </unit>
     <unit id="setup.fold.requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:382</note>
-        <note category="location">src/app/features/setup/clients.ts:392</note>
+        <note category="location">src/app/features/setup/clients.ts:398</note>
+        <note category="location">src/app/features/setup/clients.ts:408</note>
       </notes>
       <segment>
         <source>With a requirements.yml</source>
@@ -57912,7 +57984,7 @@
     </unit>
     <unit id="setup.caption.freshclam-conf">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:385</note>
+        <note category="location">src/app/features/setup/clients.ts:401</note>
       </notes>
       <segment>
         <source>Put this line into `freshclam.conf` of each ClamAV installation. `PrivateMirror` replaces ClamAV&apos;s own network.</source>
@@ -57920,7 +57992,7 @@
     </unit>
     <unit id="setup.caption.freshclam-run">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:387</note>
+        <note category="location">src/app/features/setup/clients.ts:403</note>
       </notes>
       <segment>
         <source>Run it once: it fetches each database whole, then reports each as up to date.</source>
@@ -57928,7 +58000,7 @@
     </unit>
     <unit id="setup.caption.ansible-role-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:391</note>
+        <note category="location">src/app/features/setup/clients.ts:407</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy role install -r requirements.yml`.</source>
@@ -57936,7 +58008,7 @@
     </unit>
     <unit id="setup.caption.ansible-publish-server">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:395</note>
+        <note category="location">src/app/features/setup/clients.ts:411</note>
       </notes>
       <segment>
         <source>Publishes an archive built with `ansible-galaxy collection build` to the server of `ansible.cfg`, with the token in its variable.</source>
@@ -57944,7 +58016,7 @@
     </unit>
     <unit id="setup.caption.verify-npm-signatures">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:397</note>
+        <note category="location">src/app/features/setup/clients.ts:413</note>
       </notes>
       <segment>
         <source>Run it in your project: checks the registry signatures of every installed package, this installation&apos;s of your own packages included.</source>
@@ -57952,7 +58024,7 @@
     </unit>
     <unit id="setup.caption.verify-attestation">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:401</note>
+        <note category="location">src/app/features/setup/clients.ts:417</note>
       </notes>
       <segment>
         <source>Checks with cosign, offline, that this installation received the artifact and what its checks found. Replace the marked values.</source>

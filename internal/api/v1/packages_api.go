@@ -1084,7 +1084,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	if !ok || len(f.SetupTemplates()) == 0 {
 		return gen.ClientSetup{}, badParam("client", "is not offered for the format of this repository")
 	}
-	templates := f.SetupTemplates()
+	templates := formats.SetupTemplatesOf(f, repo.Class)
 	if !slices.Contains(setupClients(templates), p.Client) {
 		return gen.ClientSetup{}, badParam("client", "is not one of "+strings.Join(setupClients(templates), ", "))
 	}

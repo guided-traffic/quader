@@ -214,7 +214,7 @@ func renderGuide(rd *readme.Renderer, in guideInput) (gen.Guide, error) {
 		in.Data.Anonymous = true
 	}
 	setup := setupInput{
-		Templates: in.Format.SetupTemplates(), Client: in.Client, Credentials: creds, TokenEnvVar: in.TokenEnvVar,
+		Templates: formats.SetupTemplatesOf(in.Format, in.Class), Client: in.Client, Credentials: creds, TokenEnvVar: in.TokenEnvVar,
 		Data: in.Data, MayPublish: in.MayPublish,
 	}
 	snippets, err := renderSnippets(setup)

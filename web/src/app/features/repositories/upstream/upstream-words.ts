@@ -96,6 +96,20 @@ export function decidedByText(delivery: DeliveryDecision): string | null {
   return $localize`:@@upstream.state.rule:Rule: ${by.subject}:subject:`;
 }
 
+/**
+ * The sentence under the well-known registries while one whose terms bound what a remote may keep is chosen (formats/terraform.md
+ * R-TF-018, Q-TF-13): the Terraform Registry's terms limit its use to Terraform and forbid storing a significant portion of its content,
+ * so its preset offers no mirror. Null for every other preset.
+ */
+export function presetTermsText(presetId: string): string | null {
+  switch (presetId) {
+    case 'terraform-registry':
+      return $localize`:@@upstream.terms.terraform-registry:The Terraform Registry's terms allow its use with Terraform only and forbid storing a significant portion of its content: the repository keeps only the versions its users install.`;
+    default:
+      return null;
+  }
+}
+
 /** The code of the hint under the search field (R-CUR-007, Q-CUR-166). */
 export type SearchHint = NonNullable<UpstreamCatalogue['searchHint']>;
 

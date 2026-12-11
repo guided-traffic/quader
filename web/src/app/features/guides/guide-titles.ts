@@ -101,6 +101,11 @@ function guideTitles(): Readonly<Record<string, string>> {
     'terraform.install': $localize`:@@guide.title.terraform.install:Install a module or a provider`,
     'terraform.publish': $localize`:@@guide.title.terraform.publish:Publish a module or a provider`,
     'terraform.troubleshooting': $localize`:@@guide.title.terraform.troubleshooting:Troubleshooting`,
+    'terraform.remote.what': $localize`:@@guide.title.terraform.remote.what:What a remote repository is`,
+    'terraform.remote.configure': $localize`:@@guide.title.terraform.remote.configure:Point the clients at the mirror`,
+    'terraform.remote.authenticate': $localize`:@@guide.title.terraform.remote.authenticate:Give the client a token`,
+    'terraform.remote.install': $localize`:@@guide.title.terraform.remote.install:Install a provider`,
+    'terraform.remote.troubleshooting': $localize`:@@guide.title.terraform.remote.troubleshooting:Troubleshooting`,
   };
 }
 

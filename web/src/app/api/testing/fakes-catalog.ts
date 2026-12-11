@@ -133,6 +133,35 @@ export const ANSIBLE_PRESETS: readonly UpstreamPreset[] = [
   },
 ];
 
+/** The Terraform format's well-known registries (internal/formats/terraform/format.go, R-TF-018): neither receives the credential. */
+export const TERRAFORM_PRESETS: readonly UpstreamPreset[] = [
+  {
+    id: 'terraform-registry',
+    displayName: 'Terraform Registry',
+    url: 'https://registry.terraform.io/',
+    extraHosts: [
+      { pattern: 'releases.hashicorp.com', sendCredentials: false },
+      { pattern: 'github.com', sendCredentials: false },
+      { pattern: 'objects.githubusercontent.com', sendCredentials: false },
+      { pattern: 'release-assets.githubusercontent.com', sendCredentials: false },
+      { pattern: 'codeload.github.com', sendCredentials: false },
+    ],
+    default: true,
+  },
+  {
+    id: 'opentofu-registry',
+    displayName: 'OpenTofu Registry',
+    url: 'https://registry.opentofu.org/',
+    extraHosts: [
+      { pattern: 'github.com', sendCredentials: false },
+      { pattern: 'objects.githubusercontent.com', sendCredentials: false },
+      { pattern: 'release-assets.githubusercontent.com', sendCredentials: false },
+      { pattern: 'codeload.github.com', sendCredentials: false },
+    ],
+    default: false,
+  },
+];
+
 export const GENERIC_FORMAT: FormatDescriptor = {
   name: 'generic',
   displayName: 'Generic',
@@ -491,6 +520,28 @@ export const ANSIBLE_FORMAT: FormatDescriptor = {
     { name: 'signing service signature', role: 'registry' },
     { name: 'uploaded signature', role: 'publisher' },
   ],
+};
+
+/** Terraform as the catalog lists it: local and remote, Terraform and OpenTofu, and its two well-known registries (R-TF-001, R-TF-018). */
+export const TERRAFORM_FORMAT: FormatDescriptor = {
+  ...PACKAGE_FORMAT,
+  name: 'terraform',
+  displayName: 'Terraform',
+  classes: ['local', 'remote'],
+  namespaces: { kind: 'namespace', separator: '/', marker: '', nested: false },
+  clients: [
+    { id: 'terraform', displayName: 'Terraform' },
+    { id: 'tofu', displayName: 'OpenTofu' },
+  ],
+  protocolBasePath: '/api/terraform/{project}/{key}/',
+  upstreamPresets: [...TERRAFORM_PRESETS],
+  defaultMetadataTtlSeconds: 600,
+  defaultNotFoundTtlSeconds: 300,
+  vulnerabilityScanning: false,
+  mirror: false,
+  settingsSchema: null,
+  wiki: false,
+  signatureKinds: [],
 };
 
 /** A repository of the fake: the project is writable so that a test can move one. */

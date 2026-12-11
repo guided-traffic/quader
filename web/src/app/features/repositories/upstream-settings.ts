@@ -2,6 +2,7 @@ import { ValueList, aroundValue } from '../../shared/value-list';
 import { Component, LOCALE_ID, computed, inject, input, model, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
+import { presetTermsText } from './upstream/upstream-words';
 import { ApiError, FieldProblem } from '../../api/problem';
 import {
   FormatDescriptor,
@@ -135,6 +136,9 @@ export function upstreamAuthLabel(mode: string): string {
               }
             </div>
             <!-- The registry is offered to every project already (R-UI-191, Q-UI-836): one line, and nothing stops the create. -->
+            @if (termsOf(); as terms) {
+              <p class="hint" data-testid="upstream-terms">{{ terms }}</p>
+            }
             @if (centralOf(); as c) {
               <p class="hint central" data-testid="upstream-central">
                 <ng-container i18n="@@wellknown.central">{{ c.displayName }} is offered to every project as <span class="with-stop"><code translate="no">{{ c.name }}</code>.</span> A virtual repository can list it instead of a remote of your own.</ng-container>&ngsp;<a [routerLink]="virtualLink()" [queryParams]="virtualQuery()" i18n="@@wellknown.central.link">New virtual repository</a>
@@ -689,6 +693,12 @@ export class UpstreamSettings {
       this.detailsOpened() ||
       [...this.fieldErrors().keys()].some((p) => DETAIL_POINTERS.some((d) => p === d || p.startsWith(`${d}/`))),
   );
+
+  /** The terms of the chosen preset's registry, where they bound what the repository may keep (R-TF-018, Q-TF-13). */
+  protected readonly termsOf = computed(() => {
+    const chosen = this.presets().find((p) => this.pressed(p));
+    return chosen ? presetTermsText(chosen.id) : null;
+  });
 
   /** The chosen preset's well-known repository, where it is active and read (R-UI-191); never on the settings page. */
   protected readonly centralOf = computed(() => {

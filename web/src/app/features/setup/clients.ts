@@ -229,6 +229,22 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'terraform.install.init':
     case 'tofu.install.init':
       return text($localize`:@@setup.caption.tf-init2:Run it in the directory of your \`.tf\` files: it installs the modules and providers.`);
+    // A remote repository (R-TF-012 item 5, R-TF-015): the clients install the upstream's providers through its network mirror, under their
+    // origin address, with the credentials of the mirror's host.
+    case 'terraform.configure.mirror':
+    case 'tofu.configure.mirror':
+      return text(
+        $localize`:@@setup.caption.tf-mirror:Installs every provider through this repository's network mirror. Only you can read the file.`,
+      );
+    case 'terraform.install.mirror-provider':
+    case 'tofu.install.mirror-provider':
+      return text($localize`:@@setup.caption.tf-mirror-provider:A provider of the upstream: add the requirement under its own address to one of your \`.tf\` files.`);
+    case 'terraform.install.mirror-required-providers':
+    case 'tofu.install.mirror-required-providers':
+      return text(null);
+    case 'terraform.install.mirror-init':
+    case 'tofu.install.mirror-init':
+      return text($localize`:@@setup.caption.tf-mirror-init:Run it in the directory of your \`.tf\` files: it installs the providers through the mirror.`);
     case 'terraform.publish.module':
     case 'tofu.publish.module':
       return text($localize`:@@setup.caption.tf-publish:Packs the module's directory and uploads it as one version. Replace the marked values.`);

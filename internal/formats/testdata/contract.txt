@@ -588,6 +588,7 @@ formats.SetupData: field Repository string
 formats.SetupData: field RequiresAuth bool
 formats.SetupData: field Username string
 formats.SetupData: field Variant string
+formats.SetupTemplate: field Classes []Class
 formats.SetupTemplate: field Client string
 formats.SetupTemplate: field Examples []string
 formats.SetupTemplate: field File string
@@ -776,6 +777,7 @@ formats.DocumentView: func(*Request) ExposureView
 formats.ExecuteGuide: func(GuideSection, GuideData) (string, error)
 formats.GateNoneFor: func([]GateItem) []GateSubject
 formats.GuideTopics: func() []string
+formats.HostPort: func(string) string
 formats.HostVariable: func(string, string) string
 formats.JoinViews: func(ExposureView, ExposureView) ExposureView
 formats.LeavesOut: func(context.Context, MemberDocument, error) bool
@@ -798,6 +800,7 @@ formats.RepositoryAllowed: func(context.Context, RepoRef) error
 formats.RequiredGuideTopics: func() []string
 formats.ServeRoute: func(Format, http.ResponseWriter, *Request, bool)
 formats.SetupFuncs: func() template.FuncMap
+formats.SetupTemplatesOf: func(Format, Class) []SetupTemplate
 formats.SetupTokenRefs: func() []string
 formats.SignatureFetchLimitsFrom: func(context.Context) SignatureFetchLimits
 formats.SignatureRoleValid: func(string) bool

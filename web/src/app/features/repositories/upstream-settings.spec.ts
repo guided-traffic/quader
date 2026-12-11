@@ -9,6 +9,7 @@ import {
   NUGET_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
+  TERRAFORM_FORMAT,
   sampleUpstreamTestResult,
 } from '../../api/testing/fakes-catalog';
 import {
@@ -446,6 +447,18 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(control(r.root, 'f-remote-url').value).toBe('https://registry-1.docker.io/');
       expect(r.root.querySelector('[role="group"][aria-labelledby="upstream-presets-label"]')).not.toBeNull();
       expect(created(r, OCI_FORMAT)).toEqual({});
+      await expectAccessible(r.root);
+    });
+
+    it("R-TF-018 a Terraform remote offers the Terraform Registry with its terms and the OpenTofu Registry without", async () => {
+      const r = await section(TERRAFORM_FORMAT);
+      expect(presetButtons(r.root).map((b) => text(b))).toEqual(['Terraform Registry', 'OpenTofu Registry']);
+      expect(pressed(r.root)).toEqual(['Terraform Registry']);
+      expect(text(r.root.querySelector('[data-testid="upstream-terms"]')!)).toContain("The Terraform Registry's terms allow its use with Terraform only");
+      presetButtons(r.root).find((b) => text(b) === 'OpenTofu Registry')!.click();
+      await settle(r.fixture);
+      expect(control(r.root, 'f-remote-url').value).toBe('https://registry.opentofu.org/');
+      expect(r.root.querySelector('[data-testid="upstream-terms"]')).toBeNull();
       await expectAccessible(r.root);
     });
 

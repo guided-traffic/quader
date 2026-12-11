@@ -2425,6 +2425,10 @@ type SetupTemplate struct {
 	// the form for a client that reads its output path as a wildcard pattern (PowerShell 5.1's -OutFile, formats/generic.md
 	// Q-GENERIC-19); "" keeps Template for every name. An addition: the version stays (ADR-150, amendment of 2026-12-03).
 	WildcardNameTemplate string
+	// Classes are the classes of repository the template is for, empty for every class, as GuideSection.Classes: the setup and the
+	// guide of a repository render those of its class (formats.SetupTemplatesOf), a remote Terraform repository the block of its
+	// network mirror and a local one its publish (formats/terraform.md R-TF-012, ADR-351). An addition: the version stays.
+	Classes []Class
 }
 
 // SetupData: RegistryURL, Repository, Project and Key (the two halves of Repository, Q-ARCH-420), Endpoint, Variant (the variant of a configure snippet the request asked for, in the
@@ -2441,7 +2445,8 @@ type SetupTemplate struct {
 // that host's base URL has a port other than its scheme's default, "" when none is bound (formats/terraform.md R-TF-012, ADR-346).
 // formats.HostVariable(prefix, host) is the name of the variable Terraform and OpenTofu read a host's token from (TF_TOKEN_<host>:
 // "." as "_", "-" as "__", punycode), "" for a host with a port; formats.SetupFuncs() holds it as the template function hostvar of
-// every setup template and guide section (ADR-346).
+// every setup template and guide section (ADR-346), and formats.HostPort(url) as hostport: a URL's host with its port, the name of a
+// credentials block of Terraform and OpenTofu for a host with a port (ADR-351).
 // An install template that places SetupPackageRef may spell the last segment of the package's name, after its last "/", as
 // SetupPackageLeafRef ("<package-leaf>"): the name a configuration knows the package by, a Terraform provider's local name in
 // required_providers. The API replaces it where it replaces SetupPackageRef, by the segment of the named package or of PackageExample
@@ -2862,7 +2867,8 @@ order (`GuideWhat`, `GuideConfigure`, `GuideAuthenticate`, `GuideInstall`, `Guid
 `GuideLockfiles`, `GuideEndpoint`, `GuideTroubleshooting`) and `RequiredGuideTopics` the ones kit check 8 requires;
 `GuideRepositoryPlaceholder` and `GuideProjectPlaceholder` stand for the key and the project key in a guide that names no repository; `SetupTokenRefs` lists the
 spellings of the token reference in the order the API looks for them; `HostVariable` names the variable a client reads a host's token
-from and `SetupFuncs` gives it to the templates as `hostvar` (ADR-346); `SubjectName` and `SubjectPath` are the catalog's
+from and `SetupFuncs` gives it to the templates as `hostvar` (ADR-346), and `HostPort` as `hostport` (ADR-351); `SetupTemplatesOf`
+are the setup templates of a format for a class (ADR-351); `SubjectName` and `SubjectPath` are the catalog's
 pattern subjects and `KindArtifact`, `KindMetadata`, `KindSearch`, `KindWrite` and `KindOther` its request kinds, under
 the names a format spells; `TierLocal`, `TierRemoteCached` and `TierRemote` are the tiers of a merge part; `Current`,
 `Revalidated` and `Unknown` are the values of `Currency`.

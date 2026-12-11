@@ -113,10 +113,49 @@ header = "Authorization: Bearer ` + formats.SetupTokenRef + `"
 EOF
 `
 
-// SetupTemplates are the snippets of the clients terraform and tofu (R-TF-012): the token of the bound host in the variable of each
-// shell or in the credentials block of the CLI configuration file, the module call and the init that installs it, and the publish.
-// Without a bound host the install step says how a host is bound, and the token, the module and the init are left out.
+// mirrorTemplate appends the provider_installation block of a remote repository to the CLI configuration file (R-TF-012 item 5,
+// R-TF-015): the clients install every provider through the remote's network mirror, under its origin address, and the credentials
+// block of the mirror's host (with its port, which no TF_TOKEN_<host> names) goes with the mirror's documents. The file expands no
+// variable, so the shell writes it and expands the token's reference itself; the file is the reader's alone. A configuration whose
+// providers come from several places adds a direct block with an exclude of its own.
+func mirrorTemplate(file string) string {
+	return `touch ` + file + ` && chmod 600 ` + file + `
+cat >>` + file + ` <<EOF
+provider_installation {
+  network_mirror {
+    url = "{{.RegistryURL}}mirror/v1/"
+  }
+}
+{{if .RequiresAuth}}credentials "{{hostport .RegistryURL}}" {
+  token = "` + formats.SetupTokenRef + `"
+}
+{{end}}EOF
+`
+}
+
+// mirrorProviderBlock is the requirement of a provider of a remote's upstream (R-TF-012, R-TF-019): its origin address is its package
+// name, so the configuration names it unchanged, and the mirror serves it.
+const mirrorProviderBlock = `terraform {
+  required_providers {
+    ` + formats.SetupPackageLeafRef + ` = {
+      source  = "` + formats.SetupPackageRef + `"
+      version = "` + formats.SetupVersionRef + `"
+    }
+  }
+}
+`
+
+// exampleMirrorProvider is the provider the snippets of a remote write where the reader writes their own: one of the Terraform
+// Registry, the default upstream of the format.
+const exampleMirrorProvider = "registry.terraform.io/hashicorp/null"
+
+// SetupTemplates are the snippets of the clients terraform and tofu (R-TF-012). A local repository: the token of the bound host in the
+// variable of each shell or in the credentials block of the CLI configuration file, the module call and the init that installs it,
+// and the publish; without a bound host the install step says how a host is bound, and the token, the module and the init are left
+// out. A remote repository: the provider_installation block of its network mirror with the credentials of its host, a provider's
+// requirement under its origin address, and the init.
 func (Format) SetupTemplates() []formats.SetupTemplate {
+	local, remote := []formats.Class{formats.Local}, []formats.Class{formats.Remote}
 	var out []formats.SetupTemplate
 	for _, c := range []struct{ client, rc string }{{ClientTerraform, "~/.terraformrc"}, {ClientTofu, "~/.tofurc"}} {
 		rc := "terraformrc"
@@ -125,54 +164,70 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 		}
 		out = append(out,
 			formats.SetupTemplate{
-				ID: c.client + ".token-env.configure", Client: c.client, Section: "configure", Lang: "shell",
+				ID: c.client + ".token-env.configure", Client: c.client, Section: "configure", Lang: "shell", Classes: local,
 				Template: tokenEnv("export ", `="`+formats.SetupTokenRef+`"`, "#", true),
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".token-env-powershell.configure", Client: c.client, Section: "configure", Lang: "powershell",
+				ID: c.client + ".token-env-powershell.configure", Client: c.client, Section: "configure", Lang: "powershell", Classes: local,
 				Template: tokenEnv("$env:", ` = "`+formats.SetupTokenRefPS+`"`, "#", false),
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".token-env-cmd.configure", Client: c.client, Section: "configure", Lang: "cmd",
+				ID: c.client + ".token-env-cmd.configure", Client: c.client, Section: "configure", Lang: "cmd", Classes: local,
 				Template: tokenEnv("set ", "="+formats.SetupTokenRefWin, "REM", false),
 			},
 			formats.SetupTemplate{
-				ID: c.client + "." + rc + ".configure", Client: c.client, Section: "configure", Lang: "shell",
+				ID: c.client + "." + rc + ".configure", Client: c.client, Section: "configure", Lang: "shell", Classes: local,
 				Template: credentialsFile(c.rc),
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".module.install", Client: c.client, Section: "install", Lang: "text", File: "main.tf",
+				ID: c.client + ".mirror.configure", Client: c.client, Section: "configure", Lang: "shell", Classes: remote,
+				Template: mirrorTemplate(c.rc),
+			},
+			formats.SetupTemplate{
+				ID: c.client + ".module.install", Client: c.client, Section: "install", Lang: "text", File: "main.tf", Classes: local,
 				Template: moduleBlock, PackageExample: exampleModule,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
+				ID: c.client + ".provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf", Classes: local,
 				Template: providerBlock, PackageExample: exampleProvider,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".init.install", Client: c.client, Section: "install", Lang: "shell",
+				ID: c.client + ".mirror-provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
+				Classes: remote, Template: mirrorProviderBlock, PackageExample: exampleMirrorProvider,
+			},
+			formats.SetupTemplate{
+				ID: c.client + ".init.install", Client: c.client, Section: "install", Lang: "shell", Classes: local,
 				Template: `{{if .BoundHost}}` + c.client + " init\n{{end}}",
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".unbound.install", Client: c.client, Section: "install", Lang: "shell",
+				ID: c.client + ".mirror-init.install", Client: c.client, Section: "install", Lang: "shell", Classes: remote,
+				Template: c.client + " init\n",
+			},
+			formats.SetupTemplate{
+				ID: c.client + ".unbound.install", Client: c.client, Section: "install", Lang: "shell", Classes: local,
 				Template: unboundTemplate,
 			},
 			// The install of one provider version, which its page asks for by the kind its details name (rows.KindProvider): the
 			// requirement alone. A module version's page names the kind module, which no template has, and gets the module call above.
 			formats.SetupTemplate{
 				ID: c.client + ".required-providers.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
-				Kind: rows.KindProvider, Template: providerBlock, PackageExample: exampleProvider,
+				Kind: rows.KindProvider, Classes: local, Template: providerBlock, PackageExample: exampleProvider,
 			},
 			formats.SetupTemplate{
 				ID: c.client + ".provider-unbound.install", Client: c.client, Section: "install", Lang: "shell", Kind: rows.KindProvider,
-				Template: unboundTemplate,
+				Classes: local, Template: unboundTemplate,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".module.publish", Client: c.client, Section: "publish", Lang: "shell", Template: publishTemplate,
+				ID: c.client + ".mirror-required-providers.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
+				Kind: rows.KindProvider, Classes: remote, Template: mirrorProviderBlock, PackageExample: exampleMirrorProvider,
+			},
+			formats.SetupTemplate{
+				ID: c.client + ".module.publish", Client: c.client, Section: "publish", Lang: "shell", Template: publishTemplate, Classes: local,
 				Examples: []string{exampleArchive, exampleDir, exampleModule, exampleVersion},
 			},
 			formats.SetupTemplate{
 				ID: c.client + ".provider.publish", Client: c.client, Section: "publish", Lang: "shell", Template: providerPublishTemplate,
-				Examples: []string{exampleReleaseDir, exampleProvider, exampleProviderVersion},
+				Classes: local, Examples: []string{exampleReleaseDir, exampleProvider, exampleProviderVersion},
 			},
 		)
 	}
@@ -186,16 +241,24 @@ var guideFiles embed.FS
 
 // Guide is the guide of both clients (R-TF-012, api-and-ui.md R-UI-049): what the repository is, the host a module's and a provider's
 // address names, the token, the init, the publish and the answers a client may meet. The token's section is one per client, so that its
-// heading names the client the reader chose; its text is the same for both.
+// heading names the client the reader chose; its text is the same for both. A remote has sections of its own (R-TF-015): the clients
+// reach it through the network mirror of their CLI configuration, not by a host in an address.
 func (Format) Guide() []formats.GuideSection {
+	local := []formats.Class{formats.Local}
+	remote := []formats.Class{formats.Remote}
 	return []formats.GuideSection{
-		{ID: "terraform.what", Topic: formats.GuideWhat, Title: "What this repository is", Markdown: guideText("what")},
-		{ID: "terraform.configure", Topic: formats.GuideConfigure, Title: "Name the registry's host in an address", Markdown: guideText("configure")},
-		{ID: "terraform.authenticate", Topic: formats.GuideAuthenticate, Title: "Give Terraform a token", Markdown: guideText("authenticate"), Clients: []string{ClientTerraform}},
-		{ID: "terraform.authenticate-tofu", Topic: formats.GuideAuthenticate, Title: "Give OpenTofu a token", Markdown: guideText("authenticate"), Clients: []string{ClientTofu}},
-		{ID: "terraform.install", Topic: formats.GuideInstall, Title: "Install a module or a provider", Markdown: guideText("install")},
-		{ID: "terraform.publish", Topic: formats.GuidePublish, Title: "Publish a module or a provider", Markdown: guideText("publish"), Classes: []formats.Class{formats.Local}},
-		{ID: "terraform.troubleshooting", Topic: formats.GuideTroubleshooting, Title: "Troubleshooting", Markdown: guideText("troubleshooting")},
+		{ID: "terraform.what", Topic: formats.GuideWhat, Title: "What this repository is", Markdown: guideText("what"), Classes: local},
+		{ID: "terraform.configure", Topic: formats.GuideConfigure, Title: "Name the registry's host in an address", Markdown: guideText("configure"), Classes: local},
+		{ID: "terraform.authenticate", Topic: formats.GuideAuthenticate, Title: "Give Terraform a token", Markdown: guideText("authenticate"), Classes: local, Clients: []string{ClientTerraform}},
+		{ID: "terraform.authenticate-tofu", Topic: formats.GuideAuthenticate, Title: "Give OpenTofu a token", Markdown: guideText("authenticate"), Classes: local, Clients: []string{ClientTofu}},
+		{ID: "terraform.install", Topic: formats.GuideInstall, Title: "Install a module or a provider", Markdown: guideText("install"), Classes: local},
+		{ID: "terraform.publish", Topic: formats.GuidePublish, Title: "Publish a module or a provider", Markdown: guideText("publish"), Classes: local},
+		{ID: "terraform.troubleshooting", Topic: formats.GuideTroubleshooting, Title: "Troubleshooting", Markdown: guideText("troubleshooting"), Classes: local},
+		{ID: "terraform.remote.what", Topic: formats.GuideWhat, Title: "What a remote repository is", Markdown: guideText("remote-what"), Classes: remote},
+		{ID: "terraform.remote.configure", Topic: formats.GuideConfigure, Title: "Point the clients at the mirror", Markdown: guideText("remote-configure"), Classes: remote},
+		{ID: "terraform.remote.authenticate", Topic: formats.GuideAuthenticate, Title: "Give the client a token", Markdown: guideText("remote-authenticate"), Classes: remote},
+		{ID: "terraform.remote.install", Topic: formats.GuideInstall, Title: "Install a provider", Markdown: guideText("remote-install"), Classes: remote},
+		{ID: "terraform.remote.troubleshooting", Topic: formats.GuideTroubleshooting, Title: "Troubleshooting", Markdown: guideText("remote-troubleshooting"), Classes: remote},
 	}
 }
 

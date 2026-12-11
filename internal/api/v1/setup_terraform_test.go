@@ -15,12 +15,13 @@ import (
 // provider; a host with a port only in the credentials block; an anonymous reader a sentence and no credential; without a bound host the
 // sentence of how a host is bound and the publish, which needs none; a class's guide the sentence of where the host comes from. A module
 // version's install command is the module call; a provider version's, asked for by its kind, the requirement with the provider's type as
-// its local name.
+// its local name. A remote repository: the provider_installation block of its network mirror with the credentials block of the mirror's
+// host and port, a provider's requirement under its origin address and the init; no publish and no bound host's token.
 //
 // Unit: the templates of the format through renderSnippets, no server; milliseconds.
 func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 	const registry = "https://quader.example.com/api/terraform/infra/tf-local/"
-	templates := terraform.Format{}.SetupTemplates()
+	templates := formats.SetupTemplatesOf(terraform.Format{}, formats.Local)
 	renderData := func(client, creds string, data formats.SetupData) map[string]string {
 		t.Helper()
 		ss, err := renderSnippets(setupInput{
@@ -152,4 +153,28 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 			t.Errorf("%s: the install command is %s:\n%s\nwant %s:\n%s", tc.what, id, got, tc.wantID, tc.want)
 		}
 	}
+
+	const remoteURL = "https://quader.example.com:8443/api/terraform/infra/tf-hashicorp/"
+	ss, err := renderSnippets(setupInput{
+		Templates: formats.SetupTemplatesOf(terraform.Format{}, formats.Remote), Client: terraform.ClientTofu, Credentials: credEnv,
+		TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Package: "registry.terraform.io/hashicorp/null", Version: "3.2.4",
+		Data: formats.SetupData{
+			RegistryURL: remoteURL, Repository: "infra/tf-hashicorp", Project: "infra", Key: "tf-hashicorp", Endpoint: "default",
+			RequiresAuth: true, BoundHost: "tf-registry.example.com",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, s := range ss {
+		got[s.ID] = s.Content
+	}
+	want("OpenTofu on a remote", got, map[string]string{
+		"tofu.configure.mirror": "touch ~/.tofurc && chmod 600 ~/.tofurc\ncat >>~/.tofurc <<EOF\nprovider_installation {\n  network_mirror {\n" +
+			"    url = \"" + remoteURL + "mirror/v1/\"\n  }\n}\ncredentials \"quader.example.com:8443\" {\n  token = \"${QUADER_TOKEN}\"\n}\nEOF\n",
+		"tofu.install.mirror-provider": "terraform {\n  required_providers {\n    null = {\n      source  = \"registry.terraform.io/hashicorp/null\"\n" +
+			"      version = \"3.2.4\"\n    }\n  }\n}\n",
+		"tofu.install.mirror-init": "tofu init\n",
+	})
 }

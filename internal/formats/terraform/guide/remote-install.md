@@ -1,0 +1,3 @@
+Run `init` in the directory of the configuration. The client asks the mirror for the versions of each provider, picks the newest one the `version` constraint allows and fetches the zip of the platform it runs on. The mirror lists the registry's versions and every version this repository holds.
+
+`.terraform.lock.hcl` records the `zh:` hash of the zip of every platform of the version and the `h1:` hash of the one installed; commit it, so that every run installs the same bytes. The client names no signing key: the mirror protocol carries none, and Quader checked the signature before it fetched the zip.
