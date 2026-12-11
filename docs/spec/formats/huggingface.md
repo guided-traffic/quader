@@ -477,7 +477,7 @@ The plan states each package's share and what it adds to every leg.
 | PKG-HF-014 | P2 | L3 (the class `virtual`) |
 | PKG-HF-015 | P2 | L3: Quader sends no Xet signal (R-HF-008) |
 | PKG-HF-016 | P2 | not offered: the catalog's companion tool is another product's |
-| PKG-HF-017 | P2 | a model check of Quader's own whose verdict counts under the switch (Q-HF-16) |
+| PKG-HF-017 | P2 | [malware-scanning.md](../malware-scanning.md) R-MAL-044: a model check of Quader's own whose verdict counts under the switch (Q-HF-16) |
 | PKG-HF-018 | P2 | R-HF-003 (the read endpoints) |
 
 ## Changes to other pages
@@ -502,8 +502,9 @@ card on the model page.
 - No client credential leaves Quader: Quader never redirects a client, and the upstream's token never reaches the CDN (R-HF-009).
 - Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
   as the upstream sent it over TLS, as every remote's metadata is (R-REPO-041).
-- Weight files in pickle form can carry code that runs when they are loaded; the malware scanning does not check them
-  ([H-2929](../malware-scanning.md#h-2929--model-weight-files-are-not-checked-for-code-they-run-when-loaded)).
+- Weight files in pickle form can carry code that runs when they are loaded; the model check of the malware scanning reads every
+  import and finds one outside what weights need
+  ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)).
 
 ## Decisions
 
@@ -726,7 +727,7 @@ Status: **Decided by the owner on 2026-12-10** (the plan's question 1, his choic
 
 ClamAV does not open a weight file above `malware.scanner.max_file_size` (1 GiB) and does not scan one above `malware.max_size` (4 GiB),
 so under **Only checked artifacts can be downloaded** a remote of models does not work; and it does not read the one way a weight file
-carries code, a pickle that imports functions it calls on load ([H-2929](../malware-scanning.md#h-2929--model-weight-files-are-not-checked-for-code-they-run-when-loaded)).
+carries code, a pickle that imports functions it calls on load (H-2929 of [malware-scanning.md](../malware-scanning.md), closed).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -736,7 +737,8 @@ carries code, a pickle that imports functions it calls on load ([H-2929](../malw
 
 **Choice:** (b), package HF-6 of [huggingface-plan.md](../../projektplan/plans/huggingface-plan.md).
 
-**Applied in the spec:** PKG-HF-017 above; H-2929 closes when it is built.
+**Applied in the spec:** PKG-HF-017 above; [malware-scanning.md](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)
+R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11 (package HF-6), which close H-2929.
 
 ## What this does not cover
 

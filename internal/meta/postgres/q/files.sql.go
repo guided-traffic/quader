@@ -279,6 +279,9 @@ SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.
        COALESCE(ms.scanner, '')::text AS malware_scanner,
        COALESCE(ms.engine_version, '')::text AS malware_engine_version,
        COALESCE(ms.scanner_instance, '')::text AS malware_scanner_instance,
+       COALESCE(ms.model_check, '')::text AS malware_model_check,
+       COALESCE(ms.model_format, '')::text AS malware_model_format,
+       COALESCE(ms.model_finding, '')::text AS malware_model_finding,
        ms.rank_base AS malware_rank_base,
        COALESCE(ms.downloads_since, 0)::bigint AS malware_downloads_since,
        COALESCE(ms.requested, '')::text AS malware_requested,
@@ -430,6 +433,9 @@ type GetLiveItemRow struct {
 	MalwareScanner         string
 	MalwareEngineVersion   string
 	MalwareScannerInstance string
+	MalwareModelCheck      string
+	MalwareModelFormat     string
+	MalwareModelFinding    string
 	MalwareRankBase        pgtype.Timestamptz
 	MalwareDownloadsSince  int64
 	MalwareRequested       string
@@ -560,6 +566,9 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.MalwareScanner,
 			&i.MalwareEngineVersion,
 			&i.MalwareScannerInstance,
+			&i.MalwareModelCheck,
+			&i.MalwareModelFormat,
+			&i.MalwareModelFinding,
 			&i.MalwareRankBase,
 			&i.MalwareDownloadsSince,
 			&i.MalwareRequested,

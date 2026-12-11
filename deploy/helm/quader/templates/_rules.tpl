@@ -256,12 +256,12 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     description: The worker died during the run (killed for its memory, lost with its node) and the reaper ended the attempt once its lease ran out (R-ARCH-016, R-VULN-024). Such a run records no failure, so QuaderVulnerabilitySyncFailing stays silent (H-523). Look at the worker pods' restarts and their last state (OOMKilled), and at their memory against the full import of the largest ecosystem.
 {{- if include "quader.malwareOn" . }}
 - alert: QuaderMalwareFound
-  expr: sum(increase(quader_malware_scans_total{ {{ $ns }},result="infected" }[1h])) > 0
+  expr: sum(increase(quader_malware_scans_total{ {{ $ns }},result=~"infected|malicious" }[1h])) > 0
   labels:
     severity: warning
   annotations:
     summary: A stored file was found to hold malware within the last hour.
-    description: The security dashboard lists the file with the signature ClamAV named, and its downloads are refused (R-MAL-002, R-MAL-024). An auditor looks at it there and releases a false find; the audit event malware.found names the blob and its repository.
+    description: The security dashboard lists the file with the signature ClamAV or Quader's model check named, and its downloads are refused (R-MAL-002, R-MAL-024, R-MAL-044). An auditor looks at it there and releases a false find; the audit event malware.found names the blob and its repository.
 - alert: QuaderMalwareDatabaseStale
   expr: max(quader_malware_database_age_seconds{ {{ $ns }} }) > {{ $malwareStale }}
   for: 1h

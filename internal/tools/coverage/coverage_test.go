@@ -67,12 +67,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// RMT-027 and ART-044. The chart view of formats/oci.md (R-OCI-042) lists the P1 entry PKG-OCI-018. formats/huggingface.md (R-HF-001
 	// to R-HF-017, block L's L1) lists the P2 entries PKG-HF-001 to PKG-HF-004, PKG-HF-006 to PKG-HF-009, PKG-HF-012, PKG-HF-013 and
 	// PKG-HF-018. formats/terraform.md (R-TF-001 to R-TF-021, the Terraform registry's specification of 2026-12-10) lists 15 P2
-	// entries of PKG-TF-*.
+	// entries of PKG-TF-*. The model check of malware-scanning.md (R-MAL-044) lists the Later entry PKG-HF-017.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 350},
 		prioP2:    {884, 86},
-		prioLater: {374, 2},
+		prioLater: {374, 3},
 		prioOut:   {72, 0},
 	}
 	t.Run("E0.8 catalog counts per priority", func(t *testing.T) {
@@ -93,11 +93,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 833 {
-			t.Errorf("listed entries: got %d, want 833", got)
+		if got := m.countSpecified(m.Features); got != 834 {
+			t.Errorf("listed entries: got %d, want 834", got)
 		}
-		if got := m.countOpen(m.Features); got != 1406 {
-			t.Errorf("not listed entries: got %d, want 1406", got)
+		if got := m.countOpen(m.Features); got != 1405 {
+			t.Errorf("not listed entries: got %d, want 1405", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -266,8 +266,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1513 since the Terraform registry is specified (R-TF-001 to R-TF-021 and the download grant R-EP-021, 22 P2 requirements,
 		// not built; the owner's decision of 2026-12-10).
 		// 1514 since what a pipeline writes is marked as the pipeline's (R-TFP-013, P1; the owner, 2026-12-10).
-		if len(m.Reqs) != 1514 || count[prioMVP] != 753 || count[prioP1] != 681 || count[prioP2] != 79 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1514 (753, 681, 79)",
+		// 1515 since a model file is checked by Quader's own model check (R-MAL-044, P1; the owner, 2026-12-10).
+		if len(m.Reqs) != 1515 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 79 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1515 (753, 682, 79)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

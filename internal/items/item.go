@@ -125,6 +125,9 @@ func malwareVerdict(d blob.Digest, r q.GetLiveItemRow) malware.Verdict {
 		v.Scanner, v.Engine, v.ScannerInstance = r.MalwareScanner, r.MalwareEngineVersion, r.MalwareScannerInstance
 		v.RankBase, v.DownloadsSince, v.Requested = r.MalwareRankBase.Time.UTC(), r.MalwareDownloadsSince, malware.Requested(r.MalwareRequested)
 		v.EngineBehind = r.MalwareEngineBehind
+		v.Model = malware.ModelCheck{
+			Verdict: malware.ModelVerdict(r.MalwareModelCheck), Format: malware.ModelFormat(r.MalwareModelFormat), Finding: r.MalwareModelFinding,
+		}
 	}
 	if r.MalwareReleased {
 		v.Release = &malware.Release{

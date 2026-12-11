@@ -43235,8 +43235,8 @@ components:
       type: object
       additionalProperties: false
       required: [state, scannedAt, database, databaseBuiltAt, signature, part, reason, limit, limitValue, released, releasedBy, releasedAt,
-        refused, waiting, queuedSince, scanner, engine, scannerInstance, age, pressure, due, nextCheckInDays, downloadsSince, files,
-        currentFiles, partsNotStored, decidedBy]
+        refused, waiting, queuedSince, scanner, engine, scannerInstance, modelCheck, age, pressure, due, nextCheckInDays, downloadsSince,
+        files, currentFiles, partsNotStored, decidedBy]
       description: |
         The member `malware` of an answer that lists or shows an artifact as one unit (R-MAL-039): a package (its newest visible version),
         a version, an image tag, a package that depends on another (its version that does), a remote's stored version and the download
@@ -43290,13 +43290,20 @@ components:
           format: date-time
         scanner:
           type: [string, "null"]
-          description: The unit that made the verdict, `malware-scanner-clamav` (R-MAL-036); null for a verdict that names none.
+          description: |
+            The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
+            decided it (R-MAL-044); null for a verdict that names none.
         engine:
           type: [string, "null"]
           description: The ClamAV version the scanner stated in its answer (`1.5.5`), shown for information only (H-2404).
         scannerInstance:
           type: [string, "null"]
           description: The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131).
+        modelCheck:
+          description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareModelCheck"
+            - type: "null"
         age:
           description: How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use.
           oneOf:
@@ -43395,6 +43402,25 @@ components:
     MalwareFindState:
       type: string
       enum: [infected, unscannable, failed]
+    MalwareModelCheck:
+      type: object
+      additionalProperties: false
+      required: [result, format, finding]
+      description: |
+        What Quader's model check found in a model file (R-MAL-044), whichever check decided the verdict: `clean`, `malicious` (a pickle
+        imports a name outside the list of what weights need), or `unreadable` (the file could not be read to its end).
+      properties:
+        result:
+          type: string
+          enum: [clean, malicious, unreadable]
+        format:
+          type: string
+          enum: [pickle, pytorch_zip, safetensors, gguf]
+        finding:
+          type: [string, "null"]
+          description: |
+            The import outside the list of a `malicious` file (`posix.system`), or why an `unreadable` one could not be read to its end:
+            `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as markup.
     MalwareLimit:
       type: string
       enum: [max_scan_size, max_file_size, max_stream_length, max_recursion, max_files, max_scan_time, mail_structure, max_uncompressed_size, max_entries, unpack_depth, unreadable_content, other]
@@ -43903,7 +43929,7 @@ components:
       type: object
       additionalProperties: false
       required: [state, scannedAt, database, databaseBuiltAt, signature, part, reason, limit, limitValue, released, releasedBy, releasedAt, refused, waiting, queuedSince,
-        scanner, engine, scannerInstance, age, pressure, due, nextCheckInDays, downloadsSince]
+        scanner, engine, scannerInstance, modelCheck, age, pressure, due, nextCheckInDays, downloadsSince]
       description: |
         The member `malware` of a stored file (R-MAL-022, R-MAL-024): the verdict of its blob, the release that passes it and
         whether the gate refuses it in the file's repository now. Absent for a generated item and while the scanning is off.
@@ -43968,13 +43994,20 @@ components:
           description: "`waiting: queued`: when the file's row was written; null otherwise and before discovery has reached the file."
         scanner:
           type: [string, "null"]
-          description: The unit that made the verdict, `malware-scanner-clamav` (R-MAL-036); null for a verdict that names none.
+          description: |
+            The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
+            decided it (R-MAL-044); null for a verdict that names none.
         engine:
           type: [string, "null"]
           description: The ClamAV version the scanner stated in its answer (`1.5.5`), shown for information only (H-2404).
         scannerInstance:
           type: [string, "null"]
           description: The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131).
+        modelCheck:
+          description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareModelCheck"
+            - type: "null"
         age:
           description: How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use.
           oneOf:

@@ -4654,6 +4654,41 @@ second rendering for the internet); a link to an external site (air-gapped insta
 **Revisit condition:** the owner wants the internet site on his own cluster (`--role docs` becomes a small package then), or the
 documentation needs content per installation.
 
+### ADR-359 · A model file is checked by Quader's own model check beside ClamAV
+
+**Status:** Decided by the owner on 2026-12-10
+([formats/huggingface.md](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts)
+Q-HF-16 (b)); the form by the development agent
+([Q-MAL-143](spec/malware-scanning.md#q-mal-143--the-model-checks-verdict-counts-beside-clamavs) to
+[Q-MAL-146](spec/malware-scanning.md#q-mal-146--the-list-is-what-pytorchs-weights-loader-allows-and-numpys-arrays),
+[R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It builds
+package HF-6 of block L.
+
+**Context.** ClamAV does not open a file above `malware.scanner.max_file_size` (1 GiB) and is not called for one above `malware.max_size`
+(4 GiB), so under **Only checked artifacts can be downloaded** a remote of models did not work. And a model file in pickle form runs
+what its pickle imports when it is loaded, which ClamAV's signatures describe for few files.
+
+**Decision.**
+- A check of Quader's own, `malware-model-check`, in the worker beside each call of ClamAV: it recognises a PyTorch archive, a pickle,
+  a GGUF and a safetensors file by their first bytes, walks every pickle's opcodes once with bounded memory, and reads the two headers
+  whole and bounded.
+- An import outside the list of what weights need (what `torch.load(weights_only=True)` allows, and numpy's arrays) is `malicious`; a
+  model file it cannot read to its end is `unreadable`.
+- Its verdict and ClamAV's become one row by a fixed table: either unit's find is `infected`; a model file above ClamAV's limits that the
+  check read whole is `clean`; an unreadable one under ClamAV's `clean` is `unscannable` `model_unreadable`. Its own word is kept in three
+  columns beside the verdict and answered as `modelCheck`.
+
+**Consequences.** The switch works for model remotes; a model file is judged by what makes it dangerous. A file that holds an object
+besides weights (a pickled `TrainingArguments`) is refused while the scanning is on until an auditor releases it. The parser reads
+untrusted bytes in the worker. The model check's gaps are [H-3060 to H-3062](security/malware-scanning.md#what-this-does-not-cover).
+
+**Alternatives considered.** ClamAV alone (the switch and model remotes exclude each other); the format's weight files exempt from the
+switch (the gap the switch closes); a tool of another project in a pod of its own (one more image and pod for a parser of about 1,500
+lines, and its own list to trust); a deny list of known code runners (never complete, Q-MAL-146).
+
+**Spec:** [malware-scanning.md](spec/malware-scanning.md) R-MAL-044, R-MAL-002, R-MAL-003, R-MAL-008, R-MAL-013, R-MAL-026;
+[security/malware-scanning.md](security/malware-scanning.md#the-model-check-a-model-files-code-read-by-quader-itself).
+
 ## Design invariants
 
 The invariants of [spec/README.md](spec/README.md#design-invariants) are the baseline every spec
@@ -13472,7 +13507,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-13](spec/formats/huggingface.md#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts) | The setup names the endpoint and the token, no timeouts | Decided by the development agent | (a); the guide names `HF_HUB_DOWNLOAD_TIMEOUT` under troubleshooting. | — |
 | [Q-HF-14](spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp) | The e2e clients are `hf` and llama.cpp | Decided by the development agent | (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp | — |
 | [Q-HF-15](spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account) | A gated model is read with the remote's one Hub account | Decided by the owner on 2026-12-10 | (a) The remote's token; every reader reads what its account accepted | — |
-| [Q-HF-16](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts) | A model file is checked by a check of Quader's own, whose verdict counts | Decided by the owner on 2026-12-10 | (b), package HF-6 of [huggingface-plan.md](projektplan/plans/huggingface-plan.md). | — |
+| [Q-HF-16](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts) | A model file is checked by a check of Quader's own, whose verdict counts | Decided by the owner on 2026-12-10 | (b), package HF-6 of [huggingface-plan.md](projektplan/plans/huggingface-plan.md). | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
 
 </details>
 
@@ -13592,10 +13627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-115 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+119 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 115 questions</summary>
+<summary>Q-MAL: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13714,6 +13749,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-140](spec/malware-scanning.md#q-mal-140--a-badge-says-unchecked-whatever-the-unit-waits-for) | A badge says Unchecked whatever the unit waits for | Decided by the development agent on 2026-12-01 (the status badges' package 1) | (a) **Unchecked** with the hourglass, neutral, for every unit that waits | — |
 | [Q-MAL-141](spec/malware-scanning.md#q-mal-141--a-verdict-of-an-older-engine-gains-a-sixth-of-the-cycle) | A verdict of an older engine gains a sixth of the cycle | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A fixed term while the verdict's engine is older than the scanners': a sixth of the cycle, 5 days under the defaults | [ADR-310](#adr-310--rescans-are-ranked-by-scan-pressure-with-the-floor-of-what-was-downloaded-lately) |
 | [Q-MAL-142](spec/malware-scanning.md#q-mal-142--an-updater-away-for-a-rollout-is-asked-again-not-recorded) | An updater away for a rollout is asked again, not recorded | Decided by the development agent on 2026-12-05 | (a) with nine attempts. | — |
+| [Q-MAL-143](spec/malware-scanning.md#q-mal-143--the-model-checks-verdict-counts-beside-clamavs) | The model check's verdict counts beside ClamAV's | Decided by the development agent on 2026-12-11 | (a) One row, combined by a fixed table | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
+| [Q-MAL-144](spec/malware-scanning.md#q-mal-144--the-model-check-is-named-by-what-it-is) | The model check is named by what it is | Decided by the development agent on 2026-12-11 | (a) `malware-model-check` | — |
+| [Q-MAL-145](spec/malware-scanning.md#q-mal-145--a-safetensors-or-gguf-file-is-walked-as-a-pickle-too) | A safetensors or GGUF file is walked as a pickle too | Decided by the development agent on 2026-12-11 | (a) Every safetensors and GGUF file is also walked as a pickle from its first byte; an import outside the list makes it `malicious`, a walk that fails says nothing | — |
+| [Q-MAL-146](spec/malware-scanning.md#q-mal-146--the-list-is-what-pytorchs-weights-loader-allows-and-numpys-arrays) | The list is what PyTorch's weights loader allows, and numpy's arrays | Decided by the development agent on 2026-12-11 | (a) The globals `torch.load(weights_only=True)` allows (torch 2.10), and numpy's reconstruction of an array, its dtype and its scalar under numpy 1's and 2's module names | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
 
 </details>
 

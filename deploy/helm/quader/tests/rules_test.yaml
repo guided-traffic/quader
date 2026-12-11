@@ -285,8 +285,8 @@ tests:
   - name: QuaderMalwareFound fires on an infected verdict and is quiet an hour later
     interval: 1m
     input_series:
-      - {series: 'quader_malware_scans_total{namespace="default",result="clean",pod="w1"}', values: '0+3x180'}
-      - {series: 'quader_malware_scans_total{namespace="default",result="infected",pod="w1"}', values: '0x10 1x170'}
+      - {series: 'quader_malware_scans_total{namespace="default",scanner="malware-scanner-clamav",result="clean",pod="w1"}', values: '0+3x180'}
+      - {series: 'quader_malware_scans_total{namespace="default",scanner="malware-scanner-clamav",result="infected",pod="w1"}', values: '0x10 1x170'}
     alert_rule_test:
       - {eval_time: 5m, alertname: QuaderMalwareFound, exp_alerts: []}
       - eval_time: 20m
@@ -295,8 +295,22 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations:
               summary: A stored file was found to hold malware within the last hour.
-              description: The security dashboard lists the file with the signature ClamAV named, and its downloads are refused (R-MAL-002, R-MAL-024). An auditor looks at it there and releases a false find; the audit event malware.found names the blob and its repository.
+              description: The security dashboard lists the file with the signature ClamAV or Quader's model check named, and its downloads are refused (R-MAL-002, R-MAL-024, R-MAL-044). An auditor looks at it there and releases a false find; the audit event malware.found names the blob and its repository.
       - {eval_time: 150m, alertname: QuaderMalwareFound, exp_alerts: []}
+
+  - name: QuaderMalwareFound fires on a malicious model file the model check found
+    interval: 1m
+    input_series:
+      - {series: 'quader_malware_scans_total{namespace="default",scanner="malware-model-check",result="malicious",pod="w1"}', values: '0x10 1x50'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: QuaderMalwareFound, exp_alerts: []}
+      - eval_time: 20m
+        alertname: QuaderMalwareFound
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: A stored file was found to hold malware within the last hour.
+              description: The security dashboard lists the file with the signature ClamAV or Quader's model check named, and its downloads are refused (R-MAL-002, R-MAL-024, R-MAL-044). An auditor looks at it there and releases a false find; the audit event malware.found names the blob and its repository.
 
   # --- QuaderMalwareDatabaseStale ----------------------------------------------------------------------------
   - name: QuaderMalwareDatabaseMissing fires when no worker has had a database for two hours

@@ -1296,6 +1296,9 @@ type MalwareScan struct {
 	Requested       pgtype.Text
 	Rank            float64
 	EngineBehind    bool
+	ModelCheck      pgtype.Text
+	ModelFormat     pgtype.Text
+	ModelFinding    pgtype.Text
 }
 
 type MalwareSetting struct {

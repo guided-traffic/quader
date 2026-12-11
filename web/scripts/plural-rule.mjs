@@ -22,6 +22,8 @@ const LOOKBACK = 15;
  */
 export const NO_COUNT = new Map([
   ['guides.format.heading', "a format's name, no count"],
+  ['malware.model.malicious', "a model file's form (pickle, safetensors), no count"],
+  ['malware.model.clean-pickle', "a model file's form (pickle, safetensors), no count"],
   ['key-failure.security', 'a host name, no count'],
   ['ns.description.project', "a format's name, no count"],
   ['ns.description.all', "a format's name, no count"],

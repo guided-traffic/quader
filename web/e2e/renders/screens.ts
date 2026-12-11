@@ -54,7 +54,7 @@ import { gradedPackage, manyVersionsPackage, publicGradedPackage, runtimeEndedPa
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
-import { malwarePackage, quarantine, sharedBytes } from './malware';
+import { malwarePackage, modelFiles, quarantine, sharedBytes } from './malware';
 import { fileHits, fileSuggestions, installerSha256 } from './search-files';
 import { createHash } from 'node:crypto';
 import { widestRow } from './version-widths';
@@ -4936,6 +4936,11 @@ export const screens: readonly Screen[] = [
   },
   { id: 'malware-marks-folder', path: `${P}/repositories/assets/files/${quarantine}`, kinds: ['plain'], walk: markedFolder, de: true },
   { id: 'malware-marks-file', path: `${P}/repositories/assets/files/${quarantine}/design-system-2.8.0.tar.gz`, kinds: ['plain'], walk: markedFile, de: true },
+  // A model file's page (R-MAL-044): a find of the model check, a file it decided above ClamAV's limits, and one ClamAV decided with the
+  // model check's word beside it.
+  { id: 'malware-marks-model-found', path: `${P}/repositories/assets/files/${quarantine}/${modelFiles.found}`, kinds: ['plain'], walk: markedFile, de: true },
+  { id: 'malware-marks-model-large', path: `${P}/repositories/assets/files/${quarantine}/${modelFiles.large}`, kinds: ['plain'], walk: markedFile, de: true },
+  { id: 'malware-marks-model-weights', path: `${P}/repositories/assets/files/${quarantine}/${modelFiles.weights}`, kinds: ['plain'], walk: markedFile },
   { id: 'package-version-malware', path: `${ver(P, malwarePackage, '2.3.0')}?tab=files`, kinds: ['plain'], walk: malwareVersions, tables: 'quader-data-table.version-files' },
   // A version whose Go program passed the scan-size limit (Q-MAL-105, Q-MAL-106): the banner names the limit, the cell its value and,
   // unfolded, the scanner's own name of it and the member; in German too.

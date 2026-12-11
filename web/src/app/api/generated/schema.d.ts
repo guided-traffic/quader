@@ -20814,12 +20814,17 @@ export interface components {
             waiting: components["schemas"]["MalwareWaiting"] | null;
             /** Format: date-time */
             queuedSince: string | null;
-            /** @description The unit that made the verdict, `malware-scanner-clamav` (R-MAL-036); null for a verdict that names none. */
+            /**
+             * @description The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
+             *     decided it (R-MAL-044); null for a verdict that names none.
+             */
             scanner: string | null;
             /** @description The ClamAV version the scanner stated in its answer (`1.5.5`), shown for information only (H-2404). */
             engine: string | null;
             /** @description The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131). */
             scannerInstance: string | null;
+            /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran. */
+            modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
             age: components["schemas"]["MalwareAge"] | null;
             /**
@@ -20907,6 +20912,21 @@ export interface components {
         };
         /** @enum {string} */
         MalwareFindState: "infected" | "unscannable" | "failed";
+        /**
+         * @description What Quader's model check found in a model file (R-MAL-044), whichever check decided the verdict: `clean`, `malicious` (a pickle
+         *     imports a name outside the list of what weights need), or `unreadable` (the file could not be read to its end).
+         */
+        MalwareModelCheck: {
+            /** @enum {string} */
+            result: "clean" | "malicious" | "unreadable";
+            /** @enum {string} */
+            format: "pickle" | "pytorch_zip" | "safetensors" | "gguf";
+            /**
+             * @description The import outside the list of a `malicious` file (`posix.system`), or why an `unreadable` one could not be read to its end:
+             *     `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as markup.
+             */
+            finding: string | null;
+        };
         /**
          * @description The bound an `unscannable` `limits_exceeded` verdict passed, by its purpose (R-MAL-008, Q-MAL-105). clamd's: `max_scan_size`
          *     (what it reads of one part, archives inside included; `malware.scanner.max_scan_size`), `max_file_size` (one file inside a
@@ -21289,12 +21309,17 @@ export interface components {
              * @description `waiting: queued`: when the file's row was written; null otherwise and before discovery has reached the file.
              */
             queuedSince: string | null;
-            /** @description The unit that made the verdict, `malware-scanner-clamav` (R-MAL-036); null for a verdict that names none. */
+            /**
+             * @description The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
+             *     decided it (R-MAL-044); null for a verdict that names none.
+             */
             scanner: string | null;
             /** @description The ClamAV version the scanner stated in its answer (`1.5.5`), shown for information only (H-2404). */
             engine: string | null;
             /** @description The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131). */
             scannerInstance: string | null;
+            /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran. */
+            modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
             age: components["schemas"]["MalwareAge"] | null;
             /**

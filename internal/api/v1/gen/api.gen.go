@@ -4402,6 +4402,51 @@ func (e MalwareLimit) Valid() bool {
 	}
 }
 
+// Defines values for MalwareModelCheckFormat.
+const (
+	Gguf        MalwareModelCheckFormat = "gguf"
+	Pickle      MalwareModelCheckFormat = "pickle"
+	PytorchZip  MalwareModelCheckFormat = "pytorch_zip"
+	Safetensors MalwareModelCheckFormat = "safetensors"
+)
+
+// Valid indicates whether the value is a known member of the MalwareModelCheckFormat enum.
+func (e MalwareModelCheckFormat) Valid() bool {
+	switch e {
+	case Gguf:
+		return true
+	case Pickle:
+		return true
+	case PytorchZip:
+		return true
+	case Safetensors:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MalwareModelCheckResult.
+const (
+	MalwareModelCheckResultClean      MalwareModelCheckResult = "clean"
+	MalwareModelCheckResultMalicious  MalwareModelCheckResult = "malicious"
+	MalwareModelCheckResultUnreadable MalwareModelCheckResult = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the MalwareModelCheckResult enum.
+func (e MalwareModelCheckResult) Valid() bool {
+	switch e {
+	case MalwareModelCheckResultClean:
+		return true
+	case MalwareModelCheckResultMalicious:
+		return true
+	case MalwareModelCheckResultUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MalwareQueueLane.
 const (
 	MalwareLaneAsked    MalwareQueueLane = "asked"
@@ -19171,6 +19216,22 @@ type MalwareLanes struct {
 // whose window is above 64 MiB, a tar or an `ar` archive that breaks off). The scanner's own name of what tripped is `signature`.
 type MalwareLimit string
 
+// MalwareModelCheck What Quader's model check found in a model file (R-MAL-044), whichever check decided the verdict: `clean`, `malicious` (a pickle
+// imports a name outside the list of what weights need), or `unreadable` (the file could not be read to its end).
+type MalwareModelCheck struct {
+	// Finding The import outside the list of a `malicious` file (`posix.system`), or why an `unreadable` one could not be read to its end:
+	// `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as markup.
+	Finding *string                 `json:"finding"`
+	Format  MalwareModelCheckFormat `json:"format"`
+	Result  MalwareModelCheckResult `json:"result"`
+}
+
+// MalwareModelCheckFormat defines model for MalwareModelCheck.Format.
+type MalwareModelCheckFormat string
+
+// MalwareModelCheckResult defines model for MalwareModelCheck.Result.
+type MalwareModelCheckResult string
+
 // MalwareOldestCheck defines model for MalwareOldestCheck.
 type MalwareOldestCheck struct {
 	// Age How current the check is; null while no set is in use.
@@ -19405,6 +19466,9 @@ type MalwareStatus struct {
 	// bound the fingerprint does not hold.
 	LimitValue *int64 `json:"limitValue"`
 
+	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+	ModelCheck *MalwareModelCheck `json:"modelCheck"`
+
 	// NextCheckInDays The whole days until the check is due, assuming the signatures in use get about one day newer each day, sooner the more the
 	// file is downloaded; 0 while it is due; null when no check is expected that way (no verdict, no set in use, a stale set, a
 	// `too_large` verdict no request names).
@@ -19434,7 +19498,8 @@ type MalwareStatus struct {
 	ReleasedBy *string    `json:"releasedBy"`
 	ScannedAt  *time.Time `json:"scannedAt"`
 
-	// Scanner The unit that made the verdict, `malware-scanner-clamav` (R-MAL-036); null for a verdict that names none.
+	// Scanner The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
+	// decided it (R-MAL-044); null for a verdict that names none.
 	Scanner *string `json:"scanner"`
 
 	// ScannerInstance The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131).
@@ -19489,6 +19554,9 @@ type MalwareSummary struct {
 	Limit      *MalwareLimit `json:"limit"`
 	LimitValue *int64        `json:"limitValue"`
 
+	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+	ModelCheck *MalwareModelCheck `json:"modelCheck"`
+
 	// NextCheckInDays The whole days until the check is due, assuming the signatures in use get about one day newer each day, sooner the more the
 	// file is downloaded; 0 while it is due; null when no check is expected that way (no verdict, no set in use, a stale set, a
 	// `too_large` verdict no request names).
@@ -19512,7 +19580,8 @@ type MalwareSummary struct {
 	ReleasedBy  *string    `json:"releasedBy"`
 	ScannedAt   *time.Time `json:"scannedAt"`
 
-	// Scanner The unit that made the verdict, `malware-scanner-clamav` (R-MAL-036); null for a verdict that names none.
+	// Scanner The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
+	// decided it (R-MAL-044); null for a verdict that names none.
 	Scanner *string `json:"scanner"`
 
 	// ScannerInstance The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131).

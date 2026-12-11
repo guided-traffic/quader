@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 833 specified, 1,406 open. 1,514 spec requirements:
-849 cover catalog features, 665 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 834 specified, 1,405 open. 1,515 spec requirements:
+850 cover catalog features, 665 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -71,7 +71,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Git LFS format](#git-lfs-format-pkg-lfs) | `PKG-LFS` | 9 | – | 0 | 9 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 0 | 24 |
 | [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 0 | 18 |
-| [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 11 | 7 |
+| [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 12 | 6 |
 | [LuaRocks package format](#luarocks-package-format-pkg-lua) | `PKG-LUA` | 18 | – | 0 | 18 |
 | [Nix package format](#nix-package-format-pkg-nix) | `PKG-NIX` | 20 | – | 0 | 20 |
 | [Opkg package format](#opkg-package-format-pkg-opkg) | `PKG-OPKG` | 8 | – | 0 | 8 |
@@ -2526,10 +2526,10 @@ Catalog page: [formats/hex.md](../features/formats/hex.md) · specified by prior
 
 ## Hugging Face models and datasets (PKG-HF)
 
-Catalog page: [formats/huggingface.md](../features/formats/huggingface.md) · specified by priority: P2 11 of 15 · Later 0 of 3
+Catalog page: [formats/huggingface.md](../features/formats/huggingface.md) · specified by priority: P2 11 of 15 · Later 1 of 3
 
 <details>
-<summary>18 features: 11 specified, 7 open</summary>
+<summary>18 features: 12 specified, 6 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -2549,7 +2549,7 @@ Catalog page: [formats/huggingface.md](../features/formats/huggingface.md) · sp
 | PKG-HF-014 | Virtual repositories | P2 | open | – |
 | PKG-HF-015 | Xet large-file protocol | P2 | open | – |
 | PKG-HF-016 | Companion CLI download and upload with build metadata | P2 | open | – |
-| PKG-HF-017 | Model scanning and upstream curation | Later | open | – |
+| PKG-HF-017 | Model scanning and upstream curation | Later | specified | [R-MAL-044](../spec/malware-scanning.md) |
 | PKG-HF-018 | Hub API endpoints used by the supported clients | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-008](../spec/formats/huggingface.md), [R-HF-010](../spec/formats/huggingface.md) |
 
 </details>
