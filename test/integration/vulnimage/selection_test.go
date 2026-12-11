@@ -177,8 +177,8 @@ func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t 
 	s := newSelection(t)
 	images, attestations := s.multiPlatform("library/ubuntu")
 	// The row an attestation got before the selection left it out.
-	s.st.Exec(`INSERT INTO vuln_image_scan (repo_id, name, digest, state, attempts, error_code, error_detail, not_before)
-		VALUES ($1, 'library/ubuntu', decode($2, 'hex'), 'failed', 1, 'layer_format', 'a layer is not a tar stream', now() + interval '25 days')`,
+	s.st.Exec(`INSERT INTO vuln_image_scan (repo_id, name, digest, tool, state, attempts, error_code, error_detail, not_before)
+		VALUES ($1, 'library/ubuntu', decode($2, 'hex'), 'trivy', 'failed', 1, 'layer_format', 'a layer is not a tar stream', now() + interval '25 days')`,
 		s.repoID, strings.TrimPrefix(attestations[0], "sha256:"))
 
 	if _, err := s.images.Discover(t.Context(), 0, 100); err != nil {

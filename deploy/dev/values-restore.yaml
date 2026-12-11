@@ -81,9 +81,10 @@ config:
         mode: "off"
     images:
       enabled: false
-  # The image scanning's database is not fetched on a schedule either, as in values-dev.yaml (R-VULN-044).
+  # The image scanning's database is not fetched on a schedule either, as in values-dev.yaml (R-VULN-044, R-VULN-057).
   maintenance:
     tasks:
+      vuln-sync-grype-db: {enabled: false, schedule: "53 */6 * * *"}
       vuln-sync-trivy-db: {enabled: false, schedule: "23 */6 * * *"}
   # The malware scanning off, as in values-dev.yaml: the binary's default is on (internal/config/malware.go), and this file is the
   # restore drill's only values, so without the key the drill ran ClamAV and its updater, which fetches ClamAV's real database from

@@ -40,6 +40,11 @@ else
 fi
 CGO_ENABLED=0 go build -trimpath -o "$bin" ./cmd/quader
 CGO_ENABLED=0 go build -trimpath -o "$idp" ./test/devidp/cmd/devidp
+# Grype's program of the image scanner (cmd/quader-grype, its own module), built for this machine as the release image builds it for
+# Linux (ADR-373); scanners.sh names it as vulnerabilities.images.binary.
+if [ "${UI_SCANNERS:-1}" != 0 ]; then
+  CGO_ENABLED=0 go build -C cmd/quader-grype -trimpath -o "$state/bin/quader-grype" .
+fi
 
 "$bin" migrate up --config "$state/quader.yaml"
 
@@ -48,7 +53,7 @@ CGO_ENABLED=0 go build -trimpath -o "$idp" ./test/devidp/cmd/devidp
   -tls-cert "$state/certs/server.crt" -tls-key "$state/certs/server.key" \
   -client-id quader-ui-dev -client-secret-file "$state/secrets/idp-client-secret" -client-base "https://localhost:$UI_WEB_PORT" &
 idp_pid=$!
-# The image scanner vuln-scanner-trivy and its database's loader, the role scanner of the kinds trivy and trivy-db (Q-ARCH-1064), each
+# The image scanner vuln-scanner-grype and its database's loader, the role scanner of the kinds grype and grype-db (Q-ARCH-1064), each
 # logging to its own file, and the task that fetches the database once quader is ready; they end with this script. UI_SCANNERS=0 runs
 # none of them.
 pids=("$idp_pid")
@@ -65,20 +70,20 @@ stop_scanners() {
   fi
   deploy/ui-dev/malware.sh down
 }
-trap 'stop_scanners; kill "${pids[@]}" 2>/dev/null || true; deploy/ui-dev/scanners.sh down' EXIT
+trap 'stop_scanners; kill "${pids[@]}" 2>/dev/null || true' EXIT
 if [ "${UI_SCANNERS:-1}" != 0 ]; then
   deploy/ui-dev/scanners.sh prepare
   # QUADER_POD_NAME names both processes after the unit, as the chart gives both containers of the pod the pod's name; only the
   # scanner reports itself, and a row's key is its process's UID, so two processes of one name never share a row (Q-HA-496).
-  QUADER_POD_NAME="$UI_PROJECT-vuln-scanner-trivy" "$bin" serve --role scanner --config "$state/scanners/trivy.yaml" \
-    > "$state/scanners/trivy.log" 2>&1 &
+  QUADER_POD_NAME="$UI_PROJECT-vuln-scanner-grype" "$bin" serve --role scanner --config "$state/scanners/grype.yaml" \
+    > "$state/scanners/grype.log" 2>&1 &
   scanner_pids+=("$!")
-  QUADER_POD_NAME="$UI_PROJECT-vuln-scanner-trivy" "$bin" serve --role scanner --config "$state/scanners/trivy-db.yaml" \
-    > "$state/scanners/trivy-db.log" 2>&1 &
+  QUADER_POD_NAME="$UI_PROJECT-vuln-scanner-grype" "$bin" serve --role scanner --config "$state/scanners/grype-db.yaml" \
+    > "$state/scanners/grype-db.log" 2>&1 &
   scanner_pids+=("$!")
   deploy/ui-dev/scanners.sh database &
   pids+=("$!")
-  echo "scanners: vuln-scanner-trivy on https://127.0.0.1:$UI_TRIVY_PORT with its loader (logs: $state/scanners/trivy.log, trivy-db.log)"
+  echo "scanners: vuln-scanner-grype on https://127.0.0.1:$UI_VULN_PORT with its loader (logs: $state/scanners/grype.log, grype-db.log)"
 fi
 # The malware scanner malware-scanner-clamav, the chart's pod on Docker, and the updater malware-updater-freshclam, a process here, which
 # starts once ClamAV's databases are in its directory (deploy/ui-dev/malware.sh, Q-ARCH-1065): they end with this script.

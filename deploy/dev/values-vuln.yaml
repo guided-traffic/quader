@@ -20,14 +20,16 @@ config:
         url: https://osvstub.quader.svc/api/v1/products/full
     # An image pushed by a test is scanned at the next job, not 30 s later: the delay waits for the layers of a remote image's pull,
     # and the case of the scanner (vuln_scanner_test.go) pushes to a local repository and asks within a minute (R-HA-066).
-    # The image scanning's database is the fixture database of 128 KiB that the case pushes to e2e/scanner-db as aquasec/trivy-db:2, an
-    # installation without the internet as R-VULN-044 describes it: no leg fetches the real database of 142.6 MB (Q-VULN-195, Q-VULN-205).
-    # The image scanning is on in this profile only (values-dev.yaml switches it off, Q-HA-382), with the analyser's image loaded below.
+    # The tool is the default, Grype (R-VULN-057). Its database is the fixture database of 5 KB (an archive and its listing v6/latest.json)
+    # that the case uploads to the generic local repository e2e/scanner-db, an installation without the internet as R-VULN-057 describes
+    # it: the empty url fetches nothing, so no leg reaches grype.anchore.io or loads the real archive of 218 MB (Q-VULN-205).
+    # The image scanning is on in this profile only (values-dev.yaml switches it off, Q-HA-382); quader-grype is part of the image.
     images:
       enabled: true
       scan_delay: 0s
       database:
         repository: e2e/scanner-db
+        url: ""
     matching:
       public_upstreams:
         npm: [registry.npmjs.org, npmstub.quader.svc]
@@ -59,11 +61,6 @@ worker:
       queues: [vuln]
       replicaCount: 2
       terminationGracePeriodSeconds: 30
-# The analyser's image of the pin TRIVY_IMAGE, tagged quader-e2e-trivy:<DEV_TAG> (lib.sh sets the value) and loaded into the nodes by up.sh as ClamAV's is (the nodes
-# pull nothing from Docker Hub for it): the init container trivy of every scanner pod copies its binary (R-HA-070).
-trivy:
-  image: quader-e2e-trivy:dev
-  pullPolicy: IfNotPresent
 # ClamAV of the pin CLAMAV_IMAGE in the test image of test/e2e/clamav, built by up.sh, tagged quader-e2e-clamav:<DEV_TAG> (lib.sh sets the value) and loaded into the
 # nodes (the nodes pull nothing from Docker Hub for it). Its clamd reads the end-to-end case's main.cvd and daily.cvd, signed with the tests'
 # key that only the image of the end-to-end legs trusts (build tag e2etestkeys, docs/developer/e2e.md), as ClamAV's unsigned container .cud,

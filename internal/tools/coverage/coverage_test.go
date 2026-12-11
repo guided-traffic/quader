@@ -273,12 +273,14 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1520 since a Terraform provider's documentation is published with it and a remote's fetch of it is specified (R-TF-023 and
 		// R-TF-024, P2).
 		// 1521 since a hash is a detail (R-UI-283, one P1 requirement of UI-HASH; the owner, 2026-12-11): 1520 + 1.
-		// 1532 since model artifacts in the OCI format are specified (R-OCI-047 to R-OCI-052, R-STOR-117, R-STOR-118, R-MAL-046,
-		// R-VULN-059, R-UI-287; two P1 and nine P2 requirements of FULL.md L4): 1521 + 11.
-		// 1560 since Ollama models are specified (L2 of block L: R-OLL-001 to R-OLL-021, and on the owning pages R-EP-022, R-EP-023,
-		// R-OCI-043, R-AUTH-049, R-AUTH-050, R-UI-284 and R-MAL-045; all P2): 1532 + 28.
-		if len(m.Reqs) != 1560 || count[prioMVP] != 753 || count[prioP1] != 685 || count[prioP2] != 121 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1560 (753, 685, 121)",
+		// 1523 since the image scanning runs Grype by default and Trivy by choice (R-VULN-057) and Grype's database lies in a
+		// repository of the installation (R-VULN-058): two P1 requirements of the owner's decision of 2026-12-11.
+		// 1534 since model artifacts in the OCI format are specified (R-OCI-047 to R-OCI-052, R-STOR-117, R-STOR-118, R-MAL-046,
+		// R-VULN-059, R-UI-287; two P1 and nine P2 requirements of FULL.md L4): 1523 + 11.
+		// 1562 since Ollama models are specified (L2 of block L: R-OLL-001 to R-OLL-021, and on the owning pages R-EP-022, R-EP-023,
+		// R-OCI-043, R-AUTH-049, R-AUTH-050, R-UI-284 and R-MAL-045; all P2): 1534 + 28.
+		if len(m.Reqs) != 1562 || count[prioMVP] != 753 || count[prioP1] != 687 || count[prioP2] != 121 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1562 (753, 687, 121)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

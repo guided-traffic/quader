@@ -302,9 +302,10 @@ workflow_job_owner() {
 
 # The owner of a pin of tools/versions.env: the pins of a format's client images (and of NuGet's golden vectors) are that
 # format's, the releases of Terraform and OpenTofu too, which the acceptance tests of the Terraform provider also run
-# (test/integration/tfprovider, in no e2e leg); the analyser's and ClamAV's images are the leg vuln's, whose set loads both into
-# kind and runs the image and the malware scanning with them (deploy/dev/values-vuln.yaml), and no other leg's; every other pin
-# is shared.
+# (test/integration/tfprovider, in no e2e leg); ClamAV's image is the leg vuln's, whose set loads it into kind and runs the malware
+# scanning with it (deploy/dev/values-vuln.yaml), and no other leg's. Trivy's image stays the leg vuln's although that set scans with
+# Grype since R-VULN-057 (Trivy's real test is make test-analysers of the container scan): as a shared pin it would start the
+# reference leg instead. Every other pin is shared.
 pin_owner() {
   case $1 in
     TRIVY_IMAGE|CLAMAV_IMAGE) echo vuln ;;

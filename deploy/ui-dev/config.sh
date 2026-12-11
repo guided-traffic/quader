@@ -24,20 +24,20 @@ done
 mkdir -p "$state/spool"
 
 # The image scanner of the profile (deploy/ui-dev/scanners.sh, Q-ARCH-1064), unless UI_SCANNERS=0: quader opens its scan listener,
-# calls vuln-scanner-trivy, records that scanner's report of itself by its name, and fetches the analyser's database on the task's
-# schedule. Without it the profile names no scanner and fetches no database.
+# calls vuln-scanner-grype, records that scanner's report of itself by its name, and fetches Grype's database on the task's schedule
+# (the tool is the default, R-VULN-057). Without it the profile names no scanner and fetches no database.
 if [ "${UI_SCANNERS:-1}" != 0 ]; then
   scan_listen="  scan_listen: 127.0.0.1:$UI_SCAN_PORT"
   images="  images:
     scanner:
-      url: https://127.0.0.1:$UI_TRIVY_PORT
-      server_name: vuln-scanner-trivy.quader.test
+      url: https://127.0.0.1:$UI_VULN_PORT
+      server_name: vuln-scanner-grype.quader.test
     registry:
-      client_name: vuln-scanner-trivy.quader.test"
-  trivy_db="vuln-sync-trivy-db: {enabled: true, schedule: \"23 */6 * * *\"}"
+      client_name: vuln-scanner-grype.quader.test"
+  image_db="vuln-sync-grype-db: {enabled: true, schedule: \"53 */6 * * *\"}"
 else
   scan_listen="" images=""
-  trivy_db="vuln-sync-trivy-db: {enabled: false, schedule: \"23 */6 * * *\"}"
+  image_db="vuln-sync-grype-db: {enabled: false, schedule: \"53 */6 * * *\"}"
 fi
 # The malware scanning of the profile (deploy/ui-dev/malware.sh, Q-ARCH-1065), unless UI_SCANNERS=0 or UI_MALWARE=0: quader calls
 # malware-scanner-clamav, whose container Docker publishes on 127.0.0.1, admits it and the updater malware-updater-freshclam on the scan
@@ -99,7 +99,7 @@ server:
       - cert_file: "$certs/server.crt"
         key_file: "$certs/server.key"
   # The trust anchor of the links between quader's pods (R-ARCH-038). The role all builds no scanner of any kind (Q-ARCH-563); the
-  # profile runs vuln-scanner-trivy beside it in containers (deploy/ui-dev/scanners.sh, Q-ARCH-1064) and malware-scanner-clamav as the
+  # profile runs vuln-scanner-grype beside it as two processes (deploy/ui-dev/scanners.sh, Q-ARCH-1064) and malware-scanner-clamav as the
   # chart's pod on Docker (deploy/ui-dev/malware.sh, Q-ARCH-1065), which this process calls and which read from the scan listener below;
   # quader presents server.crt (localhost), and in the role all the CA alone admits a scanner (Q-ARCH-553). With UI_SCANNERS=0 no link of the scanning runs, and the render seed's scanner replicas are rows it writes
   # (web/e2e/renders/scanners.ts).
@@ -198,10 +198,10 @@ signatures:
     refresh: false
 maintenance:
   tasks:
-    # The image scanning's database: about 142 MB from mirror.gcr.io through upstream/scanner-trivy the first time, then a check of
-    # the tag's document every sixth hour (R-VULN-044); scanners.sh starts it once at every start. Off with UI_SCANNERS=0, where
-    # "Fetch the image database now" on Admin area > Advisory sources runs it once.
-    $trivy_db
+    # The image scanning's database: Grype's archive of about 218 MB from grype.anchore.io into upstream/scanner-grype the first
+    # time, then a check of its listing every sixth hour (R-VULN-057); scanners.sh starts it once at every start. Off with
+    # UI_SCANNERS=0, where "Fetch the image database now" on Admin area > Advisory sources runs it once.
+    $image_db
 ui:
   # The imprint and the privacy notice of the profile (R-UI-225), for the renders and the walks: an operator's texts with an address
   # block (a backslash at a line's end is Markdown's line break, written twice here for the shell), a table, links of the three kinds and an

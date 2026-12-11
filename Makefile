@@ -783,6 +783,16 @@ trivy: $(TRIVY_BIN) ## Take the analyser's binary out of TRIVY_IMAGE into .bin/t
 trivy-dir: ## Print the directory of make trivy's binary, relative to the repository (CI: container-scan and upstream-image-scan append it to GITHUB_PATH)
 	@echo $(TRIVY_DIR)
 
+# The command lines of both pinned analysers on the Alpine fixture image (R-VULN-041, R-VULN-057; internal/vuln/imagescan/real_test.go):
+# quader-grype built from its module against the fixture archive of Grype's database, and make trivy's binary against Trivy's fixture
+# database. The unit tier skips both tests without their binaries; this target names them, so a skip cannot pass for a run. Linux only,
+# as make trivy is (CI: container-scan, which takes the pinned Trivy out anyway).
+.PHONY: test-analysers
+test-analysers: $(TRIVY_BIN) ## The pinned quader-grype and Trivy analyse and detect the Alpine fixture image (Linux; CI: container-scan)
+	go build -C cmd/quader-grype -trimpath -o $(abspath .bin/quader-grype) .
+	QUADER_TEST_GRYPE_BIN=$(abspath .bin/quader-grype) QUADER_TEST_TRIVY_BIN=$(abspath $(TRIVY_BIN)) \
+	  go test -count=1 -v -run 'TestR_VULN_057_ThePinnedGrype|TestR_VULN_041_ThePinnedTrivy' ./internal/vuln/imagescan/
+
 .PHONY: chart-test
 chart-test: $(PROMTOOL_BIN) ## Chart render assertions of E0.7 and the promtool rule tests of the PrometheusRule (test/chart/test.sh); .out/test-chart.json
 	QUADER_PROMTOOL=$(abspath $(PROMTOOL_BIN)) test/chart/test.sh

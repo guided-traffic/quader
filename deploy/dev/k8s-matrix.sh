@@ -141,14 +141,14 @@ expect "$OBJECTS" "topologySpreadConstraints nodeTaintsPolicy" '{.spec.template.
 expect "$OBJECTS" "CronJob timeZone" '{.spec.timeZone}' Etc/UTC cronjob "$RELEASE-backup"
 expect "$OBJECTS" "HorizontalPodAutoscaler minReplicas of the medium profile" '{.spec.minReplicas}' 4 hpa "$RELEASE-packages"
 expect "$OBJECTS" "autoscaling/v2 metric" '{.spec.metrics[*].type}' Resource hpa "$RELEASE-packages"
-for kind in api packages worker vuln-scanner-trivy; do
+for kind in api packages worker vuln-scanner-grype; do
   expect "$OBJECTS" "the issuer of the Certificate of $kind" '{.spec.issuerRef.name}' cluster-ca certificate "$RELEASE-tls-$kind"
 done
-# The image scanning is on with the chart's defaults here: the API server stored the init container that copies the analyser and the
-# read-only mount of its volume (R-HA-070). No pod of this namespace starts, so the analyser's image is not pulled (Q-HA-386).
-expect "$OBJECTS" "the init container of the image scanner" '{.spec.template.spec.initContainers[*].name}' trivy deployment "$RELEASE-vuln-scanner-trivy"
-expect "$OBJECTS" "the analyser's volume in the scanner, read-only" '{.spec.template.spec.containers[0].volumeMounts[?(@.name=="trivy-bin")].readOnly}' true \
-  deployment "$RELEASE-vuln-scanner-trivy"
+# The image scanning is on with the chart's defaults here, the tool Grype (R-VULN-057): the API server stored the scanner's read-only
+# mount of the database's volume; the pod has no init container, quader-grype is part of quader's image (ADR-373). No pod of this
+# namespace starts (Q-HA-386).
+expect "$OBJECTS" "the database's volume in the scanner, read-only" '{.spec.template.spec.containers[0].volumeMounts[?(@.name=="grype-db")].readOnly}' true \
+  deployment "$RELEASE-vuln-scanner-grype"
 
 log "helm upgrade to the small profile in $OBJECTS"
 hm upgrade "$RELEASE" "$CHART" -n "$OBJECTS" -f "$CHART/profiles/small.yaml" -f "$OPERATOR" \

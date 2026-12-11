@@ -50,7 +50,7 @@ func TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf(t *testing.T) {
 
 // TestTheComposeSetupPinsEachImageOnce: every image of deploy/compose/compose.yaml but Quader's own is a pin of tools/versions.env, tag
 // and digest, so one version of each tool runs here and everywhere else; Quader's is the published image with a release as the default of
-// QUADER_VERSION.
+// QUADER_VERSION. The images the README gives to copy are pins as well.
 func TestTheComposeSetupPinsEachImageOnce(t *testing.T) {
 	t.Parallel()
 	pins := map[string]string{}
@@ -87,6 +87,16 @@ func TestTheComposeSetupPinsEachImageOnce(t *testing.T) {
 		case pins[s.Image] != "":
 		default:
 			t.Errorf("service %s runs %q, which is neither Quader's image nor a pin of tools/versions.env", name, s.Image)
+		}
+	}
+	// The README's services to copy (Trivy in place of Grype, R-VULN-057) name pins too, so that they move with them.
+	readme, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "compose", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile(`(?m)^\s+image: (\S+)`).FindAllStringSubmatch(string(readme), -1) {
+		if pins[m[1]] == "" {
+			t.Errorf("deploy/compose/README.md names the image %q, which is not a pin of tools/versions.env", m[1])
 		}
 	}
 }

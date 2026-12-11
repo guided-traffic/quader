@@ -24,9 +24,9 @@ func grypeListing(name string, body []byte) []byte {
 		name, hex.EncodeToString(sum[:]))
 }
 
-// R-VULN-057: the listing is untrusted (the publisher's, or an operator's upload), so the run reads it only for the schema it knows, an
+// R-VULN-058: the listing is untrusted (the publisher's, or an operator's upload), so the run reads it only for the schema it knows, an
 // archive name of one segment ending in .tar.zst beside the listing, a SHA-256 and a build time; anything else is refused.
-func TestR_VULN_057_TheListingNamesOneArchiveBesideItWithItsChecksum(t *testing.T) {
+func TestR_VULN_058_TheListingNamesOneArchiveBesideItWithItsChecksum(t *testing.T) {
 	body := []byte("archive")
 	l, err := ParseGrypeListing(grypeListing("vulnerability-db_v6.1.10_2026-12-11T04:31:12Z_1765427472.tar.zst", body))
 	sum := sha256.Sum256(body)
@@ -94,11 +94,11 @@ func (r *grypeFiles) Put(_ context.Context, path string, body io.Reader, _, limi
 
 func (r *grypeFiles) Prune(context.Context, string, []string) (int, error) { return 0, nil }
 
-// R-VULN-057, ADR-372: the task writes the publisher's archive before the listing that names it, so that the repository never holds a
+// R-VULN-058, ADR-372: the task writes the publisher's archive before the listing that names it, so that the repository never holds a
 // listing of an archive it does not hold; an archive the repository holds with the listing's checksum is not fetched again, and a
 // listing it holds is not written again. An archive that is not the listing's checksum, and one larger than the limit, are not stored
 // and fail the run with their codes; the repository then still holds the listing before.
-func TestR_VULN_057_TheFetchWritesTheArchiveThenTheListingAndNothingTwice(t *testing.T) {
+func TestR_VULN_058_TheFetchWritesTheArchiveThenTheListingAndNothingTwice(t *testing.T) {
 	archive := []byte("zstd archive of a SQLite file")
 	listing := grypeListing("db.tar.zst", archive)
 	served := archive

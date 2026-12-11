@@ -255,8 +255,9 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"versions.env: a pin every leg uses", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^KIND_VERSION=.*$`).ReplaceAllString(pins, "KIND_VERSION=v0.0.0"),
 		}, []string{"npm"}},
-		// The set vuln loads the analyser's and ClamAV's images into kind; no other leg runs them (G3-16).
-		{"versions.env: the analyser's image", map[string]string{
+		// The set vuln loads ClamAV's image into kind; no other leg runs it (G3-16). Trivy's image stays the leg's, which scans with
+		// Grype since R-VULN-057, so that it does not start the reference leg as a shared pin.
+		{"versions.env: Trivy's image", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^TRIVY_IMAGE=.*$`).ReplaceAllString(pins, "TRIVY_IMAGE=docker.io/aquasec/trivy:0"),
 		}, []string{"vuln"}},
 		{"versions.env: ClamAV's image", map[string]string{

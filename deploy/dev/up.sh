@@ -463,10 +463,11 @@ else
   log "loading $IMAGE into the kind cluster"
   kind load docker-image "$IMAGE" --name "$CLUSTER" > "$LOGS/image-load.log" 2>&1 \
     || { tail -20 "$LOGS/image-load.log" >&2; die "kind load docker-image failed"; }
-  # The malware scanning and the image scanning are on in the `vuln` profile only (values-vuln.yaml, Q-HA-382): ClamAV's image and the
-  # analyser's image of their pins, pulled by the host's Docker (logged in to Docker Hub in CI) and loaded into the nodes under a local
-  # tag, as the test upstreams are (Q-MAL-90, R-HA-070). No other profile starts a scanner pod or loads either image.
-  # Both pins name a multi-platform index. Docker's containerd image store (the CI runner's Docker 29) keeps the index with the
+  # The malware scanning and the image scanning are on in the `vuln` profile only (values-vuln.yaml, Q-HA-382): ClamAV's image of its
+  # pin, pulled by the host's Docker (logged in to Docker Hub in CI) and loaded into the nodes under a local tag, as the test upstreams
+  # are (Q-MAL-90). The image scanning's tool is Grype, whose program is part of quader's image (ADR-373), so no analyser's image is
+  # loaded. No other profile starts a scanner pod or loads the image.
+  # The pin names a multi-platform index. Docker's containerd image store (the CI runner's Docker 29) keeps the index with the
   # host's platform alone, `docker save` writes the index, and `kind load docker-image` imports with `ctr ... --all-platforms`,
   # which fails on the first platform the archive lacks ("ctr: content digest ...: not found", nightlies 45008950010 and
   # 45393443385). So the image of the nodes' platform is saved by itself, its manifest the archive's target, and loaded as an archive.
@@ -474,25 +475,19 @@ else
   # case's containers, which ClamAV did not sign (Q-MAL-82); its build takes seconds and fetches nothing but the pin.
   if [ "$PROFILE" = "vuln" ]; then
     platform="linux/$(arch)"
-    for tool in clamav trivy; do
-      case $tool in clamav) pin="$CLAMAV_IMAGE" ;; trivy) pin="$TRIVY_IMAGE" ;; esac
-      docker image inspect "$pin" >/dev/null 2>&1 || docker pull -q --platform "$platform" "$pin" > "$LOGS/$tool-pull.log" 2>&1 \
-        || { tail -20 "$LOGS/$tool-pull.log" >&2; die "the pull of $pin failed"; }
-      if [ "$tool" = clamav ]; then
-        docker build -q --provenance=false --platform "$platform" --build-arg CLAMAV_IMAGE="$pin" -t "quader-e2e-clamav:$DEV_TAG" \
-          "$REPO_ROOT/test/e2e/clamav" > "$LOGS/clamav-build.log" 2>&1 \
-          || { tail -20 "$LOGS/clamav-build.log" >&2; die "the build of the test image quader-e2e-clamav:$DEV_TAG failed"; }
-      else
-        docker tag "$pin" "quader-e2e-$tool:$DEV_TAG"
-      fi
-      archive="$LOGS/$tool-image.tar"
-      docker save --platform "$platform" -o "$archive" "quader-e2e-$tool:$DEV_TAG" > "$LOGS/$tool-save.log" 2>&1 \
-        || { tail -20 "$LOGS/$tool-save.log" >&2; die "the save of quader-e2e-$tool:$DEV_TAG for $platform failed"; }
-      log "loading $pin ($platform) into the kind cluster as quader-e2e-$tool:$DEV_TAG"
-      kind load image-archive "$archive" --name "$CLUSTER" > "$LOGS/$tool-load.log" 2>&1 \
-        || { tail -20 "$LOGS/$tool-load.log" >&2; die "kind load of quader-e2e-$tool:$DEV_TAG failed"; }
-      rm -f "$archive"
-    done
+    pin="$CLAMAV_IMAGE"
+    docker image inspect "$pin" >/dev/null 2>&1 || docker pull -q --platform "$platform" "$pin" > "$LOGS/clamav-pull.log" 2>&1 \
+      || { tail -20 "$LOGS/clamav-pull.log" >&2; die "the pull of $pin failed"; }
+    docker build -q --provenance=false --platform "$platform" --build-arg CLAMAV_IMAGE="$pin" -t "quader-e2e-clamav:$DEV_TAG" \
+      "$REPO_ROOT/test/e2e/clamav" > "$LOGS/clamav-build.log" 2>&1 \
+      || { tail -20 "$LOGS/clamav-build.log" >&2; die "the build of the test image quader-e2e-clamav:$DEV_TAG failed"; }
+    archive="$LOGS/clamav-image.tar"
+    docker save --platform "$platform" -o "$archive" "quader-e2e-clamav:$DEV_TAG" > "$LOGS/clamav-save.log" 2>&1 \
+      || { tail -20 "$LOGS/clamav-save.log" >&2; die "the save of quader-e2e-clamav:$DEV_TAG for $platform failed"; }
+    log "loading $pin ($platform) into the kind cluster as quader-e2e-clamav:$DEV_TAG"
+    kind load image-archive "$archive" --name "$CLUSTER" > "$LOGS/clamav-load.log" 2>&1 \
+      || { tail -20 "$LOGS/clamav-load.log" >&2; die "kind load of quader-e2e-clamav:$DEV_TAG failed"; }
+    rm -f "$archive"
   fi
   chart="$REPO_ROOT/deploy/helm/quader"
   release_values "$DEV_DIR" "$PROFILE" 1

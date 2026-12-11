@@ -378,15 +378,15 @@ release_values() {
     RELEASE_VALUES+=(--set-string "api.podAnnotations.quader-dev/image-id=$image_id" --set-string "packages.podAnnotations.quader-dev/image-id=$image_id" --set-string "worker.podAnnotations.quader-dev/image-id=$image_id")
     # The image scanning's scanner runs the same image (R-HA-065); annotate is set only for the working tree's own chart, which has the
     # key (Q-HA-372).
-    RELEASE_VALUES+=(--set-string "vulnScannerTrivy.podAnnotations.quader-dev/image-id=$image_id")
+    RELEASE_VALUES+=(--set-string "vulnScannerGrype.podAnnotations.quader-dev/image-id=$image_id")
     # So does the malware scanner (R-HA-068), rendered in the `vuln` profile; the key is ignored where it is not.
     RELEASE_VALUES+=(--set-string "malwareScannerClamav.podAnnotations.quader-dev/image-id=$image_id")
   fi
   [ "$POOLER" = "1" ] && RELEASE_VALUES+=(-f "$dir/values-pooler.yaml")
   [ "$profile" = "scatter" ] && RELEASE_VALUES+=(-f "$dir/values-scatter.yaml")
-  # values-vuln.yaml names the analyser's and ClamAV's images as up.sh loads them, under the checkout's tag.
+  # values-vuln.yaml names ClamAV's image as up.sh loads it, under the checkout's tag; Grype's program is part of quader's image.
   [ "$profile" = "vuln" ] && RELEASE_VALUES+=(-f "$dir/values-scatter.yaml" -f "$dir/values-vuln.yaml" \
-    --set "trivy.image=quader-e2e-trivy:$DEV_TAG" --set "clamav.image=quader-e2e-clamav:$DEV_TAG")
+    --set "clamav.image=quader-e2e-clamav:$DEV_TAG")
   [ "$profile" = "backup" ] && RELEASE_VALUES+=(-f "$dir/values-backup.yaml")
   # The profiles edge (Envoy Gateway beside the Ingress, the transfers of R-HA-039) and alerts (ServiceMonitor and PrometheusRule): older release
   # copies have neither file, and the upgrade tests never ask for these profiles.

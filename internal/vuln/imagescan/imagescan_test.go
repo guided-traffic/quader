@@ -12,7 +12,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -314,61 +313,4 @@ func TestR_VULN_035_AnArchiveOfAnotherSchemaIsRefused(t *testing.T) {
 	if _, err := ReadDBMetadata(bytes.NewReader(buf.Bytes())); err == nil {
 		t.Fatal("a truncated metadata.json was accepted")
 	}
-}
-
-// TestRealTrivyScansTheFixture is the end-to-end proof of the command line of the pinned binary: analysis to an SBOM, then detection against
-// a real database from that SBOM. It needs three things the unit tier does not ship, so it runs when they are named:
-//
-//	QUADER_TEST_TRIVY_BIN     the binary `make trivy` takes out of TRIVY_IMAGE (the path `make trivy-dir` prints, on Linux)
-//	QUADER_TEST_TRIVY_CACHE   a cache directory holding db/trivy.db
-//	QUADER_TEST_IMAGE_LAYOUT  an OCI layout directory of a vulnerable image
-func TestRealTrivyScansTheFixture(t *testing.T) {
-	bin, cache, layout := os.Getenv("QUADER_TEST_TRIVY_BIN"), os.Getenv("QUADER_TEST_TRIVY_CACHE"), os.Getenv("QUADER_TEST_IMAGE_LAYOUT")
-	if bin == "" || cache == "" || layout == "" {
-		t.Skip("QUADER_TEST_TRIVY_BIN, QUADER_TEST_TRIVY_CACHE and QUADER_TEST_IMAGE_LAYOUT name the real analyser")
-	}
-	ctx := context.Background()
-	tr, err := NewTrivy(ctx, bin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if tr.Version() == "" {
-		t.Fatal("no version")
-	}
-	dir := t.TempDir()
-	sbom, out := filepath.Join(dir, "sbom.json"), filepath.Join(dir, "report.json")
-	lim := Limits{Timeout: 120_000_000_000, OutputBytes: 1 << 28, StderrBytes: 4096}
-	if err := tr.Analyse(ctx, layout, sbom, dir, lim); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.Detect(ctx, sbom, out, dir, cache, lim); err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.Open(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	det, err := ParseReport(f, 1<<28)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(det.Advisories) == 0 || det.OSFamily == "" {
-		t.Fatalf("a vulnerable image reported nothing: %+v", det)
-	}
-	if want := os.Getenv("QUADER_TEST_IMAGE_ADVISORIES"); want != "" {
-		n, _ := strconv.Atoi(want)
-		if len(det.Advisories) != n {
-			t.Fatalf("%d advisories, want %d", len(det.Advisories), n)
-		}
-	}
-	doc, err := os.ReadFile(sbom) //nolint:gosec // the test's own directory
-	if err != nil {
-		t.Fatal(err)
-	}
-	packages, err := CheckAnalysis(doc)
-	if err != nil {
-		t.Fatalf("the analyser's own analysis fails the worker's check: %v", err)
-	}
-	t.Logf("trivy %s: %s %s, %d advisories, %d packages", tr.Version(), det.OSFamily, det.OSName, len(det.Advisories), packages)
 }

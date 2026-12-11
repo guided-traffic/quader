@@ -37,8 +37,8 @@
 #     touches it) in those minutes. Instance 1 has no claim and is never taken.
 #
 # It sets (and exports, for docker compose and the dev server) UI_INSTANCE, UI_PROJECT, UI_STATE, UI_WEB_PORT, UI_BACKEND_PORT,
-# UI_OPS_PORT, UI_IDP_PORT, UI_PG_PORT, UI_VALKEY_PORT, UI_S3_PORT, the scanners' UI_SCAN_PORT, UI_TRIVY_PORT, UI_TRIVY_OPS_PORT and
-# UI_TRIVY_DB_OPS_PORT (19082 to 19085 in instance 1), and the malware scanning's UI_CLAMAV_PORT, UI_CLAMAV_OPS_PORT, UI_FRESHCLAM_PORT and
+# UI_OPS_PORT, UI_IDP_PORT, UI_PG_PORT, UI_VALKEY_PORT, UI_S3_PORT, the scanners' UI_SCAN_PORT, UI_VULN_PORT, UI_VULN_OPS_PORT and
+# UI_VULN_DB_OPS_PORT (19082 to 19085 in instance 1), and the malware scanning's UI_CLAMAV_PORT, UI_CLAMAV_OPS_PORT, UI_FRESHCLAM_PORT and
 # UI_FRESHCLAM_OPS_PORT (19086 to 19089 in instance 1), and the profile's Bastion's UI_BASTION_PORT and UI_BASTION_OPS_PORT (19091 and 19092 in
 # instance 1). The names carry no QUADER_ prefix: a quader process refuses
 # every QUADER_ variable that is not a setting. UI_CLAIMS names another directory for the claims (a test of this file).
@@ -233,12 +233,12 @@ ui_instance() {
   UI_PG_PORT=$((25432 + off))
   UI_VALKEY_PORT=$((26390 + off))
   UI_S3_PORT=$((28333 + off))
-  # The scanners of the profile (deploy/ui-dev/scanners.sh, Q-ARCH-1064): quader's scan listener, vuln-scanner-trivy's listener and
+  # The scanners of the profile (deploy/ui-dev/scanners.sh, Q-ARCH-1064): quader's scan listener, vuln-scanner-grype's listener and
   # operations listener, and the operations listener of its database's loader.
   UI_SCAN_PORT=$((19082 + off))
-  UI_TRIVY_PORT=$((19083 + off))
-  UI_TRIVY_OPS_PORT=$((19084 + off))
-  UI_TRIVY_DB_OPS_PORT=$((19085 + off))
+  UI_VULN_PORT=$((19083 + off))
+  UI_VULN_OPS_PORT=$((19084 + off))
+  UI_VULN_DB_OPS_PORT=$((19085 + off))
   # The malware scanning of the profile (deploy/ui-dev/malware.sh, Q-ARCH-1065): the listener and the operations listener of
   # malware-scanner-clamav, which Docker publishes on 127.0.0.1 from the scanner's container, and those of malware-updater-freshclam.
   UI_CLAMAV_PORT=$((19086 + off))
@@ -250,7 +250,7 @@ ui_instance() {
   UI_BASTION_PORT=$((19091 + off))
   UI_BASTION_OPS_PORT=$((19092 + off))
   export UI_INSTANCE UI_PROJECT UI_STATE UI_WEB_PORT UI_BACKEND_PORT UI_OPS_PORT UI_IDP_PORT UI_PG_PORT UI_VALKEY_PORT UI_S3_PORT
-  export UI_SCAN_PORT UI_TRIVY_PORT UI_TRIVY_OPS_PORT UI_TRIVY_DB_OPS_PORT UI_CLAMAV_PORT UI_CLAMAV_OPS_PORT UI_FRESHCLAM_PORT UI_FRESHCLAM_OPS_PORT
+  export UI_SCAN_PORT UI_VULN_PORT UI_VULN_OPS_PORT UI_VULN_DB_OPS_PORT UI_CLAMAV_PORT UI_CLAMAV_OPS_PORT UI_FRESHCLAM_PORT UI_FRESHCLAM_OPS_PORT
   export UI_BASTION_PORT UI_BASTION_OPS_PORT
 }
 

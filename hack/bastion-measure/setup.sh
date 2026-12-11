@@ -93,6 +93,7 @@ signatures:
     refresh: false
 maintenance:
   tasks:
+    vuln-sync-grype-db: {enabled: false, schedule: "53 */6 * * *"}
     vuln-sync-trivy-db: {enabled: false, schedule: "23 */6 * * *"}
 YAML
 

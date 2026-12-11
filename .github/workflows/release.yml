@@ -1200,6 +1200,14 @@ jobs:
           scanners: vuln,secret,misconfig
           skip-setup-trivy: true
 
+      # Both analysers the image scanning can run, each on the fixture image against its fixture database (R-VULN-041, R-VULN-057): the
+      # one test of each real binary below the end-to-end tier, which runs only the default tool. The pinned Trivy is already here; the
+      # step runs after a failed scan too, so one run names both.
+      - name: Test the image scanning's analysers on the fixture image
+        if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 10
+        run: make test-analysers
+
       - name: Upload Trivy scan results
         if: always()
         uses: actions/upload-artifact@v7

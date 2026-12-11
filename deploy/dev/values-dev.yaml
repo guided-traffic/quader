@@ -12,7 +12,7 @@ highAvailability:
   enforce: true
 
 # TLS on quader's listeners (R-ARCH-035, R-HA-063): the chart issues a pair per kind of pod (Secrets quader-tls-api,
-# -packages, -worker, -vuln-scanner-trivy, and -malware-scanner-clamav in the `vuln` profile) from the dev CA's Issuer (pki.yaml). The extra names let the tests that reach one pod
+# -packages, -worker, -vuln-scanner-grype, and -malware-scanner-clamav in the `vuln` profile) from the dev CA's Issuer (pki.yaml). The extra names let the tests that reach one pod
 # through a port-forward verify it as localhost; no check of the chart relies on them. The short reload interval makes
 # the rotation drill (E0.15) fast; the chart default is 10s.
 tls:
@@ -94,7 +94,7 @@ config:
   # points them at the test advisory source). With the OSV source off the audit default of an npm repository is the one of R-NPM-038
   # again (`forward` on remote and virtual repositories, R-VULN-017), which the npm matrix expects.
   # The image scanning is off in every profile but `vuln` as well (values-vuln.yaml switches it on, Q-HA-382): no other leg starts the two
-  # pods of vuln-scanner-trivy or pulls the analyser's image (R-HA-070); an image pushed in another leg shows not_covered.
+  # pods of vuln-scanner-grype; an image pushed in another leg shows not_covered.
   vulnerabilities:
     sources:
       osv:
@@ -105,11 +105,13 @@ config:
         mode: "off"
     images:
       enabled: false
-  # Nor does a test cluster fetch the image scanning's database on a schedule: about 142 MB from mirror.gcr.io through
-  # upstream/scanner-trivy at minute 23 of every sixth hour (R-VULN-044), which a leg that runs across that minute would pull. No test
-  # needs it (the scanner's case asserts the analysis, Q-VULN-168); a disabled task still runs when it is triggered.
+  # Nor does a test cluster fetch the image scanning's database on a schedule: Grype's, an archive of 218 MB from grype.anchore.io into
+  # upstream/scanner-grype at minute 53 of every sixth hour (R-VULN-057), or Trivy's, about 142 MB from mirror.gcr.io at minute 23
+  # (R-VULN-044), which a leg that runs across that minute would pull. No test needs either (the scanner's case uploads its fixture,
+  # Q-VULN-205); a disabled task still runs when it is triggered.
   maintenance:
     tasks:
+      vuln-sync-grype-db: {enabled: false, schedule: "53 */6 * * *"}
       vuln-sync-trivy-db: {enabled: false, schedule: "23 */6 * * *"}
   # The malware scanning is off in every profile but `vuln` (values-vuln.yaml): no other leg pulls the ClamAV image or runs clamd,
   # and no test cluster runs the updater malware-updater-freshclam, which would fetch ClamAV's real database from ClamAV's network
