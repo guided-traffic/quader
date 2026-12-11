@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Nine formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures, Terraform modules, Hugging Face models.
+- 📦 **Nine formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures, Terraform and OpenTofu modules and providers, Hugging Face models.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
@@ -50,8 +50,8 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Ansible Galaxy: collections and roles | `ansible-galaxy` | ✅ local · remote · virtual |
 | Generic files | `curl`, any HTTP client | ✅ local (remote, virtual planned) |
 | ClamAV signatures | `freshclam` | ✅ local |
-| Terraform and OpenTofu: modules | `terraform`, `tofu` | 🚧 local modules, discovery on a bound host, archives through a download grant (providers and the client setup next) |
-| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🚧 remote (the screens and the client tests next) |
+| Terraform and OpenTofu: modules and providers | `terraform`, `tofu` | ✅ local · remote · virtual |
+| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🚧 remote (the client tests next) |
 | Ollama models | `ollama` | 🔜 first after the beta |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | 🔜 first after the beta |
 | PyPI | pip, Twine, Poetry, uv | 🔜 next |
@@ -65,7 +65,6 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
 | Cargo | `cargo` | 🗓️ later |
 | RubyGems | `gem`, Bundler | 🗓️ later |
-| Terraform and OpenTofu modules and providers | `terraform`, `tofu` | 🗓️ later |
 | PHP Composer | `composer` | 🗓️ later |
 | Conan | `conan` | 🗓️ later |
 | Conda | `conda` | 🗓️ later |
