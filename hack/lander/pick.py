@@ -7,7 +7,7 @@ Run from the root of the checkout that holds the landing branch. A conflict is r
 
 - a Markdown page under docs/ and the migration checksums: both sides kept, ours first, where both only added lines at one place
   (the conflict's base, which the picks show in the diff3 style, is empty); where both changed the same lines (a status paragraph
-  each package rewrote) keeping both doubles the text, so the series stops; a page that carries its heading "What this does not
+  each package rewrote) or both created the page (two manual pages of one format), keeping both doubles the text, so the series stops; a page that carries its heading "What this does not
   cover" twice after keeping both stops it as well (order the blocks by hand);
 - docs/coverage/: ours, written again by the coverage generator below;
 - web/src/locale/messages.de.xlf: merged unit by unit by xlf_merge.py; messages.xlf: ours, extracted again by make web-i18n.
@@ -41,6 +41,9 @@ def unmerged():
 
 def keep_both(path):
     """Keeps both sides of every conflict of path, ours first; False when the result is not plausible."""
+    if git("cat-file", "-e", f"CHERRY_PICK_HEAD^:{path}").returncode != 0:
+        print(f"{path}: both sides created the file; keeping both would join two pages, so merge them by hand")
+        return False
     with open(path, encoding="utf-8") as f:
         text = f.read()
     if any(m.group(2) and m.group(2).strip() for m in CONFLICT.finditer(text)):
