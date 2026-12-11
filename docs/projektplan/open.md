@@ -9,13 +9,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
    2026-12-11 (FULL.md L1 🟢). What comes after it in block L (L2 Ollama, L3) or block B waits for the owner's word, since his leave
    named L1.
-   - **In work:** MAL-MC2, only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11), and
-     HF-TOK, a Quader token in the Hub's spelling so llama.cpp sends it (H-3068).
-   - **In work:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
+   - **Built, landing:** MAL-MC2, only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
+   - **Built, landing:** UI-HASH, a hash is a detail ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): the rule in the
      spec, a render check that holds every screen to it, the screens that break it, a Hugging Face commit named by its branches and tags.
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
      TF-DOC (a module's README) and HF-7 (a model's card) landed on 2026-12-11; TF-PDOC (a provider's documentation published
-     with it, the remote's fetch prepared) built, landing.
+     with it, the remote's fetch prepared) built, landing after a fix of its integration test and its docs shot.
+   - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
@@ -82,6 +82,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   notice should show the choice's name and keep the whole principal for the details (the builder of TFP-8, 2026-12-11).
 - **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI identity's pages are taken by a page
   (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
+- **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
+  client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
+  HF-7, 2026-12-11).
+- **Relative images inside a model card are lost**: link such an image to the stored file of the same commit through the renderer's
+  linked mode (the builder of HF-7, 2026-12-11).
+- **A module's submodule and example READMEs are not shown**, the inputs and outputs table needs an HCL parser, and a README's code
+  blocks scroll sideways at 390 px (the builder of TF-DOC, 2026-12-11).
+- **The support bundle's grep pattern lacks a token in the Hub's spelling** (`hf_qdr…`, operations-and-observability.md): the log
+  scrubber already covers it; add it with the next observability change (the builder of HF-TOK, 2026-12-11).
 
 ## 3 · Findings of tests and CI
 
