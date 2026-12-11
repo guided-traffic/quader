@@ -26,8 +26,9 @@ import { importStateText } from '../repositories/ansible-import-tasks';
         <span lang="en" translate="no">{{ error.description }}</span>&ngsp;<code translate="no">{{ error.code }}</code>
       </p>
     }
+    <!-- The messages are the import's log as the client prints it, the place of the stored archive's hash (R-UI-283, data-detail). -->
     @if (t.messages.length > 0) {
-      <ol class="messages">
+      <ol class="messages" data-detail>
         @for (m of t.messages; track $index) {
           <li>
             <span class="level" [class.warning]="m.level === 'WARNING'" [class.error]="m.level === 'ERROR'" translate="no">{{ m.level }}</span

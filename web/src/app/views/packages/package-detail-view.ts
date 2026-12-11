@@ -53,7 +53,9 @@ import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
 import { MODEL_DOWNLOADING, PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
-import { CommitRefs, HeldSize, MODEL_FORMAT, shortCommit } from './model-commit';
+import { HeldSize, MODEL_FORMAT } from './model-commit';
+import { commitName, latestName } from './commit-name';
+import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
 
 /**
@@ -104,7 +106,7 @@ const MARKS_EVERY = 5;
     ImageTags,
     DistTags,
     PackageTags,
-    CommitRefs,
+    HashDetails,
     HeldSize,
   ],
   templateUrl: './package-detail-view.html',
@@ -179,7 +181,17 @@ export class PackageDetailView {
       ...(this.images() ? { group: 'content' as const } : {}),
     };
   }
-  protected readonly shortCommit = shortCommit;
+  protected readonly commitName = commitName;
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly digestFact = digestFact;
+  /**
+   * The header's Latest, named as a reader knows it (R-UI-283): the package's latest version, a model's commit by its branches and tags
+   * as the lists name it (latestName).
+   */
+  protected readonly latestShown = computed<{ readonly version: string; readonly name: string } | null>(() => {
+    const p = this.pkg();
+    return p ? { version: p.latestVersion, name: latestName(p) } : null;
+  });
   /** The latest version's details: its distribution tags, which are the package's, and whether it has a README. */
   /** The latest version by value: reading the package again (R-UI-213) is no new latest version unless it changed. */
   private readonly latestKey = computed(
@@ -329,10 +341,6 @@ export class PackageDetailView {
       ? arrivedLabel(this.format(), (valueOf(this.latest)?.repositories ?? []).map((r) => r.class))
       : contentShapeOf('').publishedLabel,
   );
-  /** A digest's first twelve hex digits, the form a list shows a hash in (the style guide); its title and its copy have the whole. */
-  protected shortDigest(digest: string): string {
-    return digest.slice(digest.indexOf(':') + 1, digest.indexOf(':') + 13);
-  }
   protected readonly imagesText = $localize`:@@pkg.ver.images:Images`;
   protected readonly caption = computed(() =>
     this.images()

@@ -494,11 +494,16 @@ Status: **Built** (HF-4): the creation form's token and largest file ([upstream-
 ([screens.go](../../../internal/formats/huggingface/screens.go), the store's `Documents`); the commits' refs and declared size behind
 `include=refs` and `include=declaredSize` of the version list; the model page ([model-commit.ts](../../../web/src/app/views/packages/model-commit.ts))
 and the commit's files ([model-files.ts](../../../web/src/app/views/packages/model-files.ts)); the read of a model's background downloads
-([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)). Unit `TestR_HF_014_*`; the web unit tests of
-`package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts` and `model-files.spec.ts`;
-the renders `new-huggingface-remote`, `setup-huggingface`, `package-huggingface-versions`, `package-version-huggingface-files`,
-`package-version-huggingface-held`, `package-version-huggingface-details` and `package-version-huggingface-card` against the seed's stub
-of the Hub ([models.ts](../../../web/e2e/renders/models.ts)). The model card on both pages is R-HF-018's (HF-7).
+([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)). The naming of a commit (UI-HASH): the ref and the date
+recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hooks.go) `OnCommit`, `origin` of screens.go, Q-HF-42), the
+names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
+[hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). Unit `TestR_HF_014_*`; the web unit tests of
+`package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts`, `model-files.spec.ts`
+and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingface`, `package-huggingface-versions`,
+`package-version-huggingface-files`, `package-version-huggingface-held`, `package-version-huggingface-details`,
+`package-version-huggingface-card` and `package-version-huggingface-former` against the seed's stub of the Hub
+([models.ts](../../../web/e2e/renders/models.ts): a branch that moved and a commit fetched by its hash beside the three named ones). The
+model card on both pages is R-HF-018's (HF-7).
 
 By the owner's product rules ("simple by default, details on demand", 2026-11-12, [R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -506,17 +511,31 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   `https://huggingface.co/` in the field, the connection test beside it, and an optional **Hub access token** (for private and gated
   models). The advanced settings hold `limits.maxArtifactBytes` (a field for eleven digits, `50000000000` in it), `downloadFiles` and the
   cache periods.
-- **Model page** (the package view): the model ID; its versions are the commits the remote holds, each by its first twelve hex digits
-  with the branches and tags that resolve to it now ([Q-HF-40](#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs)),
-  the date the remote first stored a file of it, and the size held of the commit's declared size ("1.9 GiB of 5.4 GiB" while a file is not
-  stored, the size alone once every one is); the model card of the commit `main` names, headed "Model card of main" (R-HF-018); the
-  setup dialog.
+- **A commit is named as a person knows it, never by its hash** ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)):
+  by the branches and tags that resolve to it now (`main, v1.0`; [Q-HF-40](#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs));
+  one no ref names any more by the ref it was stored through ("formerly main",
+  [Q-HF-42](#q-hf-42--the-ref-a-commit-was-stored-through-and-its-date-are-recorded-on-its-version)); one a client named by its hash
+  alone by the upstream's date of the commit ("Commit of 3 Dec 2026, 10:00"); the date is the `lastModified` of a stored model info
+  that names it, recorded with the ref when the commit's first file is stored, without a request upstream.
+
+  | The commit | Its name |
+  |---|---|
+  | `main` and `v1.0` resolve to it | main, v1.0 |
+  | stored through `main`, which names another commit now | formerly main |
+  | fetched by its hash, model info of 3 Dec 2026 10:00 | Commit of 3 Dec 2026, 10:00 |
+  | neither ref nor date recorded | Commit stored 5 Dec 2026, 14:20 |
+
+- **Model page** (the package view): the model ID; **Latest** names the package's latest commit by its name, as the package list, a
+  repository's content and the search do (`latestRefs`, `latestCommittedAt` of the package, which the adapter's summary describe reads
+  without the listing); its versions are the commits the remote holds, each by its name, with its date and the size held of the commit's
+  declared size ("1.9 GiB of 5.4 GiB" while a file is not stored, the size alone once every one is); the model card of the commit `main`
+  names, headed "Model card of main" (R-HF-018); the setup dialog.
 - **Version page**: opens on the tab **Model card** when the commit holds one (R-HF-018), its licence, base model and task on the facts
-  line (R-HF-019); the commit's files from its listing, each with path, size, whether it is stored and its digest (a large file's SHA-256,
-  a small file's git blob ID); a file not stored is listed, not linked. The page lists the first 1,000 files by path and says how many the
-  listing names ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)). Its heading and the breadcrumb name the
-  commit by its first twelve hex digits, as the model page does, with the whole hash as their title and a copy of it after the heading,
-  so that neither breaks at 390 px.
+  line (R-HF-019); the heading and the breadcrumb name the commit by its name; the commit's hash, with its copy action, is a fact of the
+  tab **Details**; the address keeps the hash. The tab **Files** lists the commit's files from its listing, each with path, size and
+  whether it is stored, its digest (a large file's SHA-256, a small file's git blob ID) in the file's details; a file not stored is
+  listed, not linked. The page lists the first 1,000 files by path and says how many the listing names
+  ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)).
 - Both pages read only what the remote stored (the model infos, the refs and the listings): opening them sends no request upstream.
 - The page shows what it loads with the owner's spinner and reads itself again while a background download of the model runs
   (R-UI-213, R-UI-217; [Q-HF-41](#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue)).
@@ -1069,6 +1088,23 @@ and every other file in git, so that no model loads.
 
 **Choice:** (a). Every file of the format is compared with its commit's listing before a client receives its last byte, so `require`
 would add nothing but the refusal. **Applied in the spec:** R-HF-007; R-REPO-041's `require` row.
+
+### Q-HF-42 · The ref a commit was stored through and its date are recorded on its version
+
+Status: **Decided by the development agent on 2026-12-11**, building UI-HASH.
+
+A commit is named by its refs, and by the ref it was known under once none names it ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail));
+the stored model info of a branch is replaced when the branch moves, so the old commit's ref and date are gone from the documents.
+
+| Option | For | Against |
+|---|---|---|
+| (a) When the commit's first file is stored, its version's attributes record the ref whose newest stored document named the commit and the `lastModified` of a stored model info that names it, the one at the commit first; the screens read them by the version's id (chosen) | No table and no migration (the attributes are the generic rows' JSON); read in the commit's transaction from what the remote stored just before, no request upstream | The ref is the one most recently confirmed, which is the client's in every flow of `huggingface_hub` and llama.cpp but not proven for a client that resolves two refs at once |
+| (b) A table of the refs each commit was ever named by, written at every fill of a model info | Every former ref | A table and a migration, and rows for commits the remote never stores |
+| (c) Read at screen time from the stored documents alone | Nothing recorded | A moved branch leaves its old commit with no name and no date: the case the rule is for |
+
+**Choice:** (a). The kind `former` of a version's refs carries the recorded ref while no current ref names the commit; `committedAt` of the
+version list (`include=refs`) and of the version's metadata carries the date. **Applied in the spec:** R-HF-014; [api-and-ui.md](../api-and-ui.md)
+R-API-029.
 
 ### Q-HF-47 · The model card is fetched with the commit
 

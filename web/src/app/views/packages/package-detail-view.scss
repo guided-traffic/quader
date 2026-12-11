@@ -106,8 +106,8 @@
   color: var(--quader-text-muted);
 }
 
-// An image's digest and size under its tags, as a file's hash under its path (R-UI-222), a version's size under it (H-2173): one line.
-th .secondary.digest-line,
+// An image's size under its tags, a version's size under it (H-2173), one line; an image's digest is a detail behind the checksums button
+// at its end (R-UI-283).
 th .secondary.size-line {
   white-space: nowrap;
 }

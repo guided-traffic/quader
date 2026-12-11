@@ -60,7 +60,7 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | The number of a deleted version | `409 terraform_version_deleted`, for good |
 | An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
 
-Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB, not those of its submodules and examples. A module without one has no README tab. The version's page lists a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB, not those of its submodules and examples. A module without one has no README tab. The version's **Details** list a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
 
 ## A provider's documentation
 

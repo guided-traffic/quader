@@ -218,6 +218,8 @@ export function nugetFacts(m: Record<string, unknown>): [string, string][] {
       $localize`:@@pkg.meta.development-dependency:Development dependency`,
       m['developmentDependency'] === true ? $localize`:@@pkg.meta.development-dependency-yes:yes, a project that uses it does not pass it on` : '',
     ],
+    // The source's commit, whole (R-UI-283): Details is the place of a hash; the row of links names it by its word.
+    [$localize`:@@pkg.meta.commit:Commit`, text(m['repositoryCommit'])],
   ];
   return entries.filter((e) => e[1] !== '');
 }
@@ -253,7 +255,8 @@ export interface LinkedFact {
 /**
  * The repository's branch and commit of a NuGet version (R-NUGET-038), each a link where the repository's address is an https address of
  * a host whose addresses of a branch and a commit the page knows (GitHub, GitLab, Bitbucket, Azure DevOps); the text alone elsewhere. A
- * branch written as a ref (`refs/heads/main`) is named by the branch; a commit by its first twelve characters.
+ * branch written as a ref (`refs/heads/main`) is named by the branch; a commit by the word Commit, its hash the link's title and a fact
+ * of Details (R-UI-283).
  */
 export function nugetRepository(m: Record<string, unknown>): { readonly branch: LinkedFact | null; readonly commit: LinkedFact | null } {
   const base = repositoryBase(text(m['repositoryUrl']));
@@ -275,7 +278,7 @@ export function nugetRepository(m: Record<string, unknown>): { readonly branch: 
   };
   return {
     branch: branchText === '' ? null : { text: branchText, href: link('tree', branchText), title: text(m['repositoryBranch']) },
-    commit: commitText === '' ? null : { text: commitText.slice(0, 12), href: link('commit', commitText), title: commitText },
+    commit: commitText === '' ? null : { text: commitText, href: link('commit', commitText), title: commitText },
   };
 }
 
@@ -309,10 +312,8 @@ export function revisionLinks(r: { readonly branch: LinkedFact | null; readonly 
     const label = $localize`:@@pkg.meta.branch:Branch`;
     out.push(r.branch.href ? { label: `${label} ${r.branch.text}`, text: r.branch.title, href: r.branch.href } : { label, text: r.branch.text, href: null });
   }
-  if (r.commit) {
-    const label = $localize`:@@pkg.meta.commit:Commit`;
-    out.push(r.commit.href ? { label: `${label} ${r.commit.text}`, text: r.commit.title, href: r.commit.href } : { label, text: r.commit.title, href: null });
-  }
+  // A commit is a link by its word alone, never by its hash (R-UI-283); one without an address is a fact of Details (nugetFacts).
+  if (r.commit?.href) out.push({ label: $localize`:@@pkg.meta.commit:Commit`, text: r.commit.title, href: r.commit.href });
   return out;
 }
 

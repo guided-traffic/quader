@@ -1,5 +1,5 @@
 import { PackageFile } from '../../api/packages-api';
-import { heldText, refBadge, shortCommit } from './model-commit';
+import { heldText } from './model-commit';
 import { modelFiles } from './model-files';
 
 const stored = (path: string): PackageFile => ({
@@ -37,12 +37,7 @@ describe('The files and the commit of a Hugging Face model (formats/huggingface.
     expect(modelFiles({ filePrefix: 'p/', files: 'no list' }, [])).toBeNull();
   });
 
-  it('R-HF-014 a commit stands by twelve hex digits; a ref is a branch, a tag or a revision; the size held is said only while some is not', () => {
-    expect(shortCommit('0123456789abcdef0123456789abcdef01234567')).toBe('0123456789ab');
-    expect(shortCommit('main')).toBe('main');
-    expect(refBadge({ name: 'main', kind: 'branch' }).cls).toBe('badge info');
-    expect(refBadge({ name: 'v1', kind: 'tag' }).title).toBe('Tag “v1” resolves to this commit now.');
-    expect(refBadge({ name: 'refs/pr/1', kind: 'revision' }).cls).toBe('badge muted');
+  it('R-HF-014 the size held of a commit is said only while some of its declared size is not', () => {
     expect(heldText(1024, 4096)).toBe('1.0\u00a0KiB of 4.0\u00a0KiB');
     expect(heldText(4096, 4096)).toBeNull();
     expect(heldText(4096, null)).toBeNull();

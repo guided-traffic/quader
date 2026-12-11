@@ -9,7 +9,6 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, valueOf } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { PackageVersionView } from '../../views/packages/package-version-view';
-import { MODEL_FORMAT, shortCommit } from '../../views/packages/model-commit';
 import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
 import { modelDownloads } from './model-downloads';
 import { providePackageActs } from './package-acts';
@@ -38,7 +37,7 @@ import { PackageMemory } from './package-memory';
       [severity]="severity()"
       [signedIn]="signedIn()"
       (packageOpened)="opened($event)"
-      (versionShown)="detail.set($event)"
+      (versionShown)="shown($event)"
     >
       <!-- The version's acts for those who may deploy it (R-API-085, Q-UI-1301): a menu at the end of the head, as a repository's. -->
       <ng-container versionActs>
@@ -107,9 +106,17 @@ export class PackageVersionPage {
     this.memory.addRecent({ format: s.format, name: s.name, ...(s.key && s.key !== s.name ? { key: s.key } : {}) });
     // The trail names the package by its name where the address holds its key (a role, Q-UI-1317).
     this.breadcrumbs.name(this.name(), s.name);
-    // A model's commit stands in the trail by its short hash, as in the heading, with the whole as its title (R-HF-014).
+  }
+
+  /**
+   * The view shows a version: the page keeps it for the acts, and the trail names it as the heading does, a model's commit by its
+   * branches and tags, never by the hash of the address (R-UI-283, formats/huggingface.md R-HF-014).
+   */
+  protected shown(d: PackageVersion | null): void {
+    this.detail.set(d);
     const version = this.version();
-    if (s.format === MODEL_FORMAT && version) this.breadcrumbs.shorten(version, shortCommit(version));
+    const named = this.view().versionName();
+    if (d && version && named && named !== version) this.breadcrumbs.name(version, named);
   }
 
   // ---- Deprecating the version, or an Ansible collection as a whole (R-API-085, Q-UI-1301) ----

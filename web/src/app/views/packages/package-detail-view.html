@@ -16,14 +16,14 @@
         } @else {
           <span i18n="@@pkg.version-count">{p.versionCount, plural, =1 {1&nbsp;version} other {{{ p.versionCount | number }}&nbsp;versions}}</span>
         }
-        <span
-          ><ng-container i18n="@@pkg.latest">Latest</ng-container>&ngsp;<a
-            [routerLink]="versionLink(p.latestVersion)"
-            translate="no"
-            [attr.title]="model() ? p.latestVersion : null"
-            >{{ model() ? shortCommit(p.latestVersion) : p.latestVersion }}</a
-          ></span
-        >
+        <!-- A model's Latest is named by its branches and tags, as in the lists, never by its hash (R-UI-283). -->
+        @if (latestShown(); as l) {
+          <span
+            ><ng-container i18n="@@pkg.latest">Latest</ng-container>&ngsp;<a [routerLink]="versionLink(l.version)" translate="no">{{
+              l.name
+            }}</a></span
+          >
+        }
       </span>
     }
   </span>
@@ -85,7 +85,8 @@
     >
       @for (v of shown(); track v.version) {
         <tr>
-          <th scope="row">
+          <!-- A model's commit name is words ("Commit of 12.11.2026 10:15", "main, v1.0"): it may wrap between them (R-UI-283). -->
+          <th scope="row" [class.wrap-name]="model()">
             @if (v.aliases; as aliases) {
               <!-- An image: its leading tag, every other tag and its signatures' badge (Q-UI-1130). -->
               <quader-image-tags
@@ -99,23 +100,21 @@
               />
               <!-- A cleanup rule scheduled the image's tag for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
               <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
-              <!-- The image's digest under its tags, as a file's hash stands under its path (R-UI-222, Q-UI-1318): the first twelve hex
-                   digits, the whole as its title; its copy button is the tag's page's, a button here put the table into blocks at 1,024 px.
-                   The image's size beside it (H-2173): the size has no column of its own. -->
-              <span class="secondary digest-line">
-                @if (v.digest; as dg) {
-                  <code translate="no" [attr.title]="dg">{{ shortDigest(dg) }}</code>&ngsp;·&ngsp;
-                }<quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />
-              </span>
+              <!-- The image's size under its tags (H-2173): the size has no column of its own. Its digest is a detail (R-UI-283): whole,
+                   with its copy, in the card of the button beside the size. -->
+              <span class="secondary size-line"
+                ><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />@if (v.digest; as dg) {&ngsp;<quader-hash-details
+                    [hashes]="[digestFact(dg)]"
+                    [label]="checksumsOf(v.version)"
+                  />}</span
+              >
             } @else {
               <span class="version-cell">
-                <!-- A model's commit by its first twelve hex digits, the whole as its title, with the branches and tags that resolve to it
-                     now (formats/huggingface.md R-HF-014). -->
-                <a [routerLink]="versionLink(v.version)" translate="no" [attr.title]="model() ? v.version : null">{{
-                  model() ? shortCommit(v.version) : v.version
+                <!-- A model's commit by its name, never by its hash (R-UI-283): its refs, the ref it was stored through, or its date. -->
+                <a [routerLink]="versionLink(v.version)" translate="no">{{
+                  model() ? commitName(v.refs, v.committedAt, v.publishedAt) : v.version
                 }}</a>
                 <quader-dist-tags [tags]="v.tags" [package]="name()" />
-                <quader-commit-refs [refs]="v.refs" />
                 @if (v.prerelease) {
                   <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
                 }
@@ -236,7 +235,7 @@
       } @else {
         <h2 id="pkg-readme-heading">
           README&ngsp;<span class="muted"
-            ><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ p.latestVersion }}</span></span
+            ><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ latestShown()?.name }}</span></span
           >
         </h2>
       }

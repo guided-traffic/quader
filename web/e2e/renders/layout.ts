@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`.
+   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`.
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -2241,6 +2241,107 @@ export function innerScroll(): LayoutFinding[] {
       el,
       `scrolls ${px(over)} px of its own in the page (${px(el.clientHeight)} px high, ${why}); the page scrolls instead`,
     );
+  }
+  return [...found.values()];
+}
+
+/**
+ * `hash-primary`: a hash that stands as a primary feature of a screen (R-UI-283, Q-UI-1958; run in the page once per picture, light
+ * scheme). The owner, 2026-12-11: "Hashes sind ab sofort immer Detail." Visible text that looks like a hash (an algorithm-prefixed
+ * digest, `sha256:4f2a…` or an SRI `sha512-…`; a run of twelve hex digits or more, letters and digits mixed; seven to eleven cut with
+ * an ellipsis; a key fingerprint in groups of four hex digits or in colon-separated pairs) is a finding unless it stands in a detail
+ * place: an opened `<details>` (not its `summary`), the body of a `quader-disclosure`, a detail popover, a tooltip, a code block (`pre`,
+ * a snippet or an API request as it is copied) or an element marked `[data-detail]` (a Details tab, a dialog of technical details). A
+ * value of a hash's shape that is no hash is marked `[data-not-hash]` (a request ID the error notice shows for support, R-UI-042). A
+ * hash in typographic quotes is the reader's own words echoed back (a search's query). A
+ * hash inside a URL (its word holds `://`) is an address and stays; a hex run joined to a word by `-`, `_`, `.` or `+` is a part of a
+ * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows.
+ */
+export function hashPrimary(): LayoutFinding[] {
+  function pathOf(el: Element): string {
+    const parts: string[] = [];
+    for (
+      let e: Element | null = el;
+      e && e !== document.body && parts.length < 4;
+      e = e.parentElement
+    ) {
+      parts.unshift(
+        e.tagName.toLowerCase() +
+          Array.from(e.classList)
+            .filter((c) => !c.startsWith('ng-'))
+            .slice(0, 2)
+            .map((c) => '.' + c)
+            .join(''),
+      );
+    }
+    return parts.join(' > ');
+  }
+  function shown(el: Element): boolean {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) return false;
+    if (el.closest('.visually-hidden, .cdk-visually-hidden, [hidden]')) return false;
+    return getComputedStyle(el).visibility !== 'hidden';
+  }
+  /** The places a hash may stand: details on demand and text as it is copied. */
+  const DETAIL =
+    '[data-detail], [data-not-hash], quader-disclosure .collapse-region, .detail-popover, quader-tooltip, [role="tooltip"], pre, .code-block';
+  const detail = (el: Element): boolean => {
+    if (el.closest(DETAIL)) return true;
+    const d = el.closest('details');
+    return !!d && !el.closest('summary');
+  };
+  // The shapes of a hash, each bounded so that a part of a word or of a name is none.
+  const before = String.raw`(?<![\w\-.+/:@])`;
+  const after = String.raw`(?![\w\-])`;
+  const SHAPES = [
+    // The algorithm in any case (an SSH key's `SHA256:` fingerprint), its digest in hex or base64.
+    new RegExp(
+      String.raw`(?<![\w\-.+])(?:sha(?:1|224|256|384|512)|md5|blake2b|blake3)[:\-][A-Za-z0-9+/=]{6,}`,
+      'gi',
+    ),
+    // Hex in one case: a word of lower and upper case letters is no hash.
+    new RegExp(`${before}(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12,}${after}`, 'g'),
+    new RegExp(`${before}(?=[0-9A-F]*\\d)(?=[0-9A-F]*[A-F])[0-9A-F]{12,}${after}`, 'g'),
+    new RegExp(`${before}(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,11}(?:…|\\.\\.\\.)`, 'g'),
+    new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{4}(?:[  ][0-9A-Fa-f]{4}){3,}(?!\w)`, 'g'),
+    new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}(?![\w:])`, 'g'),
+  ];
+  /** The first hash of a text that is no part of a URL; null for none. */
+  const hashIn = (raw: string): string | null => {
+    // The reader's own words echoed back in typographic quotes (a search's query, English “…”, German „…“) are no hash the screen shows.
+    const text = raw.replace(/[“„][^”“]*[”“]/g, (q) => ' '.repeat(q.length));
+    for (const shape of SHAPES) {
+      shape.lastIndex = 0;
+      for (let m = shape.exec(text); m; m = shape.exec(text)) {
+        // A hash inside a URL is a part of an address: the word around it holds `://`.
+        const start = text.lastIndexOf(' ', m.index) + 1;
+        const end = text.indexOf(' ', m.index);
+        if (!text.slice(start, end < 0 ? undefined : end).includes('://')) return m[0];
+      }
+    }
+    return null;
+  };
+  const found = new Map<string, LayoutFinding & { count: number }>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.nodeValue ?? '';
+    if (text.length < 7) continue;
+    const parent = n.parentElement;
+    if (!parent || parent.closest('script, style, template') || detail(parent) || !shown(parent))
+      continue;
+    const hit = hashIn(text);
+    if (hit === null) continue;
+    const what = pathOf(parent);
+    const known = found.get(what);
+    if (known) known.count++;
+    else
+      found.set(what, {
+        check: 'hash-primary',
+        what,
+        text: text.replace(/\s+/g, ' ').trim().slice(0, 80),
+        detail: `shows the hash "${hit.slice(0, 24)}" outside a detail (a Details tab, a disclosure, a popover, a tooltip, a code block, [data-detail])`,
+        count: 1,
+      });
   }
   return [...found.values()];
 }

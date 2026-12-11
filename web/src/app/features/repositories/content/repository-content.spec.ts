@@ -167,10 +167,11 @@ describe('Repository content page', () => {
     opener.click();
     await settle(r.fixture);
     expect(opener.getAttribute('aria-expanded')).toBe('true');
-    // The highest version first, one row per image with the digest of its manifest.
+    // The highest version first, one row per image; its manifest's digest is a detail behind the checksums button (R-UI-283).
     const rows = [...r.root.querySelectorAll('quader-repository-item-versions tbody tr')];
     expect(rows[0]?.textContent).toContain('1.2.0');
-    expect(rows[0]?.textContent).toContain('sha256:');
+    expect(rows[0]?.textContent).not.toContain('sha256:');
+    expect(rows[0]!.querySelector('.size-line quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of 1.2.0');
     // No box of a command stands in the opened row: each tag has its button Pull (Q-UI-1066).
     expect(r.root.querySelector('quader-repository-item-versions quader-address-field')).toBeNull();
     const panel = await openMenu(r, rows[0]!.querySelector<HTMLButtonElement>('quader-client-command-menu button')!);
@@ -221,8 +222,8 @@ describe('Repository content page', () => {
     expect(first.querySelector('[data-testid="signature-badge"]')?.getAttribute('data-state')).toBe('verified_internal');
     expect(rows[1]!.querySelector('[data-testid="signature-badge"]')).toBeNull();
     expect([...rows[1]!.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['sha-6b24a87']);
-    // Every row has its manifest's digest; Pull is the leading tag's.
-    expect(rows.every((tr) => tr.querySelector('.digest-cell code')?.textContent?.startsWith('sha256:'))).toBe(true);
+    // Every row opens its manifest's digest from its checksums button (R-UI-283); Pull is the leading tag's.
+    expect(rows.every((tr) => tr.querySelector('.size-line quader-hash-details') !== null)).toBe(true);
     expect(spokenText(rows[0]!.querySelector('quader-client-command-menu button')!)).toBe('5.4.7: Pull');
     // A row leaves a tag out: the link to all of them stands under the three images.
     expect(spokenText(opened.querySelector('.all-versions a')!)).toBe('All 10 tags: team/app');
@@ -837,7 +838,7 @@ describe('Repository content page', () => {
     expect(headers).toContain('Fetched');
     expect(headers).not.toContain('Pushed');
     const rows = [...r.root.querySelectorAll('quader-repository-item-versions tbody tr')];
-    expect(rows[0]?.textContent).toContain('sha256:');
+    expect(rows[0]!.querySelector('quader-hash-details')).not.toBeNull();
     await expectAccessible(r.root);
   });
 

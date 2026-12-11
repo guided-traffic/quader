@@ -293,7 +293,8 @@ describe('The files of a repository', () => {
     await settle(fixture);
     const facts = text(root.querySelector('.file-facts')!);
     expect(facts).toContain('2.0 KiB');
-    expect(facts).toContain('SHA-256');
+    // A checksum is a detail (R-UI-283): it stands in the file's Details, not among its facts.
+    expect(facts).not.toContain('SHA-256');
     // Q-UI-1004: who created and changed it is named as a person, not in a principal's syntax.
     expect(text(root.querySelector('.file-view dl.facts')!)).toContain('by alice');
     expect(text(root.querySelector('.file-view dl.facts')!)).not.toContain('user:alice');

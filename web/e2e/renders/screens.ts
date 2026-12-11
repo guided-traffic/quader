@@ -4212,6 +4212,30 @@ const packageList = 'quader-data-table.package-list';
 const collectionName = `${ansiblePackage.namespace}.${ansiblePackage.name}`;
 const notesName = `${ansibleNotesPackage.namespace}.${ansibleNotesPackage.name}`;
 
+/**
+ * The hashes the check `hash-primary` still finds where a screen names a thing by its hash and no name exists without a decision of its
+ * own (R-UI-283, api-and-ui.md H-3074): each by the screens it stands on and the element it stands in. A finding outside these is a
+ * failure; an entry ends when its screen names the thing by a person's words.
+ */
+export const hashGaps: readonly { readonly screens: RegExp; readonly what: RegExp; readonly why: string }[] = [
+  { screens: /^(admin-settings-signatures|admin-settings-signing|failure-signature-root)/, what: /\.anchor-id$/, why: 'a trust anchor by its key, H-3074' },
+  { screens: /^admin-settings-signing/, what: /quader-signing-identity > dl\.facts > dd\.digest > code$/, why: 'a signing identity by its fingerprint, H-3074' },
+  { screens: /^(admin|failure)-upstream-registry/, what: /ul\.keys > li > code$/, why: "an upstream registry's keys, H-3074" },
+  { screens: /^repository-terraform-keys$/, what: /quader-confirm-dialog > div\.dialog-body > p > quader-value-text$/, why: 'the Terraform key that becomes the primary, H-3074' },
+  { screens: /^package-version-signatures$/, what: /article\.sig-entry > dl\.facts > dd > code\.sig-text$/, why: "a signature without a signer's name, by its key, H-3074" },
+  { screens: /^admin-settings-storage$/, what: /(code\.line|div\.dialog-body > dl\.facts > dd > code)$/, why: 'a damaged or detached blob, H-3074' },
+  { screens: /^admin-system-backups-verification$/, what: /ul\.findings > li > code$/, why: "a backup's missing blob, H-3074" },
+  {
+    screens: /^(admin-audit|audit-search|security-audit-search)/,
+    what: /(quader-parts-text > span\.piece|quader-version-text|td\.item-sha > code|section\.detail\.sticks > dl\.facts > dd > code)$/,
+    why: "an audit entry's blob, its request and trace IDs, H-3074",
+  },
+  { screens: /^(admin-system|failure-system-valkey)/, what: /code\.revision$/, why: "the running build's revision, H-3074" },
+  { screens: /^admin-settings-vulnerabilities/, what: /dl\.facts > dd > code$/, why: "the analyser's image and database, H-3074" },
+  { screens: /^ci-providers$/, what: /code\.secondary\.client$/, why: "a CI provider's client ID, no hash, H-3074" },
+  { screens: /^admin-usage-caller-certificate$/, what: /span\.token > code\.secondary$/, why: "a caller certificate's serial, no hash, H-3074" },
+];
+
 export const screens: readonly Screen[] = [
   // Without a session (Q-UI-125).
   { id: 'login', path: '/ui/login', kinds: ['anonymous'] },
@@ -4615,9 +4639,12 @@ export const screens: readonly Screen[] = [
   { id: 'package-ansible-versions', path: table(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], tables: versionList },
   // A Terraform module's versions and the newest one's details: its archive, size and SHA-256 (R-TF-013).
   { id: 'package-terraform-versions', path: pkg(O, terraformModule), kinds: ['plain'], tables: versionList },
-  // A Hugging Face model's commits (formats/huggingface.md R-HF-014, models.ts): each with its branches and tags and the size held of its
-  // declared size, the newest held in part; its files, stored or not, with the longest name of a quantiser; the setup of its remote.
+  // A Hugging Face model's commits (formats/huggingface.md R-HF-014, models.ts): each named by its branches and tags, else as formerly
+  // named or by its date, never by its hash (R-UI-283), with the size held of its declared size, the newest held in part; its files,
+  // stored or not, with the longest name of a quantiser; a commit a moved branch named, its hash and refs in Details; the setup of its
+  // remote.
   { id: 'package-huggingface-versions', path: pkg(O, hfModel), kinds: ['plain'], tables: versionList, de: true },
+  { id: 'package-version-huggingface-former', path: `${ver(O, hfModel, modelCommits.former)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-huggingface-files', path: `${ver(O, hfModel, modelCommits.main)}?tab=files`, kinds: ['plain'], de: true },
   { id: 'package-version-huggingface-held', path: `${ver(O, hfModel, modelCommits.quantized)}?tab=files`, kinds: ['plain'] },
   { id: 'package-version-huggingface-details', path: `${ver(O, hfModel, modelCommits.main)}?tab=details`, kinds: ['plain'] },

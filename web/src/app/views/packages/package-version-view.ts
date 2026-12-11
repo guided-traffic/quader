@@ -38,7 +38,7 @@ import { clamavInstallNote, versionCommandFacts, withoutBlocked } from './versio
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
-import { ImagePart, chartOf, chartValues, cutDigest, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
+import { ImagePart, chartOf, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
 import { distTagsOf } from './package-versions-model';
@@ -98,7 +98,9 @@ import {
   VERSION_PROPERTIES,
   VersionPropertiesInputs,
 } from '../acts';
-import { MODEL_FORMAT, shortCommit } from './model-commit';
+import { MODEL_FORMAT } from './model-commit';
+import { commitName, refsOf } from './commit-name';
+import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
@@ -194,6 +196,7 @@ interface TabEntry {
   selector: 'quader-package-version-view',
   imports: [
     CleanupBadge,
+    HashDetails,
     Help,
     Loading,
     StatusBadgeMenu,
@@ -521,16 +524,30 @@ export class PackageVersionView {
 
 
   /**
-   * The page's title: the package and the version, as a reader names it; a model's commit by its short hash, as on the model's page,
-   * so that the heading does not break at 390 px (R-HF-014).
+   * The page's title: the package and the version, as a reader names it; a model's commit by its branches and tags, never by its hash,
+   * which is a fact of the Details tab (R-UI-283, formats/huggingface.md R-HF-014).
    */
-  protected readonly heading = computed(() => {
-    const shown = this.shown() ?? '';
-    return `${this.pkg()?.name ?? this.name()} ${this.commit() ? shortCommit(shown) : shown}`.trimEnd();
+  protected readonly heading = computed(() => `${this.pkg()?.name ?? this.name()} ${this.versionName() ?? ''}`.trimEnd());
+  /** The version as a reader names it: a model's commit by commitName once its details are read, every other version as it is written. */
+  readonly versionName = computed(() => {
+    const shown = this.shown();
+    if (this.format() !== MODEL_FORMAT) return shown;
+    const d = this.detail();
+    return d ? commitName(refsOf(d.metadata), this.committedAt(), d.publishedAt) : null;
   });
-  /** The whole hash of the model's commit the page shows, the heading's title and its copy action's value; null for another format. */
+  /** The whole hash of the model's commit the page shows, a fact of its Details with its copy action; null for another format. */
   protected readonly commit = computed(() => (this.format() === MODEL_FORMAT ? this.shown() : null));
   protected readonly copyCommit = $localize`:@@pkg.ver.copy-commit:Copy commit hash`;
+  /** The branches and tags that name the commit now ("main, v1.0"), else the ref it was stored through ("formerly main"); null for none. */
+  protected readonly commitRefsText = computed(() => {
+    const refs = refsOf(this.detail()?.metadata);
+    return refs.length === 0 ? null : commitName(refs, null, null);
+  });
+  /** The upstream's date of a model's commit (formats/huggingface.md R-HF-014, Q-HF-42); null where none is recorded. */
+  protected readonly committedAt = computed(() => {
+    const at = this.detail()?.metadata?.['committedAt'];
+    return typeof at === 'string' && at !== '' ? at : null;
+  });
   /** The facts of a role an Ansible Galaxy remote read (R-ANS-056); null for every other version. */
   protected readonly role = computed(() => roleFacts(this.detail()));
   /** The remote that holds the role, whose tab Upstream decides it. */
@@ -862,13 +879,18 @@ export class PackageVersionView {
   protected readonly imageHeading = computed(() =>
     this.metadata()['kind'] === 'image' || this.metadata()['kind'] === undefined ? $localize`:@@pkg.image.heading:Image` : $localize`:@@pkg.image.artifact-heading:Artifact`,
   );
-  protected readonly cut = cutDigest;
-  protected readonly copyManifest = $localize`:@@pkg.file.copy-manifest:Copy the manifest's digest`;
-  protected readonly copyConfig = $localize`:@@pkg.file.copy-config:Copy the config's digest`;
-  protected copyLayerOf(platform: string | null, n: number): string {
-    return platform === null
-      ? $localize`:@@pkg.layers.copy:Copy the digest of layer ${n}:number:`
-      : $localize`:@@pkg.file.copy-platform-layer:Copy the digest of layer ${n}:number: of ${platform}:platform:`;
+  // A hash is a detail (R-UI-283): a file's and an image part's hashes open from the checksums button at the end of its row.
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly sha256Fact = sha256Fact;
+  protected readonly digest = digestFact;
+  protected readonly manifestWord = $localize`:@@pkg.file.manifest-name:Manifest`;
+  protected readonly configWord = $localize`:@@pkg.file.config-name:Config`;
+  protected layerWord(n: number): string {
+    return $localize`:@@pkg.file.layer-name:Layer ${n}:number:`;
+  }
+  /** A part's name for its checksums button: "Layer 2", or "Layer 2 of linux/arm64" where the image has more than one platform. */
+  protected partName(platform: string | null, part: string): string {
+    return platform === null ? part : $localize`:@@pkg.file.part-of:${part}:part: of ${platform}:platform:`;
   }
 
   // ---- The ClamAV definitions (R-UI-194, R-CLAMAV-003) ----
@@ -981,12 +1003,9 @@ export class PackageVersionView {
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
   ]);
   protected readonly tableCaptionModelFiles = $localize`:@@pkg.file.model-caption:Files of this commit`;
-  /** The word of a file's digest: a large file's SHA-256, a small file's git blob ID, as the Hub names them. */
-  protected digestLabel(f: ModelFileRow): string {
-    return f.digestKind === 'sha256' ? $localize`:@@pkg.file.sha256:SHA-256` : $localize`:@@pkg.file.git-blob:Git blob`;
-  }
-  protected copyDigest(f: ModelFileRow): string {
-    return f.digestKind === 'sha256' ? this.copySha : $localize`:@@pkg.file.copy-git-blob:Copy git blob ID`;
+  /** A model file's digest: a large file's SHA-256, a small file's git blob ID, as the Hub names them. */
+  protected modelDigest(f: ModelFileRow): HashFact {
+    return f.digestKind === 'sha256' ? sha256Fact(f.digest) : gitBlobFact(f.digest);
   }
   /** The main installation's read of a model's background downloads; null where the application has none (the Bastion's). */
   private readonly modelDownloading = inject(MODEL_DOWNLOADING, { optional: true });
@@ -1207,7 +1226,6 @@ export class PackageVersionView {
   protected readonly tableCaptionPlatforms = $localize`:@@pkg.image.platforms-caption:Platforms of this image index`;
   protected readonly imageFileColumns = computed<readonly TableColumn[]>(() => [
     { id: 'part', label: $localize`:@@pkg.file.part:Part`, width: '6rem' },
-    { id: 'digest', label: $localize`:@@pkg.image.digest:Digest`, prefer: true },
     { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true, width: '6rem' },
     ...(this.partsMalwareShown() ? [malwareColumn('file')] : []),
   ]);
@@ -1223,11 +1241,6 @@ export class PackageVersionView {
   /** Whether the page may name the repositories (a Bastion that hides them does not, Q-UI-1632): the table of Details and the docs' line. */
   protected readonly repositoriesShown = inject(REPOSITORIES_SHOWN);
   protected readonly tableCaptionRepositories = $localize`:@@pkg.repo.caption:Repositories that hold this version`;
-  protected readonly copySha = $localize`:@@pkg.file.copy-sha:Copy SHA-256`;
-  /** A hash's first twelve characters, the form a list shows it in (the style guide's rule of a hash). */
-  protected shortSha(sha: string): string {
-    return sha.slice(0, 12);
-  }
   private readonly formatCatalog = inject(FormatCatalog);
   private readonly catalog = resource({ loader: () => this.formatCatalog.formats() });
   /** The class of a repository that holds the version: System where the format is system only (Q-UI-1203), else its class. */

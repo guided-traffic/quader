@@ -99,8 +99,20 @@ const readme = [
 ].join('\n');
 const attributes = '*.gguf filter=lfs diff=lfs merge=lfs -text\n*.safetensors filter=lfs diff=lfs merge=lfs -text\n*.onnx filter=lfs diff=lfs merge=lfs -text\n';
 
-/** The files of each commit, by its ref; the first of each list's held files are what the seed fetches. */
-const commits: readonly { readonly ref: string; readonly kind: 'branch' | 'tag'; readonly files: readonly StubFile[]; readonly held: readonly string[] }[] = [
+/**
+ * The files of each commit, by its ref; the first of each list's held files are what the seed fetches. A commit of the kind `pinned` is
+ * named by no ref: a client fetched it by its hash. A ref that `movedTo` another commit names that one in the refs, so the commit stored
+ * through it is named by no ref now ("formerly preview", R-UI-283). `modified` is the upstream's date of the commit, its model info's
+ * `lastModified`.
+ */
+const commits: readonly {
+  readonly ref: string;
+  readonly kind: 'branch' | 'tag' | 'pinned';
+  readonly files: readonly StubFile[];
+  readonly held: readonly string[];
+  readonly modified: string;
+  readonly movedTo?: string;
+}[] = [
   {
     ref: 'main',
     kind: 'branch',
@@ -138,18 +150,36 @@ const commits: readonly { readonly ref: string; readonly kind: 'branch' | 'tag';
       'LICENSE',
       'tokenizer.json',
     ],
+    modified: '2026-12-01T09:30:00.000Z',
   },
   {
     ref: 'quantized',
     kind: 'branch',
     files: [text('.gitattributes', attributes), text('README.md', readme), text('config.json', config), small('gguf/support-chat-1b-Q2_K.gguf', 65_536)],
     held: ['.gitattributes', 'README.md', 'config.json', 'gguf/support-chat-1b-Q2_K.gguf'],
+    modified: '2026-11-28T16:05:00.000Z',
   },
   {
     ref: 'v1.0',
     kind: 'tag',
     files: [text('README.md', readme), text('config.json', config.replace('22', '16')), small('model.safetensors', 24_576)],
     held: ['README.md', 'config.json', 'model.safetensors'],
+    modified: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    ref: 'preview',
+    kind: 'branch',
+    files: [text('README.md', readme), text('config.json', config.replace('2048', '1536'))],
+    held: ['README.md', 'config.json'],
+    modified: '2026-11-25T12:40:00.000Z',
+    movedTo: 'preview-2',
+  },
+  {
+    ref: 'pinned',
+    kind: 'pinned',
+    files: [text('README.md', readme), text('config.json', config.replace('32000', '32768'))],
+    held: ['README.md', 'config.json'],
+    modified: '2026-11-12T10:15:00.000Z',
   },
 ];
 
@@ -178,21 +208,31 @@ function listing(files: readonly StubFile[]): unknown[] {
 /** Starts the stub of the Hub on {@link hubPort}; the caller closes it. */
 function startHub(): Promise<{ close: () => Promise<void> }> {
   const base = `/api/models/${model.id}`;
-  const info = (ref: string) => ({ _id: '6750e1', id: model.id, modelId: model.id, sha: commitOf(ref), private: false, gated: false, lastModified: '2026-12-01T09:30:00.000Z' });
+  const info = (c: (typeof commits)[number]) => ({
+    _id: '6750e1',
+    id: model.id,
+    modelId: model.id,
+    sha: commitOf(c.ref),
+    private: false,
+    gated: false,
+    lastModified: c.modified,
+  });
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', hubUrl).pathname);
     const json = (body: unknown): void => {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     };
-    if (path === base) return json(info('main'));
+    if (path === base) return json(info(commits[0]!));
     if (path.startsWith(`${base}/revision/`)) {
       const ref = path.slice(`${base}/revision/`.length);
       const c = commits.find((x) => x.ref === ref || commitOf(x.ref) === ref);
-      return c ? json(info(c.ref)) : void res.writeHead(404).end();
+      return c ? json(info(c)) : void res.writeHead(404).end();
     }
     if (path === `${base}/refs`) {
       const refs = (kind: string) =>
-        commits.filter((c) => c.kind === kind).map((c) => ({ name: c.ref, ref: `refs/${kind === 'tag' ? 'tags' : 'heads'}/${c.ref}`, targetCommit: commitOf(c.ref) }));
+        commits
+          .filter((c) => c.kind === kind)
+          .map((c) => ({ name: c.ref, ref: `refs/${kind === 'tag' ? 'tags' : 'heads'}/${c.ref}`, targetCommit: commitOf(c.movedTo ?? c.ref) }));
       return json({ branches: refs('branch'), tags: refs('tag'), converts: [] });
     }
     if (path.startsWith(`${base}/tree/`)) {
@@ -217,8 +257,9 @@ function startHub(): Promise<{ close: () => Promise<void> }> {
 }
 
 /**
- * Stores the model's three commits in the remote as a client fetches them: the model info of each ref, the refs, each commit's listing
- * and the files the commit holds. A database of an earlier run holds them: each answer is then the stored one.
+ * Stores the model's commits in the remote as a client fetches them: the model info of each ref (of a pinned commit, at its hash), the
+ * refs last, each commit's listing and the files the commit holds. A database of an earlier run holds them: each answer is then the
+ * stored one.
  */
 export async function seedModels(ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const hub = await startHub();
@@ -232,7 +273,8 @@ export async function seedModels(ctx: APIRequestContext, project: string, token:
     };
     await get(`api/models/${model.id}`, `the model info of ${model.id}`);
     for (const c of commits) {
-      if (c.ref !== 'main') await get(`api/models/${model.id}/revision/${encodeURIComponent(c.ref)}`, `the model info of ${model.id} at ${c.ref}`);
+      const revision = c.kind === 'pinned' ? commitOf(c.ref) : c.ref;
+      if (c.ref !== 'main') await get(`api/models/${model.id}/revision/${encodeURIComponent(revision)}`, `the model info of ${model.id} at ${c.ref}`);
       await get(`api/models/${model.id}/tree/${commitOf(c.ref)}?recursive=true`, `the listing of ${model.id} at ${c.ref}`);
       for (const path of c.held) await get(`${model.id}/resolve/${commitOf(c.ref)}/${path}`, `${path} of ${model.id} at ${c.ref}`);
     }
@@ -242,5 +284,11 @@ export async function seedModels(ctx: APIRequestContext, project: string, token:
   }
 }
 
-/** The commits as the screens open them: the newest, held in part, and the tag's. */
-export const modelCommits = { main: commitOf('main'), quantized: commitOf('quantized'), tag: commitOf('v1.0') } as const;
+/** The commits as the screens open them: the newest, held in part, the tag's, one a moved branch named, and one fetched by its hash. */
+export const modelCommits = {
+  main: commitOf('main'),
+  quantized: commitOf('quantized'),
+  tag: commitOf('v1.0'),
+  former: commitOf('preview'),
+  pinned: commitOf('pinned'),
+} as const;

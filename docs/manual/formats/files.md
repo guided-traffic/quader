@@ -10,7 +10,7 @@ A generic repository is local only and holds files in folders. Its page lists th
 
 A repository of a package format lists its packages instead; its raw files, as Quader stores them, are behind **More actions** › **Files**.
 
-A file's page shows its path, **Download**, **Delete** if you may, **Size**, **Media type**, who created and changed it when, its **SHA-256**, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum, the downloads and the file's request through the API.
+A file's page shows its path, **Download**, **Delete** if you may, **Size**, **Media type**, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum (SHA-256 and the others, each with its copy), the downloads and the file's request through the API.
 
 | Action | Where | Permission |
 |---|---|---|

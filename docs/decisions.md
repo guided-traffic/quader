@@ -13570,10 +13570,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-27 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+28 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 27 questions</summary>
+<summary>Q-HF: 28 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13601,6 +13601,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-39](spec/formats/huggingface.md#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing) | A commit's page lists the first 1,000 files of its listing | Decided by the development agent on 2026-12-11 | (a) The first 1,000 by path, and the count of the listing; the page says "The first 1,000 of n files, by path" | — |
 | [Q-HF-40](spec/formats/huggingface.md#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs) | The refs of a commit are read from the stored model infos and refs | Decided by the development agent on 2026-12-11 | (a) A name resolves to the commit its newest stored model info names (the default model info is `main`); its kind is the stored refs' (branch, tag), `revision` for a name the refs do not list | — |
 | [Q-HF-41](spec/formats/huggingface.md#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue) | A model's pages learn of its background download from the remote's queue | Decided by the development agent on 2026-12-11 | (a) The page asks each repository that holds the model for one row of its queue filtered by the name, through a place `MODEL_DOWNLOADING` the main installation's pages provide; a waiting or running row reads the page every few seconds, slower the longer it runs; a refusal is none | — |
+| [Q-HF-42](spec/formats/huggingface.md#q-hf-42--the-ref-a-commit-was-stored-through-and-its-date-are-recorded-on-its-version) | The ref a commit was stored through and its date are recorded on its version | Decided by the development agent on 2026-12-11 | (a) When the commit's first file is stored, its version's attributes record the ref whose newest stored document named the commit and the `lastModified` of a stored model info that names it, the one at the commit first; the screens read them by the version's id | — |
 | [Q-HF-47](spec/formats/huggingface.md#q-hf-47--the-model-card-is-fetched-with-the-commit) | The model card is fetched with the commit | Decided by the development agent on 2026-12-11 | (a) Fetched with the commit: the last file of every probe of the commit, verified and stored | — |
 | [Q-HF-48](spec/formats/huggingface.md#q-hf-48--a-models-page-shows-the-card-of-the-commit-main-names) | A model's page shows the card of the commit `main` names | Decided by the development agent on 2026-12-11 | (a) The commit the branch `main` names, else the latest commit; the heading names the branch | — |
 | [Q-HF-49](spec/formats/huggingface.md#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format) | A Quader token in the Hub's spelling on every route of the format | Decided by the owner on 2026-12-11 | (b) The Hub spelling of the same token on the format's routes | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it) |
@@ -15375,10 +15376,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-980 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+987 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 980 questions</summary>
+<summary>Q-UI: 987 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16362,6 +16363,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1915](spec/api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline) | A marked object says so in one line, and each act that takes its access away names the pipeline | Decided by the development agent | (a) One muted line under the heading, the member's in its row; the pipeline's sentence added to the act's confirmation; a confirmation of its own only where the act had none | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 | [Q-UI-1921](spec/api-and-ui.md#q-ui-1921--a-provisioning-choices-job-opens-in-its-row) | A provisioning choice's job opens in its row | Decided by the development agent on 2026-12-11 | (a) A chevron in the row opens a region under it: one line (the file it goes in, and the state's block for `backend.tf`) and the job as `<quader-code-window>` named after that file | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
 | [Q-UI-1950](spec/api-and-ui.md#q-ui-1950--the-largest-file-of-a-remote-is-a-field-of-its-upstream-details-in-every-format) | The largest file of a remote is a field of its Upstream details in every format | Decided by the development agent on 2026-12-11 | (a) **Largest file in bytes** in the disclosure **Upstream details** of every remote, beside the cache periods: the format's default as the value in the field, a format without one an empty field whose hint says "Empty: the installation's limit"; the create writes it only where it differs from the format's default, the settings page names it in its patch | — |
+| [Q-UI-1958](spec/api-and-ui.md#q-ui-1958--the-render-check-hash-primary-reads-the-pages-text-for-the-shapes-of-a-hash-outside-the-detail-places) | The render check hash-primary reads the page's text for the shapes of a hash outside the detail places | Decided by the development agent on 2026-12-11 | (a) A check of the renders reads the visible text of the page for the shapes of a hash (an algorithm-prefixed digest, a run of twelve hex digits or more with digits and letters, seven to eleven cut with an ellipsis, a fingerprint in groups of four or in colon pairs) and names each outside a detail place | — |
+| [Q-UI-1959](spec/api-and-ui.md#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size) | A row's hashes open from a checksums button at the end of its size | Decided by the development agent on 2026-12-11 | (a), `<quader-hash-details>` of [hash-details.ts](../web/src/app/shared/ui/hash-details.ts). | — |
+| [Q-UI-1960](spec/api-and-ui.md#q-ui-1960--a-models-commit-is-named-by-its-refs-then-by-the-ref-it-was-stored-through-then-by-its-date) | A model's commit is named by its refs, then by the ref it was stored through, then by its date | Decided by the development agent on 2026-12-11 | (a), [commit-name.ts](../web/src/app/views/packages/commit-name.ts). | — |
+| [Q-UI-1961](spec/api-and-ui.md#q-ui-1961--a-request-id-is-no-hash-it-stays-beside-the-failure-marked-data-not-hash) | A request ID is no hash: it stays beside the failure, marked data-not-hash | Decided by the development agent on 2026-12-11 | (a) The request ID stays in the failure's facts with its copy (R-UI-042) and is marked `data-not-hash`, which the check skips | — |
+| [Q-UI-1962](spec/api-and-ui.md#q-ui-1962--a-versions-details-a-repositorys-details-and-an-imports-log-are-detail-places) | A version's Details, a repository's Details and an import's log are detail places | Decided by the development agent on 2026-12-11 | (a) The tab **Details** of a version and of a repository and an Ansible import's messages carry `data-detail`: their hashes (an image's digest, a commit's hash, a key's fingerprint and key ID, the archive's SHA-256 a message names) stay | — |
+| [Q-UI-1963](spec/api-and-ui.md#q-ui-1963--a-malware-find-is-named-by-its-file-an-images-part-by-its-image) | A malware find is named by its file, an image's part by its image | Decided by the development agent on 2026-12-11 | (a), [malware-find-words.ts](../web/src/app/features/vulnerabilities/malware-find-words.ts). | — |
+| [Q-UI-1964](spec/api-and-ui.md#q-ui-1964--a-nuget-versions-source-commit-is-a-link-by-its-word-its-hash-a-fact-of-details) | A NuGet version's source commit is a link by its word, its hash a fact of Details | Decided by the development agent on 2026-12-11 | (a) The row of links says **Commit** (the whole hash its title), linking where the host is known; the hash whole among the package details | — |
 
 </details>
 

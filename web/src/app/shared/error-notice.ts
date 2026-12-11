@@ -113,8 +113,9 @@ export function retryWaitMs(error: ApiError): number {
             @if (requestIds().length > 0) {
               <dt>{{ words.requestId }}</dt>
               <dd>
+                <!-- A request ID is no hash, though it has a hash's shape: it stays beside the failure for support (R-UI-042, R-UI-283). -->
                 @for (id of requestIds(); track $index) {
-                  <span class="request">
+                  <span class="request" data-not-hash>
                     <code translate="no">{{ id }}</code>
                     <quader-copy-button [value]="id" [label]="copyIdLabel" [quiet]="true" />
                   </span>

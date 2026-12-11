@@ -94,7 +94,8 @@
     <!-- Details (Q-UI-1067): the further addresses, each with its name above its field (Q-UI-320), the upstream a remote repository
          caches, the members a virtual one resolves from and the signing keys of a local Terraform repository (R-TF-013). -->
     @if (hasDetails()) {
-      <div class="repository-details">
+      <!-- The tab Details is the repository's details, the place of a key's fingerprint and key ID (R-UI-283, data-detail). -->
+      <div class="repository-details" data-detail>
         @for (a of otherAddresses(); track a.value) {
           <p class="detail">
             <span class="field-label">{{ a.label }}</span>

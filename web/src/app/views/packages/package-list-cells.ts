@@ -1,4 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { PackageSummary } from '../../api/packages-api';
+import { latestName } from './commit-name';
 import { FormatIconView } from '../../shared/format-icon';
 import { TableColumn } from '../../shared/ui/data-table';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -12,13 +14,13 @@ import { TimeAgo } from '../../shared/ui/time-ago';
 
 /**
  * The cell **Latest**: the latest version, and under it, muted, when it was published (relative, the absolute time its title,
- * R-UI-103). Neither line breaks.
+ * R-UI-103). Neither line breaks. A model's latest commit is named by its branches and tags, never by its hash (R-UI-283).
  */
 @Component({
   selector: 'quader-latest-cell',
   imports: [TimeAgo],
-  template: `<span class="latest-version" translate="no">{{ version() }}</span
-    ><span class="secondary latest-when"><quader-time-ago [at]="at()" absolute="title" /></span>`,
+  template: `<span class="latest-version" translate="no">{{ name() }}</span
+    ><span class="secondary latest-when"><quader-time-ago [at]="package().updatedAt" absolute="title" /></span>`,
   styles: `
     .latest-version,
     .latest-when {
@@ -28,10 +30,9 @@ import { TimeAgo } from '../../shared/ui/time-ago';
   `,
 })
 export class LatestCell {
-  /** The latest version the reader may see. */
-  readonly version = input.required<string>();
-  /** When it was published, RFC 3339: the row's `updatedAt`. */
-  readonly at = input.required<string>();
+  /** The package: its latest version the reader may see, and when it was published (`updatedAt`). */
+  readonly package = input.required<PackageSummary>();
+  protected readonly name = computed(() => latestName(this.package()));
 }
 
 /**

@@ -8,6 +8,7 @@ import { asApiError } from '../paged-resource';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { gateReasonSentence } from '../../views/signatures/gate-words';
 import { Busy } from '../ui/busy';
+import { HashDetails, checksumsOf, sha256Fact } from '../ui/hash-details';
 
 /** The longest reason the API takes (R-SIG-070). */
 export const GATE_RELEASE_REASON_MAX = 1000;
@@ -31,7 +32,7 @@ export interface GateReleaseData {
  */
 @Component({
   selector: 'quader-gate-release-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, HashDetails, TextField],
   template: `
     <h2 quaderDialogTitle>{{ title() }}</h2>
     <form (submit)="submit($event)" novalidate>
@@ -55,7 +56,6 @@ export interface GateReleaseData {
           A release serves it from this repository only, whatever its signatures say, until it is withdrawn. Every other repository keeps
           its own decision.
         </p>
-        <p class="digest-line"><span class="muted" translate="no">SHA-256</span>&ngsp;<code class="digest" translate="no">{{ data.sha256 }}</code></p>
         <quader-text-field
           width="full"
           i18n-label="@@sig.release.reason"
@@ -66,6 +66,14 @@ export interface GateReleaseData {
           [error]="reasonError()"
           [hint]="reasonHint"
         />
+        <!-- The bytes the release holds for: their SHA-256 is a detail behind the checksums button (R-UI-283), after the reason, so that
+             the dialog's first focus is the reason and opens no card. -->
+        <p class="digest-line">
+          <span i18n="@@sig.release.bytes">The release holds for these bytes alone.</span>&ngsp;<quader-hash-details
+            [hashes]="[sha256(data.sha256)]"
+            [label]="checksums"
+          />
+        </p>
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@sig.release.cancel">Cancel</button>
@@ -74,9 +82,6 @@ export interface GateReleaseData {
     </form>
   `,
   styles: `
-    .digest {
-      overflow-wrap: anywhere;
-    }
     .digest-line {
       color: var(--quader-text-muted);
     }
@@ -99,6 +104,8 @@ export class GateReleaseDialog {
   private readonly submitted = signal(false);
 
   protected readonly sentence = gateReasonSentence(this.data.reason);
+  protected readonly sha256 = sha256Fact;
+  protected readonly checksums = checksumsOf(this.data.artifact);
   protected readonly reasonHint = $localize`:@@sig.release.reason-hint:Why this artifact may be downloaded from this repository without a verified signature, for example a vendor who signs from the next release on. At most 1,000\u00a0characters; kept with the release.`;
   protected readonly title = computed(() => $localize`:@@sig.release.title:Release ${this.data.artifact}:artifact: for this repository?`);
   protected readonly reasonError = computed(() => {

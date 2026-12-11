@@ -3779,7 +3779,7 @@ in the main view of a repository; a plain user sees why a download is refused wh
   virtual repository's post goes to its deployment target. The fact **Signature** of the Files tab and of the file's page says "Refused
   here" with the reason, and a refused file offers no **Download**, as a file the malware gate refuses
   ([api-and-ui.md](api-and-ui.md) Q-UI-882's form). An image lists its platforms with their decision; a platform that passes on its index
-  says "Signed through its image index". Under a refused index each platform says **Passes** (with its digest to copy), **Refused here**
+  says "Signed through its image index". Under a refused index each platform says **Passes** (its digest to copy behind its checksums button, R-UI-283), **Refused here**
   with its reason, **Not checked yet** or "Not fetched yet: decided when a client pulls it.", after "<n> of <m> platforms pass. A platform
   that passes is still served when a client pulls it by its digest."; ten, and **Show all N platforms** grows the list in place. A pending
   artifact shows nothing more than **Not checked yet**.

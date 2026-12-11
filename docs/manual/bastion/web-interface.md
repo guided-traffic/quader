@@ -43,7 +43,7 @@ and nothing more. While the main installation admits no request without a creden
 |---|---|
 | Projects that hold something public, with their names and descriptions | Owners, members, sizes |
 | Public repositories of every class; a remote shows what its cache holds | A remote's upstream address, unless it is a well-known public registry |
-| Each version: description, licences, tags, dependencies, files with SHA-256, an image's platforms and layers | Who published, uploaded or released it |
+| Each version: description, licences, tags, dependencies, files with their checksums behind a button, an image's platforms and layers | Who published, uploaded or released it |
 | The malware scan and the signatures | Your own trust anchors' titles, the scanner's engine |
 | The vulnerability grade and open findings | Dismissed and resolved findings, triage notes, who triaged |
 | With **Documentation**: READMEs and documentation where the **Wiki visibility** is **Public**, a Debian package's changelog | Download counts |

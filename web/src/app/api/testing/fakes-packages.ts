@@ -404,6 +404,10 @@ export const MODEL_PACKAGE: PackageSummary = {
   name: 'acme/tiny-llm',
   description: '',
   latestVersion: 'a'.repeat(40),
+  latestRefs: [
+    { name: 'main', kind: 'branch' },
+    { name: 'v1.0', kind: 'tag' },
+  ],
   keywords: [],
   repositories: ['web/hf-remote'],
   createdAt: '2026-11-01T00:00:00.000Z',

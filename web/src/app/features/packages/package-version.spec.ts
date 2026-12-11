@@ -339,13 +339,20 @@ describe('The page of a version (R-UI-111)', () => {
     }
   });
 
-  it('R-UI-007 R-API-029 R-UI-111 the Files tab shows the SHA-256 with a copy button, and the path is the download of the contentUrl', async () => {
+  it('R-UI-007 R-API-029 R-UI-111 R-UI-283 the Files tab opens the SHA-256 from the checksums button, and the path is the download of the contentUrl', async () => {
     const r = await open({ tab: 'files' });
-    // Q-UI-1002: the first twelve characters under the path, the whole hash as their title and on the copy button.
-    const hash = r.root.querySelector('.file-hash code')!;
-    expect(text(hash)).toBe('0'.repeat(12));
-    expect(hash.getAttribute('title')).toBe('0'.repeat(56) + '5be0c1d2');
-    expect(r.root.querySelector('.version-tabs quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy SHA-256');
+    // A hash is a detail (R-UI-283, Q-UI-1959): no hash in the row; the checksums button opens it whole with its copy action.
+    expect(text(r.root.querySelector('.version-files')!)).not.toMatch(/[0-9a-f]{12}/);
+    const checksums = r.root.querySelector<HTMLButtonElement>('.version-files quader-hash-details button')!;
+    expect(checksums.getAttribute('aria-label')).toBe('Checksums of @team-a/ui/-/ui-1.4.0.tgz');
+    checksums.focus();
+    await settle(r.fixture);
+    const card = document.querySelector('quader-detail-popover-panel')!;
+    expect(text(card)).toContain('SHA-256' + '0'.repeat(56) + '5be0c1d2');
+    expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy SHA-256');
+    checksums.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(r.fixture);
+    expect(document.querySelector('quader-detail-popover-panel')).toBeNull();
     const download = r.root.querySelector('.version-files th[scope="row"] a.file-path')!;
     expect(text(download)).toBe('@team-a/ui/-/ui-1.4.0.tgz');
     expect(download.getAttribute('href')).toBe('/api/v1/projects/web/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz');
@@ -633,9 +640,12 @@ describe('The page of a version (R-UI-111)', () => {
       expect(links).toEqual(
         expect.arrayContaining([
           [expect.stringContaining('Branch main'), 'https://github.com/contoso/logging/tree/main'],
-          [expect.stringContaining('Commit 0123456789ab'), 'https://github.com/contoso/logging/commit/0123456789abcdef0123456789abcdef01234567'],
+          [expect.stringMatching(/^Commit(?![0-9a-f]{6})/), 'https://github.com/contoso/logging/commit/0123456789abcdef0123456789abcdef01234567'],
         ]),
       );
+      // The commit's link is named by its word, its hash a fact of Details (R-UI-283).
+      expect(text(r.root.querySelector('quader-version-links')!)).not.toMatch(/[0-9a-f]{12}/);
+      expect(text(r.root.querySelector('[data-testid="nuget-facts"]')!)).toContain('Commit0123456789abcdef0123456789abcdef01234567');
       // R-NUGET-021: the symbol server of the repository that holds the symbol package, the address a debugger is given.
       const symbols = text(r.root.querySelector('[data-testid="symbols"]')!);
       expect(symbols).toContain('contoso.logging.2.3.1.snupkg');
@@ -716,7 +726,7 @@ describe('The page of a version (R-UI-111)', () => {
       const rows = cells(r);
       expect(rows).toHaveLength(1);
       expect([...r.root.querySelectorAll('.version-tabs table tbody th .file-path')].map((e) => text(e))).toEqual(['Manifest']);
-      expect(r.root.querySelector('.file-hash code')?.getAttribute('title')).toContain('a4d64'.padEnd(64, 'f'));
+      expect(r.root.querySelector('.version-files quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of Manifest');
     });
 
     it('R-OCI-031 Details shows the digest, media type, artifact type and size of the tag', async () => {
@@ -1248,10 +1258,9 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
     expect(q4.getAttribute('href')).toBe(`/api/v1/projects/web/repositories/hf-remote/content/models/acme/tiny-llm/${'a'.repeat(40)}/model-q4.gguf`);
     expect(q4.hasAttribute('download')).toBe(true);
     expect(rows[3]!.querySelector('a')).toBeNull();
-    // A small file's digest is its git blob ID, a large file's the SHA-256 of its content, as the Hub names them.
-    expect(text(rows[1]!.querySelector('.file-hash')!)).toContain('Git blob 3f1e5b2c9d0a');
-    expect(text(rows[3]!.querySelector('.file-hash')!)).toContain('SHA-256 000000000000');
-    expect(rows[1]!.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy git blob ID');
+    // A file's digest is a detail (R-UI-283): a checksums button named for the file, no hash in the row.
+    expect(rows[1]!.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of config.json');
+    expect(text(r.root.querySelector('.version-files')!)).not.toMatch(/[0-9a-f]{12}/);
     expect(text(rows[3]!)).toContain('3.5 GiB');
     expect(r.root.querySelector('.model-files-more')).toBeNull();
     await expectAccessible(r.root);
@@ -1284,25 +1293,38 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
     expect(text(r.root.querySelector('.model-files-more')!)).toBe('The first 4 of 1,204 files, by path.');
   });
 
-  it('R-HF-014 the heading and the trail name the commit by its short hash, with the whole as their title and the heading\'s copy', async () => {
+  it('R-UI-283 R-HF-014 the heading and the trail name the commit by its branches and tags; its hash is a fact of Details with its copy', async () => {
     const commit = 'a'.repeat(40);
-    const shorten = vi.spyOn(Breadcrumbs.prototype, 'shorten');
-    const r = await open({ format: 'huggingface', version: commit }, (fake) => modelFixture(fake), 'acme/tiny-llm');
+    const name = vi.spyOn(Breadcrumbs.prototype, 'name');
+    const r = await open({ format: 'huggingface', version: commit, tab: 'details' }, (fake) => modelFixture(fake), 'acme/tiny-llm');
     const h1 = r.root.querySelector('quader-page-header h1')!;
-    expect(text(h1)).toBe(`acme/tiny-llm ${'a'.repeat(12)}`);
-    expect(h1.getAttribute('title')).toBe(commit);
-    const copy = r.root.querySelector('quader-page-header [heading-end] button')!;
-    expect(copy.getAttribute('aria-label')).toBe('Copy commit hash');
-    expect(shorten).toHaveBeenCalledWith(commit, 'a'.repeat(12));
+    expect(text(h1)).toBe('acme/tiny-llm main, v1.0');
+    expect(h1.hasAttribute('title')).toBe(false);
+    expect(name).toHaveBeenCalledWith(commit, 'main, v1.0');
+    const facts = r.root.querySelector('[data-testid="commit-facts"]')!;
+    expect(facts.closest('[data-detail]')).not.toBeNull();
+    const pairs = [...facts.querySelectorAll('dt')].map((dt) => [text(dt), text(dt.nextElementSibling!).replace('content_copy', '').trim()]);
+    expect(pairs).toEqual([
+      ['Commit hash', commit],
+      ['Branches and tags', 'main, v1.0'],
+    ]);
+    expect(facts.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy commit hash');
     await expectAccessible(r.root);
-    shorten.mockClear();
+    name.mockRestore();
+  });
 
-    // Another format's version keeps its whole name, without a title or a copy.
-    const npm = await open();
-    expect(text(npm.root.querySelector('quader-page-header h1')!)).toBe('@team-a/ui 1.4.0');
-    expect(npm.root.querySelector('quader-page-header h1')!.hasAttribute('title')).toBe(false);
-    expect(npm.root.querySelector('quader-page-header [heading-end]')).toBeNull();
-    expect(shorten).not.toHaveBeenCalled();
-    shorten.mockRestore();
+  it('R-UI-283 R-HF-014 a commit no ref names any more is named by the ref it was stored through', async () => {
+    const commit = 'a'.repeat(40);
+    const r = await open({ format: 'huggingface', version: commit, tab: 'details' }, (fake) => {
+      modelFixture(fake);
+      const v = fake.versionList.find((x) => x.version === commit)!;
+      v.metadata = { ...v.metadata, refs: [{ name: 'main', kind: 'former' }], committedAt: '2026-11-07T09:30:00Z' };
+    }, 'acme/tiny-llm');
+    expect(text(r.root.querySelector('quader-page-header h1')!)).toBe('acme/tiny-llm formerly main');
+    const facts = r.root.querySelector('[data-testid="commit-facts"]')!;
+    expect([...facts.querySelectorAll('dt')].map((dt) => [text(dt), text(dt.nextElementSibling!)]).slice(1)).toEqual([
+      ['Branches and tags', 'formerly main'],
+      ['Committed', expect.stringContaining('07.11.2026')],
+    ]);
   });
 });

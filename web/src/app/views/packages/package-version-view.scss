@@ -125,17 +125,10 @@ dl.digests {
   overflow-wrap: anywhere;
 }
 
-// A file's hash under its path (Q-UI-1002): one flex line of the muted text, on whose middle the copy button stands, its margins
-// taking it to the line's height (R-UI-175); in running text the monospace hash made the line taller than the button's line.
-.file-hash {
-  display: flex;
-  align-items: center;
-  gap: var(--quader-space-1);
-
-  > quader-copy-button {
-    flex: none;
-    margin-block: calc((var(--quader-line) - var(--quader-control-height)) / 2);
-  }
+// A file's size under its path (Q-UI-1002), a line of its own, and at its end the checksums button (R-UI-283), on the line's middle by the
+// line rule of _controls.scss (R-UI-175).
+.file-size {
+  display: block;
 }
 
 // A platform's media type is one identifier of 45 characters: it stays on one line in the table, and breaks inside itself only in the
@@ -234,10 +227,6 @@ tr.expansion td {
   margin-block-start: var(--quader-space-6);
 }
 
-.image-files .digest-cell {
-  white-space: nowrap;
-}
-
 /* A deprecation's message is the publisher's text: its line breaks stay, and a long word or address breaks rather than widening the page (R-API-085). */
 .deprecation-message {
   overflow-wrap: anywhere;
@@ -281,3 +270,8 @@ tr.expansion td {
   margin-inline-end: var(--quader-space-1);
 }
 
+
+// An image's part by its name, its digest behind the checksums button after it (R-UI-283).
+.part-name + quader-hash-details {
+  margin-inline-start: var(--quader-space-1);
+}

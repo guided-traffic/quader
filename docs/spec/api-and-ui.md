@@ -1762,10 +1762,13 @@ remain as their owners define them.)
   also `kind`, the member `kind` of the format's version metadata (an OCI artifact's: `image`, `helm-chart`, …,
   [formats/oci.md](formats/oci.md) R-OCI-041), in the same read, with `group=content` the kind of the entry's leading version; with
   `include=refs` also `refs`, the branches, tags and other revisions that resolve to a Hugging Face commit now (`{name, kind}`, branches
-  first, an empty list for a commit none names), and with `include=declaredSize` also `declaredSizeBytes`, the size the commit's stored
+  first; for a commit none names the ref it was stored through, of the kind `former`, else an empty list) and `committedAt`, the
+  upstream's date of the commit where the remote recorded one, and with `include=declaredSize` also `declaredSizeBytes`, the size the commit's stored
   listing declares, absent while the listing is not stored ([formats/huggingface.md](formats/huggingface.md) R-HF-014). An entry of
   `GET /api/v1/packages` carries `kind`, what its `latestVersion` is, from the summary the list reads for its description, absent for a
-  format without kinds: a row's command menu offers the clients of the kind (Helm for a chart, Q-UI-1250).
+  format without kinds: a row's command menu offers the clients of the kind (Helm for a chart, Q-UI-1250). A Hugging Face model's entry
+  carries `latestRefs` and `latestCommittedAt`, the `refs` and `committedAt` of its `latestVersion`, from the same read: the lists name the
+  commit by them, never by its hash (R-UI-283).
   With `include=vulnerabilities`, `GET /api/v1/packages` adds `vulnerabilityGrade` to each entry for a signed-in caller of an installation
   that scans: the grade of the entry's `latestVersion` over the repositories the filter names ([vulnerability-scanning.md](vulnerability-scanning.md)
   R-VULN-038, R-VULN-039), in a fixed number of statements per page; a caller who is anonymous or a failure to read the grades leaves the
@@ -11711,8 +11714,9 @@ stands from 1,024 px beside the side bar
 
 - **Downloads**: in every format's table, under **Last download**, "410 downloads": `downloadCount` of each version (R-API-079), which
   the list carries already.
-- **Digest**: an image's row names its manifest under its tags: the first twelve hex digits, the whole as its title, as a file's hash
-  stands under its path (Q-UI-1002), and its size after it ("2264eb92ed5e · 291 B"); its copy button is on the tag's page (Details).
+- **Digest**: an image's row has its size under its tags, and at the end of that line the checksums button that opens its manifest's
+  digest whole with its copy (R-UI-283, [Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)); the
+  tag's page has it in Details.
 - The date's column is the format's word ([Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)).
 - The marks **Deprecated** and **Unlisted** of R-API-085 stand beside a version's name as **Pre-release** does, and wrap between each
   other and the signature badge, as an image's tags wrap.
@@ -11721,7 +11725,7 @@ Acceptance criteria:
 
 - Unit ([package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts),
   [package-versions-model.spec.ts](../../web/src/app/views/packages/package-versions-model.spec.ts), milliseconds): each version's
-  downloads under its last download; an image's digest under its tags, and Pushed.
+  downloads under its last download; an image's checksums button under its tags, and Pushed.
 - Rendered (rule 11): the tables of an npm, a NuGet and an Ansible package, an image and a Debian package (`package-*-facts*`).
 
 ### R-UI-223 · The reading parts of the package screens are views without a session and without acts
@@ -14194,6 +14198,65 @@ Acceptance criteria:
 
 - Rendered: the tab of npm, OCI and Debian with rules, marks and runs; a rule with its preview; the editor of npm, Debian and a remote, and the
   admin area's; the badge on npm, OCI and Debian; both languages.
+
+### R-UI-283 · A hash is a detail
+Priority: **P1** · Covers: quader-only
+
+The owner, 2026-12-11: "Wir hatten mal besprochen, einfache UI, details auf verlangen. Jetzt sehe ich wieder Hashes als Standard-Merkmal.
+Das gefällt mir nicht. Hashes sind nie das "einfache", keine Mensch ließt einen Hash und denkt, achso das ist diese Version. […] Hashes
+sind ab sofort immer Detail. Natürlich wollen wir hashes anbieten wo immer sie gebraucht werden. Wenn ein Protocol es erlaubt, präsentieren
+wir einem berechtigtem Client gerne vor dem Download den Hash den er benötigt oder wüncht. Hashes auf technischer Ebene gerne und jede
+sinnvolle Art, aber im UI immer ein Detail des Artefakts."
+
+- **What counts.** A commit's hash, a file's SHA-256, SHA-512, SHA-1 or MD5, a git blob ID, a manifest's or layer's digest, a key's
+  fingerprint and its key ID, whole or cut to a few characters.
+- **Never primary.** A hash is never a list's column, a row's title, a heading, a step of the breadcrumb, a link's text or a summary
+  line. A thing is named as a person knows it: a version by its name, a model's commit by its branches and tags, an image by its tags and
+  platform, a file by its path, an image's part by its role ("Layer 2 of linux/arm64"), a find by its file.
+- **Where a hash stands.** In the tab or section **Details** of the thing, a disclosure's body, a detail card or a tooltip (R-UI-256), a
+  dialog of technical details, a log (an import's messages), and a code block of a command or an address; in the system's
+  monospace face with a copy action that copies it whole, the text whole or, in a table's narrow cell, cut with the whole as its title
+  (R-UI-175). A row of a file, an image or an image's part opens its hashes from a quiet checksums button at the end
+  of its size's line ([Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)).
+- **What keeps its hash.** The protocols, the API, the snippets and the addresses: a page's URL holds a commit's hash, a pull command an
+  image's digest, an API answer every checksum; a client is given the hash it asks for before the download.
+- **A value of a hash's shape that is no hash** (a request ID an error notice shows for support, R-UI-042) is marked as such and stays
+  ([Q-UI-1961](#q-ui-1961--a-request-id-is-no-hash-it-stays-beside-the-failure-marked-data-not-hash)); a hash the reader typed and the
+  screen echoes back in quotes (a search's query: What you may read that matches “sha256:…”) is the reader's own words and stays.
+- **The render check `hash-primary`** finds a hash outside the detail places on every picture of the renders
+  ([Q-UI-1958](#q-ui-1958--the-render-check-hash-primary-reads-the-pages-text-for-the-shapes-of-a-hash-outside-the-detail-places)).
+
+The audit of 2026-12-11 (the renders of every screen with the check, English):
+
+| Found | Screens (renders) | Now |
+|---|---|---|
+| A file's hash under its path, the tab Files of a version (every format) and a model's commit | `package-version-*`, `bastion-version-*`, `bastion-collection*`, `malware-marks-version` | the size's line ends in the checksums button (Q-UI-1959) |
+| An image's digest under its tags; an opened item's and an image part's column **Digest** | `package-oci*`, `repository-oci*`, `bastion-image*`, `bastion-repository-images*`, `grade-details-versions`, `malware-marks-image*` | the same button; an image part by its role |
+| A file's SHA-256 among the facts of its page | `files-file*`, `bastion-files-file*`, `files-malware`, `malware-marks-file` | under the file's **Details** only |
+| A model's commit by its hash: heading, trail, row, Latest, the Latest of the lists and the search | `package-version-huggingface-*`, `package-huggingface-versions`, `packages-other-project`, `packages-malware-mark`, `search-results-kind-package` | by its refs, its former ref or its date (Q-UI-1960) |
+| A NuGet version's source commit as a link's text | `package-version-nuget-details`, `package-version-nuget-facts-head` | **Commit**, the hash a fact of Details (Q-UI-1964) |
+| A platform's digest under a refused index; the SHA-256 of a release's dialog (signatures, malware) | `package-version-signature-gate-oci-refused`, `package-version-signature-refused`, `security-malware*` | the checksums button |
+| A find by its short digest | the lists of finds | by its file (Q-UI-1963); an opened find is its detail |
+| Details of a version and a repository (a digest, a key ID, a fingerprint), an import's log | `package-version-oci-*`, `package-version-terraform-provider`, `repository-terraform-details`, `package-version-ansible*` | allowed, marked (Q-UI-1962) |
+| A request ID beside a failure | `cli-login`, `device`, `policy`, `repositories-unavailable`, `repository-failures`, uploads | no hash, marked (Q-UI-1961) |
+| The reader's checksum query echoed back | `search-results-files-checksum`, `search-results-files-copies` | the reader's words, not found |
+| Keys, stored blobs, a build's revision and audit entries, mostly of the admin and security area | see [H-3074](#h-3074--keys-stored-blobs-and-builds-are-still-named-by-their-hash) | left for a second pass |
+
+Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
+[hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
+(a model's commit, Q-UI-1960); `latestRefs` and `latestCommittedAt` of the package (R-API-029). Tests: the check's fixtures of
+[layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) in three engines; `commit-name.spec.ts`, `package-detail.spec.ts`,
+`package-version.spec.ts`, `files-views.spec.ts`, `malware-finds.spec.ts`.
+
+Acceptance criteria:
+
+- Fixtures (`make ui-layout-test`, Chromium, Firefox and WebKit, under a second each): the owner's picture (a model's commits by their
+  short hash in a row's name and in a heading) is found; every shape is found; a hash in a detail place, in an address, in a name the user
+  gave, and a request ID marked `data-not-hash` are not; the summary of a disclosure is no detail place.
+- Unit (milliseconds): a model's commit is named by its refs, else "formerly main", else its date; the lists name a model's latest commit
+  by the package's latest refs; a file's, an image's and an image part's hashes open from the checksums button.
+- Rendered (rule 11): the screens of the table above show no finding `hash-primary`, both schemes, both languages where the screen has
+  German.
 
 ## Deferred
 
@@ -28264,6 +28327,8 @@ Context: a project's settings hold their rules in the settings' column, 688 px a
 Status: **Decided by the development agent** on 2026-11-23, closing point 7 of the open finding "Seen by the builder of the screens'
 first round on its renders" by the rule of Q-UI-969; it stands until the owner objects.
 
+**Superseded in part by [R-UI-283](#r-ui-283--a-hash-is-a-detail)** (the owner, 2026-12-11: "Hashes sind ab sofort immer Detail."): the hash no longer stands under the path; the size does, with the checksums button at its end ([Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)).
+
 Context: a version's **Files** had **File**, **Size**, **SHA-256** (the whole hash cut at 24 characters and its copy button), **Malware
 scan** and **Signature** (12 rem each) and **Download**: an OCI image's one file stood as a block at 1,024 px.
 
@@ -32250,6 +32315,8 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 W-30 G3 planned a column **Downloads** in every table and a column **Digest** in an image's. Rendered, either column put the table of npm
 and of an image into blocks at 1,024 px beside the side bar, which it was not before (Q-UI-969: one form at 1,440 and 1,024 px).
 
+**Superseded in part by [R-UI-283](#r-ui-283--a-hash-is-a-detail)** (the owner, 2026-12-11: "Hashes sind ab sofort immer Detail."): an image's digest is no longer under its tags; its checksums button is ([Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)).
+
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The count under **Last download** ("410 downloads"), the digest under the image's tags, its whole as its title (chosen) | As a file's size and hash stand under its path (Q-UI-1002) | The table keeps its form at 1,024 px; both facts in every row | No sort by the count; the digest's copy button is on the tag's page (a button beside it put the table into blocks again) |
@@ -32914,6 +32981,8 @@ Context: [formats/nuget.md](formats/nuget.md) R-NUGET-038: NuGet's icon. No list
 ### Q-UI-1362 · The repository's branch and commit link only where the page knows the host's addresses
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
+
+**Superseded in part by [R-UI-283](#r-ui-283--a-hash-is-a-detail)** (the owner, 2026-12-11: "Hashes sind ab sofort immer Detail."): the commit's link is named by its word, its hash a fact of Details ([Q-UI-1964](#q-ui-1964--a-nuget-versions-source-commit-is-a-link-by-its-word-its-hash-a-fact-of-details)).
 
 Context: [formats/nuget.md](formats/nuget.md) R-NUGET-038: the `.nuspec`'s `repository` element names a URL, a branch and a commit; a host's
 address of a branch or a commit is the host's own (`/tree/` on GitHub, `/-/tree/` on GitLab, `?version=GB…` on Azure DevOps).
@@ -38270,6 +38339,105 @@ field shows the default again once it is left, as the periods do. The connection
 [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts). Tests: `upstream-settings.spec.ts`
 (`R-HF-014 the largest file holds the format default; …`, `R-HF-014 a format without an artifact limit of its own shows the field empty, …`).
 
+### Q-UI-1958 · The render check hash-primary reads the page's text for the shapes of a hash outside the detail places
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+Context: R-UI-283 holds on every screen, and a screen gains a hash where a format adds a fact. The renders already open every screen in
+both widths and schemes; a check inside them costs no new picture.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A check of the renders reads the visible text of the page for the shapes of a hash (an algorithm-prefixed digest, a run of twelve hex digits or more with digits and letters, seven to eleven cut with an ellipsis, a fingerprint in groups of four or in colon pairs) and names each outside a detail place (chosen) | Every screen of every format, once per picture, in the run that exists; a new screen is checked without a line of its own | A value that only looks like a hash must be marked (`data-not-hash`); a run of hex in a name the user gave is told apart by the `-`, `_`, `.` or `+` it is joined by |
+| (b) A lint rule on the templates (`slice(0, 12)`, `| shortSha`) | Fails before a render | Misses a hash the server writes into a sentence, a fact or a link's text, which the audit found |
+| (c) A unit test per screen | Fast | One per screen and per format: a cost that grows with the formats |
+
+**Choice:** (a). The detail places are `[data-detail]` (a tab or section Details, a log), the body of `quader-disclosure`, an opened
+`<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a word holding `://` is
+an address; text in typographic quotes (“…”, „…“) is the reader's query echoed back. The check runs in the light scheme only (the text is the same in the dark) and adds milliseconds per picture.
+**Applied:** R-UI-283; [layout.ts](../../web/e2e/renders/layout.ts) `hashPrimary`; [web-ui.md](../developer/web-ui.md).
+
+### Q-UI-1959 · A row's hashes open from a checksums button at the end of its size
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+Context: a version's files, a model's files, an image's rows and an image's parts showed their hash under the name (Q-UI-1002, Q-UI-1318),
+the parts in a column of their own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A quiet icon button (`fingerprint`) at the end of the row's size line, named "Checksums of model.gguf", opens a detail card (R-UI-256) with each hash whole, its name and its copy action (chosen) | The row names the thing alone; the hash is one hover or tap away, whole and copyable; no column, so no table turns into blocks at 1,024 px | One more button per row |
+| (b) The hashes in the version's Details only | Nothing in the row | Twenty files mean twenty lookups in another tab, and an image part has no Details of its own |
+| (c) A disclosure per row | Whole hash in place | A disclosure per file grows every row and is heavier than a card |
+
+**Choice:** (a), `<quader-hash-details>` of [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts). An image's parts table loses its
+column **Digest**; the opened item of a repository's images its column **Digest**; a generic file's facts their SHA-256, which the file's
+**Details** list with every checksum. A release's dialog (the signature gate's, the malware scan's) and a platform under a refused index
+open their SHA-256 or digest from the same button. **Applied:** R-UI-283, R-UI-222, formats/huggingface.md R-HF-014.
+
+### Q-UI-1960 · A model's commit is named by its refs, then by the ref it was stored through, then by its date
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+Context: a Hugging Face commit is a 40-digit hash; its page, its row, the trail, the model's Latest and the lists of packages named it by
+twelve of them, or whole in the lists (which put the package list into blocks at 1,024 px and pushed the search sideways at 390 px).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The branches and tags that resolve to it now ("main, v1.0"); else the ref it was stored through ("formerly main", recorded, formats/huggingface.md Q-HF-42); else the upstream's date of the commit ("Commit of …"); else when the remote stored it (chosen) | The names a person uses with `hf download --revision`; every commit the remote holds has one | Two commits a moved branch named twice are both "formerly main"; their dates tell them apart in the row |
+| (b) The refs, else the date | Nothing recorded | A commit a branch named until yesterday shows only a date |
+| (c) A name the user gives | Free | A setting nobody wants to keep |
+
+**Choice:** (a), [commit-name.ts](../../web/src/app/views/packages/commit-name.ts). The lists of packages (the project's, a repository's
+content, a name's page, the search) and the model's Latest name the latest commit by the package's `latestRefs` and `latestCommittedAt`
+(R-API-029), which the server reads with the latest version's description. Which commit is the latest stays the format's order, the
+highest hash ([H-3073](#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)). **Applied:** R-UI-283, formats/huggingface.md R-HF-014.
+
+### Q-UI-1961 · A request ID is no hash: it stays beside the failure, marked data-not-hash
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The request ID stays in the failure's facts with its copy (R-UI-042) and is marked `data-not-hash`, which the check skips (chosen) | Support asks for it first; it is an identifier, not a checksum of an artifact | A marker to remember where another identifier of hex shape appears |
+| (b) The request ID moves under **Technical details** | Nothing to mark | Hides what a reader is asked to send to support |
+
+**Choice:** (a). **Applied:** R-UI-283; [error-notice.ts](../../web/src/app/shared/error-notice.ts).
+
+### Q-UI-1962 · A version's Details, a repository's Details and an import's log are detail places
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tab **Details** of a version and of a repository and an Ansible import's messages carry `data-detail`: their hashes (an image's digest, a commit's hash, a key's fingerprint and key ID, the archive's SHA-256 a message names) stay (chosen) | The owner's places: "im UI immer ein Detail des Artefakts"; a log is the import's record as the client prints it | The marker has to sit on the tab's container, not on the page |
+| (b) Fold each of those hashes once more | | A detail inside the details |
+
+**Choice:** (a). **Applied:** R-UI-283; package-version-view.html, repository-content.html, ansible-import-task.ts.
+
+### Q-UI-1963 · A malware find is named by its file, an image's part by its image
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A find by its first file's name; a file named by its digest (an image's layer or config) "Part of image web/app"; one whose files the reader cannot see "A file in web/npm-local", else "A file"; the SHA-256 whole in the opened row (chosen) | Every row and the release dialog name what a person recognises | Two finds in one image read alike; the opened row tells them apart |
+| (b) The short digest beside the name | Tells two apart | The rule |
+
+**Choice:** (a), [malware-find-words.ts](../../web/src/app/features/vulnerabilities/malware-find-words.ts). **Applied:** R-UI-283.
+
+### Q-UI-1964 · A NuGet version's source commit is a link by its word, its hash a fact of Details
+
+Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row of links says **Commit** (the whole hash its title), linking where the host is known; the hash whole among the package details (chosen) | The link stays one click; the hash is in Details | |
+| (b) Drop the commit from the links | | The way to the source's commit is gone |
+
+**Choice:** (a). Supersedes the commit's text of [Q-UI-1362](#q-ui-1362--the-repositorys-branch-and-commit-link-only-where-the-page-knows-the-hosts-addresses).
+**Applied:** R-UI-283; [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts).
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -38758,3 +38926,36 @@ dependency until a client fetched it once; it costs the reader a search, never a
 Stage: R-UI-282, storage.md R-STOR-039. A cleanup rule of a generic repository marks files, and its tab and its page list them with **Keep**;
 a file's page and a folder's rows show no badge, because a file's read carries no member `cleanup` (only a version's reads do). Live for every
 generic repository with a rule that schedules its deletions.
+
+### H-3073 · A model's latest commit is the highest hash, not the default branch's
+
+Stage: R-UI-283, Q-UI-1960, formats/huggingface.md R-HF-014. The lists, the model's page and its Latest name a model's latest commit by its
+branches and tags, but which commit is the latest is the format's order of versions, the highest hash by its text: a model whose `main`
+and `quantized` the remote holds shows **Latest quantized** where `quantized`'s hash sorts after `main`'s. Live for every Hugging Face
+model with more than one stored commit. What would end it is an adapter's own choice of the latest version (the commit the default branch
+resolves to), which the package list asks no format for today.
+
+### H-3074 · Keys, stored blobs and builds are still named by their hash
+
+Stage: R-UI-283. The audit of 2026-12-11 found these beyond the screens UI-HASH changed (the version and package views, the lists, the
+search, the finds and the Hugging Face pages). Each is live on the renders named and shows a hash where R-UI-283 allows none:
+
+- **A key by its fingerprint or key ID**: a signature without a signer's name (the fact **Key** of a version's tab Signatures,
+  `package-version-signatures`) and the releases whose index names a Debian package; a trust anchor's row (`admin-settings-signatures`,
+  `admin-settings-signing`, `failure-signature-root`); a signing identity's facts (`admin-settings-signing`); an upstream registry's
+  keys (`admin-upstream-registry`, `failure-upstream-registry`); the Terraform key that becomes the primary (`repository-terraform-keys`).
+- **A stored blob by its digest**: the damaged and detached blobs and their dialog (`admin-settings-storage`), a backup's verification
+  (`admin-system-backups-verification`), an audit entry whose subject is a blob and its column of SHA-256 (`admin-audit-rows`,
+  `admin-audit-data-keys`, `audit-search*`, `security-audit-search*`).
+- **A build or a database by its digest**: the revision of the running build (`admin-system*`, `failure-system-valkey`), the analyser's
+  image and database of the vulnerability settings (`admin-settings-vulnerabilities*`).
+- **No hash, unmarked**: an audit event's request and trace IDs (`admin-audit-event`), a CI provider's client ID (`ci-providers`), a
+  caller certificate's serial (`admin-usage-caller-certificate`); each wants `data-not-hash`.
+
+The renders hold each by its screens and its element in `hashGaps` of [screens.ts](../../web/e2e/renders/screens.ts), so a hash
+anywhere else fails the check; an entry goes when its screen names the thing in a person's words. What would end it is a second pass with
+one decision per kind, the options weighed there: (a) a key named by its owner's words (its user
+ID, its certificate's subject, the anchor's name) with its fingerprint behind `<quader-hash-details>`, a blob by the files and versions
+that hold it, a build by its version and date, an audit entry by the artifact it acts on (recommended: the screens keep every value one
+click away and the rule holds without exceptions); (b) the admin area exempt as a technical place (cheapest, but the owner's "im UI immer
+ein Detail" names no exception).

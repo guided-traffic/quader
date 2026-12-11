@@ -45,9 +45,17 @@ llama-cli -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF
 
 ## A model's commits and files
 
-A model's page lists the commits the repository holds, each by the first twelve characters of its hash, with the branches and tags that resolve to it now and when the repository stored its first file. It also shows how much of the commit the repository holds: **1.9 GiB of 5.4 GiB** while files of the commit's listing are not stored, the size alone once every file is. The filter finds a commit by its hash or by a branch's or a tag's name.
+A model's page lists the commits the repository holds, each named by the branches and tags that resolve to it now, with when the repository stored its first file. A commit no branch or tag names any more keeps the name it was stored under: **formerly main**. A commit a client fetched by its hash alone is named by the Hub's date of the commit: **Commit of** and the date. **Latest**, the package list and the search name a model's latest commit the same way. The page also shows how much of the commit the repository holds: **1.9 GiB of 5.4 GiB** while files of the commit's listing are not stored, the size alone once every file is. The filter finds a commit by its hash or by a branch's or a tag's name.
 
-A commit's **Files** tab lists every file of its listing with its size and digest (the SHA-256 of a large file, the git blob ID of a small one) and whether Quader stores it. A stored file's path is its download; a file not stored is listed without a link: a client that asks for it makes Quader fetch it. The tab lists the first 1,000 files by path and says how many the listing names.
+| Name of a commit | When |
+|---|---|
+| main, v1.0 | the branch `main` and the tag `v1.0` resolve to it now |
+| formerly main | the repository stored it through `main`, which names another commit now |
+| Commit of and the date | a client fetched it by its hash; the date is the Hub's |
+
+The hash of a commit is a detail: the commit's **Details** tab shows it whole, with a copy button, beside its branches and tags and the date of the commit. The address of a commit's page and every client command keep the hash.
+
+A commit's **Files** tab lists every file of its listing with its size and whether Quader stores it. The fingerprint button at the end of the size opens the file's digest with a copy button: the SHA-256 of a large file, the git blob ID of a small one. A stored file's path is its download; a file not stored is listed without a link: a client that asks for it makes Quader fetch it. The tab lists the first 1,000 files by path and says how many the listing names.
 
 Both pages read only what the repository stored, never the Hub, and read themselves again every few seconds while a background download of the model runs.
 

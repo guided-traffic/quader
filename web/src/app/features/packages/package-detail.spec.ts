@@ -337,12 +337,11 @@ describe('The package page: its versions (R-UI-110)', () => {
     }, 'team/app');
     expect(r.fake.versionFilters.at(-1)).toEqual({ sort: '-version', group: 'content' });
     expect(text(r.root.querySelector('.pkg-meta .dot-separated')!)).toMatch(/^10 tags\s*Latest 5\.4\.7$/);
-    // The image's digest as the repository's content lists it, and its date is Pushed (R-UI-222, Q-UI-1314).
+    // The image's date is Pushed (R-UI-222, Q-UI-1314); its digest is a detail behind the checksums button of its row (R-UI-283).
     expect(headers(r)).toEqual(['Tag', 'Pushed', 'Last download', 'Actions']);
     expect(versions(r)).toEqual(['5.4.7', '5.4.6', '5.4.5']);
-    const digest = rows(r)[0]!.querySelector('th .digest-line code')!;
-    expect(text(digest)).toMatch(/^[0-9a-f]{12}$/);
-    expect(digest.getAttribute('title')).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(rows(r)[0]!.querySelector('th .size-line quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of 5.4.7');
+    expect(text(r.root.querySelector('.pkg-versions')!)).not.toMatch(/[0-9a-f]{12}/);
     // Every tag of the image, none counted away.
     const others = (tr: Element) => [...tr.querySelectorAll('.other [translate="no"]')].map((t) => text(t));
     expect(others(rows(r)[0]!)).toEqual(['5.4', '5', 'latest', 'sha-f00cf6c', 'stable']);
@@ -425,26 +424,24 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
   }
   const versionCells = (root: ParentNode) => [...root.querySelectorAll('.versions-table tbody th[scope="row"]')];
 
-  it('R-HF-014 the commits stand by their first twelve hex digits with the refs that resolve to them and the size held of the declared size', async () => {
+  it('R-UI-283 R-HF-014 the commits stand by the branches and tags that resolve to them, never by their hash, with the size held of the declared size', async () => {
     const r = await model();
     expect(r.fake.versionFilters.at(-1)).toMatchObject({ include: ['refs', 'declaredSize'] });
     expect(text(r.root.querySelector('.pkg-meta')!)).toContain('2 commits');
+    expect(text(r.root.querySelector('.pkg-meta')!)).toContain('Latest main, v1.0');
     expect(text(r.root.querySelector('.versions-table thead th')!)).toMatch(/^Commit/);
     const [first, second] = versionCells(r.root);
     const link = first!.querySelector('a')!;
-    expect(text(link)).toBe('a'.repeat(12));
-    expect(link.getAttribute('title')).toBe('a'.repeat(40));
-    expect([...first!.querySelectorAll('.ref')].map((b) => [text(b), b.className])).toEqual([
-      ['main', 'badge info ref'],
-      ['v1.0', 'badge ref'],
-    ]);
+    expect(text(link)).toBe('main, v1.0');
+    expect(link.getAttribute('href')).toBe(`/projects/web/packages/huggingface/acme/tiny-llm@${'a'.repeat(40)}`);
+    expect(text(r.root.querySelector('.versions-table')!)).not.toMatch(/[0-9a-f]{12}/);
     // Three of the four files are stored: the size held of the size the listing declares, in bytes as its title.
     const held = first!.querySelector('quader-held-size span')!;
     expect(text(held)).toBe('1.9 GiB of 5.4 GiB');
     expect(held.getAttribute('title')).toBe('2019378331\u00a0B of 5804627099\u00a0B are stored: a file is stored once a client or a background download fetched it.');
     // Every file stored: the size alone.
     expect(text(second!.querySelector('.size-line')!)).toBe('5.4 GiB');
-    expect(text(second!.querySelector('.ref')!)).toBe('gguf');
+    expect(text(second!.querySelector('a')!)).toBe('gguf');
     await expectAccessible(r.root);
   });
 
@@ -481,7 +478,7 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
     filter.value = 'GGUF';
     filter.dispatchEvent(new Event('input'));
     await settle(r.fixture);
-    expect(versionCells(r.root).map((c) => text(c.querySelector('a')!))).toEqual(['b'.repeat(12)]);
+    expect(versionCells(r.root).map((c) => text(c.querySelector('a')!))).toEqual(['gguf']);
   });
 
   it('R-HF-014 R-UI-213 while a background download of the model runs, its commits are read again every few seconds, and not once it ended', async () => {

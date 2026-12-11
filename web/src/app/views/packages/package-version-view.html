@@ -1,8 +1,4 @@
-<quader-page-header [heading]="heading()" [headingTitle]="commit()" [name]="true" [description]="description()" [descriptionAsWritten]="true">
-  <!-- A model's commit is headed by its short hash (R-HF-014): the whole is the heading's title and this copy's value. -->
-  @if (commit(); as c) {
-    <quader-copy-button heading-end [value]="c" [label]="copyCommit" />
-  }
+<quader-page-header [heading]="heading()" [name]="true" [description]="description()" [descriptionAsWritten]="true">
   <!-- The picture the package embeds (NuGet's icon, R-NUGET-038), read through this installation's API: never an address the package
        names. Decorative: the heading names the package. -->
   @if (icon(); as src) {
@@ -455,11 +451,10 @@
                         } @else {
                           <span class="file-path" translate="no">{{ f.path }}</span>
                         }
-                        <span class="secondary" [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span>
-                        <span class="secondary file-hash"
-                          ><span
-                            >{{ digestLabel(f) }}&ngsp;<code translate="no" [attr.title]="f.digest">{{ shortSha(f.digest) }}</code></span
-                          ><quader-copy-button [value]="f.digest" [label]="copyDigest(f)"
+                        <!-- The size under the path; the file's digest is a detail behind the checksums button (R-UI-283). -->
+                        <span class="secondary file-size"
+                          ><span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
+                          >&ngsp;<quader-hash-details [hashes]="[modelDigest(f)]" [label]="checksumsOf(f.path)"
                         /></span>
                       </th>
                       <td>
@@ -507,16 +502,11 @@
                         } @else {
                           <span class="file-path" translate="no">{{ f.path }}</span>
                         }
-                        <!-- The size and the hash under the path, each on a line of its own (Q-UI-1002): the hash's first twelve
-                             characters, the whole as its title and on its copy button, which stands on the middle of the hash's line
-                             (R-UI-175). -->
-                        <span class="secondary" [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span>
-                        <span class="secondary file-hash"
-                          ><span
-                            ><ng-container i18n="@@pkg.file.sha256">SHA-256</ng-container>&ngsp;<code translate="no" [attr.title]="f.sha256">{{
-                              shortSha(f.sha256)
-                            }}</code></span
-                          ><quader-copy-button [value]="f.sha256" [label]="copySha"
+                        <!-- The size under the path (Q-UI-1002); the file's SHA-256 is a detail behind the checksums button at the end of the
+                             size's line, whole and with its copy action in the card (R-UI-283). -->
+                        <span class="secondary file-size"
+                          ><span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
+                          >&ngsp;<quader-hash-details [hashes]="[sha256Fact(f.sha256)]" [label]="checksumsOf(image() ? manifestWord : f.path)"
                         /></span>
                       </th>
                       @if (malwareShown()) {
@@ -549,7 +539,7 @@
                 </quader-data-table>
               }
               <!-- What the image is made of (R-OCI-041): per image the repository holds, its manifest, its config and its layers in the
-                   manifest's order, by digest and size. -->
+                   manifest's order, by name and size; each part's digest is a detail behind its checksums button (R-UI-283). -->
               @for (part of parts(); track part.digest) {
                 @if (part.platform !== null) {
                   <h2 class="image-files-heading" translate="no">{{ part.platform }}</h2>
@@ -559,11 +549,10 @@
                 <quader-data-table class="image-files" [caption]="imageFilesCaption(part.platform)" [columns]="imageFileColumns()" [empty]="false" group="image-files">
                   @if (part.platform !== null) {
                     <tr>
-                      <th scope="row" i18n="@@pkg.file.manifest">Manifest</th>
-                      <td class="digest-cell">
-                        <code translate="no" [attr.title]="part.digest">{{ cut(part.digest) }}</code>
-                        <quader-copy-button [value]="part.digest" [label]="copyManifest" />
-                      </td>
+                      <th scope="row"
+                        ><span class="part-name" i18n="@@pkg.file.manifest">Manifest</span
+                        ><quader-hash-details [hashes]="[digest(part.digest)]" [label]="checksumsOf(partName(part.platform, manifestWord))"
+                      /></th>
                       <td class="num nowrap">@if (part.manifestSize !== null) {<span [attr.title]="part.manifestSize + ' B'">{{ size(part.manifestSize) }}</span>} @else {<quader-no-value />}</td>
                       @if (partsMalwareShown()) {
                         <td><ng-container *ngTemplateOutlet="partMark; context: { $implicit: part.digest }" /></td>
@@ -572,11 +561,10 @@
                   }
                   @if (part.config; as cfg) {
                     <tr>
-                      <th scope="row" i18n="@@pkg.file.config">Config</th>
-                      <td class="digest-cell">
-                        <code translate="no" [attr.title]="cfg.digest">{{ cut(cfg.digest) }}</code>
-                        <quader-copy-button [value]="cfg.digest" [label]="copyConfig" />
-                      </td>
+                      <th scope="row"
+                        ><span class="part-name" i18n="@@pkg.file.config">Config</span
+                        ><quader-hash-details [hashes]="[digest(cfg.digest)]" [label]="checksumsOf(partName(part.platform, configWord))"
+                      /></th>
                       <td class="num nowrap">@if (cfg.size !== null) {<span [attr.title]="cfg.size + ' B'">{{ size(cfg.size) }}</span>} @else {<quader-no-value />}</td>
                       @if (partsMalwareShown()) {
                         <td><ng-container *ngTemplateOutlet="partMark; context: { $implicit: cfg.digest }" /></td>
@@ -585,11 +573,10 @@
                   }
                   @for (l of part.layers; track $index; let i = $index) {
                     <tr>
-                      <th scope="row" i18n="@@pkg.file.layer">Layer {{ i + 1 }}</th>
-                      <td class="digest-cell">
-                        <code translate="no" [attr.title]="l.digest">{{ cut(l.digest) }}</code>
-                        <quader-copy-button [value]="l.digest" [label]="copyLayerOf(part.platform, i + 1)" />
-                      </td>
+                      <th scope="row"
+                        ><span class="part-name" i18n="@@pkg.file.layer">Layer {{ i + 1 }}</span
+                        ><quader-hash-details [hashes]="[digest(l.digest)]" [label]="checksumsOf(partName(part.platform, layerWord(i + 1)))"
+                      /></th>
                       <td class="num nowrap">@if (l.size !== null) {<span [attr.title]="l.size + ' B'">{{ size(l.size) }}</span>} @else {<quader-no-value />}</td>
                       @if (partsMalwareShown()) {
                         <td><ng-container *ngTemplateOutlet="partMark; context: { $implicit: l.digest }" /></td>
@@ -678,8 +665,9 @@
             }
             @case ('details') {
               <!-- The lists of facts of every section share one term column, as wide as the widest term of all of them (the owner's
-                   rule of 2026-11-29, `fact-groups`): an image's facts, its chart's and its package details stand on one line. -->
-              <div class="fact-groups">
+                   rule of 2026-11-29, `fact-groups`): an image's facts, its chart's and its package details stand on one line. The tab is the
+                   version's details, the place of its hashes (R-UI-283, data-detail). -->
+              <div class="fact-groups" data-detail>
                 <!-- The extended description of a Debian package (R-DEB-038, Q-UI-1270): its paragraphs as written, the verbatim lines kept
                      as they are; text, never markup. -->
                 @if (debLongDescription().length > 0) {
@@ -874,6 +862,24 @@
                       <quader-image-details [part]="part" />
                     </quader-disclosure>
                   }
+                }
+                <!-- A model's commit (formats/huggingface.md R-HF-014): its whole hash with its copy action, the refs that name it and the
+                     date of the commit; the heading and the rows name it by its refs, never by the hash (R-UI-283). -->
+                @if (commit(); as c) {
+                  <h2 i18n="@@pkg.commit.heading">Commit</h2>
+                  <dl class="facts" data-testid="commit-facts">
+                    <dt i18n="@@pkg.commit.hash">Commit hash</dt>
+                    <dd>
+                      <code translate="no">{{ c }}</code>
+                      <quader-copy-button class="on-line" [value]="c" [label]="copyCommit" />
+                    </dd>
+                    <dt i18n="@@pkg.commit.refs">Branches and tags</dt>
+                    <dd translate="no">@if (commitRefsText(); as t) {{{ t }}} @else {<quader-no-value />}</dd>
+                    @if (committedAt(); as at) {
+                      <dt i18n="@@pkg.commit.committed">Committed</dt>
+                      <dd><time [attr.datetime]="at">{{ at | time }}</time></dd>
+                    }
+                  </dl>
                 }
                 @if (role(); as r) {
                   <quader-ansible-role-facts [facts]="r" [remote]="roleRemote()" />

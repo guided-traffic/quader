@@ -200,7 +200,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     ></span
                   >
                 </td>
-                <td><quader-latest-cell [version]="row.latestVersion" [at]="row.updatedAt" /></td>
+                <td><quader-latest-cell [package]="row" /></td>
                 <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
                 <!-- With both, a cell each and one for the two in the column Security: the table shows the two apart where they fit,
                      joined where they do not (Q-UI-1708). -->

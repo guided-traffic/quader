@@ -61,7 +61,7 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
   it("R-UI-223 the file's view has its facts and its checksums, the section Signatures only where the application reads a file's report", async () => {
     const { root } = await renderScreen(FileView, { inputs: { item: file(), signatures: false } });
     const facts = [...root.querySelectorAll('dl.file-facts dt')].map((dt) => text(dt));
-    expect(facts).toEqual(['Size', 'Media type', 'Created', 'Last changed', 'Signature', 'SHA-256']);
+    expect(facts).toEqual(['Size', 'Media type', 'Created', 'Last changed', 'Signature']);
     const sections = [...root.querySelectorAll('quader-disclosure')];
     expect(sections).toHaveLength(1);
     expect(text(sections[0]!)).toContain('Every checksum of the file.');

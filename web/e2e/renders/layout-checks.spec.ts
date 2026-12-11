@@ -4,6 +4,7 @@ import { Page, expect, test } from '@playwright/test';
 import { compile, compileString } from 'sass';
 import {
   CODE_BLOCK_SCROLL,
+  hashPrimary,
   LayoutFinding,
   innerScroll,
   judge,
@@ -2441,6 +2442,85 @@ test.describe('one scrollbar per page (R-UI-215)', () => {
     ).toEqual(['scrolls N px of its own although it grows with its lines (N px high)']);
     const grown = await scrolls(page, `<textarea class="area-grow" rows="5" aria-label="Files to download ahead">${entries}</textarea>`);
     expect(grown, describe(grown)).toEqual([]);
+  });
+});
+
+test.describe('a hash is a detail (R-UI-283)', () => {
+  /** A page of the given body, measured by `hashPrimary`. */
+  async function hashes(page: Page, body: string): Promise<LayoutFinding[]> {
+    await page.setContent(
+      `<!doctype html><html lang="en"><head><style>${base}</style><style>${fonts}</style></head><body><main class="content">${body}</main></body></html>`,
+    );
+    return page.evaluate(hashPrimary);
+  }
+  const commit = '4f2a9c1d3e5b7a90c2d4e6f8a1b3c5d7e9f0a2b4';
+
+  test("R-UI-283 the owner's picture: a model's commits named by their short hash, in a row's name and in a heading, are found", async ({
+    page,
+  }) => {
+    const found = await hashes(
+      page,
+      `<h1><code title="${commit}">${commit.slice(0, 12)}</code></h1>
+       <table class="data"><tbody><tr><th scope="row"><a href="/c"><code>${commit.slice(0, 12)}</code></a> <span class="badge">main</span></th><td>4.2 GiB</td></tr></tbody></table>`,
+    );
+    expect(
+      found.map((f) => [f.what, f.detail.replace(/ outside.*/, '')]),
+      describe(found),
+    ).toEqual([
+      ['main.content > h1 > code', 'shows the hash "4f2a9c1d3e5b"'],
+      ['tr > th > a > code', 'shows the hash "4f2a9c1d3e5b"'],
+    ]);
+  });
+
+  test('R-UI-283 each shape of a hash is found: a digest with its algorithm, an SRI, hex in either case, a cut one, a key fingerprint', async ({
+    page,
+  }) => {
+    const shapes = [
+      `sha256:${commit.slice(0, 12)}`,
+      'sha512-Zm9vYmFyYmF6cXV4',
+      commit,
+      '3AA5C34371567BD2',
+      '4f2a9c1…',
+      'ABCD 1234 EF56 7890 1A2B',
+      'ab:cd:ef:01:23:45:67:89:ab',
+      'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s',
+    ];
+    const found = await hashes(page, shapes.map((s, i) => `<p class="s${i}">Key <span>${s}</span></p>`).join(''));
+    expect(
+      found.map((f) => f.what),
+      describe(found),
+    ).toEqual(shapes.map((_, i) => `main.content > p.s${i} > span`));
+  });
+
+  test('R-UI-283 a hash in a detail place, in a URL, in a name the user gave or in the query echoed back is no finding, and neither is text that only looks like hex', async ({
+    page,
+  }) => {
+    const found = await hashes(
+      page,
+      `<details open><summary>Technical details</summary><dl><dt>Commit</dt><dd><code>${commit}</code></dd></dl></details>
+       <quader-disclosure><div class="collapse-region open"><div><div class="body"><code>sha256:${commit}</code></div></div></div></quader-disclosure>
+       <section data-detail><dl><dt>Digest</dt><dd><code>${commit}</code></dd></dl></section>
+       <dl><dt>Request ID</dt><dd><span data-not-hash><code>4b1e7c9a2f6d40e8b3a5c7d9e1f20a64</code></span></dd></dl>
+       <div class="detail-popover"><code>${commit}</code></div>
+       <quader-tooltip><span class="inner">${commit}</span></quader-tooltip>
+       <pre class="code-block">huggingface-cli download acme/llama --revision ${commit}</pre>
+       <p>Pull https://quader.example/v2/web/app/manifests/sha256:${commit} by its address</p>
+       <p>What you may read that matches “sha256:${commit}”.</p><p>Was Sie lesen dürfen und zu „${commit}“ passt.</p>
+       <p>The image's tags: <span>sha-${commit.slice(0, 12)}</span>, <span>v0.0.0-20261211-${commit.slice(0, 12)}</span>, <span>1.0.0+${commit.slice(0, 12)}</span></p>
+       <p>Run <span>7c9e6679-7425-40de-944b-e07fc1f90ae7</span>, stored 2026-12-11, <span>123456789012345</span> bytes, <span>Deadbeefcafe12</span>, <span>a1b2c3</span></p>`,
+    );
+    expect(found, describe(found)).toEqual([]);
+  });
+
+  test('R-UI-283 a summary of a disclosure is not a detail: a hash in the line that opens it is found', async ({ page }) => {
+    const found = await hashes(
+      page,
+      `<details><summary>Commit <code>${commit.slice(0, 12)}</code></summary><p>${commit}</p></details>`,
+    );
+    expect(
+      found.map((f) => f.what),
+      describe(found),
+    ).toEqual(['main.content > details > summary > code']);
   });
 });
 

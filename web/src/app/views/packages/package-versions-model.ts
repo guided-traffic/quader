@@ -59,6 +59,8 @@ export interface VersionRow {
    * R-HF-014), branches first; empty for a format without them.
    */
   readonly refs: readonly PackageVersionRef[];
+  /** When the upstream says it was committed (a Hugging Face commit, `include=refs`); null when not known. */
+  readonly committedAt: string | null;
   /** The size its listing declares, of which `sizeBytes` is held (a Hugging Face commit, `include=declaredSize`); null when not known. */
   readonly declaredSizeBytes: number | null;
 }
@@ -104,6 +106,7 @@ export function versionRows(
     malware: v.malware ?? null,
     cleanup: v.cleanup ?? null,
     refs: v.refs ?? [],
+    committedAt: v.committedAt ?? null,
     declaredSizeBytes: v.declaredSizeBytes ?? null,
   }));
 }

@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, re
 import { ApiError } from '../../api/problem';
 import { SignatureReads } from '../../api/signature-reads';
 import { SignatureEntry, SignatureGatePlatform, SignatureGateRefusedReason, SignatureGateView } from '../../api/signatures-api';
-import { CopyButton } from '../../shared/copy-button';
+import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { ErrorNotice, passes } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -43,7 +43,7 @@ export interface GateSigning {
 @Component({
   selector: 'quader-signature-gate',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CopyButton, ErrorNotice, NgComponentOutlet, TimeAgo],
+  imports: [HashDetails, ErrorNotice, NgComponentOutlet, TimeAgo],
   template: `
     @let g = gate();
     <section class="sig-gate" [class.refused]="g.decision === 'refused'" data-testid="signature-gate" [attr.aria-label]="label">
@@ -130,10 +130,8 @@ export interface GateSigning {
                             ></span
                           >
                           &ngsp;<span class="muted">{{ passedWords(p) }}</span>
-                          &ngsp;<span class="platform-digest"
-                            ><code translate="no" [attr.title]="p.digest">{{ p.digest }}</code
-                            ><quader-copy-button class="on-line" [value]="p.digest" [label]="copyDigestLabel(p.platform)" [quiet]="true"
-                          /></span>
+                          <!-- The digest a client pulls the platform by is a detail behind the checksums button (R-UI-283). -->
+                          &ngsp;<quader-hash-details [hashes]="[digest(p.digest)]" [label]="checksumsOf(p.platform)" />
                         }
                         @case ('refused') {
                           <span class="fstatus bad"
@@ -278,19 +276,6 @@ export interface GateSigning {
       min-inline-size: 7rem;
       font-weight: 600;
     }
-    .platform-digest {
-      display: inline-flex;
-      align-items: center;
-      min-inline-size: 0;
-      max-inline-size: 100%;
-    }
-    /* The digest on one line beside its copy button, cut where it does not fit; the button copies it whole, its title shows it whole. */
-    .platform-digest code {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
     /* The acts under a refused artifact side by side: Add signature and the release (gate-act.ts, signature-add-act.ts). */
     .gate-acts {
       display: flex;
@@ -376,9 +361,8 @@ export class SignatureGate {
       : $localize`:@@sig.gate.passes-why:A signature this repository accepts verifies it.`;
   }
 
-  protected copyDigestLabel(platform: string): string {
-    return $localize`:@@sig.gate.platform-copy:Copy the digest of ${platform}:platform:`;
-  }
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly digest = digestFact;
 
   /** The inputs of Add signature for an artifact refused for `reason`: only for want of a signature, where the page offers it. */
   private signInputs(reason: SignatureGateRefusedReason): SignatureAddActInputs | null {

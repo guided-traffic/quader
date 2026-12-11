@@ -271,8 +271,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// (R-HF-018, R-HF-019): three P2 requirements of the owner's wishes of 2026-12-11.
 		// 1520 since a Terraform provider's documentation is published with it and a remote's fetch of it is specified (R-TF-023 and
 		// R-TF-024, P2).
-		if len(m.Reqs) != 1520 || count[prioMVP] != 753 || count[prioP1] != 682 || count[prioP2] != 84 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1520 (753, 682, 84)",
+		// 1521 since a hash is a detail (R-UI-283, one P1 requirement of UI-HASH; the owner, 2026-12-11): 1520 + 1.
+		if len(m.Reqs) != 1521 || count[prioMVP] != 753 || count[prioP1] != 683 || count[prioP2] != 84 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1521 (753, 683, 84)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

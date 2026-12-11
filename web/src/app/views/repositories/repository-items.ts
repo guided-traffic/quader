@@ -100,7 +100,7 @@ export type ItemSort = PackageSort;
               </span>
             </div>
           </th>
-          <td><quader-latest-cell [version]="p.latestVersion" [at]="p.updatedAt" /></td>
+          <td><quader-latest-cell [package]="p" /></td>
           <td class="num">{{ p.versionCount | number }}</td>
           <!-- The newest version's grade and malware scan: with both, a cell each and one for the two in the column Security; the
                table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->

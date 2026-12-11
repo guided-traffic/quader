@@ -10,7 +10,6 @@ import { splitRef } from '../../api/refs';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
 import { systemClosed } from '../../core/system-clients';
-import { CopyButton } from '../../shared/copy-button';
 import { PagedResource, readAgainWhileFailed } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
@@ -25,6 +24,9 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
 import { ImageTags } from '../packages/image-tags';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { ContentShape } from './content-shape';
+import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
+import { MODEL_FORMAT } from '../packages/model-commit';
+import { commitName } from '../packages/commit-name';
 
 /**
  * How many versions an opened item lists: its newest, and a link to the package's page for all of them (R-UI-215, Q-UI-1111). The
@@ -39,8 +41,8 @@ export const OPENED_OTHER_TAGS = 4;
  * The versions of one item of a repository's content page, opened in its row (R-UI-052): its ten newest by the format's order
  * (R-API-029) under a head of their own and, where it holds more than they show, a link to the package's page that lists them all
  * (R-UI-215, Q-UI-1111); no scroll and no **Load more**. For an image its ten newest images (`group=content`, Q-UI-1130): the leading
- * tag with the image's other tags and its signatures' badge, the digest, the size and pushed time of the leading tag; for a package
- * its versions; the grade of each in this repository (R-UI-094), and at the end of each row the button with
+ * tag with the image's other tags and its signatures' badge, the size and pushed time of the leading tag, its digest a detail behind the
+ * checksums button (R-UI-283); for a package its versions, a model's commits by their branches and tags; the grade of each in this repository (R-UI-094), and at the end of each row the button with
  * the format's client verb (**Pull**, **Install**) that opens the version's commands, one per client (`<quader-client-command-menu>`,
  * Q-UI-1066). A command is the server's install snippet (R-API-030) for this repository, so it carries this installation's real
  * address. A system repository of the project `upstream` and a disabled repository have no command: they answer no client (Q-UI-898,
@@ -48,7 +50,7 @@ export const OPENED_OTHER_TAGS = 4;
  */
 @Component({
   selector: 'quader-repository-item-versions',
-  imports: [TimeAgo, RouterLink, CopyButton, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags, CleanupBadge],
+  imports: [TimeAgo, RouterLink, HashDetails, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags, CleanupBadge],
   template: `
     <quader-data-table
       [caption]="caption()"
@@ -65,7 +67,8 @@ export const OPENED_OTHER_TAGS = 4;
     >
       @for (v of versions.items(); track v.digest ?? v.version) {
         <tr>
-          <th scope="row">
+          <!-- A model's commit name is words: it may wrap between them (R-UI-283). -->
+          <th scope="row" [class.wrap-name]="model()">
             @if (shape().digest) {
               <!-- An image: its leading tag, its other tags and its signatures' badge (Q-UI-1130). -->
               <quader-image-tags
@@ -80,7 +83,7 @@ export const OPENED_OTHER_TAGS = 4;
               />
               <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             } @else {
-              <a [routerLink]="versionLink(v.version)" translate="no">{{ v.version }}</a>
+              <a [routerLink]="versionLink(v.version)" translate="no">{{ model() ? commitName(v.refs, v.committedAt, v.publishedAt) : v.version }}</a>
               @if (v.prerelease) {
                 <span class="badge" i18n="@@repo.content.prerelease">Pre-release</span>
               }
@@ -88,20 +91,15 @@ export const OPENED_OTHER_TAGS = 4;
               <!-- A cleanup rule scheduled it for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
               <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             }
-            <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own. -->
-            <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes ?? null" [partial]="v.sizePartial" /></span>
+            <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own. An image's digest is a
+                 detail behind the checksums button at the end of the size's line (R-UI-283). -->
+            <span class="secondary size-line"
+              ><quader-version-size [bytes]="v.sizeBytes ?? null" [partial]="v.sizePartial" />@if (shape().digest && v.digest; as d) {&ngsp;<quader-hash-details
+                  [hashes]="[digest(d)]"
+                  [label]="checksumsOf(v.version)"
+                />}</span
+            >
           </th>
-          @if (shape().digest) {
-            <!-- The digest and its copy button on one line: at 1,024 px the button went under the digest (R-UI-175). -->
-            <td class="digest-cell">
-              @if (v.digest; as d) {
-                <code class="ellipsis" translate="no" [attr.title]="d">{{ shortDigest(d) }}</code>
-                <quader-copy-button [value]="d" [label]="copyDigestLabel" />
-              } @else {
-                –
-              }
-            </td>
-          }
           <td>
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
           </td>
@@ -166,21 +164,9 @@ export const OPENED_OTHER_TAGS = 4;
       padding: var(--quader-space-3) var(--quader-space-4);
       border-block-end: 1px solid var(--quader-border);
     }
-    .digest-cell,
-    .size-line {
-      white-space: nowrap;
-    }
-    /* The size, a line of its own under the version and its marks (H-2173). */
+    /* The size, a line of its own under the version and its marks (H-2173), with an image's checksums button at its end (R-UI-283). */
     .size-line {
       display: block;
-    }
-    code.ellipsis {
-      display: inline-block;
-      max-inline-size: 24ch;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      /* On the line's top, as tall as the line, so its middle is the line's (R-UI-175). */
-      vertical-align: top;
       white-space: nowrap;
     }
     .num {
@@ -235,7 +221,11 @@ export class RepositoryItemVersions {
   });
 
   protected readonly caption = computed(() => `${this.shape().versionsLabel}: ${this.pkg().name}`);
-  protected readonly copyDigestLabel = $localize`:@@repo.content.copy-digest:Copy digest`;
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly digest = digestFact;
+  protected readonly commitName = commitName;
+  /** The item is a Hugging Face model: its commits are named by their branches and tags (R-UI-283, formats/huggingface.md R-HF-014). */
+  protected readonly model = computed(() => this.pkg().format === MODEL_FORMAT);
   /** How many of an image's other tags a row names (Q-UI-1130). */
   protected readonly otherTags = OPENED_OTHER_TAGS;
   /**
@@ -260,7 +250,6 @@ export class RepositoryItemVersions {
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel }];
-    if (s.digest) columns.push({ id: 'digest', label: $localize`:@@repo.content.col.digest:Digest` });
     columns.push({ id: 'published', label: s.publishedLabel });
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708); a table with only one of
     // them keeps its own.
@@ -290,12 +279,17 @@ export class RepositoryItemVersions {
       const id = this.pkgId();
       const repository = this.repository();
       const images = this.shape().digest;
+      const model = this.model();
       untracked(() => {
         // The newest first by the format's order (R-API-029); an image's list by content, one row per manifest with its digest
         // (Q-API-432) and its kind, so that a chart's row offers Helm's commands (R-OCI-042). A short or empty page with a cursor is
         // read on until the ten are there (R-API-010, `PagedList`).
         void this.versions.start(
-          this.api.versions(id, { repository: [repository], sort: '-version', ...(images ? { group: 'content' as const, include: ['kind'] } : {}) }),
+          this.api.versions(id, {
+            repository: [repository],
+            sort: '-version',
+            ...(images ? { group: 'content' as const, include: ['kind'] } : model ? { include: ['refs'] } : {}),
+          }),
         );
       });
     });
@@ -340,10 +334,5 @@ export class RepositoryItemVersions {
 
   protected gradeOf(version: string): VulnerabilityGrade | undefined {
     return this.gradeByVersion().get(version);
-  }
-
-  /** `sha256:abc…` keeps the algorithm and a stretch a person can compare; the copy button has the whole digest. */
-  protected shortDigest(digest: string): string {
-    return digest.length > 19 ? `${digest.slice(0, 19)}…` : digest;
   }
 }

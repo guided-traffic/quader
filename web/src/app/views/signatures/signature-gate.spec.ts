@@ -45,7 +45,7 @@ function rows(root: HTMLElement): string[] {
 }
 
 describe('A refused image index names each platform\'s decision (R-SIG-074, R-SIG-063)', () => {
-  it('R-SIG-074 two platforms, one passing on its own signature and one refused: each with its decision, the passing one with its digest to pull, and why it is still served; passes axe', async () => {
+  it('R-SIG-074 two platforms, one passing on its own signature and one refused: each with its decision, the passing one with its digest to pull behind its checksums button, and why it is still served; passes axe', async () => {
     const { root } = await gate(
       refusedIndex([platform('linux/amd64', AMD), platform('linux/arm64', ARM, { decision: 'refused', reason: 'untrusted', passedBy: null })]),
     );
@@ -54,11 +54,12 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
       '1 of 2 platforms passes. A platform that passes is still served when a client pulls it by its digest.',
     );
     expect(rows(root)).toEqual([
-      `linux/amd64 Passes A signature this repository accepts verifies it. ${AMD}`,
+      'linux/amd64 Passes A signature this repository accepts verifies it.',
       'linux/arm64 Refused here No trust anchor this repository accepts knows the signer of its publisher\'s or its build\'s signature.',
     ]);
-    expect(block.querySelector('[data-decision="pass"] quader-copy-button')).not.toBeNull();
-    expect(block.querySelector('[data-decision="refused"] quader-copy-button')).toBeNull();
+    // The digest is a detail (R-UI-283): not in the row's words, behind the platform's checksums button.
+    expect(block.querySelector('[data-decision="pass"] quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of linux/amd64');
+    expect(block.querySelector('[data-decision="refused"] quader-hash-details')).toBeNull();
     // The index itself stays refused, and no platform reads as signed through it.
     expect(root.querySelector('[data-testid="gate-refused"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="gate-platforms"]')).toBeNull();
@@ -77,7 +78,7 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
       '1 of 3 platforms passes. A platform that passes is still served when a client pulls it by its digest.',
     );
     expect(rows(root)).toEqual([
-      `linux/amd64 Passes Released for this repository ${AMD}`,
+      'linux/amd64 Passes Released for this repository',
       'linux/arm64 Not checked yet',
       'linux/s390x Not fetched yet: decided when a client pulls it.',
     ]);

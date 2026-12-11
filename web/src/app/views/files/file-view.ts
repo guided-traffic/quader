@@ -129,13 +129,6 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
           <dt i18n="@@files.fact.signature-of">Signature of</dt>
           <dd><a [routerLink]="subject.link" translate="no">{{ subject.name }}</a></dd>
         }
-        @if (it.digests?.sha256; as sha) {
-          <dt translate="no">SHA-256</dt>
-          <dd class="digest">
-            <code translate="no" [attr.title]="sha">{{ sha.slice(0, 16) }}…</code>
-            <quader-copy-button class="on-line" [value]="sha" [label]="copyDigestLabel('SHA-256')" [quiet]="true" />
-          </dd>
-        }
       </dl>
 
       <!-- The details of the signatures and the origin of the upload, one click away (R-SIG-035, R-SIG-010), where the application
@@ -175,7 +168,8 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
         [hint]="detailsHint()"
         (expandedChange)="detailsChange.emit($event)"
       >
-        <!-- The checksums and the lists the page projects (its download statistics) share one term column (the owner's rule of
+        <!-- A file's checksums are details (R-UI-283): every one whole with its copy action here, none in the facts above. The checksums
+             and the lists the page projects (its download statistics) share one term column (the owner's rule of
              2026-11-29, fact-groups). -->
         <div class="fact-groups">
           <h3 i18n="@@files.checksums">Checksums</h3>

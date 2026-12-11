@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
-import { LayoutFinding, emptyScroll, findingLine, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
+import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
 import { inShard, locale, manifestDir, outDir } from './paths';
 import { getsOf, trackRequests } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { settle } from './settle';
 import { staleDocsShots } from './docs-shots';
 import { Kind } from './seed';
-import { KEEP_OPEN, Screen, screens } from './screens';
+import { KEEP_OPEN, Screen, hashGaps, screens } from './screens';
 import { budgetProblems, rendered, selection } from './selection';
 
 /**
@@ -267,6 +267,9 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
   if (scheme === 'light') {
     const t0 = Date.now();
     findings = await page.evaluate(layoutFindings);
+    // A hash is a detail (R-UI-283): once per picture, over the whole page the window grew to; the known gaps of H-3074 aside.
+    const gaps = hashGaps.filter((g) => g.screens.test(screen.id));
+    findings.push(...(await page.evaluate(hashPrimary)).filter((f) => !gaps.some((g) => g.what.test(f.what))));
     if (process.env['UI_RENDERS_DEBUG']) console.log(`checks: ${Date.now() - t0} ms`);
     // The page scrolls sideways at any width; a region inside it from 1024 px (at a phone's width a code block or a table that
     // cannot stack scrolls in its region by design).

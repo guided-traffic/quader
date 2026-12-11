@@ -128,7 +128,7 @@ describe("A generic repository's files at the Bastion (R-UI-229)", () => {
     expect(root.querySelector('.file-actions a[download]')?.getAttribute('href')).toBe(route);
     expect([...root.querySelectorAll('.file-actions button')].map((b) => b.textContent?.trim()).filter((t) => t === 'Delete')).toEqual([]);
     const facts = [...root.querySelectorAll('dl.file-facts dt')].map((dt) => dt.textContent?.trim());
-    expect(facts).toEqual(['Size', 'Media type', 'Created', 'Last changed', 'Signature', 'SHA-256']);
+    expect(facts).toEqual(['Size', 'Media type', 'Created', 'Last changed', 'Signature']);
     // Who uploaded it is no fact of the catalogue (R-BAS-106).
     expect(root.querySelector('dl.file-facts')?.textContent).not.toContain(' by ');
     const headings = [...root.querySelectorAll('quader-disclosure')].map((d) => d.textContent ?? '');

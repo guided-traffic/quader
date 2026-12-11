@@ -72,7 +72,7 @@ import { versionCommandReads } from './version-command';
             }
             <quader-package-tags [tags]="row.keywords" [project]="project()" [format]="row.format" />
           </th>
-          <td><quader-latest-cell [version]="row.latestVersion" [at]="row.updatedAt" /></td>
+          <td><quader-latest-cell [package]="row" /></td>
           <!-- The newest version's grade (R-UI-094) and malware scan (R-UI-255), the owner's "Übersichtsseite" of 2026-11-29; a row of
                a format the installation does not scan has no grade and shows the dash. With both, a cell each and one for the two in
                the column Security: the table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->

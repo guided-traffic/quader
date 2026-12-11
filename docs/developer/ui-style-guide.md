@@ -161,9 +161,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   [Q-UI-1064](../spec/api-and-ui.md#q-ui-1064--an-age-and-its-badge-are-one-value-that-never-breaks));
   a column whose values wrap (a name, a description, a project, a scope) declares its least, and those share the rest by their
   content. Only a list with one wrapping column lets it `prefer`. A row's header that is an identifier carries `translate="no"`
-  and stays on one line; a value longer than any column (a UUID) is cut on one line with its whole value as its `title`, a hash
-  is its first twelve characters in `<code>` with the whole as its title. The rest of this item holds where it does not
-  contradict this.
+  and stays on one line; a value longer than any column (a UUID) is cut on one line with its whole value as its `title`. A hash is
+  never a column, a row's name or a heading ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail)): it opens whole from
+  the row's `<quader-hash-details>`. The rest of this item holds where it does not contradict this.
 - **The list's budget is its columns' widths** ([Q-UI-308](../spec/api-and-ui.md#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)). A column of `<quader-data-table>` declares its least width
   (`width`, which must hold its header and its longest value on one line: a format with its icon 8 rem, a class 5 rem, a project
   with its mark 11 rem); the name column takes 10 to 16 rem and what the others leave. A header longer than every value under it
@@ -435,7 +435,8 @@ No list shows an address field ([Q-UI-426](../spec/api-and-ui.md#q-ui-426--a-pro
   repository address, an exposure rule's address; and a command of one line (the install command of a package, labelled
   **Install command**). A configuration file or a snippet of several lines is a [code window](#code-windows)
   ([Q-UI-272](../spec/api-and-ui.md#q-ui-272--an-address-field-holds-one-address-multi-line-snippets-stay-code-blocks-and-the-bastion-address-becomes-a-field), Q-UI-320, Q-UI-801).
-  A hash (digest, fingerprint) is not an address either: `<code>` with its short form and the full text as `title`.
+  A hash (digest, fingerprint) is not an address either, and never what names a thing: a detail, whole in `<code>` with its copy
+  action, in the tab **Details**, a disclosure or the card of `<quader-hash-details>` (R-UI-283).
 - **A repository's address on Set up client only** ([R-UI-169](../spec/api-and-ui.md#r-ui-169--a-repositorys-address-stands-in-a-field-on-set-up-client-only),
   the owner's rule of W-20). The header of the page Set up client shows the client address, beside the snippets that use it. The
   repository's own page leads there with **Set up client**, first of its header's actions, and has no address field in its header;
@@ -609,7 +610,7 @@ Before a screen is committed:
       sideways at any width and no region that does at 1024 px and wider, that the change brought; no layout finding (an icon apart
       from its label, a short thing broken, a heading broken inside a word, a row off its line or with other actions, a cut text with room, a stacked field at another place than in the other blocks, a cell that shows nothing, a table stacked though
       it fits, a page that scrolls into nothing, a control or an icon off its text's line, a box that scrolls by itself in the page
-      (`inner-scroll`, R-UI-215): [the checks](web-ui.md#renders-of-every-screen), R-UI-170 to R-UI-176); and in
+      (`inner-scroll`, R-UI-215), a hash outside a detail (`hash-primary`, R-UI-283): [the checks](web-ui.md#renders-of-every-screen), R-UI-170 to R-UI-176); and in
       each picture what the checks do not see: a table that ends before the lines above it, a field far wider than its input, two
       words or two styles for one thing, an element that takes the room without being the screen's job.
 - [ ] Compared side by side with the reference's screen for the same job, in a real browser, not only in a unit test.

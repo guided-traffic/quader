@@ -72,7 +72,8 @@ test('R-UI-010 R-UI-011 R-UI-012 R-UI-080 create, upload on the repository page,
   await test.step('the page of the file downloads the original bytes', async () => {
     await page.goto(`/ui/en/projects/${e2eProject}/repositories/${repoKey}/files/hello.txt`);
     await expect(page.getByRole('navigation', { name: 'Folder path' }).locator('[aria-current="page"]')).toContainText('hello.txt');
-    await expect(page.locator('.file-facts').getByText('SHA-256')).toBeVisible();
+    // A checksum is a detail of the file (R-UI-283): its facts name the size, its Details the SHA-256.
+    await expect(page.locator('.file-facts')).toContainText('Size');
     await expectAccessible(page, 'page of a file');
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download' }).click();
