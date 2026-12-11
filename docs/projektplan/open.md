@@ -8,10 +8,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)), Hugging Face first
    ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and Q-HF-16).
-   - **In work:** P-STOR (the bound of a fill, the spool's final refusal), P-REPO (the engine's four rules), HF-1 (the format's frame),
-     HF-6 (the model check).
-   - **Next, as a slot frees:** HF-2 (the remote) after HF-1, HF-3 (the test upstream and the integration area), HF-4 (screens), then
-     HF-5 (the e2e leg).
+   - **In work:** P-STOR (the bound of a fill, the spool's final refusal), P-REPO (the engine's four rules), HF-12 (the format's frame
+     and its remote: HF-1 and HF-2 as one package, since a format whose only class is remote registers only with its remote), HF-6 (the
+     model check).
+   - **Next, as a slot frees:** HF-3 (the test upstream and the integration area; its stub can start beside HF-12), HF-4 (screens) after
+     HF-12's API enums, then HF-5 (the e2e leg).
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
