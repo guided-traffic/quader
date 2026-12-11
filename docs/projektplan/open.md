@@ -6,12 +6,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-1. **Block T, Terraform for provisioning Quader**, built since 2026-12-10 ([decisions.md](decisions.md#2026-12-10--block-t-is-built-now)).
-   Quader's provider and module (TFP-1 to TFP-8, [terraform-provider.md](../spec/terraform-provider.md)) and phase A of the registry
-   format (TF-1 to TF-5) have landed, and of phase B TF-6 (remote providers) and TF-9 (key rotation); what is left is TF-7 and TF-8
-   ([plan](plans/terraform-registry-plan.md)). The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
-   - **Built, landing next:** TF-7 (remote modules, a GitHub source kept as a stored archive), then TF-8 (virtual repositories).
-2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
+1. **Block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
@@ -35,6 +30,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A restore of a backup older than a promotion brings the retired key back as primary**
   ([H-3044](../security/terraform.md#h-3044--a-restore-of-a-backup-older-than-a-promotion-brings-the-retired-key-back-as-primary)):
   the operator's restore runbook should say to repeat the rotation (the builder of TF-9, 2026-12-11).
+
+- **Owner's decision: a publish into an earlier member of a virtual repository under a version a later member already serves**
+  ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
+  without a claim it changes the module's bytes behind that version number, and a module has no lock-file entry that would catch it;
+  auto claim stays on by default (the builder of TF-8, 2026-12-11).
+- **A virtual repository over two remote members may serve a module archive from the later member's cache**
+  ([H-3049](../security/terraform.md#h-3049--over-two-remote-members-a-module-versions-archive-can-come-from-the-later-members-cache)):
+  serve the archive from the member whose download answer named it, by the plan or by the member in the archive URL; a Q-TF decision
+  (the builder of TF-8b, 2026-12-11).
+- **A remote's module version list is filtered twice**: `remoteEntries` of `virtual.go` repeats the delivery rules of
+  `remoteModuleVersions`; one shared function (the builder of TF-8b, 2026-12-11).
+- **The helpers of the area `terraformvirtual` fail the parent test** (`mustPublish` calls the parent's `Fatalf` inside subtests): the
+  helpers take the subtest's `t` (the builder of TF-8b, 2026-12-11).
+- **A GitHub source with a subdirectory** (`git::https://github.com/<o>/<r>//<dir>?ref=…`) is passed through, not stored
+  ([Q-TF-60](../spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated)):
+  keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
+  2026-12-11). The translation was tested against the stub only; a real codeload.github.com archive was not fetched.
 
 - **The marker's notice wraps the principal mid-word at 390 px** (`ci:gitlab-internal/provisioning:platform-infrastructure`): the
   notice should show the choice's name and keep the whole principal for the details (the builder of TFP-8, 2026-12-11).

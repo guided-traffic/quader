@@ -21,7 +21,7 @@ repositories) before it counts as done.
 | Block | Content | Status |
 |---|---|---|
 | [A · Beta phase](#a--beta-phase) | Beta feedback, upgrade path, import tooling, user documentation | 🟡 |
-| [T · Terraform for provisioning Quader](#t--terraform-for-provisioning-quader-before-block-l) | **Before block L** (owner, 2026-12-10): Quader's Terraform provider and module, and the Terraform/OpenTofu registry they are installed from | 🟡 |
+| [T · Terraform for provisioning Quader](#t--terraform-for-provisioning-quader-before-block-l) | **Before block L** (owner, 2026-12-10): Quader's Terraform provider and module, and the Terraform/OpenTofu registry they are installed from |🟢 |
 | [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | 🟡 |
 | [B · Registries after the beta](#b--registries-after-the-beta-p1) | Ansible Galaxy first, then, after block L, generic, PyPI, Helm, OCI/Docker, Go, Maven | 🟡 |
 | [C · Platform features](#c--platform-features-p1) | npm/NuGet completion, retention, search, webhooks, identity breadth, HA breadth, curation | 🟡 |
@@ -53,10 +53,12 @@ modules from a Quader repository. Specified and planned on 2026-12-10 and built 
   Terraform repository once its settings are in place; the Helm values lead and lock, Terraform covers more, marks what it writes and
   locks nothing. Evidence: the integration area `tfprovider` (Terraform, and OpenTofu nightly), `TestR_TFP_012_TheProvisioningSnippetOfEachKind`,
   `TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts`.
-- 🟡 **T2 · The Terraform/OpenTofu registry format** ([formats/terraform.md](../spec/formats/terraform.md),
-  [plan](plans/terraform-registry-plan.md)): phase A (local modules and providers, discovery on a bound host, the signing key, the
-  download grant, the clients; built 2026-12-10 to 2026-12-11, e2e set `terraform`) and phase B (remotes of registry.terraform.io and registry.opentofu.org, virtual repositories, key
-  rotation), both before block L. The pipeline's state lives in an `s3` bucket beside Quader; a state backend in Quader stays in block D.
+- 🟢 **T2 · The Terraform/OpenTofu registry format** ([formats/terraform.md](../spec/formats/terraform.md), built 2026-12-10 to
+  2026-12-11): local modules and providers with discovery on a bound host, the repository's signing key and its rotation, the download
+  grant; remotes of registry.terraform.io and registry.opentofu.org (providers through the network mirror, each version verified;
+  modules, a GitHub source kept as a stored archive); virtual repositories over local and remote members. Evidence: the e2e set
+  `terraform` (Terraform 1.5.7, the newest Terraform and the newest OpenTofu), the integration areas `terraformlocal`, `terraformremote`
+  and `terraformvirtual`. The pipeline's state lives in an `s3` bucket beside Quader; a state backend in Quader stays in block D.
 
 ## L · Local LLM models (first after the beta features)
 
