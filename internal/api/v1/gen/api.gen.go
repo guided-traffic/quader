@@ -19321,12 +19321,19 @@ type MalwareLanes struct {
 type MalwareLimit string
 
 // MalwareModelCheck What Quader's model check found in a model file (R-MAL-044), whichever check decided the verdict: `clean`, `malicious` (a pickle
-// imports a name outside the list of what weights need), or `unreadable` (the file could not be read to its end).
+// imports what can run code, unpickle a further pickle, open the network, touch the file system or reach the interpreter's state,
+// or an import the file does not name), or `unreadable` (the file could not be read to its end).
 type MalwareModelCheck struct {
-	// Finding The import outside the list of a `malicious` file (`posix.system`), or why an `unreadable` one could not be read to its end:
-	// `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as markup.
+	// Finding The malicious import of a `malicious` file (`posix.system`, `<computed>`, `<extension 1>`), or why an `unreadable` one could
+	// not be read to its end: `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as
+	// markup.
 	Finding *string                 `json:"finding"`
 	Format  MalwareModelCheckFormat `json:"format"`
+
+	// Imports The imports outside the list of what weights need that the file's pickles make, the first 16 in the order met, each cut to
+	// 256 bytes (`transformers.training_args.TrainingArguments`): a detail of the verdict, never a reason for it (Q-MAL-148).
+	// Empty for a file that makes none, and for a verdict of before the check kept them. Text, never rendered as markup.
+	Imports []string                `json:"imports"`
 	Result  MalwareModelCheckResult `json:"result"`
 }
 

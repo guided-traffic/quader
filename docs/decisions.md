@@ -4747,7 +4747,8 @@ Q-HF-16 (b)); the form by the development agent
 ([Q-MAL-143](spec/malware-scanning.md#q-mal-143--the-model-checks-verdict-counts-beside-clamavs) to
 [Q-MAL-146](spec/malware-scanning.md#q-mal-146--the-list-is-what-pytorchs-weights-loader-allows-and-numpys-arrays),
 [R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It builds
-package HF-6 of block L.
+package HF-6 of block L. What is `malicious` is superseded by [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious)
+on 2026-12-11; the rest stands.
 
 **Context.** ClamAV does not open a file above `malware.scanner.max_file_size` (1 GiB) and is not called for one above `malware.max_size`
 (4 GiB), so under **Only checked artifacts can be downloaded** a remote of models did not work. And a model file in pickle form runs
@@ -4757,14 +4758,15 @@ what its pickle imports when it is loaded, which ClamAV's signatures describe fo
 - A check of Quader's own, `malware-model-check`, in the worker beside each call of ClamAV: it recognises a PyTorch archive, a pickle,
   a GGUF and a safetensors file by their first bytes, walks every pickle's opcodes once with bounded memory, and reads the two headers
   whole and bounded.
-- An import outside the list of what weights need (what `torch.load(weights_only=True)` allows, and numpy's arrays) is `malicious`; a
-  model file it cannot read to its end is `unreadable`.
+- An import outside the list of what weights need (what `torch.load(weights_only=True)` allows, and numpy's arrays) is `malicious`
+  (superseded by ADR-367: a malicious import is, and the list names the verdict's detail); a model file it cannot read to its end is
+  `unreadable`.
 - Its verdict and ClamAV's become one row by a fixed table: either unit's find is `infected`; a model file above ClamAV's limits that the
   check read whole is `clean`; an unreadable one under ClamAV's `clean` is `unscannable` `model_unreadable`. Its own word is kept in three
   columns beside the verdict and answered as `modelCheck`.
 
 **Consequences.** The switch works for model remotes; a model file is judged by what makes it dangerous. A file that holds an object
-besides weights (a pickled `TrainingArguments`) is refused while the scanning is on until an auditor releases it. The parser reads
+besides weights (a pickled `TrainingArguments`) is refused while the scanning is on until an auditor releases it (until ADR-367). The parser reads
 untrusted bytes in the worker. The model check's gaps are [H-3060 to H-3062](security/malware-scanning.md#what-this-does-not-cover).
 
 **Alternatives considered.** ClamAV alone (the switch and model remotes exclude each other); the format's weight files exempt from the
@@ -4773,6 +4775,49 @@ lines, and its own list to trust); a deny list of known code runners (never comp
 
 **Spec:** [malware-scanning.md](spec/malware-scanning.md) R-MAL-044, R-MAL-002, R-MAL-003, R-MAL-008, R-MAL-013, R-MAL-026;
 [security/malware-scanning.md](security/malware-scanning.md#the-model-check-a-model-files-code-read-by-quader-itself).
+
+### ADR-367 · A model file is infected only where it is malicious
+
+**Status:** Decided by the owner on 2026-12-11 (the rule); the list that carries it out by the development agent
+([Q-MAL-147](spec/malware-scanning.md#q-mal-147--a-model-file-is-infected-only-where-it-is-malicious) to
+[Q-MAL-152](spec/malware-scanning.md#q-mal-152--a-pickle-that-unpickles-another-from-its-own-bytes-is-unreadable),
+[R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It builds
+package MAL-MC2 and supersedes the second decision of [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav).
+
+**Context.** Under ADR-359 every import outside the list of what weights need was `malicious`, so transformers' `training_args.bin`, a
+Lightning checkpoint and a scikit-learn model were `infected` and refused. The owner, seeing it: "WTF? Was soll das denn? Es ist natürlich
+nur infected was auch infected ist."
+
+**Decision.**
+- An import is `malicious` by a list of what is malicious, the union of picklescan 1.0.5, ModelScan 0.8.8 and fickling 0.1.13 read on
+  2026-12-11, in seven groups: run a program; run, compile or import code; unpickle a second pickle; open the network; read or write the
+  file system; reach the interpreter's state; turn the pickle's text into an attribute. Its rules close the paths Python resolves around
+  an entry: an attribute path through a part that begins with no upper-case letter, a listed module or a runner under another module, a
+  dunder, Python 2's names below protocol 3. `<computed>`, an extension code and a name longer than 256 bytes stay malicious; the
+  signature stays `Pickle.Import.<module.name>`.
+- Every other import is no malware: the model check says `clean` and the verdict follows ClamAV. The first 16 imports outside the list of
+  what weights need, each cut to 256 bytes, are the verdict's detail: the column `model_imports` (migration 00237), `modelCheck.imports`,
+  a row **Other imports** of the mark's details. Never an alarm, an event or a column of a list.
+- A joblib file's arrays are read as `joblib.load` reads them, and the stream as `pickle.load` reads it too; where the two could differ the
+  file is `unreadable`; in the second reading an extension code decides nothing, as CPython registers none. A pickle that unpickles
+  another from its own bytes (`torch.storage._load_from_bytes`) is `unreadable`.
+- A verdict the earlier list made `infected` is corrected by its next scan, or at once by the administrator's **Scan everything again**;
+  no migration requests it (the stage rule before the first stable release: no data migration paths).
+
+**Consequences.** A training checkpoint and a scikit-learn model are served; a pickle that acts on load is refused as before. The list is
+never complete: a library's callable no source names passes and shows only in the detail
+([H-3086](security/malware-scanning.md#h-3086--an-import-the-list-does-not-name-can-still-act-when-the-loader-calls-it)); a subclass of
+joblib's array wrapper and the arrays of joblib before 1.2 are gaps of their own (H-3087, H-3088). A file the earlier list refused stays
+refused until its next scan, up to `rescan_cycle` (30 days by default), unless an administrator requests the rescan.
+
+**Alternatives considered.** The list of what weights need widened by the training libraries' classes (every next class is a false find);
+the Hub's scan as the source (a mark, not a published list); a migration that requests the rescan of the verdicts the earlier list made
+`infected` (a data migration path, which the stage rule forbids, Q-MAL-151); a version of the check's rules kept with each verdict (a
+version switch before the first stable release).
+
+**Spec:** [malware-scanning.md](spec/malware-scanning.md) R-MAL-044, R-MAL-002;
+[formats/huggingface.md](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts)
+Q-HF-16; [security/malware-scanning.md](security/malware-scanning.md#the-model-check-a-model-files-code-read-by-quader-itself).
 
 ## Design invariants
 
@@ -13592,7 +13637,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-13](spec/formats/huggingface.md#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts) | The setup names the endpoint and the token, no timeouts | Decided by the development agent | (a); the guide names `HF_HUB_DOWNLOAD_TIMEOUT` under troubleshooting. | — |
 | [Q-HF-14](spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp) | The e2e clients are `hf` and llama.cpp | Decided by the development agent | (a) `hf` (`huggingface_hub` with `hf_xet`) and llama.cpp | — |
 | [Q-HF-15](spec/formats/huggingface.md#q-hf-15--a-gated-model-is-read-with-the-remotes-one-hub-account) | A gated model is read with the remote's one Hub account | Decided by the owner on 2026-12-10 | (a) The remote's token; every reader reads what its account accepted | — |
-| [Q-HF-16](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts) | A model file is checked by a check of Quader's own, whose verdict counts | Decided by the owner on 2026-12-10 | (b), package HF-6 of Hugging Face L1. | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
+| [Q-HF-16](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts) | A model file is checked by a check of Quader's own, whose verdict counts | Decided by the owner on 2026-12-10 | (b), package HF-6 of Hugging Face L1. | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav), [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
 | [Q-HF-17](spec/formats/huggingface.md#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name) | A second segment that is a word of the routes is no model name | Decided by the development agent on 2026-12-11 | (a) A second segment that is a word of the routes or a commit is refused as a name | — |
 | [Q-HF-18](spec/formats/huggingface.md#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache) | A commit's listing is stored page by page and kept merged in the replica's cache | Decided by the development agent on 2026-12-11 | (a) Each page stored as it arrives, its variant the cursor, the next cursor beside its entries; merged on read and kept merged in the replica's registered cache `huggingface_listings` (128 MiB, an hour's safety period), which the data port holds | — |
 | [Q-HF-19](spec/formats/huggingface.md#q-hf-19--a-write-to-a-path-of-no-route-answers-404) | A write to a path of no route answers 404 | Decided by the development agent on 2026-12-11 | (a) for L1; L3 adds the class `local`, whose writes are routes of their own. | — |
@@ -13724,10 +13769,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-119 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+125 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 119 questions</summary>
+<summary>Q-MAL: 125 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13848,8 +13893,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-142](spec/malware-scanning.md#q-mal-142--an-updater-away-for-a-rollout-is-asked-again-not-recorded) | An updater away for a rollout is asked again, not recorded | Decided by the development agent on 2026-12-05 | (a) with nine attempts. | — |
 | [Q-MAL-143](spec/malware-scanning.md#q-mal-143--the-model-checks-verdict-counts-beside-clamavs) | The model check's verdict counts beside ClamAV's | Decided by the development agent on 2026-12-11 | (a) One row, combined by a fixed table | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
 | [Q-MAL-144](spec/malware-scanning.md#q-mal-144--the-model-check-is-named-by-what-it-is) | The model check is named by what it is | Decided by the development agent on 2026-12-11 | (a) `malware-model-check` | — |
-| [Q-MAL-145](spec/malware-scanning.md#q-mal-145--a-safetensors-or-gguf-file-is-walked-as-a-pickle-too) | A safetensors or GGUF file is walked as a pickle too | Decided by the development agent on 2026-12-11 | (a) Every safetensors and GGUF file is also walked as a pickle from its first byte; an import outside the list makes it `malicious`, a walk that fails says nothing | — |
+| [Q-MAL-145](spec/malware-scanning.md#q-mal-145--a-safetensors-or-gguf-file-is-walked-as-a-pickle-too) | A safetensors or GGUF file is walked as a pickle too | Decided by the development agent on 2026-12-11 | (a) Every safetensors and GGUF file is also walked as a pickle from its first byte; a malicious import (an import outside the list until [Q-MAL-147](spec/malware-scanning.md#q-mal-147--a-model-file-is-infected-only-where-it-is-malicious)) makes it `malicious`, a walk that fails says nothing | — |
 | [Q-MAL-146](spec/malware-scanning.md#q-mal-146--the-list-is-what-pytorchs-weights-loader-allows-and-numpys-arrays) | The list is what PyTorch's weights loader allows, and numpy's arrays | Decided by the development agent on 2026-12-11 | (a) The globals `torch.load(weights_only=True)` allows (torch 2.10), and numpy's reconstruction of an array, its dtype and its scalar under numpy 1's and 2's module names | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
+| [Q-MAL-147](spec/malware-scanning.md#q-mal-147--a-model-file-is-infected-only-where-it-is-malicious) | A model file is infected only where it is malicious | Decided by the owner on 2026-12-11 (the rule) | (a) A list of what is malicious, the union of the ecosystem's scanners, and the paths around it | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
+| [Q-MAL-148](spec/malware-scanning.md#q-mal-148--the-imports-outside-the-list-of-what-weights-need-are-the-verdicts-detail) | The imports outside the list of what weights need are the verdict's detail | Decided by the development agent on 2026-12-11 | (a) The first 16 imports outside the list of what weights need, each cut to 256 bytes, in a column `model_imports`, answered as `modelCheck.imports` and shown as a row of the verdict's details | — |
+| [Q-MAL-149](spec/malware-scanning.md#q-mal-149--the-paths-around-the-list-are-judged-as-the-list) | The paths around the list are judged as the list | Decided by the development agent on 2026-12-11 | (a) Four rules beside the entries (an attribute path through a part that begins with no upper-case letter, a listed module under another module, a runner's name under any module, a dunder name) and Python 2's names mapped as Python maps them | — |
+| [Q-MAL-150](spec/malware-scanning.md#q-mal-150--a-joblib-array-is-read-as-joblib-reads-it-and-as-pickle-reads-it) | A joblib array is read as joblib reads it, and as pickle reads it | Decided by the development agent on 2026-12-11 | (a) Read an array as joblib does where the stream is the one joblib writes, the stream as `pickle.load` reads it too where an array was read, and `unreadable` where joblib's reading could differ from the walk's | — |
+| [Q-MAL-151](spec/malware-scanning.md#q-mal-151--a-verdict-the-earlier-list-made-infected-is-corrected-by-its-next-scan) | A verdict the earlier list made infected is corrected by its next scan | Decided by the owner's rule for the stage before the first stable release (CLAUDE.md, "Stage: pre-alpha") | (a) The next scan corrects it: the cycle and the pressure of R-MAL-009 and R-MAL-037, or at once the administrator's **Scan everything again** (`POST /api/v1/malware/rescan`, R-MAL-022) | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
+| [Q-MAL-152](spec/malware-scanning.md#q-mal-152--a-pickle-that-unpickles-another-from-its-own-bytes-is-unreadable) | A pickle that unpickles another from its own bytes is unreadable | Decided by the development agent on 2026-12-11 | (a) `unreadable` `unsupported`; a malicious import elsewhere in the file still decides | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
 
 </details>
 

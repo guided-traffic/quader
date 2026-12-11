@@ -1299,6 +1299,7 @@ type MalwareScan struct {
 	ModelCheck      pgtype.Text
 	ModelFormat     pgtype.Text
 	ModelFinding    pgtype.Text
+	ModelImports    []string
 }
 
 type MalwareSetting struct {

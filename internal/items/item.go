@@ -127,6 +127,10 @@ func malwareVerdict(d blob.Digest, r q.GetLiveItemRow) malware.Verdict {
 		v.EngineBehind = r.MalwareEngineBehind
 		v.Model = malware.ModelCheck{
 			Verdict: malware.ModelVerdict(r.MalwareModelCheck), Format: malware.ModelFormat(r.MalwareModelFormat), Finding: r.MalwareModelFinding,
+			Imports: r.MalwareModelImports,
+		}
+		if len(v.Model.Imports) == 0 {
+			v.Model.Imports = nil
 		}
 	}
 	if r.MalwareReleased {

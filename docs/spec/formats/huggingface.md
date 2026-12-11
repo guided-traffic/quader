@@ -734,8 +734,10 @@ host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit t
 - A model card is the upstream's content: its body goes through the README renderer and sanitizer, its front matter is walked as a
   bounded node tree without anchors, aliases or tags, and only three short facts leave it (R-HF-018, R-HF-019).
 - Weight files in pickle form can carry code that runs when they are loaded; the model check of the malware scanning reads every
-  import and finds one outside what weights need
-  ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)).
+  import and finds one that is malicious: one that runs a program or code, unpickles a further pickle, opens the network or touches the
+  file system ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). A
+  training checkpoint's own classes (transformers' `TrainingArguments`, a scikit-learn estimator) are no malware: they are shown as the
+  verdict's detail.
 
 ## Decisions
 
@@ -963,13 +965,15 @@ carries code, a pickle that imports functions it calls on load (H-2929 of [malwa
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) ClamAV alone | Large files released by hand under the switch | Nothing to build | The switch and model remotes exclude each other; pickles served unread |
-| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible; a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need; ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
+| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible; a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need (since 2026-12-11 for a malicious one, Q-MAL-147); ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
 | (c) The format's weight files exempt from the switch | Served whatever the switch says | No work | Opens the gap the switch exists to close |
 
 **Choice:** (b), package HF-6 of Hugging Face L1.
 
 **Applied in the spec:** PKG-HF-017 above; [malware-scanning.md](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)
-R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11 (package HF-6), which close H-2929.
+R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11 (package HF-6), which close H-2929. The owner narrowed what is `malicious`
+the same day ("Es ist natürlich nur infected was auch infected ist."): an import is malicious by the list of what is malicious, and every
+other import is the verdict's detail (Q-MAL-147 to Q-MAL-152, package MAL-MC2).
 
 ### Q-HF-17 · A second segment that is a word of the routes is no model name
 
