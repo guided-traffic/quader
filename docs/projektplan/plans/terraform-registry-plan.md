@@ -1,6 +1,6 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-11):** TF-1 to TF-4 landed (the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key) and TF-5's leg with the module surface (setup, guide, CI snippet, the e2e set `terraform`); TF-5's provider part is built and lands next; phase B's TF-6 and TF-9 are building, TF-7 starts on TF-6's stub. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-11):** phase A (TF-1 to TF-5: the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key, the client surface with the e2e set `terraform`) landed; TF-9 (key rotation) is built and lands next; TF-6 and TF-7 are building, TF-7 on TF-6's remote class; TF-8 follows them. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
 > Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
@@ -8,7 +8,7 @@
 For the orchestrator. The owner's decision of 2026-12-10: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform
 Module/Provider brauchen um damit die provisionierung über die Pipeline laufen kann. Dafür müssen wir neben dem Provider/Module an sich
 aber auch die Registry dafür aufbauen. Das werden wir noch vor hugging face u.ä. einschieben." Quader's own provider and modules are
-planned beside this (`docs/spec/terraform-provider.md` and `docs/projektplan/plans/terraform-provider-plan.md`, by their own planning); this plan is the
+built beside this (`docs/spec/terraform-provider.md`, landed 2026-12-11); this plan is the
 registry they are fetched from. Marks: [V] read or measured, [I] derived. Builder-days are [I] throughout.
 
 ## 1 · What the pipeline needs
@@ -42,9 +42,8 @@ may provision, and its other rights, is the provider plan's design.
 
 | ID | Content | Requirements | Builder-days [I] | Depends on | Needed by the provider's first pipeline |
 |---|---|---|---:|---|---|
-| TF-5 | Client surface: setup templates and guide, the bound host in the setup data, the CI snippet `format=terraform`, screens, the e2e set and leg with three client images | R-TF-009 (snippets), R-TF-012 to R-TF-014 | 3 | TF-3; its provider cases TF-4 | the e2e proof and the snippets yes; the screens no |
 | TF-6 | Remote providers: network mirror, fill and verification, presets, catalogue, probes, held versions, purger, `test/terraformstub` | R-TF-015, R-TF-016, R-TF-018, R-TF-019 (providers) | 5 | TF-4 | no |
-| TF-7 | Remote modules: protocol through a remote, GitHub location to cached archive | R-TF-017, R-TF-019 (modules) | 3 | TF-6 (the stub) | no |
+| TF-7 | Remote modules: protocol through a remote, GitHub location to cached archive | R-TF-017, R-TF-019 (modules) | 3 | TF-6 (its stub and its remote class: a remote module needs the class's adapter, catalogue, canon and kit fixtures, the builder of TF-7, 2026-12-11) | no |
 | TF-8 | Virtual repositories | R-TF-020 | 3 | TF-6, TF-7 | no |
 | TF-9 | Key rotation and the re-sign job | R-TF-021 | 1 | TF-4 | no |
 
@@ -52,31 +51,6 @@ Phase A: TF-1 to TF-5, about 14 builder-days. Phase B: TF-6 to TF-9, about 12. I
 registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" packages; the provider plan decides where it publishes.
 
 ## 3 · Each package
-
-### TF-5 · Client surface and the e2e leg
-
-Landed: the leg `e2e (terraform)` with three client images, the setup page and guide of the bound host, the CI snippet
-`format=terraform`, the module cases. Still TF-5's (phase 3): the key panel, the provider version screen with its platforms, the
-provider cases of the e2e set with a tampered `SHA256SUMS.sig`; the bound host named on the repository's page (R-TF-013: a
-`boundHost` member of the repository's read); the address field of the setup page showing the bound host; the guide's heading naming
-OpenTofu when it is chosen; one case of what each client prints when a download limit refuses it (R-LIM-039).
-
-- Files: setup templates and guide in `internal/formats/terraform/guide/`, the bound host and the `TF_TOKEN` name in
-  `internal/formats/setup.go` (`SetupData` gains the host; a template function makes the variable name),
-  `web/src/app/features/guides/guide-titles.ts` and the German units, the lists of `web/src/app/shared/per-format.ts`'s tables (step 9 of
-  the checklist), `internal/ci/mappings_snippet.go` (`format=terraform`) and `mappings_snippet_providers.go` (`clientScript`), the screens
-  (creation, key panel, module and provider versions), `deploy/dev/e2e.sh` (set `terraform`, `TERRAFORM_CLIENTS=1`),
-  `deploy/dev/values-dev.yaml` (`endpoints.default.hostRoots` binds the main dev host to `e2e/terraform`), `test/e2e/terraformclients/`
-  (one image per client release, pins in `tools/versions.env`), `test/e2e/terraform_*_test.go`, `.github/scripts/client-images.sh`,
-  `.github/scripts/e2e-legs.sh`, `internal/tools/ciworkflows/e2elegs_test.go`, `release.yml` job `e2e-terraform`, `performance.yml` job
-  `format-terraform`, `web/e2e/renders/selection.ts` (`BUDGET` at most 12), the format's row in
-  [test-cost.md](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09).
-- Tests: unit (snippets, kit check 8, the variable name), seconds; e2e set `terraform`: publish a module and a two-platform provider with
-  `curl`, `init` with Terraform 1.5.7 and the newest Terraform through `TF_TOKEN_<host>` and with the newest OpenTofu through the
-  `credentials` block, a tampered `SHA256SUMS.sig` refused by each; about 1 to 2 minutes of tests; data under 50 KB.
-- Not verified: whether the client pods can reach the main dev host on port 443 (the forwarder of the Ansible images listens on the
-  edge port), which `TF_TOKEN_<host>` needs; otherwise both Terraform versions use the `credentials` block and `TF_TOKEN_<host>` is proved
-  by the unit test of its name alone.
 
 ### TF-6 to TF-9 · Phase B
 

@@ -6,23 +6,27 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-1. **Block T, Terraform for provisioning Quader**, built since 2026-12-10 ([decisions.md](decisions.md#2026-12-10--block-t-is-built-now)):
-   the registry format ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's
-   provider and module ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; TFP-6 and TFP-7
-   wait for TF-4 and TF-3. The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
-   - **Landed:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules), TF-4 (local providers and the
-     signing key), TF-5's leg and module surface; TFP-1 (the server side of a provisioning pipeline), TFP-2 (the screen **Provisioning
-     pipelines**), TFP-3 (the provider core, projects and members), TFP-4 (repositories), TFP-5 (policies and CI mappings), TFP-6 (the
-     provider's release and generated docs), TFP-8 (the marker of what a pipeline writes).
-   - **Built, landing next:** TF-5's provider part (the key panel, the provider screens, the provider cases of the e2e set), TFP-7
-     (module and snippet).
-   - **In work:** phase B: TF-6 (remote providers, the stub), TF-9 (key rotation, the provider reindex).
-   - **Next, as a slot frees:** TF-7 on TF-6's stub, then TF-8 after TF-6 and TF-7.
+1. **Block T, Terraform for provisioning Quader**, built since 2026-12-10 ([decisions.md](decisions.md#2026-12-10--block-t-is-built-now)).
+   Quader's provider and module (TFP-1 to TFP-8, [terraform-provider.md](../spec/terraform-provider.md)) and phase A of the registry
+   format (TF-1 to TF-5) have landed; what is left is phase B of the registry ([plan](plans/terraform-registry-plan.md): TF-6 to TF-9).
+   The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
+   - **Built, landing next:** TF-9 (key rotation, the provider reindex).
+   - **In work:** TF-6 (remote providers through the network mirror), TF-7 (remote modules, on TF-6's remote class).
+   - **Next, as a slot frees:** TF-8 (virtual repositories) after TF-6 and TF-7.
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## 2 · Open work
+
+- **A two-platform provider version shows one platform's properties as the version's** (`terraform.os`, `arch` and `h1` of
+  darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840) put them there; per-platform keys
+  belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5, 2026-12-11).
+- **The armored public key of the key panels scrolls sideways at 1440 px when opened** (16 px in English, 11 in German; Terraform's and
+  Debian's panels have the same structure): one change for both, the armored key at full width below the table (the builder of TF-5,
+  2026-12-11; measured with the disclosure closed, not rendered open).
+- **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
+  then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
 
 - **The marker's notice wraps the principal mid-word at 390 px** (`ci:gitlab-internal/provisioning:platform-infrastructure`): the
   notice should show the choice's name and keep the whole principal for the details (the builder of TFP-8, 2026-12-11).
@@ -42,12 +46,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   and `ansible-galaxy` do not retry it (npm does); every e2e set waits until each replica reads a new repository, but not after a
   PATCH of an existing virtual repository's members (`vuln_env_test.go` `ensureRepo`). Nothing failed; if a leg fails with it, wait for
   the configuration version on every replica. The change log's epoch rows were not read against the step's locks (no deadlock seen).
-- **The grant's path is not checked against a client that escapes again**: the grant's MAC covers the escaped path as sent; whether
-  Terraform or OpenTofu escape a path again before they fetch it is for TF-5's e2e set to show, with one name that needs escaping per
-  client (the builder of TF-2, 2026-12-10).
-- **The fingerprint of the docs shot `cleanup-tab` changes with the hour it is taken**: retaken at 01:10 after a fresh seed, its
-  scheduled and run times read one `<time>` where the committed one (taken at 10:46) reads two, though the picture shows
-  "Today 01:10"; the committed one passed in CI at 23:5x UTC. Cause not found; the committed shot was kept (the lander, 2026-12-11).
+- **The docs shot `cleanup-tab` fails on a UI instance older than a day**: the seed's cleanup rule ran once and scheduled two versions;
+  on an instance that lives past its next daily run, a second run shows "Completed 0 versions scheduled" and the shot's fingerprint
+  differs (seen twice on 2026-12-11, gone after `make ui-dev-down PURGE=1`; CI seeds each run fresh and is not touched). Its hour in the
+  fingerprint read one `<time>` once where the committed shot reads two, cause not found. Fix: the render pins the rule's last run, or
+  the lander purges an instance older than a day before the gate (the lander, 2026-12-11).
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080

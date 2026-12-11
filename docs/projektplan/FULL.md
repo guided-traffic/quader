@@ -46,13 +46,16 @@ By the owner's decision of 2026-12-10 ([decisions.md](decisions.md#2026-12-10--b
 a CI pipeline provisions a Quader installation's configuration with Terraform or OpenTofu, and gets the provider and the team's
 modules from a Quader repository. Specified and planned on 2026-12-10 and built since that day.
 
-- 🟡 **T1 · Quader's Terraform provider and module** ([terraform-provider.md](../spec/terraform-provider.md),
-  [plan](plans/terraform-provider-plan.md)): projects, repositories, members, policies and CI mappings first; signed in with a token or
-  as the pipeline an administrator chooses in the admin area (R-CI-040); published only to the installation's own Terraform repository
-  while Quader is on major version 0; the Helm values lead and lock, Terraform covers more, marks what it writes and locks nothing.
+- 🟢 **T1 · Quader's Terraform provider and module** ([terraform-provider.md](../spec/terraform-provider.md), built 2026-12-10 to
+  2026-12-11): projects, members, repositories, policies and CI mappings with their data sources; signed in with a token or as the
+  pipeline an administrator chooses in the admin area (R-CI-040); the module `quader-project` and the provisioning job per CI kind; the
+  marker of what a pipeline writes; the release builds the provider with each Quader release and publishes it to the installation's own
+  Terraform repository once its settings are in place; the Helm values lead and lock, Terraform covers more, marks what it writes and
+  locks nothing. Evidence: the integration area `tfprovider` (Terraform, and OpenTofu nightly), `TestR_TFP_012_TheProvisioningSnippetOfEachKind`,
+  `TestR_TFP_002_TheReleaseFilesAreWhatTheUploadAccepts`.
 - 🟡 **T2 · The Terraform/OpenTofu registry format** ([formats/terraform.md](../spec/formats/terraform.md),
   [plan](plans/terraform-registry-plan.md)): phase A (local modules and providers, discovery on a bound host, the signing key, the
-  download grant, the clients) and phase B (remotes of registry.terraform.io and registry.opentofu.org, virtual repositories, key
+  download grant, the clients; built 2026-12-10 to 2026-12-11, e2e set `terraform`) and phase B (remotes of registry.terraform.io and registry.opentofu.org, virtual repositories, key
   rotation), both before block L. The pipeline's state lives in an `s3` bucket beside Quader; a state backend in Quader stays in block D.
 
 ## L · Local LLM models (first after the beta features)
