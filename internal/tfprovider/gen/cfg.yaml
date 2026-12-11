@@ -27,3 +27,19 @@ output-options:
     - updateRepository
     - deleteRepository
     - getRepositoryDefaults
+    # quader_project_policy (R-TFP-009).
+    - createProjectPermissionPolicy
+    - getProjectPermissionPolicy
+    - patchProjectPermissionPolicy
+    - deleteProjectPermissionPolicy
+    # quader_project_ci_mapping and quader_ci_mapping (R-TFP-009).
+    - createProjectCiMapping
+    - getProjectCiMapping
+    - replaceProjectCiMapping
+    - deleteProjectCiMapping
+    - createCiMapping
+    - getCiMapping
+    - replaceCiMapping
+    - deleteCiMapping
+    # The data source quader_ci_issuer (R-TFP-010).
+    - getCiIssuer

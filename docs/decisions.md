@@ -4233,6 +4233,37 @@ cleared from the code (H-3022). A password replaced in the screen is no drift (H
 **Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-004, R-TFP-007, R-TFP-008, R-TFP-010;
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-004.
 
+### ADR-347 · The provider's policies and CI mappings hold what they grant as the code's whole, compared in the server's form
+
+**Status:** Decided by the development agent on 2026-12-11, building the provider's policies and CI mappings
+([Q-TFP-25](spec/terraform-provider.md#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole),
+[Q-TFP-26](spec/terraform-provider.md#q-tfp-26--a-value-the-server-stores-in-its-own-form-is-compared-in-that-form),
+[Q-TFP-27](spec/terraform-provider.md#q-tfp-27--a-mappings-attributes-are-the-apis-members-and-a-tier-has-only-the-grants-it-takes)).
+
+**Context.** A repository's member left out keeps the server's value (ADR-345). A policy's entries and a mapping's condition and grants
+decide who gets what, and the server writes several of them back in its own form: a condition in its key order, a preset expanded, an
+ownership resolved. A mapping's replace that is not a pure widening ends the tokens it gave (R-CI-017), so an update planned for a
+respelling is not harmless.
+
+**Decision.**
+- What grants is the configuration's whole: a policy's selectors, patterns and entries, a mapping's `match`, `grants`,
+  `max_ttl_seconds` and `allow_unprotected_refs` are not computed. `description`, `enabled` and `labels` keep the server's value.
+- `match` is a JSON string. A plan modifier returns the state's value when the configuration's equals it in the server's form, which
+  Terraform takes as the provider's statement that both are the same; the read keeps the configuration's spelling of an equal answer.
+  The same holds for a policy's entries (presets expanded) and the resolved defaults of an inline grant and a triggering user.
+- The forms the provider holds are tested against the server's own code: the condition through `internal/ci/claims`' parser and writer,
+  the presets through `internal/authz`, from the provider's unit tests; the provider's binary still links neither (R-TFP-001).
+- One resource type serves both tiers; the project's schema lacks the grants its tier refuses.
+
+**Consequences.** A grant removed from the code is removed on the server. A description or a label changed in the screen is no drift. A
+principal named in the code is bound again by name after it was deleted and created anew (H-3029). A new normal form of the server is a
+change of the provider's form functions and their tests.
+
+**Alternatives considered.** Every member computed, as a repository's: a removed grant stays. The framework's semantic equality: a
+respelled configuration still plans an update. A typed condition block: a condition is recursive to depth four.
+
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-004, R-TFP-009, R-TFP-010.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -14856,10 +14887,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-21 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+24 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 21 questions</summary>
+<summary>Q-TFP: 24 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14884,6 +14915,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-22](spec/terraform-provider.md#q-tfp-22--the-repositorys-members-are-a-generated-table-mapped-by-one-hand-written-engine) | The repository's members are a generated table, mapped by one hand-written engine | Decided by the development agent on 2026-12-10 | (a) `blockgen` writes the members of `Repository` as a `[]field`; `fields_schema.go` and `fields_map.go` build the schema, the validators, the bodies, the state and the pointers from it | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-TFP-23](spec/terraform-provider.md#q-tfp-23--a-member-left-out-keeps-the-servers-value-and-is-never-sent-as-null) | A member left out keeps the server's value and is never sent as null | Decided by the development agent on 2026-12-10 | (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-TFP-24](spec/terraform-provider.md#q-tfp-24--an-element-of-a-list-of-objects-is-sent-whole-its-members-neither-computed-nor-kept) | An element of a list of objects is sent whole, its members neither computed nor kept | Decided by the development agent on 2026-12-10 | (a) Members of an element optional, not computed; one left out takes the schema's default, and an answer of the default reads as left out | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-TFP-25](spec/terraform-provider.md#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole) | What a policy or a CI mapping grants is the configuration's whole | Decided by the development agent on 2026-12-11 | (a) What grants is the code's; `description`, `enabled`, `labels` keep the server's value | [ADR-347](#adr-347--the-providers-policies-and-ci-mappings-hold-what-they-grant-as-the-codes-whole-compared-in-the-servers-form) |
+| [Q-TFP-26](spec/terraform-provider.md#q-tfp-26--a-value-the-server-stores-in-its-own-form-is-compared-in-that-form) | A value the server stores in its own form is compared in that form | Decided by the development agent on 2026-12-11 | (a) The plan keeps the state's value when the configuration's is the same in the server's form; the read keeps the configuration's spelling | [ADR-347](#adr-347--the-providers-policies-and-ci-mappings-hold-what-they-grant-as-the-codes-whole-compared-in-the-servers-form) |
+| [Q-TFP-27](spec/terraform-provider.md#q-tfp-27--a-mappings-attributes-are-the-apis-members-and-a-tier-has-only-the-grants-it-takes) | A mapping's attributes are the API's members, and a tier has only the grants it takes | Decided by the development agent on 2026-12-11 | (a) The API's members in snake case; the project resource without the three grants | [ADR-347](#adr-347--the-providers-policies-and-ci-mappings-hold-what-they-grant-as-the-codes-whole-compared-in-the-servers-form) |
 
 </details>
 

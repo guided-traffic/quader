@@ -2,8 +2,8 @@
 
 Status: specified 2026-12-10; the provider's core is built (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version warning of
 R-TFP-002, the data source `quader_project` of R-TFP-010) and the repositories (TFP-4: R-TFP-007, R-TFP-008, the repository data
-sources of R-TFP-010), the rest is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17 and Q-TFP-21 to Q-TFP-24 are the
-development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
+sources of R-TFP-010), and the policies and CI mappings (TFP-5: R-TFP-009, the data source `quader_ci_issuer` of R-TFP-010); the rest
+is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17 and Q-TFP-21 to Q-TFP-27 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
 [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
@@ -211,13 +211,14 @@ flowchart LR
 | Create | sends `Idempotency-Key`, a UUID kept for the retries of that one create, so a retry after a lost answer creates one resource (R-API-014); an answer without an ETag is followed by one read |
 | Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)); without a kept ETag nothing is sent ([Q-TFP-16](#q-tfp-16--an-update-without-a-kept-etag-is-not-sent)) |
 | `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry |
-| Unset optional attributes | computed: the server's value is kept in state and never sent back as a change |
+| Unset optional attributes | computed: the server's value is kept in state and never sent back as a change; what a policy or a CI mapping grants is the exception, the configuration's whole ([Q-TFP-25](#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole)) |
+| The server's own form | a value the server stores in its own form (a condition's key order, a preset, a resolved default) plans no change and reads in the configuration's spelling ([Q-TFP-26](#q-tfp-26--a-value-the-server-stores-in-its-own-form-is-compared-in-that-form)) |
 | Refresh | a `404` removes the resource from state; every other error fails the refresh |
 | Retries | at most `retries` times on `429` and `503` after `Retry-After`, and on a network error before an answer, with backoff ([Q-TFP-14](#q-tfp-14--a-wait-between-two-attempts-is-at-most-a-minute)); never on another status |
 | Epoch | the highest `Quader-Authz-Epoch` seen is sent as `Quader-Authz-Min-Epoch` on every later request, so a read after a write on another replica sees the write (R-API-052); a `412 authz_epoch_unknown` drops it and sends the request once more ([Q-TFP-13](#q-tfp-13--a-412-authz_epoch_unknown-drops-the-epoch-and-sends-the-request-once-more)) |
 | Errors | a problem's `title`, `detail` and `code` become the diagnostic; its `errors[].pointer` becomes the attribute path |
 | Jobs | a write that answers 202 waits for its job (`GET /api/v1/system/jobs/{id}`) within the resource's `timeouts` block, default 20 minutes |
-| Plan-time validation | every attribute carries the validators of its schema (enum, pattern, length, minimum, maximum, required) and a block of another class or format than the resource's is refused at plan; nothing at plan time calls the server |
+| Plan-time validation | every attribute carries the validators of its schema (enum, pattern, length, minimum, maximum, required) and a block of another class or format than the resource's is refused at plan, as a condition's node with a member a condition does not have; nothing at plan time calls the server |
 
 Acceptance criteria:
 
@@ -322,14 +323,43 @@ Acceptance criteria:
 ### R-TFP-009 · Policies and CI mappings
 Priority: **P1** · Covers: quader-only
 
-- `quader_project_policy`: the project's permission policies, the entries typed as the API's (`principals`, `repositories`,
-  `packages`, `paths`, `actions`).
-- `quader_project_ci_mapping` and `quader_ci_mapping`: `issuer`, `name` (both force a new resource), `description`, `disabled`,
-  `match` as normalized JSON (a condition is recursive, so it is no typed block), `grants` typed as `policies`, `groups` and `inline`
-  entries, `ttl`. The plan compares `match` by its normalized form, so key order and whitespace are no change.
-- A mapping's save warnings (`shared_ownership`, `unpinned_condition`) become warnings of the apply.
-- No resource writes the tiers `every-job`, `delegation:<id>` or `provisioning`; the first two are later, the last never by a CI
-  token (Q-AUTHZ-446).
+Built (TFP-5, 2026-12-11): [policy.go](../../internal/tfprovider/policy.go), [ci_mapping.go](../../internal/tfprovider/ci_mapping.go)
+(both tiers, one type), the shared values of [values.go](../../internal/tfprovider/values.go); unit
+`TestR_TFP_009_MatchIsComparedNormalized` (against the server's own parser and writer of `internal/ci/claims`),
+`TestR_TFP_009_APolicysEntriesAreComparedExpanded` (against `internal/authz`), `TestR_TFP_009_AnInlineGrantsDefaultsReadAsLeftOut`,
+`TestR_TFP_009_TheProjectTierHasNoGrantItRefuses`, `TestR_TFP_004_AnImportIDNamesTheObject`; area `tfprovider`
+`TestR_TFP_009_AProjectCiMappingFromAPick`, `TestR_TFP_009_AProjectPolicysLifeCycle`.
+
+- `quader_project_policy`: `project`, `name` (both force a new resource), `description`, and typed as the API's:
+  `repositories` (selectors), `packages` and `paths` (`include`, `exclude`), `entries` (a set of `principal` with its `actions`).
+  An entry's preset (`read`, `write`, `maintain`, `full`) is compared with the actions the server expands it to. An update is a merge
+  patch of the description, the resource set and the entries.
+- `quader_project_ci_mapping` and `quader_ci_mapping`: `issuer`, `name` (both force a new resource; the project mapping also
+  `project`), `description`, `priority` (required, unique in the tier), `enabled`, `match` as JSON (a condition is recursive, so it is
+  no typed block), `labels` (the picker's display texts), `max_ttl_seconds`, `allow_unprotected_refs`, and `grants` typed as the API's:
+  `policies`, `inline` (`repositories`, `packages`, `paths`, `actions`, `ownership`), `triggering_user`, and in the system tier also
+  `groups`, `service_accounts` and `groups_from_claim`, which the project's tier refuses and its resource does not have
+  ([Q-TFP-27](#q-tfp-27--a-mappings-attributes-are-the-apis-members-and-a-tier-has-only-the-grants-it-takes)). An update is the
+  mapping's replace with `If-Match`.
+- What a policy or a mapping grants is the configuration's whole: a member left out is none, so a grant removed from the code is removed
+  on the server; only `description`, `enabled` and `labels` keep the server's value when left out
+  ([Q-TFP-25](#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole)).
+- A value the server stores in its own form plans no change
+  ([Q-TFP-26](#q-tfp-26--a-value-the-server-stores-in-its-own-form-is-compared-in-that-form)):
+
+| Attribute | The server's form | Compared as |
+|---|---|---|
+| a mapping's `match` | its own key order, no whitespace, no `"ignoreCase": false` | JSON with sorted keys, that member dropped; the order of `all`, `any` and `in` is the condition's |
+| a policy entry's `actions` | the presets expanded, alphabetical | the expanded set |
+| an inline grant's `ownership` | resolved: `bind_project` for a writing grant, `none` otherwise | left out where the configuration left it out |
+| `triggering_user.if_unknown` | resolved: `deny` | left out where the configuration left it out |
+
+- A save's warnings (a policy's `selector_matches_nothing`, a mapping's `shared_ownership`, `unpinned_condition`, …) become warnings
+  of the apply.
+- The Helm values declare CI issuers, not mappings or policies: a mapping of a declared issuer stays writable, so these resources meet
+  no `409 …managed_by_configuration` of their own; one would be reported as Q-TFP-11 says.
+- No resource writes the tiers `every-job`, `delegation:<id>` or `provisioning`; `quader_ci_mapping` is the system tier only. The
+  first two are later, the last never by a CI token (Q-AUTHZ-446).
 
 Acceptance criteria:
 
@@ -342,8 +372,9 @@ Priority: **P1** · Covers: quader-only
 Built (TFP-3) for `quader_project` ([project_data.go](../../internal/tfprovider/project_data.go): the key, display name, description,
 level and owners), read in `TestR_TFP_005_AProjectsLifeCycle`; (TFP-4) for `quader_repository` and `quader_repository_defaults`
 ([repository_data.go](../../internal/tfprovider/repository_data.go), the members of the resource's table, every one computed; the
-defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_LocalRemoteAndVirtual`. Not built:
-`quader_ci_issuer` (TFP-5).
+defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_LocalRemoteAndVirtual`; (TFP-5) for
+`quader_ci_issuer` ([ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go): kind, recipe, `issuer`, audiences, pin claims,
+whether it is public and available to projects, its source), read in `TestR_TFP_009_AProjectCiMappingFromAPick`.
 
 `quader_project` and `quader_repository` by key; `quader_ci_issuer` by name with its profile, audiences and whether it is public;
 `quader_repository_defaults` by project, format and class, the answer of `GET …/repository-defaults` (R-REPO-063): the suggested key,
@@ -437,14 +468,11 @@ Acceptance criteria:
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document | in-memory structs | 1 to 2; 0.3 measured for TFP-3's |
+| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document; a condition and a preset in the server's form, against its own code | in-memory structs | 1 to 2; 0.5 measured for the package |
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), plus about 2 for the pinned Terraform's download (38 MB) |
-| Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor | tokens of `test/cistub` | about 6 |
-| Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 12 measured for TFP-3's |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 30 measured for the eight tests of TFP-3 to TFP-5 (7 the two of TFP-5), plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
-| Nightly | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60 |
+| Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 29 measured for the eight tests |
 
 No end-to-end set on the kind cluster: the provider is a client of the API, and the stack in process shows everything it does. A
 format adds one unit row and nothing to the integration area.
@@ -790,6 +818,60 @@ Context: the framework matches the elements of a list of the plan and of the sta
 
 **Applied in the spec:** R-TFP-007.
 
+### Q-TFP-25 · What a policy or a CI mapping grants is the configuration's whole
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: an unset optional attribute keeps the server's value (Q-TFP-23). A policy's entries and a mapping's condition and grants
+decide who gets what; kept from the server, a grant removed from the code would stay on the server.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) What grants is the code's; `description`, `enabled`, `labels` keep the server's value (chosen) | a policy's `repositories`, `packages`, `paths`, `entries` and a mapping's `match`, `grants`, `max_ttl_seconds`, `allow_unprotected_refs` are optional and not computed: left out is none, unbounded, `false` | a grant removed from the code is removed; one added in the screen shows as drift; a mapping disabled in the screen in an emergency stays disabled until the code names `enabled` | a description or a label changed in the screen is no drift |
+| (b) Every member computed, as a repository's (Q-TFP-23) | | one rule for every resource | removing a grant from the code leaves it on the server, silently |
+| (c) Every member the code's, `enabled` too | | the code is the whole object | the next apply enables again a mapping an Owner disabled to stop a compromised pipeline |
+
+**Choice:** (a). **Rationale:** a pipeline that keeps access in code has to be able to take it away in code; the emergency stop stays in
+the screen.
+
+**Applied in the spec:** R-TFP-004, R-TFP-009.
+
+### Q-TFP-26 · A value the server stores in its own form is compared in that form
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: the server writes a condition back in its own key order, without whitespace and without `"ignoreCase": false`, expands a
+policy entry's presets and resolves an inline grant's `ownership` and a triggering user's `if_unknown`. A plain comparison plans a change
+on every run, and a mapping's replace that is not a pure widening ends the tokens it gave (R-CI-017).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The plan keeps the state's value when the configuration's is the same in the server's form; the read keeps the configuration's spelling (chosen) | a plan modifier per attribute and a read that compares; Terraform takes the prior value as the provider's statement that both are the same | a respelled condition plans and sends nothing; an import plans nothing against the code | the provider holds the server's forms (the presets, the dropped member), each held by a unit test against the server's own code |
+| (b) The framework's semantic equality of a custom type | | the framework's mechanism | runs at read and apply only: a respelled configuration still plans an update, which ends the mapping's tokens |
+| (c) The server's form only | the configuration must write the condition in the server's order | nothing to hold | `jsonencode` sorts keys, so no configuration plans empty |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-004, R-TFP-009.
+
+### Q-TFP-27 · A mapping's attributes are the API's members, and a tier has only the grants it takes
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+Context: the first text of R-TFP-009 named a mapping's `disabled` and `ttl` and no `priority`; the API has `enabled`,
+`maxTtlSeconds` and a required `priority`, and the project's tier refuses `groups`, `serviceAccounts` and `groupsFromClaim` (R-CI-013,
+R-CI-024).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The API's members in snake case; the project resource without the three grants (chosen) | `enabled`, `priority`, `max_ttl_seconds`, `labels`, `allow_unprotected_refs` | one vocabulary with the API and the screen; the plan refuses a grant the tier refuses | `priority` must be chosen in the code |
+| (b) `disabled` and `ttl` as first written | | | a second name for every member; a `ttl` is no bound |
+| (c) One schema for both tiers | | one resource description | a project mapping with `groups` fails at apply, not at plan |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-009.
+
 
 ## What this does not cover
 
@@ -851,3 +933,14 @@ the stored value, so a team that removes `deploy_target` to make a virtual repos
 repository the provider manages; what makes it real is an operator who reads the code as the configuration. The screen or the API
 clears such a member; the next plan then shows nothing, because the code does not name it.
 
+
+### H-3029 · A principal deleted and created again under its name gets back what the code grants
+
+Component: the provider's references by name: a policy's `entries[].principal` and a mapping's `grants.groups` and
+`grants.service_accounts` (R-TFP-009), a member's `principal` (R-TFP-006). Subject: a group, a service account or a user that is deleted
+and created again under the same name. The server binds by principal ID, so the new principal inherits nothing (R-AUTHZ-002, Q-CI-101):
+the entry, the member or the grant drops out of the read. The code names it by name, so the next plan shows it missing and the apply
+writes it again for the new principal. Live since `quader_project_member` (TFP-3), for policies and mappings since TFP-5; what makes it
+real is whoever may create a group or a service account of a deleted one's name (an administrator; a login provider's claims and SCIM
+create groups) before the pipeline's next run. What shows it: the re-grant as an add in the plan of the pipeline's log, and its audit event,
+whose actor is the job (Q-AUTHZ-447).

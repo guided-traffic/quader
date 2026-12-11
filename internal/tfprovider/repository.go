@@ -41,6 +41,7 @@ const (
 	attrDelete           = "delete"
 	confirmationPattern  = `^[0-9a-f]{64}$`
 	mediaMergePatch      = "application/merge-patch+json"
+	mediaJSON            = "application/json"
 )
 
 // repositoryResource is quader_repository (R-TFP-007): one resource for every format and class, its members generated from the
@@ -385,7 +386,7 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 	}
 	idem := newIdempotencyKey()
 	res, err := r.api.ops.CreateProjectRepositoryWithBodyWithResponse(ctx, project,
-		&gen.CreateProjectRepositoryParams{IdempotencyKey: &idem, ConfirmShadowing: confirmation(plan)}, "application/json", bytes.NewReader(raw))
+		&gen.CreateProjectRepositoryParams{IdempotencyKey: &idem, ConfirmShadowing: confirmation(plan)}, mediaJSON, bytes.NewReader(raw))
 	if err != nil {
 		resp.Diagnostics.AddError("The repository "+name+" was not created", err.Error())
 		return

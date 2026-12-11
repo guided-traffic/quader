@@ -1,9 +1,10 @@
 # Terraform provider
 
 Status: the core is built (TFP-3): the provider, its client, the shared rules of every resource, `quader_project`,
-`quader_project_member` and the data source `quader_project`; and the repositories (TFP-4): `quader_repository` with its generated
-format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`. The policies and CI
-mappings, the module, the release and the marker are not built; the spec's status line says which package brings each. Requirements:
+`quader_project_member` and the data source `quader_project`; the repositories (TFP-4): `quader_repository` with its generated
+format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`; and the policies and CI
+mappings (TFP-5): `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping` and the data source `quader_ci_issuer`. The
+module, the release and the marker are not built; the spec's status line says which package brings each. Requirements:
 [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
@@ -43,6 +44,10 @@ flowchart LR
 | [repository.go](../../internal/tfprovider/repository.go) | `quader_repository`: the schema from the table, `validateBlocks` (another class's or format's block refused at plan), `ModifyPlan` (a secret's `_set`), create, merge-patch update, delete with its job in `timeouts.delete`, import `<project>/<key>` |
 | [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations` |
 | [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |
+| [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets |
+| [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
+| [ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go) | data source `quader_ci_issuer` |
+| [values.go](../../internal/tfprovider/values.go) | the lists and sets of a policy or a mapping (none reads as null where the code left it out) and the plan modifiers that keep the state's value when the code's is the same in the server's form |
 | [fields.go](../../internal/tfprovider/fields.go), [fields_schema.go](../../internal/tfprovider/fields_schema.go), [fields_map.go](../../internal/tfprovider/fields_map.go) | the descriptor `field`; the schema and validators of a table; document to values (`valuesOf`), values to document (`documentOf`), the merge patch (`patchOf`), a problem's pointer to the attribute (`pathOf`), the server's normal forms (`normalForms`) |
 | [blockgen/main.go](../../internal/tfprovider/blockgen/main.go), [repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go) | the generator of the repository's members and its output (below) |
 | [gen/cfg.yaml](../../internal/tfprovider/gen/cfg.yaml) | oapi-codegen with `include-operation-ids`: only the operations the provider calls (Q-TFP-15); `make generate-check` holds `client.gen.go` |
@@ -83,6 +88,30 @@ hand-kept lists stay: `normalForms` in [fields_map.go](../../internal/tfprovider
 form, and `credentialDestinations` in [repository_secret.go](../../internal/tfprovider/repository_secret.go) for a member whose change makes
 the server refuse to keep a stored secret.
 
+## Policies and CI mappings: what grants is the code's
+
+`quader_repository` keeps the server's value of what the code leaves out. A policy and a CI mapping do not for what they grant
+(Q-TFP-25): their selectors, patterns, entries, condition and grants are optional and not computed, so a grant removed from the code is
+removed on the server; only `description`, `enabled` and `labels` are computed. What the server writes back in its own form is compared
+in that form (Q-TFP-26):
+
+```mermaid
+flowchart LR
+  cfg["configuration<br/>match = jsonencode(...)"] -->|"plan: same in the server's form?"| pm["sameStringInForm<br/>sameSetInForm"]
+  pm -->|"yes: the state's value"| noop["no change planned"]
+  pm -->|"no"| put["replace / merge patch"]
+  put --> ans["answer in the server's form"]
+  ans -->|"read: same form as the plan?"| st["state keeps the code's spelling"]
+```
+
+| Form | Function | Held by |
+|---|---|---|
+| a condition: sorted keys, no whitespace, no `"ignoreCase": false` | `matchForm` | `TestR_TFP_009_MatchIsComparedNormalized`, against `internal/ci/claims` |
+| a policy entry: presets expanded | `expandActions`, `entriesForm` | `TestR_TFP_009_APolicysEntriesAreComparedExpanded`, against `internal/authz` |
+| an inline grant's `ownership`, a triggering user's `if_unknown`: the resolved default reads as left out | `inlineState`, `triggeringUserState` | `TestR_TFP_009_AnInlineGrantsDefaultsReadAsLeftOut` |
+
+A server change that writes another member in its own form adds it to these functions and a row to their test.
+
 ## How to add a resource
 
 1. Add its operations to `include-operation-ids` in [gen/cfg.yaml](../../internal/tfprovider/gen/cfg.yaml), run `go generate
@@ -90,7 +119,8 @@ the server refuse to keep a stored secret.
 2. Write the resource beside `project.go`: create with `newIdempotencyKey`, `setETag` after every answer that carries one, `etagOf`
    before an update, `gone` on a refresh's 404, `diagnose` with an `attrs` map of the operation's pointers; a 202 calls `waitJob`.
 3. Copy the validators from the schema of `api/openapi.yaml` and hold them in
-   [schema_test.go](../../internal/tfprovider/schema_test.go).
+   [schema_test.go](../../internal/tfprovider/schema_test.go). A member the server writes back in its own form gets a form function
+   and a plan modifier of [values.go](../../internal/tfprovider/values.go).
 4. Register it in `Resources` of [provider.go](../../internal/tfprovider/provider.go).
 5. Add its life cycle to the area `tfprovider`, one test per thing it does differently.
 
@@ -98,10 +128,10 @@ the server refuse to keep a stored secret.
 
 | Tier | Where | Run | Measured |
 |---|---|---|---|
-| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job) | `go test ./internal/tfprovider/` | 0.5 s |
+| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job), [ci_mapping_test.go](../../internal/tfprovider/ci_mapping_test.go) (the server's forms, the import IDs, the tiers' grants) | `go test ./internal/tfprovider/` | 0.5 s |
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |
-| Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 29 s for six tests, 13 s of them the two repository tests |
-| Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 31 s |
+| Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 30 s for eight tests: 11 s the two repository tests, 7 s the policy and the CI mapping |
+| Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 29 s |
 
 The area's `proxy` in [env_test.go](../../test/integration/tfprovider/env_test.go) sits between the provider and the replica: it can
 drop a connection after forwarding (a lost answer) and run a change of the "screen" before a request. It disables keep-alive: Go's

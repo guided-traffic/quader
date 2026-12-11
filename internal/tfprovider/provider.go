@@ -179,11 +179,15 @@ func (a *api) versionWarning(ctx context.Context, mine string) string {
 }
 
 func (p *quaderProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{newProjectResource, newMemberResource, newRepositoryResource}
+	return []func() resource.Resource{
+		newProjectResource, newMemberResource, newRepositoryResource, newPolicyResource, newProjectCIMappingResource, newCIMappingResource,
+	}
 }
 
 func (p *quaderProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{newProjectDataSource, newRepositoryDataSource, newRepositoryDefaultsDataSource}
+	return []func() datasource.DataSource{
+		newProjectDataSource, newRepositoryDataSource, newRepositoryDefaultsDataSource, newCIIssuerDataSource,
+	}
 }
 
 // durationValidator refuses a value that is no positive Go duration.

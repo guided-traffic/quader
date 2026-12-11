@@ -33,6 +33,210 @@ func (e CiConditionEveryJob) Valid() bool {
 	}
 }
 
+// Defines values for CiInlineGrantActions.
+const (
+	CiInlineGrantActionsAnnotate  CiInlineGrantActions = "annotate"
+	CiInlineGrantActionsDelete    CiInlineGrantActions = "delete"
+	CiInlineGrantActionsDeploy    CiInlineGrantActions = "deploy"
+	CiInlineGrantActionsOverwrite CiInlineGrantActions = "overwrite"
+	CiInlineGrantActionsRead      CiInlineGrantActions = "read"
+)
+
+// Valid indicates whether the value is a known member of the CiInlineGrantActions enum.
+func (e CiInlineGrantActions) Valid() bool {
+	switch e {
+	case CiInlineGrantActionsAnnotate:
+		return true
+	case CiInlineGrantActionsDelete:
+		return true
+	case CiInlineGrantActionsDeploy:
+		return true
+	case CiInlineGrantActionsOverwrite:
+		return true
+	case CiInlineGrantActionsRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiInlineGrantOwnership.
+const (
+	CiInlineGrantOwnershipBindProject CiInlineGrantOwnership = "bind_project"
+	CiInlineGrantOwnershipNone        CiInlineGrantOwnership = "none"
+)
+
+// Valid indicates whether the value is a known member of the CiInlineGrantOwnership enum.
+func (e CiInlineGrantOwnership) Valid() bool {
+	switch e {
+	case CiInlineGrantOwnershipBindProject:
+		return true
+	case CiInlineGrantOwnershipNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiIssuerAllowedAlgorithms.
+const (
+	ES256 CiIssuerAllowedAlgorithms = "ES256"
+	ES384 CiIssuerAllowedAlgorithms = "ES384"
+	EdDSA CiIssuerAllowedAlgorithms = "EdDSA"
+	PS256 CiIssuerAllowedAlgorithms = "PS256"
+	PS384 CiIssuerAllowedAlgorithms = "PS384"
+	PS512 CiIssuerAllowedAlgorithms = "PS512"
+	RS256 CiIssuerAllowedAlgorithms = "RS256"
+	RS384 CiIssuerAllowedAlgorithms = "RS384"
+	RS512 CiIssuerAllowedAlgorithms = "RS512"
+)
+
+// Valid indicates whether the value is a known member of the CiIssuerAllowedAlgorithms enum.
+func (e CiIssuerAllowedAlgorithms) Valid() bool {
+	switch e {
+	case ES256:
+		return true
+	case ES384:
+		return true
+	case EdDSA:
+		return true
+	case PS256:
+		return true
+	case PS384:
+		return true
+	case PS512:
+		return true
+	case RS256:
+		return true
+	case RS384:
+		return true
+	case RS512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiIssuerKind.
+const (
+	Bitbucket CiIssuerKind = "bitbucket"
+	Generic   CiIssuerKind = "generic"
+	Github    CiIssuerKind = "github"
+	Gitlab    CiIssuerKind = "gitlab"
+)
+
+// Valid indicates whether the value is a known member of the CiIssuerKind enum.
+func (e CiIssuerKind) Valid() bool {
+	switch e {
+	case Bitbucket:
+		return true
+	case Generic:
+		return true
+	case Github:
+		return true
+	case Gitlab:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiIssuerSource.
+const (
+	Api           CiIssuerSource = "api"
+	Configuration CiIssuerSource = "configuration"
+)
+
+// Valid indicates whether the value is a known member of the CiIssuerSource enum.
+func (e CiIssuerSource) Valid() bool {
+	switch e {
+	case Api:
+		return true
+	case Configuration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiProvisioningProjects0.
+const (
+	All CiProvisioningProjects0 = "all"
+)
+
+// Valid indicates whether the value is a known member of the CiProvisioningProjects0 enum.
+func (e CiProvisioningProjects0) Valid() bool {
+	switch e {
+	case All:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiTriggeringUserIfUnknown.
+const (
+	Deny        CiTriggeringUserIfUnknown = "deny"
+	MappingOnly CiTriggeringUserIfUnknown = "mapping_only"
+)
+
+// Valid indicates whether the value is a known member of the CiTriggeringUserIfUnknown enum.
+func (e CiTriggeringUserIfUnknown) Valid() bool {
+	switch e {
+	case Deny:
+		return true
+	case MappingOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiWarningCode.
+const (
+	DerivedGrantsReadOnly           CiWarningCode = "derived_grants_read_only"
+	MutableUserClaim                CiWarningCode = "mutable_user_claim"
+	ProvisioningWithoutEnvironment  CiWarningCode = "provisioning_without_environment"
+	RepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
+	ScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
+	SharedOwnership                 CiWarningCode = "shared_ownership"
+	SubPattern                      CiWarningCode = "sub_pattern"
+	UnguardedTemplateClaim          CiWarningCode = "unguarded_template_claim"
+	UnpinnedCondition               CiWarningCode = "unpinned_condition"
+	UnprotectedRefsAllowed          CiWarningCode = "unprotected_refs_allowed"
+	WriteWithoutEventCondition      CiWarningCode = "write_without_event_condition"
+)
+
+// Valid indicates whether the value is a known member of the CiWarningCode enum.
+func (e CiWarningCode) Valid() bool {
+	switch e {
+	case DerivedGrantsReadOnly:
+		return true
+	case MutableUserClaim:
+		return true
+	case ProvisioningWithoutEnvironment:
+		return true
+	case RepositoryTemplateUnconstrained:
+		return true
+	case ScopePolicyGrantsNotChecked:
+		return true
+	case SharedOwnership:
+		return true
+	case SubPattern:
+		return true
+	case UnguardedTemplateClaim:
+		return true
+	case UnpinnedCondition:
+		return true
+	case UnprotectedRefsAllowed:
+		return true
+	case WriteWithoutEventCondition:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DebSettingsCompression.
 const (
 	Xz DebSettingsCompression = "xz"
@@ -275,16 +479,16 @@ func (e NpmSettingsLatestStrategy) Valid() bool {
 
 // Defines values for NugetSettingsDeleteMode.
 const (
-	Delete NugetSettingsDeleteMode = "delete"
-	Unlist NugetSettingsDeleteMode = "unlist"
+	NugetSettingsDeleteModeDelete NugetSettingsDeleteMode = "delete"
+	NugetSettingsDeleteModeUnlist NugetSettingsDeleteMode = "unlist"
 )
 
 // Valid indicates whether the value is a known member of the NugetSettingsDeleteMode enum.
 func (e NugetSettingsDeleteMode) Valid() bool {
 	switch e {
-	case Delete:
+	case NugetSettingsDeleteModeDelete:
 		return true
-	case Unlist:
+	case NugetSettingsDeleteModeUnlist:
 		return true
 	default:
 		return false
@@ -303,6 +507,36 @@ func (e NugetSettingsVulnerabilityInfo) Valid() bool {
 	case NugetSettingsVulnerabilityInfoLocal:
 		return true
 	case NugetSettingsVulnerabilityInfoOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PermissionPolicyResourceType.
+const (
+	PermissionPolicyResourceTypeRepository PermissionPolicyResourceType = "repository"
+)
+
+// Valid indicates whether the value is a known member of the PermissionPolicyResourceType enum.
+func (e PermissionPolicyResourceType) Valid() bool {
+	switch e {
+	case PermissionPolicyResourceTypeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PermissionPolicyInputResourceType.
+const (
+	PermissionPolicyInputResourceTypeRepository PermissionPolicyInputResourceType = "repository"
+)
+
+// Valid indicates whether the value is a known member of the PermissionPolicyInputResourceType enum.
+func (e PermissionPolicyInputResourceType) Valid() bool {
+	switch e {
+	case PermissionPolicyInputResourceTypeRepository:
 		return true
 	default:
 		return false
@@ -335,19 +569,19 @@ func (e ProjectRole) Valid() bool {
 
 // Defines values for RemoteSettingsAuthMode.
 const (
-	Basic  RemoteSettingsAuthMode = "basic"
-	Bearer RemoteSettingsAuthMode = "bearer"
-	None   RemoteSettingsAuthMode = "none"
+	RemoteSettingsAuthModeBasic  RemoteSettingsAuthMode = "basic"
+	RemoteSettingsAuthModeBearer RemoteSettingsAuthMode = "bearer"
+	RemoteSettingsAuthModeNone   RemoteSettingsAuthMode = "none"
 )
 
 // Valid indicates whether the value is a known member of the RemoteSettingsAuthMode enum.
 func (e RemoteSettingsAuthMode) Valid() bool {
 	switch e {
-	case Basic:
+	case RemoteSettingsAuthModeBasic:
 		return true
-	case Bearer:
+	case RemoteSettingsAuthModeBearer:
 		return true
-	case None:
+	case RemoteSettingsAuthModeNone:
 		return true
 	default:
 		return false
@@ -374,16 +608,16 @@ func (e RemoteSettingsAvailabilityMode) Valid() bool {
 
 // Defines values for RemoteSettingsCacheFillAction.
 const (
-	Deploy RemoteSettingsCacheFillAction = "deploy"
-	Read   RemoteSettingsCacheFillAction = "read"
+	RemoteSettingsCacheFillActionDeploy RemoteSettingsCacheFillAction = "deploy"
+	RemoteSettingsCacheFillActionRead   RemoteSettingsCacheFillAction = "read"
 )
 
 // Valid indicates whether the value is a known member of the RemoteSettingsCacheFillAction enum.
 func (e RemoteSettingsCacheFillAction) Valid() bool {
 	switch e {
-	case Deploy:
+	case RemoteSettingsCacheFillActionDeploy:
 		return true
-	case Read:
+	case RemoteSettingsCacheFillActionRead:
 		return true
 	default:
 		return false
@@ -821,6 +1055,289 @@ type CiCondition struct {
 
 // CiConditionEveryJob The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039).
 type CiConditionEveryJob bool
+
+// CiGrants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
+type CiGrants struct {
+	Groups *[]string `json:"groups,omitempty"`
+
+	// GroupsFromClaim Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`).
+	GroupsFromClaim *CiGroupsFromClaim `json:"groupsFromClaim,omitempty"`
+	Inline          *[]CiInlineGrant   `json:"inline,omitempty"`
+	Policies        *[]string          `json:"policies,omitempty"`
+
+	// ServiceAccounts Service accounts whose live grants the token also carries, by name without the `sa:` prefix (`deploy-bot`, `web/publisher`, `web/npm-internal/publisher`); stored by ID, so a deleted account drops out of a read (Q-CI-101). `422 unknown_service_account` at the index of a name that names none; at most 64 (`422 invalid_value`). Under `derived_grants_read_only` they give read only (Q-CI-100).
+	ServiceAccounts *[]string `json:"serviceAccounts,omitempty"`
+
+	// TriggeringUser Bounds what the mapping gives a job by the own rights of the user who triggered it (R-CI-024, Q-CI-103): the user whose login identity at the login provider is the job's actor-ID claim. The provider's issuer is the CI issuer's (`422 login_provider_issuer_mismatch`); a provider that is not configured is `422 unknown_login_provider`.
+	TriggeringUser *CiTriggeringUser `json:"triggeringUser,omitempty"`
+}
+
+// CiGroupsFromClaim Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`).
+type CiGroupsFromClaim struct {
+	// Allowed Globs a rendered name must match, each with a character other than `*` and `?` (`422 claim_groups_allowed_unanchored`).
+	Allowed []string `json:"allowed"`
+
+	// Claim A top-level claim, such as GitLab's `groups_direct`.
+	Claim string `json:"claim"`
+
+	// Template Substitutes `{{ value }}`, the element, for example `gitlab-{{ value | slug }}` (`422 template_invalid` otherwise).
+	Template string `json:"template"`
+}
+
+// CiInlineGrant One inline grant (R-CI-013); patterns may be templates (R-CI-014). Exactly one of `packages` or `paths`.
+type CiInlineGrant struct {
+	Actions []CiInlineGrantActions `json:"actions"`
+
+	// Ownership Omitted on write: `bind_project` when `actions` contain `deploy`, `overwrite` or `delete`, else `none`. A read shows the resolved value (Q-CI-6).
+	Ownership    *CiInlineGrantOwnership `json:"ownership,omitempty"`
+	Packages     *CiPatternSet           `json:"packages,omitempty"`
+	Paths        *CiPatternSet           `json:"paths,omitempty"`
+	Repositories []string                `json:"repositories"`
+}
+
+// CiInlineGrantActions defines model for CiInlineGrant.Actions.
+type CiInlineGrantActions string
+
+// CiInlineGrantOwnership Omitted on write: `bind_project` when `actions` contain `deploy`, `overwrite` or `delete`, else `none`. A read shows the resolved value (Q-CI-6).
+type CiInlineGrantOwnership string
+
+// CiIssuer A CI issuer with all defaults filled in (R-CI-001). `version` is the ETag source.
+type CiIssuer struct {
+	AllowMissingTyp   bool                        `json:"allowMissingTyp"`
+	AllowedAlgorithms []CiIssuerAllowedAlgorithms `json:"allowedAlgorithms"`
+
+	// AllowedAudiences Omitted on create: the base URL and `npm:<host name>`.
+	AllowedAudiences []string `json:"allowedAudiences"`
+	AllowedTyp       []string `json:"allowedTyp"`
+
+	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
+	AvailableToProjects bool `json:"availableToProjects"`
+
+	// BrowseProvider The provider connection the picker browses this CI system with (R-CI-038), null for none.
+	BrowseProvider *string `json:"browseProvider"`
+
+	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
+	CaBundleRef      *string   `json:"caBundleRef"`
+	ClockSkewSeconds int       `json:"clockSkewSeconds"`
+	CreatedAt        time.Time `json:"createdAt"`
+	Description      string    `json:"description"`
+
+	// DiscoveryUrl `null`: `<issuer>/.well-known/openid-configuration`.
+	DiscoveryUrl *string `json:"discoveryUrl"`
+	Enabled      bool    `json:"enabled"`
+
+	// EnvironmentClaim A `generic` issuer's claim path of the environment; null for a named kind.
+	EnvironmentClaim  *[]string `json:"environmentClaim"`
+	ExclusiveAudience bool      `json:"exclusiveAudience"`
+
+	// Issuer The expected `iss`, compared exactly.
+	Issuer string `json:"issuer"`
+
+	// JwksUri `null`: the `jwks_uri` of the discovery document.
+	JwksUri      *string       `json:"jwksUri"`
+	Keys         *CiKeySummary `json:"keys,omitempty"`
+	Kind         CiIssuerKind  `json:"kind"`
+	MappingCount *int          `json:"mappingCount,omitempty"`
+
+	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47).
+	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
+	Name          string `json:"name"`
+
+	// PinClaims Omitted: the immutable ID claims of the kind.
+	PinClaims []string `json:"pinClaims"`
+
+	// ProtectionClaim The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it).
+	ProtectionClaim *[]string `json:"protectionClaim"`
+	PublicIssuer    bool      `json:"publicIssuer"`
+
+	// Recipe The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one.
+	Recipe *string `json:"recipe"`
+
+	// RefClaim A `generic` issuer's claim path of the ref; null for a named kind.
+	RefClaim                 *[]string `json:"refClaim"`
+	RemovedFromConfiguration bool      `json:"removedFromConfiguration"`
+
+	// RepositoryClaim A `generic` issuer's claim path of the repository ID; null for a named kind.
+	RepositoryClaim *[]string `json:"repositoryClaim"`
+
+	// RequiredClaims Omitted: the preset of the kind.
+	RequiredClaims         []string `json:"requiredClaims"`
+	SingleUseSubjectTokens bool     `json:"singleUseSubjectTokens"`
+
+	// Source `configuration`: declared in `ci.issuers` and read-only here (Q-CI-16).
+	Source             CiIssuerSource `json:"source"`
+	ToleratedAudiences []string       `json:"toleratedAudiences"`
+
+	// UnconfirmedProtection The case of R-CI-032 the issuer's profile puts its writes in: null when the CI system confirms protection; `branch` (a write pins repository and branch), `identity` (a write pins the identity), `unnamed` (no write can be pinned).
+	UnconfirmedProtection *string   `json:"unconfirmedProtection"`
+	UpdatedAt             time.Time `json:"updatedAt"`
+	UseOutboundProxy      bool      `json:"useOutboundProxy"`
+	Version               int64     `json:"version"`
+}
+
+// CiIssuerAllowedAlgorithms defines model for CiIssuer.AllowedAlgorithms.
+type CiIssuerAllowedAlgorithms string
+
+// CiIssuerKind defines model for CiIssuer.Kind.
+type CiIssuerKind string
+
+// CiIssuerSource `configuration`: declared in `ci.issuers` and read-only here (Q-CI-16).
+type CiIssuerSource string
+
+// CiKeySummary defines model for CiKeySummary.
+type CiKeySummary struct {
+	FetchedAt *time.Time `json:"fetchedAt,omitempty"`
+	Ignored   int        `json:"ignored"`
+
+	// LastError The failure class, the HTTP status and the host; never bytes of a response body.
+	LastError   *string    `json:"lastError,omitempty"`
+	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	Usable      int        `json:"usable"`
+}
+
+// CiMapping An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
+type CiMapping struct {
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+
+	// Delegation The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023).
+	Delegation  *string `json:"delegation,omitempty"`
+	Description string  `json:"description"`
+	Enabled     bool    `json:"enabled"`
+
+	// Grants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
+	Grants CiGrants `json:"grants"`
+	Issuer string   `json:"issuer"`
+
+	// Labels The picker's display texts of the values the condition compares (R-CI-038), empty for none.
+	Labels map[string]string `json:"labels"`
+
+	// LastExchangeAt The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
+	LastExchangeAt *time.Time `json:"lastExchangeAt,omitempty"`
+
+	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
+	Match CiCondition `json:"match"`
+
+	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl` (`422 out_of_range` otherwise). It bounds what this mapping gives a token: the token's lifetime when the mapping owns it (a system mapping, or the project mapping that lives longest), otherwise this mapping's contribution only (R-CI-016, Q-CI-47).
+	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
+	Name          string `json:"name"`
+	Options       struct {
+		AllowUnprotectedRefs *bool `json:"allowUnprotectedRefs,omitempty"`
+	} `json:"options"`
+
+	// Priority Unique within the issuer's tier.
+	Priority int `json:"priority"`
+
+	// Project The project key of a project mapping.
+	Project *string `json:"project,omitempty"`
+
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
+
+	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
+	Suspended *bool `json:"suspended,omitempty"`
+
+	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023).
+	Tier string `json:"tier"`
+
+	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
+	UnconfirmedProtection *string      `json:"unconfirmedProtection"`
+	UpdatedAt             time.Time    `json:"updatedAt"`
+	Version               int64        `json:"version"`
+	Warnings              *[]CiWarning `json:"warnings,omitempty"`
+}
+
+// CiMappingInput The full representation of a mapping that a client writes (R-CI-019). The read-only members of `CiMapping` are accepted and ignored.
+type CiMappingInput struct {
+	CreatedAt   *time.Time `json:"createdAt,omitempty"`
+	CreatedBy   *string    `json:"createdBy,omitempty"`
+	Delegation  *string    `json:"delegation,omitempty"`
+	Description *string    `json:"description,omitempty"`
+	Enabled     *bool      `json:"enabled,omitempty"`
+
+	// Grants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
+	Grants CiGrants `json:"grants"`
+
+	// Issuer Required to create a project mapping; the issuer routes take it from the path.
+	Issuer *string `json:"issuer,omitempty"`
+
+	// Labels The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`).
+	Labels         *map[string]string `json:"labels,omitempty"`
+	LastExchangeAt *time.Time         `json:"lastExchangeAt,omitempty"`
+
+	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
+	Match CiCondition `json:"match"`
+
+	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl` (`422 out_of_range` otherwise). It bounds what this mapping gives a token: the token's lifetime when the mapping owns it (a system mapping, or the project mapping that lives longest), otherwise this mapping's contribution only (R-CI-016, Q-CI-47).
+	MaxTtlSeconds *int64 `json:"maxTtlSeconds,omitempty"`
+	Name          string `json:"name"`
+	Options       *struct {
+		AllowUnprotectedRefs *bool `json:"allowUnprotectedRefs,omitempty"`
+	} `json:"options,omitempty"`
+
+	// Priority Unique within the issuer's tier.
+	Priority int     `json:"priority"`
+	Project  *string `json:"project,omitempty"`
+
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
+	Suspended    *bool           `json:"suspended,omitempty"`
+	Tier         *string         `json:"tier,omitempty"`
+	UpdatedAt    *time.Time      `json:"updatedAt,omitempty"`
+	Version      *int64          `json:"version,omitempty"`
+	Warnings     *[]CiWarning    `json:"warnings,omitempty"`
+}
+
+// CiPatternSet defines model for CiPatternSet.
+type CiPatternSet struct {
+	Exclude *[]string `json:"exclude,omitempty"`
+	Include *[]string `json:"include,omitempty"`
+}
+
+// CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+type CiProvisioning struct {
+	Projects CiProvisioning_Projects `json:"projects"`
+}
+
+// CiProvisioningProjects0 defines model for CiProvisioning.Projects.0.
+type CiProvisioningProjects0 string
+
+// CiProvisioningProjects1 defines model for CiProvisioning.Projects.1.
+type CiProvisioningProjects1 = []string
+
+// CiProvisioning_Projects defines model for CiProvisioning.Projects.
+type CiProvisioning_Projects struct {
+	union json.RawMessage
+}
+
+// CiTriggeringUser Bounds what the mapping gives a job by the own rights of the user who triggered it (R-CI-024, Q-CI-103): the user whose login identity at the login provider is the job's actor-ID claim. The provider's issuer is the CI issuer's (`422 login_provider_issuer_mismatch`); a provider that is not configured is `422 unknown_login_provider`.
+type CiTriggeringUser struct {
+	// IfUnknown What a job whose user is not found gets: `deny` no contribution of this mapping, `mapping_only` the mapping's grant without the bound. A read shows the resolved value.
+	IfUnknown *CiTriggeringUserIfUnknown `json:"ifUnknown,omitempty"`
+
+	// LoginProvider The ID of a login provider of `auth.oidc.providers`.
+	LoginProvider string `json:"loginProvider"`
+}
+
+// CiTriggeringUserIfUnknown What a job whose user is not found gets: `deny` no contribution of this mapping, `mapping_only` the mapping's grant without the bound. A read shows the resolved value.
+type CiTriggeringUserIfUnknown string
+
+// CiWarning A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API.
+type CiWarning struct {
+	Code   CiWarningCode `json:"code"`
+	Detail string        `json:"detail"`
+
+	// Names The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for (`scope_policy_grants_not_checked`); absent for the other codes.
+	Names   *[]string `json:"names,omitempty"`
+	Pointer *string   `json:"pointer,omitempty"`
+}
+
+// CiWarningCode defines model for CiWarning.Code.
+type CiWarningCode string
 
 // DebSettings The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The
 // document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember`
@@ -1286,6 +1803,62 @@ type PackageDocReturnValue struct {
 	VersionAddedCollection *string     `json:"versionAddedCollection,omitempty"`
 }
 
+// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
+type PatternLists struct {
+	Exclude *[]string `json:"exclude,omitempty"`
+	Include *[]string `json:"include,omitempty"`
+}
+
+// PermissionPolicy A permission policy (R-AUTHZ-021). `inert` is true when no selector is left (a key selector goes with its repository); the policy stays and grants nothing. `warnings` are `path_patterns_on_package_format`, and `selector_matches_nothing`; a move that would leave a key selector of a project policy behind is refused with `409 repository_in_use`. `version` is the ETag source.
+type PermissionPolicy struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy A principal reference; empty when the creator no longer exists.
+	CreatedBy   string        `json:"createdBy"`
+	Description string        `json:"description"`
+	Entries     []PolicyEntry `json:"entries"`
+	Inert       bool          `json:"inert"`
+	Name        string        `json:"name"`
+
+	// Project The project key, `null` for an instance-wide policy.
+	Project      *string                      `json:"project"`
+	ResourceType PermissionPolicyResourceType `json:"resourceType"`
+
+	// Resources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
+	Resources PolicyResources `json:"resources"`
+	UpdatedAt time.Time       `json:"updatedAt"`
+	UpdatedBy string          `json:"updatedBy"`
+	Version   int64           `json:"version"`
+	Warnings  []string        `json:"warnings"`
+}
+
+// PermissionPolicyResourceType defines model for PermissionPolicy.ResourceType.
+type PermissionPolicyResourceType string
+
+// PermissionPolicyInput What a client writes. The read-only members of the representation (`inert`, `warnings`, `version`, `createdAt`, `createdBy`, `updatedAt`, `updatedBy`) are accepted and ignored, so a body obtained by GET can be sent back.
+type PermissionPolicyInput struct {
+	CreatedAt   *time.Time     `json:"createdAt,omitempty"`
+	CreatedBy   *string        `json:"createdBy,omitempty"`
+	Description *string        `json:"description,omitempty"`
+	Entries     *[]PolicyEntry `json:"entries,omitempty"`
+	Inert       *bool          `json:"inert,omitempty"`
+	Name        *string        `json:"name,omitempty"`
+
+	// Project The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 principal_outside_project` for another's).
+	Project      *string                            `json:"project,omitempty"`
+	ResourceType *PermissionPolicyInputResourceType `json:"resourceType,omitempty"`
+
+	// Resources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
+	Resources *PolicyResources `json:"resources,omitempty"`
+	UpdatedAt *time.Time       `json:"updatedAt,omitempty"`
+	UpdatedBy *string          `json:"updatedBy,omitempty"`
+	Version   *int64           `json:"version,omitempty"`
+	Warnings  *[]string        `json:"warnings,omitempty"`
+}
+
+// PermissionPolicyInputResourceType defines model for PermissionPolicyInput.ResourceType.
+type PermissionPolicyInputResourceType string
+
 // PinRule Only the listed members are consulted for the names that `packages` selects (R-REPO-023). A
 // pattern is an exact name or a literal followed by one trailing `*` or `**`; the rule of the most
 // specific matching pattern applies. Pin rules take precedence over claims. A rule without members
@@ -1293,6 +1866,29 @@ type PackageDocReturnValue struct {
 type PinRule struct {
 	Members  []string `json:"members"`
 	Packages []string `json:"packages"`
+}
+
+// PolicyEntry Actions given to one principal. A policy holds at most one entry per principal.
+type PolicyEntry struct {
+	// Actions Actions or presets (`read`, `write`, `maintain`, `full`) on input; the expanded, alphabetical list of actions on output.
+	Actions []string `json:"actions"`
+
+	// Principal `user:<name>`, `group:<name>`, `sa:<name>`, `sa:<project>/<name>` or `ci:<issuer>/<mapping>`.
+	//
+	// Examples: group:team-web
+	Principal string `json:"principal"`
+}
+
+// PolicyResources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
+type PolicyResources struct {
+	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
+	Packages *PatternLists `json:"packages,omitempty"`
+
+	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
+	Paths *PatternLists `json:"paths,omitempty"`
+
+	// Repositories Repository selectors, a key (`npm-internal`), a key pattern (`npm-team-*`) or a class (`@any-local`, `@any-remote`, `@any-virtual`, `@any`), each optionally restricted to a format (`@any-local:npm`).
+	Repositories *[]string `json:"repositories,omitempty"`
 }
 
 // Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
@@ -2076,6 +2672,9 @@ type VulnerabilitySettingsMatchPublicAdvisories string
 // VulnerabilitySettingsOnMissingData What a version of an ecosystem whose advisory data was never imported completely gets (R-VULN-015).
 type VulnerabilitySettingsOnMissingData string
 
+// CiTier defines model for CiTier.
+type CiTier = string
+
 // CleanupExceptionId defines model for CleanupExceptionId.
 type CleanupExceptionId = openapi_types.UUID
 
@@ -2169,6 +2768,39 @@ type Unprocessable = Problem
 // UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
 type UnsupportedMediaType = Problem
 
+// CreateCiMappingParams defines parameters for CreateCiMapping.
+type CreateCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteCiMappingParams defines parameters for DeleteCiMapping.
+type DeleteCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// GetCiMappingParams defines parameters for GetCiMapping.
+type GetCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+}
+
+// ReplaceCiMappingParams defines parameters for ReplaceCiMapping.
+type ReplaceCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // CreateProjectParams defines parameters for CreateProject.
 type CreateProjectParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
@@ -2183,6 +2815,42 @@ type DeleteProjectParams struct {
 
 // ReplaceProjectParams defines parameters for ReplaceProject.
 type ReplaceProjectParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// CreateProjectCiMappingParams defines parameters for CreateProjectCiMapping.
+type CreateProjectCiMappingParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteProjectCiMappingParams defines parameters for DeleteProjectCiMapping.
+type DeleteProjectCiMappingParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// ReplaceProjectCiMappingParams defines parameters for ReplaceProjectCiMapping.
+type ReplaceProjectCiMappingParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// CreateProjectPermissionPolicyParams defines parameters for CreateProjectPermissionPolicy.
+type CreateProjectPermissionPolicyParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteProjectPermissionPolicyParams defines parameters for DeleteProjectPermissionPolicy.
+type DeleteProjectPermissionPolicyParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// PatchProjectPermissionPolicyParams defines parameters for PatchProjectPermissionPolicy.
+type PatchProjectPermissionPolicyParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
 }
@@ -2262,14 +2930,32 @@ type SetProjectVisibilityParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// CreateCiMappingJSONRequestBody defines body for CreateCiMapping for application/json ContentType.
+type CreateCiMappingJSONRequestBody = CiMappingInput
+
+// ReplaceCiMappingJSONRequestBody defines body for ReplaceCiMapping for application/json ContentType.
+type ReplaceCiMappingJSONRequestBody = CiMappingInput
+
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = ProjectInput
 
 // ReplaceProjectJSONRequestBody defines body for ReplaceProject for application/json ContentType.
 type ReplaceProjectJSONRequestBody = ProjectInput
 
+// CreateProjectCiMappingJSONRequestBody defines body for CreateProjectCiMapping for application/json ContentType.
+type CreateProjectCiMappingJSONRequestBody = CiMappingInput
+
+// ReplaceProjectCiMappingJSONRequestBody defines body for ReplaceProjectCiMapping for application/json ContentType.
+type ReplaceProjectCiMappingJSONRequestBody = CiMappingInput
+
 // SetProjectMemberJSONRequestBody defines body for SetProjectMember for application/json ContentType.
 type SetProjectMemberJSONRequestBody = MemberInput
+
+// CreateProjectPermissionPolicyJSONRequestBody defines body for CreateProjectPermissionPolicy for application/json ContentType.
+type CreateProjectPermissionPolicyJSONRequestBody = PermissionPolicyInput
+
+// PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody defines body for PatchProjectPermissionPolicy for application/merge-patch+json ContentType.
+type PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody = PermissionPolicyInput
 
 // CreateProjectRepositoryJSONRequestBody defines body for CreateProjectRepository for application/json ContentType.
 type CreateProjectRepositoryJSONRequestBody = Repository
@@ -2279,6 +2965,68 @@ type UpdateRepositoryApplicationMergePatchPlusJSONRequestBody UpdateRepositoryAp
 
 // SetProjectVisibilityJSONRequestBody defines body for SetProjectVisibility for application/json ContentType.
 type SetProjectVisibilityJSONRequestBody = ProjectVisibilityRequest
+
+// AsCiProvisioningProjects0 returns the union data inside the CiProvisioning_Projects as a CiProvisioningProjects0
+func (t CiProvisioning_Projects) AsCiProvisioningProjects0() (CiProvisioningProjects0, error) {
+	var body CiProvisioningProjects0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCiProvisioningProjects0 overwrites any union data inside the CiProvisioning_Projects as the provided CiProvisioningProjects0
+func (t *CiProvisioning_Projects) FromCiProvisioningProjects0(v CiProvisioningProjects0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCiProvisioningProjects0 performs a merge with any union data inside the CiProvisioning_Projects, using the provided CiProvisioningProjects0
+func (t *CiProvisioning_Projects) MergeCiProvisioningProjects0(v CiProvisioningProjects0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCiProvisioningProjects1 returns the union data inside the CiProvisioning_Projects as a CiProvisioningProjects1
+func (t CiProvisioning_Projects) AsCiProvisioningProjects1() (CiProvisioningProjects1, error) {
+	var body CiProvisioningProjects1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCiProvisioningProjects1 overwrites any union data inside the CiProvisioning_Projects as the provided CiProvisioningProjects1
+func (t *CiProvisioning_Projects) FromCiProvisioningProjects1(v CiProvisioningProjects1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCiProvisioningProjects1 performs a merge with any union data inside the CiProvisioning_Projects, using the provided CiProvisioningProjects1
+func (t *CiProvisioning_Projects) MergeCiProvisioningProjects1(v CiProvisioningProjects1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CiProvisioning_Projects) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CiProvisioning_Projects) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsRepositoryBastion0 returns the union data inside the RepositoryBastion as a RepositoryBastion0
 func (t RepositoryBastion) AsRepositoryBastion0() (RepositoryBastion0, error) {
@@ -2478,6 +3226,81 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// CreateCiMappingWithBody Create a mapping
+	//
+	// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+	// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+	// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+	// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+	// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+	CreateCiMappingWithBody(ctx context.Context, issuer string, params *CreateCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCiMapping Create a mapping
+	//
+	// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+	// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+	// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+	// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+	// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+	CreateCiMapping(ctx context.Context, issuer string, params *CreateCiMappingParams, body CreateCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteCiMapping Delete a mapping
+	//
+	// Deletes the mapping and its principal and revokes its unexpired tokens (R-CI-009, R-CI-017). `If-Match` is optional.
+	//
+	// Corresponds with DELETE /api/v1/ci/issuers/{issuer}/mappings/{name} (the `DeleteCiMapping` operationId).
+	DeleteCiMapping(ctx context.Context, issuer string, name string, params *DeleteCiMappingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCiMapping Read a mapping
+	//
+	// The mapping with its resolved defaults. The `ETag` is the mapping's `version`.
+	//
+	// Corresponds with GET /api/v1/ci/issuers/{issuer}/mappings/{name} (the `GetCiMapping` operationId).
+	GetCiMapping(ctx context.Context, issuer string, name string, params *GetCiMappingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceCiMappingWithBody Replace a mapping
+	//
+	// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+	// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+	// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+	// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+	// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+	// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+	ReplaceCiMappingWithBody(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceCiMapping Replace a mapping
+	//
+	// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+	// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+	// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+	// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+	// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+	// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+	ReplaceCiMapping(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, body ReplaceCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCiIssuer Read a CI issuer
+	//
+	// The issuer with its mapping count and key summary. The `ETag` is the issuer's `version` (R-CI-002).
+	//
+	// Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
+	GetCiIssuer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateProjectWithBody Create a project
 	//
 	// Creates a project (R-AUTHZ-026). The key is immutable; a key that exists answers `409 already_exists`. A new project
@@ -2564,6 +3387,56 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/projects/{projectKey} (the `ReplaceProject` operationId).
 	ReplaceProject(ctx context.Context, projectKey string, params *ReplaceProjectParams, body ReplaceProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateProjectCiMappingWithBody Create a CI mapping of a project
+	//
+	// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+	CreateProjectCiMappingWithBody(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProjectCiMapping Create a CI mapping of a project
+	//
+	// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+	CreateProjectCiMapping(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, body CreateProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteProjectCiMapping Delete a CI mapping of a project
+	//
+	// Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional. A Maintainer who is not the project's Owner deletes only a mapping that is within its own rights (`403 outside_own_rights`, Q-CI-98).
+	//
+	// Corresponds with DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `DeleteProjectCiMapping` operationId).
+	DeleteProjectCiMapping(ctx context.Context, projectKey string, issuer string, name string, params *DeleteProjectCiMappingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectCiMapping Read a CI mapping of a project
+	//
+	// A mapping of another tier answers `404`.
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `GetProjectCiMapping` operationId).
+	GetProjectCiMapping(ctx context.Context, projectKey string, issuer string, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceProjectCiMappingWithBody Replace a CI mapping of a project
+	//
+	// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+	ReplaceProjectCiMappingWithBody(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceProjectCiMapping Replace a CI mapping of a project
+	//
+	// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+	ReplaceProjectCiMapping(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, body ReplaceProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListProjectMembers List the members of a project
 	//
 	// The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
@@ -2613,6 +3486,94 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/projects/{projectKey}/members/{principalRef} (the `SetProjectMember` operationId).
 	SetProjectMember(ctx context.Context, projectKey ProjectKey, principalRef string, body SetProjectMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProjectPermissionPolicyWithBody Create a permission policy of a project
+	//
+	// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+	// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+	// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+	// or a holder of `policies:write`, creates it.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+	CreateProjectPermissionPolicyWithBody(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProjectPermissionPolicy Create a permission policy of a project
+	//
+	// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+	// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+	// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+	// or a holder of `policies:write`, creates it.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+	CreateProjectPermissionPolicy(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, body CreateProjectPermissionPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteProjectPermissionPolicy Delete a permission policy of a project
+	//
+	// Removes the policy with its selectors, patterns and entries. `If-Match` is optional; when sent, a version that is
+	// not current answers `412`. The audit event `authz.policy.deleted` is journaled (R-AUTHZ-031).
+	//
+	// Corresponds with DELETE /api/v1/projects/{projectKey}/policies/{name} (the `DeleteProjectPermissionPolicy` operationId).
+	DeleteProjectPermissionPolicy(ctx context.Context, projectKey ProjectKey, name string, params *DeleteProjectPermissionPolicyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectPermissionPolicy Read a permission policy of a project
+	//
+	// Answers the policy of the project with its warnings and its `ETag` (the version, R-API-012). A global policy, or
+	// one of another project, answers `404` here. A delegated manager of the policy (R-AUTHZ-025) reads it as well.
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/policies/{name} (the `GetProjectPermissionPolicy` operationId).
+	GetProjectPermissionPolicy(ctx context.Context, projectKey ProjectKey, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PatchProjectPermissionPolicyWithBody Change members of a permission policy of a project
+	//
+	// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+	// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+	// entries under the rules of the replacement.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+	PatchProjectPermissionPolicyWithBody(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBody Change members of a permission policy of a project
+	//
+	// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+	// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+	// entries under the rules of the replacement.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes a body of the `application/merge-patch+json` content type.
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+	PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBody(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, body PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateProjectRepositoryWithBody Create a repository
 	//
@@ -2814,6 +3775,151 @@ type ClientInterface interface {
 	GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
+// CreateCiMappingWithBody Create a mapping
+//
+// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+func (c *Client) CreateCiMappingWithBody(ctx context.Context, issuer string, params *CreateCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCiMappingRequestWithBody(c.Server, issuer, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCiMapping Create a mapping
+//
+// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+func (c *Client) CreateCiMapping(ctx context.Context, issuer string, params *CreateCiMappingParams, body CreateCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCiMappingRequest(c.Server, issuer, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteCiMapping Delete a mapping
+//
+// Deletes the mapping and its principal and revokes its unexpired tokens (R-CI-009, R-CI-017). `If-Match` is optional.
+//
+// Corresponds with DELETE /api/v1/ci/issuers/{issuer}/mappings/{name} (the `DeleteCiMapping` operationId).
+func (c *Client) DeleteCiMapping(ctx context.Context, issuer string, name string, params *DeleteCiMappingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteCiMappingRequest(c.Server, issuer, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCiMapping Read a mapping
+//
+// The mapping with its resolved defaults. The `ETag` is the mapping's `version`.
+//
+// Corresponds with GET /api/v1/ci/issuers/{issuer}/mappings/{name} (the `GetCiMapping` operationId).
+func (c *Client) GetCiMapping(ctx context.Context, issuer string, name string, params *GetCiMappingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCiMappingRequest(c.Server, issuer, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceCiMappingWithBody Replace a mapping
+//
+// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+func (c *Client) ReplaceCiMappingWithBody(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCiMappingRequestWithBody(c.Server, issuer, name, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceCiMapping Replace a mapping
+//
+// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+func (c *Client) ReplaceCiMapping(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, body ReplaceCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCiMappingRequest(c.Server, issuer, name, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCiIssuer Read a CI issuer
+//
+// The issuer with its mapping count and key summary. The `ETag` is the issuer's `version` (R-CI-002).
+//
+// Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
+func (c *Client) GetCiIssuer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCiIssuerRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CreateProjectWithBody Create a project
 //
 // Creates a project (R-AUTHZ-026). The key is immutable; a key that exists answers `409 already_exists`. A new project
@@ -2960,6 +4066,116 @@ func (c *Client) ReplaceProject(ctx context.Context, projectKey string, params *
 	return c.Client.Do(req)
 }
 
+// CreateProjectCiMappingWithBody Create a CI mapping of a project
+//
+// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+func (c *Client) CreateProjectCiMappingWithBody(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectCiMappingRequestWithBody(c.Server, projectKey, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectCiMapping Create a CI mapping of a project
+//
+// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+func (c *Client) CreateProjectCiMapping(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, body CreateProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectCiMappingRequest(c.Server, projectKey, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteProjectCiMapping Delete a CI mapping of a project
+//
+// Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional. A Maintainer who is not the project's Owner deletes only a mapping that is within its own rights (`403 outside_own_rights`, Q-CI-98).
+//
+// Corresponds with DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `DeleteProjectCiMapping` operationId).
+func (c *Client) DeleteProjectCiMapping(ctx context.Context, projectKey string, issuer string, name string, params *DeleteProjectCiMappingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteProjectCiMappingRequest(c.Server, projectKey, issuer, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProjectCiMapping Read a CI mapping of a project
+//
+// A mapping of another tier answers `404`.
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `GetProjectCiMapping` operationId).
+func (c *Client) GetProjectCiMapping(ctx context.Context, projectKey string, issuer string, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectCiMappingRequest(c.Server, projectKey, issuer, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceProjectCiMappingWithBody Replace a CI mapping of a project
+//
+// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+func (c *Client) ReplaceProjectCiMappingWithBody(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceProjectCiMappingRequestWithBody(c.Server, projectKey, issuer, name, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceProjectCiMapping Replace a CI mapping of a project
+//
+// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+func (c *Client) ReplaceProjectCiMapping(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, body ReplaceProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceProjectCiMappingRequest(c.Server, projectKey, issuer, name, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListProjectMembers List the members of a project
 //
 // The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
@@ -3040,6 +4256,154 @@ func (c *Client) SetProjectMemberWithBody(ctx context.Context, projectKey Projec
 // Corresponds with PUT /api/v1/projects/{projectKey}/members/{principalRef} (the `SetProjectMember` operationId).
 func (c *Client) SetProjectMember(ctx context.Context, projectKey ProjectKey, principalRef string, body SetProjectMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetProjectMemberRequest(c.Server, projectKey, principalRef, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectPermissionPolicyWithBody Create a permission policy of a project
+//
+// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+// or a holder of `policies:write`, creates it.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+func (c *Client) CreateProjectPermissionPolicyWithBody(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectPermissionPolicyRequestWithBody(c.Server, projectKey, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectPermissionPolicy Create a permission policy of a project
+//
+// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+// or a holder of `policies:write`, creates it.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+func (c *Client) CreateProjectPermissionPolicy(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, body CreateProjectPermissionPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectPermissionPolicyRequest(c.Server, projectKey, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteProjectPermissionPolicy Delete a permission policy of a project
+//
+// Removes the policy with its selectors, patterns and entries. `If-Match` is optional; when sent, a version that is
+// not current answers `412`. The audit event `authz.policy.deleted` is journaled (R-AUTHZ-031).
+//
+// Corresponds with DELETE /api/v1/projects/{projectKey}/policies/{name} (the `DeleteProjectPermissionPolicy` operationId).
+func (c *Client) DeleteProjectPermissionPolicy(ctx context.Context, projectKey ProjectKey, name string, params *DeleteProjectPermissionPolicyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteProjectPermissionPolicyRequest(c.Server, projectKey, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProjectPermissionPolicy Read a permission policy of a project
+//
+// Answers the policy of the project with its warnings and its `ETag` (the version, R-API-012). A global policy, or
+// one of another project, answers `404` here. A delegated manager of the policy (R-AUTHZ-025) reads it as well.
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/policies/{name} (the `GetProjectPermissionPolicy` operationId).
+func (c *Client) GetProjectPermissionPolicy(ctx context.Context, projectKey ProjectKey, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectPermissionPolicyRequest(c.Server, projectKey, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PatchProjectPermissionPolicyWithBody Change members of a permission policy of a project
+//
+// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+// entries under the rules of the replacement.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+func (c *Client) PatchProjectPermissionPolicyWithBody(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPatchProjectPermissionPolicyRequestWithBody(c.Server, projectKey, name, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBody Change members of a permission policy of a project
+//
+// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+// entries under the rules of the replacement.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes a body of the `application/merge-patch+json` content type.
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBody(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, body PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPatchProjectPermissionPolicyRequestWithApplicationMergePatchPlusJSONBody(c.Server, projectKey, name, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3359,6 +4723,374 @@ func (c *Client) GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) 
 	return c.Client.Do(req)
 }
 
+// NewCreateCiMappingRequest calls the generic CreateCiMapping builder with application/json body
+func NewCreateCiMappingRequest(server string, issuer string, params *CreateCiMappingParams, body CreateCiMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCiMappingRequestWithBody(server, issuer, params, "application/json", bodyReader)
+}
+
+// NewCreateCiMappingRequestWithBody constructs an http.Request for the CreateCiMapping method, with any body, and a specified content type
+func NewCreateCiMappingRequestWithBody(server string, issuer string, params *CreateCiMappingParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ci/issuers/%s/mappings", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Tier != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tier", *params.Tier, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteCiMappingRequest constructs an http.Request for the DeleteCiMapping method
+func NewDeleteCiMappingRequest(server string, issuer string, name string, params *DeleteCiMappingParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ci/issuers/%s/mappings/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Tier != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tier", *params.Tier, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetCiMappingRequest constructs an http.Request for the GetCiMapping method
+func NewGetCiMappingRequest(server string, issuer string, name string, params *GetCiMappingParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ci/issuers/%s/mappings/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Tier != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tier", *params.Tier, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceCiMappingRequest calls the generic ReplaceCiMapping builder with application/json body
+func NewReplaceCiMappingRequest(server string, issuer string, name string, params *ReplaceCiMappingParams, body ReplaceCiMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceCiMappingRequestWithBody(server, issuer, name, params, "application/json", bodyReader)
+}
+
+// NewReplaceCiMappingRequestWithBody constructs an http.Request for the ReplaceCiMapping method, with any body, and a specified content type
+func NewReplaceCiMappingRequestWithBody(server string, issuer string, name string, params *ReplaceCiMappingParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ci/issuers/%s/mappings/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Tier != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tier", *params.Tier, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetCiIssuerRequest constructs an http.Request for the GetCiIssuer method
+func NewGetCiIssuerRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ci/issuers/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateProjectRequest calls the generic CreateProject builder with application/json body
 func NewCreateProjectRequest(server string, params *CreateProjectParams, body CreateProjectJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -3557,6 +5289,253 @@ func NewReplaceProjectRequestWithBody(server string, projectKey string, params *
 	return req, nil
 }
 
+// NewCreateProjectCiMappingRequest calls the generic CreateProjectCiMapping builder with application/json body
+func NewCreateProjectCiMappingRequest(server string, projectKey string, params *CreateProjectCiMappingParams, body CreateProjectCiMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProjectCiMappingRequestWithBody(server, projectKey, params, "application/json", bodyReader)
+}
+
+// NewCreateProjectCiMappingRequestWithBody constructs an http.Request for the CreateProjectCiMapping method, with any body, and a specified content type
+func NewCreateProjectCiMappingRequestWithBody(server string, projectKey string, params *CreateProjectCiMappingParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/ci/mappings", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteProjectCiMappingRequest constructs an http.Request for the DeleteProjectCiMapping method
+func NewDeleteProjectCiMappingRequest(server string, projectKey string, issuer string, name string, params *DeleteProjectCiMappingParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/ci/mappings/%s/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetProjectCiMappingRequest constructs an http.Request for the GetProjectCiMapping method
+func NewGetProjectCiMappingRequest(server string, projectKey string, issuer string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/ci/mappings/%s/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceProjectCiMappingRequest calls the generic ReplaceProjectCiMapping builder with application/json body
+func NewReplaceProjectCiMappingRequest(server string, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, body ReplaceProjectCiMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceProjectCiMappingRequestWithBody(server, projectKey, issuer, name, params, "application/json", bodyReader)
+}
+
+// NewReplaceProjectCiMappingRequestWithBody constructs an http.Request for the ReplaceProjectCiMapping method, with any body, and a specified content type
+func NewReplaceProjectCiMappingRequestWithBody(server string, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "issuer", issuer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/ci/mappings/%s/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam0)
+
+	}
+
+	return req, nil
+}
+
 // NewListProjectMembersRequest constructs an http.Request for the ListProjectMembers method
 func NewListProjectMembersRequest(server string, projectKey ProjectKey) (*http.Request, error) {
 	var err error
@@ -3682,6 +5661,232 @@ func NewSetProjectMemberRequestWithBody(server string, projectKey ProjectKey, pr
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateProjectPermissionPolicyRequest calls the generic CreateProjectPermissionPolicy builder with application/json body
+func NewCreateProjectPermissionPolicyRequest(server string, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, body CreateProjectPermissionPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProjectPermissionPolicyRequestWithBody(server, projectKey, params, "application/json", bodyReader)
+}
+
+// NewCreateProjectPermissionPolicyRequestWithBody constructs an http.Request for the CreateProjectPermissionPolicy method, with any body, and a specified content type
+func NewCreateProjectPermissionPolicyRequestWithBody(server string, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/policies", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteProjectPermissionPolicyRequest constructs an http.Request for the DeleteProjectPermissionPolicy method
+func NewDeleteProjectPermissionPolicyRequest(server string, projectKey ProjectKey, name string, params *DeleteProjectPermissionPolicyParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/policies/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetProjectPermissionPolicyRequest constructs an http.Request for the GetProjectPermissionPolicy method
+func NewGetProjectPermissionPolicyRequest(server string, projectKey ProjectKey, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/policies/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPatchProjectPermissionPolicyRequestWithApplicationMergePatchPlusJSONBody calls the generic PatchProjectPermissionPolicy builder with application/merge-patch+json body
+func NewPatchProjectPermissionPolicyRequestWithApplicationMergePatchPlusJSONBody(server string, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, body PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPatchProjectPermissionPolicyRequestWithBody(server, projectKey, name, params, "application/merge-patch+json", bodyReader)
+}
+
+// NewPatchProjectPermissionPolicyRequestWithBody constructs an http.Request for the PatchProjectPermissionPolicy method, with any body, and a specified content type
+func NewPatchProjectPermissionPolicyRequestWithBody(server string, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/policies/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam0)
+
+	}
 
 	return req, nil
 }
@@ -4261,6 +6466,87 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CreateCiMappingWithBodyWithResponse Create a mapping
+	//
+	// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+	// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+	// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+	// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+	// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+	CreateCiMappingWithBodyWithResponse(ctx context.Context, issuer string, params *CreateCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCiMappingResponse, error)
+
+	// CreateCiMappingWithResponse Create a mapping
+	//
+	// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+	// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+	// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+	// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+	// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+	CreateCiMappingWithResponse(ctx context.Context, issuer string, params *CreateCiMappingParams, body CreateCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCiMappingResponse, error)
+
+	// DeleteCiMappingWithResponse Delete a mapping
+	//
+	// Deletes the mapping and its principal and revokes its unexpired tokens (R-CI-009, R-CI-017). `If-Match` is optional.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/ci/issuers/{issuer}/mappings/{name} (the `DeleteCiMapping` operationId).
+	DeleteCiMappingWithResponse(ctx context.Context, issuer string, name string, params *DeleteCiMappingParams, reqEditors ...RequestEditorFn) (*DeleteCiMappingResponse, error)
+
+	// GetCiMappingWithResponse Read a mapping
+	//
+	// The mapping with its resolved defaults. The `ETag` is the mapping's `version`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/ci/issuers/{issuer}/mappings/{name} (the `GetCiMapping` operationId).
+	GetCiMappingWithResponse(ctx context.Context, issuer string, name string, params *GetCiMappingParams, reqEditors ...RequestEditorFn) (*GetCiMappingResponse, error)
+
+	// ReplaceCiMappingWithBodyWithResponse Replace a mapping
+	//
+	// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+	// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+	// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+	// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+	// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+	// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+	ReplaceCiMappingWithBodyWithResponse(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCiMappingResponse, error)
+
+	// ReplaceCiMappingWithResponse Replace a mapping
+	//
+	// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+	// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+	// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+	// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+	// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+	// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+	ReplaceCiMappingWithResponse(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, body ReplaceCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCiMappingResponse, error)
+
+	// GetCiIssuerWithResponse Read a CI issuer
+	//
+	// The issuer with its mapping count and key summary. The `ETag` is the issuer's `version` (R-CI-002).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
+	GetCiIssuerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetCiIssuerResponse, error)
+
 	// CreateProjectWithBodyWithResponse Create a project
 	//
 	// Creates a project (R-AUTHZ-026). The key is immutable; a key that exists answers `409 already_exists`. A new project
@@ -4351,6 +6637,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/projects/{projectKey} (the `ReplaceProject` operationId).
 	ReplaceProjectWithResponse(ctx context.Context, projectKey string, params *ReplaceProjectParams, body ReplaceProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceProjectResponse, error)
 
+	// CreateProjectCiMappingWithBodyWithResponse Create a CI mapping of a project
+	//
+	// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+	CreateProjectCiMappingWithBodyWithResponse(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectCiMappingResponse, error)
+
+	// CreateProjectCiMappingWithResponse Create a CI mapping of a project
+	//
+	// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+	CreateProjectCiMappingWithResponse(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, body CreateProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectCiMappingResponse, error)
+
+	// DeleteProjectCiMappingWithResponse Delete a CI mapping of a project
+	//
+	// Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional. A Maintainer who is not the project's Owner deletes only a mapping that is within its own rights (`403 outside_own_rights`, Q-CI-98).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `DeleteProjectCiMapping` operationId).
+	DeleteProjectCiMappingWithResponse(ctx context.Context, projectKey string, issuer string, name string, params *DeleteProjectCiMappingParams, reqEditors ...RequestEditorFn) (*DeleteProjectCiMappingResponse, error)
+
+	// GetProjectCiMappingWithResponse Read a CI mapping of a project
+	//
+	// A mapping of another tier answers `404`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `GetProjectCiMapping` operationId).
+	GetProjectCiMappingWithResponse(ctx context.Context, projectKey string, issuer string, name string, reqEditors ...RequestEditorFn) (*GetProjectCiMappingResponse, error)
+
+	// ReplaceProjectCiMappingWithBodyWithResponse Replace a CI mapping of a project
+	//
+	// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+	ReplaceProjectCiMappingWithBodyWithResponse(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceProjectCiMappingResponse, error)
+
+	// ReplaceProjectCiMappingWithResponse Replace a CI mapping of a project
+	//
+	// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+	ReplaceProjectCiMappingWithResponse(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, body ReplaceProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceProjectCiMappingResponse, error)
+
 	// ListProjectMembersWithResponse List the members of a project
 	//
 	// The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
@@ -4404,6 +6744,98 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/projects/{projectKey}/members/{principalRef} (the `SetProjectMember` operationId).
 	SetProjectMemberWithResponse(ctx context.Context, projectKey ProjectKey, principalRef string, body SetProjectMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProjectMemberResponse, error)
+
+	// CreateProjectPermissionPolicyWithBodyWithResponse Create a permission policy of a project
+	//
+	// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+	// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+	// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+	// or a holder of `policies:write`, creates it.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+	CreateProjectPermissionPolicyWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectPermissionPolicyResponse, error)
+
+	// CreateProjectPermissionPolicyWithResponse Create a permission policy of a project
+	//
+	// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+	// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+	// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+	// or a holder of `policies:write`, creates it.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+	CreateProjectPermissionPolicyWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, body CreateProjectPermissionPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectPermissionPolicyResponse, error)
+
+	// DeleteProjectPermissionPolicyWithResponse Delete a permission policy of a project
+	//
+	// Removes the policy with its selectors, patterns and entries. `If-Match` is optional; when sent, a version that is
+	// not current answers `412`. The audit event `authz.policy.deleted` is journaled (R-AUTHZ-031).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/projects/{projectKey}/policies/{name} (the `DeleteProjectPermissionPolicy` operationId).
+	DeleteProjectPermissionPolicyWithResponse(ctx context.Context, projectKey ProjectKey, name string, params *DeleteProjectPermissionPolicyParams, reqEditors ...RequestEditorFn) (*DeleteProjectPermissionPolicyResponse, error)
+
+	// GetProjectPermissionPolicyWithResponse Read a permission policy of a project
+	//
+	// Answers the policy of the project with its warnings and its `ETag` (the version, R-API-012). A global policy, or
+	// one of another project, answers `404` here. A delegated manager of the policy (R-AUTHZ-025) reads it as well.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/policies/{name} (the `GetProjectPermissionPolicy` operationId).
+	GetProjectPermissionPolicyWithResponse(ctx context.Context, projectKey ProjectKey, name string, reqEditors ...RequestEditorFn) (*GetProjectPermissionPolicyResponse, error)
+
+	// PatchProjectPermissionPolicyWithBodyWithResponse Change members of a permission policy of a project
+	//
+	// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+	// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+	// entries under the rules of the replacement.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+	PatchProjectPermissionPolicyWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchProjectPermissionPolicyResponse, error)
+
+	// PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBodyWithResponse Change members of a permission policy of a project
+	//
+	// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+	// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+	// entries under the rules of the replacement.
+	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+	// installation depends on the policy.
+	//
+	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+	PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, body PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchProjectPermissionPolicyResponse, error)
 
 	// CreateProjectRepositoryWithBodyWithResponse Create a repository
 	//
@@ -4613,6 +7045,670 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/system/version (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
+}
+
+// CreateCiMappingResponse201Headers the declared response headers of an HTTP 201 response for CreateCiMapping
+type CreateCiMappingResponse201Headers struct {
+	ETag     *string
+	Location *string
+}
+
+// CreateCiMappingResponse401Headers the declared response headers of an HTTP 401 response for CreateCiMapping
+type CreateCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// CreateCiMappingResponse409Headers the declared response headers of an HTTP 409 response for CreateCiMapping
+type CreateCiMappingResponse409Headers struct {
+	RetryAfter *int
+}
+
+// CreateCiMappingResponse429Headers the declared response headers of an HTTP 429 response for CreateCiMapping
+type CreateCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// CreateCiMappingResponse503Headers the declared response headers of an HTTP 503 response for CreateCiMapping
+type CreateCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type CreateCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CiMapping
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateCiMappingResponse201Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CreateCiMappingResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateCiMappingResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateCiMappingResponse503Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCiMappingResponse) GetJSON201() *CiMapping {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteCiMappingResponse401Headers the declared response headers of an HTTP 401 response for DeleteCiMapping
+type DeleteCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// DeleteCiMappingResponse429Headers the declared response headers of an HTTP 429 response for DeleteCiMapping
+type DeleteCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// DeleteCiMappingResponse503Headers the declared response headers of an HTTP 503 response for DeleteCiMapping
+type DeleteCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type DeleteCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *DeleteCiMappingResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DeleteCiMappingResponse503Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetCiMappingResponse200Headers the declared response headers of an HTTP 200 response for GetCiMapping
+type GetCiMappingResponse200Headers struct {
+	ETag *string
+}
+
+// GetCiMappingResponse401Headers the declared response headers of an HTTP 401 response for GetCiMapping
+type GetCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetCiMappingResponse429Headers the declared response headers of an HTTP 429 response for GetCiMapping
+type GetCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetCiMappingResponse503Headers the declared response headers of an HTTP 503 response for GetCiMapping
+type GetCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiMapping
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetCiMappingResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetCiMappingResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetCiMappingResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCiMappingResponse) GetJSON200() *CiMapping {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReplaceCiMappingResponse200Headers the declared response headers of an HTTP 200 response for ReplaceCiMapping
+type ReplaceCiMappingResponse200Headers struct {
+	ETag *string
+}
+
+// ReplaceCiMappingResponse401Headers the declared response headers of an HTTP 401 response for ReplaceCiMapping
+type ReplaceCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ReplaceCiMappingResponse409Headers the declared response headers of an HTTP 409 response for ReplaceCiMapping
+type ReplaceCiMappingResponse409Headers struct {
+	RetryAfter *int
+}
+
+// ReplaceCiMappingResponse429Headers the declared response headers of an HTTP 429 response for ReplaceCiMapping
+type ReplaceCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// ReplaceCiMappingResponse503Headers the declared response headers of an HTTP 503 response for ReplaceCiMapping
+type ReplaceCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type ReplaceCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiMapping
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ReplaceCiMappingResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReplaceCiMappingResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *ReplaceCiMappingResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReplaceCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ReplaceCiMappingResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceCiMappingResponse) GetJSON200() *CiMapping {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReplaceCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetCiIssuerResponse200Headers the declared response headers of an HTTP 200 response for GetCiIssuer
+type GetCiIssuerResponse200Headers struct {
+	ETag *string
+}
+
+// GetCiIssuerResponse401Headers the declared response headers of an HTTP 401 response for GetCiIssuer
+type GetCiIssuerResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetCiIssuerResponse429Headers the declared response headers of an HTTP 429 response for GetCiIssuer
+type GetCiIssuerResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetCiIssuerResponse503Headers the declared response headers of an HTTP 503 response for GetCiIssuer
+type GetCiIssuerResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetCiIssuerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiIssuer
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetCiIssuerResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetCiIssuerResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetCiIssuerResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetCiIssuerResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCiIssuerResponse) GetJSON200() *CiIssuer {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCiIssuerResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCiIssuerResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCiIssuerResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetCiIssuerResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetCiIssuerResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCiIssuerResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCiIssuerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCiIssuerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCiIssuerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCiIssuerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // CreateProjectResponse201Headers the declared response headers of an HTTP 201 response for CreateProject
@@ -5197,6 +8293,557 @@ func (r ReplaceProjectResponse) ContentType() string {
 	return ""
 }
 
+// CreateProjectCiMappingResponse201Headers the declared response headers of an HTTP 201 response for CreateProjectCiMapping
+type CreateProjectCiMappingResponse201Headers struct {
+	ETag     *string
+	Location *string
+}
+
+// CreateProjectCiMappingResponse401Headers the declared response headers of an HTTP 401 response for CreateProjectCiMapping
+type CreateProjectCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// CreateProjectCiMappingResponse409Headers the declared response headers of an HTTP 409 response for CreateProjectCiMapping
+type CreateProjectCiMappingResponse409Headers struct {
+	RetryAfter *int
+}
+
+// CreateProjectCiMappingResponse429Headers the declared response headers of an HTTP 429 response for CreateProjectCiMapping
+type CreateProjectCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// CreateProjectCiMappingResponse503Headers the declared response headers of an HTTP 503 response for CreateProjectCiMapping
+type CreateProjectCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type CreateProjectCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CiMapping
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateProjectCiMappingResponse201Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CreateProjectCiMappingResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateProjectCiMappingResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateProjectCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateProjectCiMappingResponse503Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProjectCiMappingResponse) GetJSON201() *CiMapping {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateProjectCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProjectCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProjectCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProjectCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProjectCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteProjectCiMappingResponse401Headers the declared response headers of an HTTP 401 response for DeleteProjectCiMapping
+type DeleteProjectCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// DeleteProjectCiMappingResponse429Headers the declared response headers of an HTTP 429 response for DeleteProjectCiMapping
+type DeleteProjectCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// DeleteProjectCiMappingResponse503Headers the declared response headers of an HTTP 503 response for DeleteProjectCiMapping
+type DeleteProjectCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type DeleteProjectCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *DeleteProjectCiMappingResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteProjectCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DeleteProjectCiMappingResponse503Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteProjectCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteProjectCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteProjectCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteProjectCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteProjectCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetProjectCiMappingResponse200Headers the declared response headers of an HTTP 200 response for GetProjectCiMapping
+type GetProjectCiMappingResponse200Headers struct {
+	ETag *string
+}
+
+// GetProjectCiMappingResponse401Headers the declared response headers of an HTTP 401 response for GetProjectCiMapping
+type GetProjectCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetProjectCiMappingResponse429Headers the declared response headers of an HTTP 429 response for GetProjectCiMapping
+type GetProjectCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetProjectCiMappingResponse503Headers the declared response headers of an HTTP 503 response for GetProjectCiMapping
+type GetProjectCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetProjectCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiMapping
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetProjectCiMappingResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetProjectCiMappingResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetProjectCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetProjectCiMappingResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProjectCiMappingResponse) GetJSON200() *CiMapping {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetProjectCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetProjectCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetProjectCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetProjectCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetProjectCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetProjectCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProjectCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReplaceProjectCiMappingResponse200Headers the declared response headers of an HTTP 200 response for ReplaceProjectCiMapping
+type ReplaceProjectCiMappingResponse200Headers struct {
+	ETag *string
+}
+
+// ReplaceProjectCiMappingResponse401Headers the declared response headers of an HTTP 401 response for ReplaceProjectCiMapping
+type ReplaceProjectCiMappingResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ReplaceProjectCiMappingResponse409Headers the declared response headers of an HTTP 409 response for ReplaceProjectCiMapping
+type ReplaceProjectCiMappingResponse409Headers struct {
+	RetryAfter *int
+}
+
+// ReplaceProjectCiMappingResponse429Headers the declared response headers of an HTTP 429 response for ReplaceProjectCiMapping
+type ReplaceProjectCiMappingResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// ReplaceProjectCiMappingResponse503Headers the declared response headers of an HTTP 503 response for ReplaceProjectCiMapping
+type ReplaceProjectCiMappingResponse503Headers struct {
+	RetryAfter *int
+}
+
+type ReplaceProjectCiMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CiMapping
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ReplaceProjectCiMappingResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReplaceProjectCiMappingResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *ReplaceProjectCiMappingResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReplaceProjectCiMappingResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ReplaceProjectCiMappingResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceProjectCiMappingResponse) GetJSON200() *CiMapping {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReplaceProjectCiMappingResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceProjectCiMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceProjectCiMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceProjectCiMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceProjectCiMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListProjectMembersResponse401Headers the declared response headers of an HTTP 401 response for ListProjectMembers
 type ListProjectMembersResponse401Headers struct {
 	WWWAuthenticate *string
@@ -5586,6 +9233,588 @@ func (r SetProjectMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetProjectMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateProjectPermissionPolicyResponse201Headers the declared response headers of an HTTP 201 response for CreateProjectPermissionPolicy
+type CreateProjectPermissionPolicyResponse201Headers struct {
+	ETag                *string
+	IdempotencyReplayed *string
+	Location            *string
+	QuaderAuthzEpoch    *int64
+}
+
+// CreateProjectPermissionPolicyResponse401Headers the declared response headers of an HTTP 401 response for CreateProjectPermissionPolicy
+type CreateProjectPermissionPolicyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// CreateProjectPermissionPolicyResponse409Headers the declared response headers of an HTTP 409 response for CreateProjectPermissionPolicy
+type CreateProjectPermissionPolicyResponse409Headers struct {
+	RetryAfter *int
+}
+
+// CreateProjectPermissionPolicyResponse429Headers the declared response headers of an HTTP 429 response for CreateProjectPermissionPolicy
+type CreateProjectPermissionPolicyResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// CreateProjectPermissionPolicyResponse503Headers the declared response headers of an HTTP 503 response for CreateProjectPermissionPolicy
+type CreateProjectPermissionPolicyResponse503Headers struct {
+	RetryAfter *int
+}
+
+type CreateProjectPermissionPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *PermissionPolicy
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateProjectPermissionPolicyResponse201Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CreateProjectPermissionPolicyResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateProjectPermissionPolicyResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateProjectPermissionPolicyResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateProjectPermissionPolicyResponse503Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProjectPermissionPolicyResponse) GetJSON201() *PermissionPolicy {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateProjectPermissionPolicyResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProjectPermissionPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProjectPermissionPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProjectPermissionPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProjectPermissionPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteProjectPermissionPolicyResponse204Headers the declared response headers of an HTTP 204 response for DeleteProjectPermissionPolicy
+type DeleteProjectPermissionPolicyResponse204Headers struct {
+	QuaderAuthzEpoch *int64
+}
+
+// DeleteProjectPermissionPolicyResponse401Headers the declared response headers of an HTTP 401 response for DeleteProjectPermissionPolicy
+type DeleteProjectPermissionPolicyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// DeleteProjectPermissionPolicyResponse429Headers the declared response headers of an HTTP 429 response for DeleteProjectPermissionPolicy
+type DeleteProjectPermissionPolicyResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// DeleteProjectPermissionPolicyResponse503Headers the declared response headers of an HTTP 503 response for DeleteProjectPermissionPolicy
+type DeleteProjectPermissionPolicyResponse503Headers struct {
+	RetryAfter *int
+}
+
+type DeleteProjectPermissionPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *DeleteProjectPermissionPolicyResponse204Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *DeleteProjectPermissionPolicyResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteProjectPermissionPolicyResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DeleteProjectPermissionPolicyResponse503Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteProjectPermissionPolicyResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteProjectPermissionPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteProjectPermissionPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteProjectPermissionPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteProjectPermissionPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetProjectPermissionPolicyResponse200Headers the declared response headers of an HTTP 200 response for GetProjectPermissionPolicy
+type GetProjectPermissionPolicyResponse200Headers struct {
+	ETag *string
+}
+
+// GetProjectPermissionPolicyResponse401Headers the declared response headers of an HTTP 401 response for GetProjectPermissionPolicy
+type GetProjectPermissionPolicyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetProjectPermissionPolicyResponse429Headers the declared response headers of an HTTP 429 response for GetProjectPermissionPolicy
+type GetProjectPermissionPolicyResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetProjectPermissionPolicyResponse503Headers the declared response headers of an HTTP 503 response for GetProjectPermissionPolicy
+type GetProjectPermissionPolicyResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetProjectPermissionPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PermissionPolicy
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetProjectPermissionPolicyResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetProjectPermissionPolicyResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetProjectPermissionPolicyResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetProjectPermissionPolicyResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProjectPermissionPolicyResponse) GetJSON200() *PermissionPolicy {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetProjectPermissionPolicyResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProjectPermissionPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectPermissionPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectPermissionPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectPermissionPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PatchProjectPermissionPolicyResponse200Headers the declared response headers of an HTTP 200 response for PatchProjectPermissionPolicy
+type PatchProjectPermissionPolicyResponse200Headers struct {
+	ETag             *string
+	QuaderAuthzEpoch *int64
+}
+
+// PatchProjectPermissionPolicyResponse401Headers the declared response headers of an HTTP 401 response for PatchProjectPermissionPolicy
+type PatchProjectPermissionPolicyResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// PatchProjectPermissionPolicyResponse409Headers the declared response headers of an HTTP 409 response for PatchProjectPermissionPolicy
+type PatchProjectPermissionPolicyResponse409Headers struct {
+	RetryAfter *int
+}
+
+// PatchProjectPermissionPolicyResponse429Headers the declared response headers of an HTTP 429 response for PatchProjectPermissionPolicy
+type PatchProjectPermissionPolicyResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// PatchProjectPermissionPolicyResponse503Headers the declared response headers of an HTTP 503 response for PatchProjectPermissionPolicy
+type PatchProjectPermissionPolicyResponse503Headers struct {
+	RetryAfter *int
+}
+
+type PatchProjectPermissionPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PermissionPolicy
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PatchProjectPermissionPolicyResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PatchProjectPermissionPolicyResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *PatchProjectPermissionPolicyResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *PatchProjectPermissionPolicyResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *PatchProjectPermissionPolicyResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PatchProjectPermissionPolicyResponse) GetJSON200() *PermissionPolicy {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PatchProjectPermissionPolicyResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PatchProjectPermissionPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PatchProjectPermissionPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PatchProjectPermissionPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PatchProjectPermissionPolicyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6654,6 +10883,129 @@ func (r GetVersionResponse) ContentType() string {
 	return ""
 }
 
+// CreateCiMappingWithBodyWithResponse Create a mapping
+//
+// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+func (c *ClientWithResponses) CreateCiMappingWithBodyWithResponse(ctx context.Context, issuer string, params *CreateCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCiMappingResponse, error) {
+	rsp, err := c.CreateCiMappingWithBody(ctx, issuer, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCiMappingResponse(rsp)
+}
+
+// CreateCiMappingWithResponse Create a mapping
+//
+// Creates a system-tier mapping and its principal `ci:<issuer>/<mapping>` in one transaction (R-CI-009). The save-time
+// rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
+// `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
+// `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
+// `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/ci/issuers/{issuer}/mappings (the `CreateCiMapping` operationId).
+func (c *ClientWithResponses) CreateCiMappingWithResponse(ctx context.Context, issuer string, params *CreateCiMappingParams, body CreateCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCiMappingResponse, error) {
+	rsp, err := c.CreateCiMapping(ctx, issuer, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCiMappingResponse(rsp)
+}
+
+// DeleteCiMappingWithResponse Delete a mapping
+//
+// Deletes the mapping and its principal and revokes its unexpired tokens (R-CI-009, R-CI-017). `If-Match` is optional.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/ci/issuers/{issuer}/mappings/{name} (the `DeleteCiMapping` operationId).
+func (c *ClientWithResponses) DeleteCiMappingWithResponse(ctx context.Context, issuer string, name string, params *DeleteCiMappingParams, reqEditors ...RequestEditorFn) (*DeleteCiMappingResponse, error) {
+	rsp, err := c.DeleteCiMapping(ctx, issuer, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteCiMappingResponse(rsp)
+}
+
+// GetCiMappingWithResponse Read a mapping
+//
+// The mapping with its resolved defaults. The `ETag` is the mapping's `version`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/ci/issuers/{issuer}/mappings/{name} (the `GetCiMapping` operationId).
+func (c *ClientWithResponses) GetCiMappingWithResponse(ctx context.Context, issuer string, name string, params *GetCiMappingParams, reqEditors ...RequestEditorFn) (*GetCiMappingResponse, error) {
+	rsp, err := c.GetCiMapping(ctx, issuer, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCiMappingResponse(rsp)
+}
+
+// ReplaceCiMappingWithBodyWithResponse Replace a mapping
+//
+// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+func (c *ClientWithResponses) ReplaceCiMappingWithBodyWithResponse(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCiMappingResponse, error) {
+	rsp, err := c.ReplaceCiMappingWithBody(ctx, issuer, name, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceCiMappingResponse(rsp)
+}
+
+// ReplaceCiMappingWithResponse Replace a mapping
+//
+// Replaces the full representation; `name` is immutable. `If-Match` is required: a stale `PUT` must not restore
+// conditions or grants another administrator narrowed (R-CI-002). One event is recorded, chosen by `enabled`. Disabling
+// sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
+// or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
+// tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
+// (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/ci/issuers/{issuer}/mappings/{name} (the `ReplaceCiMapping` operationId).
+func (c *ClientWithResponses) ReplaceCiMappingWithResponse(ctx context.Context, issuer string, name string, params *ReplaceCiMappingParams, body ReplaceCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCiMappingResponse, error) {
+	rsp, err := c.ReplaceCiMapping(ctx, issuer, name, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceCiMappingResponse(rsp)
+}
+
+// GetCiIssuerWithResponse Read a CI issuer
+//
+// The issuer with its mapping count and key summary. The `ETag` is the issuer's `version` (R-CI-002).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/ci/issuers/{name} (the `GetCiIssuer` operationId).
+func (c *ClientWithResponses) GetCiIssuerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetCiIssuerResponse, error) {
+	rsp, err := c.GetCiIssuer(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCiIssuerResponse(rsp)
+}
+
 // CreateProjectWithBodyWithResponse Create a project
 //
 // Creates a project (R-AUTHZ-026). The key is immutable; a key that exists answers `409 already_exists`. A new project
@@ -6780,6 +11132,96 @@ func (c *ClientWithResponses) ReplaceProjectWithResponse(ctx context.Context, pr
 	return ParseReplaceProjectResponse(rsp)
 }
 
+// CreateProjectCiMappingWithBodyWithResponse Create a CI mapping of a project
+//
+// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+func (c *ClientWithResponses) CreateProjectCiMappingWithBodyWithResponse(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectCiMappingResponse, error) {
+	rsp, err := c.CreateProjectCiMappingWithBody(ctx, projectKey, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectCiMappingResponse(rsp)
+}
+
+// CreateProjectCiMappingWithResponse Create a CI mapping of a project
+//
+// The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/ci/mappings (the `CreateProjectCiMapping` operationId).
+func (c *ClientWithResponses) CreateProjectCiMappingWithResponse(ctx context.Context, projectKey string, params *CreateProjectCiMappingParams, body CreateProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectCiMappingResponse, error) {
+	rsp, err := c.CreateProjectCiMapping(ctx, projectKey, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectCiMappingResponse(rsp)
+}
+
+// DeleteProjectCiMappingWithResponse Delete a CI mapping of a project
+//
+// Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional. A Maintainer who is not the project's Owner deletes only a mapping that is within its own rights (`403 outside_own_rights`, Q-CI-98).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `DeleteProjectCiMapping` operationId).
+func (c *ClientWithResponses) DeleteProjectCiMappingWithResponse(ctx context.Context, projectKey string, issuer string, name string, params *DeleteProjectCiMappingParams, reqEditors ...RequestEditorFn) (*DeleteProjectCiMappingResponse, error) {
+	rsp, err := c.DeleteProjectCiMapping(ctx, projectKey, issuer, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteProjectCiMappingResponse(rsp)
+}
+
+// GetProjectCiMappingWithResponse Read a CI mapping of a project
+//
+// A mapping of another tier answers `404`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `GetProjectCiMapping` operationId).
+func (c *ClientWithResponses) GetProjectCiMappingWithResponse(ctx context.Context, projectKey string, issuer string, name string, reqEditors ...RequestEditorFn) (*GetProjectCiMappingResponse, error) {
+	rsp, err := c.GetProjectCiMapping(ctx, projectKey, issuer, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectCiMappingResponse(rsp)
+}
+
+// ReplaceProjectCiMappingWithBodyWithResponse Replace a CI mapping of a project
+//
+// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+func (c *ClientWithResponses) ReplaceProjectCiMappingWithBodyWithResponse(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceProjectCiMappingResponse, error) {
+	rsp, err := c.ReplaceProjectCiMappingWithBody(ctx, projectKey, issuer, name, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceProjectCiMappingResponse(rsp)
+}
+
+// ReplaceProjectCiMappingWithResponse Replace a CI mapping of a project
+//
+// As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name} (the `ReplaceProjectCiMapping` operationId).
+func (c *ClientWithResponses) ReplaceProjectCiMappingWithResponse(ctx context.Context, projectKey string, issuer string, name string, params *ReplaceProjectCiMappingParams, body ReplaceProjectCiMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceProjectCiMappingResponse, error) {
+	rsp, err := c.ReplaceProjectCiMapping(ctx, projectKey, issuer, name, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceProjectCiMappingResponse(rsp)
+}
+
 // ListProjectMembersWithResponse List the members of a project
 //
 // The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
@@ -6856,6 +11298,134 @@ func (c *ClientWithResponses) SetProjectMemberWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseSetProjectMemberResponse(rsp)
+}
+
+// CreateProjectPermissionPolicyWithBodyWithResponse Create a permission policy of a project
+//
+// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+// or a holder of `policies:write`, creates it.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+func (c *ClientWithResponses) CreateProjectPermissionPolicyWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectPermissionPolicyResponse, error) {
+	rsp, err := c.CreateProjectPermissionPolicyWithBody(ctx, projectKey, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectPermissionPolicyResponse(rsp)
+}
+
+// CreateProjectPermissionPolicyWithResponse Create a permission policy of a project
+//
+// Validates the policy (R-AUTHZ-021), stores it in the project and notifies the `authz` change area in one
+// transaction with the audit event `authz.policy.created`. The name is unique within the project: the same
+// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
+// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
+// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
+// service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
+// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
+// or a holder of `policies:write`, creates it.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/policies (the `CreateProjectPermissionPolicy` operationId).
+func (c *ClientWithResponses) CreateProjectPermissionPolicyWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectPermissionPolicyParams, body CreateProjectPermissionPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectPermissionPolicyResponse, error) {
+	rsp, err := c.CreateProjectPermissionPolicy(ctx, projectKey, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectPermissionPolicyResponse(rsp)
+}
+
+// DeleteProjectPermissionPolicyWithResponse Delete a permission policy of a project
+//
+// Removes the policy with its selectors, patterns and entries. `If-Match` is optional; when sent, a version that is
+// not current answers `412`. The audit event `authz.policy.deleted` is journaled (R-AUTHZ-031).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/projects/{projectKey}/policies/{name} (the `DeleteProjectPermissionPolicy` operationId).
+func (c *ClientWithResponses) DeleteProjectPermissionPolicyWithResponse(ctx context.Context, projectKey ProjectKey, name string, params *DeleteProjectPermissionPolicyParams, reqEditors ...RequestEditorFn) (*DeleteProjectPermissionPolicyResponse, error) {
+	rsp, err := c.DeleteProjectPermissionPolicy(ctx, projectKey, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteProjectPermissionPolicyResponse(rsp)
+}
+
+// GetProjectPermissionPolicyWithResponse Read a permission policy of a project
+//
+// Answers the policy of the project with its warnings and its `ETag` (the version, R-API-012). A global policy, or
+// one of another project, answers `404` here. A delegated manager of the policy (R-AUTHZ-025) reads it as well.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/policies/{name} (the `GetProjectPermissionPolicy` operationId).
+func (c *ClientWithResponses) GetProjectPermissionPolicyWithResponse(ctx context.Context, projectKey ProjectKey, name string, reqEditors ...RequestEditorFn) (*GetProjectPermissionPolicyResponse, error) {
+	rsp, err := c.GetProjectPermissionPolicy(ctx, projectKey, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectPermissionPolicyResponse(rsp)
+}
+
+// PatchProjectPermissionPolicyWithBodyWithResponse Change members of a permission policy of a project
+//
+// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+// entries under the rules of the replacement.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+func (c *ClientWithResponses) PatchProjectPermissionPolicyWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchProjectPermissionPolicyResponse, error) {
+	rsp, err := c.PatchProjectPermissionPolicyWithBody(ctx, projectKey, name, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePatchProjectPermissionPolicyResponse(rsp)
+}
+
+// PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBodyWithResponse Change members of a permission policy of a project
+//
+// A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
+// exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+// entries under the rules of the replacement.
+// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
+// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
+// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
+// installation depends on the policy.
+//
+// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/policies/{name} (the `PatchProjectPermissionPolicy` operationId).
+func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, projectKey ProjectKey, name string, params *PatchProjectPermissionPolicyParams, body PatchProjectPermissionPolicyApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchProjectPermissionPolicyResponse, error) {
+	rsp, err := c.PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBody(ctx, projectKey, name, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePatchProjectPermissionPolicyResponse(rsp)
 }
 
 // CreateProjectRepositoryWithBodyWithResponse Create a repository
@@ -7131,6 +11701,742 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetVersionResponse(rsp)
+}
+
+// ParseCreateCiMappingResponse parses an HTTP response from a CreateCiMappingWithResponse call
+func ParseCreateCiMappingResponse(rsp *http.Response) (*CreateCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CiMapping
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateCiMappingResponse201Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 401:
+		var headers CreateCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateCiMappingResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteCiMappingResponse parses an HTTP response from a DeleteCiMappingWithResponse call
+func ParseDeleteCiMappingResponse(rsp *http.Response) (*DeleteCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers DeleteCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers DeleteCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers DeleteCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetCiMappingResponse parses an HTTP response from a GetCiMappingWithResponse call
+func ParseGetCiMappingResponse(rsp *http.Response) (*GetCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiMapping
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetCiMappingResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReplaceCiMappingResponse parses an HTTP response from a ReplaceCiMappingWithResponse call
+func ParseReplaceCiMappingResponse(rsp *http.Response) (*ReplaceCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiMapping
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ReplaceCiMappingResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers ReplaceCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers ReplaceCiMappingResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers ReplaceCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ReplaceCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetCiIssuerResponse parses an HTTP response from a GetCiIssuerWithResponse call
+func ParseGetCiIssuerResponse(rsp *http.Response) (*GetCiIssuerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCiIssuerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiIssuer
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetCiIssuerResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetCiIssuerResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetCiIssuerResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetCiIssuerResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseCreateProjectResponse parses an HTTP response from a CreateProjectWithResponse call
@@ -7799,6 +13105,617 @@ func ParseReplaceProjectResponse(rsp *http.Response) (*ReplaceProjectResponse, e
 	return response, nil
 }
 
+// ParseCreateProjectCiMappingResponse parses an HTTP response from a CreateProjectCiMappingWithResponse call
+func ParseCreateProjectCiMappingResponse(rsp *http.Response) (*CreateProjectCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProjectCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CiMapping
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateProjectCiMappingResponse201Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 401:
+		var headers CreateProjectCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateProjectCiMappingResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateProjectCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateProjectCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteProjectCiMappingResponse parses an HTTP response from a DeleteProjectCiMappingWithResponse call
+func ParseDeleteProjectCiMappingResponse(rsp *http.Response) (*DeleteProjectCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteProjectCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers DeleteProjectCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers DeleteProjectCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers DeleteProjectCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectCiMappingResponse parses an HTTP response from a GetProjectCiMappingWithResponse call
+func ParseGetProjectCiMappingResponse(rsp *http.Response) (*GetProjectCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiMapping
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetProjectCiMappingResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetProjectCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetProjectCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetProjectCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReplaceProjectCiMappingResponse parses an HTTP response from a ReplaceProjectCiMappingWithResponse call
+func ParseReplaceProjectCiMappingResponse(rsp *http.Response) (*ReplaceProjectCiMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceProjectCiMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CiMapping
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ReplaceProjectCiMappingResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers ReplaceProjectCiMappingResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers ReplaceProjectCiMappingResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers ReplaceProjectCiMappingResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ReplaceProjectCiMappingResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListProjectMembersResponse parses an HTTP response from a ListProjectMembersWithResponse call
 func ParseListProjectMembersResponse(rsp *http.Response) (*ListProjectMembersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -8223,6 +14140,672 @@ func ParseSetProjectMemberResponse(rsp *http.Response) (*SetProjectMemberRespons
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers SetProjectMemberResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateProjectPermissionPolicyResponse parses an HTTP response from a CreateProjectPermissionPolicyWithResponse call
+func ParseCreateProjectPermissionPolicyResponse(rsp *http.Response) (*CreateProjectPermissionPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProjectPermissionPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PermissionPolicy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateProjectPermissionPolicyResponse201Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Idempotency-Replayed"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Idempotency-Replayed", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.IdempotencyReplayed = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		if values := rsp.Header.Values("Quader-Authz-Epoch"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "Quader-Authz-Epoch", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.QuaderAuthzEpoch = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 401:
+		var headers CreateProjectPermissionPolicyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateProjectPermissionPolicyResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateProjectPermissionPolicyResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateProjectPermissionPolicyResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteProjectPermissionPolicyResponse parses an HTTP response from a DeleteProjectPermissionPolicyWithResponse call
+func ParseDeleteProjectPermissionPolicyResponse(rsp *http.Response) (*DeleteProjectPermissionPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteProjectPermissionPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		var headers DeleteProjectPermissionPolicyResponse204Headers
+		if values := rsp.Header.Values("Quader-Authz-Epoch"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "Quader-Authz-Epoch", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.QuaderAuthzEpoch = &value
+		}
+		response.Headers204 = &headers
+	case rsp.StatusCode == 401:
+		var headers DeleteProjectPermissionPolicyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers DeleteProjectPermissionPolicyResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers DeleteProjectPermissionPolicyResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectPermissionPolicyResponse parses an HTTP response from a GetProjectPermissionPolicyWithResponse call
+func ParseGetProjectPermissionPolicyResponse(rsp *http.Response) (*GetProjectPermissionPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectPermissionPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PermissionPolicy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetProjectPermissionPolicyResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetProjectPermissionPolicyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetProjectPermissionPolicyResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetProjectPermissionPolicyResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePatchProjectPermissionPolicyResponse parses an HTTP response from a PatchProjectPermissionPolicyWithResponse call
+func ParsePatchProjectPermissionPolicyResponse(rsp *http.Response) (*PatchProjectPermissionPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PatchProjectPermissionPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PermissionPolicy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PatchProjectPermissionPolicyResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Quader-Authz-Epoch"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "Quader-Authz-Epoch", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.QuaderAuthzEpoch = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers PatchProjectPermissionPolicyResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers PatchProjectPermissionPolicyResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers PatchProjectPermissionPolicyResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers PatchProjectPermissionPolicyResponse503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
