@@ -4659,6 +4659,109 @@ branch, which is a document the remote refreshes, not a version row.
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008;
 [formats/huggingface.md](spec/formats/huggingface.md) R-HF-014.
 
+### ADR-380 · Ollama is a format of its own that reads its manifests itself
+
+**Status:** Decided by the development agent on 2026-12-11, planning L2 of block L — it stands until the owner objects
+([Q-OLL-1](spec/formats/ollama.md#q-oll-1--a-format-of-its-own-on-the-platforms-registry-services-reading-its-manifests-itself)).
+Not built.
+
+**Context.** Ollama speaks the registry protocol of OCI with its own media types, a model list whose children are fetched as blobs, names of
+two segments on the host of the name, and a token handshake signed with the server's key ([formats/ollama.md](spec/formats/ollama.md)).
+The block's plan proposed a parser shared with the OCI format.
+
+**Decision.** A format `ollama` (`internal/formats/ollama`) with the classes local, remote and virtual, its own tables
+(`ollama_manifests`, `ollama_references`, `ollama_tombstones`, `ollama_remote_keys`) and its own reader of a manifest and a list on
+`internal/formats/untrusted`. It stands on the platform's services, not on the OCI format's code: the token service, the registry tokens
+and their enforcement point, upload sessions, grants and the bound host's `/v2/` (ADR-381 to ADR-383). The architecture test keeps it from
+importing `internal/formats/oci`.
+
+**Consequences.** The OCI format's code is untouched by L2, which shares only the platform's packages of the OCI models' plan (L4: a
+session's bound, a large fill staged, the block of a model's facts); a change of Ollama's media types touches one package. About 200 lines
+of reading manifests exist twice in shape, not in code.
+
+**Alternatives considered.** A mode of the OCI format: every OCI path, table and test would learn a second grammar of names and media
+types. A shared parser: a leaf both formats import, whose every change re-runs both formats' legs.
+
+**Spec:** [formats/ollama.md](spec/formats/ollama.md) R-OLL-001, R-OLL-004, R-OLL-005.
+
+### ADR-381 · A format other than the registry root's serves `/v2/` on a host bound to its repository
+
+**Status:** Decided by the development agent on 2026-12-11, planning L2 — it stands until the owner objects
+([Q-EP-108](spec/endpoints.md#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository),
+[Q-OCI-284](spec/formats/oci.md#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2)). Not built.
+
+**Context.** Ollama calls `/v2/<namespace>/<model>/…` on the host of a model's name and has no setting for a path. `/v2/` belongs to the
+registry root's format, and a format may declare bound paths below `/.well-known/` only (R-EP-006).
+
+**Decision.** A fact `catalog.Facts.BoundRegistry`. On a host bound to a repository of a format that declares it, a request below `/v2/`
+other than the core routes reaches that format's route of `v2/<rest>` with the repository fixed; every other request keeps its meaning.
+The core's token service, registry tokens and enforcement point serve that format too: a scope's name resolves in the bound repository,
+the realm is the bound host's.
+
+```mermaid
+flowchart LR
+  r["below /v2/ on host h"] --> b{"h bound to a repository<br/>of a BoundRegistry format?"}
+  b -- yes --> f["that format, repository fixed;<br/>core token service and enforcement point"]
+  b -- no --> o["the registry root's format"]
+```
+
+**Consequences.** One read of the binding per request, as today; one token format and one key ring for both formats. A Bastion does not
+serve such a host yet ([H-3118](spec/bastion.md#h-3118--a-bastion-does-not-serve-ollamas-bound-v2)).
+
+**Alternatives considered.** Bound paths below `/v2/` per route: Ollama's paths carry name segments, no literal pattern. A second registry
+root: `/v2/<p>/<r>/…` by path would have two owners. A token service of the format's own: a second issuer of the part whose mistakes
+cost most.
+
+**Spec:** [endpoints.md](spec/endpoints.md) R-EP-022; [formats/oci.md](spec/formats/oci.md) R-OCI-043; [formats/ollama.md](spec/formats/ollama.md) R-OLL-006.
+
+### ADR-382 · An Ollama server's public key is a user's credential
+
+**Status:** Decided by the development agent on 2026-12-11, planning L2 — it stands until the owner objects
+([Q-AUTH-681](spec/identity-and-authentication.md#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint),
+[Q-AUTH-682](spec/identity-and-authentication.md#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded),
+[Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client)).
+Not built.
+
+**Context.** Ollama sends no password and no token: its server signs the token request with its own ed25519 key.
+
+**Decision.** A user registers the server's public key; it is a row of `api_token` of the type `olk`, found by its fingerprint, with a
+personal access token's scope, expiry, binding, revocation and audit. The token service verifies the signature over the URL the client
+built, a timestamp within 300 seconds and the key's row, in that order, and answers a registry token named after the key. The nonce is
+not recorded.
+
+**Consequences.** Every token mechanism applies to keys unchanged; a forged request costs no database read. A captured signed request works
+for five minutes ([H-3117](spec/identity-and-authentication.md#h-3117--a-signed-token-request-can-be-replayed-for-five-minutes)).
+A service account holds no key yet.
+
+**Alternatives considered.** A table of its own: every token mechanism twice. SSH keys shared with Git: a Git key would get a registry's
+rights. A key pair made by Quader: a private key through a browser. Nonces recorded in PostgreSQL: a write per token request.
+
+**Spec:** [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-049, R-AUTH-050; [api-and-ui.md](spec/api-and-ui.md) R-UI-284.
+
+### ADR-383 · A blob's answer carries a URL whose grant lives 24 hours
+
+**Status:** Decided by the development agent on 2026-12-11, planning L2 — it stands until the owner objects
+([Q-OLL-5](spec/formats/ollama.md#q-oll-5--a-blobs-get-answers-200-with-its-body-and-a-location-that-authorizes-the-parts),
+[Q-OLL-6](spec/formats/ollama.md#q-oll-6--the-grant-of-a-blob-lives-24-hours),
+[Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows),
+[Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours)). Not built.
+
+**Context.** Ollama reads a blob's `Location` once and sends up to 16 ranged parts there without `Authorization`, reusing the URL for every
+part and retry of a download that runs for hours; a part's refusal is written into the file and found only at the digest check.
+
+**Decision.** A blob's `GET` answers 200 with the body and a `Location` on the response base URL. Where a credential authenticated it, the
+`Location` carries a download grant (R-EP-021) bound to that credential, for a registry token the Ollama key it narrows. The route declares
+the grant's life, 24 hours, never past the credential's expiry; every other route keeps `server.download_grant_ttl`.
+
+**Consequences.** A private model's parts are read on any replica without a credential header; a revocation ends the grant at once. The
+URL is a bearer credential of one blob for a day ([H-3116](spec/endpoints.md#h-3116--a-blobs-grant-is-a-bearer-url-for-24-hours)).
+
+**Alternatives considered.** A `307` to the grant URL: Ollama then needs a `Location` on that 200 anyway, one round trip more. A signed
+link of the object store: a public bucket, no encryption, no Bastion, at most an hour. A grant of the installation's 300 s: a download of a large model outlives it and writes refusals into the file. The parts read anonymously:
+a private model to whoever knows a digest.
+
+**Spec:** [endpoints.md](spec/endpoints.md) R-EP-023; [formats/ollama.md](spec/formats/ollama.md) R-OLL-007.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -6953,9 +7056,9 @@ its staging calls; the content address still receives only verified bytes. A fil
 ([H-3144](spec/storage.md#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)).
 
 **Alternatives considered.** The operator sizes the spools (Q-STOR-701 (b)): each model remote fails on the defaults. The chart's spools at
-128 GiB: every installation reserves the disk. Every fill staged: a copy for a file of a few KiB.
+150 GiB: every installation reserves the disk. Every fill staged: a copy for a file of a few KiB.
 
-**Spec:** [storage.md](spec/storage.md) R-STOR-118, R-STOR-114, H-2926; [formats/oci.md](spec/formats/oci.md) R-OCI-051.
+**Spec:** [storage.md](spec/storage.md) R-STOR-118, R-STOR-114, H-2926; [formats/oci.md](spec/formats/oci.md) R-OCI-051; [formats/ollama.md](spec/formats/ollama.md) R-OLL-010.
 
 ## Identity and authentication
 
@@ -11965,10 +12068,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-135 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+138 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 135 questions</summary>
+<summary>Q-AUTH: 138 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12107,6 +12210,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-669](spec/identity-and-authentication.md#q-auth-669--public_issuer-is-true-wherever-users-choose-their-own-names) | `public_issuer` is true wherever users choose their own names | Decided by the development agent on 2026-12-09 | (a) `public_issuer: true` wherever users choose or change their own usernames, a connector of a public service behind a private issuer included | — |
 | [Q-AUTH-671](spec/identity-and-authentication.md#q-auth-671--a-pending-link-the-sign-in-may-not-claim-has-a-reason-of-its-own-and-a-patch-links-it-by-the-subject) | A pending link the sign-in may not claim has a reason of its own, and a patch links it by the subject | Decided by the development agent on 2026-12-09 | (a) A reason `pending_link_unverified` whose error page says what to do; a patch's identity takes a `subject` and links it | — |
 | [Q-AUTH-680](spec/identity-and-authentication.md#q-auth-680--a-download-grant-ranks-between-authorization-and-the-session-cookie) | A download grant ranks between Authorization and the session cookie | Decided by the development agent on 2026-12-10 | (a) Within item 2, after the header and before the cookie; method `grant`; a grant on any other route is `401 invalid_grant` | — |
+| [Q-AUTH-681](spec/identity-and-authentication.md#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint) | An Ollama key is a row of api_token of its own type, found by its fingerprint | Decided by the development agent on 2026-12-11 | (a) A row of `api_token` of the type `olk`, `secret_sha256` the key's fingerprint | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
+| [Q-AUTH-682](spec/identity-and-authentication.md#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded) | The timestamp window is five minutes and the nonce is not recorded | Decided by the development agent on 2026-12-11 | (a) `ts` within 300 seconds either way; the nonce is not recorded | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
+| [Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client) | The user pastes the server's public key; Quader makes no key for a client | Decided by the development agent on 2026-12-11 | (a) The user pastes `id_ed25519.pub` | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 
 </details>
 
@@ -13314,10 +13420,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-61 questions on [spec/endpoints.md](spec/endpoints.md).
+64 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 61 questions</summary>
+<summary>Q-EP: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13382,6 +13488,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-105](spec/endpoints.md#q-ep-105--a-grant-is-bound-to-the-host-name-of-the-response-base-url) | A grant is bound to the host name of the response base URL | Decided by the development agent on 2026-12-10, building package TF-2 | (a) The host name of the response base URL, lower case, no port | — |
 | [Q-EP-106](spec/endpoints.md#q-ep-106--the-token-of-a-grant-is-read-by-its-id-and-checked-by-its-secrets-hash) | The token of a grant is read by its ID and checked by its secret's hash | Decided by the development agent on 2026-12-10, building package TF-2 | (a) One indexed read of the hash and type by the ID, then the presented token's path by the hash | — |
 | [Q-EP-107](spec/endpoints.md#q-ep-107--a-request-a-grant-or-a-registry-token-authenticated-gets-no-grant) | A request a grant or a registry token authenticated gets no grant | Decided by the development agent on 2026-12-10, building package TF-2 | (a) Mint only for a PAT, a SAT or a CI token presented through `Authorization` or the API-key header | [ADR-340](#adr-340--the-format-contract-gains-the-download-grant-of-a-route-and-the-hosts-grants) |
+| [Q-EP-108](spec/endpoints.md#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository) | A format other than the registry root's may serve `/v2/` on a host bound to its repository | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) A fact `BoundRegistry`: on a host bound to its repository the format serves `/v2/` | [ADR-381](#adr-381--a-format-other-than-the-registry-roots-serves-v2-on-a-host-bound-to-its-repository) |
+| [Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows) | A registry token's request gets a grant on a route that declares it, bound to the credential it narrows | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) On a declaring route, the grant names the credential the registry token narrows | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
+| [Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours) | A route may give its grants a life of up to 24 hours | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) `Route.DownloadGrantTTL`, at most 24 hours, capped by the credential's expiry | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
 
 </details>
 
@@ -13709,10 +13818,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-32 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+33 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 32 questions</summary>
+<summary>Q-HF: 33 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13748,6 +13857,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-54](spec/formats/huggingface.md#q-hf-54--a-stored-documents-content-is-kept-in-the-replicas-cache-by-its-blob) | A stored document's content is kept in the replica's cache by its blob | Decided by the development agent on 2026-12-11 | (a) The data port keeps the content of a document of at most 1 MiB by its blob's SHA-256 in the registered cache `huggingface_documents` (32 MiB, an hour's safety period) | — |
 | [Q-HF-55](spec/formats/huggingface.md#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash) | A model's commits are listed newest first by their date, never by their hash | Decided by the development agent on 2026-12-11 | (a) The browser sorts by the upstream's date (`committedAt`), shown in a column **Committed**; the column **Commit** sorts nothing; a model opened in a repository's content reads every commit and shows the ten newest | — |
 | [Q-HF-56](spec/formats/huggingface.md#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit) | A model's page reads its card from the package's latest commit | Decided by the development agent on 2026-12-11 | (a) The card of the package's `latestVersion`, headed by its name as **Latest** names it (`latestRefs`, `latestCommittedAt`) | — |
+| [Q-HF-59](spec/formats/huggingface.md#q-hf-59--ollamas-view-of-the-hub-is-an-ollama-remote-not-a-binding-of-this-format) | Ollama's view of the Hub is an Ollama remote, not a binding of this format | Decided by the development agent on 2026-12-11 | (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` of the format `ollama` | — |
 
 </details>
 
@@ -14266,10 +14376,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-141 questions on [spec/formats/oci.md](spec/formats/oci.md).
+142 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 141 questions</summary>
+<summary>Q-OCI: 142 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14408,12 +14518,41 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-281](spec/formats/oci.md#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window) | An untagged manifest goes when its mark and its last pull are older than the window | Decided by the owner | (a) A mark the sweep writes, removal when the mark and the last pull by digest are both older than the window; the roots of the unreachable set go with the hook's cascade, only when everything below them is due | — |
 | [Q-OCI-282](spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation) | A registry token is bound to the installation's incarnation | Decided by the development agent on 2026-12-09 | (a) Payload version 3: the MAC and the seal key are derived with `quader registry token v3`, `… seal v3` and the incarnation | [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) |
 | [Q-OCI-283](spec/formats/oci.md#q-oci-283--payload-versions-1-and-2-are-refused) | Payload versions 1 and 2 are refused | Decided by the development agent on 2026-12-09 | (b) Refuse them | [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) |
+| [Q-OCI-284](spec/formats/oci.md#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2) | One token service and one enforcement point serve every format below `/v2/` | Decided by the development agent on 2026-12-11 | (b) The core's token service and enforcement point serve the bound format too | [ADR-381](#adr-381--a-format-other-than-the-registry-roots-serves-v2-on-a-host-bound-to-its-repository) |
 | [Q-OCI-300](spec/formats/oci.md#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image) | A model is known by its config or its artifactType, and the empty config makes no image | Decided by the development agent on 2026-12-11 | (a) A model by its config's media type or its `artifactType`, five configs and three manifest types; the empty config is no image whatever its layers | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 | [Q-OCI-301](spec/formats/oci.md#q-oci-301--a-models-facts-are-read-from-its-config-not-from-its-weights) | A model's facts are read from its config, not from its weights | Decided by the development agent on 2026-12-11 | (a) Read the config as a third kind of `ConfigKind`, now | — |
 | [Q-OCI-302](spec/formats/oci.md#q-oci-302--a-models-file-is-named-by-the-path-its-layer-names-else-by-its-role) | A model's file is named by the path its layer names, else by its role | Decided by the development agent on 2026-12-11 | (a) The layer's annotated path, else the Kitfile's, else a role word by the media type, numbered for a second layer of a role | — |
 | [Q-OCI-303](spec/formats/oci.md#q-oci-303--a-models-commands-are-its-packagings-clients) | A model's commands are its packaging's clients | Decided by the development agent on 2026-12-11 | (a) The clients that read the packaging: Docker model → Model Runner; ModelPack → Model Runner and `modctl`; KitOps → `kit`; the empty config → `oras` | — |
 | [Q-OCI-304](spec/formats/oci.md#q-oci-304--model-runner-is-the-one-model-client-of-the-e2e-set-the-others-are-proven-by-their-fixtures) | Model Runner is the one model client of the e2e set; the others are proven by their fixtures | Decided by the development agent on 2026-12-11 | (a); about 45 s more in the OCI leg [I]. | — |
-| [Q-OCI-305](spec/formats/oci.md#q-oci-305--a-models-layer-is-bounded-at-128-gib-on-the-way-in-and-through-a-remote) | A model's layer is bounded at 128 GiB on the way in and through a remote | Decided by the development agent on 2026-12-11 | (a) 128 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote | — |
+| [Q-OCI-305](spec/formats/oci.md#q-oci-305--a-models-layer-is-bounded-at-150-gib-on-the-way-in-and-through-a-remote) | A model's layer is bounded at 150 GiB on the way in and through a remote | Decided by the development agent on 2026-12-11 | (a) 150 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote | — |
+
+</details>
+
+### Q-OLL
+
+16 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+
+<details>
+<summary>Q-OLL: 16 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-OLL-1](spec/formats/ollama.md#q-oll-1--a-format-of-its-own-on-the-platforms-registry-services-reading-its-manifests-itself) | A format of its own, on the platform's registry services, reading its manifests itself | Decided by the development agent on 2026-12-11, planning L2 | (b) A format of its own on the platform's services, with its own reader of its manifests | [ADR-380](#adr-380--ollama-is-a-format-of-its-own-that-reads-its-manifests-itself) |
+| [Q-OLL-2](spec/formats/ollama.md#q-oll-2--an-ollama-client-reaches-a-repository-only-through-a-host-bound-to-it) | An Ollama client reaches a repository only through a host bound to it | Decided by the development agent on 2026-12-11 | (a) A bound host per repository, `/v2/` there the format's | — |
+| [Q-OLL-3](spec/formats/ollama.md#q-oll-3--names-and-tags-are-folded-to-lower-case-the-upstream-is-asked-as-the-client-wrote-them) | Names and tags are folded to lower case; the upstream is asked as the client wrote them | Decided by the development agent on 2026-12-11 | (a) Folded for storage and decisions, the first spelling shown, the request's spelling sent upstream | — |
+| [Q-OLL-4](spec/formats/ollama.md#q-oll-4--all-three-classes-in-l2) | All three classes in L2 | Decided by the development agent on 2026-12-11 | (a) Local, remote and virtual | — |
+| [Q-OLL-5](spec/formats/ollama.md#q-oll-5--a-blobs-get-answers-200-with-its-body-and-a-location-that-authorizes-the-parts) | A blob's GET answers 200 with its body and a Location that authorizes the parts | Decided by the development agent on 2026-12-11 | (a) 200, the body, and `Location` naming the same blob with a grant | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
+| [Q-OLL-6](spec/formats/ollama.md#q-oll-6--the-grant-of-a-blob-lives-24-hours) | The grant of a blob lives 24 hours | Decided by the development agent on 2026-12-11 | (a) 24 hours, never past the credential's expiry, decided at every use | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
+| [Q-OLL-7](spec/formats/ollama.md#q-oll-7--the-tensor-paths-bodyless-post-opens-a-session) | The tensor path's bodyless POST opens a session | Decided by the development agent on 2026-12-11 | (a) A `POST ?digest=` with no body: 201 when held, else 202 and a session; with a body: monolithic | — |
+| [Q-OLL-8](spec/formats/ollama.md#q-oll-8--a-model-lists-children-are-blobs-recorded-at-the-lists-commit) | A model list's children are blobs, recorded at the list's commit | Decided by the development agent on 2026-12-11 | (a) A child is a blob item of the name; the list records it as `child`, the child's commit its own references | — |
+| [Q-OLL-9](spec/formats/ollama.md#q-oll-9--the-ollama-view-of-hugging-face-is-a-preset-of-the-ollama-remote) | The Ollama view of Hugging Face is a preset of the Ollama remote | Decided by the development agent on 2026-12-11 | (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` | — |
+| [Q-OLL-10](spec/formats/ollama.md#q-oll-10--a-remote-holds-an-ed25519-key-of-its-own-generated-at-its-creation) | A remote holds an ed25519 key of its own, generated at its creation | Decided by the development agent on 2026-12-11 | (a) Generated in the creation's transaction, sealed, its public half shown | — |
+| [Q-OLL-11](spec/formats/ollama.md#q-oll-11--a-remotes-artifact-limit-is-the-session-bounds-150-gib) | A remote's artifact limit is the session bound's 150 GiB | Decided by the development agent on 2026-12-11 | (a), a value in the field (ADR-358). | [ADR-358](#adr-358--a-format-may-declare-the-artifact-limit-a-new-remote-of-it-stores) |
+| [Q-OLL-12](spec/formats/ollama.md#q-oll-12--a-remote-reads-a-manifests-type-from-its-document-when-the-upstream-labels-it-json) | A remote reads a manifest's type from its document when the upstream labels it JSON | Decided by the development agent on 2026-12-11 | (a) `Content-Type` when it is a manifest type, the document's `mediaType` when it is `application/json`, else refused | — |
+| [Q-OLL-13](spec/formats/ollama.md#q-oll-13--an-upstreams-tags-are-looked-up-by-name) | An upstream's tags are looked up by name | Decided by the development agent on 2026-12-11 | (a) The held tags, and a tag the person types, looked up with one manifest request | — |
+| [Q-OLL-14](spec/formats/ollama.md#q-oll-14--a-models-facts-are-read-from-its-config-and-text-layers-when-shown) | A model's facts are read from its config and text layers when shown | Decided by the development agent on 2026-12-11 | (a) Read from the blob store when the page is shown, bounded | — |
+| [Q-OLL-15](spec/formats/ollama.md#q-oll-15--the-e2e-set-ollama-pull-ollama-cp-and-ollama-push-through-a-proxy-no-ollama-run) | The e2e set: `ollama pull`, `ollama cp` and `ollama push`, through a proxy, no `ollama run` | Decided by the development agent on 2026-12-11 | (a) Pull through a remote, `cp` and push to a local repository, pull of it through a virtual repository; the server with `HTTPS_PROXY` to a CONNECT proxy of the test upstream | — |
+| [Q-OLL-16](spec/formats/ollama.md#q-oll-16--the-client-image-carries-the-releases-ollama-binary-alone) | The client image carries the release's `ollama` binary alone | Decided by the development agent on 2026-12-11 | (a); the builder measures (b) and takes it if its cache miss is cheaper. | — |
 
 </details>
 
@@ -15413,7 +15552,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-647](spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access) | A link whose creator lost access stays and comes back with the access | Decided by the development agent on 2026-12-09 | (a) It stays, shown as `creatorWithoutAccess`, and opens again when the access returns | — |
 | [Q-STOR-700](spec/storage.md#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit) | A remote's fill is bounded by its artifact limit, not by the upload limit | Decided by the development agent | (b) A fill bounded by the remote's limit, an upload by the upload limit | — |
 | [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
-| [Q-STOR-710](spec/storage.md#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests) | A session is bounded by a key of its own, not by the single request's | Decided by the development agent on 2026-12-11 | (a) `storage.uploads.max_size`, 128 GiB, for sessions; `storage.upload.max_size` for single requests | — |
+| [Q-STOR-710](spec/storage.md#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests) | A session is bounded by a key of its own, not by the single request's | Decided by the development agent on 2026-12-11 | (a) `storage.uploads.max_size`, 150 GiB, for sessions; `storage.upload.max_size` for single requests | — |
 | [Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is) | A fill larger than one part is staged as an upload session is | Decided by the development agent on 2026-12-11 | (c) Above one part, the session's staging: parts through the spool into a multipart upload, verified, then finalized as a session | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
 
 </details>
@@ -15534,10 +15673,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-993 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+994 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 993 questions</summary>
+<summary>Q-UI: 994 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16532,6 +16671,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1968](spec/api-and-ui.md#q-ui-1968--a-stored-blob-is-named-by-the-file-that-holds-it) | A stored blob is named by the file that holds it | Decided by the development agent on 2026-12-11 | (a), [blob-name.ts](../web/src/app/shared/blob-name.ts); (b) is the follow-up should two layers of one image need telling apart on these screens. | — |
 | [Q-UI-1969](spec/api-and-ui.md#q-ui-1969--a-build-is-named-by-its-version-and-build-date-the-analysers-image-and-database-by-theirs) | A build is named by its version and build date, the analyser's image and database by theirs | Decided by the development agent on 2026-12-11 | (a) The version and "built 11.12.2026" (the build time the binary carries), the revision behind the button; a failed image by its name, else "An image", the manifest's digest behind the button; the database in use as "The database of 11.12.2026" by its build date, its digest behind the button | — |
 | [Q-UI-1970](spec/api-and-ui.md#q-ui-1970--an-audit-entry-is-named-by-the-artifact-it-acts-on) | An audit entry is named by the artifact it acts on | Decided by the development agent on 2026-12-11 | (a), `pathWords` of [audit-target.ts](../web/src/app/features/audit/audit-target.ts). | — |
+| [Q-UI-1981](spec/api-and-ui.md#q-ui-1981--ollama-keys-are-an-entry-of-the-user-settings-shown-where-ollama-is-used) | Ollama keys are an entry of the user settings, shown where Ollama is used | Decided by the development agent on 2026-12-11 | (a) An entry **Ollama keys**, shown while the installation holds an Ollama repository or the user has a key | — |
 | [Q-UI-2001](spec/api-and-ui.md#q-ui-2001--a-models-plain-path-shows-four-facts) | A model's plain path shows four facts | Decided by the development agent on 2026-12-11 | (a), the order of the table of R-UI-287. | — |
 | [Q-UI-2002](spec/api-and-ui.md#q-ui-2002--set-up-client-lists-the-model-clients-after-the-image-clients) | Set up client lists the model clients after the image clients | Decided by the development agent on 2026-12-11 | (a) Docker, Podman, Helm, then Docker Model Runner, modctl, KitOps and ORAS in the client choice the dialog has | — |
 

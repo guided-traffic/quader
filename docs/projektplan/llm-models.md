@@ -15,6 +15,9 @@ Live requests were anonymous and read-only, and went to public endpoints only (h
 - The catalogue pages [huggingface.md](../features/formats/huggingface.md) (P2) and [ml-models.md](../features/formats/ml-models.md)
   describe the formats at the level of client operations.
 - When the research was done, Ollama, GGUF and OCI model artifacts appeared nowhere in the plan or the catalogue.
+- The Ollama part was read again for L2 on 2026-12-11, Ollama at `7a22a0ed` (after v0.40.22), with a handful of live reads of
+  registry.ollama.ai and hf.co. Where it differed, sections 0, 3.1, 6.2 and 8 are corrected in place, each correction marked
+  "(L2, 2026-12-11)"; the design is [formats/ollama.md](../spec/formats/ollama.md), the work [plans/ollama-plan.md](plans/ollama-plan.md).
 
 **Labels used throughout.**
 
@@ -66,7 +69,8 @@ Live requests were anonymous and read-only, and went to public endpoints only (h
 
 **Recommendation in brief** (details in section 8):
 1. Hugging Face remote, read path without Xet.
-2. An Ollama format of its own, built on the OCI format's internals, plus the Ollama view on the Hugging Face format.
+2. An Ollama format of its own on the platform's registry services, reading its manifests itself, with the Ollama view of the Hub as a
+   preset of its remote (L2, 2026-12-11: the OCI format's manifest reader is not shared, and the view is no part of the Hugging Face format).
 3. Hugging Face local with uploads, which in practice means the Xet write path.
 4. OCI model artifacts need no new format, only limits sized for models, the rule that a model is no image (corrected on 2026-12-11), and client tests.
 5. ModelScope only on demand.
@@ -256,10 +260,10 @@ I found no official documentation of running a Hub mirror [NV: a negative cannot
 | Timeouts | Discovering the `Location` has 30 s. A part with no progress for 30 s is retried without limit ("stalled; retrying") | [V-code] download.go lines 106, 233, 402–423 |
 | Push | 1. `HEAD` the blob.<br>2. `POST …/blobs/uploads/` (optionally `?mount=&from=`).<br>3. `PATCH` parts of 100 MB–1 GB with `Content-Range: {start}-{end}` (no `bytes=`) and `X-Redirect-Uploads: 1`.<br>4. `PUT …?digest=…&etag=…`.<br>5. `PUT …/manifests/{tag}`.<br>Tensor models instead start with `POST …/uploads/?digest=…` with no body | [V-code] [server/upload.go](https://github.com/ollama/ollama/blob/main/server/upload.go), [transfer/upload.go](https://github.com/ollama/ollama/blob/main/transfer/upload.go) |
 | Auth | 1. The first request carries no credentials.<br>2. On `401` it parses `WWW-Authenticate` (`realm`, `service`, `scope`).<br>3. **The realm host must equal the request host** ("realm host … does not match original host").<br>4. It sends `GET {realm}?service&scope&ts&nonce` with `Authorization: <base64 ed25519 public key>:<base64 signature>` (no scheme word).<br>5. It expects `{"token":…}` and then uses `Bearer`.<br>Basic credentials cannot be set (`username`/`password` are "Deprecated: ignored") | [V-code] [server/auth.go](https://github.com/ollama/ollama/blob/main/server/auth.go) (I read it), images.go `makeRequestWithRetry` lines 1692–1732 (I read it), [api/types.go](https://github.com/ollama/ollama/blob/main/api/types.go) |
-| Live registry | registry.ollama.ai: `GET /v2/` answers 404; no tags list and no catalog; the manifest comes without `Docker-Content-Digest`; a blob GET answers `307` to Cloudflare R2 with `X-Amz-Expires=86400`; `chunksums` answers 410 | [V-live, by a sub-researcher] |
+| Live registry | registry.ollama.ai: `GET /v2/` answers 404; no tags list and no catalog; the manifest comes without `Docker-Content-Digest`; a blob GET answers `307` to Cloudflare R2 with `X-Amz-Expires=86400`; `chunksums` answers 410. (L2, 2026-12-11:) a manifest request without Ollama's `User-Agent` answers 200 without a challenge, one with it `401 Bearer realm="https://registry.ollama.ai/v2/token",service="ollama",scope="-"`; a layer's `from` can be a file path of the publisher's machine | [V-live, by a sub-researcher]; the 2026-12-11 line [V-live] |
 | Mirror setting | None. [envconfig/config.go](https://github.com/ollama/ollama/blob/main/envconfig/config.go) has no registry or mirror variable; the host is part of every model name. "Locally-hosted library" ([#914](https://github.com/ollama/ollama/issues/914)) is open | [V-code], [V-issue] |
 | Storage | `$OLLAMA_MODELS` (default `~/.ollama/models`): `blobs/sha256-<hex>`, manifests under `manifests-v2/{host}/{ns}/{model}/{tag}` (older layout: `manifests/…`) | [V-code] [manifest/paths.go](https://github.com/ollama/ollama/blob/main/manifest/paths.go); [FAQ](https://github.com/ollama/ollama/blob/main/docs/faq.mdx) [V-doc] |
-| `hf.co/{user}/{repo}:{quant}` | Ollama pulls `https://hf.co/v2/{user}/{repo}/manifests/{quant}`. hf.co builds a Docker v2 manifest on the fly with `…image.model` (the GGUF; **its digest is the file's LFS SHA-256**), `…template` and `…params`. The model blob answers `307 Location: /{repo}/resolve/main/{file}.gguf`. The default quant is `Q4_K_M`. The template is chosen from `tokenizer.chat_template`, or overridden by repo files `template`, `system`, `params`. Private repos work through the user's Ollama SSH key registered at HF | [V-live] my own requests: the manifest of `bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M`, the blob `307`, and the digest `6f85a640…` equal to the tree's `lfs.oid`. [HF and Ollama](https://huggingface.co/docs/hub/ollama) [V-doc] |
+| `hf.co/{user}/{repo}:{quant}` | Ollama pulls `https://hf.co/v2/{user}/{repo}/manifests/{quant}`. hf.co builds a Docker v2 manifest on the fly with `…image.model` (the GGUF; **its digest is the file's LFS SHA-256**), `…template` and `…params`. The model blob answers `307 Location: /{repo}/resolve/main/{file}.gguf`. The default quant is `Q4_K_M`. The template is chosen from `tokenizer.chat_template`, or overridden by repo files `template`, `system`, `params`. Private repos work through the user's Ollama SSH key registered at HF. (L2, 2026-12-11:) `hf.co/v2/…` answers 307 to `huggingface.co/v2/…`; the manifest's `Content-Type` is `application/json; charset=utf-8`, its type in the document; the GGUF blob answers 307 to `resolve`, then 302 to the CDN; the generated blobs (config, template, params) answer 200 with the body and `Location: ?__sign=…`; another case of a name answers 307 to the canonical one | [V-live] my own requests: the manifest of `bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M`, the blob `307`, and the digest `6f85a640…` equal to the tree's `lfs.oid`. [HF and Ollama](https://huggingface.co/docs/hub/ollama) [V-doc] |
 | hf.co private repos today | Broken through `hf.co/…`: hf.co answers `Basic realm="https://huggingface.co/api/models/{repo}/ssh-auth"`, whose host differs from the request host | [V-issue] [#15661](https://github.com/ollama/ollama/issues/15661) open |
 | Create | `ollama create` from GGUF (GGUF is not quantised on import) or from a safetensors directory (MLX tensor layers; `-q` quantises) | [V-doc] [docs/import.mdx](https://github.com/ollama/ollama/blob/main/docs/import.mdx); [V-code] [create/quantize.go](https://github.com/ollama/ollama/blob/main/create/quantize.go) |
 
@@ -269,7 +273,8 @@ I found no official documentation of running a Hub mirror [NV: a negative cannot
   - answers blob GETs with a cross-origin redirect, or with a `Location` header, to a public address;
   - puts its token realm on the same host;
   - accepts Ollama's signed token request, or serves anonymously;
-  - accepts the Ollama manifest-list type, which newer models use.
+  - accepts the Ollama manifest-list type, which the client asks for first (L2, 2026-12-11: that newer models use it is not verified;
+    the six manifests read live that day, among them `gpt-oss`, `qwen3` and `deepseek-r1`, were plain manifests).
 - Harbor fails the handshake: its `Basic realm="harbor"` is read as a URL ([#4204](https://github.com/ollama/ollama/issues/4204)) [V-issue].
 
 ### 3.2 LM Studio: what it needs
@@ -422,7 +427,9 @@ Key to the last column:
   - answer `{"token":…}`.
 
   Without it, Ollama can neither push nor pull models that are not public. Basic credentials cannot be configured in Ollama at all.
-- The upload flow of 3.1 (`PATCH` with `Content-Range: a-b`, then `PUT ?digest=&etag=`). The tensor-model push (`POST ?digest=` with no body) still has to be checked against Quader's monolithic-upload rule [NV].
+- The upload flow of 3.1 (`PATCH` with `Content-Range: a-b`, then `PUT ?digest=&etag=`). The tensor-model push (`POST ?digest=` with no body) still has to be checked against Quader's monolithic-upload rule [NV]. (L2,
+  2026-12-11: checked; R-OCI-011's monolithic rule would refuse it, so the Ollama format opens a session for a bodyless `POST`,
+  [Q-OLL-7](../spec/formats/ollama.md#q-oll-7--the-tensor-paths-bodyless-post-opens-a-session).)
 
 **Client-side blocker outside Quader's control.**
 - Since Ollama 0.35, every blob target must resolve to a public address, unless the client has `HTTPS_PROXY` set for it or uses `--insecure` [V-code, V-issue].
@@ -437,7 +444,9 @@ Key to the last column:
 - mutable tags without a tags list;
 - an upstream format that is still changing: the `transfer` package calls the tensor storage format "under development" ([transfer.go](https://github.com/ollama/ollama/blob/main/transfer/transfer.go)) [V-code].
 
-**The Ollama view on the HF format** (`/v2/{user}/{repo}/manifests/{quant}`, built on the fly from GGUF files):
+**The Ollama view on the HF format** (`/v2/{user}/{repo}/manifests/{quant}`, built on the fly from GGUF files). (L2, 2026-12-11: Quader
+reaches it as an Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf`, and passes hf.co's generated blobs through;
+it builds no template, [Q-OLL-9](../spec/formats/ollama.md#q-oll-9--the-ollama-view-of-hugging-face-is-a-preset-of-the-ollama-remote).)
 - The model layer's digest is the GGUF's LFS SHA-256 [V-live]. So the blob the HF remote stores serves both views without a copy [I].
 - Template and params blobs are generated. hf.co reuses Ollama's template blobs: the digest `d502d55c…` equals registry.ollama.ai's [V-live, by a sub-researcher]. Quader would have to build them from `tokenizer.chat_template` or pass hf.co's through.
 
@@ -514,7 +523,7 @@ It is only worth building for users in China, or for a vLLM or NIM setup that pr
 | Ollama's auth | The token service takes `Basic` or no credential (R-OCI-004). By R-AUTH-001, an `Authorization` header that is neither `Bearer` nor `Basic` is a malformed credential: 401, without falling through to anonymous [V-spec; I that Ollama's header lands there] | **not covered.** Anonymous pulls of a public repository may work, because Ollama's first request carries no credential [I, untested] |
 | Ollama's blob `GET` with a `Location` to a public address | Signed links only when all of these hold: the installation's switch is on (off by default), the file is at least `minSize` (1 MiB), the connection is not encrypted, no Bastion is between, and the request is not a range (R-STOR-014, R-STOR-070). Link life: default 60 s, at most 3,600 s [V-spec] | **partly.** Only with the switch on and a public object-store host. For models above about 16 GB (more than 16 parts of 1 GB), later parts start after the link has expired and fail, because Ollama reuses one URL [I, from the code read]. Never through a Bastion |
 | Docker Hub `ai/` as a remote | ordinary OCI content through the Docker Hub preset [V-spec] | **covered** [I, untested] |
-| Large blobs | `storage.upload.max_size` is 10 GiB (default, proposed). `storage.spool.max_bytes` is 50 GiB per replica, and `max_size` must not exceed it. `part_size` 16 MiB with at most 10,000 parts gives about 156 GiB. Fills are "committed through the upload pipeline" (R-STOR-004; repositories-and-proxy.md line 2956) [V-spec] | **not by default.** A 65 GB GGUF layer is refused at push and, by inference, at fill. A model repository needs `maxUploadSize` well above 10 GiB, a larger part size beyond about 156 GiB, and spool disk per replica of at least the largest file times the concurrent transfers. *Corrected on 2026-12-11 [V-code]:* a fill is bounded by the remote's `limits.maxArtifactBytes` alone (R-STOR-114, built with L1) and spools the whole file, on the chart's spools of 18 GiB (`packages`) and 3 GiB (worker); a session spools one part, yet is bounded by `upload.max_size`. Specified: R-STOR-117 (`storage.uploads.max_size`, 128 GiB) and R-STOR-118 (a fill above one part staged in the object store) |
+| Large blobs | `storage.upload.max_size` is 10 GiB (default, proposed). `storage.spool.max_bytes` is 50 GiB per replica, and `max_size` must not exceed it. `part_size` 16 MiB with at most 10,000 parts gives about 156 GiB. Fills are "committed through the upload pipeline" (R-STOR-004; repositories-and-proxy.md line 2956) [V-spec] | **not by default.** A 65 GB GGUF layer is refused at push and, by inference, at fill. A model repository needs `maxUploadSize` well above 10 GiB, a larger part size beyond about 156 GiB, and spool disk per replica of at least the largest file times the concurrent transfers. *Corrected on 2026-12-11 [V-code]:* a fill is bounded by the remote's `limits.maxArtifactBytes` alone (R-STOR-114, built with L1) and spools the whole file, on the chart's spools of 18 GiB (`packages`) and 3 GiB (worker); a session spools one part, yet is bounded by `upload.max_size`. Specified: R-STOR-117 (`storage.uploads.max_size`, 150 GiB) and R-STOR-118 (a fill above one part staged in the object store) |
 | Range and resume | `206` (R-OCI-010, R-STOR-012); every blob body carries `Content-Length` [V-spec] | **covered** |
 | Chunked upload as Ollama sends it (`Content-Range: a-b`) | "`<start>-<end>` in decimal" (R-OCI-011) [V-spec] | **covered** [I] |
 | Malware scan of weights | unsplittable parts above 1 GiB are `unscannable` [V-spec] | every large weight file would be `unscannable` [I]. *Corrected on 2026-12-11:* the model check (R-MAL-044, built with L1) makes a raw GGUF or safetensors layer above ClamAV's limits `clean`; a tar layer above them (KitOps' default, Model Runner's `dir.tar`) stays `unscannable` until R-MAL-046 |
@@ -533,10 +542,17 @@ Ranked by reach per unit of work, on the basis of the client facts above:
    - **Reach:** one variable (`HF_ENDPOINT`, or `MODEL_ENDPOINT` for llama.cpp) points transformers, diffusers, vLLM, SGLang, mlx_lm, llama.cpp, LocalAI, RamaLama and NIM at it.
    - **Cost:** the plain-HTTP read path is a bounded API (section 6.1) and serves every file up to 50 GB. The catalogue page already exists.
    - **Add a host-root binding for the format at the same time:** Ollama's view needs it, and so would any TLS-intercepting setup for LM Studio.
+     (L2, 2026-12-11: not needed for Ollama; the view is an Ollama remote's preset,
+     [Q-HF-59](../spec/formats/huggingface.md#q-hf-59--ollamas-view-of-the-hub-is-an-ollama-remote-not-a-binding-of-this-format).)
 2. **An Ollama format of its own (must).** It shares the OCI format's manifest parser, blob store, upload sessions and remote engine, and has:
    - a remote of registry.ollama.ai;
    - a local class;
    - the Ollama view on the Hugging Face format.
+
+   (L2, 2026-12-11: the blob store, upload sessions, remote engine and token service are the platform's, no format's; the manifest reader
+   is the OCI format's own and a format imports no sibling (R-ARCH-008), so the Ollama format reads its manifests itself
+   ([ADR-380](../decisions.md#adr-380--ollama-is-a-format-of-its-own-that-reads-its-manifests-itself)); L2 has the classes local,
+   remote and virtual; the Hub's view is a preset of the remote.)
 
    Ollama is the most used local runner and has no mirror setting, so the mirror host in the model name is the only way in.
 
@@ -548,6 +564,11 @@ Ranked by reach per unit of work, on the basis of the client facts above:
    - an upstream without `/v2/` and without a tags list.
 
    The setup screen must say that clients on a private network need `HTTPS_PROXY` (section 6.2).
+
+   (L2, 2026-12-11: the five hold, read again in the code. Refined: names compare without case; the key is the Ollama server process's,
+   not a person's; the `Location` is followed by up to 16 parts sent without `Authorization`, so it must authorize them itself; the list's
+   children carry no size; the proxy is needed where Quader's host resolves to an address that is not public, whatever network the client
+   is in.)
 3. **Hugging Face local and virtual**, to keep own fine-tunes.
    - With current clients this means the Xet write path. Without it, every uploader must set `HF_HUB_DISABLE_XET=1`.
    - The Xet read path comes with it and lifts the 50 GB limit.

@@ -14281,12 +14281,39 @@ Acceptance criteria:
 - Rendered (rule 11): every screen shows no finding `hash-primary`, both schemes, both languages where the screen has German; the
   renders hold no list of exempt screens.
 
+### R-UI-284 · The user's Ollama keys
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-5 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006 and R-OLL-019; the key
+itself is [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-049.
+
+- **The entry.** User settings get **Ollama keys** at `/user-settings/ollama-keys`, below **Personal tokens**, shown while the
+  installation holds a repository of the format `ollama` or the user has a key
+  ([Q-UI-1981](#q-ui-1981--ollama-keys-are-an-entry-of-the-user-settings-shown-where-ollama-is-used)). The header's action is
+  **Add Ollama key**.
+- **The list** (`GET /api/v1/ollama-keys`) as the personal tokens' list: the key's description, the scope summary, expires and last used,
+  and **Revoke**; the fingerprint is a detail behind the checksums button (R-UI-283), never a column. An empty list says
+  "No Ollama keys yet." and one sentence: Ollama signs in to a registry with its server's key, which a private repository and every push need.
+- **The dialog** "Add Ollama key": the public key, one line `ssh-ed25519 AAAA…`, with where the file lives (macOS
+  `~/.ollama/id_ed25519.pub`, Linux service `/usr/share/ollama/.ollama/id_ed25519.pub`, Windows
+  `C:\Users\<username>\.ollama\id_ed25519.pub`); the description, required, filled with the key line's comment when it has one; the
+  expiry and the scope as the token dialog has them, the owner's repository permissions without administration preselected; the
+  endpoints for a caller with `endpoints:read`. Recent authentication applies. After **Add** the key stands in the list; nothing is shown
+  once, as nothing of it is secret. A key of another algorithm, or one another user holds, is refused at the field (R-AUTH-049).
+
+Acceptance criteria:
+
+- Web unit (milliseconds): the dialog refuses an `ssh-rsa` line at the field and fills the description from a comment; the list shows no
+  fingerprint outside the checksums button.
+- Rendered (rule 11): the page with three keys and empty, and the dialog, in both schemes, wide and narrow; the render check `hash-primary`
+  passes.
+
 ### R-UI-287 · A model is shown as a model
 Priority: **P2** · Covers: quader-only
 
 Status: **Not built** (packages OM-P3 and OM-3 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). The block of
 facts is the platform's (OM-P3), for every format that holds models: the OCI format's model artifacts ([formats/oci.md](formats/oci.md)
-R-OCI-047 to R-OCI-050) and the Ollama format of FULL.md L2.
+R-OCI-047 to R-OCI-050) and the Ollama format ([formats/ollama.md](formats/ollama.md) R-OLL-018).
 
 By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R-UI-283), a model reads as a model wherever it stands:
 
@@ -38550,6 +38577,19 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — select
 
 **Choice:** (a), `pathWords` of [audit-target.ts](../../web/src/app/features/audit/audit-target.ts). The export and the API answer are
 unchanged. **Applied:** R-UI-283.
+
+### Q-UI-1981 · Ollama keys are an entry of the user settings, shown where Ollama is used
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An entry **Ollama keys**, shown while the installation holds an Ollama repository or the user has a key (chosen) | A page of its own | A key is added in one place a user finds by the client's name; an installation without Ollama shows nothing more | One more entry where Ollama is used |
+| (b) The keys in the list of **Personal tokens**, with a second create action | One list of credentials | One page | A key is pasted, a token shown once: two dialogs on one page, and the list mixes secrets with public keys |
+| (c) The entry always shown | — | Predictable | Every user of an installation without Ollama sees a page that cannot help them |
+
+**Choice:** (a). The plain path of a user who keeps no models stays as it is (the owner's "simple by default", R-UI-067).
+**Applied in the spec:** [R-UI-284](#r-ui-284--the-users-ollama-keys).
 
 ### Q-UI-2001 · A model's plain path shows four facts
 

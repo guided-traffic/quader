@@ -1,0 +1,905 @@
+# Ollama model registries
+
+Status: L2 specified, not built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row
+L2; the build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Each requirement names the package that builds it.
+
+This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
+client reaches a repository through a host bound to it; the token handshake that Ollama signs with its ed25519 key; how a blob is
+answered so that Ollama's sixteen ranges of one URL read a private model; how models of any size are pushed and fetched; the remotes of
+`registry.ollama.ai` and of Hugging Face's Ollama view; what the scans do with a model; the screens, the setup and the tests.
+Mechanisms shared by all formats are owned by other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| A host bound to a repository, the `/v2/` of a format other than the registry root's, the download grant | [endpoints.md](../endpoints.md) (R-EP-006, R-EP-021, R-EP-022, R-EP-023) |
+| The token service `/v2/_token`, registry tokens, the enforcement point below `/v2/` | [formats/oci.md](oci.md) (R-OCI-003 to R-OCI-005, R-OCI-043) |
+| The Ollama key as a credential and the signed token request | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-049, R-AUTH-050) |
+| Upload sessions and their bound, the spool, a large fill staged | [storage.md](../storage.md) (R-STOR-004, R-STOR-011, R-STOR-114, R-STOR-117, R-STOR-118) |
+| Remote request path, flights, the withheld tail, redirects, presets, probes | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-039 to R-REPO-041, R-REPO-062, R-REPO-065, R-REPO-078) |
+| The malware gate, the model check | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-044, R-MAL-045) |
+| The user's Ollama keys | [api-and-ui.md](../api-and-ui.md) (R-UI-284) |
+| Format contract, kit, untrusted input | [architecture.md](../architecture.md) (R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+
+Covers: no catalog entry names Ollama, so every requirement covers `quader-only`.
+
+External references, normative wherever this page does not say otherwise: Ollama's source at `github.com/ollama/ollama`, commit
+`7a22a0ed3551e2183c077b251232c9b274753b02` of 2026-12-11 (after the release v0.40.22): [types/model/name.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/types/model/name.go),
+[server/images.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/server/images.go),
+[server/download.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/server/download.go),
+[server/upload.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/server/upload.go),
+[server/auth.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/server/auth.go),
+[auth/auth.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/auth/auth.go),
+[transfer/](https://github.com/ollama/ollama/tree/7a22a0ed3551e2183c077b251232c9b274753b02/transfer),
+[manifest/](https://github.com/ollama/ollama/tree/7a22a0ed3551e2183c077b251232c9b274753b02/manifest),
+[types/model/config.go](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/types/model/config.go),
+[docs/faq.mdx](https://github.com/ollama/ollama/blob/7a22a0ed3551e2183c077b251232c9b274753b02/docs/faq.mdx); Hugging Face's
+[Ollama page](https://huggingface.co/docs/hub/ollama).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<host>` | A host that the endpoint's `host_roots` binds to the Ollama repository (R-EP-006); `ollama.quader.example.com` (# example) |
+| `<base>` | Quader's response base URL on that host, `https://<host>` |
+| `<p>/<r>` | The project key and the repository key |
+| `<root>` | `/v2/` on `<host>`; `/api/ollama/<p>/<r>/v2/` by path, which tools and tests use and no Ollama client can (Q-OLL-2) |
+| `<name>` | A model's name in the repository, `<namespace>/<model>` (`library/llama3.2`, `bartowski/smollm2-135m-instruct-gguf`) |
+
+Tags: [V-code] read in Ollama's source at the commit above; [V-live] one request to the public endpoint on 2026-12-11; [V-doc] read in
+Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| A model's name is `[scheme://]host/namespace/model[:tag]`: the host 1 to 350 characters without `/`, the namespace 1 to 80 of `[A-Za-z0-9_-]` without `.`, model and tag 1 to 80 of `[A-Za-z0-9_.-]`, each starting with a letter, digit or `_`; defaults `registry.ollama.ai`, `library`, `latest`. Names compare without case (`EqualFold`) | [V-code] `ParseNameBare`, `isValidPart` | R-OLL-002 |
+| Ollama has no registry or mirror setting: the host in a model's name is the only address, and the registry API's root is fixed at `/v2/` | [V-code] envconfig; [V-doc] | R-OLL-001 |
+| The manifest pull is `GET /v2/<ns>/<model>/manifests/<tag>` with `Accept: application/vnd.ollama.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json`; the body is read whole, the digest computed from it, `Docker-Content-Digest` not read; 404 is "file does not exist", any other status from 400 up is printed as `<status>: <body>` | [V-code] `pullModelManifest`, `makeRequestWithRetry` | R-OLL-003, R-OLL-004 |
+| On a 401 the client reads `realm`, `service` and `scope` of `WWW-Authenticate: Bearer …`, refuses a realm whose host (with port) is not the request's, and sends `GET <realm>?nonce&scope&service&ts` (query sorted) with `Authorization: <base64 SSH public key>:<base64 ed25519 signature>` over `GET,<that URL>,<base64(hex(sha256("")))>`, signed with `~/.ollama/id_ed25519` of the server process; it reads `{"token":…}` and repeats the request once with `Bearer` | [V-code] `server/auth.go`, `auth.Sign` | R-OLL-006 |
+| Ollama sends no Basic credential and no token of its own: the only credential it can present is its key's signature | [V-code] `makeRequest` (Basic only from `Username`/`Password`, which nothing sets) | R-OLL-006 |
+| A GGUF blob is pulled by `HEAD` (its `Content-Length`), one discovery `GET` with `Bearer` (30 s, same-origin redirects followed; the final answer must be 200 or 3xx and carry `Location`; a 200's body is closed unread), then up to 16 parallel `GET`s with `Range: bytes=a-b` of 100 MB to 1,000 MB each to that `Location`, **without `Authorization`**, reused for every part and every retry; a part stalled for 30 s is retried without limit; the SHA-256 is checked at the end | [V-code] `server/download.go` | R-OLL-007 |
+| The discovery's `Location` and every part are checked by the public-address rule: the target must resolve to public addresses unless it is one of `ollama.com`, `ollama.ai`, `hf.co`, `huggingface.co`, `cloudflarestorage.com` (or below), an `HTTPS_PROXY` of the server process applies to it, or `--insecure` is given; the registry's own host is not exempt. `--insecure` also makes the registry `http://` | [V-code] `transfer.ValidateRedirectTarget`, `NewRedirectClient`; proxies since 2026-10-16 (#19065) | R-OLL-019, [H-3110](#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull) |
+| A tensor model's blob (and a model list's child and the config of a `requires` check) goes through `transfer`: a `GET` that drains a 200's body and keeps the URL, or follows a same-host 3xx, then a `GET` with `Bearer` (same host only) and `Range: bytes=n-` to resume; a target on another host passes the public-address rule | [V-code] `transfer/download.go` `resolve` | R-OLL-007, [H-3111](#h-3111--a-tensor-models-blob-is-read-twice) |
+| A model list `application/vnd.ollama.manifest.list.v2+json` names children `{mediaType, digest, runner, format}` without `size` (runners `mlx`, `llamacpp`, `ggml`); the client picks one and fetches it **as a blob** (`HEAD` then `GET` of `/blobs/<digest>`) | [V-code] `manifest/manifest.go`, `pullSelectedManifest` | R-OLL-004 |
+| A GGUF push: `HEAD` of each blob (404 uploads); `POST /blobs/uploads/` (with `?mount=<digest>&from=<ns>/<model>` when the layer has `from`), 201 mounted, else `Docker-Upload-Location` or `Location`; `PATCH` parts of 100 MB to 1 GB with `Content-Range: <start>-<end>` (no `bytes=`) and `X-Redirect-Uploads: 1`, serial unless the server answers 307; `PUT ?digest=<d>&etag=<md5>-<n>` with no body; then `PUT /manifests/<tag>` | [V-code] `server/upload.go` | R-OLL-008, R-OLL-009 |
+| A tensor push: `POST /blobs/uploads/?digest=<d>` with no body, `X-Redirect-Uploads: 2` and `X-Content-Length`; 201 means stored, 202 with a location opens a session; an optional `X-Direct-Upload-URL`; `PATCH` parts, a bodyless `PUT ?digest=`; a list is pushed after its children, which go up as blobs, with `Content-Type: application/vnd.ollama.manifest.list.v2+json` | [V-code] `transfer/upload.go` | R-OLL-008, R-OLL-009 |
+| A manifest is `application/vnd.docker.distribution.manifest.v2+json` with a config `application/vnd.docker.container.image.v1+json` and layers `application/vnd.ollama.image.{model, projector, adapter, embed, template, system, license, params, messages, tensor, json, draft}` (and the older `prompt`), each layer with optional `from` and `name`, the manifest with optional `runner` and `format`. The config holds `model_format`, `model_family`, `model_families`, `model_type` (shown as the parameter size), `file_type` (the quantisation), `capabilities`, `context_length`, `requires`, `renderer`, `parser` and others | [V-code] `manifest/`, `types/model/config.go` | R-OLL-004, R-OLL-018 |
+| `registry.ollama.ai` answers a manifest to a client that is not Ollama with 200, `application/vnd.docker.distribution.manifest.v2+json`, no `Docker-Content-Digest`, `Vary: Accept, User-Agent`; to an Ollama `User-Agent` with 401 `Bearer realm="https://registry.ollama.ai/v2/token",service="ollama",scope="-"`. `/v2/`, `tags/list` and `_catalog` answer 404; an unknown model or tag 404 `{"errors":[{"code":"MANIFEST_UNKNOWN",…}]}`; a blob `HEAD` 200 with `Content-Length`, its `GET` 307 to Cloudflare R2 with `X-Amz-Expires=86400`. The largest single blobs read: `deepseek-r1:671b` 404,430,186,848 bytes, `llama3.1:405b` 243,069,610,720, `gpt-oss:120b` 65,369,800,832, `llama3.3:70b` 42,520,398,528, `qwen3:32b` 20,201,240,160; all six manifests read were plain manifests, none a list | [V-live] | R-OLL-011 to R-OLL-013 |
+| `hf.co/v2/…` answers 307 to `huggingface.co/v2/…`; there a manifest answers 200 with `Content-Type: application/json; charset=utf-8` and `mediaType` in the document; the GGUF layer's digest is the file's LFS SHA-256 and its blob answers 307 to `/<org>/<repo>/resolve/main/<file>.gguf`, then 302 to the CDN; generated blobs (config, template, params) answer 200 with the body and `Location: ?__sign=<token>`; a name in another case answers 307 to the canonical case; a private repository challenges with a realm on another host, which Ollama refuses (issue #15661, open) | [V-live]; [V-doc] the Hub's Ollama page | R-OLL-014, [H-3113](#h-3113--a-private-model-of-hugging-face-is-not-read) |
+| The server's public key: `~/.ollama/id_ed25519.pub` (macOS), `/usr/share/ollama/.ollama/id_ed25519.pub` (Linux service), `C:\Users\<username>\.ollama\id_ed25519.pub` (Windows); a server variable is set with `launchctl setenv`, `systemctl edit ollama.service` or the user's environment; `HTTPS_PROXY` is the documented proxy variable | [V-doc] `docs/faq.mdx` | R-OLL-019 |
+
+## Requirements
+
+### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1; the bound `/v2/` in OL-2).
+
+Quader MUST offer the format `ollama` with the classes `local`, `remote` and `virtual` (Q-OLL-1, Q-OLL-4). Its client is Ollama (`ollama
+pull`, `ollama push`, and every program that asks an Ollama server to pull).
+
+| Fact | Value |
+|---|---|
+| ID, display name, layout | `ollama`, `Ollama`, `ollama` |
+| Classes | `local`, `remote`, `virtual` |
+| Protocol base path | `/api/ollama/{project}/{key}/`: the routes of R-OLL-003 below `v2/`, for tools and tests |
+| The client's address | `<host>`: `/v2/` on a host bound to the repository (`catalog.Facts.BoundRegistry`, [endpoints.md](../endpoints.md) R-EP-022); a model is `<host>/<namespace>/<model>:<tag>` (Q-OLL-2) |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039) |
+| Upstream test | probe path `v2/`: any answer is reachable (R-REPO-024, Q-REPO-90); `registry.ollama.ai` answers it 404 [V-live]; a key is first used at a model that needs it |
+| Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600, 150 GiB, the session bound's default (`DefaultMaxArtifactBytes`, Q-OLL-11) |
+| Pattern subject, package names | `name`: `<namespace>/<model>` in lower case (R-OLL-002) |
+| Settings | none |
+| What one download is | an image's: one tag pulled with its blobs (`DownloadUnitImage`, R-OLL-016) |
+| Signatures | none (`formats.NoSignatures`: Ollama has no signature of a model; a manifest names its blobs by digest) |
+| Vulnerability data, runtimes, dependencies, a version line | none: `not_covered`, `NoDependencies`, `NoVersionLine` (tags such as `70b-instruct-q4_K_M` have no major and minor) |
+
+- An Ollama client reaches a repository only through a bound host, because the name has one segment for a namespace and one for a
+  model and no room for a project and a repository (Q-OLL-2). An administrator binds the host (`host_roots`, R-EP-006); the repository's
+  setup screen names it, or says that none is bound yet and which value binds one (R-OLL-019).
+- `<root>` by path serves the same routes with Quader's own credentials (R-AUTH-001), for `curl` and the tests; it has no token
+  handshake and no grant (R-OLL-006, R-OLL-007).
+- The format is no mode of the OCI format and shares none of its code: it stands on the platform's registry services that the OCI format's
+  phase built and that are no format's (Q-OLL-1).
+
+Acceptance criteria:
+
+- `GET /api/v1/formats` lists `ollama` with its three classes, its two presets and `defaultMaxArtifactBytes` 161,061,273,600
+  (integration area `ollamalocal`, OL-2).
+- With `host_roots: {ollama.quader.test: team/ollama-local}`, `GET /v2/library/x/manifests/1` on `ollama.quader.test` reaches the format's
+  manifest route with `team/ollama-local` fixed; on an unbound host the same path keeps its OCI meaning (`NAME_UNKNOWN`) (unit,
+  `internal/api/dispatch`, OL-P1; integration `ollamalocal`, OL-2).
+
+### R-OLL-002 · Names, tags and digests
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1).
+
+- **Grammar.** A name is `<namespace>/<model>`; a namespace 1 to 80 characters of `[A-Za-z0-9_-]`, model and tag 1 to 80 of
+  `[A-Za-z0-9_.-]`, each starting with a letter, a digit or `_`, as Ollama's `isValidPart` reads them. A digest is `sha256:<64 hex>`. A
+  name, a tag or a digest outside the grammar answers 404 `NAME_UNKNOWN`, `MANIFEST_UNKNOWN` or `BLOB_UNKNOWN`, as Ollama asks for
+  nothing else.
+- **Case** (Q-OLL-3). Ollama compares names without case, so Quader does: `Names.Normalize` folds a name and a tag to lower case, and
+  the package, the version, the items and the patterns use the folded form. The screens show the spelling the first push or fill
+  wrote (the property `ollama.name`). A remote asks its upstream in the spelling of the request, so `huggingface.co` answers its
+  canonical case without a redirect where the client wrote it.
+- **Packages and versions.** A package is a name; a version is a tag (R-OLL-005). A manifest by digest that no tag names has no version
+  row, as in the OCI format.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/ollama`): the grammar against a table of Ollama's own cases (a namespace with `.`, a model of 81 characters,
+  a tag starting with `-` refused); `Library/Llama3.2` and `library/llama3.2` normalize to one name.
+
+### R-OLL-003 · The routes a repository answers, and its error shape
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1).
+
+Below `<root>` (relative paths, `<ref>` a tag or a digest):
+
+| Method | Path | Kind | Action | Classes |
+|---|---|---|---|---|
+| `GET`, `HEAD` | `<name>/manifests/<ref>` | `Metadata` by tag, `Download` by digest | `read` | all |
+| `PUT` | `<name>/manifests/<ref>` | `Upload` | `deploy`; a moved tag also `overwrite` | local, virtual (its deploy target) |
+| `GET`, `HEAD` | `<name>/blobs/<digest>` | `Download` (`DownloadGrant`, R-OLL-007) | `read` | all |
+| `POST` | `<name>/blobs/uploads/` (`?digest=`, `?mount=&from=`) | `Upload` | `deploy` | local, virtual |
+| `PATCH` | `<name>/blobs/uploads/<session>` | `Upload` | `deploy` | local, virtual |
+| `PUT` | `<name>/blobs/uploads/<session>?digest=<d>` | `Upload` | `deploy` | local, virtual |
+
+- There is no tags list, no catalog, no referrers and no `DELETE`: Ollama sends none of them, and `registry.ollama.ai` answers none
+  [V-live]. Every other path below `<root>` answers 404 `NAME_UNKNOWN`. `/v2/`, `/v2/_catalog` and `/v2/_token` on a bound host stay the
+  core's (R-OCI-003, [R-EP-022](../endpoints.md#r-ep-022--the-v2-of-a-host-bound-to-a-repository-of-a-format-that-declares-it)).
+- **Error shape.** The registry's: `{"errors":[{"code":…,"message":…,"detail":null}]}` with the codes and statuses of R-OCI-008
+  (`NAME_UNKNOWN`, `MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, `MANIFEST_INVALID`, `MANIFEST_BLOB_UNKNOWN`, `DIGEST_INVALID`, `SIZE_INVALID`,
+  `UNAUTHORIZED`, `DENIED`, `UNSUPPORTED`, `TOOMANYREQUESTS`, `UNAVAILABLE`). Ollama prints a refusal's body as it came, so the
+  `message` is a sentence a person reads: the malware gate's text, the reason of a 413, the key that is not registered (R-OLL-006).
+- A manifest answer carries `Content-Type` (the stored media type), `Content-Length` and `Docker-Content-Digest`; a blob answer
+  `Content-Type: application/octet-stream`, `Content-Length`, `Accept-Ranges: bytes`, `Docker-Content-Digest` and, on `GET`, the
+  `Location` of R-OLL-007.
+
+Acceptance criteria:
+
+- Kit (`formattest.Run`): the routes and their examples, the error shape (check 19), the fuzzed match.
+
+### R-OLL-004 · Manifests and model lists
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1).
+
+- **Types.** Accepted are `application/vnd.docker.distribution.manifest.v2+json` (a model) and
+  `application/vnd.ollama.manifest.list.v2+json` (a list). Any other type answers 400 `MANIFEST_INVALID`. The document's `mediaType`,
+  where present, must equal the type the request names (R-OLL-009) or that the remote read (R-OLL-012).
+- **The reader** is the format's own, on the platform's bounded JSON reader for untrusted input (`internal/formats/untrusted`, R-ARCH-028),
+  and as strict as R-OCI-013 step 3: one key twice, a key that differs only in case from one read, a document that is not UTF-8 or has data
+  after its value, and a size that is no plain integer are `MANIFEST_INVALID`; unknown fields, `from`, `name`, `runner` and `format`
+  are kept as they came. A body above 4 MiB answers 413 `SIZE_INVALID`; at most 1,024 layers or children.
+- **A model** has `schemaVersion` 2, a `config` and `layers`, each descriptor a valid digest, a non-negative integer `size` and a media
+  type in RFC 6838's form. Layer types are not restricted beyond that form: Ollama adds types (`draft`, `json`), and a stored model must
+  pull with the client that pushed it.
+- **A list** has `schemaVersion` 2 and `manifests`, each child a digest and a media type; a child has no `size`, and `runner` and
+  `format` are kept (Q-OLL-8). A child is a manifest that the client fetches as a blob of the name.
+
+Acceptance criteria:
+
+- Unit: a recorded manifest of `registry.ollama.ai` and one of Hugging Face's view are read with their layers and `from`; a list without
+  sizes is read; each strictness case of R-OCI-013 step 3 is refused; fuzz `FuzzManifest` on the reader.
+
+### R-OLL-005 · Storage layout, packages and the format's tables
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1).
+
+| Item path | Content | Path kind |
+|---|---|---|
+| `<name>/_manifests/sha256:<hex>` | a model or a list, the bytes as pushed or fetched; `media_type` its type | `Content` |
+| `<name>/_tags/<tag>` | the bytes of the manifest the tag names (the same blob) | `Metadata` |
+| `<name>/_blobs/sha256:<hex>` | a config, a layer, or a list's child | `Content` |
+
+- `_` starts no part of a name, so the layout never meets a name. A package is a name, a version a tag whose lead item is its tag
+  item (R-STOR-039). A blob is stored once, whatever names, repositories and formats hold it (R-STOR-005): the GGUF that a
+  Hugging Face remote, an Ollama remote and an OCI repository fetched is one object.
+- **Tables** (data port `internal/formatdata/ollama`, migration of OL-1):
+
+```sql
+CREATE TABLE ollama_manifests (
+  repo_id       bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
+  name          text COLLATE "C" NOT NULL CHECK (length(name) BETWEEN 3 AND 161),
+  digest        bytea NOT NULL CHECK (octet_length(digest) = 32),   -- the manifest item's blob_sha256
+  media_type    text NOT NULL CHECK (length(media_type) <= 255),
+  size          bigint NOT NULL CHECK (size >= 0),
+  content_size  bigint NOT NULL DEFAULT 0 CHECK (content_size >= 0), -- config and layers of a model
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (repo_id, name, digest)
+);
+
+CREATE TABLE ollama_references (
+  repo_id   bigint NOT NULL,
+  name      text COLLATE "C" NOT NULL,
+  manifest  bytea NOT NULL,
+  target    bytea NOT NULL CHECK (octet_length(target) = 32),
+  kind      text NOT NULL CHECK (kind IN ('blob', 'child')),        -- a config or layer; a list's child
+  runner    text CHECK (length(runner) <= 64),                      -- a child's runner and format, as the list names them
+  format    text CHECK (length(format) <= 64),
+  PRIMARY KEY (repo_id, name, manifest, target),
+  CHECK (kind = 'child' OR (runner IS NULL AND format IS NULL)),
+  FOREIGN KEY (repo_id, name, manifest) REFERENCES ollama_manifests (repo_id, name, digest) ON DELETE CASCADE
+);
+CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, target);
+```
+
+- The rows are written by the storage hooks in the transaction that writes the items, as the OCI format's are (R-OCI-007): `OnCommit`
+  for a push and a fill, `OnItemsRemoved` with `ItemsEvent.Cascade` for a removal (the tags of a removed manifest, a list's children and
+  blobs that no other manifest of the name references). They hold no blob reference; the items do. A list's child is recorded as
+  `child` when the list is committed and its own references when the child is (Q-OLL-8).
+- `ollama_tombstones` of R-OLL-020 belongs to the same migration.
+
+Acceptance criteria:
+
+- Unit with the kit's memory host: a push of a model writes its manifest row and one reference per blob; removing its last tag removes
+  the manifest and the blobs no other manifest of the name references, and keeps a shared one.
+
+### R-OLL-006 · The token handshake on a bound host
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-2; the key and the signed request in OL-P2).
+
+```mermaid
+sequenceDiagram
+  participant O as Ollama server
+  participant Q as Quader on <host>
+  O->>Q: GET /v2/team/model/manifests/1 (no credential)
+  Q-->>O: 401 Bearer realm="<base>/v2/_token",service="<host>",scope="repository:team/model:pull"
+  O->>Q: GET /v2/_token?nonce=…&scope=…&service=…&ts=… with Authorization: <public key>:<signature>
+  Note over Q: R-AUTH-050: ts window, nonce once, signature over the realm URL,<br/>the key by its hash, its owner's rights
+  Q-->>O: 200 {"token": "qdr_rgt_…", …}
+  O->>Q: GET /v2/team/model/manifests/1 with Bearer qdr_rgt_…
+  Q-->>O: 200 manifest
+```
+
+- A request on a bound host that needs a credential it lacks answers 401 with the challenge of R-OCI-004 step 1 (`realm` the bound
+  host's own `/v2/_token`, `service` the host, `scope` `repository:<name>:<actions>`), which Ollama reads: the realm's host is the
+  request's (R-OCI-004's realm rule) [V-code].
+- The token service takes Ollama's signed request (R-AUTH-050) and answers the registry token of R-OCI-005, named after the Ollama key
+  that signed it; its scope's name is resolved in the bound repository ([R-OCI-043](oci.md#r-oci-043--the-registry-roots-services-for-the-format-bound-to-a-host)).
+  A key Quader does not know answers 401 `UNAUTHORIZED` whose message names the key's fingerprint and says where a user adds it
+  (`/user-settings/ollama-keys`, R-UI-284).
+- A public repository is read without a challenge: Ollama's first request carries no credential, and an anonymous reader of a public
+  level is admitted (R-AUTH-037), so a public model needs no key. Everything else (a private or internal repository, every push) needs a
+  registered key.
+- A Quader token sent directly (`curl -u x:$TOKEN`, `Bearer qdr_pat_…`) is accepted below `<root>` as R-OCI-004 accepts it below `/v2/`.
+
+Acceptance criteria:
+
+- Integration (`ollamalocal`, OL-2): a request of a private repository answers the challenge; the signed request (built with a test key
+  as `auth.Sign` builds it) gets a token; the manifest answers with it; a key not registered gets 401 with the message; a public
+  repository's manifest answers without a challenge.
+
+### R-OLL-007 · Pulling a blob: its size, its body and the URL its parts read
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-2; the grant for a registry token's request in OL-P3).
+
+- `HEAD` answers 200 with `Content-Length` and no body. `GET` without `Range` answers 200 with the body and a `Location` header: the
+  absolute URL of the same blob on the response base URL (Q-OLL-5). `GET` with `Range: bytes=a-b` or `bytes=n-` answers 206 (R-STOR-012).
+- **The `Location` authorizes the parts.** Ollama sends the parts without `Authorization` to the `Location` [V-code], so:
+
+  | The `GET` was authenticated by | `Location` |
+  |---|---|
+  | a registry token (Ollama's) | the URL with a download grant bound to the Quader credential the token narrows, the Ollama key ([endpoints.md](../endpoints.md) R-EP-023) |
+  | a Quader token sent directly | the URL with a download grant bound to that token (R-EP-021) |
+  | a grant | the URL as requested, its grant included |
+  | nothing (a public repository) | the URL without a grant |
+
+- **The grant's life** is the route's own: 24 hours, never past the credential's expiry (`Route.DownloadGrantTTL`, R-EP-023, Q-OLL-6).
+  Ollama reuses one URL for every part and every retry of a download, which for a model of tens of gigabytes runs for hours; a grant that
+  ended inside a download would make the parts' bodies refusals, which Ollama writes into the file and finds only at the digest check
+  [V-code: `downloadChunk` reads the body whatever the status].
+- The `Location` of a request through a virtual repository names the virtual repository's blob (R-OLL-015).
+
+Acceptance criteria:
+
+- Integration (`ollamalocal`, OL-2): on a private repository, the recorded GGUF sequence (`HEAD`, the discovery `GET` with `Bearer`,
+  three ranged `GET`s without `Authorization` to its `Location`) reads a blob of 3 KiB whole; the same `Location` with another path,
+  after the key's revocation, or after 24 hours on a fake clock answers 401 `invalid_grant`; the recorded `transfer` sequence (a drained
+  `GET`, then a `GET` with `Bearer` and `Range: bytes=1024-`) reads it.
+
+### R-OLL-008 · Pushing blobs: the GGUF path, the tensor path and mounts
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1; the bound host's case in OL-2).
+
+Every blob upload is an upload session of the platform (R-STOR-011, `Host.Uploads()`), so it holds one part in the spool, whatever the
+blob's size (R-OLL-010).
+
+- **The GGUF path** [V-code `server/upload.go`]. `POST <name>/blobs/uploads/` opens a session: 202 with `Location` and
+  `Docker-Upload-Location` (both the session URL; Ollama reads the second first). `PATCH` appends at the offset `Content-Range:
+  <start>-<end>` names (a range that does not start at the received length answers 416); `X-Redirect-Uploads` is ignored and Quader never
+  answers 307. `PUT …?digest=<d>` with no body finalizes; `etag` is ignored. The answer is 201 with `Location` naming the blob and
+  `Docker-Content-Digest`.
+- **The tensor path** [V-code `transfer/upload.go`] (Q-OLL-7). `POST <name>/blobs/uploads/?digest=<d>` with no body: 201 when the name
+  already holds the blob (nothing is read), else 202 opening a session as above. `X-Content-Length`, where sent, is the declared length
+  (a declared length above the session's bound answers 413 at once). No `X-Direct-Upload-URL` is offered. A `POST ?digest=` **with** a
+  body is a monolithic upload as R-OCI-011 has it.
+- **Mounts.** `POST …/uploads/?mount=<d>&from=<ns>/<model>` links the blob when `<from>` is a name of the same repository that holds it
+  and the caller may read it (201); otherwise it opens a session (202), as R-OCI-012 does. A `from` that names no name (Ollama copies a
+  layer's `from`, which can be a file path of the machine that created the model [V-live]) opens a session.
+- A blob whose received bytes do not hash to the digest answers 400 `DIGEST_INVALID` and is not stored.
+
+Acceptance criteria:
+
+- Unit (kit memory host): the GGUF sequence with three `PATCH`es and a bodyless `PUT`; the tensor `POST ?digest=` for a held blob (201)
+  and a new one (202); a mount from a name of the repository (201) and from a path (202); a wrong digest (400).
+
+### R-OLL-009 · Pushing manifests, tags and model lists
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-1).
+
+`PUT <name>/manifests/<ref>` with `Content-Type` the manifest's type follows R-OCI-013 items 1 and 3 to 8 with the types of R-OLL-004:
+the coarse `deploy` check before the body, every config and layer stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise) with the
+size its descriptor names, the digest of the received bytes, a new or unchanged tag with `deploy`, a moved tag with `overwrite`, and
+one transaction for the manifest item, the tag item, the rows and the version.
+
+- **A list.** Each child must be stored under the name as a blob, and must read as a model whose config and layers are stored under the
+  name (`MANIFEST_BLOB_UNKNOWN` naming the child otherwise); the list's commit records each child as `child` and the child's own references
+  (Q-OLL-8). A child is never a version: the list's tag is.
+- A pushed tag writes `artifact.deployed`, a moved tag the event with `overwritten`, as R-OCI-034 has it for an image.
+
+Acceptance criteria:
+
+- Unit: a model whose layer is missing is refused; a list whose child is missing, or whose child names a missing layer, is refused; a
+  list with two children is stored with both children's references.
+
+### R-OLL-010 · Large models: what bounds a push and a fill
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built.** The bounds are the platform's, built by packages OM-P1 (a session's bound) and OM-P2 (a large fill staged) of
+[oci-models-plan.md](../../projektplan/plans/oci-models-plan.md); Ollama's case of them is tested in OL-2.
+
+| Ingest | Bounded by | With the defaults |
+|---|---|---|
+| A push of a blob (a session) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` ([storage.md](../storage.md) R-STOR-117) | 150 GiB: a push of `qwen3:235b`'s blob (132 GiB) is admitted, of `llama3.1:405b`'s (226 GiB) refused |
+| A remote's fill of a blob | the remote's `limits.maxArtifactBytes` (150 GiB, Q-OLL-11); a fill above one part is staged in the object store, not in the spool ([storage.md](../storage.md) R-STOR-118) | `qwen3:235b`'s blob is fetched on the chart's spools of 18 GiB (`packages`) and 3 GiB (worker) |
+
+- A push never holds a whole blob anywhere: a session stages its parts in the object store (R-STOR-011).
+- Neither does a fill above one part (`storage.uploads.part_size`, 16 MiB): it is staged as a session's request is, verified, then
+  finalized as a session (R-STOR-118); a fill of at most one part, a config or a text layer, is spooled as before (R-STOR-114).
+- The session's bound and the remote's limit are the same number by default, so a model one Quader takes another Quader's remote of it
+  fetches.
+- A refusal of either kind reaches Ollama as `<status>: <body>` with the message that names the limit and the value to raise (R-OLL-003).
+
+Acceptance criteria:
+
+- Integration (`ollamalocal`, OL-2; the session's bound itself is tested once in OM-P1): with `storage.upload.max_size` 1 KiB and
+  `storage.uploads.max_size` 64 KiB, an Ollama push of a blob of 8 KiB is stored and one that declares 128 KiB is refused 413 with the
+  message.
+- A fill's staging is tested once in OM-P2, for every format; Ollama's remote adds no case of its own.
+
+### R-OLL-011 · Remote repository: upstreams, presets and the remote's own key
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-3).
+
+- **Upstreams.** A remote's `url` is an Ollama registry: `https://registry.ollama.ai/` (the default preset), Hugging Face's Ollama view
+  `https://huggingface.co/` (R-OLL-014), another Quader's Ollama repository by its bound host, or any registry that speaks the protocol of
+  the client facts above.
+- **The remote's key** (Q-OLL-10). Every Ollama remote has an ed25519 key of its own, generated in the transaction that creates the
+  remote and stored with its private key sealed by the stored-secret key ring (R-ARCH-021), as a Terraform repository's signing key is
+  ([formats/terraform.md](terraform.md) R-TF-008): the table `ollama_remote_keys` (`repo_id`, `public_key`, `private_key` sealed,
+  `created_at`), `secrets.Register("ollama_remote_keys", "repo_id", "private_key")`. When the upstream answers 401 with a Bearer challenge
+  whose realm's host is the upstream's, the remote signs the token request as Ollama does (R-AUTH-050's form) and uses the token; it never
+  signs for a realm on another host. The remote's details show the public key in the form `ssh-ed25519 AAAA…`, with a copy action and the
+  sentence that it is added at the upstream to read private models there (`https://ollama.com/settings/keys` for `registry.ollama.ai`, a
+  user's Ollama keys at another Quader, R-UI-284; a service account holds none yet, R-AUTH-049).
+- `registry.ollama.ai` answers a request that is not Ollama's without a challenge [V-live]; the key keeps a remote working if it starts
+  to challenge every request [I].
+- The remote sends `Accept: application/vnd.ollama.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json` and
+  Quader's own `User-Agent`.
+
+Acceptance criteria:
+
+- Integration (`ollamaremote`, OL-3): a remote created from the preset holds a key whose public half the API answers and whose private
+  half is sealed; a stub that challenges every request gets the signed token request, verifies it with that public key, and the manifest
+  is fetched; a challenge whose realm is on another host is not followed (502 `upstream_auth_failed`).
+
+### R-OLL-012 · Remote repository: manifests and lists by tag
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-3).
+
+- **The media type** (Q-OLL-12). The answer's `Content-Type`, where it is one of the two types of R-OLL-004; where it is
+  `application/json` (with any parameters), the document's `mediaType`; otherwise the fill is refused as `upstream_invalid`. The bytes
+  are stored as they came, the digest is their SHA-256: `registry.ollama.ai` sends no `Docker-Content-Digest` [V-live], and Ollama
+  hashes the bytes itself.
+- A manifest by tag is a metadata entry with the remote's metadata period; its revalidation is a `GET` (the upstream sends no digest
+  header to compare with a `HEAD`), and a changed digest stores the new manifest and moves the tag. A manifest by digest is immutable.
+- **A list** is stored with its children recorded as `child`; a child is fetched when a client asks for it as a blob and recorded with
+  its references then (Q-OLL-8). A remote's background download of a probed list (R-OLL-016) fetches every child and its blobs.
+- A manifest whose config or layer the upstream does not serve is still stored: its blobs are fetched when asked (R-OCI-022's rule).
+
+Acceptance criteria:
+
+- Integration (`ollamaremote`): through `ollamastub`, a manifest labelled `application/json` is stored with the type its document names
+  and served with it; a list's child is served as a blob and recorded; a tag moved at the stub is served moved after the period.
+
+### R-OLL-013 · Remote repository: blobs
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-3).
+
+- A blob is fetched through the upstream's redirects (R2, the Hub's `resolve` and its CDN), which receive no credential (R-REPO-039),
+  verified against the digest of its address before its last byte leaves (`DigestAddressed`, `VerifyAnnouncedDigests`, R-REPO-078 rule
+  2), and stored once.
+- **Ollama's parts on a cold blob.** The discovery `GET` leads the fill and gets its headers and `Location` as soon as the upstream
+  answered; Ollama closes its body and sends its ranges, each of which waits for the whole blob to be stored (R-REPO-025,
+  [H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)); Ollama retries a
+  stalled part every 30 seconds without limit, so the pull completes once the fill is stored [V-code, I].
+- The bounds of R-OLL-010 apply; a refusal names the remote's limit.
+
+Acceptance criteria:
+
+- Integration (`ollamaremote`): a blob the stub serves through a 307 to a second stub host is fetched without the remote's token at the
+  second host, verified, and served; one wrong byte is never stored; a blob above the remote's limit is refused before its first byte.
+
+### R-OLL-014 · The Ollama view of Hugging Face
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-3).
+
+Hugging Face serves an Ollama registry of its GGUF repositories, built on the fly (`hf.co/<org>/<repo>:<quant>`). Quader reaches it as an
+**Ollama remote with the preset `huggingface-gguf`** (`https://huggingface.co/`), not as a view of a Hugging Face remote (Q-OLL-9,
+[formats/huggingface.md](huggingface.md) Q-HF-59).
+
+- A user writes `ollama pull <host>/<org>/<repo>:<quant>` against the host bound to that remote (`<quant>` such as `Q4_K_M`; `latest`
+  is the Hub's default quantisation).
+- What hf.co builds is passed through: the manifest (labelled `application/json`, R-OLL-012), the template, the params and the config it
+  generates, which answer 200 with a `Location` of their own that Quader does not keep, and the GGUF, which redirects to `resolve` and the
+  CDN (R-OLL-013). Quader builds nothing: the conversion of a chat template into Ollama's template is the Hub's.
+- The GGUF's digest is its LFS SHA-256, so a file that a Hugging Face remote stored and the layer that this remote stores are one object
+  [V-live, R-STOR-005].
+- A private Hugging Face repository is not read ([H-3113](#h-3113--a-private-model-of-hugging-face-is-not-read)).
+
+Acceptance criteria:
+
+- Integration (`ollamaremote`): the stub's Hugging Face shape (a manifest as `application/json`, a generated template answered 200 with
+  `Location: ?__sign=…`, the GGUF through two redirects) pulls through a remote of the preset's shape.
+- Not in CI: one pull of `bartowski/SmolLM2-135M-Instruct-GGUF:Q4_K_M` (105 MB) through a remote of the real preset, by hand at the
+  package's end, its result written into the plan.
+
+### R-OLL-015 · Virtual repository: resolution and pushes
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-4).
+
+- A manifest by tag is answered by the first member in the order that has it (R-REPO's resolution; a refusal of a gate ends the walk,
+  R-MAL-018); a manifest by digest and a blob by the first member that holds them, so a model's blobs come from the member that served
+  its manifest when no member before it holds them.
+- Pushes go to the deploy target (R-REPO-021): blob sessions, mounts and manifests, as R-OCI-028 has them. Without a deploy target a
+  write is refused by the decision point (`DENIED`).
+- One host bound to a virtual repository that holds a local repository and the remotes gives a team one address for every model it
+  pulls and pushes (Q-OLL-4).
+- The `Location` of a blob names the virtual repository's URL; its grant is bound to the caller's credential and decided at use on the
+  virtual repository.
+
+Acceptance criteria:
+
+- Integration (`ollamavirtual`, OL-4): a model in the local member and another through the remote member are pulled through the virtual
+  repository's bound host; a push through it lands in the deploy target; without one it is refused.
+
+### R-OLL-016 · The upstream catalogue, probes and what one download is
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-3).
+
+- **Catalogue** (R-CUR-007, Q-OLL-13): the lookup by exact name; no search (`NoSearch`: "registry.ollama.ai and Hugging Face's Ollama
+  view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
+  model at once). A package's versions are the tags the remote holds and, for a filter text that is a tag, that tag when the upstream
+  has it (one manifest request). Sizes are `perVersion`: a tag's size is its layers' sum, read from its manifest. No tag is scraped from a
+  web page.
+- **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
+  and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning).
+- **One download** is one tag pulled with its blobs (`DownloadUnitImage`, R-OPS-049); the data port resolves a blob's digest to the
+  tags whose manifests name it, as the OCI data port's `DownloadVersions` does.
+- **Version canon:** a tag in lower case.
+
+Acceptance criteria:
+
+- Kit check 22 with the catalogue fixture recorded from the stub; unit `TestR_REPO_065_WhatAProbeOfOllamaIs` and
+  `…IsThroughAVirtualRepository`.
+
+### R-OLL-017 · Scans: the malware gate and the model check, never the image scanner
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-2).
+
+- **Malware** ([malware-scanning.md](../malware-scanning.md) R-MAL-045): every blob, a config, a layer, a list's child, has its verdict;
+  `GET` and `HEAD` of a blob and of a manifest by digest are gated, a manifest by tag is not. A GGUF layer (`model`, `projector`,
+  `adapter`, `draft`) is read by the model check (R-MAL-044: the GGUF header, every key and tensor info), so a GGUF above ClamAV's limits
+  that the check reads whole is `clean` by `malware-model-check`; the text layers (`template`, `system`, `license`, `params`,
+  `messages`) and the config go to ClamAV. A `tensor` layer is checked as R-MAL-044 reads its content.
+- **Vulnerabilities.** A model is never sent to the image scanner: the scanner takes manifests of repositories of the format `oci`
+  (R-VULN-033), and an Ollama repository is not one. Every Ollama version is `not_covered`.
+
+Acceptance criteria:
+
+- Integration (`ollamalocal`, OL-2, the malware scanner's stand-in in process as the area `malware` runs it): a pushed model whose
+  template layer is the EICAR stand-in serves its manifest and refuses that blob 403 `DENIED` with the text; the GGUF layer gets the
+  model check's verdict; no `vuln_image_scan` row is written for the push.
+
+### R-OLL-018 · A model on the package screens
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-5).
+
+A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
+R-UI-283).
+
+| Where | What |
+|---|---|
+| The version's head | the tag and the total size; the facts line of the platform's block of a model's facts ([api-and-ui.md](../api-and-ui.md) R-UI-287): parameters (`model_type`, such as `8.0B`), quantisation (`file_type`, such as `Q4_K_M`), format (`model_format`, `gguf`), architecture (`model_family`), each where the config names it |
+| Sections | the template, the system prompt, the parameters (`params`, as a table of its JSON members), the licence (each layer's text); a model list's children by runner and format |
+| Commands | `ollama pull <host>/<name>:<tag>` (and `ollama run`), with the bound host the setup names (R-OLL-019) |
+| Details | the model's other facts (the capabilities, such as `completion`, `tools`, `vision`, `thinking`; the context length where the config names one; the families; the minimum Ollama version, `requires`); the manifest's digest, each layer's media type, size and digest |
+
+- The facts are the version's `metadata.modelFacts` (R-UI-287), read from the config blob (at most 64 KiB) when the page is shown, and the
+  sections from the text layers (each shown up to 256 KiB, a longer one says so and links its download), through the blob store
+  (Q-OLL-14); nothing of them is stored in a table.
+- A model of a remote shows the same once its manifest is stored; before that, the catalogue's lookup (R-OLL-016).
+
+Acceptance criteria:
+
+- Web unit tests of the version page with a model and a list; renders of the version page in both schemes, wide and narrow, with
+  realistic facts (render check `hash-primary` passes).
+
+### R-OLL-019 · Client setup: the snippets and the guide
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-5).
+
+The setup screen of a repository (R-UI's setup, `formats.Setup`) shows, with the bound host of the repository filled in:
+
+```shell
+# Pull (a public repository needs nothing else)
+ollama pull ollama.quader.example.com/library/llama3.2:3b
+
+# A private repository or a push: add the Ollama server's public key under User settings, Ollama keys (once per server)
+cat /usr/share/ollama/.ollama/id_ed25519.pub   # Linux service; macOS: ~/.ollama/id_ed25519.pub
+
+# Push a model of the server under the repository's host
+ollama cp llama3.2:3b ollama.quader.example.com/team/llama3.2:3b
+ollama push ollama.quader.example.com/team/llama3.2:3b
+```
+
+*(example; `ollama.quader.example.com` the bound host)*
+
+- **Where the key lives**, per installation, from Ollama's FAQ [V-doc]: `~/.ollama/id_ed25519.pub` (macOS),
+  `/usr/share/ollama/.ollama/id_ed25519.pub` (Linux service), `C:\Users\<username>\.ollama\id_ed25519.pub` (Windows), `/root/.ollama/…`
+  in the container image. It is the key of the server process, not of the user who types `ollama`.
+- **A private network.** When the bound host resolves to an address that is not public, the screen says that Ollama refuses to read
+  a model's file from it unless a proxy applies, and shows how the server gets `HTTPS_PROXY` (and that the host must not be in
+  `NO_PROXY`): `systemctl edit ollama.service` with `Environment="HTTPS_PROXY=http://proxy.example.com:3128"` (Linux),
+  `launchctl setenv HTTPS_PROXY …` and a restart of the app (macOS), the user's environment (Windows), `-e HTTPS_PROXY=…` (container)
+  ([H-3110](#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull)). Whether the host is private is the screen's
+  question to the server, which resolves it.
+- **No bound host.** The screen says that Ollama reaches a repository only through a host bound to it, names the `host_roots` value an
+  administrator adds, and shows no command.
+- A remote's screen also shows the remote's public key (R-OLL-011) in its details.
+
+Acceptance criteria:
+
+- Unit `TestR_OLL_019_*` of the setup data; the guide's page; the manual's setup shot pair; renders of the setup with and without a
+  bound host, public and private.
+
+### R-OLL-020 · Deletion, and Ollama data in backups and restores
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-7).
+
+- A version (a tag) or a manifest is deleted through the management API and the screens (R-STOR-018); no Ollama command deletes on a
+  registry. The hooks remove what no other manifest of the name references (R-OLL-005).
+- R-OCI-033 applies with the format's names: `ollama_manifests`, `ollama_references` and `ollama_tombstones` have the backup export
+  class `data`; the deletion of a manifest writes `ollama.manifest.deleted` into the revocation journal; the replay withholds a manifest
+  the restored repository holds (`ollama_tombstones`), its serve check answers `MANIFEST_UNKNOWN` and its blobs that no kept manifest
+  references `BLOB_UNKNOWN`, a push of the withheld digest answers 409 `DENIED`, and `quader admin ollama reinstate <p>/<r>
+  <name>@<digest>` is the way back. A deleted model does not come back with a restore.
+
+Acceptance criteria:
+
+- Integration (`ollamalocal`, OL-7): a model deleted after the snapshot is withheld after the restore's replay and reinstated by the
+  command.
+
+### R-OLL-021 · Test suites and their cost
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages OL-1 to OL-7).
+
+| Tier | What | Data | Seconds [I] |
+|---|---|---|---|
+| Unit (`internal/formats/ollama`, `internal/formatdata/ollama`) | grammar, routes, the reader, hooks, the push sequences on the kit's memory host, probes, the setup data | recorded manifests of a few KB; blobs of bytes | 10 package seconds |
+| Kit | `formattest.Run` with the format's fixtures (checks 11, 18, 19, 22, 24) | fixtures | 0.1 |
+| Integration (`test/integration/ollamalocal`, `ollamaremote`, `ollamavirtual`, one shard) | R-OLL-006 to R-OLL-017 and R-OLL-020 against the stack and `test/ollamastub` in process | blobs of bytes to 8 KiB; declared sizes for the bounds | 35 |
+| e2e (`e2e (ollama)`) | `ollama pull` through a remote with `HTTPS_PROXY`, `ollama cp` and `ollama push` to a local repository with the pod's key registered, `ollama pull` of the pushed model through a virtual repository (Q-OLL-15) | a model of a 128-byte GGUF and three text layers | the set about 30 s; the leg about 10 minutes in CI and in the nightly |
+| Renders | the creation forms, the model's version page, the setup, the user's Ollama keys | one model with a list | 16 tests |
+
+Every behaviour is tested once at the cheapest tier: the protocol sequences that no stock client sends in CI (the tensor push, a list,
+the parts after a revocation) are recorded sequences in the integration tier; the e2e set is the one place the real client meets the
+handshake, the grant and the public-address rule.
+
+## Test plan
+
+The tiers, data and cost are R-OLL-021's; the plan states each package's share and what it adds to every leg
+([ollama-plan.md](../../projektplan/plans/ollama-plan.md#what-it-costs-in-ci)).
+
+## Changes to other pages
+
+Made in this change: R-EP-022, R-EP-023, Q-EP-108 to Q-EP-110, H-3116 and the host-roots table's row ([endpoints.md](../endpoints.md)); R-OCI-043 and Q-OCI-284
+([formats/oci.md](oci.md)); R-AUTH-049, R-AUTH-050, Q-AUTH-681 to Q-AUTH-683 and H-3117 ([identity-and-authentication.md](../identity-and-authentication.md));
+the session bound's default of 150 GiB in R-STOR-117 and Q-STOR-710 ([storage.md](../storage.md)), R-OCI-051 and Q-OCI-305
+([formats/oci.md](oci.md)) and ADR-390, with this page named in R-STOR-118 and R-UI-287; R-UI-284 and Q-UI-1981
+([api-and-ui.md](../api-and-ui.md)); R-MAL-045 ([malware-scanning.md](../malware-scanning.md)); Q-HF-59 and the Deferred line
+([formats/huggingface.md](huggingface.md)); H-3118 ([bastion.md](../bastion.md)); the presets' rows in R-REPO-062's table; ADR-380 to
+ADR-383; the page's row in
+[spec/README.md](../README.md). Made by the packages that build L2 (the plan's checklist): the format's rows in R-OPS-049's table,
+R-REPO-065's probe table, R-SIG-063's table, R-ARCH-003's tree, and the client-facing tables of the README.
+
+## Deferred
+
+The Ollama client's `ollama run` against Quader (it reads the stored model, which the pull's digest check already proved); an Ollama
+registry's web API of ollama.com (search, a model's page, `ollama signin`); a Bastion serving Ollama clients ([H-3118](../bastion.md#h-3118--a-bastion-does-not-serve-ollamas-bound-v2));
+a mirror pass over a whole upstream namespace (no upstream lists its tags).
+
+## Security notes
+
+- **The key is the credential.** Quader stores only the public half of an Ollama key; the private half stays on the Ollama server. A key
+  acts with its owner's rights within its scope, like a personal access token, and is revoked the same way (R-AUTH-049). Whoever can
+  read `id_ed25519` of an Ollama server acts as that key's owner at Quader, as at ollama.com.
+- **A blob's `Location` is a bearer URL for 24 hours** (R-EP-023): anyone who obtains it reads that one blob with the key's rights until
+  it ends or the key is revoked; Ollama's server log can hold it, as Go's errors print a URL with its query [I]
+  ([H-3116](../endpoints.md#h-3116--a-blobs-grant-is-a-bearer-url-for-24-hours)).
+- The remote's private key is sealed with the stored-secret key ring and is used only to sign a token request to its own upstream's
+  host (R-OLL-011).
+- Model files are the upstream's or the pusher's content: the template, the system prompt and the licence are shown as text and never
+  run by Quader; a GGUF is checked by the model check (R-OLL-017). Ollama's `from` of a layer can name a file path of the machine that
+  built the model; it is stored as it came and shown nowhere.
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-OLL-1 · A format of its own, on the platform's registry services, reading its manifests itself
+
+Status: **Decided by the development agent** on 2026-12-11, planning L2 — selected from the options below; it stands until the owner
+objects.
+
+Context: FULL.md's L2 names Ollama "a format of its own on the OCI format's internals (its manifest parser, blob store, upload sessions
+and remote engine)". The OCI format's manifest reader (`internal/formats/oci/manifest`) imports `oci/rows` and reads image configs and
+Helm charts; a format may not import a sibling's tree (R-ARCH-008, `formatAllowed` of
+[imports.go](../../../internal/archtest/imports.go)). The blob store, upload sessions, the remote engine, the token service, registry
+tokens, the enforcement point below `/v2/` and bound hosts are the platform's, no format's.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A mode of the OCI format | Ollama's routes and names inside `internal/formats/oci` | One package | The OCI format's tables, its image scanning (keyed on the format `oci`), its screens and its e2e leg all meet Ollama; five protocol differences become branches in a P1 format's hot path |
+| (b) A format of its own on the platform's services, with its own reader of its manifests (chosen) | `internal/formats/ollama` with about 200 lines that read Docker schema 2 and the list on `internal/formats/untrusted` | No exception to R-ARCH-008; no edit of the OCI format; the image scanner never sees a model by construction; a constant addition to tests | The schema's reading exists twice, both on the same bounded reader |
+| (c) As (b), importing the OCI reader through an allowlist entry | One reader | Shared hardening | A sibling import against R-ARCH-008's grain, with `oci/rows` behind it; L4 edits the same reader in parallel |
+| (d) As (b), the reader moved to a neutral leaf first | One reader in the right place | Clean | A refactor of a built P1 format and every importer, in parallel with L4 |
+
+**Choice:** (b). **Rationale:** what Ollama shares with OCI that is worth sharing is already the platform's; the schema reading is the small
+part, and keeping it apart leaves L4 and the OCI format untouched. **Applied in the spec:** R-OLL-001, R-OLL-004; ADR-380.
+
+### Q-OLL-2 · An Ollama client reaches a repository only through a host bound to it
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A bound host per repository, `/v2/` there the format's (chosen) | Ollama's grammar has exactly a namespace and a model; the upstream's namespace (`library`, a Hub organization) stays as written | An administrator binds a host per repository Ollama uses; a virtual repository makes it one per team (Q-OLL-4) |
+| (b) Path mode, the namespace carrying `<p>--<r>` | No binding | A name no person writes; the upstream's namespace is lost |
+| (c) A host bound to a project, the namespace a repository key | One host per project | A remote of `registry.ollama.ai` needs `library`, a Hugging Face remote the organization: both lost |
+
+**Choice:** (a). The path `/api/ollama/<p>/<r>/v2/` stays for tools and tests (INV-6). **Applied in the spec:** R-OLL-001; R-EP-022.
+
+### Q-OLL-3 · Names and tags are folded to lower case; the upstream is asked as the client wrote them
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Folded for storage and decisions, the first spelling shown, the request's spelling sent upstream (chosen) | Ollama treats `Llama3:8B` and `llama3:8b` as one model; a pattern or claim matches every spelling; the Hub answers its canonical case without a redirect | The screens keep one more property |
+| (b) Stored as written | Nothing to fold | Two spellings make two packages that Ollama sees as one |
+| (c) Folded, and sent upstream folded | Simplest | Every request to the Hub costs a redirect, and a registry that compares with case would miss |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-002.
+
+### Q-OLL-4 · All three classes in L2
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+Context: each repository an Ollama client uses needs a host an administrator binds (`host_roots` is the endpoint's configuration, R-EP-006).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Local, remote and virtual (chosen) | One bound host per team serves its own models and every upstream it reads; the virtual class's resolution and deploy target are the platform's | About 1.5 builder-days (OL-4) |
+| (b) Local and remote; virtual later | Smaller | A team needs a host per remote and one for its own models, each an administrator's change |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-001, R-OLL-015.
+
+### Q-OLL-5 · A blob's GET answers 200 with its body and a Location that authorizes the parts
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 200, the body, and `Location` naming the same blob with a grant (chosen) | Every client gets the blob from one `GET`; Ollama finds its `Location` [V-code]; the Hub answers its generated blobs the same way [V-live] | Ollama closes the body unread: what the replica sent before the close is spent ([H-3111](#h-3111--a-tensor-models-blob-is-read-twice)) |
+| (b) 307 to the grant URL, which answers 200 | A clean redirect | Ollama follows a same-origin redirect and then needs a `Location` on the 200 anyway; one more round trip |
+| (c) 307 to a signed link of the object store (R-STOR-070) | No replica in the data path | Needs the switch, a public bucket, no encryption and no Bastion; its life is at most an hour (R-STOR-070) |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-007; ADR-383.
+
+### Q-OLL-6 · The grant of a blob lives 24 hours
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+Context: Ollama reuses one URL for every part and retry of a blob; a part stalled for 30 s is retried without limit; a part whose
+answer is a refusal is written into the file and found only at the digest check [V-code].
+
+| Option | For | Against |
+|---|---|---|
+| (a) 24 hours, never past the credential's expiry, decided at every use (chosen) | Outlives the download of the largest model at modest speed; `registry.ollama.ai`'s R2 links live as long (86,400 s) [V-live]; a revoked key ends it at once | A bearer URL of one blob for a day (H-3116) |
+| (b) `server.download_grant_ttl` (300 s, at most 3,600 s) | One rule | A download that runs longer fails at its end with a digest mismatch, and Ollama starts it again |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-007; R-EP-023; ADR-383.
+
+### Q-OLL-7 · The tensor path's bodyless POST opens a session
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `POST ?digest=` with no body: 201 when held, else 202 and a session; with a body: monolithic (chosen) | What `transfer/upload.go` expects [V-code]; the OCI rule for a body stays | The format's handler tells the two by the body |
+| (b) As R-OCI-011: monolithic always | One rule | Every tensor push fails with a digest mismatch of the empty body |
+
+**Choice:** (a). No `X-Direct-Upload-URL`: Quader has no second upload host. **Applied in the spec:** R-OLL-008.
+
+### Q-OLL-8 · A model list's children are blobs, recorded at the list's commit
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A child is a blob item of the name; the list records it as `child`, the child's commit its own references (chosen) | Ollama pushes and fetches children as blobs [V-code]; one item per child; the cascade removes a child with its last list | A child is read twice at a local push: as a blob and as a model |
+| (b) A child is a manifest item | The OCI shape | Ollama asks `/blobs/<digest>` for it; a second address per child |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-004, R-OLL-005, R-OLL-009, R-OLL-012.
+
+### Q-OLL-9 · The Ollama view of Hugging Face is a preset of the Ollama remote
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` (chosen) | What the Hub builds is passed through: its template conversion, params and quantisation choice; nothing to build in Quader; the GGUF is one object with the Hugging Face remote's | Two remotes when a team wants both clients |
+| (b) A view of Quader's Hugging Face remote, building Ollama manifests from stored GGUF files | One remote | Quader would rebuild the Hub's conversion of a chat template into Ollama's, its choice of the default quantisation and its params, and track them as they change |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-014; [formats/huggingface.md](huggingface.md) Q-HF-59.
+
+### Q-OLL-10 · A remote holds an ed25519 key of its own, generated at its creation
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Generated in the creation's transaction, sealed, its public half shown (chosen) | Private models at ollama.com and a remote of another Quader work by registering one shown key; nothing to type | A sealed row per remote |
+| (b) An uploaded private key | An existing account's key | A secret pasted into a form; the plain path gets a step |
+| (c) No key | Nothing to build | A private upstream model is unreachable, and a remote stops if the upstream starts to challenge every request |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-011.
+
+### Q-OLL-11 · A remote's artifact limit is the session bound's 150 GiB
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 161,061,273,600 bytes, 150 GiB, the default of `storage.uploads.max_size` and of the OCI remote ([storage.md](../storage.md) Q-STOR-710, [oci.md](oci.md) Q-OCI-305) (chosen) | One number both ways: a model one Quader takes, another Quader's remote of it fetches; admits `qwen3:235b` (142 GB) and refuses `llama3.1:405b` (243 GB) and `deepseek-r1:671b` (404 GB), each an administrator's deliberate choice [V-live sizes] | Three times the Hugging Face remote's 50 GB |
+| (b) 100 GB | A round number above `gpt-oss:120b` (65 GB) | Refuses `qwen3:235b`, which a push of the same Quader takes |
+| (c) 50 GB, as Hugging Face | One value with that remote | Refuses `gpt-oss:120b`, a model a plain user pulls |
+| (d) 500 GB | Everything of the library | One click fills hundreds of GB of storage; above what a push takes |
+
+**Choice:** (a), a value in the field (ADR-358). **Applied in the spec:** R-OLL-001, R-OLL-010.
+
+### Q-OLL-12 · A remote reads a manifest's type from its document when the upstream labels it JSON
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Content-Type` when it is a manifest type, the document's `mediaType` when it is `application/json`, else refused (chosen) | The Hub's view labels its manifests `application/json` [V-live]; Ollama itself reads the document | — |
+| (b) `Content-Type` only | Strict | The Hub's view is unusable |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-012.
+
+### Q-OLL-13 · An upstream's tags are looked up by name
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The held tags, and a tag the person types, looked up with one manifest request (chosen) | No upstream lists tags [V-live]; one request per question | A person must know a tag ([H-3114](#h-3114--an-upstreams-tags-are-not-listed)) |
+| (b) Read the tags from ollama.com's web pages | A list | A page is no API: it changes without notice, and it exists for one upstream |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-016.
+
+### Q-OLL-14 · A model's facts are read from its config and text layers when shown
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read from the blob store when the page is shown, bounded (chosen) | No column, no migration when Ollama adds a field; the OCI format reads an image's config the same way (R-OCI-040) | A read of up to five small blobs per version page |
+| (b) Columns written at the commit | One read | A migration per new fact; a remote's rows need a backfill |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-018.
+
+### Q-OLL-15 · The e2e set: `ollama pull`, `ollama cp` and `ollama push`, through a proxy, no `ollama run`
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+Context: the cluster's Quader resolves to a private address, so Ollama reads a GGUF from it only through a proxy (H-3110).
+
+| Option | Cost [I] | For | Against |
+|---|---|---|---|
+| (a) Pull through a remote, `cp` and push to a local repository, pull of it through a virtual repository; the server with `HTTPS_PROXY` to a CONNECT proxy of the test upstream (chosen) | The set about 30 s, a 128-byte GGUF | The real client meets the handshake, the grant, the parts and the public-address rule once each, on the path the setup screen documents | A proxy in the cluster's test upstream |
+| (b) As (a), with `--insecure` instead of a proxy | As (a) | No proxy | `--insecure` makes the registry `http://`, a path no installation uses |
+| (c) As (a), and `ollama run` of a real small model | Proves loading | 271 MB for `smollm2:135m`, CPU minutes; the digest check already proves the bytes |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-021.
+
+### Q-OLL-16 · The client image carries the release's `ollama` binary alone
+
+Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `bin/ollama` out of the release's `ollama-linux-<arch>.tar.zst`, pinned with its SHA-256 from `sha256sum.txt`, on a slim base (chosen) | The released binary, verified; an image of about 100 MB [I] | A cache miss downloads 1.7 GB (amd64) once [V: the release's assets] |
+| (b) `go build` of the pinned commit | The source | CGO and C++ for minutes on every cache miss; a build that is not the release's |
+| (c) The `ollama/ollama` image | Nothing to build | GPU libraries of gigabytes in a leg that runs no model |
+
+**Choice:** (a); the builder measures (b) and takes it if its cache miss is cheaper. **Applied in the spec:** R-OLL-021.
+
+## What this does not cover
+
+### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
+
+Component: Ollama's GGUF download (R-OLL-007). Subject: every installation whose bound host resolves to an address that is not public.
+Live. Ollama checks the `Location` of a blob and every part against public addresses, and exempts the registry's own host only from the
+first requests [V-code]; it reads a GGUF from such a Quader only when its `HTTPS_PROXY` applies to the host or with `--insecure`, which
+makes the registry `http://`. A client older than the change of 2026-10-16 (#19065) has no proxy exemption [V-code, commit log]. Quader
+cannot answer differently: every answer it could give names its own host. The setup screen says so (R-OLL-019). What makes it real: an
+Ollama server without a proxy in the same network as a Quader that is not on public addresses.
+
+### H-3111 · A tensor model's blob is read twice
+
+Component: Ollama's `transfer` download (R-OLL-007). Subject: a tensor model, a list's child, the config of a `requires` check. Live with
+the first such model. `resolve` drains a 200's body before it reads the blob again with a range; only a redirect to another host avoids it,
+and Quader redirects nowhere (Q-OLL-5). A GGUF's discovery likewise costs what the replica sent before Ollama closed the body. What makes
+it real: tensor models of several GB; each costs twice its size in egress and in the replica's reads.
+
+### H-3112 · Ollama prints only the status for a blob refused at its `HEAD`
+
+Component: the malware gate on a blob's `HEAD` (R-OLL-017). Subject: a user pulling a model with a blob the gate refuses or holds. Live
+under the gate. Ollama's first request for a blob is a `HEAD`, whose answer has no body, so the pull ends with `403:` or `503:` and no
+reason; the screens show it. What makes it real: an infected or pending layer.
+
+### H-3113 · A private model of Hugging Face is not read
+
+Component: the Hugging Face preset (R-OLL-014). Subject: a team whose GGUF repositories on the Hub are private. Live. The Hub challenges
+with a realm on another host, which Ollama refuses (#15661, open) and Quader's remote refuses by the same rule (R-OLL-011); the remote's
+key is an Ollama key, not a Hub account. What makes it real: private GGUF repositories; the Hugging Face format reads them with a token
+(formats/huggingface.md R-HF-009).
+
+### H-3114 · An upstream's tags are not listed
+
+Component: the upstream catalogue (R-OLL-016). Subject: a person browsing a remote. Live. No upstream answers a tags list or `/v2/`
+[V-live], so the catalogue shows the tags the remote holds and finds another only when it is typed; no mirror pass can walk a namespace.
+What makes it real: browsing ollama.com's library from Quader instead of its website.

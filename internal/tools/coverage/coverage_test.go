@@ -275,8 +275,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1521 since a hash is a detail (R-UI-283, one P1 requirement of UI-HASH; the owner, 2026-12-11): 1520 + 1.
 		// 1532 since model artifacts in the OCI format are specified (R-OCI-047 to R-OCI-052, R-STOR-117, R-STOR-118, R-MAL-046,
 		// R-VULN-059, R-UI-287; two P1 and nine P2 requirements of FULL.md L4): 1521 + 11.
-		if len(m.Reqs) != 1532 || count[prioMVP] != 753 || count[prioP1] != 685 || count[prioP2] != 93 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1532 (753, 685, 93)",
+		// 1560 since Ollama models are specified (L2 of block L: R-OLL-001 to R-OLL-021, and on the owning pages R-EP-022, R-EP-023,
+		// R-OCI-043, R-AUTH-049, R-AUTH-050, R-UI-284 and R-MAL-045; all P2): 1532 + 28.
+		if len(m.Reqs) != 1560 || count[prioMVP] != 753 || count[prioP1] != 685 || count[prioP2] != 121 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1560 (753, 685, 121)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

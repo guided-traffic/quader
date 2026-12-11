@@ -18932,3 +18932,16 @@ overdue or lost one within the rule's days. What is left, per case:
 - **Other readers of the last download.** A sweep that removes content by `last_download_at` on its own (outside the cleanup rules) takes
   the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
 - A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).
+
+### H-3118 · A Bastion does not serve Ollama's bound `/v2/`
+
+Stage: R-BAS-057, a request below `/v2/` on a Bastion's host whose binding names a repository of a format that declares `BoundRegistry`
+([endpoints.md](endpoints.md) R-EP-022). Subject: Ollama clients ([formats/ollama.md](formats/ollama.md) R-OLL-001).
+
+Dormant until the Ollama format is built (package OL-P1) and a Bastion's host is meant to serve Ollama clients. The handshake names a host's
+binding for the registry root's format alone (`bastionBoundRepository` of [wire_bastion.go](../../internal/app/wire_bastion.go)), so the
+Bastion reads `/v2/team/model/manifests/1` in the OCI format's path mode, as the image of project `team`, repository `model`
+(`classify` of [family.go](../../internal/bastion/engine/family.go)), which the main installation does not serve as the Ollama model: the
+client gets an error, never another repository's content the caller may not read [I: read in the code, not run]. The main installation's
+hosts serve Ollama. What closes it: the binding's format in the handshake (Q-BAS-562 (b)), the Bastion's classification of a bound
+format's `/v2/`, the token handshake of R-AUTH-050 passed to the main installation, and a case of the Bastion's tests.

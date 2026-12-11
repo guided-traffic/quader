@@ -29,7 +29,7 @@ flowchart LR
     K["push: kit<br/>100 MiB PATCH chunks"]
     F["fill: Docker Hub ai/<br/>through the preset"]
   end
-  P --> S["upload session<br/>storage.uploads.max_size 128 GiB<br/>(OM-P1)"]
+  P --> S["upload session<br/>storage.uploads.max_size 150 GiB<br/>(OM-P1)"]
   K --> S
   F --> G{"above one part?"}
   G -- no --> SP["spool, as today"]
@@ -68,9 +68,9 @@ As few clients as show a difference on the wire (CLAUDE.md, "Tests stay runnable
 | The kind | `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go): image, helm-chart, signature, sbom, attestation, other; a model is `other` | `model` and `metadata.modelPackaging` | one case and the packaging | R-OCI-047 (OM-1) |
 | A config's facts | `ConfigKind` and `ReadConfig` of [manifest/config.go](../../../internal/formats/oci/manifest/config.go) read an image's and a chart's config | a model's, by packaging | a third kind `model` on the same strict reader | R-OCI-048, Q-OCI-301 (OM-2) |
 | A layer's name | `oci_manifests.blobs`: digest, type, size, foreign ([rows/facts.go](../../../internal/formats/oci/rows/facts.go)) | the path a layer names | `path` beside them | R-OCI-049, Q-OCI-302 (OM-2, OM-3) |
-| A session's bound | `storage.upload.max_size` (10 GiB) bounds a single request and a session alike and must fit the spool, though a session spools one part; 10,000 parts of `storage.uploads.part_size` 16 MiB hold 156.25 GiB; `max_staged_bytes` 256 GiB | 65 GB layers through a session | `storage.uploads.max_size`, 128 GiB | R-STOR-117, Q-STOR-710, Q-OCI-305 (OM-P1) |
+| A session's bound | `storage.upload.max_size` (10 GiB) bounds a single request and a session alike and must fit the spool, though a session spools one part; 10,000 parts of `storage.uploads.part_size` 16 MiB hold 156.25 GiB; `max_staged_bytes` 256 GiB | 65 GB layers through a session; Ollama's `qwen3:235b`, 142 GB, for L2 | `storage.uploads.max_size`, 150 GiB: the most 10,000 parts of 16 MiB hold, rounded down | R-STOR-117, Q-STOR-710, Q-OCI-305 (OM-P1) |
 | A fill's spool | a fill spools the whole file (R-STOR-114, built); the chart's budgets: `packages` 18 GiB, worker 3 GiB; a larger fill is refused at once | Docker Hub's `ai/` layers of 65 GB on the chart's defaults | above one part, the session's staging in the object store | R-STOR-118, Q-STOR-711, ADR-390, closes H-2926 (OM-P2) |
-| A new remote's limit | `catalog.Facts.DefaultMaxArtifactBytes` exists (Hugging Face: 50 GB); OCI sets none, so a remote holds the system's 10 GiB | 128 GiB as the value in the field | the OCI fact | R-OCI-051, Q-OCI-305 (OM-6) |
+| A new remote's limit | `catalog.Facts.DefaultMaxArtifactBytes` exists (Hugging Face: 50 GB); OCI sets none, so a remote holds the system's 10 GiB | 150 GiB as the value in the field, the session bound's number | the OCI fact | R-OCI-051, Q-OCI-305 (OM-6) |
 | Chunked pushes | R-OCI-011 answers `Range: 0-<end>` (Q-OCI-111) | what `kit` reads | none; a test | R-OCI-051 (OM-6) |
 | Resume | a stored blob answers 206 (R-OCI-010, R-STOR-012) | Model Runner's resume | none; a blob not stored waits for the whole fill (H-2928) | — |
 | The token's realm | on the authority the request arrived on (R-OCI-003) | Model Runner v1.2.11's guard on a private network | none; a unit test; earlier versions stay out (H-3140) | R-OCI-050 (OM-4) |
@@ -103,7 +103,7 @@ Corrected in this change, in both files, dated 2026-12-11:
 | OM-3 | The screens: the kind in lists, the version page, the tab Files by path or role, the facts through OM-P3's block; renders and the manual's shot | R-UI-287 (the OCI part), R-OCI-049 (the names) | `web/src/app/views/packages/` (`image-facts.ts`, `image-details.ts`, `package-version-view.ts`, a new `model-layers.ts`), `web/e2e/renders/screens.ts` and a seed of three models of a few KB, `docs/manual/` | web unit, milliseconds; renders about 6 tests (1 runner-minute); one shot pair of about 90 KB | 2 | OM-2, OM-P3 |
 | OM-4 | The four clients: `Descriptor.Clients`, their templates, the version's commands by packaging, Set up client, the guide's part "Models" | R-OCI-050 | `internal/formats/oci/setup.go`, `guide/`, `web/src/app/features/setup/clients.ts`, `messages.de.xlf`, the row of `TestR_API_053_EveryFormatNamesItsClients` | unit, milliseconds; kit check 8, +0.01 s; web unit (`clients.spec.ts`) | 1.5 | OM-1 for the version's commands only |
 | OM-5 | Model Runner in the e2e set `oci`; the closing run's `ai/smollm2` | R-OCI-052 | `test/e2e/ociclients/` (`Dockerfile.dmr`, `build.sh`, `check-pins.mjs`), `.github/scripts/client-images.sh`, `test/e2e/oci_clients_test.go`, `oci_closing_test.go` | e2e: a Docker model and a ModelPack of a 112-byte GGUF pushed, pulled and listed, about 45 s in the leg; closing run about 10 s on its dispatch, a few KB from Docker Hub | 3 | OM-1, OM-4 |
-| OM-6 | The OCI remote's default limit, 128 GiB; `kit`'s chunks answered | R-OCI-051 | `internal/formats/oci/format.go`, `test/integration/oci/` | unit, milliseconds; integration `oci`: three chunks of 1 KiB, +1 s | 0.5 | OM-P2 |
+| OM-6 | The OCI remote's default limit, 150 GiB; `kit`'s chunks answered | R-OCI-051 | `internal/formats/oci/format.go`, `test/integration/oci/` | unit, milliseconds; integration `oci`: three chunks of 1 KiB, +1 s | 0.5 | OM-P2 |
 
 L4: 20 builder-days [I]. At most four builders (rules.md rule 10):
 
@@ -164,11 +164,14 @@ of images and models (hard rule 11).
 
 ## Shared with L2 (Ollama)
 
+OM-P1, OM-P2 and OM-P3 serve Ollama too; L2's plan, [ollama-plan.md](ollama-plan.md), builds none of them and waits for them where its
+packages need them. The session bound's default became 150 GiB on 2026-12-12 with L2's plan, before anything was built.
+
 | Package | What Ollama takes from it |
 |---|---|
-| OM-P1 | its pushes go through the OCI format's upload sessions, bounded by `storage.uploads.max_size` |
-| OM-P2 | its remote's fills of GGUF layers above one part are staged |
-| OM-P3 | its model page shows parameters and quantisation from `metadata.modelFacts` |
+| OM-P1 | its pushes go through the platform's upload sessions, bounded by `storage.uploads.max_size` (R-OLL-010); 150 GiB admits `qwen3:235b` |
+| OM-P2 | its remote's fills of GGUF layers above one part are staged (R-OLL-010) |
+| OM-P3 | its model page shows parameters, quantisation, format and architecture from `metadata.modelFacts` (R-OLL-018) |
 | OM-1 | the rule's form, not its list: an Ollama manifest carries Docker's image config (`application/vnd.docker.container.image.v1+json`, [llm-models.md](../llm-models.md) §3.1), so R-OCI-047 keeps it an image; L2's own format decides by the `application/vnd.ollama.image.*` layers |
 
 ## Questions for the owner

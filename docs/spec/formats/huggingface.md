@@ -744,8 +744,8 @@ R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtif
 ## Deferred
 
 L3 of block L: the classes `local` (uploads by LFS with `HF_HUB_DISABLE_XET=1`, or Xet) and `virtual`; datasets (`datasets/…`,
-`api/datasets/…`); Xet for downloads over 50 GB. L2: Ollama's view of a Hugging Face remote (`hf.co/{org}/{name}:{quant}`), which needs a
-host-root binding (Q-HF-3). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6).
+`api/datasets/…`); Xet for downloads over 50 GB. Ollama's view of the Hub (`hf.co/{org}/{name}:{quant}`) is not this format's: it is an
+Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R-OLL-014, Q-HF-59). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6).
 
 ## Security notes
 
@@ -811,7 +811,8 @@ Status: **Decided by the development agent** — selected from the options below
 `api/whoami-v2` would report `login_required` for every remote without a token, and a wrong token shows at the first request as
 `upstream_auth_failed`.
 
-**Applied in the spec:** R-HF-001, R-HF-013; [Deferred](#deferred) (L2).
+**Applied in the spec:** R-HF-001, R-HF-013; [Deferred](#deferred). Ollama's view needs no binding of this format
+([Q-HF-59](#q-hf-59--ollamas-view-of-the-hub-is-an-ollama-remote-not-a-binding-of-this-format)).
 
 ### Q-HF-4 · No Xet: every Xet signal is removed, and files over 50 GB stay out of reach
 
@@ -1256,6 +1257,23 @@ so the card waited for the list, and the page worked out a second time what the 
 | (b) Keep finding `main` in the list | Nothing to change | Two rules that can disagree; the card waits for every commit |
 
 **Choice:** (a). **Applied in the spec:** R-HF-014, R-HF-018.
+
+### Q-HF-59 · Ollama's view of the Hub is an Ollama remote, not a binding of this format
+
+Status: **Decided by the development agent on 2026-12-11** (the plan of L2) — selected from the options below; it stands until the owner
+objects.
+
+Context: Q-HF-3 and the Deferred section said that Ollama's view (`hf.co/{org}/{name}:{quant}`) needs a host-root binding of this format.
+Read in Ollama's source and against `hf.co` on 2026-12-11: the view is an Ollama registry the Hub builds on the fly (manifest, template,
+params, config), and its GGUF is the repository's LFS file ([formats/ollama.md](ollama.md) R-OLL-014).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` of the format `ollama` (chosen) | The Hub's own conversion of the chat template, its params and its default quantisation are passed through; this format binds no host and builds nothing; the GGUF is one stored object with this format's file | Two remotes where a team uses both clients |
+| (b) A host-root binding of this format that builds Ollama's manifests from stored GGUF files | One remote | Quader would rebuild what the Hub generates and follow it as it changes; the format's root routes are no literal patterns of a bound host (Q-HF-3) |
+
+**Choice:** (a). Q-HF-3's choice (a) stands; its option (b) is no longer needed for Ollama. **Applied in the spec:**
+[Deferred](#deferred); [formats/ollama.md](ollama.md) R-OLL-014, Q-OLL-9.
 
 ## What this does not cover
 

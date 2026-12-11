@@ -2883,6 +2883,8 @@ Priority: **MVP** · Covers: RMT-004
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | none | |
 | `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com`, no credential | yes |
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | none: the CDN a file is redirected to receives no credential ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | yes |
+| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011; not built, package OL-3) | yes |
+| `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014; not built, package OL-3) | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`

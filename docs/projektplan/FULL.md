@@ -82,15 +82,20 @@ In the order of reach per unit of work:
   huggingface_hub, transformers, vLLM, llama.cpp and mlx_lm at Quader; a gated model is read with the remote's one account and, once
   stored, Quader's permissions alone decide (Q-HF-15); Quader's own model check beside ClamAV (R-MAL-044); the model's pages with its
   commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
-  the renders of the format. The Ollama view's host-root binding is L2; local and virtual repositories, datasets and Xet are L3.
-- 🟡 **L2 · Ollama, a format of its own on the OCI format's internals** (its manifest parser, blob store, upload sessions and remote
-  engine): a remote of `registry.ollama.ai`, a local class, and the Ollama view on the Hugging Face format (hf.co builds an Ollama
-  `/v2/` from GGUF repositories on the fly). Not a mode of the OCI format, because five things differ: names of exactly
-  `host/namespace/model:tag` on a host root; the token handshake signed with an ed25519 key (a user registers the Ollama public key);
-  a blob `GET` that must answer with a `Location` valid for the whole download (Ollama reads 16 ranges of one URL); Ollama's own list
-  type and layer media types (`application/vnd.ollama.image.model` and others); and an upstream without a tags list. Ollama has no
-  mirror setting: the mirror's host in the model's name is the only way in, and a client in a private network needs `HTTPS_PROXY`
-  (the setup screen says so).
+  the renders of the format. Ollama's view of the Hub is an Ollama remote's preset (L2, Q-HF-59); local and virtual repositories,
+  datasets and Xet are L3.
+- 🟡 **L2 · Ollama, a format of its own on the platform's registry services** ([formats/ollama.md](../spec/formats/ollama.md), plan
+  [ollama-plan.md](plans/ollama-plan.md), specified 2026-12-11, not built): local, remote and virtual repositories; the remote's presets
+  `registry.ollama.ai` and Hugging Face's GGUF view (hf.co builds an Ollama `/v2/` from GGUF repositories on the fly, and Quader passes it
+  through). It stands on the blob store, upload sessions, the remote engine, the token service and grants, which are the platform's; it
+  reads its manifests itself, as a format imports no sibling's code (ADR-380). Not a mode of the OCI format, because five things differ,
+  each read again in Ollama's code on 2026-12-11: names of exactly `host/namespace/model:tag` on a host root, compared without case; the
+  token handshake signed with the Ollama server's ed25519 key (a user registers that key's public half); a blob `GET` whose `Location`
+  must authorize the whole download (Ollama sends up to 16 ranges to one URL, without `Authorization`); Ollama's own list type, whose
+  children carry no size, and layer media types (`application/vnd.ollama.image.model` and others); and an upstream without a tags list.
+  Ollama has no mirror setting: a host bound to the repository is the only way in, and where that host resolves to an address that is
+  not public the Ollama server needs `HTTPS_PROXY` (the setup screen says so). Models of 40 to 400 GB: a push is bounded by the session
+  bound L4 builds (150 GiB, R-STOR-117); a remote's fill above one part is staged in the object store, as L4 builds it (R-STOR-118).
 - ⚪ **L3 · Hugging Face, local and virtual,** to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
   with current clients, the Xet write path (without it every uploader sets `HF_HUB_DISABLE_XET=1`); the Xet read path comes with it
   and lifts the 50 GB limit.
@@ -100,7 +105,8 @@ In the order of reach per unit of work:
   write the first names `vnd.cnai.model.*`; Docker Hub's `ai/` namespace ships both packagings, GGUF included), KitOps ModelKit and ORAS
   artifacts; KServe modelcars and RamaLama's `car` and `raw` are images and stay images. The OCI format stores them already; what is
   missing: a model known as a model, never as an image (today a Docker model and an ORAS file are taken for images and their
-  vulnerability scan fails); a session bound of its own, 128 GiB, and a fill above one part staged in the object store instead of the
+  vulnerability scan fails); a session bound of its own, 150 GiB (the most 10,000 parts of 16 MiB hold, rounded down, so Ollama's
+  `qwen3:235b` of 132 GiB passes too), and a fill above one part staged in the object store instead of the
   spool (`storage.upload.max_size` is 10 GiB, Docker Hub's `ai/gpt-oss:120b-f16` one layer of 65 GB); the model check through a tar
   layer, KitOps' default; a model's facts, files and clients on the screens; Model Runner (`dmr`) as the one model client of the e2e set,
   `kit`, `modctl` and `oras` by fixtures. Model Runner signs in to a Quader on a private network only from v1.2.11 (its realm guard).

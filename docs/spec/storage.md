@@ -684,7 +684,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Not built** (package OM-P1 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). Needed by
-[formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 128 GiB, and by every format that receives blobs through sessions.
+[formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 150 GiB, by [formats/ollama.md](formats/ollama.md) R-OLL-010, whose
+blobs do too, and by every format that receives blobs through sessions.
 
 A session holds at most one part in the spool (R-STOR-011 step 5), yet its blob is bounded by `storage.upload.max_size`, which must fit the
 spool because a single request spools its whole body (R-STOR-004). The two bounds part
@@ -693,19 +694,25 @@ spool because a single request spools its whole body (R-STOR-004). The two bound
 | Upload | Bounded by | Default | Checked at the start |
 |---|---|---|---|
 | A single request (R-STOR-004) | `storage.upload.max_size` and the repository's `config.storage.maxUploadSize` | 10GiB | at most `storage.spool.max_bytes` |
-| An upload session (R-STOR-011) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` | 128GiB | at most 10,000 × `storage.uploads.part_size`; `storage.uploads.max_staged_bytes` at least this |
+| An upload session (R-STOR-011) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` | 150GiB | at most 10,000 × `storage.uploads.part_size`; `storage.uploads.max_staged_bytes` at least this |
 
 - A session's request that would raise `received` above its bound answers `413` and aborts the session, as R-STOR-011 step 5 says of
   today's bound; a closing `PUT` whose `Content-Length` is above it answers `413` before its body is read.
 - `storage.upload.max_size` no longer bounds a session; the check that it fits 10,000 parts and that `max_staged_bytes` holds it move to
   `storage.uploads.max_size`.
 - The spool, the caller's share of it and the staged bytes per caller are unchanged: a session's chunk holds at most one part, and
-  256 GiB of staged bytes hold two sessions of the largest blob.
+  256 GiB of staged bytes hold one session of the largest blob beside smaller ones.
+- The closing request waits for the finalize's server-side copy, at most 2 minutes plus 1 second per 64 MiB (`copyBound` of
+  [copy.go](../../internal/blob/s3/copy.go)): about 40 minutes at 150 GiB. Ollama's client sets no timeout on it (`makeRequest` of its
+  `server/images.go`); an edge proxy's read timeout is the operator's.
+- The default is the most 10,000 parts of the default 16 MiB hold (156.25 GiB), rounded down: it admits the models between 128 and
+  150 GiB, such as `qwen3:235b`, whose one GGUF is 142,154,073,664 bytes (132.4 GiB, registry.ollama.ai on 2026-12-12); a larger model
+  needs a larger `part_size`, which the operator raises with it.
 
 ```yaml
 storage:
   uploads:
-    max_size: 128GiB  # default; the largest blob an upload session receives; at most 10,000 × part_size (156.25 GiB at 16MiB)
+    max_size: 150GiB  # default; the largest blob an upload session receives; at most 10,000 × part_size (156.25 GiB at 16MiB)
 ```
 
 Acceptance criteria:
@@ -719,8 +726,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Not built** (package OM-P2 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). Needed by
-[formats/oci.md](formats/oci.md) R-OCI-051 and [formats/huggingface.md](formats/huggingface.md) R-HF-011, and by the Ollama format of
-FULL.md L2; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
+[formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
+[formats/ollama.md](formats/ollama.md) R-OLL-010; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
 [ADR-390](../decisions.md#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store)).
 
 ```mermaid
@@ -7300,6 +7307,7 @@ storage:
     session_max_age: 20h                 # default (proposed); < storage.orphans.multipart_max_age
     max_open_sessions: 100               # default
     max_staged_bytes: 256GiB             # default; R-STOR-011, H-590; at least storage.upload.max_size
+    max_size: 150GiB                     # default; R-STOR-117; a session's blob, at most 10,000 parts and max_staged_bytes
   deploy_by_checksum:
     enabled: true                        # default (proposed)
     max_candidates: 100                  # default (proposed)
@@ -7367,7 +7375,7 @@ keep their own interval keys. There is no storage key for Valkey: storage uses i
 `storage.uploads.session_max_age` not below `storage.orphans.multipart_max_age`,
 `storage.upload.blob_wait_timeout` not above twice `storage.gc.delete_settle`, a
 `storage.upload.max_size` above 10,000 × `storage.uploads.part_size`, a `storage.uploads.max_staged_bytes` below
-`storage.upload.max_size`, and the rules of R-STOR-050 and R-STOR-051 for the
+`storage.upload.max_size`, the bounds of `storage.uploads.max_size` (R-STOR-117, not built), and the rules of R-STOR-050 and R-STOR-051 for the
 connections; each message names the keys.
 
 </details>
@@ -12958,15 +12966,21 @@ of at most one part and for an upload.
 Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 Context: `storage.upload.max_size` (10 GiB) bounds a single request, which spools its whole body, and a session, which spools one part; it
-must fit `storage.spool.max_bytes`. A model's layer runs to 128 GiB (Q-OCI-305) and arrives through a session.
+must fit `storage.spool.max_bytes`. A model's layer runs to 150 GiB (Q-OCI-305), an Ollama model's blob as far
+([formats/ollama.md](formats/ollama.md) R-OLL-010), and each arrives through a session.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `storage.uploads.max_size`, 128 GiB, for sessions; `storage.upload.max_size` for single requests (chosen) | Two keys, each bound by what it holds | No spool grows; the checks follow what each way of uploading holds | One key more |
-| (b) Raise `storage.upload.max_size` to 128 GiB | One key | — | It must fit the spool: every web replica's spool at 128 GiB, for the single requests no model client sends |
+| (a) `storage.uploads.max_size`, 150 GiB, for sessions; `storage.upload.max_size` for single requests (chosen) | Two keys, each bound by what it holds | No spool grows; the checks follow what each way of uploading holds | One key more |
+| (b) Raise `storage.upload.max_size` to 150 GiB | One key | — | It must fit the spool: every web replica's spool at 150 GiB, for the single requests no model client sends |
 | (c) No bound but the parts' 156 GiB | — | No key | An operator cannot lower it below the repository's own limit for every repository at once |
+| (d) A bound per format, in the format's facts | Only the formats of models get it | Narrow | OCI and Ollama carry the same models; a bound that is the operator's to set becomes code |
 
-**Choice:** (a). **Rationale:** the bound follows what the spool holds, and a session holds a part. **Applied in the spec:** R-STOR-117.
+**Choice:** (a). **Rationale:** the bound follows what the spool holds, and a session holds a part. 150 GiB is the most 10,000 parts of the
+default 16 MiB hold (156.25 GiB), rounded down: it admits the models between 128 and 150 GiB, such as `qwen3:235b`, whose one GGUF is
+142,154,073,664 bytes (132.4 GiB, registry.ollama.ai on 2026-12-12); a larger model needs a larger `part_size`, which the operator raises
+with it. It was 128 GiB when decided on 2026-12-11 and became 150 GiB on 2026-12-12, before anything was built. **Applied in the spec:** R-STOR-117;
+[formats/ollama.md](formats/ollama.md) R-OLL-010.
 
 ### Q-STOR-711 · A fill larger than one part is staged as an upload session is
 
@@ -12974,14 +12988,14 @@ Status: **Decided by the development agent on 2026-12-11** — selected from the
 option (d) of [Q-STOR-701](#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay), which that
 decision named the way out once the spool's sizing proves a burden.
 
-Context: three remotes of models now fetch files of 50 GB and more: Hugging Face (R-HF-011, built), Ollama (FULL.md L2) and OCI's
-Docker Hub `ai/` (R-OCI-051). On the chart's spools (18 GiB and 3 GiB) each is refused at once until an operator gives every `packages`
-replica and every worker the largest file times the fills at once (H-2926).
+Context: three remotes of models now fetch files of 50 GB and more: Hugging Face (R-HF-011, built), Ollama
+([formats/ollama.md](formats/ollama.md) R-OLL-010) and OCI's Docker Hub `ai/` (R-OCI-051). On the chart's spools (18 GiB and 3 GiB) each
+is refused at once until an operator gives every `packages` replica and every worker the largest file times the fills at once (H-2926).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) As Q-STOR-701 (b) | The operator sizes the spools | Nothing to build | Each model remote fails on the defaults; the disk is reserved on every replica for the largest file |
-| (b) The chart's spools at 128 GiB | — | Works on the defaults | 128 GiB of ephemeral disk per pod on every installation, models or not; pods no longer fit small nodes |
+| (b) The chart's spools at 150 GiB | — | Works on the defaults | 150 GiB of ephemeral disk per pod on every installation, models or not; pods no longer fit small nodes |
 | (c) Above one part, the session's staging: parts through the spool into a multipart upload, verified, then finalized as a session (chosen) | The code of R-STOR-011, driven by the fill | The spool holds a part per fill whatever the file; encrypted connections, the collection and the orphan sweep already handle sessions | The verification ends after the bytes are in the object store (aborted on a mismatch); a server-side copy per large fill |
 | (d) Every fill staged | One path | — | A copy and three object-store calls for a file of a few KiB |
 

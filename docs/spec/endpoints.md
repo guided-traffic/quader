@@ -467,6 +467,7 @@ This section is normative for every format page.
 | Docker Engine `registry-mirrors` | no: the mirror URL may not carry a path, and pulls arrive as `/v2/library/<name>/…` without a repository segment | a host whose `/v2/` belongs to one repository | host-root binding (R-EP-007) |
 | Terraform and OpenTofu registry protocol | no: service discovery reads `/.well-known/terraform.json` at the host root | one host per Terraform registry, the main host included; several Terraform registries need several hosts | host-root binding (R-EP-007) |
 | Terraform and OpenTofu provider network mirror | yes: the mirror's URL is configured with a path | nothing | `/api/terraform/<projectKey>/<repoKey>/mirror/v1/` |
+| Ollama | no: the host is part of a model's name (`<host>/<namespace>/<model>:<tag>`), which has no room for a project and a repository, and the API's root is fixed at `/v2/` | one host per Ollama repository; a virtual repository serves a team | host-root binding of `/v2/` by a format that declares it (R-EP-022) |
 | OCI subdomain mode (`docker-all.registry.example.com/alpine:3`, image names without the repository segment) | optional | a wildcard host whose one label would have to name a project and a repository | not offered ([Q-EP-76](#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes)); the bound host of the Docker Engine row serves one repository per host |
 
 - **Bindings belong to hosts, not to repositories.** A repository may be bound on several hosts
@@ -570,6 +571,47 @@ Acceptance criteria (when the formats exist):
   there answers `404` `NAME_UNKNOWN` (the unbound path has no repository segment).
 - `terraform init` of a module `tf.example.com/acme/net/aws` resolves through the discovery
   document of the host bound to `web/terraform`.
+
+### R-EP-022 · The `/v2/` of a host bound to a repository of a format that declares it
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-P1 of the Ollama plan). Read in the code at 585d9c0c3: `catalog.Facts.BoundPrefixes` derives `/v2/`
+for `RegistryRoot` alone ([bound.go](../../internal/formats/catalog/bound.go)); `registryMatch` matches below `/v2/` for the format of the
+registry root alone ([registry_target.go](../../internal/api/dispatch/registry_target.go)); `BoundRepository(r, f)` reads the binding per
+format ([bound.go](../../internal/api/dispatch/bound.go)). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-001, whose client writes
+`<host>/<namespace>/<model>` and calls `/v2/<namespace>/<model>/…`.
+
+```mermaid
+flowchart LR
+  R["request below /v2/ on host h<br/>(not /v2/, _catalog, _token)"] --> B{"host_roots[h] names a repository<br/>whose format declares BoundRegistry?"}
+  B -- yes --> F["that format's route of v2/&lt;rest&gt;,<br/>repository fixed"]
+  B -- "no: unbound, missing,<br/>another format" --> O["the registry root's format<br/>(OCI path mode, R-OCI-001)"]
+```
+
+- **The fact** ([Q-EP-108](#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository)). A format
+  other than the registry root's may declare `catalog.Facts.BoundRegistry`: on a host bound to one of its repositories, `/v2/` is its own.
+  `BoundPrefixes` then derives `/v2/` for it as for the registry root. `Register` refuses it on the registry root's format, whose `/v2/` is
+  its own everywhere, and on a format without a GET route below `v2/` of its protocol base path.
+- **The match.** A request below `/v2/` other than the core routes (`/v2/`, `/v2/_catalog`, `/v2/_token`, R-OCI-003) whose host is bound
+  to a repository of a format that declares `BoundRegistry` reaches that format's route of `v2/<rest>` with the repository fixed, and runs
+  the request path of a route below `/api/<format>/`: the coarse check, the lifecycle, exposure and the download limits on that
+  repository, as R-EP-006 has it for a bound path. Every other request below `/v2/` keeps its meaning: the registry root's format, by path
+  or on a host bound to one of its repositories. The binding is read once per request through `BoundRepository`, which names the format.
+- **The core routes on such a host.** `/v2/` answers the version check as everywhere, `/v2/_catalog` an empty catalog, and `/v2/_token`
+  is the token service, whose scopes name the bound repository's names ([formats/oci.md](formats/oci.md) R-OCI-043).
+- **The route table** keeps the one pattern of the registry root below `/v2/` (R-ARCH-005, R-OCI-005): the dispatcher matches the bound
+  format behind it, so the enforcement point of the registry tokens stays in front of every handler below `/v2/`.
+- **A Bastion** serves none of it yet ([bastion.md](bastion.md) H-3118): its handshake's `boundPrefixes` names `/v2/` for the format, and
+  a bound repository is named to it only for the registry root's format (R-BAS-057).
+
+Acceptance criteria:
+
+- Unit (`internal/api/dispatch`, a fixture format that declares `BoundRegistry`): on a host bound to its repository,
+  `GET /v2/ns/m/manifests/1` reaches its route with the repository fixed, and an anonymous caller of a private repository gets `401`;
+  `/v2/` and `/v2/_token` there stay the core's; on an unbound host and on a host bound to an OCI repository the path keeps its OCI
+  meaning (`TestR_EP_022_TheV2OfABoundHostIsItsRepositorysFormats`).
+- Unit (`internal/formats/catalog`): `Register` refuses `BoundRegistry` on the registry root's format and on a format without a GET route
+  below `v2/` (`TestR_EP_022_RegisterHoldsBoundRegistryToItsRules`).
 
 ## Deployment and observability
 
@@ -924,6 +966,36 @@ Acceptance criteria:
   [observability](../../internal/observability/redact_grant_test.go); against the token table in the integration area `identity`
   ([downloadgrant_test.go](../../test/integration/identity/downloadgrant_test.go)).
 - The first consumer's case: [formats/terraform.md](formats/terraform.md) R-TF-005 (integration area `terraformlocal`).
+
+### R-EP-023 · A grant for a registry token's request, with a route's own life
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-P3 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates
+a blob's `GET` with a registry token and reads the blob's parts from the answer's `Location` without a credential, for as long as the
+download runs.
+
+- **A registry token's request** ([Q-EP-109](#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows)).
+  On a route that declares `Route.RegistryTokenGrant` beside `DownloadGrant`, `Host.DownloadGrants().URL` mints the grant for a request
+  a registry token authenticated (R-OCI-005), bound to the Quader credential the token narrows: `qdr_tid` is that credential's ID, an
+  Ollama key's (R-AUTH-049) or a token's. The grant's path lies within the registry token's grant (the route's repository and name); the
+  MAC binds it to that path, and at use the credential is decided on that path as R-EP-021 has it. An anonymous registry token gets no
+  grant. Every other route keeps Q-EP-107.
+- **A route's own life** ([Q-EP-110](#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours)). `Route.DownloadGrantTTL` sets
+  the life of the grants a route's answers mint, at most 24 hours and never later than the credential's own expiry; without it
+  `server.download_grant_ttl` applies.
+- **Not in the registry root's format.** `Register` refuses both fields there, as it refuses `DownloadGrant` (R-EP-021), a life above 24
+  hours, and either field on a route that declares no grant.
+- Everything else of R-EP-021 holds: the form, the refusals, the logs' redaction of `qdr_sig`, and a grant that cannot be listed or
+  revoked by itself and ends with its credential.
+
+Acceptance criteria:
+
+- Unit (`internal/formathost`, `internal/auth`): on a route that declares both, a request authenticated by a registry token gets a grant
+  whose `qdr_tid` is the credential the token names and whose `qdr_exp` is the route's life, capped by the credential's expiry; on a route
+  without `RegistryTokenGrant` it gets none; the grant admits its path until its `qdr_exp` and not after the credential's revocation
+  (`TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife`).
+- Unit (`internal/formats`): `Register` refuses a life above 24 hours, either field on a route without `DownloadGrant`, and either field
+  in the registry root's format.
 
 ## Exposure rules
 
@@ -2984,6 +3056,51 @@ registry token (R-OCI-005) carries a ceiling of its own beside its quader token.
 [operations-and-observability.md](operations-and-observability.md) R-OPS-013, Q-OPS-480. Code: [grant.go](../../internal/auth/grant.go),
 [formathost/grants.go](../../internal/formathost/grants.go), `CheckID` of [validate.go](../../internal/auth/token/validate.go).
 
+### Q-EP-108 · A format other than the registry root's may serve `/v2/` on a host bound to its repository
+
+Status: **Decided by the development agent** on 2026-12-11, planning Ollama (L2) — selected from the options below; it stands until the
+owner objects.
+
+Context: Ollama calls `/v2/<namespace>/<model>/…` on the host of a model's name and has no setting for a path
+([formats/ollama.md](formats/ollama.md) R-OLL-001). R-EP-006 lets a format declare bound paths below `/.well-known/` only, and `/v2/`
+belongs to the registry root's format.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A fact `BoundRegistry`: on a host bound to its repository the format serves `/v2/` (chosen) | The dispatcher's `/v2/` match asks the binding for the format | One read of the binding per request, as today; the core routes, the token service and the enforcement point stay one | The match below `/v2/` reads the binding before it chooses the format |
+| (b) Bound paths below `/v2/` declared per route | R-EP-006's mechanism | Literal paths | Ollama's paths carry two name segments and a reference: no literal pattern |
+| (c) A second registry root | Two formats with `RegistryRoot` | — | `/v2/<p>/<r>/…` by path would have two owners |
+
+**Choice:** (a). **Applied in the spec:** R-EP-022; [formats/oci.md](formats/oci.md) R-OCI-043; ADR-381.
+
+### Q-EP-109 · A registry token's request gets a grant on a route that declares it, bound to the credential it narrows
+
+Status: **Decided by the development agent** on 2026-12-11, planning Ollama (L2) — selected from the options below; it stands until the
+owner objects. It narrows Q-EP-107 for such routes.
+
+Context: Ollama presents only a registry token and reads a blob's parts without a credential ([formats/ollama.md](formats/ollama.md)
+R-OLL-007).
+
+| Option | For | Against |
+|---|---|---|
+| (a) On a declaring route, the grant names the credential the registry token narrows (chosen) | The grant re-decides that credential at use, on a path inside the token's grant; a revocation ends it | A grant outlives the registry token's minutes |
+| (b) The grant names the registry token | Keeps its ceiling literally | A registry token is no row: nothing to read by `qdr_tid`, and it ends in minutes |
+| (c) No grant: the parts read anonymously | Nothing to build | A private model to whoever knows a digest |
+
+**Choice:** (a). **Applied in the spec:** R-EP-023; ADR-383.
+
+### Q-EP-110 · A route may give its grants a life of up to 24 hours
+
+Status: **Decided by the development agent** on 2026-12-11, planning Ollama (L2) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Route.DownloadGrantTTL`, at most 24 hours, capped by the credential's expiry (chosen) | A client that reuses one URL for a download of hours keeps it; the route that needs it says so, every other keeps the installation's 300 s | A bearer URL for a day on such a route ([H-3116](#h-3116--a-blobs-grant-is-a-bearer-url-for-24-hours)) |
+| (b) Raise `server.download_grant_ttl`'s maximum | One setting | Every route's grants live as long |
+
+**Choice:** (a). **Applied in the spec:** R-EP-023; [formats/ollama.md](formats/ollama.md) Q-OLL-6; ADR-383.
+
 ## What this does not cover
 
 ### H-57 · A further endpoint runs with every credential of a `web` replica
@@ -3050,3 +3167,11 @@ example through a class selector. Their versions become retrievable without any 
 exposure rule. Subject: the packages of the new member. Mitigation: rules that name packages exactly,
 and grants for customer service accounts by repository key. What makes it real: broad name patterns
 together with broad grants.
+
+### H-3116 · A blob's grant is a bearer URL for 24 hours
+
+Component: the download grant of a route with a life of its own (R-EP-023). Subject: the blobs of a private Ollama repository. Dormant until
+the Ollama format declares it (package OL-2). The `Location` of a blob carries a grant for 24 hours: whoever obtains the URL reads that one
+blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
+R-AUTH-023. Ollama's server log can hold the URL with its query, as Go prints a failed request's URL [I]. What makes it real: a log or a
+proxy log shared beyond the people who may read the model.

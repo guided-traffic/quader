@@ -3687,6 +3687,77 @@ Acceptance criteria:
   `self_rotatable=true` that the approver kept can call `POST /api/v1/tokens/current/rotate`; one
   whose approver declined it gets 403.
 
+## Ollama keys
+
+Ollama authenticates to a registry in one way only: its server process signs the token request with its own ed25519 key
+(`~/.ollama/id_ed25519`); it sends no password and no token [read in Ollama's `server/auth.go` and `auth/auth.go` at
+7a22a0ed, 2026-12-11]. A user who pulls a private model or pushes one with Ollama therefore registers the server's public key
+([formats/ollama.md](formats/ollama.md) R-OLL-006).
+
+### R-AUTH-049 · An Ollama key: an Ollama server's public key as a user's credential
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-P2 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006.
+
+- **What it is.** The public half of an Ollama server's key (`ssh-ed25519 AAAA… [comment]`), registered by a user. It acts with the user's
+  rights within its scope, like a personal access token, and only through the signed token request of R-AUTH-050; on every other route a
+  value of its form is no credential (401 `invalid_token`).
+- **Stored** as a row of `api_token` of the type `olk` (the `type` check widens in the same change): `secret_sha256` is the SHA-256 of the
+  key's SSH wire blob (the base64-decoded second field), which is also its OpenSSH fingerprint `SHA256:<base64>`, and `hint` holds that
+  fingerprint ([Q-AUTH-681](#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint)). The private half
+  never reaches Quader, and Quader makes no key for a client ([Q-AUTH-683](#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client)).
+  `olk` is no token type of R-AUTH-022's table: it has no secret and no prefix, and the scanner pattern does not change. A key of another
+  algorithm is refused with 422 `validation_failed` at `/publicKey` (Ollama makes ed25519 keys only).
+- **One key, one owner.** A key active for one user is refused to another with 409 `conflict`, which names nobody; registering a key whose
+  row is expired or revoked replaces that row in the same transaction (the hash is unique).
+- **Its life and scope are a personal access token's:** the scope of R-AUTH-024, the PAT policy of R-AUTH-026, an endpoints binding
+  (R-EP-011), revocation with every cause of R-AUTH-029 (a disabled principal and SCIM included), last use (R-AUTH-031), expiry notices
+  (R-AUTH-032), the audit events `token.created` and `token.revoked` with the type `olk` (R-AUTH-041), and the limit of a principal's
+  active tokens. A service account holds no Ollama key yet (Deferred).
+- **The endpoint's types.** `olk` joins the default endpoint's default `auth.token_types` (`[pat, sat, cit, lnk, olk]`, `defaultTokenTypes`
+  of [endpoints.go](../../internal/config/endpoints.go)); a further endpoint's default `[sat]` does not hold it ([endpoints.md](endpoints.md) R-EP-010).
+
+| Method and path | What | Caller |
+|---|---|---|
+| `GET /api/v1/ollama-keys` | The caller's keys: fingerprint, comment, description, scope, expiry, last use | the user |
+| `POST /api/v1/ollama-keys` | Registers `{publicKey, description, scope, expiresAt, endpoints}` | a user with a session and recent authentication (R-AUTH-011), or a PAT under R-AUTH-027's derivation rule: the key's scope and expiry within the PAT's, `derived_from` the PAT |
+| `DELETE /api/v1/ollama-keys/{id}` | Revokes the key (`owner`) | the user; an administrator through R-AUTH-029's routes |
+
+Acceptance criteria:
+
+- Unit (`internal/auth/ollamakey`): a fixed test key's fingerprint is the one `ssh-keygen -lf` prints for it, written into the test; an
+  RSA key is refused; a key active for another user answers 409 (`TestR_AUTH_049_AKeyIsStoredByItsFingerprint`).
+- Integration (`internal/meta/postgres`): a key registered with a PAT is revoked with that PAT (`TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt`).
+
+### R-AUTH-050 · Ollama's signed token request
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-P2 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006 and
+[formats/oci.md](formats/oci.md) R-OCI-043.
+
+The token service (`GET /v2/_token`, an exchange endpoint of R-AUTH-001) reads beside the credentials of R-OCI-004 step 2 Ollama's
+signature, `Authorization: <base64 SSH public key blob>:<base64 ed25519 signature>` without a scheme, and presents the key to the
+authentication stage as a credential of the type `olk`, so every rule of R-AUTH-001 and of the endpoint applies. The checks run in this
+order; each failure answers 401 `UNAUTHORIZED` in the registry's error shape and counts as a failed credential of the address (R-AUTH-038):
+
+1. The value parses: the first field an `ssh-ed25519` wire blob with a 32-byte key, the second a 64-byte signature.
+2. `ts` is Unix seconds within 300 seconds of the server's clock either way
+   ([Q-AUTH-682](#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded)).
+3. The signature verifies with the presented key over `GET,<URL>,<base64(hex(sha256("")))>`, where `<URL>` is the URL the client
+   built: the scheme of the realm Quader issued, the request's host with its port, the path `/v2/_token` and the raw query as received,
+   byte for byte (Ollama signs `redirectURL.String()` after `values.Encode()`). A proxy that rewrites the host or the query breaks it.
+4. Only then is the key looked up: its fingerprint names an active `olk` row (R-AUTH-049), through the cache of R-AUTH-023 as a token's
+   hash. An unknown key answers 401 whose message names the fingerprint and says where the user adds it (`/user-settings/ollama-keys`, R-UI-284).
+5. The query's `service` and `scope` are read as in R-OCI-004; the registry token names the key as the credential it narrows (R-OCI-005).
+
+A forged request costs no database read: the checks before step 4 need none. The `nonce` is not recorded
+([H-3117](#h-3117--a-signed-token-request-can-be-replayed-for-five-minutes)).
+
+Acceptance criteria:
+
+- Unit (`internal/auth/ollamakey`): a request signed with Ollama's algorithm and a fixed key verifies; a changed byte of the query, a `ts`
+  301 seconds off, an RSA key and another key's signature each fail before any lookup (`TestR_AUTH_050_TheSignedRequestIsOllamas`).
+
 ## Anonymous access and abuse protection
 
 ### R-AUTH-037 · Requests without a credential
@@ -4500,6 +4571,7 @@ not scheduled:
   `idp_sid` column is prepared.
 - quader-only (P2): `private_key_jwt` client authentication at the IdP token endpoint.
 - quader-only (P2): an optional `acr`/`amr` requirement per provider (H-18).
+- quader-only (P2): an Ollama key of a service account (R-AUTH-049 gives keys to users only).
 
 Not planned (Out of scope in the catalog): IAM-011, IAM-043, IAM-044, AUTHN-014, TOK-043,
 TOK-045, TOK-048.
@@ -7758,6 +7830,45 @@ the audit actor, the request log and `quader_auth_attempts_total`, beside the to
 `byGrant` of [grant.go](../../internal/auth/grant.go); `TestR_EP_021_AuthorizationDecidesOverAGrant`,
 `TestR_EP_021_AGrantDecidesOverTheSessionCookie`.
 
+### Q-AUTH-681 · An Ollama key is a row of api_token of its own type, found by its fingerprint
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A row of `api_token` of the type `olk`, `secret_sha256` the key's fingerprint (chosen) | The key is a credential beside the tokens | Scope, expiry, endpoints binding, revocation and its causes, last use, notices, audit and the cache exist once and apply unchanged | A column named for a secret holds the hash of a public value |
+| (b) A table `ollama_key` of its own | A key is no token | Clean naming | Every mechanism of (a) a second time, and a second place a disabled user's credentials must end |
+| (c) A user's SSH keys, shared with Git over SSH | One key list per user | One screen | Git over SSH (AUTHN-041) is deferred; a Git key authenticates a person at a terminal, an Ollama key a server process, and sharing them would give a Git key a registry's rights |
+
+**Choice:** (a). The column's name is the only cost, and the fingerprint is what a user compares with `ssh-keygen -lf`.
+**Applied in the spec:** [R-AUTH-049](#r-auth-049--an-ollama-key-an-ollama-servers-public-key-as-a-users-credential); ADR-382.
+
+### Q-AUTH-682 · The timestamp window is five minutes and the nonce is not recorded
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ts` within 300 seconds either way; the nonce is not recorded (chosen) | A signed request can be used again inside the window | No state; a replay yields a registry token of the scope signed, which lives 300 seconds (`oci.token_lifetime`) and is what the response gave anyway | A captured request works for five minutes (H-3117) |
+| (b) The window and every nonce recorded once in PostgreSQL | Replays refused | Closes H-3117 | A write per token request on the pull path; a table to clean |
+| (c) The nonce recorded in Valkey | Replays refused while Valkey runs | Cheap | Valkey never decides who a caller is on this page; without it the check is per replica |
+| (d) No time check | — | Clocks never matter | A captured request works forever |
+
+**Choice:** (a). The request and its response cross the same TLS connection; whoever can read the one reads the other.
+**Applied in the spec:** [R-AUTH-050](#r-auth-050--ollamas-signed-token-request), [H-3117](#h-3117--a-signed-token-request-can-be-replayed-for-five-minutes); ADR-382.
+
+### Q-AUTH-683 · The user pastes the server's public key; Quader makes no key for a client
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The user pastes `id_ed25519.pub` (chosen) | One copy of one public line | The private key never leaves the server; ollama.com asks the same (`https://ollama.com/settings/keys`, Ollama's FAQ) | A step on the server's machine |
+| (b) Quader makes a key pair and shows the private half once | No file to read | — | A private key through a browser; replacing the server's key changes its identity at ollama.com too |
+| (c) The first request of an unknown key is offered to the signed-in user to accept | No copy | — | A screen that binds an unknown key to whoever clicks it, which a link can bring a user to |
+
+**Choice:** (a). **Applied in the spec:** R-AUTH-049, [api-and-ui.md](api-and-ui.md) R-UI-284, [formats/ollama.md](formats/ollama.md) R-OLL-019; ADR-382.
+
 ## What this does not cover
 
 ### H-15 · Consent phishing of command-line browser login
@@ -7860,3 +7971,13 @@ Each start writes one row without a credential. `auth.flow_starts` bounds one ad
 expire after `auth.cli_login.ttl` (10 minutes) and are deleted in batches of 1,000 by session-cleanup (R-AUTH-043). Many addresses
 together can still keep tens of thousands of rows alive, which costs space and index work, not the sign-in of others. A cap across
 addresses is not built, because a full cap would block every command-line login of the installation.
+
+### H-3117 · A signed token request can be replayed for five minutes
+
+Stage: the token service on a host bound to an Ollama repository (R-AUTH-050). Subject: an Ollama key's signed request. Dormant: nothing
+is built (package OL-P2).
+
+Whoever obtains a signed request (its URL and its `Authorization` header) within 300 seconds of its `ts` gets a registry token of the
+scope it names, with the key's rights, because the nonce is not recorded (Q-AUTH-682). It gives no more than the response it was sent for:
+a registry token of that scope, which lives 300 seconds. What makes it real: a proxy in front of Quader that terminates TLS and logs request
+headers, read by someone other than the key's owner within the window.

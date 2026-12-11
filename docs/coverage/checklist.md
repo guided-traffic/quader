@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,532 spec requirements:
-852 cover catalog features, 680 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,560 spec requirements:
+852 cover catalog features, 708 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>680 requirements</summary>
+<summary>708 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3146,6 +3146,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-280 | Connected accounts | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-281 | Picking a pipeline at the provider | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-283 | A hash is a detail | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-284 | The user's Ollama keys | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-287 | A model is shown as a model | P2 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-220 | The page of a name: a namespace, a scope or a path prefix, in every format that has one | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
@@ -3298,8 +3299,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-EP-002 | Endpoint identity comes from the listener | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-004 | TLS on endpoint listeners: certificates by SNI, wildcard certificates, reload | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-006 | Host-root binding: the reserved mechanism | MVP | [endpoints.md](../spec/endpoints.md) |
+| R-EP-022 | The `/v2/` of a host bound to a repository of a format that declares it | P2 | [endpoints.md](../spec/endpoints.md) |
 | R-EP-010 | Accepted credentials per endpoint | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-021 | Download grant: a token's short-lived URL for a client that sends no credential | P2 | [endpoints.md](../spec/endpoints.md) |
+| R-EP-023 | A grant for a registry token's request, with a route's own life | P2 | [endpoints.md](../spec/endpoints.md) |
 | R-EP-012 | Exposure rules: model, validation and storage | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-014 | Exposure on raw files, listings and the management API | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-016 | Endpoint and exposure management API | MVP | [endpoints.md](../spec/endpoints.md) |
@@ -3401,6 +3404,28 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OCI-049 | A model's files are named by their path or their role | P2 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-051 | Large layers | P2 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-052 | The model clients' tests | P2 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-043 | The registry root's services for the format bound to a host | P2 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OLL-001 | The format `ollama`, its classes and where a client reaches a repository | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-002 | Names, tags and digests | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-003 | The routes a repository answers, and its error shape | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-004 | Manifests and model lists | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-005 | Storage layout, packages and the format's tables | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-006 | The token handshake on a bound host | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-007 | Pulling a blob: its size, its body and the URL its parts read | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-008 | Pushing blobs: the GGUF path, the tensor path and mounts | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-009 | Pushing manifests, tags and model lists | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-010 | Large models: what bounds a push and a fill | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-011 | Remote repository: upstreams, presets and the remote's own key | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-012 | Remote repository: manifests and lists by tag | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-013 | Remote repository: blobs | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-014 | The Ollama view of Hugging Face | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-015 | Virtual repository: resolution and pushes | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-016 | The upstream catalogue, probes and what one download is | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-017 | Scans: the malware gate and the model check, never the image scanner | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-018 | A model on the package screens | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-019 | Client setup: the snippets and the guide | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-020 | Deletion, and Ollama data in backups and restores | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-OLL-021 | Test suites and their cost | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
 | R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-022 | The README of a module | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
@@ -3420,6 +3445,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-AUTH-012 | CSRF protection for cookie-authenticated requests | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-044 | Who is external: the user's own flag or a group that marks its members external | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-021 | Dormant-user deactivation | P1 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
+| R-AUTH-049 | An Ollama key: an Ollama server's public key as a user's credential | P2 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
+| R-AUTH-050 | Ollama's signed token request | P2 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-047 | Connected accounts at CI providers | P1 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-043 | Scheduled authentication tasks | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-IMP-001 | The command, and what it is | P1 | [import.md](../spec/import.md) |
@@ -3447,6 +3474,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-MAL-011 | `upstream/clamav` keeps every set the scanning uses | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-012 | An installation without a way to ClamAV's network | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-016 | The answer each format's client gets | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
+| R-MAL-045 | Ollama | P2 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-018 | Virtual repositories, the cache view and the Bastion | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-020 | The repository's stricter-only setting | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-021 | Releasing a blob | P1 | [malware-scanning.md](../spec/malware-scanning.md) |

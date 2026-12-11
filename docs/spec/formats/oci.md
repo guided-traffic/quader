@@ -2163,13 +2163,13 @@ Status: **Not built** (packages OM-P1, OM-P2, OM-6).
 
 | Way in | What it is on the wire [V] | Bounded by |
 |---|---|---|
-| A push by Model Runner, `modctl`, `oras` | `POST`, then the whole layer in one `PUT` (containerd's pusher; oras-go's monolithic push), Model Runner 5 layers at once | an upload session: `storage.uploads.max_size`, 128 GiB, and the repository's limit ([storage.md](../storage.md) R-STOR-117) |
+| A push by Model Runner, `modctl`, `oras` | `POST`, then the whole layer in one `PUT` (containerd's pusher; oras-go's monolithic push), Model Runner 5 layers at once | an upload session: `storage.uploads.max_size`, 150 GiB, and the repository's limit ([storage.md](../storage.md) R-STOR-117) |
 | A push by `kit` | `POST`, then `PATCH` chunks of 100 MiB with `Content-Range: <start>-<end>` for a layer of 100 MiB or more (not toward ghcr.io and two cloud providers' registries), each answer's `Range` read as exactly `0-<end>`, `OCI-Chunk-Min-Length` ignored, a 416 not handled, a 401 answered by one new token | the same session; the session's answers (R-OCI-011, Q-OCI-111) are what `kit` reads |
 | A single-request upload (`POST …?digest=`) | none of the four uses it | `storage.upload.max_size` and the spool, unchanged |
-| A remote's fill (Docker Hub's `ai/`) | the engine's fetch of the blob | the remote's `limits.maxArtifactBytes`: a new OCI remote holds 128 GiB ([Q-OCI-305](#q-oci-305--a-models-layer-is-bounded-at-128-gib-on-the-way-in-and-through-a-remote)); a fill above one part is staged in the object store, not in the spool ([storage.md](../storage.md) R-STOR-118) |
+| A remote's fill (Docker Hub's `ai/`) | the engine's fetch of the blob | the remote's `limits.maxArtifactBytes`: a new OCI remote holds 150 GiB ([Q-OCI-305](#q-oci-305--a-models-layer-is-bounded-at-150-gib-on-the-way-in-and-through-a-remote)); a fill above one part is staged in the object store, not in the spool ([storage.md](../storage.md) R-STOR-118) |
 | A pull's resume (Model Runner) | `Range: bytes=<offset>-`, a 206 required with a `Content-Range` from that offset, a redirect followed with the header kept | a stored blob answers 206 (R-OCI-010, R-STOR-012); a blob a remote has not stored waits for the whole fill ([repositories-and-proxy.md](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928) |
 
-A push of 128 GiB at 50 MB/s takes about 46 minutes [I], longer than a registry token's 300 s: a request is decided when it starts, and
+A push of 150 GiB at 50 MB/s takes about 54 minutes [I], longer than a registry token's 300 s: a request is decided when it starts, and
 `kit` asks for a new token when a chunk answers 401. The commit deadline (`storage.upload.commit_deadline`) runs from the object write,
 which for a session is the server-side copy of its finalize (R-STOR-011), not from the upload's start.
 
@@ -2205,6 +2205,40 @@ optional `v` and suffix (`1.25`, `v1.2.3`); a pre-release suffix (Q-OCI-270) kee
 no line, so "not in the current major" and "older patch of an older minor" never select them (the owner's answer to O3 of W-82;
 `VersionLine` of [cleanup.go](../../../internal/formats/oci/cleanup.go)). A tag version's only file is its tag item: a rule removes the
 tag, and the manifest it pointed at stays pullable by digest until the untagged retention removes it.
+
+## The registry root's services for another format
+
+The token service, the registry tokens and their enforcement point below `/v2/` (R-OCI-003 to R-OCI-005) are the core's. Block L's L2
+puts a second format behind `/v2/` on a host bound to one of its repositories ([endpoints.md](../endpoints.md) R-EP-022): the Ollama
+format ([formats/ollama.md](ollama.md)). This section says what that changes for the core's services; the OCI format's own routes,
+tables and code do not change.
+
+### R-OCI-043 · The registry root's services for the format bound to a host
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package OL-P1 of the Ollama plan; the signed token request in OL-P2). Needed by
+[formats/ollama.md](ollama.md) R-OLL-006.
+
+- **Scopes.** On a host bound to a repository of a format that declares `BoundRegistry`, the token service resolves the name of a scope
+  `repository:<name>:<actions>` in that repository, through the one reading of the binding (`BoundRepository` with the bound repository's
+  format, R-EP-006), as it does for an OCI repository bound to a host (R-OCI-029). The actions are those of R-OCI-006 (`pull` →
+  `read`, `push` → `deploy`, `delete` → `delete`, each decided on the name's package); the registry token's grant names the bound repository and the name
+  ([Q-OCI-284](#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2)).
+- **The enforcement point** learns the routes of such a format from the dispatcher's own match, as it learns the OCI format's, and maps
+  each route's action to a token action; a route without a mapping fails closed with 401 `insufficient_scope` (R-OCI-005).
+- **The challenge** of a request on such a host is R-OCI-004 step 1's, with the bound host's own realm: Ollama refuses a realm on another
+  host [V-code, formats/ollama.md].
+- **The credential of a token request** may be an Ollama key's signature (`Authorization: <public key>:<signature>`,
+  [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-050) beside R-OCI-004 step 2's; the registry token then
+  names the key as the Quader credential it narrows (R-OCI-005's content), and its verification reads the key's state through the token
+  cache by that name, as for any credential.
+- Everything else of R-OCI-003 to R-OCI-005 holds unchanged, for both formats.
+
+Acceptance criteria:
+
+- Unit (`internal/api/dispatch`, `internal/auth/registrytoken`, a fixture format): on a host bound to its repository a token request
+  for `repository:ns/m:pull` grants `pull` on that repository's name `ns/m`; the fixture's push route with a pull-only token answers 401
+  `insufficient_scope` (`TestR_OCI_043_TheTokenServiceServesTheBoundFormat`).
 
 ## Deferred
 
@@ -5047,6 +5081,21 @@ A Bastion's readers read version 3 alone, and the Bastion's own anonymous token 
 `registryTokenClaims` in [regtoken.go](../../../internal/bastion/iface/regtoken.go), `anonymousToken` in
 [registry.go](../../../internal/bastion/engine/registry.go).
 
+### Q-OCI-284 · One token service and one enforcement point serve every format below `/v2/`
+
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A token service and an enforcement point of the Ollama format's own | The format answers `/v2/_token` and checks its tokens itself | The OCI code is not touched | A second token format, a second MAC key, a second place where a token's credential is re-checked (R-OCI-005); a Bastion would need to read both |
+| (b) The core's token service and enforcement point serve the bound format too (chosen) | Scope names resolve in the bound repository; the routes' actions come from the bound format's routes | One token format, one key ring, one revocation path; a Bastion reads one token | The core learns a second way to resolve a scope and a second credential (the Ollama key's signature) |
+
+**Choice:** (b). The registry token is the core's (R-OCI-003); a second issuer would duplicate the part whose mistakes cost most. What
+the bound format adds is a scope resolution and a credential, both small and tested once.
+
+**Applied in the spec:** [R-OCI-043](#r-oci-043--the-registry-roots-services-for-the-format-bound-to-a-host),
+[formats/ollama.md](ollama.md) R-OLL-006, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-050; ADR-381.
+
 ### Q-OCI-300 · A model is known by its config or its artifactType, and the empty config makes no image
 
 Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
@@ -5130,7 +5179,7 @@ four clients was read at their current release (R-OCI-052).
 **Choice:** (a); about 45 s more in the OCI leg [I]. **Rationale:** a client earns a leg only for what its wire shows and nothing
 cheaper does; of the four, only Model Runner's realm guard and pusher are such behaviour. **Applied in the spec:** R-OCI-052, R-OCI-050.
 
-### Q-OCI-305 · A model's layer is bounded at 128 GiB on the way in and through a remote
+### Q-OCI-305 · A model's layer is bounded at 150 GiB on the way in and through a remote
 
 Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
@@ -5141,13 +5190,16 @@ layer of 65,369,017,728 bytes ([llm-models.md](../../projektplan/llm-models.md) 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) 128 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote (chosen) | One number both ways, twice the largest layer Docker Hub's `ai/` serves, below the 156.25 GiB that 10,000 parts of 16 MiB hold | A model that one Quader takes, another Quader's remote of it fetches; the value stands in the field | A remote of images now admits a 128 GiB layer: the quota and the remote's field bound it; 256 GiB of staged bytes hold two such sessions |
-| (b) 64 GiB | — | Four sessions in the staged bytes | 5 % above the largest `ai/` layer of today: the next unquantised model is refused |
-| (c) The ceiling of the parts, 156.25 GiB | — | No new number | A value an operator cannot read as a decision; one session fills more than half the staged bytes |
+| (a) 150 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote (chosen) | One number both ways: the most 10,000 parts of 16 MiB hold (156.25 GiB), rounded down | A model that one Quader takes, another Quader's remote of it fetches; the value stands in the field; it admits the models between 128 and 150 GiB, such as Ollama's `qwen3:235b` (one GGUF of 142,154,073,664 bytes) | A remote of images now admits a 150 GiB layer: the quota and the remote's field bound it; 256 GiB of staged bytes hold one such session beside smaller ones |
+| (b) 128 GiB | Twice the largest layer Docker Hub's `ai/` serves | Two such sessions in the staged bytes | Refuses a model between 128 and 150 GiB, which a public registry serves today ([formats/ollama.md](ollama.md) R-OLL-010) |
+| (c) 64 GiB | — | Four sessions in the staged bytes | 5 % above the largest `ai/` layer of today: the next unquantised model is refused |
+| (d) The ceiling of the parts, 156.25 GiB | — | No new number | A value an operator cannot read as a decision: a session that reaches it has no part left to spare |
 
-**Choice:** (a). **Rationale:** the bound must sit above the largest model a public registry serves today with room for the next, and
-below the parts' ceiling so it stays a decision an operator can lower. **Applied in the spec:** R-OCI-051;
-[storage.md](../storage.md) R-STOR-117.
+**Choice:** (a). **Rationale:** the bound must sit above the largest model a public registry serves today, and at or below the parts'
+ceiling so the default part size holds it; 150 GiB is that ceiling rounded down, and it admits `qwen3:235b` (132.4 GiB,
+registry.ollama.ai on 2026-12-12), which 128 GiB refuses. The OCI remote's `DefaultMaxArtifactBytes` is the same number as the session
+bound. It was 128 GiB when decided on 2026-12-11 and became 150 GiB on 2026-12-12, before anything was built. **Applied in the spec:**
+R-OCI-051; [storage.md](../storage.md) R-STOR-117.
 
 ## What this does not cover
 
