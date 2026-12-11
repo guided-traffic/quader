@@ -12,12 +12,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
-     by its branches and tags). **Built and gated, to land first in the next session:** UI-HASH2 (keys, stored blobs, builds and
-     audit entries named in a person's words, H-3074 closed, `hashGaps` gone; commits `60fafa78b`, `0866b45bf` on branch
-     `worktree-agent-a8465d318a8720d71`) and HF-LATEST (a model's Latest is the commit its default branch names, H-3073 closed; commit
-     `95e385ff5` on `worktree-agent-acea7ffb62601823b`), both on `67e30af6c`. Their combined lander gate ran in the worktree
-     `landing2` at `fd520abda`: if `.out/lander/gate.txt` there shows every step ok, pick the three commits onto origin/main and push
-     after a short check of what main gained since; otherwise run the gate again.
+     by its branches and tags); UI-HASH2 (keys, stored blobs, builds and audit entries named in a person's words, H-3074 closed, the
+     render check without exemptions) and HF-LATEST (a model's Latest is the commit its default branch names, H-3073 closed) landed
+     on 2026-12-11.
    - **Next: HF-SORT** (named by HF-LATEST's builder): a model's commit list sorts by hash ("Commit ↓") by default, so a commit no
      ref names ("formerly preview") can stand first while Latest is `main`; sort it by `committedAt`, newest first, with no visible sort
      by hash (R-UI-283), and let the web model card (Q-HF-48) read its commit from the package's `latestVersion`/`latestRefs` instead of
