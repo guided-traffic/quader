@@ -3721,9 +3721,9 @@ type ClientInterface interface {
 
 	// DeleteRepository Delete a repository
 	//
-	// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
-	// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
-	// for a repository without content. From the first transaction on the repository is not
+	// Deletes the repository (R-REPO-013). A local or remote repository is marked as being deleted and its items are removed
+	// in the background: `202` with the job to poll, also when it holds nothing, and the same job when the delete is repeated
+	// while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 	// resolvable and not addressable, and it is listed only to holders of
 	// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
 	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
@@ -4580,9 +4580,9 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 
 // DeleteRepository Delete a repository
 //
-// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
-// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
-// for a repository without content. From the first transaction on the repository is not
+// Deletes the repository (R-REPO-013). A local or remote repository is marked as being deleted and its items are removed
+// in the background: `202` with the job to poll, also when it holds nothing, and the same job when the delete is repeated
+// while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 // resolvable and not addressable, and it is listed only to holders of
 // `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
 // honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
@@ -6983,9 +6983,9 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteRepositoryWithResponse Delete a repository
 	//
-	// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
-	// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
-	// for a repository without content. From the first transaction on the repository is not
+	// Deletes the repository (R-REPO-013). A local or remote repository is marked as being deleted and its items are removed
+	// in the background: `202` with the job to poll, also when it holds nothing, and the same job when the delete is repeated
+	// while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 	// resolvable and not addressable, and it is listed only to holders of
 	// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
 	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
@@ -11586,9 +11586,9 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 
 // DeleteRepositoryWithResponse Delete a repository
 //
-// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
-// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
-// for a repository without content. From the first transaction on the repository is not
+// Deletes the repository (R-REPO-013). A local or remote repository is marked as being deleted and its items are removed
+// in the background: `202` with the job to poll, also when it holds nothing, and the same job when the delete is repeated
+// while it runs. A virtual repository holds no items and is gone at once: `204`. From the first transaction on the repository is not
 // resolvable and not addressable, and it is listed only to holders of
 // `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
 // honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
