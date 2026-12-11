@@ -2,8 +2,10 @@ package backup
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -71,6 +73,53 @@ type Verification struct {
 	Result, Error    json.RawMessage
 	StartedAt        time.Time
 	FinishedAt       time.Time
+	// Blobs are the blobs the stored findings name, as the installation holds them when the row is read (R-UI-283): a screen names a
+	// blob by the files that hold it, its digest a detail. Filled by ListVerifications, in the order of the digests.
+	Blobs []HeldBlob
+}
+
+// HeldBlob is a blob a verification's finding names, as the installation holds it now: Size is -1 when it no longer stores the blob,
+// Items how many items hold it, First the first of them (nil for none).
+type HeldBlob struct {
+	SHA256 string
+	Size   int64
+	Items  int64
+	First  *BlobItem
+}
+
+// BlobItem is an item that holds a blob: its project, its repository's key, its path, and whether it lies in the trash.
+type BlobItem struct {
+	Project, Repository, Path string
+	Trashed                   bool
+}
+
+// findingDigests are the blobs a stored report's findings name, each once, in their order: a pool object is named by the hex of its
+// SHA-256, with ".<pool>" after it for an encrypted connection's copy (format.BlobEntry.PoolName); the target's other objects (the
+// marker, a backup's files) name none.
+func findingDigests(result json.RawMessage) [][]byte {
+	var report struct {
+		Findings []struct {
+			Object string `json:"object"`
+		} `json:"findings"`
+	}
+	if len(result) == 0 || json.Unmarshal(result, &report) != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out [][]byte
+	for _, f := range report.Findings {
+		name := strings.TrimPrefix(f.Object, "sha256:")
+		if len(name) < 64 || (len(name) > 64 && name[64] != '.') {
+			continue
+		}
+		d, err := hex.DecodeString(name[:64])
+		if err != nil || seen[name[:64]] {
+			continue
+		}
+		seen[name[:64]] = true
+		out = append(out, d)
+	}
+	return out
 }
 
 // VerificationStore is what the verify pod writes.
@@ -165,7 +214,40 @@ func (s *PGStore) ListVerifications(ctx context.Context, f VerificationFilter) (
 	for i, r := range rows {
 		out[i] = toVerification(r)
 	}
-	return out, nil
+	return out, s.heldBlobs(ctx, out)
+}
+
+// heldBlobs fills the blobs the findings of a page name, in one read for the whole page.
+func (s *PGStore) heldBlobs(ctx context.Context, page []Verification) error {
+	per := make([][][]byte, len(page))
+	var all [][]byte
+	for i, v := range page {
+		per[i] = findingDigests(v.Result)
+		all = append(all, per[i]...)
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	var rows []q.VerificationBlobHoldersRow
+	if err := s.read(ctx, func(qs *q.Queries) (err error) { rows, err = qs.VerificationBlobHolders(ctx, all); return }); err != nil {
+		return err
+	}
+	held := make(map[string]HeldBlob, len(rows))
+	for _, r := range rows {
+		b := HeldBlob{SHA256: hex.EncodeToString(r.Sha256), Size: r.Size, Items: r.ItemCount}
+		if r.ItemCount > 0 {
+			b.First = &BlobItem{Project: r.ProjectKey, Repository: r.RepoKey, Path: r.Path, Trashed: r.Trashed}
+		}
+		held[b.SHA256] = b
+	}
+	for i := range page {
+		for _, d := range per[i] {
+			if b, ok := held[hex.EncodeToString(d)]; ok {
+				page[i].Blobs = append(page[i].Blobs, b)
+			}
+		}
+	}
+	return nil
 }
 
 // CountVerifications implements VerificationReader.

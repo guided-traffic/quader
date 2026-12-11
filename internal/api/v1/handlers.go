@@ -487,7 +487,7 @@ func (s *Server) GetSystemInfo(w http.ResponseWriter, r *http.Request) {
 	var out gen.SystemInfo
 	out.InstallationId, out.Incarnation = facts.InstallationID, facts.Incarnation
 	out.AnsweredBy.Replica, out.AnsweredBy.Role = s.o.Identity.Replica, gen.SystemInfoAnsweredByRole(s.o.Identity.Role)
-	out.Version.Version, out.Version.Revision, out.Version.GoVersion = bi.Version, bi.Commit, bi.GoVersion
+	out.Version.Version, out.Version.Revision, out.Version.BuildTime, out.Version.GoVersion = bi.Version, bi.Commit, bi.Date, bi.GoVersion
 	out.BaseUrl, out.BaseUrlSource = info.BaseURL, gen.SystemInfoBaseUrlSource(info.BaseURLSource)
 	// R-OPS-004 fixes the member: the read-only mode of R-OPS-024 (Q-OPS-156); the screen shows a row only while it is not normal.
 	out.MaintenanceMode = sysstate.ModeNormal

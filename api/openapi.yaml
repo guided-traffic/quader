@@ -23869,6 +23869,7 @@ paths:
                     findingsCount: 0
                     result: {verified: [20261028T020000Z-7f3a], findings: [], findingsTruncated: false, notAuthenticated: 0, superseded: []}
                     error: null
+                    blobs: []
                     startedAt: "2026-10-28T07:00:03.120Z"
                     finishedAt: "2026-10-28T07:03:12.554Z"
                 nextCursor: null
@@ -30861,12 +30862,16 @@ components:
               example: api
         version:
           type: object
-          required: [version, revision, goVersion]
+          required: [version, revision, buildTime, goVersion]
           properties:
             version:
               type: string
             revision:
               type: string
+              description: The source revision, or `unknown`; the screen shows it as a detail of the build (R-UI-283).
+            buildTime:
+              type: string
+              description: RFC 3339 UTC time of the build, or `unknown`; the screen names the build by its version and this date.
             goVersion:
               type: string
         baseUrl:
@@ -48340,7 +48345,7 @@ components:
     BackupVerification:
       type: object
       description: One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-85).
-      required: [id, trigger, scope, deep, target, pod, jobName, quaderVersion, state, newestBackup, completeBackups, findingsCount, result, error, startedAt, finishedAt]
+      required: [id, trigger, scope, deep, target, pod, jobName, quaderVersion, state, newestBackup, completeBackups, findingsCount, result, error, blobs, startedAt, finishedAt]
       properties:
         id:
           type: string
@@ -48387,12 +48392,41 @@ components:
           type: [object, "null"]
           description: The stored problem object of a failed or interrupted verification; its `code` is stable (R-UI-042).
           additionalProperties: true
+        blobs:
+          type: array
+          description: |
+            The blobs the stored findings name, each once, as the installation holds them when the list is read (R-UI-283): the screen
+            names a missing pool object by the file that holds it, or as a blob no artifact holds with its size, and keeps its digest a
+            detail. A finding that names no blob (the target's marker, a backup's file) has none.
+          items:
+            $ref: "#/components/schemas/HeldBlob"
         startedAt:
           type: string
           format: date-time
         finishedAt:
           type: string
           format: date-time
+    HeldBlob:
+      type: object
+      description: A blob as the installation holds it now (R-UI-283), for a screen that names it by the files that hold it.
+      required: [sha256, size, itemCount, item]
+      properties:
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        size:
+          type: [integer, "null"]
+          format: int64
+          description: Its bytes; `null` when the installation no longer stores it.
+        itemCount:
+          type: integer
+          format: int64
+          description: How many items hold it, trashed ones included.
+        item:
+          description: The first item that holds it, one outside the trash before one in it; `null` when none does.
+          oneOf:
+            - $ref: "#/components/schemas/DamagedBlobItem"
+            - type: "null"
     BackupVerificationList:
       type: object
       required: [items, nextCursor]

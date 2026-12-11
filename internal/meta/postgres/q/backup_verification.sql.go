@@ -207,3 +207,65 @@ func (q *Queries) ListBackupVerifications(ctx context.Context, arg ListBackupVer
 	}
 	return items, nil
 }
+
+const verificationBlobHolders = `-- name: VerificationBlobHolders :many
+SELECT d.sha256::bytea AS sha256,
+       COALESCE(b.size, -1)::bigint AS size,
+       (SELECT count(*) FROM items c WHERE c.blob_sha256 = d.sha256)::bigint AS item_count,
+       COALESCE(f.project_key, '')::text AS project_key,
+       COALESCE(f.repo_key, '')::text AS repo_key,
+       COALESCE(f.path, '')::text AS path,
+       COALESCE(f.trashed, false)::boolean AS trashed
+  FROM unnest($1::bytea[]) AS d(sha256)
+  LEFT JOIN blobs b ON b.sha256 = d.sha256
+  LEFT JOIN LATERAL (
+       SELECT p.key AS project_key, r.key AS repo_key, it.path, (it.trashed_at IS NOT NULL) AS trashed
+         FROM items it
+         JOIN repositories r ON r.id = it.repo_id
+         JOIN project p ON p.id = r.project_id
+        WHERE it.blob_sha256 = d.sha256
+        ORDER BY (it.trashed_at IS NOT NULL), p.key, r.key, it.path
+        LIMIT 1) f ON true
+ ORDER BY 1
+`
+
+type VerificationBlobHoldersRow struct {
+	Sha256     []byte
+	Size       int64
+	ItemCount  int64
+	ProjectKey string
+	RepoKey    string
+	Path       string
+	Trashed    bool
+}
+
+// The blobs a page of verifications names in its findings, as the installation holds them now (R-UI-283): a person knows a blob by the
+// files that hold it, never by its digest. Per digest its size (-1 when the installation no longer stores it), how many items hold it
+// and the first of them (project, repository, path; empty strings when none does).
+func (q *Queries) VerificationBlobHolders(ctx context.Context, digests [][]byte) ([]VerificationBlobHoldersRow, error) {
+	rows, err := q.db.Query(ctx, verificationBlobHolders, digests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VerificationBlobHoldersRow{}
+	for rows.Next() {
+		var i VerificationBlobHoldersRow
+		if err := rows.Scan(
+			&i.Sha256,
+			&i.Size,
+			&i.ItemCount,
+			&i.ProjectKey,
+			&i.RepoKey,
+			&i.Path,
+			&i.Trashed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

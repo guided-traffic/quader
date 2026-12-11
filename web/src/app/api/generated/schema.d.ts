@@ -12167,7 +12167,10 @@ export interface components {
             };
             version: {
                 version: string;
+                /** @description The source revision, or `unknown`; the screen shows it as a detail of the build (R-UI-283). */
                 revision: string;
+                /** @description RFC 3339 UTC time of the build, or `unknown`; the screen names the build by its version and this date. */
+                buildTime: string;
                 goVersion: string;
             };
             /** @description The origin generated URLs are built from. */
@@ -24235,10 +24238,32 @@ export interface components {
             error: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * @description The blobs the stored findings name, each once, as the installation holds them when the list is read (R-UI-283): the screen
+             *     names a missing pool object by the file that holds it, or as a blob no artifact holds with its size, and keeps its digest a
+             *     detail. A finding that names no blob (the target's marker, a backup's file) has none.
+             */
+            blobs: components["schemas"]["HeldBlob"][];
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
             finishedAt: string;
+        };
+        /** @description A blob as the installation holds it now (R-UI-283), for a screen that names it by the files that hold it. */
+        HeldBlob: {
+            sha256: string;
+            /**
+             * Format: int64
+             * @description Its bytes; `null` when the installation no longer stores it.
+             */
+            size: number | null;
+            /**
+             * Format: int64
+             * @description How many items hold it, trashed ones included.
+             */
+            itemCount: number;
+            /** @description The first item that holds it, one outside the trash before one in it; `null` when none does. */
+            item: components["schemas"]["DamagedBlobItem"] | null;
         };
         BackupVerificationList: {
             items: components["schemas"]["BackupVerification"][];
@@ -45978,6 +46003,7 @@ export interface operations {
                      *             "superseded": []
                      *           },
                      *           "error": null,
+                     *           "blobs": [],
                      *           "startedAt": "2026-10-28T07:00:03.120Z",
                      *           "finishedAt": "2026-10-28T07:03:12.554Z"
                      *         }

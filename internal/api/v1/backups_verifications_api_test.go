@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +74,25 @@ func TestR_API_050_TheVerificationsOfTheTarget(t *testing.T) {
 			if w := e.get("/api/v1/system/backups/verifications?" + q); w.Code != http.StatusBadRequest {
 				t.Errorf("%s: %d", q, w.Code)
 			}
+		}
+	})
+
+	t.Run("R-UI-283 the blobs a verification's findings name come with the file that holds them, the digest a detail", func(t *testing.T) {
+		e := newBakEnv(t, val, nil, nil)
+		v := bakVerification(1, backup.StateCompleted, backup.TriggerSchedule, time.Hour)
+		held, gone := strings.Repeat("a1", 32), strings.Repeat("0b", 32)
+		v.Blobs = []backup.HeldBlob{
+			{SHA256: held, Size: 18_432, Items: 2, First: &backup.BlobItem{Project: "web", Repository: "npm-local", Path: "inventory/-/inventory-0.3.0.tgz"}},
+			{SHA256: gone, Size: -1},
+		}
+		e.ver.Add(v)
+		got := list(t, e, "").Items[0].Blobs
+		if len(got) != 2 || got[0].Sha256 != held || got[0].Size == nil || *got[0].Size != 18_432 || got[0].ItemCount != 2 ||
+			got[0].Item == nil || got[0].Item.Path != "inventory/-/inventory-0.3.0.tgz" || got[0].Item.Repository != "npm-local" {
+			t.Errorf("the held blob = %+v", got)
+		}
+		if len(got) == 2 && (got[1].Size != nil || got[1].Item != nil || got[1].ItemCount != 0) {
+			t.Errorf("a blob the installation no longer stores = %+v", got[1])
 		}
 	})
 

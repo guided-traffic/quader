@@ -78,6 +78,7 @@ export function sampleVerification(over: Partial<BackupVerification> = {}): Back
     findingsCount: 0,
     result: { verified: ['20261027T020000Z-1c9e'], findings: [], findingsTruncated: false, notAuthenticated: 0, superseded: [] },
     error: null,
+    blobs: [],
     startedAt: '2026-10-27T07:00:03.120Z',
     finishedAt: '2026-10-27T07:03:12.554Z',
     ...over,
@@ -159,6 +160,15 @@ export class FakeBackupsApi extends BackupsApi {
         notAuthenticated: 0,
         superseded: [],
       },
+      blobs: [
+        {
+          sha256: (1).toString(16).padStart(64, '0'),
+          size: 18_432,
+          itemCount: 1,
+          item: { project: 'web', repository: 'npm-local', path: 'inventory/-/inventory-0.3.0.tgz', trashed: false },
+        },
+        { sha256: (2).toString(16).padStart(64, '0'), size: null, itemCount: 0, item: null },
+      ],
       startedAt: '2026-10-26T07:00:03.120Z',
       finishedAt: '2026-10-26T07:02:41.300Z',
     }),

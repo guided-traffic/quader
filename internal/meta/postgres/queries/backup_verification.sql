@@ -38,3 +38,26 @@ SELECT * FROM backup_verification
  WHERE state IN ('completed', 'failed')
  ORDER BY finished_at DESC, id DESC
  LIMIT 1;
+
+-- name: VerificationBlobHolders :many
+-- The blobs a page of verifications names in its findings, as the installation holds them now (R-UI-283): a person knows a blob by the
+-- files that hold it, never by its digest. Per digest its size (-1 when the installation no longer stores it), how many items hold it
+-- and the first of them (project, repository, path; empty strings when none does).
+SELECT d.sha256::bytea AS sha256,
+       COALESCE(b.size, -1)::bigint AS size,
+       (SELECT count(*) FROM items c WHERE c.blob_sha256 = d.sha256)::bigint AS item_count,
+       COALESCE(f.project_key, '')::text AS project_key,
+       COALESCE(f.repo_key, '')::text AS repo_key,
+       COALESCE(f.path, '')::text AS path,
+       COALESCE(f.trashed, false)::boolean AS trashed
+  FROM unnest(sqlc.arg(digests)::bytea[]) AS d(sha256)
+  LEFT JOIN blobs b ON b.sha256 = d.sha256
+  LEFT JOIN LATERAL (
+       SELECT p.key AS project_key, r.key AS repo_key, it.path, (it.trashed_at IS NOT NULL) AS trashed
+         FROM items it
+         JOIN repositories r ON r.id = it.repo_id
+         JOIN project p ON p.id = r.project_id
+        WHERE it.blob_sha256 = d.sha256
+        ORDER BY (it.trashed_at IS NOT NULL), p.key, r.key, it.path
+        LIMIT 1) f ON true
+ ORDER BY 1;

@@ -266,8 +266,25 @@ func backupVerificationBody(v backup.Verification) gen.BackupVerification {
 		Id: parseUUID(v.ID), Trigger: string(v.Trigger), Scope: string(v.Scope), Deep: v.Deep, Target: v.Target, Pod: v.Pod,
 		JobName: nonEmpty(v.JobName), QuaderVersion: v.QuaderVersion, State: string(v.State), NewestBackup: verifiedBackupBody(v),
 		CompleteBackups: v.CompleteBackups, FindingsCount: v.FindingsCount, Result: jsonObject(v.Result), Error: jsonObject(v.Error),
-		StartedAt: v.StartedAt, FinishedAt: v.FinishedAt,
+		Blobs: heldBlobsBody(v.Blobs), StartedAt: v.StartedAt, FinishedAt: v.FinishedAt,
 	}
+}
+
+// heldBlobsBody renders the blobs a verification's findings name (R-UI-283): the size null where the installation no longer stores the
+// blob, the first item null where none holds it.
+func heldBlobsBody(bs []backup.HeldBlob) []gen.HeldBlob {
+	out := make([]gen.HeldBlob, 0, len(bs))
+	for _, b := range bs {
+		h := gen.HeldBlob{Sha256: b.SHA256, ItemCount: b.Items}
+		if b.Size >= 0 {
+			h.Size = &b.Size
+		}
+		if b.First != nil {
+			h.Item = &gen.DamagedBlobItem{Project: b.First.Project, Repository: b.First.Repository, Path: b.First.Path, Trashed: b.First.Trashed}
+		}
+		out = append(out, h)
+	}
+	return out
 }
 
 func verifiedBackupBody(v backup.Verification) *gen.BackupVerifiedBackup {

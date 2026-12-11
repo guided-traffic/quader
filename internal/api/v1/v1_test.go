@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -251,6 +252,15 @@ func TestSystemInfo(t *testing.T) {
 		}
 		if info.Formats == nil || info.Runtime.Goos == "" || info.Runtime.Gomaxprocs < 1 {
 			t.Errorf("formats/runtime: %+v %+v", info.Formats, info.Runtime)
+		}
+	})
+
+	t.Run("R-UI-283 the build is named by its version and its build date, the revision beside them", func(t *testing.T) {
+		var info gen.SystemInfo
+		_ = json.Unmarshal(s.get("/api/v1/system/info").Body.Bytes(), &info)
+		bi := buildinfo.Get()
+		if info.Version.BuildTime != bi.Date || info.Version.Revision != bi.Commit || info.Version.Version != bi.Version {
+			t.Errorf("version = %+v, the build is %+v", info.Version, bi)
 		}
 	})
 

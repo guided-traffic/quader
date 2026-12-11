@@ -13265,6 +13265,11 @@ type BackupSummary struct {
 
 // BackupVerification One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-85).
 type BackupVerification struct {
+	// Blobs The blobs the stored findings name, each once, as the installation holds them when the list is read (R-UI-283): the screen
+	// names a missing pool object by the file that holds it, or as a blob no artifact holds with its size, and keeps its digest a
+	// detail. A finding that names no blob (the target's marker, a backup's file) has none.
+	Blobs []HeldBlob `json:"blobs"`
+
 	// CompleteBackups The complete backups the target's listing held.
 	CompleteBackups int `json:"completeBackups"`
 
@@ -18237,6 +18242,19 @@ type GuideSection struct {
 
 // GuideSectionTopic defines model for GuideSection.Topic.
 type GuideSectionTopic string
+
+// HeldBlob A blob as the installation holds it now (R-UI-283), for a screen that names it by the files that hold it.
+type HeldBlob struct {
+	// Item The first item that holds it, one outside the trash before one in it; `null` when none does.
+	Item *DamagedBlobItem `json:"item"`
+
+	// ItemCount How many items hold it, trashed ones included.
+	ItemCount int64  `json:"itemCount"`
+	Sha256    string `json:"sha256"`
+
+	// Size Its bytes; `null` when the installation no longer stores it.
+	Size *int64 `json:"size"`
+}
 
 // HuggingfaceSettings The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
 // R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
@@ -25709,9 +25727,13 @@ type SystemInfo struct {
 	// Valkey Installation facts only; each replica's view is in the replica registry. No Sentinel address and no endpoint address appears.
 	Valkey  ValkeyFacts `json:"valkey"`
 	Version struct {
+		// BuildTime RFC 3339 UTC time of the build, or `unknown`; the screen names the build by its version and this date.
+		BuildTime string `json:"buildTime"`
 		GoVersion string `json:"goVersion"`
-		Revision  string `json:"revision"`
-		Version   string `json:"version"`
+
+		// Revision The source revision, or `unknown`; the screen shows it as a detail of the build (R-UI-283).
+		Revision string `json:"revision"`
+		Version  string `json:"version"`
 	} `json:"version"`
 
 	// VulnerabilityData From M4b (R-VULN-024): the advisory data's state; `null` where the scanning is not wired on this replica.
