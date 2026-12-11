@@ -1,0 +1,158 @@
+//go:build integration
+
+package terraformvirtual
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/test/stubkit"
+	"github.com/guided-traffic/quader/test/terraformstub"
+)
+
+// remoteModules runs the cases of a virtual repository whose remote member serves modules (R-TF-017, R-TF-020) in their order: tf-mods
+// over tf-c and tf-modules, the stub as registry.terraform.io; the pass-through through tf-all, whose tf-remote reaches the stub on its
+// own port. The first publish of the stub's module into tf-c is the first case's, and the merge's local version builds on it.
+func (e *venv) remoteModules(t *testing.T) {
+	t.Run("R-REPO-048 a first version of a module the remote member's upstream serves needs manage", e.shadowsRemote)
+	t.Run("R-TF-020 the lists of a local and a remote member are merged, the local member's version first", e.localAndRemote)
+	t.Run("R-TF-017 a version only the remote member has is its stored archive at the virtual repository's address", e.remoteArchive)
+	t.Run("R-TF-017 a location the remote member passes through reaches the client unchanged", e.passedThrough)
+}
+
+// upstreamAsked counts the stub's requests on registry.terraform.io for a path.
+func (e *venv) upstreamAsked(path string) int {
+	return e.stub.Counts().Sum(func(x stubkit.Entry) bool { return stubkit.HostName(x.Host) == modUpstream && x.Path == path })
+}
+
+// problemCode is the code of a problem answer.
+func problemCode(body []byte) string {
+	var p struct{ Code string }
+	_ = json.Unmarshal(body, &p)
+	return p.Code
+}
+
+// shadowsRemote: alice, a developer, publishes the stub's module through tf-mods; the shadowing check of the first version asks
+// tf-modules' upstream once, stores nothing, and refuses with 403 shadows_remote_package naming tf-mods (Q-REPO-538 no longer applies to
+// a module once the upstream's discovery names modules.v1). mia, a maintainer, publishes it: the check lets the holder of manage through
+// and the commit records repository.remote_package_shadowed with the pair (tf-mods, tf-modules).
+func (e *venv) shadowsRemote(t *testing.T) {
+	tgz := fixture(t, "module.tar.gz")
+	listPath := "/v1/modules/" + stubModule + "/versions"
+	before := e.upstreamAsked(listPath)
+	a := e.publish(e.alice, rMods, stubModule, "0.9.0", tgz)
+	if a.Status != http.StatusForbidden || problemCode(a.Body) != "shadows_remote_package" ||
+		!strings.Contains(string(a.Body), `"virtualRepositories":["`+project+`/`+rMods+`"]`) {
+		t.Fatalf("a developer's first publish: %d %s, want 403 shadows_remote_package naming %s", a.Status, a.Body, rMods)
+	}
+	if n := e.upstreamAsked(listPath) - before; n != 1 {
+		t.Errorf("the check asked the upstream's version list %d times, want one probe", n)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM remote_cache_entries c JOIN repositories r ON r.id = c.repo_id WHERE r.key = $1 AND c.path LIKE 'modules/%'`,
+		rModules); n != 0 {
+		t.Errorf("the probe stored %d entries of the module", n)
+	}
+	if status, vs := e.moduleVersions(rC, stubModule); status != http.StatusNotFound {
+		t.Errorf("tf-c after the refusal: %d %v, want 404", status, vs)
+	}
+
+	if a := e.publish(e.mia, rMods, stubModule, "0.9.0", tgz); a.Status != http.StatusCreated {
+		t.Fatalf("a maintainer's first publish: %d %s", a.Status, a.Body)
+	}
+	details := e.st.Text(`SELECT COALESCE(string_agg(details::text, ' '), '') FROM audit_event WHERE action = 'repository.remote_package_shadowed' AND repository = $1`,
+		project+"/"+rC)
+	if !strings.Contains(details, `"virtual": "`+project+`/`+rMods+`"`) || !strings.Contains(details, `"remote": "`+project+`/`+rModules+`"`) {
+		t.Errorf("repository.remote_package_shadowed of tf-c: %q", details)
+	}
+}
+
+// localAndRemote: tf-c holds 0.9.0 and 1.0.0, the upstream 1.0.0 and 1.1.0. tf-mods lists the three, newest first; 1.0.0 is tf-c's,
+// whose download answer names tf-mods' archive address and whose archive is tf-c's bytes, without asking the upstream for 1.0.0.
+func (e *venv) localAndRemote(t *testing.T) {
+	tgz := fixture(t, "module.tar.gz")
+	if a := e.publish(e.mia, rC, stubModule, "1.0.0", tgz); a.Status != http.StatusCreated {
+		t.Fatalf("publish 1.0.0 to tf-c: %d %s", a.Status, a.Body)
+	}
+	if status, vs := e.moduleVersions(rMods, stubModule); status != http.StatusOK || !slices.Equal(vs, []string{"1.1.0", "1.0.0", "0.9.0"}) {
+		t.Fatalf("tf-mods' versions: %d %v, want [1.1.0 1.0.0 0.9.0]", status, vs)
+	}
+	d := e.get(e.carol, rMods, "v1/modules/"+stubModule+"/1.0.0/download")
+	loc := d.Header.Get("X-Terraform-Get")
+	if d.Status != http.StatusNoContent || !strings.Contains(loc, base(rMods)+"v1/modules/"+stubModule+"/1.0.0/archive.tar.gz?") {
+		t.Fatalf("the download answer of 1.0.0: %d %q, want tf-mods' archive", d.Status, loc)
+	}
+	if a := e.fetchGranted(loc); a.Status != http.StatusOK || sum(a.Body) != sum(tgz) {
+		t.Errorf("the archive of 1.0.0: %d, %d bytes, want tf-c's %d", a.Status, len(a.Body), len(tgz))
+	}
+	if n := e.upstreamAsked("/v1/modules/" + stubModule + "/1.0.0/download"); n != 0 {
+		t.Errorf("the upstream was asked %d times for the download answer of 1.0.0, which tf-c holds", n)
+	}
+}
+
+// remoteArchive: 1.1.0 is tf-modules' alone. Each of two download answers through tf-mods names tf-mods' own archive address with a grant
+// of the reader's token, neither tf-modules' address nor GitHub's; through the grants, without a credential, both serve the archive
+// without GitHub's top directory (main.tf at its root, Q-TF-61), the same bytes tf-modules serves addressed directly, fetched from the
+// codeload route once.
+func (e *venv) remoteArchive(t *testing.T) {
+	codeload := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet)
+	var bodies [][]byte
+	for i := range 2 {
+		d := e.get(e.carol, rMods, "v1/modules/"+stubModule+"/1.1.0/download")
+		loc := d.Header.Get("X-Terraform-Get")
+		u, err := url.Parse(loc)
+		if d.Status != http.StatusNoContent || err != nil || u.Path != base(rMods)+"v1/modules/"+stubModule+"/1.1.0/archive.tar.gz" ||
+			u.Query().Get("qdr_sig") == "" {
+			t.Fatalf("download answer %d of 1.1.0: %d %q, want tf-mods' archive with a grant", i+1, d.Status, loc)
+		}
+		a := e.fetchGranted(loc)
+		if a.Status != http.StatusOK || !firstEntry(a.Body, "main.tf") {
+			t.Fatalf("the archive through grant %d: %d %.200s", i+1, a.Status, a.Body)
+		}
+		bodies = append(bodies, a.Body)
+	}
+	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet) - codeload; n != 1 {
+		t.Errorf("the codeload route was asked %d times for two downloads, want once", n)
+	}
+	direct := e.get(e.carol, rModules, "v1/modules/"+stubModule+"/1.1.0/download")
+	if a := e.fetchGranted(direct.Header.Get("X-Terraform-Get")); a.Status != http.StatusOK || !bytes.Equal(a.Body, bodies[0]) ||
+		!bytes.Equal(bodies[0], bodies[1]) {
+		t.Errorf("tf-modules' own archive: %d, %d bytes; tf-mods served %d and %d bytes", a.Status, len(a.Body), len(bodies[0]), len(bodies[1]))
+	}
+}
+
+// passedThrough: tf-all's local members hold no version of the stub's module, and tf-remote's download answer for it is the stub's
+// GitHub address with the stub's port, which tf-remote passes through. tf-all answers that location as tf-remote does addressed directly,
+// and no archive is fetched.
+func (e *venv) passedThrough(t *testing.T) {
+	codeload := e.stub.Counts().OfKind(terraformstub.KindCodeload, "")
+	_, port, _ := net.SplitHostPort(e.run.Host)
+	via := e.get(e.carol, rVirtual, "v1/modules/"+stubModule+"/1.0.0/download")
+	loc := via.Header.Get("X-Terraform-Get")
+	if via.Status != http.StatusNoContent || !strings.HasPrefix(loc, "git::https://github.com:"+port+"/acme/terraform-aws-network?ref=") {
+		t.Fatalf("tf-all's download answer: %d %q, want the stub's location on port %s", via.Status, loc, port)
+	}
+	if direct := e.get(e.carol, rRemote, "v1/modules/"+stubModule+"/1.0.0/download"); direct.Header.Get("X-Terraform-Get") != loc {
+		t.Errorf("tf-remote answers %q, tf-all %q", direct.Header.Get("X-Terraform-Get"), loc)
+	}
+	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, "") - codeload; n != 0 {
+		t.Errorf("the codeload route was asked %d times for a location passed through", n)
+	}
+}
+
+// firstEntry reports whether b is a gzip-compressed tar archive whose first entry is name.
+func firstEntry(b []byte, name string) bool {
+	gz, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return false
+	}
+	h, err := tar.NewReader(gz).Next()
+	return err == nil && h.Name == name
+}

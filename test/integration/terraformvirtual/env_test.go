@@ -3,9 +3,11 @@
 // Package terraformvirtual tests the virtual class of the Terraform format against the integration stack (formats/terraform.md R-TF-020):
 // the merge of two local members' module lists with the winner of each version, the winning member's key in a provider's download
 // answer, the network mirror's dispatch by the provider's host (a remote member of the stub's registry, a local member's provider only
-// on a host bound to the virtual repository) and a publish through the virtual repository with its gate and the claims of its members.
+// on a host bound to the virtual repository) and a publish through the virtual repository with its gate and the claims of its members;
+// and a virtual repository over a local member and a remote member that serves the stub's modules (R-TF-017): the merged list, the
+// archive of a version only the remote has, a location the remote passes through, and the shadowing check of a first publish.
 // The merge's source rule, the left-out members and the documents' shapes are the unit tests' and the kit's (check 5); the remote
-// member reads the counting stub of test/terraformstub in the test process, as in the area terraformremote.
+// members read the counting stub of test/terraformstub in the test process, as in the area terraformremote.
 //
 // What these tests do not prove, and who does: that Terraform and OpenTofu install from a virtual repository, which reads the same
 // protocols as a local one and a remote one (the e2e set terraform installs through both); nothing a client does differently on a
@@ -22,6 +24,7 @@ import (
 	"net/textproto"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -38,12 +41,17 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const project = testenv.DefaultProject
 
 // The repositories: two local members around a remote member of the stub's registry, and the virtual repository over them, whose
-// deploy target is the first local member.
+// deploy target is the first local member; and a local member and a remote member of the stub as registry.terraform.io, with the
+// virtual repository over them, whose deploy target is that local member.
 const (
 	rA       = "tf-a"
 	rB       = "tf-b"
 	rRemote  = "tf-remote"
 	rVirtual = "tf-all"
+
+	rC       = "tf-c"
+	rModules = "tf-modules"
+	rMods    = "tf-mods"
 
 	// boundHost is the host of the endpoint "tf", whose host_roots binds it to the virtual repository (endpoints.md R-EP-006).
 	boundHost = "tf.quader.test"
@@ -52,10 +60,17 @@ const (
 	// caller without manage as shadowing it (authorization.md R-AUTHZ-018), which is not this area's case of the merge.
 	module   = "acme/compute/aws"
 	provider = "acme/inventory"
+
+	// modUpstream is the stub's registry as tf-modules reaches it, on port 443: its download answers then carry the production form
+	// git::https://github.com/<owner>/<repo>?ref=<commit>, which tf-modules keeps as an archive fetched from codeload.github.com. tf-remote
+	// reaches the registry on the stub's own port, which its download answers carry into the GitHub address: a form Q-TF-60 passes
+	// through. stubModule is the stub's module, with the versions 1.0.0 and 1.1.0.
+	modUpstream = "registry.terraform.io"
+	stubModule  = "acme/network/aws"
 )
 
 // venv is one installation with the repositories above, the stub, a replica of the role all with the endpoint "tf" and one of the
-// role api, and three people: alice is a developer of the project, carol a reader, ops the administrator.
+// role api, and four people: alice is a developer of the project, carol a reader, mia a maintainer (manage), ops the administrator.
 type venv struct {
 	t    *testing.T
 	st   *testenv.Stack
@@ -64,23 +79,28 @@ type venv struct {
 	r    *testenv.Replica
 	api  *testenv.Replica
 
-	alice, carol, admin string
+	alice, carol, mia, admin string
 }
 
 func newEnv(t *testing.T) *venv {
 	t.Helper()
-	ss, err := stubkit.NewSelfSigned("terraformvirtual", terraformstub.LoopbackHosts...)
+	githubHosts := []string{modUpstream, "github.com", "codeload.github.com"}
+	ss, err := stubkit.NewSelfSigned("terraformvirtual", append(slices.Clone(terraformstub.LoopbackHosts), githubHosts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := &venv{t: t}
-	if e.stub, err = terraformstub.New(terraformstub.Config{}); err != nil {
+	if e.stub, err = terraformstub.New(terraformstub.Config{GitHubHost: "github.com", CodeloadHost: "codeload.github.com"}); err != nil {
 		t.Fatal(err)
 	}
 	if e.run, err = e.stub.Start("127.0.0.1:0", ss.ServerConfig()); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = e.run.Close() })
+	dial := e.run.DialOverride()
+	for _, h := range githubHosts {
+		dial[h+":443"] = e.run.Addr
+	}
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
 	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "terraformvirtual", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
@@ -89,17 +109,22 @@ func newEnv(t *testing.T) *venv {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
-	e.remote()
-	alice, carol, ops := e.st.User("alice"), e.st.User("carol"), e.st.User("ops")
+	e.remote(rRemote, e.run.URL+"/", terraformstub.DefaultReleaseHost)
+	e.remote(rModules, "https://"+modUpstream+"/", "codeload.github.com")
+	// tf-c holds modules only, so it needs no signing key and is written as a row; like tf-a and tf-b it claims no name by itself, so
+	// that it may hold a module its remote member serves too.
+	e.st.Repository(rC, "local", "terraform", `{"local":{"autoClaim":false}}`)
+	alice, carol, mia, ops := e.st.User("alice"), e.st.User("carol"), e.st.User("mia"), e.st.User("ops")
 	e.st.Bind("admin", ops)
 	// The roles of the project reach the repositories the test creates after the start: alice is a developer (read and deploy), carol
-	// a reader.
+	// a reader, mia a maintainer, who holds manage.
 	e.st.Member(project, alice, "developer")
 	e.st.Member(project, carol, "reader")
+	e.st.Member(project, mia, "maintainer")
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	e.alice, e.carol = e.st.Token(alice, scope.Default()), e.st.Token(carol, scope.Default())
+	e.alice, e.carol, e.mia = e.st.Token(alice, scope.Default()), e.st.Token(carol, scope.Default()), e.st.Token(mia, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{
-		Name: "web-1", Role: "all", DialOverride: e.run.DialOverride(),
+		Name: "web-1", Role: "all", DialOverride: dial,
 		Endpoints: `{"tf":{"listen":"127.0.0.1:0","base_url":"http://` + boundHost + `","surface":["packages"],"exposure":"all",` +
 			`"auth":{"token_types":["pat","sat","cit"],"bound_tokens_only":false},"host_roots":{"` + boundHost + `":"` + project + `/` + rVirtual + `"}}}`,
 	})
@@ -112,17 +137,23 @@ func newEnv(t *testing.T) *venv {
 		e.create(map[string]any{"key": key, "class": "local", "format": "terraform", "local": map[string]any{"autoClaim": false}})
 	}
 	e.create(map[string]any{
+		"key": rMods, "class": "virtual", "format": "terraform",
+		"virtual": map[string]any{"members": []string{rC, rModules}, "deployTarget": rC},
+	})
+	e.create(map[string]any{
 		"key": rVirtual, "class": "virtual", "format": "terraform",
 		"virtual": map[string]any{"members": []string{rA, rRemote, rB}, "deployTarget": rA},
 	})
 	// The replica of the role all learns of the repositories through the change feed; a publish that ran while it did would be told that
 	// the configuration changed under it.
 	deadline := time.Now().Add(10 * time.Second)
-	for e.get(e.carol, rVirtual, ".well-known/terraform.json").Status != http.StatusOK {
-		if time.Now().After(deadline) {
-			t.Fatal("the replica did not learn of the virtual repository within 10 s")
+	for _, v := range []string{rMods, rVirtual} {
+		for e.get(e.carol, v, ".well-known/terraform.json").Status != http.StatusOK {
+			if time.Now().After(deadline) {
+				t.Fatalf("the replica did not learn of the virtual repository %s within 10 s", v)
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	return e
 }
@@ -135,11 +166,12 @@ func (e *venv) create(doc map[string]any) {
 	}
 }
 
-// remote creates the remote member, whose upstream is the stub's registry and whose one extra host is the stub's release host.
-func (e *venv) remote() {
+// remote creates a remote member whose upstream is the stub's registry at url, with one extra host: the stub's release host for tf-remote,
+// whose providers the mirror serves, and codeload.github.com for tf-modules, whose modules' archives are GitHub's.
+func (e *venv) remote(key, url, extraHost string) {
 	e.t.Helper()
 	doc, err := json.Marshal(map[string]any{"remote": map[string]any{
-		"url": e.run.URL + "/", "extraHosts": []any{map[string]any{"pattern": terraformstub.DefaultReleaseHost, "sendCredentials": false}},
+		"url": url, "extraHosts": []any{map[string]any{"pattern": extraHost, "sendCredentials": false}},
 		"authMode": "none", "username": "", "password": nil, "clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false,
 		"outboundProxy": map[string]any{"mode": "direct"}, "connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil,
 		"cacheFillAction": "read", "downloadOnProbe": false,
@@ -154,7 +186,7 @@ func (e *venv) remote() {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	e.st.Repository(rRemote, "remote", "terraform", string(doc))
+	e.st.Repository(key, "remote", "terraform", string(doc))
 }
 
 // base is the path of the protocol of a repository.
