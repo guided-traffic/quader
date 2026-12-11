@@ -108,18 +108,13 @@ func hfModel(t testing.TB, id string) hfstub.Commit {
 	return hfstub.Commit{}
 }
 
-// remoteRepo makes a remote repository of the test upstream again for a test, with the values of the format's preset (R-HF-001), and
-// waits until every packages replica lets the reader read it. levels, when not nil, are its visibility levels (public artifacts in the
-// public project for an anonymous reader); without them it is private and every client needs the reader's token. The repository goes
-// with the test.
-func (fx *hfFixture) remoteRepo(t *testing.T, key string, levels map[string]any) {
+// remoteRepo makes a private remote repository of the test upstream again for a test, with the values of the format's preset (R-HF-001),
+// and waits until every packages replica lets the reader read it: every client needs the reader's token. The repository goes with the
+// test.
+func (fx *hfFixture) remoteRepo(t *testing.T, key string) {
 	t.Helper()
 	deleteRepository(t, fx.adm, key)
 	body := map[string]any{"key": key, "class": "remote", "format": "huggingface", "remote": map[string]any{"url": "https://" + hfStubHost(t) + "/"}}
-	if levels != nil {
-		ensureProjectLevel(t, fx.adm, "public")
-		body["visibility"] = levels
-	}
 	var r reply
 	waitFor(t, "the repository "+key+" to be created", time.Minute, time.Second, func() bool {
 		r = fx.adm.do(http.MethodPost, reposRoute, body)

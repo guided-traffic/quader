@@ -26,9 +26,9 @@ import (
 const (
 	// hfRemoteRepo is the private remote repository of the hf case: every request carries the reader's token (HF_TOKEN).
 	hfRemoteRepo = "huggingface-remote"
-	// hfPublicRepo is the public remote repository of the llama.cpp case: llama.cpp sends no Quader token (H-3068), so it reads a
-	// repository that answers without one.
-	hfPublicRepo = "huggingface-public"
+	// hfLlamaCppRepo is the private remote repository of the llama.cpp case: llama.cpp sends the reader's token in the Hub's spelling,
+	// which the setup's HF_TOKEN holds (R-HF-009).
+	hfLlamaCppRepo = "huggingface-llamacpp"
 	// hfFileGET and hfFileHEAD are the counters of resolve, the route of a file.
 	hfFileGET  = huggingface.RouteFile + " GET"
 	hfFileHEAD = huggingface.RouteFile + " HEAD"
@@ -43,7 +43,7 @@ const (
 // e2e, set huggingface: three `hf download` of a model of four files of 1.5 KB; about 10 seconds beyond the fixture.
 func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *testing.T) {
 	fx := hfFx(t)
-	fx.remoteRepo(t, hfRemoteRepo, nil)
+	fx.remoteRepo(t, hfRemoteRepo)
 	model := hfModel(t, hfstub.ModelTiny)
 	steps := hfSnippets(t, fx.setupSnippets(t, hfRemoteRepo, "hf", hfstub.ModelTiny), "hf.configure.env", "hf.install")
 	env, install := steps[0], steps[1]
@@ -125,20 +125,21 @@ func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *t
 }
 
 // TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache: llama-cli -hf, with the environment the setup renders (R-HF-013), downloads
-// the stub's GGUF model through a public remote repository (llama.cpp sends a token only in the Hub's own shape, H-3068): the file lies in
-// its cache in the directory of the commit main names, with the listing's SHA-256, fetched by one HEAD and one GET of resolve. The stub's GGUF is a header without tensors, so loading it fails by
-// design: the step ends with llama-cli's exit status 1 and "failed to load model" for the file in the cache, which is pinned here, so that
+// the stub's GGUF model through a private remote repository: llama.cpp sends a token only in the Hub's own form, and the setup's HF_TOKEN
+// is the reader's token in the Hub's spelling, which every route of the format reads (R-HF-009). The file lies in its cache in the
+// directory of the commit main names, with the listing's SHA-256, fetched by one HEAD and one GET of resolve. The stub's GGUF is a header
+// without tensors, so loading it fails by design: the step ends with llama-cli's exit status 1 and "failed to load model" for the file in the cache, which is pinned here, so that
 // a client that stopped before the download, or one that loaded something else, fails the test.
 //
 // e2e, set huggingface: one `llama-cli -hf` of a GGUF of 112 bytes; about 3 seconds beyond the fixture.
 func TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache(t *testing.T) {
 	fx := hfFx(t)
-	fx.remoteRepo(t, hfPublicRepo, publicLevels())
+	fx.remoteRepo(t, hfLlamaCppRepo)
 	model := hfModel(t, hfstub.ModelGGUF)
-	snippets := fx.setupSnippets(t, hfPublicRepo, "llama.cpp", hfstub.ModelGGUF)
+	snippets := fx.setupSnippets(t, hfLlamaCppRepo, "llama.cpp", hfstub.ModelGGUF)
 	steps := hfSnippets(t, snippets, "llama.cpp.configure.env", "llama.cpp.install")
-	if !strings.Contains(steps[0], "MODEL_ENDPOINT=") {
-		t.Fatalf("the llama.cpp setup of %s does not set MODEL_ENDPOINT:\n%s", hfPublicRepo, steps[0])
+	if !strings.Contains(steps[0], "MODEL_ENDPOINT=") || !strings.Contains(steps[0], "HF_TOKEN=") {
+		t.Fatalf("the llama.cpp setup of the private %s does not set MODEL_ENDPOINT and HF_TOKEN:\n%s", hfLlamaCppRepo, steps[0])
 	}
 	cache := `"$HOME/.cache/huggingface/hub/models--t--tiny-gguf/snapshots"`
 	script := "set +e\n" + steps[0] + strings.TrimSpace(steps[1]) + " </dev/null >llama.log 2>&1\necho \"exit=$?\"\ncat llama.log\n" + hfFilesScript(cache)
