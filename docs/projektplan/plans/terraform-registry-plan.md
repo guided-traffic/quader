@@ -1,6 +1,6 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-11):** phase A (TF-1 to TF-5: the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key, the client surface with the e2e set `terraform`) landed; TF-9 (key rotation) is built and lands next; TF-6 and TF-7 are building, TF-7 on TF-6's remote class; TF-8 follows them. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-11):** phase A (TF-1 to TF-5: the bound-host paths, the download grant, the format with local modules, local providers with the repository's signing key, the client surface with the e2e set `terraform`) landed, and of phase B TF-6 (remote providers through the network mirror) and TF-9 (key rotation, the provider reindex); TF-7 (remote modules) and TF-8 (virtual repositories) are built and land next. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
 > Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
@@ -42,28 +42,19 @@ may provision, and its other rights, is the provider plan's design.
 
 | ID | Content | Requirements | Builder-days [I] | Depends on | Needed by the provider's first pipeline |
 |---|---|---|---:|---|---|
-| TF-6 | Remote providers: network mirror, fill and verification, presets, catalogue, probes, held versions, purger, `test/terraformstub` | R-TF-015, R-TF-016, R-TF-018, R-TF-019 (providers) | 5 | TF-4 | no |
-| TF-7 | Remote modules: protocol through a remote, GitHub location to cached archive | R-TF-017, R-TF-019 (modules) | 3 | TF-6 (its stub and its remote class: a remote module needs the class's adapter, catalogue, canon and kit fixtures, the builder of TF-7, 2026-12-11) | no |
-| TF-8 | Virtual repositories | R-TF-020 | 3 | TF-6, TF-7 | no |
-| TF-9 | Key rotation and the re-sign job | R-TF-021 | 1 | TF-4 | no |
+| TF-7 | Remote modules: protocol through a remote, GitHub location to cached archive | R-TF-017, R-TF-019 (modules) | 3 | TF-6 (landed: its stub and its remote class) | no |
+| TF-8 | Virtual repositories | R-TF-020 | 3 | TF-6 (landed), TF-7 | no |
 
 Phase A: TF-1 to TF-5, about 14 builder-days. Phase B: TF-6 to TF-9, about 12. If the provider is published only to the public
 registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" packages; the provider plan decides where it publishes.
 
 ## 3 · Each package
 
-### TF-6 to TF-9 · Phase B
+### TF-7 and TF-8 · Phase B
 
-- TF-6: the mirror routes, the fill with verification (Q-TF-14), stored upstream documents, held versions, `Descriptor.Probes`,
-  `Catalogue`, `VersionCanon`, `DownloadUnit` (`DownloadUnitFile`), the purger in `internal/backup/fixup`, the presets, `test/terraformstub`
-  on `test/stubkit` (discovery, both protocols, a release host, a codeload route, a counting mode); integration area `terraformremote`
-  (shard c), about 40 to 60 s; the e2e set's mirror case.
 - TF-7: the module protocol through a remote, the GitHub location translation (Q-TF-12); unit tables, one e2e case.
 - TF-8: the virtual class, merge, the mirror's dispatch by host, uploads to the deploy target; integration area `terraformvirtual`
   (shard d), about 20 to 40 s.
-- TF-9: the `next` key, the re-sign job, promotion; one integration test in `terraformlocal`, about 10 s. The provider reindex
-  (R-TF-011, partly built: `terraform-reindex` reads module archives only) comes with it, because re-signing needs the rotation's key
-  logic (the builder of TF-4, 2026-12-11).
 
 ## 4 · Order and parallelism (at most four builders)
 
@@ -72,7 +63,7 @@ registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" pa
 | 0 to 2 | TF-1 (landed) | TF-2 (landed) | TF-3 (landed) |
 | 2 to 4 | TF-4 (landed) | TF-5 (client images, e2e set, snippets) | — |
 | 4 to 8 | — | TF-5 (provider cases, TF-4 landed) | — |
-| 8 to 13 | TF-6 | TF-9 | TF-7 (after TF-6's stub) |
+| 8 to 13 | TF-6 (landed) | TF-9 (landed) | TF-7 (after TF-6's stub) |
 | 13 to 16 | TF-8 | — | — |
 
 Phase A ends after about 8 working days with three builders [I]; a fourth adds nothing there, because TF-3 and TF-4 are one chain on one

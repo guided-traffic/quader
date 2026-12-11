@@ -8,11 +8,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block T, Terraform for provisioning Quader**, built since 2026-12-10 ([decisions.md](decisions.md#2026-12-10--block-t-is-built-now)).
    Quader's provider and module (TFP-1 to TFP-8, [terraform-provider.md](../spec/terraform-provider.md)) and phase A of the registry
-   format (TF-1 to TF-5) have landed; what is left is phase B of the registry ([plan](plans/terraform-registry-plan.md): TF-6 to TF-9).
-   The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
-   - **Built, landing next:** TF-9 (key rotation, the provider reindex).
-   - **In work:** TF-6 (remote providers through the network mirror), TF-7 (remote modules, on TF-6's remote class).
-   - **Next, as a slot frees:** TF-8 (virtual repositories) after TF-6 and TF-7.
+   format (TF-1 to TF-5) have landed, and of phase B TF-6 (remote providers) and TF-9 (key rotation); what is left is TF-7 and TF-8
+   ([plan](plans/terraform-registry-plan.md)). The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
+   - **Built, landing next:** TF-7 (remote modules, a GitHub source kept as a stored archive), then TF-8 (virtual repositories).
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
@@ -27,6 +25,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   2026-12-11; measured with the disclosure closed, not rendered open).
 - **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
   then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
+- **A remote's provider version keeps its upstream's signature only as a fingerprint**
+  ([H-3041](../security/terraform.md#h-3041--the-upstreams-signature-of-a-remotes-version-is-not-kept-as-a-signature-of-the-role-registry)):
+  attaching it as a signature of the role `registry` (signatures.md R-SIG-002) would show it in the panel and let the signature gate
+  judge it (the builder of TF-6, 2026-12-11).
+- **A version restored from the trash after a key promotion is served under the retired key**
+  ([H-3045](../security/terraform.md#h-3045--a-version-restored-from-the-trash-after-a-promotion-is-served-under-the-retired-key-until-a-reindex)):
+  the restore should queue the version's reindex, which adds the primary key's signature (the builder of TF-9, 2026-12-11).
+- **A restore of a backup older than a promotion brings the retired key back as primary**
+  ([H-3044](../security/terraform.md#h-3044--a-restore-of-a-backup-older-than-a-promotion-brings-the-retired-key-back-as-primary)):
+  the operator's restore runbook should say to repeat the rotation (the builder of TF-9, 2026-12-11).
 
 - **The marker's notice wraps the principal mid-word at 390 px** (`ci:gitlab-internal/provisioning:platform-infrastructure`): the
   notice should show the choice's name and keep the whole principal for the details (the builder of TFP-8, 2026-12-11).
