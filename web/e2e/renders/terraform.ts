@@ -117,6 +117,77 @@ export async function* boundRepository(page: Page): AsyncGenerator<string> {
   await page.unroute(repositoryRead);
 }
 
+/** The read of the seeded repository's signing keys, whose answer a walk gives a next key. */
+const signingKeysRead = /\/api\/v1\/projects\/[^/]+\/repositories\/modules\/terraform\/signing-keys(\?.*)?$/;
+
+/** The fingerprint of the next key the walk adds: the second key of internal/openpgp/openpgptest. */
+const nextFingerprint = 'A5500B73C5BFCB01FEC496F0F31B10CF819D2DA4';
+
+/** Answers the keys' reads with a next key beside the seeded primary one, created a day after it, with `unsigned` versions left. */
+async function withNextKey(page: Page, unsigned: number): Promise<void> {
+  await page.unroute(signingKeysRead);
+  await page.route(signingKeysRead, (route) =>
+    route.request().method() === 'GET'
+      ? amend<'TerraformSigningKeyList'>(route, (body) => {
+          const primary = body.keys.find((k) => k.state === 'primary');
+          if (!primary) return body;
+          const next: Schema<'TerraformSigningKey'> = {
+            ...primary,
+            fingerprint: nextFingerprint,
+            keyId: nextFingerprint.slice(24),
+            state: 'next',
+            origin: 'imported',
+            bits: 4096,
+            promotedAt: null,
+            retiredAt: null,
+            unsignedVersions: unsigned,
+          };
+          return { ...body, keys: [...body.keys, next] };
+        })
+      : route.fallback(),
+  );
+}
+
+/** Opens the folded section of the key rotation. */
+async function openRotation(page: Page): Promise<void> {
+  const section = page.locator('main [data-testid="terraform-rotation"]');
+  await section.locator('button[aria-expanded="false"]').first().click();
+  await expect(section.locator('button[aria-expanded="true"]').first()).toBeVisible();
+}
+
+/**
+ * The key rotation of the repository as its administrator sees it (R-TF-021): the section folded, then opened with no next key, the
+ * import form, a next key with provider versions left to sign, one that has signed every version, and the promotion's confirmation.
+ * The next key is put into the real answer in the browser; nothing is changed on the server.
+ */
+export async function* keyRotation(page: Page): AsyncGenerator<string> {
+  const section = page.locator('main [data-testid="terraform-rotation"]');
+  await expect(section).toBeVisible();
+  yield '';
+  await openRotation(page);
+  await expect(section.locator('[data-testid="terraform-generate"]')).toBeVisible();
+  yield 'open';
+  await section.getByRole('button', { name: ui('terraform.keys.rotation.import', locale) }).click();
+  await expect(section.locator('[data-testid="terraform-import"]')).toBeVisible();
+  yield 'import';
+  await withNextKey(page, 3);
+  await page.reload();
+  await openRotation(page);
+  await expect(section.locator('[data-testid="terraform-resign"]')).toBeVisible();
+  yield 'next';
+  await withNextKey(page, 0);
+  await page.reload();
+  await openRotation(page);
+  await expect(section.locator('[data-testid="terraform-resign"]')).toHaveCount(0);
+  yield 'signed';
+  await section.locator('[data-testid="terraform-promote"]').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  yield 'promote';
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.unroute(signingKeysRead);
+}
+
 /** The CI snippet of a mapping for the client Terraform (R-CI-027, formats/terraform.md R-TF-009): the section opened, Terraform chosen. */
 export async function* ciSnippetTerraform(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: ui('ci.editor.snippet', locale), exact: true }).click();

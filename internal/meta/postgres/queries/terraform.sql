@@ -37,9 +37,15 @@ DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = s
 
 -- name: TerraformViewRows :many
 -- The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
--- each zip's h1: hash, which its details show (R-TF-013).
+-- each zip's h1: hash, which its details show (R-TF-013). The signing key is the one the download answer names: the primary key when a
+-- stored signature of it exists, else the publish's (R-TF-021).
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
-       v.protocols, COALESCE(v.signed_by, '')::text AS signed_by, f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
+       v.protocols,
+       COALESCE((SELECT k.fingerprint FROM tf_signing_keys k
+                   JOIN tf_signatures s ON s.repo_id = k.repo_id AND s.fingerprint = k.fingerprint
+                  WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
+                v.signed_by, '')::text AS signed_by,
+       f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
@@ -111,30 +117,142 @@ SELECT r.id, p.key::text AS project, (p.key || '/' || r.key)::text AS ref
  WHERE r.id = sqlc.arg(repo_id)::bigint;
 
 -- name: TerraformInsertKey :exec
--- A generated key (R-TF-008); private_key is the sealed secret.
-INSERT INTO tf_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, state, public_key, private_key, created_by)
+-- A generated or imported key (R-TF-008, R-TF-021); private_key is the sealed secret.
+INSERT INTO tf_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, state, origin, public_key, private_key, created_by)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(fingerprint)::text, sqlc.arg(algorithm)::smallint,
-        sqlc.arg(bits)::int, sqlc.arg(key_created)::text::timestamptz, sqlc.arg(state)::text, sqlc.arg(public_key)::text,
-        sqlc.arg(private_key)::text, NULLIF(sqlc.arg(created_by)::text, '')::uuid);
+        sqlc.arg(bits)::int, sqlc.arg(key_created)::text::timestamptz, sqlc.arg(state)::text, sqlc.arg(origin)::text,
+        sqlc.arg(public_key)::text, sqlc.arg(private_key)::text, NULLIF(sqlc.arg(created_by)::text, '')::uuid);
 
--- name: TerraformPrimaryKeySecret :many
--- The sealed primary key of a repository with its row id, the AAD it was sealed under: the publish signs with it. No row without one.
-SELECT k.id::text AS id, k.fingerprint, COALESCE(k.private_key, '')::text AS private_key
+-- name: TerraformSigningKeySecrets :many
+-- The sealed keys that sign, with their row ids, the AAD they were sealed under: the primary first, then the next key of a rotation
+-- (R-TF-008, R-TF-021). No row without a key.
+SELECT k.id::text AS id, k.fingerprint, k.state, COALESCE(k.private_key, '')::text AS private_key
   FROM tf_signing_keys k
- WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.state = 'primary';
+ WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.state IN ('primary', 'next')
+ ORDER BY (k.state = 'primary') DESC;
+
+-- name: TerraformShareSigners :many
+-- The fingerprints of the keys that sign, the primary first, share-locked: a publish's commit holds them against a promotion or a
+-- retirement until it has stored the signatures its keys made (R-TF-021).
+SELECT k.fingerprint
+  FROM tf_signing_keys k
+ WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.state IN ('primary', 'next')
+ ORDER BY (k.state = 'primary') DESC
+   FOR SHARE;
+
+-- name: TerraformLockKeys :many
+-- The keys of a repository that are not retired, locked for a change of their states (R-TF-021): a creation, a promotion and a
+-- retirement of one repository run one after the other, and a publish's commit waits for them.
+SELECT k.id::text AS id, k.fingerprint, k.state
+  FROM tf_signing_keys k
+ WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.state <> 'retired'
+ ORDER BY k.id
+   FOR UPDATE;
+
+-- name: TerraformFingerprintKnown :one
+-- Whether a key is known to any Terraform repository in any state: a key is imported once, so a retired one never comes back.
+SELECT EXISTS (SELECT 1 FROM tf_signing_keys WHERE fingerprint = sqlc.arg(fingerprint)::text)::boolean AS known;
+
+-- name: TerraformRetireKey :execrows
+-- A key leaves the signing (R-TF-021): its private key is erased, its public half stays for the versions it signed.
+UPDATE tf_signing_keys
+   SET state = 'retired', private_key = NULL, retired_at = now(), retired_by = NULLIF(sqlc.arg(retired_by)::text, '')::uuid
+ WHERE id = sqlc.arg(id)::text::uuid AND state <> 'retired';
+
+-- name: TerraformPromoteKey :execrows
+UPDATE tf_signing_keys SET state = 'primary', promoted_at = now() WHERE id = sqlc.arg(id)::text::uuid AND state = 'next';
 
 -- name: TerraformKeys :many
--- The keys of a repository without their private part, the primary first (the management read, R-TF-008).
+-- The keys of a repository without their private part, the primary first, then the next key (the management read, R-TF-008), each with
+-- the number of the provider versions it has not signed while it is the next key.
 SELECT k.fingerprint, k.algorithm::int AS algorithm, k.bits, to_char(k.key_created AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')::text AS key_created,
-       k.state, k.public_key, to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at
+       k.state, k.origin, k.public_key, to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at,
+       COALESCE(to_char(k.promoted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS promoted_at,
+       COALESCE(to_char(k.retired_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS retired_at
   FROM tf_signing_keys k
  WHERE k.repo_id = sqlc.arg(repo_id)::bigint
- ORDER BY (k.state = 'primary') DESC, k.key_created DESC, k.fingerprint;
+ ORDER BY CASE k.state WHEN 'primary' THEN 0 WHEN 'next' THEN 1 ELSE 2 END, k.key_created DESC, k.fingerprint;
 
--- name: TerraformPublicKey :many
--- The armored public key of one key of a repository, by fingerprint: the key that made a version's signature. No row for an unknown one.
-SELECT k.public_key FROM tf_signing_keys k
- WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.fingerprint = sqlc.arg(fingerprint)::text;
+-- name: TerraformPublicKeys :many
+-- Every key of a repository with its armored public key, retired ones included: the reindex verifies a stored signature with them.
+SELECT k.fingerprint, k.public_key FROM tf_signing_keys k WHERE k.repo_id = sqlc.arg(repo_id)::bigint ORDER BY k.fingerprint;
+
+-- name: TerraformServedKey :many
+-- The key a provider version's download answer names (R-TF-021, Q-TF-55): the primary key when tf_signatures holds its signature of the
+-- version, else the key that signed the version at its publish, which a retired key's public half still names. At most one row.
+SELECT k.fingerprint, k.public_key, (k.fingerprint <> sqlc.arg(signed_by)::text)::boolean AS stored
+  FROM tf_signing_keys k
+ WHERE k.repo_id = sqlc.arg(repo_id)::bigint
+   AND (k.fingerprint = sqlc.arg(signed_by)::text
+        OR (k.state = 'primary' AND EXISTS (
+            SELECT 1 FROM tf_signatures s
+             WHERE s.repo_id = k.repo_id AND s.name = sqlc.arg(name)::text AND s.version = sqlc.arg(version)::text
+               AND s.fingerprint = k.fingerprint)))
+ ORDER BY (k.fingerprint = sqlc.arg(signed_by)::text) ASC
+ LIMIT 1;
+
+-- name: TerraformStoredSignature :many
+-- A stored signature of a version's SHA256SUMS by the key whose 64-bit ID ends its fingerprint, while no tombstone withholds the version.
+SELECT s.signature
+  FROM tf_signatures s
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.name = sqlc.arg(name)::text AND s.version = sqlc.arg(version)::text
+   AND right(s.fingerprint, 16) = sqlc.arg(key_id)::text
+   AND NOT EXISTS (SELECT 1 FROM tf_tombstones t WHERE t.repo_id = s.repo_id AND t.name = s.name AND t.version = s.version);
+
+-- name: TerraformPutSignature :execrows
+-- A signature of a version's SHA256SUMS by a key beside the publish's own (R-TF-021); one that exists stays as it is.
+INSERT INTO tf_signatures (repo_id, name, version, fingerprint, signature)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(fingerprint)::text, sqlc.arg(signature)::bytea)
+ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING;
+
+-- name: TerraformDeleteSignaturesBut :execrows
+-- The stored signatures of every key of a repository but one: a promotion keeps those of the new primary key alone.
+DELETE FROM tf_signatures WHERE repo_id = sqlc.arg(repo_id)::bigint AND fingerprint <> sqlc.arg(keep)::text;
+
+-- name: TerraformDeleteKeySignatures :execrows
+-- The stored signatures of one key: the retirement of the next key takes them with it.
+DELETE FROM tf_signatures WHERE repo_id = sqlc.arg(repo_id)::bigint AND fingerprint = sqlc.arg(fingerprint)::text;
+
+-- name: TerraformUnsignedCount :one
+-- The provider versions a repository serves that the key has not signed: neither the publish's signature nor a stored one is the key's
+-- (R-TF-021). A tombstoned version is not served; its rows wait in the trash.
+SELECT count(*)::bigint AS unsigned
+  FROM tf_versions v
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.kind = 'provider' AND v.signed_by <> sqlc.arg(fingerprint)::text
+   AND NOT EXISTS (SELECT 1 FROM tf_tombstones t WHERE t.repo_id = v.repo_id AND t.name = v.name AND t.version = v.version)
+   AND NOT EXISTS (SELECT 1 FROM tf_signatures s
+                    WHERE s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = sqlc.arg(fingerprint)::text);
+
+-- name: TerraformUnsignedAfter :many
+-- The provider versions the key has not signed after a cursor of package and version, in that order: the walk of the job
+-- terraform-resign (R-TF-021).
+SELECT v.name, v.version
+  FROM tf_versions v
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.kind = 'provider' AND v.signed_by <> sqlc.arg(fingerprint)::text
+   AND (v.name, v.version) > (sqlc.arg(after_name)::text, sqlc.arg(after_version)::text)
+   AND NOT EXISTS (SELECT 1 FROM tf_tombstones t WHERE t.repo_id = v.repo_id AND t.name = v.name AND t.version = v.version)
+   AND NOT EXISTS (SELECT 1 FROM tf_signatures s
+                    WHERE s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = sqlc.arg(fingerprint)::text)
+ ORDER BY v.name, v.version
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: TerraformVersionFiles :many
+-- The stored files of one version with their digests, by name.
+SELECT f.file, f.sha256 FROM tf_files f
+ WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.name = sqlc.arg(name)::text AND f.version = sqlc.arg(version)::text
+ ORDER BY f.file;
+
+-- name: TerraformProviderItemsAfter :many
+-- The live files of the provider versions of a local repository after a path, in path order, with the item's digest, size, author and
+-- the h1: hash the publish recorded as its property: the reindex of the providers (R-TF-011). The trash can's items are not.
+SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000')::text AS created_by, i.created_at,
+       COALESCE((SELECT p.value FROM item_properties p WHERE p.item_id = i.id AND p.key = 'terraform.h1' LIMIT 1), '')::text AS h1
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
+   AND i.path LIKE 'providers/%' AND i.path > sqlc.arg(after)::text
+ ORDER BY i.path
+ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListSealedTerraformKeysAfter :many
 -- The sealed private keys after an id, in id order: the walk of secrets-reencrypt over tf_signing_keys.private_key (R-ARCH-021). The

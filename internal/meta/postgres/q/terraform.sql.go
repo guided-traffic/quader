@@ -140,6 +140,42 @@ func (q *Queries) TerraformClearTombstone(ctx context.Context, arg TerraformClea
 	return err
 }
 
+const terraformDeleteKeySignatures = `-- name: TerraformDeleteKeySignatures :execrows
+DELETE FROM tf_signatures WHERE repo_id = $1::bigint AND fingerprint = $2::text
+`
+
+type TerraformDeleteKeySignaturesParams struct {
+	RepoID      int64
+	Fingerprint string
+}
+
+// The stored signatures of one key: the retirement of the next key takes them with it.
+func (q *Queries) TerraformDeleteKeySignatures(ctx context.Context, arg TerraformDeleteKeySignaturesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformDeleteKeySignatures, arg.RepoID, arg.Fingerprint)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformDeleteSignaturesBut = `-- name: TerraformDeleteSignaturesBut :execrows
+DELETE FROM tf_signatures WHERE repo_id = $1::bigint AND fingerprint <> $2::text
+`
+
+type TerraformDeleteSignaturesButParams struct {
+	RepoID int64
+	Keep   string
+}
+
+// The stored signatures of every key of a repository but one: a promotion keeps those of the new primary key alone.
+func (q *Queries) TerraformDeleteSignaturesBut(ctx context.Context, arg TerraformDeleteSignaturesButParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformDeleteSignaturesBut, arg.RepoID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const terraformDeleteVersion = `-- name: TerraformDeleteVersion :exec
 DELETE FROM tf_versions WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
 `
@@ -156,11 +192,23 @@ func (q *Queries) TerraformDeleteVersion(ctx context.Context, arg TerraformDelet
 	return err
 }
 
+const terraformFingerprintKnown = `-- name: TerraformFingerprintKnown :one
+SELECT EXISTS (SELECT 1 FROM tf_signing_keys WHERE fingerprint = $1::text)::boolean AS known
+`
+
+// Whether a key is known to any Terraform repository in any state: a key is imported once, so a retired one never comes back.
+func (q *Queries) TerraformFingerprintKnown(ctx context.Context, fingerprint string) (bool, error) {
+	row := q.db.QueryRow(ctx, terraformFingerprintKnown, fingerprint)
+	var known bool
+	err := row.Scan(&known)
+	return known, err
+}
+
 const terraformInsertKey = `-- name: TerraformInsertKey :exec
-INSERT INTO tf_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, state, public_key, private_key, created_by)
+INSERT INTO tf_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, state, origin, public_key, private_key, created_by)
 VALUES ($1::text::uuid, $2::bigint, $3::text, $4::smallint,
         $5::int, $6::text::timestamptz, $7::text, $8::text,
-        $9::text, NULLIF($10::text, '')::uuid)
+        $9::text, $10::text, NULLIF($11::text, '')::uuid)
 `
 
 type TerraformInsertKeyParams struct {
@@ -171,12 +219,13 @@ type TerraformInsertKeyParams struct {
 	Bits        int32
 	KeyCreated  string
 	State       string
+	Origin      string
 	PublicKey   string
 	PrivateKey  string
 	CreatedBy   string
 }
 
-// A generated key (R-TF-008); private_key is the sealed secret.
+// A generated or imported key (R-TF-008, R-TF-021); private_key is the sealed secret.
 func (q *Queries) TerraformInsertKey(ctx context.Context, arg TerraformInsertKeyParams) error {
 	_, err := q.db.Exec(ctx, terraformInsertKey,
 		arg.ID,
@@ -186,6 +235,7 @@ func (q *Queries) TerraformInsertKey(ctx context.Context, arg TerraformInsertKey
 		arg.Bits,
 		arg.KeyCreated,
 		arg.State,
+		arg.Origin,
 		arg.PublicKey,
 		arg.PrivateKey,
 		arg.CreatedBy,
@@ -195,10 +245,12 @@ func (q *Queries) TerraformInsertKey(ctx context.Context, arg TerraformInsertKey
 
 const terraformKeys = `-- name: TerraformKeys :many
 SELECT k.fingerprint, k.algorithm::int AS algorithm, k.bits, to_char(k.key_created AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')::text AS key_created,
-       k.state, k.public_key, to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at
+       k.state, k.origin, k.public_key, to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at,
+       COALESCE(to_char(k.promoted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS promoted_at,
+       COALESCE(to_char(k.retired_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS retired_at
   FROM tf_signing_keys k
  WHERE k.repo_id = $1::bigint
- ORDER BY (k.state = 'primary') DESC, k.key_created DESC, k.fingerprint
+ ORDER BY CASE k.state WHEN 'primary' THEN 0 WHEN 'next' THEN 1 ELSE 2 END, k.key_created DESC, k.fingerprint
 `
 
 type TerraformKeysRow struct {
@@ -207,11 +259,15 @@ type TerraformKeysRow struct {
 	Bits        int32
 	KeyCreated  string
 	State       string
+	Origin      string
 	PublicKey   string
 	CreatedAt   string
+	PromotedAt  string
+	RetiredAt   string
 }
 
-// The keys of a repository without their private part, the primary first (the management read, R-TF-008).
+// The keys of a repository without their private part, the primary first, then the next key (the management read, R-TF-008), each with
+// the number of the provider versions it has not signed while it is the next key.
 func (q *Queries) TerraformKeys(ctx context.Context, repoID int64) ([]TerraformKeysRow, error) {
 	rows, err := q.db.Query(ctx, terraformKeys, repoID)
 	if err != nil {
@@ -227,9 +283,48 @@ func (q *Queries) TerraformKeys(ctx context.Context, repoID int64) ([]TerraformK
 			&i.Bits,
 			&i.KeyCreated,
 			&i.State,
+			&i.Origin,
 			&i.PublicKey,
 			&i.CreatedAt,
+			&i.PromotedAt,
+			&i.RetiredAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformLockKeys = `-- name: TerraformLockKeys :many
+SELECT k.id::text AS id, k.fingerprint, k.state
+  FROM tf_signing_keys k
+ WHERE k.repo_id = $1::bigint AND k.state <> 'retired'
+ ORDER BY k.id
+   FOR UPDATE
+`
+
+type TerraformLockKeysRow struct {
+	ID          string
+	Fingerprint string
+	State       string
+}
+
+// The keys of a repository that are not retired, locked for a change of their states (R-TF-021): a creation, a promotion and a
+// retirement of one repository run one after the other, and a publish's commit waits for them.
+func (q *Queries) TerraformLockKeys(ctx context.Context, repoID int64) ([]TerraformLockKeysRow, error) {
+	rows, err := q.db.Query(ctx, terraformLockKeys, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformLockKeysRow{}
+	for rows.Next() {
+		var i TerraformLockKeysRow
+		if err := rows.Scan(&i.ID, &i.Fingerprint, &i.State); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -252,29 +347,65 @@ func (q *Queries) TerraformNowText(ctx context.Context) (string, error) {
 	return now, err
 }
 
-const terraformPrimaryKeySecret = `-- name: TerraformPrimaryKeySecret :many
-SELECT k.id::text AS id, k.fingerprint, COALESCE(k.private_key, '')::text AS private_key
-  FROM tf_signing_keys k
- WHERE k.repo_id = $1::bigint AND k.state = 'primary'
+const terraformPromoteKey = `-- name: TerraformPromoteKey :execrows
+UPDATE tf_signing_keys SET state = 'primary', promoted_at = now() WHERE id = $1::text::uuid AND state = 'next'
 `
 
-type TerraformPrimaryKeySecretRow struct {
-	ID          string
-	Fingerprint string
-	PrivateKey  string
+func (q *Queries) TerraformPromoteKey(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformPromoteKey, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-// The sealed primary key of a repository with its row id, the AAD it was sealed under: the publish signs with it. No row without one.
-func (q *Queries) TerraformPrimaryKeySecret(ctx context.Context, repoID int64) ([]TerraformPrimaryKeySecretRow, error) {
-	rows, err := q.db.Query(ctx, terraformPrimaryKeySecret, repoID)
+const terraformProviderItemsAfter = `-- name: TerraformProviderItemsAfter :many
+SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000')::text AS created_by, i.created_at,
+       COALESCE((SELECT p.value FROM item_properties p WHERE p.item_id = i.id AND p.key = 'terraform.h1' LIMIT 1), '')::text AS h1
+  FROM items i
+ WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
+   AND i.path LIKE 'providers/%' AND i.path > $2::text
+ ORDER BY i.path
+ LIMIT $3::int
+`
+
+type TerraformProviderItemsAfterParams struct {
+	RepoID   int64
+	After    string
+	RowLimit int32
+}
+
+type TerraformProviderItemsAfterRow struct {
+	ItemID    int64
+	Path      string
+	Sha256    []byte
+	Size      int64
+	CreatedBy string
+	CreatedAt pgtype.Timestamptz
+	H1        string
+}
+
+// The live files of the provider versions of a local repository after a path, in path order, with the item's digest, size, author and
+// the h1: hash the publish recorded as its property: the reindex of the providers (R-TF-011). The trash can's items are not.
+func (q *Queries) TerraformProviderItemsAfter(ctx context.Context, arg TerraformProviderItemsAfterParams) ([]TerraformProviderItemsAfterRow, error) {
+	rows, err := q.db.Query(ctx, terraformProviderItemsAfter, arg.RepoID, arg.After, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []TerraformPrimaryKeySecretRow{}
+	items := []TerraformProviderItemsAfterRow{}
 	for rows.Next() {
-		var i TerraformPrimaryKeySecretRow
-		if err := rows.Scan(&i.ID, &i.Fingerprint, &i.PrivateKey); err != nil {
+		var i TerraformProviderItemsAfterRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Path,
+			&i.Sha256,
+			&i.Size,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.H1,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -285,30 +416,29 @@ func (q *Queries) TerraformPrimaryKeySecret(ctx context.Context, repoID int64) (
 	return items, nil
 }
 
-const terraformPublicKey = `-- name: TerraformPublicKey :many
-SELECT k.public_key FROM tf_signing_keys k
- WHERE k.repo_id = $1::bigint AND k.fingerprint = $2::text
+const terraformPublicKeys = `-- name: TerraformPublicKeys :many
+SELECT k.fingerprint, k.public_key FROM tf_signing_keys k WHERE k.repo_id = $1::bigint ORDER BY k.fingerprint
 `
 
-type TerraformPublicKeyParams struct {
-	RepoID      int64
+type TerraformPublicKeysRow struct {
 	Fingerprint string
+	PublicKey   string
 }
 
-// The armored public key of one key of a repository, by fingerprint: the key that made a version's signature. No row for an unknown one.
-func (q *Queries) TerraformPublicKey(ctx context.Context, arg TerraformPublicKeyParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, terraformPublicKey, arg.RepoID, arg.Fingerprint)
+// Every key of a repository with its armored public key, retired ones included: the reindex verifies a stored signature with them.
+func (q *Queries) TerraformPublicKeys(ctx context.Context, repoID int64) ([]TerraformPublicKeysRow, error) {
+	rows, err := q.db.Query(ctx, terraformPublicKeys, repoID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []TerraformPublicKeysRow{}
 	for rows.Next() {
-		var public_key string
-		if err := rows.Scan(&public_key); err != nil {
+		var i TerraformPublicKeysRow
+		if err := rows.Scan(&i.Fingerprint, &i.PublicKey); err != nil {
 			return nil, err
 		}
-		items = append(items, public_key)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -428,6 +558,35 @@ func (q *Queries) TerraformPutProviderVersion(ctx context.Context, arg Terraform
 	return result.RowsAffected(), nil
 }
 
+const terraformPutSignature = `-- name: TerraformPutSignature :execrows
+INSERT INTO tf_signatures (repo_id, name, version, fingerprint, signature)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bytea)
+ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING
+`
+
+type TerraformPutSignatureParams struct {
+	RepoID      int64
+	Name        string
+	Version     string
+	Fingerprint string
+	Signature   []byte
+}
+
+// A signature of a version's SHA256SUMS by a key beside the publish's own (R-TF-021); one that exists stays as it is.
+func (q *Queries) TerraformPutSignature(ctx context.Context, arg TerraformPutSignatureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformPutSignature,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Fingerprint,
+		arg.Signature,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const terraformPutVersion = `-- name: TerraformPutVersion :execrows
 INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bytea,
@@ -525,6 +684,150 @@ func (q *Queries) TerraformRepoRef(ctx context.Context, repoID int64) ([]Terrafo
 	return items, nil
 }
 
+const terraformRetireKey = `-- name: TerraformRetireKey :execrows
+UPDATE tf_signing_keys
+   SET state = 'retired', private_key = NULL, retired_at = now(), retired_by = NULLIF($1::text, '')::uuid
+ WHERE id = $2::text::uuid AND state <> 'retired'
+`
+
+type TerraformRetireKeyParams struct {
+	RetiredBy string
+	ID        string
+}
+
+// A key leaves the signing (R-TF-021): its private key is erased, its public half stays for the versions it signed.
+func (q *Queries) TerraformRetireKey(ctx context.Context, arg TerraformRetireKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformRetireKey, arg.RetiredBy, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformServedKey = `-- name: TerraformServedKey :many
+SELECT k.fingerprint, k.public_key, (k.fingerprint <> $1::text)::boolean AS stored
+  FROM tf_signing_keys k
+ WHERE k.repo_id = $2::bigint
+   AND (k.fingerprint = $1::text
+        OR (k.state = 'primary' AND EXISTS (
+            SELECT 1 FROM tf_signatures s
+             WHERE s.repo_id = k.repo_id AND s.name = $3::text AND s.version = $4::text
+               AND s.fingerprint = k.fingerprint)))
+ ORDER BY (k.fingerprint = $1::text) ASC
+ LIMIT 1
+`
+
+type TerraformServedKeyParams struct {
+	SignedBy string
+	RepoID   int64
+	Name     string
+	Version  string
+}
+
+type TerraformServedKeyRow struct {
+	Fingerprint string
+	PublicKey   string
+	Stored      bool
+}
+
+// The key a provider version's download answer names (R-TF-021, Q-TF-55): the primary key when tf_signatures holds its signature of the
+// version, else the key that signed the version at its publish, which a retired key's public half still names. At most one row.
+func (q *Queries) TerraformServedKey(ctx context.Context, arg TerraformServedKeyParams) ([]TerraformServedKeyRow, error) {
+	rows, err := q.db.Query(ctx, terraformServedKey,
+		arg.SignedBy,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformServedKeyRow{}
+	for rows.Next() {
+		var i TerraformServedKeyRow
+		if err := rows.Scan(&i.Fingerprint, &i.PublicKey, &i.Stored); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformShareSigners = `-- name: TerraformShareSigners :many
+SELECT k.fingerprint
+  FROM tf_signing_keys k
+ WHERE k.repo_id = $1::bigint AND k.state IN ('primary', 'next')
+ ORDER BY (k.state = 'primary') DESC
+   FOR SHARE
+`
+
+// The fingerprints of the keys that sign, the primary first, share-locked: a publish's commit holds them against a promotion or a
+// retirement until it has stored the signatures its keys made (R-TF-021).
+func (q *Queries) TerraformShareSigners(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, terraformShareSigners, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var fingerprint string
+		if err := rows.Scan(&fingerprint); err != nil {
+			return nil, err
+		}
+		items = append(items, fingerprint)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformSigningKeySecrets = `-- name: TerraformSigningKeySecrets :many
+SELECT k.id::text AS id, k.fingerprint, k.state, COALESCE(k.private_key, '')::text AS private_key
+  FROM tf_signing_keys k
+ WHERE k.repo_id = $1::bigint AND k.state IN ('primary', 'next')
+ ORDER BY (k.state = 'primary') DESC
+`
+
+type TerraformSigningKeySecretsRow struct {
+	ID          string
+	Fingerprint string
+	State       string
+	PrivateKey  string
+}
+
+// The sealed keys that sign, with their row ids, the AAD they were sealed under: the primary first, then the next key of a rotation
+// (R-TF-008, R-TF-021). No row without a key.
+func (q *Queries) TerraformSigningKeySecrets(ctx context.Context, repoID int64) ([]TerraformSigningKeySecretsRow, error) {
+	rows, err := q.db.Query(ctx, terraformSigningKeySecrets, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformSigningKeySecretsRow{}
+	for rows.Next() {
+		var i TerraformSigningKeySecretsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Fingerprint,
+			&i.State,
+			&i.PrivateKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformStored = `-- name: TerraformStored :many
 SELECT v.version
   FROM tf_versions v
@@ -557,6 +860,47 @@ func (q *Queries) TerraformStored(ctx context.Context, arg TerraformStoredParams
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformStoredSignature = `-- name: TerraformStoredSignature :many
+SELECT s.signature
+  FROM tf_signatures s
+ WHERE s.repo_id = $1::bigint AND s.name = $2::text AND s.version = $3::text
+   AND right(s.fingerprint, 16) = $4::text
+   AND NOT EXISTS (SELECT 1 FROM tf_tombstones t WHERE t.repo_id = s.repo_id AND t.name = s.name AND t.version = s.version)
+`
+
+type TerraformStoredSignatureParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	KeyID   string
+}
+
+// A stored signature of a version's SHA256SUMS by the key whose 64-bit ID ends its fingerprint, while no tombstone withholds the version.
+func (q *Queries) TerraformStoredSignature(ctx context.Context, arg TerraformStoredSignatureParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, terraformStoredSignature,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.KeyID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var signature []byte
+		if err := rows.Scan(&signature); err != nil {
+			return nil, err
+		}
+		items = append(items, signature)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -613,9 +957,128 @@ func (q *Queries) TerraformTombstoned(ctx context.Context, arg TerraformTombston
 	return tombstoned, err
 }
 
+const terraformUnsignedAfter = `-- name: TerraformUnsignedAfter :many
+SELECT v.name, v.version
+  FROM tf_versions v
+ WHERE v.repo_id = $1::bigint AND v.kind = 'provider' AND v.signed_by <> $2::text
+   AND (v.name, v.version) > ($3::text, $4::text)
+   AND NOT EXISTS (SELECT 1 FROM tf_tombstones t WHERE t.repo_id = v.repo_id AND t.name = v.name AND t.version = v.version)
+   AND NOT EXISTS (SELECT 1 FROM tf_signatures s
+                    WHERE s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = $2::text)
+ ORDER BY v.name, v.version
+ LIMIT $5::int
+`
+
+type TerraformUnsignedAfterParams struct {
+	RepoID       int64
+	Fingerprint  string
+	AfterName    string
+	AfterVersion string
+	RowLimit     int32
+}
+
+type TerraformUnsignedAfterRow struct {
+	Name    string
+	Version string
+}
+
+// The provider versions the key has not signed after a cursor of package and version, in that order: the walk of the job
+// terraform-resign (R-TF-021).
+func (q *Queries) TerraformUnsignedAfter(ctx context.Context, arg TerraformUnsignedAfterParams) ([]TerraformUnsignedAfterRow, error) {
+	rows, err := q.db.Query(ctx, terraformUnsignedAfter,
+		arg.RepoID,
+		arg.Fingerprint,
+		arg.AfterName,
+		arg.AfterVersion,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformUnsignedAfterRow{}
+	for rows.Next() {
+		var i TerraformUnsignedAfterRow
+		if err := rows.Scan(&i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformUnsignedCount = `-- name: TerraformUnsignedCount :one
+SELECT count(*)::bigint AS unsigned
+  FROM tf_versions v
+ WHERE v.repo_id = $1::bigint AND v.kind = 'provider' AND v.signed_by <> $2::text
+   AND NOT EXISTS (SELECT 1 FROM tf_tombstones t WHERE t.repo_id = v.repo_id AND t.name = v.name AND t.version = v.version)
+   AND NOT EXISTS (SELECT 1 FROM tf_signatures s
+                    WHERE s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = $2::text)
+`
+
+type TerraformUnsignedCountParams struct {
+	RepoID      int64
+	Fingerprint string
+}
+
+// The provider versions a repository serves that the key has not signed: neither the publish's signature nor a stored one is the key's
+// (R-TF-021). A tombstoned version is not served; its rows wait in the trash.
+func (q *Queries) TerraformUnsignedCount(ctx context.Context, arg TerraformUnsignedCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, terraformUnsignedCount, arg.RepoID, arg.Fingerprint)
+	var unsigned int64
+	err := row.Scan(&unsigned)
+	return unsigned, err
+}
+
+const terraformVersionFiles = `-- name: TerraformVersionFiles :many
+SELECT f.file, f.sha256 FROM tf_files f
+ WHERE f.repo_id = $1::bigint AND f.name = $2::text AND f.version = $3::text
+ ORDER BY f.file
+`
+
+type TerraformVersionFilesParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type TerraformVersionFilesRow struct {
+	File   string
+	Sha256 []byte
+}
+
+// The stored files of one version with their digests, by name.
+func (q *Queries) TerraformVersionFiles(ctx context.Context, arg TerraformVersionFilesParams) ([]TerraformVersionFilesRow, error) {
+	rows, err := q.db.Query(ctx, terraformVersionFiles, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformVersionFilesRow{}
+	for rows.Next() {
+		var i TerraformVersionFilesRow
+		if err := rows.Scan(&i.File, &i.Sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformViewRows = `-- name: TerraformViewRows :many
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
-       v.protocols, COALESCE(v.signed_by, '')::text AS signed_by, f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
+       v.protocols,
+       COALESCE((SELECT k.fingerprint FROM tf_signing_keys k
+                   JOIN tf_signatures s ON s.repo_id = k.repo_id AND s.fingerprint = k.fingerprint
+                  WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
+                v.signed_by, '')::text AS signed_by,
+       f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
@@ -643,7 +1106,8 @@ type TerraformViewRowsRow struct {
 }
 
 // The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key, and
-// each zip's h1: hash, which its details show (R-TF-013).
+// each zip's h1: hash, which its details show (R-TF-013). The signing key is the one the download answer names: the primary key when a
+// stored signature of it exists, else the publish's (R-TF-021).
 func (q *Queries) TerraformViewRows(ctx context.Context, ids []int64) ([]TerraformViewRowsRow, error) {
 	rows, err := q.db.Query(ctx, terraformViewRows, ids)
 	if err != nil {

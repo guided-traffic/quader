@@ -627,11 +627,15 @@ The Debian (APT) format's management operations - signing keys, coordinates of p
 The Terraform format's management operations - the signing key of a local repository.
 
 <details>
-<summary>1 operation</summary>
+<summary>5 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | List the signing keys of a Terraform repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `read` on the repository |
+| Create the next signing key of a Terraform repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `manage` on the repository |
+| Sign every provider version with the next signing key | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign` | `manage` on the repository |
+| Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote` | `manage` on the repository |
+| Remove the next signing key | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}` | `manage` on the repository |
 
 </details>
 

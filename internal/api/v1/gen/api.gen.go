@@ -8344,6 +8344,24 @@ func (e TerraformSigningKeyAlgorithm) Valid() bool {
 	}
 }
 
+// Defines values for TerraformSigningKeyOrigin.
+const (
+	TerraformSigningKeyOriginGenerated TerraformSigningKeyOrigin = "generated"
+	TerraformSigningKeyOriginImported  TerraformSigningKeyOrigin = "imported"
+)
+
+// Valid indicates whether the value is a known member of the TerraformSigningKeyOrigin enum.
+func (e TerraformSigningKeyOrigin) Valid() bool {
+	switch e {
+	case TerraformSigningKeyOriginGenerated:
+		return true
+	case TerraformSigningKeyOriginImported:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerraformSigningKeyState.
 const (
 	TerraformSigningKeyStateNext    TerraformSigningKeyState = "next"
@@ -25655,7 +25673,7 @@ type TechnicalTokenSecret struct {
 	Scope TokenScope `json:"scope"`
 }
 
-// TerraformSigningKey A signing key of a local Terraform repository (R-TF-008). The private key is never part of an answer.
+// TerraformSigningKey A signing key of a local Terraform repository (R-TF-008, R-TF-021). The private key is never part of an answer.
 type TerraformSigningKey struct {
 	Algorithm TerraformSigningKeyAlgorithm `json:"algorithm"`
 	Bits      int                          `json:"bits"`
@@ -25664,22 +25682,43 @@ type TerraformSigningKey struct {
 	// Fingerprint The v4 fingerprint, upper-case hexadecimal.
 	Fingerprint string `json:"fingerprint"`
 
-	// KeyCreatedAt The key's own creation time, one hour before the transaction that created the repository.
+	// KeyCreatedAt The key's own creation time, one hour before the transaction that created it for a generated key.
 	KeyCreatedAt time.Time `json:"keyCreatedAt"`
 
 	// KeyId The 64-bit key ID a download answer names (`key_id`), the fingerprint's last 16 digits.
-	KeyId string `json:"keyId"`
+	KeyId  string                    `json:"keyId"`
+	Origin TerraformSigningKeyOrigin `json:"origin"`
+
+	// PromotedAt When the key became the primary key by a promotion; null for the key the repository was created with.
+	PromotedAt *time.Time `json:"promotedAt,omitempty"`
 
 	// PublicKey The ASCII-armored public key, as `signing-key.asc` serves it.
 	PublicKey string                   `json:"publicKey"`
+	RetiredAt *time.Time               `json:"retiredAt,omitempty"`
 	State     TerraformSigningKeyState `json:"state"`
+
+	// UnsignedVersions For the next key, the provider versions the repository serves that it has not signed yet; the promotion waits until it is
+	// 0. Absent for every other key.
+	UnsignedVersions *int64 `json:"unsignedVersions,omitempty"`
 }
 
 // TerraformSigningKeyAlgorithm defines model for TerraformSigningKey.Algorithm.
 type TerraformSigningKeyAlgorithm string
 
+// TerraformSigningKeyOrigin defines model for TerraformSigningKey.Origin.
+type TerraformSigningKeyOrigin string
+
 // TerraformSigningKeyState defines model for TerraformSigningKey.State.
 type TerraformSigningKeyState string
+
+// TerraformSigningKeyCreate Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-TF-021,
+// Q-TF-58). The passphrase is used once and never stored. The import accepts RSA of at least 3072 bits without an expiry,
+// created no later than the request, with no signing subkeys.
+type TerraformSigningKeyCreate struct {
+	Generate   *bool   `json:"generate,omitempty"`
+	Passphrase *string `json:"passphrase,omitempty"`
+	PrivateKey *string `json:"privateKey,omitempty"`
+}
 
 // TerraformSigningKeyList defines model for TerraformSigningKeyList.
 type TerraformSigningKeyList struct {
@@ -28358,6 +28397,9 @@ type SignatureAnchorId = string
 
 // StoragePeriod defines model for StoragePeriod.
 type StoragePeriod string
+
+// TerraformFingerprint defines model for TerraformFingerprint.
+type TerraformFingerprint = string
 
 // UpstreamRepositoryKey defines model for UpstreamRepositoryKey.
 type UpstreamRepositoryKey = string
@@ -32155,6 +32197,9 @@ type CreateRepositoryServiceAccountTechnicalTokenSecretJSONRequestBody = NewTech
 // CreateSignatureReleaseJSONRequestBody defines body for CreateSignatureRelease for application/json ContentType.
 type CreateSignatureReleaseJSONRequestBody = SignatureReleaseRequest
 
+// CreateTerraformSigningKeyJSONRequestBody defines body for CreateTerraformSigningKey for application/json ContentType.
+type CreateTerraformSigningKeyJSONRequestBody = TerraformSigningKeyCreate
+
 // EvaluateUpstreamVulnerabilitiesJSONRequestBody defines body for EvaluateUpstreamVulnerabilities for application/json ContentType.
 type EvaluateUpstreamVulnerabilitiesJSONRequestBody = UpstreamVulnerabilitiesRequest
 
@@ -34420,6 +34465,18 @@ type ServerInterface interface {
 	// ListTerraformSigningKeys List the signing keys of a Terraform repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys)
 	ListTerraformSigningKeys(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// CreateTerraformSigningKey Create the next signing key of a Terraform repository
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys)
+	CreateTerraformSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// PromoteTerraformSigningKey Make the next signing key the primary one
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote)
+	PromoteTerraformSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// ResignTerraformSigningKey Sign every provider version with the next signing key
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign)
+	ResignTerraformSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// RetireTerraformSigningKey Remove the next signing key
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint})
+	RetireTerraformSigningKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, fingerprint TerraformFingerprint)
 	// CreateUploadToken Issue the short-lived token of an upload from the screen
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens)
 	CreateUploadToken(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
@@ -52690,6 +52747,155 @@ func (siw *ServerInterfaceWrapper) ListTerraformSigningKeys(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// CreateTerraformSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateTerraformSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTerraformSigningKey(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PromoteTerraformSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) PromoteTerraformSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PromoteTerraformSigningKey(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResignTerraformSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) ResignTerraformSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResignTerraformSigningKey(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetireTerraformSigningKey operation middleware
+func (siw *ServerInterfaceWrapper) RetireTerraformSigningKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fingerprint" -------------
+	var fingerprint TerraformFingerprint
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fingerprint", r.PathValue("fingerprint"), &fingerprint, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fingerprint", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetireTerraformSigningKey(w, r, projectKey, repoKey, fingerprint)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateUploadToken operation middleware
 func (siw *ServerInterfaceWrapper) CreateUploadToken(w http.ResponseWriter, r *http.Request) {
 
@@ -62647,6 +62853,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/summary", wrapper.GetBackupSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/{runId}", wrapper.GetBackupRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys", wrapper.ListTerraformSigningKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys", wrapper.CreateTerraformSigningKey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign", wrapper.ResignTerraformSigningKey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote", wrapper.PromoteTerraformSigningKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}", wrapper.RetireTerraformSigningKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.ListDebSigningKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.CreateDebSigningKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/promote", wrapper.PromoteDebSigningKey)

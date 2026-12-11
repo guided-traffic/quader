@@ -2389,6 +2389,15 @@ type TfFile struct {
 	H1      pgtype.Text
 }
 
+type TfSignature struct {
+	RepoID      int64
+	Name        string
+	Version     string
+	Fingerprint string
+	Signature   []byte
+	SignedAt    pgtype.Timestamptz
+}
+
 type TfSigningKey struct {
 	ID          pgtype.UUID
 	RepoID      int64
@@ -2401,6 +2410,10 @@ type TfSigningKey struct {
 	PrivateKey  pgtype.Text
 	CreatedAt   pgtype.Timestamptz
 	CreatedBy   pgtype.UUID
+	Origin      string
+	PromotedAt  pgtype.Timestamptz
+	RetiredAt   pgtype.Timestamptz
+	RetiredBy   pgtype.UUID
 }
 
 type TfTombstone struct {

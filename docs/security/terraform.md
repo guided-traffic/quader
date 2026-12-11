@@ -89,21 +89,50 @@ everything.
 Every local Terraform repository gets an RSA-3072 OpenPGP key in the transaction that creates it (R-TF-008); a remote or a virtual
 repository gets none. The private key is sealed with the stored-secret key ring, bound to the row's ID and the column
 `tf_signing_keys.private_key` (R-ARCH-021), and a rotation of the key ring reseals it with the other sealed columns. It is opened on the
-replica that takes a publish, for the one signature, and never leaves Quader: no route and no operation returns it; the management API's
-read ([listTerraformSigningKeys](../developer/api-operations.md)) answers fingerprints, states, times and the armored public key, and
-needs `read` on the repository, as `signing-key.asc` does. The creation is recorded as `terraform.signing_key.created` with the
-fingerprint.
+replica that takes a publish, for its signatures, and never leaves Quader: no route and no operation returns it; the management API's
+read ([listTerraformSigningKeys](../developer/api-operations.md)) answers fingerprints, states, origins, times and the armored public key,
+and needs `read` on the repository, as `signing-key.asc` does. Every change of a key is audited in its own transaction.
 
 | Operation | Permission | What changes | Event |
 |---|---|---|---|
 | Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the hook generates the primary key in the creating transaction | `terraform.signing_key.created` |
 | Sign a version | `deploy` on the provider's paths | the version stores the signature and the signing key's fingerprint | `package.published` |
+| Generate or import the next key | `manage` on the repository | a `next` key; the job `terraform-resign` is queued | `terraform.signing_key.created` (`origin`) |
+| Sign the stored versions | `manage` on the repository | a row of `tf_signatures` per version | none (the job's own record) |
+| Promote the next key | `manage` on the repository | the old primary key is `retired` and its private key erased; the next key is `primary` | `terraform.signing_key.promoted` |
+| Remove the next key | `manage` on the repository | the next key is `retired`, its private key and its signatures erased | `terraform.signing_key.retired` |
 | List the keys | `read` on the repository | nothing | none |
 | Fetch `signing-key.asc` | `read` on the repository | nothing | none |
 
 Terraform pins no key: it trusts whichever key the download answer returns with a version. A key that leaked therefore adds little to an
-attacker who does not also answer as the registry (TLS to the bound host is what the client relies on), and there is no operation yet to
-replace a key (TF-9).
+attacker who does not also answer as the registry (TLS to the bound host is what the client relies on); it is replaced by a rotation
+([R-TF-021](../spec/formats/terraform.md)):
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator (manage)
+  participant Q as Quader
+  participant C as Terraform / OpenTofu
+  A->>Q: create or import the next key
+  Q->>Q: terraform-resign signs every live version with it
+  Note over Q: a publish now signs with both keys
+  C->>Q: download answer (old key, its signature)
+  A->>Q: promote (refused while a version is unsigned)
+  Q->>Q: old key retired, private key erased
+  C->>Q: download answer (new key, SHA256SUMS.<KEY ID>.sig)
+```
+
+- **An imported key** is opened once, before any transaction, and sealed like a generated one; its passphrase is never stored. The
+  import takes an RSA key of 3072 bits or more that can sign, is not revoked, does not expire, was not created in the future and has no
+  signing subkeys ([Q-TF-58](../spec/formats/terraform.md#q-tf-58--an-imported-key-is-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held));
+  a fingerprint any Terraform repository holds, in any state, is refused, so a retired key whose private half was erased never comes
+  back by an import.
+- **The promotion** waits until the next key has signed every live version, so after it no answer names the retired key for a live
+  version and its private key can be erased at once.
+- **A publish during the overlap** signs with both keys and checks at its commit that the keys are still those; a key change meanwhile
+  answers `409`, so no version is committed with a signature of a key that is gone.
+- **A client that compared the key ID** it prints (`key ID …`) with the old one sees the new ID after the promotion; Terraform and
+  OpenTofu themselves install as before, and lock files keep their hashes.
 
 ## Discovery on a bound host
 
@@ -149,7 +178,11 @@ rows and keeps the tombstone. There is no other way to clear a tombstone.
 
 **The reindex.** `terraform-reindex` rebuilds the rows of modules from the stored archives' paths
 ([R-TF-011](../spec/formats/terraform.md)): it reads no archive, skips a tombstoned number and writes only what differs, so it cannot
-bring a deleted version back or change a stored digest beyond the item's own. It does not touch a provider version's rows.
+bring a deleted version back or change a stored digest beyond the item's own. A provider version's rows are rebuilt only when its files
+prove it: the stored `SHA256SUMS` is what the zips' digests render and its signature verifies under a key of the repository, retired
+ones included ([Q-TF-57](../spec/formats/terraform.md#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it)).
+It never rewrites a stored file and never signs a `SHA256SUMS` it did not check; it adds only the signature of a key that signs now to a
+version it proved.
 
 ## What this does not cover
 
@@ -172,6 +205,19 @@ can already change what the repository serves. The Debian keys share it.
 Live with R-TF-006 (TF-4). The publish opens the primary key for one signature; Go cannot overwrite the parsed key's private values, so
 they stay in the replica's memory until they are collected. A reader of the process's memory (a core dump, a debugger, a swap file on a
 node without encrypted swap) can find it; such a reader already holds the key ring of that replica (H-3014).
+
+### H-3044 · A restore of a backup older than a promotion brings the retired key back as primary
+
+Live with R-TF-021 (TF-9). The promotion erases the old key's private half in the database, but a backup taken before it holds the key
+sealed, as `primary`; a restore of that backup serves and signs with it again, and a backup is no journal that would replay the
+promotion. Real for an installation that restores an older backup after a rotation made because a key leaked: the leaked key signs again
+until the rotation is repeated. The sealing still needs the key ring (H-3014).
+
+### H-3045 · A version restored from the trash after a promotion is served under the retired key until a reindex
+
+Live with R-TF-021 (TF-9). The job and the promotion count only live versions; a version in the trash keeps the signature of its publish
+and loses every other at the promotion. Restored afterwards, its download answer names the retired key with its public half, and the
+client installs it under that key ID. A reindex adds the primary key's signature (Q-TF-57); nothing queues one at the restore.
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 

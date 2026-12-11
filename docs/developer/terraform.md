@@ -63,12 +63,13 @@ flowchart LR
   items -- "OnCommit (hooks.go)" --> rows[(packages, package_versions<br/>tf_versions, tf_files)]
   tf[terraform / tofu] -- "GET …/versions" --> handlers[handlers.go<br/>provider_handlers.go]
   handlers -- "Packages().Versions" --> rows
-  handlers -- "Store.PublicKey" --> keys
+  handlers -- "Store.ServedKey, StoredSignature" --> keys
   tf -- "GET /.well-known/terraform.json (bound host)" --> handlers
   tf -- "GET …/download → URLs + grant" --> handlers
   tf -- "GET archive, zip, SHA256SUMS, .sig ?qdr_… (no credential)" --> items
   create[repository creation] -- "creation hook" --> keys
-  reindex[job terraform-reindex] -- "path + item (modules)" --> rows
+  reindex[job terraform-reindex] -- "path + item (modules), proven files (providers)" --> rows
+  resign[job terraform-resign] -- "signature of the next key" --> sigs[(tf_signatures)]
 ```
 
 ## Files
@@ -95,24 +96,54 @@ flowchart LR
 | [internal/formats/setup.go](../../internal/formats/setup.go) `HostVariable`, `SetupFuncs`, `SetupPackageLeafRef`; [endpoint.go](../../internal/httpserver/endpoint.go) `BoundHost` | The variable's name of a host (punycode, `.` as `_`, `-` as `__`, none with a port), the placeholder of a package's last segment, and the host an endpoint binds to a repository, with the port of its base URL (ADR-346) |
 | [mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) `terraformScript` | The CI snippet's job of `format=terraform`: the export after the exchange, the block for a port, `terraform init -input=false`; the handler passes the bound host and its variable (`SnippetRequest.Registry`) |
 | [repositories_api.go](../../internal/api/v1/repositories_api.go) `boundHost` | The repository's read names the host the request's endpoint binds to it, in the document and the consumer view; the tag carries a hash of it ([Q-REPO-533](../spec/repositories-and-proxy.md#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request)) |
-| [web/src/app/api/terraform-api.ts](../../web/src/app/api/terraform-api.ts), [terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts) | The signing-key panel on the tab Details of a local repository: fingerprint, key ID, state, algorithm, creation, the public key to copy |
+| [web/src/app/api/terraform-api.ts](../../web/src/app/api/terraform-api.ts), [terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts) | The signing-key panel on the tab Details of a local repository: fingerprint, key ID, state, algorithm, creation, the public key to copy; for whoever manages the repository the folded section **Key rotation** (generate, import, sign, promote, remove) |
 | [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts), [client-setup.ts](../../web/src/app/features/setup/client-setup.ts) | The bound host in the header of a Terraform repository's page ("No host bound" without one), and as the setup page's address |
 | [terraform-platforms.ts](../../web/src/app/views/packages/terraform-platforms.ts), [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | A provider version's page: its protocols and the key ID among the facts, the table of its platforms with file, `zh:` and `h1:` to copy |
-| [port.go](../../internal/formats/terraform/port.go), [rows/](../../internal/formats/terraform/rows/rows.go) | The data port the format declares (rows, the key's `Sign`, `PublicKey`, `Keys`, `RecordPublished`) and its values |
-| [internal/formatdata/terraform](../../internal/formatdata/terraform/store.go) | The data port over the statements of [terraform.sql](../../internal/meta/postgres/queries/terraform.sql), the tables' backup class `data`, the keys ([keys.go](../../internal/formatdata/terraform/keys.go)) and their reseal in the key ring's rotation ([reseal.go](../../internal/formatdata/terraform/reseal.go)), and the job `terraform-reindex` ([reindex.go](../../internal/formatdata/terraform/reindex.go)) |
-| [internal/api/v1/terraform_keys.go](../../internal/api/v1/terraform_keys.go) | `listTerraformSigningKeys`, the management read of a repository's keys |
+| [port.go](../../internal/formats/terraform/port.go), [rows/](../../internal/formats/terraform/rows/rows.go) | The data port the format declares (rows, the keys' `Sign`, `PutSignatures`, `ServedKey`, `StoredSignature`, `Keys`, `RecordPublished`) and its values; `RenderSHA256SUMS` and `ResignedSigName` |
+| [internal/formatdata/terraform](../../internal/formatdata/terraform/store.go) | The data port over the statements of [terraform.sql](../../internal/meta/postgres/queries/terraform.sql), the tables' backup class `data`, the keys ([keys.go](../../internal/formatdata/terraform/keys.go)) and their reseal in the key ring's rotation ([reseal.go](../../internal/formatdata/terraform/reseal.go)) |
+| [rotation.go](../../internal/formatdata/terraform/rotation.go), [resign.go](../../internal/formatdata/terraform/resign.go) | The changes of the keys (`CreateNext`, `Promote`, `RetireNext`, `Resign`) and the job `terraform-resign` |
+| [reindex.go](../../internal/formatdata/terraform/reindex.go), [reindex_providers.go](../../internal/formatdata/terraform/reindex_providers.go) | The job `terraform-reindex`: the modules, then the provider versions |
+| [internal/api/v1/terraform_keys.go](../../internal/api/v1/terraform_keys.go) | The management operations of a repository's keys: `listTerraformSigningKeys`, `createTerraformSigningKey`, `resignTerraformSigningKey`, `promoteTerraformSigningKey`, `retireTerraformSigningKey` |
 
 ## The signing key
 
-`tf_signing_keys` holds one row per key: fingerprint, algorithm (`1`, RSA), bits, the key's own creation time, state (`primary`, `next`,
-`retired`), the armored public key and the sealed private key (`NULL` only when retired). Only `primary` exists until rotation (TF-9).
+`tf_signing_keys` holds one row per key: fingerprint, algorithm (`1`, RSA), bits, the key's own creation time, origin (`generated`,
+`imported`), state (`primary`, `next`, `retired`), `promoted_at`, `retired_at` and `retired_by`, the armored public key and the sealed
+private key (`NULL` only when retired). A repository has one primary key and at most one next key (a unique index).
+`tf_signatures` holds the signatures of a version's `SHA256SUMS` by a key other than the publish's (`repo_id`, `name`, `version`,
+`fingerprint`); it cascades with the version and the key.
 
 - **Created** by `CreateFirstKey(ctx, tx, repoID, ref)` in the creating transaction; the user ID is `Quader <project>/<key>`.
-- **Used** by `Sign(ctx, repoID, data)`, which opens the primary key with the key ring and `secrets.Row(id)` and makes a binary detached
-  signature (`openpgp.DetachSignBinary`) at the replica's clock; it answers the signature and the fingerprint the version stores as
-  `signedBy`. The signature is made before the commit's transaction, so a refused commit leaves a signature nobody stores.
-- **Read** by `PublicKey(ctx, repoID, fingerprint)` (the download answer), `signing-key.asc` (every key not retired) and `Keys` (the
-  management read).
+- **Used** by `Sign(ctx, repoID, data)`, which opens every key that signs now (the primary key, and the next key during a rotation)
+  with the key ring and `secrets.Row(id)` and makes a binary detached signature (`openpgp.DetachSignBinary`) with each at the replica's
+  clock; the first is the primary key's, whose fingerprint the version stores as `signedBy`. The signatures are made before the
+  commit's transaction, so a refused commit leaves signatures nobody stores. In the commit, `PutSignatures` share-locks the keys,
+  stores the next key's signature in `tf_signatures` and answers `409 conflict` when the keys that sign now are no longer the ones
+  `Sign` used (Q-TF-56).
+- **Read** by `ServedKey(ctx, repoID, name, version, signedBy)` (the download answer: the primary key when it has a stored signature,
+  else the publish's key), `StoredSignature` (the route `…_SHA256SUMS.<KEY ID>.sig`), `signing-key.asc` (every key not retired) and
+  `Keys` (the management read, with `unsignedVersions` for the next key).
+
+### The rotation
+
+```mermaid
+flowchart LR
+  P[primary] -->|CreateNext: generate or import| N[next + primary]
+  N -->|terraform-resign signs every live version| S[next has signed all]
+  S -->|Promote| R[new primary, old retired]
+  N -->|RetireNext| P
+```
+
+- `CreateNext` imports before any transaction (`openpgp.ParseSecret`, RSA only, `422 terraform_key_unsupported`), then locks the keys
+  (`TerraformLockKeys`, `FOR UPDATE`), refuses a second next key (`409 terraform_key_state`) and a fingerprint any repository holds
+  (`409 terraform_key_in_use`), inserts the key and queues `terraform-resign` in the same transaction.
+- `terraform-resign` (queue `index`, dedup key `terraform-resign:<repository id>`) walks the versions the next key has not signed by
+  package and version (`TerraformUnsignedAfter`), checks that each stored `SHA256SUMS` is what its zips' digests render, signs it and
+  stores the row; its checkpoint holds the key's fingerprint and the cursor, its progress counts versions, its result `signed` and
+  `skipped`. A step share-locks the keys, so a promotion waits for it.
+- `Promote` counts the live versions the next key has not signed (`TerraformUnsignedCount`, `409 terraform_resign_incomplete` above
+  zero), retires the old primary key (private key `NULL`), promotes the next key and deletes every other key's rows of `tf_signatures`.
+- `RetireNext` retires the next key and deletes its rows; the primary key is never removed this way.
 - **Resealed** by `ResealSigningKeys`, which `registerSecretsReencrypt` of [wire_api.go](../../internal/app/wire_api.go) runs after the
   Debian walk.
 
@@ -153,15 +184,22 @@ The answer is `201` with `{"namespace","type","version","protocols","platforms":
 the live module archives by path, 200 per transaction, and writes `tf_versions` and `tf_files` from each archive's path and item: the
 path names the module, the version and the type, so no archive's bytes are read. A tombstoned number is left alone; a row it finds as it
 is stays untouched (the upserts count only the rows they change), so the revision of a module rises only when its rows changed. The job
-checkpoints by path; its result counts `read`, `written` and `skipped`. It does not read provider files: a provider version's rows are
-not rebuilt (R-TF-011).
+checkpoints by path; its result counts `read`, `written` and `skipped`.
+
+After the modules, `ProviderRebuildStep` walks the live items below `providers/` in path order (`TerraformProviderItemsAfter`, 500 to a
+step) and groups them by version folder; the last folder of a full batch waits for the next step. A folder is written when it proves the
+version (Q-TF-57): `SHA256SUMS` read through the blob store equals `RenderSHA256SUMS` of the zips' digests, and its `.sig` verifies
+under any key of the repository, retired ones included; that key becomes `signed_by`, and the protocols come from the publisher's
+manifest or default to `["5.0"]`. It then adds the signature of every key that signs now and is missing (`cosign`), and raises the
+package's revision when it changed anything. The result counts `providersRead`, `providersWritten` and `providersSkipped`.
 
 ## Tests
 
 | Tier | Where | Run time [V, 2026-12-10, development machine] | Data |
 |---|---|---|---|
 | Unit and kit | [internal/formats/terraform](../../internal/formats/terraform) | 1.2 s plain; the kit 0.68 s; each provider test at most 20 ms | the module fixtures of `testdata`, 2.3 KB together, made with bsdtar 3.5.3 and Info-ZIP 3.0 from a module `terraform validate` of Terraform 1.15.8 accepts; the two provider zips of `testdata/provider`, a few hundred bytes each; the crafted archives and zips; the RSA-3072 fixture key of `internal/openpgp/openpgptest` |
-| Unit | [internal/formatdata/terraform](../../internal/formatdata/terraform/reindex_test.go) | 0.36 s | paths; the fixture key sealed with a test ring |
+| Unit | [internal/formatdata/terraform](../../internal/formatdata/terraform/reindex_test.go) | 0.36 s; the rotation's three tests ([rotation_test.go](../../internal/formatdata/terraform/rotation_test.go)) microseconds | paths; the fixture key sealed with a test ring; the states of the keys, the check before a re-signing, the grouping of a provider folder |
+| Unit | [internal/formats/terraform/rotation_test.go](../../internal/formats/terraform/rotation_test.go) | milliseconds | the two fixture zips and the two fixture keys of `openpgptest` (the second is the next key) |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) (shard a) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery
@@ -172,6 +210,8 @@ of role `api`, the publish and its refusals, the publisher's files, and the thre
 token of the exchange. `TestR_TF_009_ACITokenReadsThroughTheGrant` reads a module through the grant with the token of a CI job's
 exchange (3.3 s alone, 6.4 s in a run of the area). `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds` of the integration
 area `endpoints` reads a repository on a replica of role `api` through the endpoint that binds its host and through one that binds none
-(2.7 s). The e2e set `terraform` ([e2e.md](e2e.md#the-terraform-tests)) runs the rendered snippets with Terraform 1.5.7, the newest
+(2.7 s). `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` imports a next key it generates (a fresh one per run,
+since a fingerprint is never imported twice), waits for `terraform-resign`, promotes on a replica of role `api`, verifies the answers and
+signatures before and after, then deletes the version's rows and lets `terraform-reindex` rebuild them. The e2e set `terraform` ([e2e.md](e2e.md#the-terraform-tests)) runs the rendered snippets with Terraform 1.5.7, the newest
 Terraform and the newest OpenTofu against `tf-registry.quader.localhost`: two modules and a two-platform provider, each client naming
 the repository's key ID; and the case of the download limits against `tf-limits.quader.localhost` (15.4 s of tests, under 3 KB).

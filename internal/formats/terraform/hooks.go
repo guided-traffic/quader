@@ -104,7 +104,8 @@ func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.Commi
 }
 
 // commitProvider stores the version of a provider publish with its lead zip (R-TF-006): the generic version with the protocols,
-// platforms and signing key as its attributes, the format's rows, and package.published naming every file of the publish. The
+// platforms and signing key as its attributes, the format's rows, the signatures of a rotation's next key (R-TF-021), and
+// package.published naming every file of the publish. The
 // companions' OnCommit link their items to the version afterwards, in the same transaction.
 func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, p *providerPublish) error {
 	pkgName := p.provider.Package()
@@ -120,6 +121,9 @@ func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c f
 		}
 	}
 	if err := st.PutVersion(ctx, tx, p.row(c, at, rows.File{Name: p.lead, ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size, H1: p.leadH1})); err != nil {
+		return err
+	}
+	if err := st.PutSignatures(ctx, tx, c.Repo.ID, pkgName, p.version, p.sigs); err != nil {
 		return err
 	}
 	files := make([]rows.PublishedFile, 0, len(p.files))

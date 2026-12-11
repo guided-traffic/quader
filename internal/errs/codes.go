@@ -978,7 +978,7 @@ const CodeNuGetSymbolsExist = "nuget_symbol_package_exists"
 
 // <<< M3 nuget
 
-// Codes of the Terraform format (formats/terraform.md R-TF-003, R-TF-004, R-TF-010).
+// Codes of the Terraform format (formats/terraform.md R-TF-003, R-TF-004, R-TF-010, R-TF-021).
 const (
 	// CodeTerraformInvalidName: terraform_invalid_name (Unprocessable).
 	CodeTerraformInvalidName = "terraform_invalid_name"
@@ -992,6 +992,16 @@ const (
 	CodeTerraformVersionDeleted = "terraform_version_deleted"
 	// CodeTerraformChecksumsMismatch: terraform_checksums_mismatch (Unprocessable).
 	CodeTerraformChecksumsMismatch = "terraform_checksums_mismatch"
+	// CodeTerraformKeyState: terraform_key_state (Conflict), R-TF-021.
+	CodeTerraformKeyState = "terraform_key_state"
+	// CodeTerraformNoNextKey: terraform_no_next_key (Conflict), R-TF-021.
+	CodeTerraformNoNextKey = "terraform_no_next_key"
+	// CodeTerraformResignIncomplete: terraform_resign_incomplete (Conflict), R-TF-021.
+	CodeTerraformResignIncomplete = "terraform_resign_incomplete"
+	// CodeTerraformKeyInUse: terraform_key_in_use (Conflict), R-TF-021.
+	CodeTerraformKeyInUse = "terraform_key_in_use"
+	// CodeTerraformKeyUnsupported: terraform_key_unsupported (Unprocessable), R-TF-021.
+	CodeTerraformKeyUnsupported = "terraform_key_unsupported"
 )
 
 // CodeInfo documents one code for the problem catalog.
@@ -1466,6 +1476,11 @@ var registry = []CodeInfo{
 	{CodeTerraformChecksumsMismatch, Unprocessable, "SHA256SUMS does not match the upload", "The uploaded SHA256SUMS of a provider version names a file that was not uploaded, names one twice, gives a file another SHA-256 than its bytes have, or leaves out an uploaded zip. The detail names the line. Nothing was stored."},
 	{CodeTerraformVersionExists, Conflict, "Terraform version exists", "The version is stored with other bytes. A version is immutable: publish the changed module under a new version."},
 	{CodeTerraformVersionDeleted, Conflict, "Terraform version deleted", "The version was deleted and its number is never accepted again, whatever the bytes: lock files and pipelines may pin it. Publish under a new version."},
+	{CodeTerraformKeyState, Conflict, "Terraform signing key state", "The operation does not apply to the repository's keys as they are: a next key exists already, or the key named is not the next key."},
+	{CodeTerraformNoNextKey, Conflict, "No next Terraform signing key", "The repository has no next signing key to re-sign with or to promote."},
+	{CodeTerraformResignIncomplete, Conflict, "Provider versions not re-signed", "Provider versions the repository serves have no signature by the next key yet, so promoting it would leave them without a signature by the primary key. Re-sign with the next key, wait for the job, and promote then. The detail names the number."},
+	{CodeTerraformKeyInUse, Conflict, "Terraform signing key known", "The key is known to a Terraform repository in some state; a key is imported once, so a retired key never comes back."},
+	{CodeTerraformKeyUnsupported, Unprocessable, "Unsupported Terraform signing key", "The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify."},
 }
 
 // Codes returns a copy of the registry in declaration order.

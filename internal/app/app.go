@@ -223,6 +223,8 @@ type App struct {
 	ansibleDocsFill late[jobs.Handler]
 	// terraformReindex is the handler of the job terraform-reindex (wire_formats.go).
 	terraformReindex late[jobs.Handler]
+	// terraformResign is the handler of the job terraform-resign (wire_formats.go).
+	terraformResign late[jobs.Handler]
 	// npmDescribe is the handler of the job npm-remote-describe (wire_remote_describe.go).
 	npmDescribe late[jobs.Handler]
 	// debDescribe is the handler of the job deb-remote-describe (wire_remote_describe.go).

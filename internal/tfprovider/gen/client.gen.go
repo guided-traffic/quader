@@ -3081,6 +3081,9 @@ type RepoKey = string
 // SignatureAnchorId defines model for SignatureAnchorId.
 type SignatureAnchorId = string
 
+// TerraformFingerprint defines model for TerraformFingerprint.
+type TerraformFingerprint = string
+
 // UpstreamRepositoryKey defines model for UpstreamRepositoryKey.
 type UpstreamRepositoryKey = string
 

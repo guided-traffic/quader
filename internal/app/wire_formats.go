@@ -105,14 +105,15 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore}, nil
 }
 
-// startTerraformReindex builds the handler of the job terraform-reindex (formats/terraform.md R-TF-011) on a replica that claims jobs;
-// the kind is registered earlier, with a handler that finds this one when a run starts.
+// startTerraformReindex builds the handlers of the jobs terraform-reindex and terraform-resign (formats/terraform.md R-TF-011, R-TF-021)
+// on a replica that claims jobs; the kinds are registered earlier, with handlers that find these when a run starts.
 func (a *App) startTerraformReindex(ports map[formats.ID]any) error {
 	st, ok := ports[terraformformat.ID].(*terraformdata.Store)
 	if !ok {
 		return fmt.Errorf("formats: the Terraform data port is not the PostgreSQL store")
 	}
 	a.terraformReindex.set(terraformdata.ReindexHandler(st))
+	a.terraformResign.set(terraformdata.ResignHandler(st))
 	return nil
 }
 
@@ -160,7 +161,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	r.RegisterTask(ocidata.SweepJobKind, spec)
 	debdata.RegisterJobs(r, a.debHandlers())
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
-	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate))
+	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate))
 	npm.RegisterJobs(r, a.npmDescribe.handler("npm remote describe", runLate))
 	debdata.RegisterDescribeJob(r, a.debDescribe.handler("Debian remote describe", runLate))
 	debdata.RegisterContentsJob(r, a.debContents.handler("the reading of a Debian data archive", runLate))
@@ -313,9 +314,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: clamav data port: %w", err)
 	}
 	// The signing keys of the local repositories are sealed with the key ring (formats/terraform.md R-TF-008); their creation and a
-	// publish are recorded in the transaction of the change.
+	// publish are recorded in the transaction of the change. The reindex reads a provider's stored manifest (R-TF-011).
 	tfOpts := terraformdata.Options{
-		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom,
+		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The reindex queue: the restore's refusing queue has no Running and enqueues no job.

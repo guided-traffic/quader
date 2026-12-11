@@ -4,27 +4,15 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 )
 
-// renderSHA256SUMS renders a provider version's SHA256SUMS from Quader's own digests (R-TF-007, storage.md Q-STOR-640): one line
-// "<hex>  <file>" per zip, sorted by file name, each ended by LF, as the release tooling of the public registries writes it. sums maps a
-// zip's file name to its SHA-256.
-func renderSHA256SUMS(sums map[string][]byte) []byte {
-	names := make([]string, 0, len(sums))
-	for n := range sums {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	var b bytes.Buffer
-	for _, n := range names {
-		fmt.Fprintf(&b, "%x  %s\n", sums[n], n)
-	}
-	return b.Bytes()
-}
+// renderSHA256SUMS renders a provider version's SHA256SUMS from Quader's own digests (R-TF-007, storage.md Q-STOR-640): the rendering of
+// rows.RenderSHA256SUMS, which the data package's reindex and re-sign compare a stored SHA256SUMS with.
+func renderSHA256SUMS(sums map[string][]byte) []byte { return rows.RenderSHA256SUMS(sums) }
 
 // checkUploadedSums compares a SHA256SUMS the publisher uploaded with the uploaded files (R-TF-006): every line names an uploaded
 // file and carries that file's SHA-256, no file is named twice, and every zip has its line, so that the publisher's signature over it

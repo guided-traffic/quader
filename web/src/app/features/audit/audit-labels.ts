@@ -407,6 +407,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.serviceaccount.updated:Service account changed`;
     case 'terraform.signing_key.created':
       return $localize`:@@audit.action.terraform.signing_key.created:Terraform signing key created`;
+    case 'terraform.signing_key.promoted':
+      return $localize`:@@audit.action.terraform.signing_key.promoted:Terraform signing key promoted to primary`;
+    case 'terraform.signing_key.retired':
+      return $localize`:@@audit.action.terraform.signing_key.retired:Terraform signing key retired`;
     case 'technicaltoken.created':
       return $localize`:@@audit.action.technicaltoken.created:Technical token created`;
     case 'technicaltoken.updated':

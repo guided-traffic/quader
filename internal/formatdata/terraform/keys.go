@@ -33,10 +33,6 @@ const rsaAlgorithm = 1
 // Q-REPO-520): RSA 3072 bits, user ID "Quader <projectKey>/<repoKey>", created an hour before the transaction's time. The private key
 // is sealed under the new row's id; the event terraform.signing_key.created names the fingerprint.
 func (s *Store) CreateFirstKey(ctx context.Context, tx meta.Tx, repoID int64, ref string) error {
-	ring, err := s.ring()
-	if err != nil {
-		return err
-	}
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
@@ -48,25 +44,54 @@ func (s *Store) CreateFirstKey(ctx context.Context, tx meta.Tx, repoID int64, re
 	if ref != "" {
 		repo.Ref = ref
 	}
+	k, err := generateKey(ctx, qs, repo.Ref)
+	if err != nil {
+		return err
+	}
+	defer clear(k.secret)
+	return s.insertKey(ctx, tx, qs, repo, k, rows.KeyPrimary, s.actorID(ctx))
+}
+
+// keyMaterial is a key about to be stored: its armored secret and public halves and its shape.
+type keyMaterial struct {
+	secret, public []byte
+	fingerprint    string
+	bits           int
+	created        time.Time
+	origin         string
+}
+
+// generateKey makes a key as R-TF-008 has it: RSA 3072 bits, created an hour before the transaction's time.
+func generateKey(ctx context.Context, qs *q.Queries, ref string) (keyMaterial, error) {
 	now, err := dbNow(ctx, qs)
 	if err != nil {
-		return err
+		return keyMaterial{}, err
 	}
 	created := now.Add(-keyLead)
-	secret, public, fp, err := openpgp.GenerateRSA("Quader "+repo.Ref, created)
+	secret, public, fp, err := openpgp.GenerateRSA("Quader "+ref, created)
 	if err != nil {
-		return fmt.Errorf("terraform: generate the signing key: %w", err)
+		return keyMaterial{}, fmt.Errorf("terraform: generate the signing key: %w", err)
 	}
-	id := uuid.NewString()
-	sealed, err := sealKey(ring, id, secret)
-	clear(secret)
+	return keyMaterial{
+		secret: secret, public: public, fingerprint: fp, bits: openpgp.GeneratedRSABits, created: created.UTC().Truncate(time.Second),
+		origin: rows.KeyGenerated,
+	}, nil
+}
+
+// insertKey seals a key under a new row's id, stores it in the state and records terraform.signing_key.created.
+func (s *Store) insertKey(ctx context.Context, tx meta.Tx, qs *q.Queries, repo repoRef, k keyMaterial, state, by string) error {
+	ring, err := s.ring()
 	if err != nil {
 		return err
 	}
-	by := s.actorID(ctx)
+	id := uuid.NewString()
+	sealed, err := sealKey(ring, id, k.secret)
+	if err != nil {
+		return err
+	}
 	if err := qs.TerraformInsertKey(ctx, q.TerraformInsertKeyParams{
-		ID: id, RepoID: repoID, Fingerprint: fp, Algorithm: rsaAlgorithm, Bits: openpgp.GeneratedRSABits,
-		KeyCreated: stamp(created), State: rows.KeyPrimary, PublicKey: string(public), PrivateKey: sealed, CreatedBy: uuidOrEmpty(by),
+		ID: id, RepoID: repo.ID, Fingerprint: k.fingerprint, Algorithm: rsaAlgorithm, Bits: int32(k.bits), //nolint:gosec // ParseSecret bounds an RSA key
+		KeyCreated: stamp(k.created), State: state, Origin: k.origin, PublicKey: string(k.public), PrivateKey: sealed, CreatedBy: uuidOrEmpty(by),
 	}); err != nil {
 		return err
 	}
@@ -74,7 +99,7 @@ func (s *Store) CreateFirstKey(ctx context.Context, tx meta.Tx, repoID int64, re
 		Type: audit.EventTerraformSigningKeyCreated, Outcome: audit.Success, Actor: s.actorOf(ctx, by),
 		Subject:    audit.Subject{Kind: "repository", ID: fmt.Sprint(repo.ID), Name: repo.Ref},
 		Repository: repo.Ref, Project: repo.Project,
-	}, map[string]any{"fingerprint": fp, "state": rows.KeyPrimary, "algorithm": "rsa3072"})
+	}, map[string]any{"fingerprint": k.fingerprint, "state": state, "algorithm": fmt.Sprintf("rsa%d", k.bits), "origin": k.origin})
 }
 
 // sealKey seals an armored secret key for the row id: the AAD binds it to the row and to the column.
@@ -100,66 +125,159 @@ func openKey(ring *secrets.KeyRing, id, sealed string, now time.Time) (*openpgp.
 	return k, nil
 }
 
-// Sign implements the port (R-TF-008): a binary detached signature of data (a rendered SHA256SUMS) with the repository's primary key,
-// SHA-512, at the time of the call. The private key is opened for this one call and never leaves the package. A repository without a
-// primary key answers 409: it was not created by the repository service, which generates one.
-func (s *Store) Sign(ctx context.Context, repoID int64, data []byte) (rows.Signature, error) {
+// Sign implements the port (R-TF-008, R-TF-021): binary detached signatures of data (a rendered SHA256SUMS), SHA-512, at the time of the
+// call, one by each key that signs: the primary key first, then the next key while a rotation runs. The private keys are opened for
+// this one call and never leave the package. A repository without a primary key answers 409: it was not created by the repository
+// service, which generates one.
+func (s *Store) Sign(ctx context.Context, repoID int64, data []byte) ([]rows.Signature, error) {
 	ring, err := s.ring()
 	if err != nil {
-		return rows.Signature{}, err
+		return nil, err
 	}
-	var list []q.TerraformPrimaryKeySecretRow
+	var list []q.TerraformSigningKeySecretsRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		list, err = qs.TerraformPrimaryKeySecret(ctx, repoID)
-		return err
-	}); err != nil {
-		return rows.Signature{}, err
-	}
-	if len(list) == 0 || list[0].PrivateKey == "" {
-		return rows.Signature{}, errs.E(errs.Conflict, errs.CodeConflict,
-			"The repository has no signing key, so a provider version cannot be signed. A repository created through the management API has one.")
-	}
-	now := time.Now()
-	k, err := openKey(ring, list[0].ID, list[0].PrivateKey, now)
-	if err != nil {
-		return rows.Signature{}, err
-	}
-	sig, err := openpgp.DetachSignBinary(data, []*openpgp.Key{k}, now)
-	if err != nil {
-		return rows.Signature{}, fmt.Errorf("terraform: sign: %w", err)
-	}
-	return rows.Signature{Signature: sig, Fingerprint: list[0].Fingerprint}, nil
-}
-
-// PublicKey implements the port: the armored public key of one key of the repository; found is false for a fingerprint it does not hold.
-func (s *Store) PublicKey(ctx context.Context, repoID int64, fingerprint string) (armored string, found bool, err error) {
-	err = s.read(ctx, nil, func(qs *q.Queries) error {
-		list, err := qs.TerraformPublicKey(ctx, q.TerraformPublicKeyParams{RepoID: repoID, Fingerprint: fingerprint})
-		if err == nil && len(list) > 0 {
-			armored, found = list[0], true
-		}
-		return err
-	})
-	return armored, found, err
-}
-
-// Keys implements the port: the keys of a repository without their private part, the primary first (R-TF-008).
-func (s *Store) Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error) {
-	var list []q.TerraformKeysRow
-	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		list, err = qs.TerraformKeys(ctx, repoID)
+		list, err = qs.TerraformSigningKeySecrets(ctx, repoID)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	out := make([]rows.SigningKey, 0, len(list))
+	if len(list) == 0 || list[0].State != rows.KeyPrimary {
+		return nil, errs.E(errs.Conflict, errs.CodeConflict,
+			"The repository has no signing key, so a provider version cannot be signed. A repository created through the management API has one.")
+	}
+	now := time.Now()
+	out := make([]rows.Signature, 0, len(list))
 	for _, r := range list {
-		out = append(out, rows.SigningKey{
-			Fingerprint: r.Fingerprint, Algorithm: int(r.Algorithm), Bits: int(r.Bits), KeyCreated: parseTime(r.KeyCreated), State: r.State,
-			PublicKey: r.PublicKey, CreatedAt: parseTime(r.CreatedAt),
-		})
+		sig, err := signWith(ring, r.ID, r.PrivateKey, data, now)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rows.Signature{Signature: sig, Fingerprint: r.Fingerprint})
 	}
 	return out, nil
+}
+
+// signWith opens one sealed key and makes the binary detached signature of data at now.
+func signWith(ring *secrets.KeyRing, id, sealed string, data []byte, now time.Time) ([]byte, error) {
+	k, err := openKey(ring, id, sealed, now)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := openpgp.DetachSignBinary(data, []*openpgp.Key{k}, now)
+	if err != nil {
+		return nil, fmt.Errorf("terraform: sign: %w", err)
+	}
+	return sig, nil
+}
+
+// PutSignatures implements the port (R-TF-021, Q-TF-56): in the publish's transaction, it holds the keys that sign against a change and
+// checks that the publish signed with exactly those, then stores every signature beyond the publish's own (the first). The keys changed
+// between the signing and the commit answer 409: the publish is sent again.
+func (s *Store) PutSignatures(ctx context.Context, tx meta.Tx, repoID int64, name, ver string, sigs []rows.Signature) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	// The first read takes the share locks and waits for a change of the keys that holds them; the second sees a next key that change
+	// committed, which the first statement's snapshot did not, and locks it as well.
+	if _, err := qs.TerraformShareSigners(ctx, repoID); err != nil {
+		return err
+	}
+	signers, err := qs.TerraformShareSigners(ctx, repoID)
+	if err != nil {
+		return err
+	}
+	if !sameSigners(signers, sigs) {
+		return errs.E(errs.Conflict, errs.CodeConflict,
+			"The repository's signing keys changed during the publish: send it again, and it is signed with the keys the repository has now.")
+	}
+	for _, sig := range sigs[1:] {
+		if _, err := qs.TerraformPutSignature(ctx, q.TerraformPutSignatureParams{
+			RepoID: repoID, Name: name, Version: ver, Fingerprint: sig.Fingerprint, Signature: sig.Signature,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sameSigners reports whether the signatures were made by the keys, in their order.
+func sameSigners(keys []string, sigs []rows.Signature) bool {
+	if len(keys) == 0 || len(keys) != len(sigs) {
+		return false
+	}
+	for i, k := range keys {
+		if sigs[i].Fingerprint != k {
+			return false
+		}
+	}
+	return true
+}
+
+// ServedKey implements the port (R-TF-007, R-TF-021, Q-TF-55): the key a version's download answer names.
+func (s *Store) ServedKey(ctx context.Context, repoID int64, name, ver, signedBy string) (rows.ServedKey, bool, error) {
+	var out rows.ServedKey
+	var found bool
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.TerraformServedKey(ctx, q.TerraformServedKeyParams{SignedBy: signedBy, RepoID: repoID, Name: name, Version: ver})
+		if err == nil && len(list) > 0 {
+			out, found = rows.ServedKey{Fingerprint: list[0].Fingerprint, PublicKey: list[0].PublicKey, Stored: list[0].Stored}, true
+		}
+		return err
+	})
+	return out, found, err
+}
+
+// StoredSignature implements the port (Q-TF-55): the stored signature of a version's SHA256SUMS by the key with the 64-bit ID, while the
+// version is served.
+func (s *Store) StoredSignature(ctx context.Context, repoID int64, name, ver, keyID string) ([]byte, bool, error) {
+	var out []byte
+	var found bool
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.TerraformStoredSignature(ctx, q.TerraformStoredSignatureParams{RepoID: repoID, Name: name, Version: ver, KeyID: keyID})
+		if err == nil && len(list) > 0 {
+			out, found = list[0], true
+		}
+		return err
+	})
+	return out, found, err
+}
+
+// Keys implements the port: the keys of a repository without their private part, the primary first, then the next key with the number
+// of the provider versions it has not signed yet (R-TF-008, R-TF-021).
+func (s *Store) Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error) {
+	var out []rows.SigningKey
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.TerraformKeys(ctx, repoID)
+		if err != nil {
+			return err
+		}
+		out = make([]rows.SigningKey, 0, len(list))
+		for _, r := range list {
+			k := rows.SigningKey{
+				Fingerprint: r.Fingerprint, Algorithm: int(r.Algorithm), Bits: int(r.Bits), KeyCreated: parseTime(r.KeyCreated), State: r.State,
+				Origin: r.Origin, PublicKey: r.PublicKey, CreatedAt: parseTime(r.CreatedAt),
+				PromotedAt: optionalTime(r.PromotedAt), RetiredAt: optionalTime(r.RetiredAt),
+			}
+			if k.State == rows.KeyNext {
+				if k.Unsigned, err = qs.TerraformUnsignedCount(ctx, q.TerraformUnsignedCountParams{RepoID: repoID, Fingerprint: k.Fingerprint}); err != nil {
+					return err
+				}
+			}
+			out = append(out, k)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// optionalTime reads a time of the statements' text form that may be absent.
+func optionalTime(text string) *time.Time {
+	if text == "" {
+		return nil
+	}
+	t := parseTime(text)
+	return &t
 }
 
 // RecordPublished implements the port: package.published of a publish in its transaction (R-TF-004, R-TF-006), the files at their

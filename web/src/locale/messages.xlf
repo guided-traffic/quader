@@ -5062,9 +5062,25 @@
         <source>Terraform signing key created</source>
       </segment>
     </unit>
-    <unit id="audit.action.technicaltoken.created">
+    <unit id="audit.action.terraform.signing_key.promoted">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:411</note>
+      </notes>
+      <segment>
+        <source>Terraform signing key promoted to primary</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.terraform.signing_key.retired">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
+      </notes>
+      <segment>
+        <source>Terraform signing key retired</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.technicaltoken.created">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
       </notes>
       <segment>
         <source>Technical token created</source>
@@ -5072,7 +5088,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
       </notes>
       <segment>
         <source>Technical token changed</source>
@@ -5080,7 +5096,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
       </notes>
       <segment>
         <source>Technical token deleted</source>
@@ -5088,7 +5104,7 @@
     </unit>
     <unit id="audit.action.settings.visibility.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
       </notes>
       <segment>
         <source>Default visibility changed</source>
@@ -5096,7 +5112,7 @@
     </unit>
     <unit id="audit.action.settings.registry_presets.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
       </notes>
       <segment>
         <source>Registries of this installation changed</source>
@@ -5104,7 +5120,7 @@
     </unit>
     <unit id="audit.action.settings.auth.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
       </notes>
       <segment>
         <source>Authentication settings changed</source>
@@ -5112,7 +5128,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
       </notes>
       <segment>
         <source>Trust anchor added</source>
@@ -5120,7 +5136,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
       </notes>
       <segment>
         <source>Trust anchor removed</source>
@@ -5128,7 +5144,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
       </notes>
       <segment>
         <source>Trust anchor changed</source>
@@ -5136,7 +5152,7 @@
     </unit>
     <unit id="audit.action.signature.download_by_writer">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
       </notes>
       <segment>
         <source>Download by a writer: no verified signature</source>
@@ -5144,7 +5160,7 @@
     </unit>
     <unit id="audit.action.signature.download_refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
       </notes>
       <segment>
         <source>Download refused: no verified signature</source>
@@ -5152,7 +5168,7 @@
     </unit>
     <unit id="audit.action.signature.invalid">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
       </notes>
       <segment>
         <source>Invalid signature found</source>
@@ -5160,7 +5176,7 @@
     </unit>
     <unit id="audit.action.signature.release.granted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
       </notes>
       <segment>
         <source>Artifact released for a repository&apos;s signature check</source>
@@ -5168,7 +5184,7 @@
     </unit>
     <unit id="audit.action.signature.release.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
       </notes>
       <segment>
         <source>Release for a repository&apos;s signature check withdrawn</source>
@@ -5176,7 +5192,7 @@
     </unit>
     <unit id="audit.action.signature.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
       </notes>
       <segment>
         <source>Project trust anchor setting changed</source>
@@ -5184,7 +5200,7 @@
     </unit>
     <unit id="audit.action.signature.signer.blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
       </notes>
       <segment>
         <source>Signer blocked</source>
@@ -5192,7 +5208,7 @@
     </unit>
     <unit id="audit.action.signature.signer.unblocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
       </notes>
       <segment>
         <source>Signer unblocked</source>
@@ -5200,7 +5216,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
       </notes>
       <segment>
         <source>Public Sigstore root update failed</source>
@@ -5208,7 +5224,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
       </notes>
       <segment>
         <source>Public Sigstore root updated</source>
@@ -5216,7 +5232,7 @@
     </unit>
     <unit id="audit.action.signing.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
       </notes>
       <segment>
         <source>Signing failed</source>
@@ -5224,7 +5240,7 @@
     </unit>
     <unit id="audit.action.signing.identity.installed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
       </notes>
       <segment>
         <source>Signing identity installed</source>
@@ -5232,7 +5248,7 @@
     </unit>
     <unit id="audit.action.signing.identity.key_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
       </notes>
       <segment>
         <source>Signing key created</source>
@@ -5240,7 +5256,7 @@
     </unit>
     <unit id="audit.action.signing.identity.refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
       </notes>
       <segment>
         <source>Signing identity of the Helm configuration refused</source>
@@ -5248,7 +5264,7 @@
     </unit>
     <unit id="audit.action.signing.identity.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
       </notes>
       <segment>
         <source>Signing identity removed</source>
@@ -5256,7 +5272,7 @@
     </unit>
     <unit id="audit.action.signing.identity.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
       </notes>
       <segment>
         <source>Signing identity retired</source>
@@ -5264,7 +5280,7 @@
     </unit>
     <unit id="audit.action.signing.identity.switched">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
       </notes>
       <segment>
         <source>Signing identity switched</source>
@@ -5272,7 +5288,7 @@
     </unit>
     <unit id="audit.action.storage.blob.rechecked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
       </notes>
       <segment>
         <source>Stored content checked again</source>
@@ -5280,7 +5296,7 @@
     </unit>
     <unit id="audit.action.storage.finding.acknowledged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
       </notes>
       <segment>
         <source>Damaged copy acknowledged</source>
@@ -5288,7 +5304,7 @@
     </unit>
     <unit id="audit.action.storage.download_links.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
       </notes>
       <segment>
         <source>Download link setting changed</source>
@@ -5296,7 +5312,7 @@
     </unit>
     <unit id="audit.action.storage.quota.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
       </notes>
       <segment>
         <source>Storage quota of a project changed</source>
@@ -5304,7 +5320,7 @@
     </unit>
     <unit id="audit.action.storage.quota.reached">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
       </notes>
       <segment>
         <source>Storage quota reached</source>
@@ -5312,7 +5328,7 @@
     </unit>
     <unit id="audit.action.storage.quota.cleared">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
       </notes>
       <segment>
         <source>Storage quota no longer reached</source>
@@ -5320,7 +5336,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
       </notes>
       <segment>
         <source>Levels of the storage capacity changed</source>
@@ -5328,7 +5344,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
       </notes>
       <segment>
         <source>Storage nearly full</source>
@@ -5336,7 +5352,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.limit_reached">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
       </notes>
       <segment>
         <source>Storage full, uploads refused</source>
@@ -5344,7 +5360,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.cleared">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
       </notes>
       <segment>
         <source>Storage no longer nearly full</source>
@@ -5352,7 +5368,7 @@
     </unit>
     <unit id="audit.action.system.backup.completed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
       </notes>
       <segment>
         <source>Backup completed</source>
@@ -5360,7 +5376,7 @@
     </unit>
     <unit id="audit.action.system.backup.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
       </notes>
       <segment>
         <source>Backup deleted</source>
@@ -5368,7 +5384,7 @@
     </unit>
     <unit id="audit.action.system.backup.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
       </notes>
       <segment>
         <source>Backup failed</source>
@@ -5376,7 +5392,7 @@
     </unit>
     <unit id="audit.action.system.backup.target_adopted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
       </notes>
       <segment>
         <source>Backup target taken over</source>
@@ -5384,7 +5400,7 @@
     </unit>
     <unit id="audit.action.system.banner_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
       </notes>
       <segment>
         <source>Banner changed</source>
@@ -5392,7 +5408,7 @@
     </unit>
     <unit id="audit.action.system.time_format_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
       </notes>
       <segment>
         <source>Default time format changed</source>
@@ -5400,7 +5416,7 @@
     </unit>
     <unit id="audit.action.system.deletions_paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -5408,7 +5424,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -5416,7 +5432,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -5424,7 +5440,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -5432,7 +5448,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -5440,7 +5456,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -5448,7 +5464,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -5456,7 +5472,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -5464,7 +5480,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -5472,7 +5488,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:517</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -5480,7 +5496,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:519</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -5488,7 +5504,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:517</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:521</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -5496,7 +5512,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:519</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:523</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -5504,7 +5520,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:521</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:525</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -5512,7 +5528,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:523</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -5520,7 +5536,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:525</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:529</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -5528,7 +5544,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:531</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -5536,7 +5552,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:529</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:533</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -5544,7 +5560,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:531</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:535</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -5552,7 +5568,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:533</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:537</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -5560,7 +5576,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:535</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -5568,7 +5584,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:537</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -5576,7 +5592,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -5584,7 +5600,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -5592,7 +5608,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -5600,7 +5616,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -5608,7 +5624,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -5616,7 +5632,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -5624,7 +5640,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -5632,7 +5648,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -5640,7 +5656,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -5648,7 +5664,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -5656,7 +5672,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -5664,7 +5680,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -5672,7 +5688,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -5680,7 +5696,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -5688,7 +5704,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -5696,7 +5712,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -5704,7 +5720,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -5712,7 +5728,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -5720,7 +5736,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -5728,7 +5744,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -5736,7 +5752,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -5744,7 +5760,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -5752,7 +5768,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -5760,7 +5776,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -5768,7 +5784,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -5776,7 +5792,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -5784,7 +5800,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -5792,7 +5808,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
       </notes>
       <segment>
         <source>System</source>
@@ -5800,7 +5816,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -5808,7 +5824,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -5816,7 +5832,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:636</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:640</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -5824,7 +5840,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:638</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:642</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -5832,7 +5848,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:640</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:644</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -5840,7 +5856,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:642</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:646</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -33687,7 +33703,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:379</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:381</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -33695,7 +33711,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:380</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:382</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -33703,7 +33719,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:393</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:395</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -33711,7 +33727,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:503</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:505</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -33719,7 +33735,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:504</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:506</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -33727,7 +33743,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:530</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:532</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -33735,7 +33751,7 @@
     </unit>
     <unit id="files.delete.folder-many">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:620</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items. They are deleted for good.</source>
@@ -33743,7 +33759,7 @@
     </unit>
     <unit id="files.delete.folder-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:620</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:622</note>
       </notes>
       <segment>
         <source>The folder holds 1 item. It is deleted for good.</source>
@@ -33751,7 +33767,7 @@
     </unit>
     <unit id="files.delete.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:621</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:623</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items. They are deleted for good.</source>
@@ -33759,7 +33775,7 @@
     </unit>
     <unit id="files.delete.file">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:629</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:631</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -33767,7 +33783,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:632</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:634</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -33775,7 +33791,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:634</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:636</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -33783,8 +33799,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:642</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:652</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:644</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:654</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -33792,7 +33808,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:653</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:655</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -42511,7 +42527,7 @@
     </unit>
     <unit id="terraform.key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:19</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:26</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -42519,7 +42535,7 @@
     </unit>
     <unit id="terraform.key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:21</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:28</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -42527,15 +42543,71 @@
     </unit>
     <unit id="terraform.key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:23</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:30</note>
       </notes>
       <segment>
         <source>Retired</source>
       </segment>
     </unit>
+    <unit id="terraform.key.err.in-use">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:38</note>
+      </notes>
+      <segment>
+        <source>This key is already known to Quader, in this or another Terraform repository. A retired key cannot come back by import.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.key.err.unsupported">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:40</note>
+      </notes>
+      <segment>
+        <source>Quader cannot use this key. It needs an RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.key.err.state">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:42</note>
+      </notes>
+      <segment>
+        <source>The keys are not in a state that allows this. Reload the list and try again.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.key.err.no-next">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:44</note>
+      </notes>
+      <segment>
+        <source>There is no next key.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.key.err.resign-incomplete">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:46</note>
+      </notes>
+      <segment>
+        <source>The next key has not signed every provider version yet. Sign them with it, then promote it.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.unsigned.one">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:55</note>
+      </notes>
+      <segment>
+        <source>The next key has not signed 1 provider version yet.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.unsigned.other">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:56</note>
+      </notes>
+      <segment>
+        <source>The next key has not signed <ph id="0" equiv="count" disp="n"/> provider versions yet.</source>
+      </segment>
+    </unit>
     <unit id="terraform.keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:39,40</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:74,75</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -42543,7 +42615,7 @@
     </unit>
     <unit id="terraform.keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:41,44</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:76,79</note>
       </notes>
       <segment>
         <source> Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified. </source>
@@ -42551,15 +42623,135 @@
     </unit>
     <unit id="terraform.keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:54,55</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:89,90</note>
       </notes>
       <segment>
         <source>Public key</source>
       </segment>
     </unit>
+    <unit id="terraform.keys.rotation.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:110,111</note>
+      </notes>
+      <segment>
+        <source>Key rotation</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:112,113</note>
+      </notes>
+      <segment>
+        <source>Replace the signing key without interrupting installs.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.since">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:118</note>
+      </notes>
+      <segment>
+        <source>Both keys sign every new provider version since</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.signed">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:122,125</note>
+      </notes>
+      <segment>
+        <source>The next key has signed every provider version: it can be promoted.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.resign">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:128,129</note>
+      </notes>
+      <segment>
+        <source> Sign every version with the next key </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.promote">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:132,134</note>
+      </notes>
+      <segment>
+        <source> Promote the next key </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.remove">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:135,137</note>
+      </notes>
+      <segment>
+        <source> Remove the next key </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:140,142</note>
+      </notes>
+      <segment>
+        <source> A next key signs every new provider version beside the primary key, and a job signs the stored ones with it. Once it has signed every version, promote it: the download answers name it from then on, and the old key is retired. Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums. </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.generate">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:146,148</note>
+      </notes>
+      <segment>
+        <source> Generate a next key </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.import">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:149,151</note>
+      </notes>
+      <segment>
+        <source> Import a key </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.import.key">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:156,157</note>
+      </notes>
+      <segment>
+        <source>Armored secret key</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.import.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:168,169</note>
+      </notes>
+      <segment>
+        <source> An RSA key of at least 3072 bits. It is sent once over this connection and sealed on the server; it is never shown again. </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.import.pass">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:173,175</note>
+      </notes>
+      <segment>
+        <source>Passphrase</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.import.pass-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:184,185</note>
+      </notes>
+      <segment>
+        <source> Only if the key is protected. It is used once and never stored. </source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.import.submit">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:188,189</note>
+      </notes>
+      <segment>
+        <source> Import as next key </source>
+      </segment>
+    </unit>
     <unit id="terraform.keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:70,72</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:204,206</note>
       </notes>
       <segment>
         <source>Loading the signing keys.</source>
@@ -42567,7 +42759,7 @@
     </unit>
     <unit id="terraform.keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:94</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:273</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -42575,7 +42767,7 @@
     </unit>
     <unit id="terraform.keys.copy-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:95</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:274</note>
       </notes>
       <segment>
         <source>Copy fingerprint</source>
@@ -42583,15 +42775,23 @@
     </unit>
     <unit id="terraform.keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:96</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:275</note>
       </notes>
       <segment>
         <source>Copy public key</source>
       </segment>
     </unit>
+    <unit id="terraform.keys.rotation.note">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:276</note>
+      </notes>
+      <segment>
+        <source>In progress</source>
+      </segment>
+    </unit>
     <unit id="terraform.keys.col.fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:99</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:279</note>
       </notes>
       <segment>
         <source>Fingerprint</source>
@@ -42599,7 +42799,7 @@
     </unit>
     <unit id="terraform.keys.col.key-id">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:100</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:280</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -42607,7 +42807,7 @@
     </unit>
     <unit id="terraform.keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:101</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:281</note>
       </notes>
       <segment>
         <source>State</source>
@@ -42615,7 +42815,7 @@
     </unit>
     <unit id="terraform.keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:102</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:282</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -42623,10 +42823,106 @@
     </unit>
     <unit id="terraform.keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:103</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:283</note>
       </notes>
       <segment>
         <source>Key created</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.done.created">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:338</note>
+      </notes>
+      <segment>
+        <source>The next key was created. It signs every new provider version, and a job signs the stored ones.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.done.imported">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:349</note>
+      </notes>
+      <segment>
+        <source>The key was imported as the next key. It signs every new provider version, and a job signs the stored ones.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.done.resign">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:361</note>
+      </notes>
+      <segment>
+        <source>The job that signs every provider version with the next key was started.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.promote.title">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:367</note>
+      </notes>
+      <segment>
+        <source>Promote the next key</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.promote.line1">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:369</note>
+      </notes>
+      <segment>
+        <source>The next key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.promote.line2">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:370</note>
+      </notes>
+      <segment>
+        <source>Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.promote.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:372</note>
+      </notes>
+      <segment>
+        <source>Promote</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.done.promoted">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:378</note>
+      </notes>
+      <segment>
+        <source>The next key is the primary key now.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.remove.title">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:385</note>
+      </notes>
+      <segment>
+        <source>Remove the next key</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.remove.line1">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:387</note>
+      </notes>
+      <segment>
+        <source>The next key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.remove.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:389</note>
+      </notes>
+      <segment>
+        <source>Remove the key</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.done.removed">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:395</note>
+      </notes>
+      <segment>
+        <source>The next key was removed.</source>
       </segment>
     </unit>
     <unit id="upstream.unused">

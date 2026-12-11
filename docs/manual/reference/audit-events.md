@@ -158,7 +158,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `repository`
 
 <details>
-<summary>47 events</summary>
+<summary>49 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -207,7 +207,9 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.remote_package_shadowed` | with the change | `change`, `claimedBy`, `exposure`, `package`, `unchecked` |
 | `repository.updated` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.upstream_account.credential_changed` | with the change | `file`, `replaced`, `secretName` |
-| `terraform.signing_key.created` | with the change | `algorithm`, `fingerprint`, `state` |
+| `terraform.signing_key.created` | with the change | `algorithm`, `fingerprint`, `origin`, `state` |
+| `terraform.signing_key.promoted` | with the change | `newFingerprint`, `oldFingerprint` |
+| `terraform.signing_key.retired` | with the change | `fingerprint` |
 | `vulnerability.claimed_name_match` | after the request | `advisory`, `claimRepository`, `kind`, `package` |
 
 </details>

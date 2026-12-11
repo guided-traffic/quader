@@ -228,7 +228,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>97 codes</summary>
+<summary>101 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -324,6 +324,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `sync_running` | **Sync running.** The sync's previous run still has downloads that wait or run; the answer names it. Run it again once that run has ended. |
 | `technical_token_active` | **Technical token active.** The technical token has a live secret; rotate it instead of issuing a new one. |
 | `technical_token_limit_reached` | **Technical token limit reached.** The service account holds the maximum number of technical tokens, ended ones included; delete one first. |
+| `terraform_key_in_use` | **Terraform signing key known.** The key is known to a Terraform repository in some state; a key is imported once, so a retired key never comes back. |
+| `terraform_key_state` | **Terraform signing key state.** The operation does not apply to the repository's keys as they are: a next key exists already, or the key named is not the next key. |
+| `terraform_no_next_key` | **No next Terraform signing key.** The repository has no next signing key to re-sign with or to promote. |
+| `terraform_resign_incomplete` | **Provider versions not re-signed.** Provider versions the repository serves have no signature by the next key yet, so promoting it would leave them without a signature by the primary key. Re-sign with the next key, wait for the job, and promote then. The detail names the number. |
 | `terraform_version_deleted` | **Terraform version deleted.** The version was deleted and its number is never accepted again, whatever the bytes: lock files and pipelines may pin it. Publish under a new version. |
 | `terraform_version_exists` | **Terraform version exists.** The version is stored with other bytes. A version is immutable: publish the changed module under a new version. |
 | `token_already_issued` | **Token already issued.** The secret of this request was issued by an earlier identical request and is not shown again. |
@@ -394,7 +398,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>34 codes</summary>
+<summary>35 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -430,6 +434,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `terraform_invalid_archive` | **Invalid Terraform archive.** The upload is not a module archive or a provider version Quader accepts: for a module neither a zip archive nor a gzip-compressed tar archive, a link, a device, an absolute name or one that leaves the archive, or no \*.tf, \*.tf.json, \*.tofu or \*.tofu.json at the archive's root; for a provider a part that is no file of the version, a zip without the provider's executable at its root, or a manifest without protocol versions. The detail names the rule. Nothing was stored. |
 | `terraform_invalid_name` | **Invalid Terraform module address.** A module namespace or name is 1 to 64 ASCII letters, digits, - and \_, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits. |
 | `terraform_invalid_version` | **Invalid Terraform version.** A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped. |
+| `terraform_key_unsupported` | **Unsupported Terraform signing key.** The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify. |
 | `too_many_rules` | **Too many rules.** The repository holds the most delivery rules it may (proxy.delivery.max\_rules), or 100 section rules. Remove rules, or allow a section instead of many packages. |
 | `too_many_syncs` | **Too many syncs.** The repository keeps as many downloads in sync as it may (proxy.downloads.max\_syncs\_per\_repository). Remove a sync first, or keep a sub-section in sync instead of many packages. |
 

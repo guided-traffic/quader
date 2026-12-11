@@ -9418,15 +9418,110 @@ export interface paths {
         };
         /**
          * List the signing keys of a Terraform repository
-         * @description The keys a local Terraform repository signs the SHA256SUMS of its provider versions with (R-TF-008): fingerprint, 64-bit key
-         *     ID, algorithm, size, the key's own creation time, state and armored public key, the primary key first. A private key is never
-         *     part of an answer. Needs `read` on the repository. A remote or virtual repository, which holds no key, answers
-         *     `400 not_applicable`.
+         * @description The keys of a local Terraform repository in every state (R-TF-008, R-TF-021): fingerprint, 64-bit key ID, algorithm, size, the
+         *     key's own creation time, state, origin, times and armored public key, the primary key first, then the next key with the number
+         *     of the provider versions it has not signed yet, then the retired keys. A private key is never part of an answer. Needs `read`
+         *     on the repository. A remote or virtual repository, which holds no key, answers `400 not_applicable`.
          */
         get: operations["listTerraformSigningKeys"];
         put?: never;
-        post?: never;
+        /**
+         * Create the next signing key of a Terraform repository
+         * @description Creates the next key of a rotation (R-TF-021): `{"generate": true}` makes Quader generate an RSA 3072 key, `{"privateKey":
+         *     "<armored>", "passphrase": "…"}` imports one (Q-TF-58). From then on every publish signs with the primary and the next key,
+         *     `signing-key.asc` serves both, and the job `terraform-resign` that signs every stored provider version with the next key is
+         *     queued in the same transaction. `409 terraform_key_state` while a next key exists, `409 terraform_key_in_use` for a key any
+         *     Terraform repository holds in any state, `422 terraform_key_unsupported` for a key the import rules refuse or that is not RSA.
+         *     Needs `manage` on the repository.
+         */
+        post: operations["createTerraformSigningKey"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign every provider version with the next signing key
+         * @description Queues the job `terraform-resign` (R-TF-021): it signs the SHA256SUMS of every provider version the repository serves that the
+         *     next key has not signed, after checking that the stored SHA256SUMS is what the version's zips render; a version that fails the
+         *     check stays unsigned and is counted in the result as `skipped`. Its progress counts versions. A job that waits or runs already
+         *     is answered as it is. `409 terraform_no_next_key` without a next key. Needs `manage` on the repository.
+         */
+        post: operations["resignTerraformSigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the next signing key the primary one
+         * @description Promotes the next key and retires the old primary key, whose private key is erased (R-TF-021): from then on every download
+         *     answer names the new key and points at its signature, and `signing-key.asc` serves it alone. Terraform and OpenTofu trust the
+         *     key the answer names and pin no key ID, so a client goes on installing; a lock file pins the zips' hashes, which do not change.
+         *     Writes `terraform.signing_key.promoted`. `409 terraform_no_next_key` without a next key, `409 terraform_resign_incomplete`
+         *     while the next key has not signed every provider version the repository serves. Needs `manage` on the repository.
+         */
+        post: operations["promoteTerraformSigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The v4 fingerprint of a Terraform signing key, upper-case hexadecimal (R-TF-008). */
+                fingerprint: components["parameters"]["TerraformFingerprint"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the next signing key
+         * @description Retires the next key before a promotion (R-TF-021): its private key is erased, its signatures are deleted and publishes sign
+         *     with the primary key alone again. Writes `terraform.signing_key.retired`. The primary key answers `409 terraform_key_state`;
+         *     it leaves only by the promotion of a next key. Needs `manage` on the repository.
+         */
+        delete: operations["retireTerraformSigningKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9641,7 +9736,11 @@ export interface paths {
          *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository reads every stored `.nupkg`
          *     again and rewrites the version rows its reading fills where they differ, then clears `index_error` of its symbol packages and
          *     queues their indexing again; the job's progress counts the packages read, its result `read`, `rewritten`, `refused`, `cleared`
-         *     and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A virtual NuGet repository's job does nothing. A
+         *     and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A virtual NuGet repository's job does nothing. A local Terraform
+         *     repository rebuilds the rows of its modules from the stored archives' paths, then of every provider version whose stored files
+         *     prove it (the stored `SHA256SUMS` is what the zips' digests render and its signature verifies under a key of the repository), and
+         *     adds the signature of a key that signs now where it is missing; its result counts `read`, `written`, `skipped`, `providersRead`,
+         *     `providersWritten` and `providersSkipped` (R-TF-011, Q-TF-57). A
          *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
          *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. A format without a job-built index
          *     answers `405 not_applicable`. Needs `manage` on the repository.
@@ -24196,7 +24295,7 @@ export interface components {
             /** Format: date-time */
             retiredAt?: string | null;
         };
-        /** @description A signing key of a local Terraform repository (R-TF-008). The private key is never part of an answer. */
+        /** @description A signing key of a local Terraform repository (R-TF-008, R-TF-021). The private key is never part of an answer. */
         TerraformSigningKey: {
             /** @description The v4 fingerprint, upper-case hexadecimal. */
             fingerprint: string;
@@ -24207,21 +24306,46 @@ export interface components {
             bits: number;
             /**
              * Format: date-time
-             * @description The key's own creation time, one hour before the transaction that created the repository.
+             * @description The key's own creation time, one hour before the transaction that created it for a generated key.
              */
             keyCreatedAt: string;
             /** @enum {string} */
             state: "primary" | "next" | "retired";
+            /** @enum {string} */
+            origin: "generated" | "imported";
             /** @description The ASCII-armored public key, as `signing-key.asc` serves it. */
             publicKey: string;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the key became the primary key by a promotion; null for the key the repository was created with.
+             */
+            promotedAt?: string | null;
+            /** Format: date-time */
+            retiredAt?: string | null;
+            /**
+             * Format: int64
+             * @description For the next key, the provider versions the repository serves that it has not signed yet; the promotion waits until it is
+             *     0. Absent for every other key.
+             */
+            unsignedVersions?: number;
         };
         TerraformSigningKeyList: {
             keys: components["schemas"]["TerraformSigningKey"][];
         };
         DebSigningKeyList: {
             keys: components["schemas"]["DebSigningKey"][];
+        };
+        /**
+         * @description Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-TF-021,
+         *     Q-TF-58). The passphrase is used once and never stored. The import accepts RSA of at least 3072 bits without an expiry,
+         *     created no later than the request, with no signing subkeys.
+         */
+        TerraformSigningKeyCreate: {
+            generate?: boolean;
+            privateKey?: string;
+            passphrase?: string;
         };
         /**
          * @description Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-DEB-015).
@@ -26497,6 +26621,8 @@ export interface components {
          *     and `set-visibility` are the collection's literal sub-paths, which no preset takes (R-REPO-062, R-REPO-073).
          */
         UpstreamRepositoryKey: string;
+        /** @description The v4 fingerprint of a Terraform signing key, upper-case hexadecimal (R-TF-008). */
+        TerraformFingerprint: string;
         /** @description The v4 fingerprint of a Debian signing key, upper-case hexadecimal (R-DEB-015). */
         DebFingerprint: string;
         /**
@@ -45678,6 +45804,144 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createTerraformSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerraformSigningKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description The next key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerraformSigningKey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    resignTerraformSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    promoteTerraformSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new primary key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerraformSigningKey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    retireTerraformSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The v4 fingerprint of a Terraform signing key, upper-case hexadecimal (R-TF-008). */
+                fingerprint: components["parameters"]["TerraformFingerprint"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is retired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

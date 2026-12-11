@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,17 +18,26 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
-// memStore is the in-memory twin of the data port for the kit and the unit tests: the rows by repository, name and version.
+// memStore is the in-memory twin of the data port for the kit and the unit tests: the rows by repository, name and version, and the
+// keys of a rotation (R-TF-021): the primary key, the next key while one exists, and the signatures beside a publish's own.
 type memStore struct {
 	mu         sync.Mutex
 	versions   map[string]rows.Version
 	tombstones map[string]rows.Tombstone
+	// primary and next are the fingerprints of the keys that sign; next is "" outside a rotation, retired the keys a promotion retired.
+	primary, next string
+	retired       []string
+	// signatures are the stored signatures by version and fingerprint.
+	signatures map[string]map[string][]byte
 }
 
 var _ Store = (*memStore)(nil)
 
 func newMem() *memStore {
-	return &memStore{versions: map[string]rows.Version{}, tombstones: map[string]rows.Tombstone{}}
+	return &memStore{
+		versions: map[string]rows.Version{}, tombstones: map[string]rows.Tombstone{}, primary: memKeyFingerprint,
+		signatures: map[string]map[string][]byte{},
+	}
 }
 
 func memKey(repoID int64, name, ver string) string {
@@ -113,39 +123,198 @@ func (m *memStore) Stored(_ context.Context, repoID int64, name string, limit in
 	return out, nil
 }
 
-// memKeyFingerprint is the fingerprint of the twin's signing key: the RSA 3072 test fixture of internal/openpgp/openpgptest, the same
-// for every repository.
-const memKeyFingerprint = openpgptest.RSAFingerprint
+// memKeyFingerprint is the fingerprint of the twin's primary signing key: the RSA 3072 test fixture of internal/openpgp/openpgptest, the
+// same for every repository. memNextFingerprint is the fixture of the next key of a rotation.
+const (
+	memKeyFingerprint  = openpgptest.RSAFingerprint
+	memNextFingerprint = openpgptest.NextFingerprint
+)
 
 // memSigningKey parses the fixture once; a test that signs reads it through the twin.
-var memSigningKey = sync.OnceValues(func() (*openpgp.Key, error) {
-	b, err := openpgptest.RSASecret()
+var memSigningKey = sync.OnceValues(func() (*openpgp.Key, error) { return memOpen(openpgptest.RSASecret) })
+
+var memNextKey = sync.OnceValues(func() (*openpgp.Key, error) { return memOpen(openpgptest.NextSecret) })
+
+func memOpen(secret func() ([]byte, error)) (*openpgp.Key, error) {
+	b, err := secret()
 	if err != nil {
 		return nil, err
 	}
 	return openpgp.ParseSecret(b, nil, openpgptest.RSACreated.Add(time.Hour), openpgp.Limits{})
-})
+}
 
-func (m *memStore) Sign(_ context.Context, _ int64, data []byte) (rows.Signature, error) {
-	k, err := memSigningKey()
+func memKeyOf(fingerprint string) (*openpgp.Key, error) {
+	if fingerprint == memNextFingerprint {
+		return memNextKey()
+	}
+	return memSigningKey()
+}
+
+func memPublicOf(fingerprint string) (string, error) {
+	read := openpgptest.RSAPublic
+	if fingerprint == memNextFingerprint {
+		read = openpgptest.NextPublic
+	}
+	b, err := read()
+	return string(b), err
+}
+
+// memSign signs data with one of the fixture keys at a fixed time after their creation.
+func memSign(fingerprint string, data []byte) (rows.Signature, error) {
+	k, err := memKeyOf(fingerprint)
 	if err != nil {
 		return rows.Signature{}, err
 	}
 	sig, err := openpgp.DetachSignBinary(data, []*openpgp.Key{k}, openpgptest.RSACreated.Add(2*time.Hour))
-	return rows.Signature{Signature: sig, Fingerprint: memKeyFingerprint}, err
+	return rows.Signature{Signature: sig, Fingerprint: fingerprint}, err
 }
 
-func (m *memStore) PublicKey(_ context.Context, _ int64, fingerprint string) (string, bool, error) {
-	if fingerprint != memKeyFingerprint {
-		return "", false, nil
+func (m *memStore) signers() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.next == "" {
+		return []string{m.primary}
 	}
-	b, err := openpgptest.RSAPublic()
-	return string(b), err == nil, err
+	return []string{m.primary, m.next}
 }
 
-func (m *memStore) Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error) {
-	pub, _, err := m.PublicKey(ctx, repoID, memKeyFingerprint)
-	return []rows.SigningKey{{Fingerprint: memKeyFingerprint, Algorithm: 1, Bits: 3072, KeyCreated: openpgptest.RSACreated, State: rows.KeyPrimary, PublicKey: pub}}, err
+func (m *memStore) Sign(_ context.Context, _ int64, data []byte) ([]rows.Signature, error) {
+	var out []rows.Signature
+	for _, fp := range m.signers() {
+		sig, err := memSign(fp, data)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sig)
+	}
+	return out, nil
+}
+
+func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, name, ver string, sigs []rows.Signature) error {
+	want := m.signers()
+	if len(want) != len(sigs) {
+		return fmt.Errorf("the keys changed during the publish")
+	}
+	for i, sig := range sigs {
+		if sig.Fingerprint != want[i] {
+			return fmt.Errorf("the keys changed during the publish")
+		}
+		if i > 0 {
+			m.putSignature(memKey(repoID, name, ver), sig)
+		}
+	}
+	return nil
+}
+
+func (m *memStore) putSignature(k string, sig rows.Signature) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.signatures[k] == nil {
+		m.signatures[k] = map[string][]byte{}
+	}
+	m.signatures[k][sig.Fingerprint] = sig.Signature
+}
+
+func (m *memStore) ServedKey(_ context.Context, repoID int64, name, ver, signedBy string) (rows.ServedKey, bool, error) {
+	m.mu.Lock()
+	primary, stored := m.primary, m.signatures[memKey(repoID, name, ver)][m.primary] != nil
+	m.mu.Unlock()
+	fp := signedBy
+	if stored && primary != signedBy {
+		fp = primary
+	} else {
+		stored = false
+	}
+	pub, err := memPublicOf(fp)
+	return rows.ServedKey{Fingerprint: fp, PublicKey: pub, Stored: stored}, err == nil, err
+}
+
+func (m *memStore) StoredSignature(_ context.Context, repoID int64, name, ver, keyID string) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := memKey(repoID, name, ver)
+	if _, dead := m.tombstones[k]; dead {
+		return nil, false, nil
+	}
+	for fp, sig := range m.signatures[k] {
+		if fp[24:] == keyID {
+			return sig, true, nil
+		}
+	}
+	return nil, false, nil
+}
+
+func (m *memStore) Keys(context.Context, int64) ([]rows.SigningKey, error) {
+	m.mu.Lock()
+	keys := []struct{ fp, state string }{{m.primary, rows.KeyPrimary}}
+	if m.next != "" {
+		keys = append(keys, struct{ fp, state string }{m.next, rows.KeyNext})
+	}
+	for _, fp := range m.retired {
+		keys = append(keys, struct{ fp, state string }{fp, rows.KeyRetired})
+	}
+	m.mu.Unlock()
+	out := make([]rows.SigningKey, 0, len(keys))
+	for _, k := range keys {
+		pub, err := memPublicOf(k.fp)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rows.SigningKey{
+			Fingerprint: k.fp, Algorithm: 1, Bits: 3072, KeyCreated: openpgptest.RSACreated, State: k.state, Origin: rows.KeyGenerated, PublicKey: pub,
+		})
+	}
+	return out, nil
+}
+
+// addNext starts a rotation with the second fixture key.
+func (m *memStore) addNext() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.next = memNextFingerprint
+}
+
+// resign signs every stored provider version with the next key, as the job terraform-resign does: the SHA256SUMS rendered from the
+// digests of the version's zips.
+func (m *memStore) resign() error {
+	m.mu.Lock()
+	next := m.next
+	var todo []rows.Version
+	for _, v := range m.versions {
+		if v.Kind == rows.KindProvider && v.SignedBy != next {
+			todo = append(todo, v)
+		}
+	}
+	m.mu.Unlock()
+	for _, v := range todo {
+		zips := map[string][]byte{}
+		for _, f := range v.Files {
+			if strings.HasSuffix(f.Name, ".zip") {
+				zips[f.Name] = f.SHA256[:]
+			}
+		}
+		sig, err := memSign(next, rows.RenderSHA256SUMS(zips))
+		if err != nil {
+			return err
+		}
+		m.putSignature(memKey(v.RepoID, v.Name, v.Version), sig)
+	}
+	return nil
+}
+
+// promote makes the next key the primary one, retires the old primary and keeps the new primary's signatures alone.
+func (m *memStore) promote() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.retired = append(m.retired, m.primary)
+	m.primary, m.next = m.next, ""
+	for _, sigs := range m.signatures {
+		for fp := range sigs {
+			if fp != m.primary {
+				delete(sigs, fp)
+			}
+		}
+	}
 }
 
 func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }

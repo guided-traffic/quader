@@ -1,6 +1,7 @@
-// Package openpgptest holds the RSA 3072 key of the tests that sign as a Terraform repository does (formats/terraform.md R-TF-008).
-// It was made once by openpgp.GenerateRSA with the user ID "Quader infra/tf-local", created 2026-12-10T00:00:00Z, so that no test
-// but the generator's own spends a second making an RSA key. It signs nothing outside tests.
+// Package openpgptest holds the two RSA 3072 keys of the tests that sign as a Terraform repository does (formats/terraform.md R-TF-008):
+// the primary key and the next key of a rotation (R-TF-021). Each was made once by openpgp.GenerateRSA with the user ID
+// "Quader infra/tf-local", created 2026-12-10T00:00:00Z, so that no test but the generator's own spends a second making an RSA key.
+// They sign nothing outside tests.
 package openpgptest
 
 import (
@@ -11,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-//go:embed testdata/rsa-3072.asc testdata/rsa-3072.pub.asc
+//go:embed testdata/rsa-3072.asc testdata/rsa-3072.pub.asc testdata/rsa-3072-next.asc testdata/rsa-3072-next.pub.asc
 var fixtures embed.FS
 
 // RSAFingerprint is the fingerprint of the fixture key.
@@ -41,6 +42,28 @@ func RSASecret() ([]byte, error) { return fixtures.ReadFile("testdata/rsa-3072.a
 
 // RSAPublic is the fixture's armored public key.
 func RSAPublic() ([]byte, error) { return fixtures.ReadFile("testdata/rsa-3072.pub.asc") }
+
+// NextFingerprint is the fingerprint of the second fixture key, the next key of a rotation; it was created at RSACreated as well.
+const NextFingerprint = "A5500B73C5BFCB01FEC496F0F31B10CF819D2DA4"
+
+// NextSecretArmored is the second fixture's unprotected armored secret key: what an import of a next key sends.
+func NextSecretArmored(t testing.TB) []byte { return read(t, "testdata/rsa-3072-next.asc") }
+
+// NextKey opens the second fixture key.
+func NextKey(t testing.TB) *openpgp.Key {
+	t.Helper()
+	k, err := openpgp.ParseSecret(NextSecretArmored(t), nil, RSACreated.Add(time.Hour), openpgp.Limits{})
+	if err != nil {
+		t.Fatalf("openpgptest: the second fixture key does not open: %v", err)
+	}
+	return k
+}
+
+// NextSecret and NextPublic are the second fixture's armored keys for a test double that has no testing.TB.
+func NextSecret() ([]byte, error) { return fixtures.ReadFile("testdata/rsa-3072-next.asc") }
+
+// NextPublic is the second fixture's armored public key.
+func NextPublic() ([]byte, error) { return fixtures.ReadFile("testdata/rsa-3072-next.pub.asc") }
 
 func read(t testing.TB, name string) []byte {
 	t.Helper()

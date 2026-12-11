@@ -118,7 +118,7 @@
           </p>
         }
         @if (terraformKeys()) {
-          <quader-terraform-signing-keys [repository]="ref()" />
+          <quader-terraform-signing-keys [repository]="ref()" [canManage]="managesKeys()" />
         }
       </div>
     } @else {

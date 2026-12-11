@@ -155,6 +155,7 @@ func (f Format) Routes() []formats.Route {
 				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_linux_amd64.zip",
 				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS",
 				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS.sig",
+				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS.F31B10CF819D2DA4.sig",
 			},
 			Action: formats.ActionRead, Kind: formats.Download, Handler: f.serveProviderFile, Match: matchProviderFile,
 			// The clients fetch the three URLs of the download answer without a credential (R-TF-007, endpoints.md R-EP-021).
@@ -211,9 +212,11 @@ func matchProviderFile(escaped string) (formats.Params, bool) {
 		return nil, false
 	}
 	pr := Provider{Namespace: p.Get(paramNamespace), Type: p.Get(paramType)}
-	s, ok := ParseProviderPath(ProviderFilePath(pr.Package(), rest[0], rest[1]))
-	if !ok || s.File == "" || s.Publisher {
-		return nil, false
+	if _, keyed := resignedKeyID(pr.Release(rest[0]), rest[1]); !keyed {
+		s, ok := ParseProviderPath(ProviderFilePath(pr.Package(), rest[0], rest[1]))
+		if !ok || s.File == "" || s.Publisher {
+			return nil, false
+		}
 	}
 	p[paramVersion], p[paramFile] = rest[0], rest[1]
 	return p, true
@@ -356,6 +359,14 @@ func (Format) Classify(p formats.Path) formats.PathInfo {
 	pkg, ver := folderOf(p.Path)
 	if pkg == "" {
 		pkg, ver = providerFolderOf(p.Path)
+	}
+	// A rotation's signature (R-TF-021) is the content of its version as the version's own signature is, though no item holds it.
+	if seg := strings.Split(p.Path, "/"); ver != "" && len(seg) == 5 && !p.Folder {
+		if pr, ok := SplitProvider(pkg); ok {
+			if _, keyed := resignedKeyID(pr.Release(ver), seg[4]); keyed {
+				return formats.PathInfo{Kind: formats.Content, Package: pkg, Version: ver}
+			}
+		}
 	}
 	return formats.PathInfo{Kind: formats.PathMetadata, Package: pkg, Version: ver}
 }

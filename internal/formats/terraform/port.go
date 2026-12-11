@@ -8,9 +8,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the side tables tf_versions, tf_files, tf_tombstones and tf_signing_keys, implemented by
-// internal/formatdata/terraform and bound by the composition root. The hooks write through it in the item's transaction; the publish
-// and the package view read through it.
+// Store is the format's data port (Q-ARCH-193): the side tables tf_versions, tf_files, tf_tombstones, tf_signing_keys and
+// tf_signatures, implemented by internal/formatdata/terraform and bound by the composition root. The hooks write through it in the
+// item's transaction; the publish and the package view read through it.
 type Store interface {
 	// PutVersion writes the row of a version and of its files in tx.
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
@@ -27,11 +27,18 @@ type Store interface {
 	// Stored lists at most limit versions of a package a repository serves, newest first by the time they were published.
 	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 
-	// Sign makes the binary detached signature of data (a rendered SHA256SUMS) with the repository's primary key (R-TF-008). The private
-	// key is opened for this call alone and never leaves the data port.
-	Sign(ctx context.Context, repoID int64, data []byte) (rows.Signature, error)
-	// PublicKey is the armored public key of one key of the repository; found is false for a fingerprint it does not hold.
-	PublicKey(ctx context.Context, repoID int64, fingerprint string) (armored string, found bool, err error)
+	// Sign makes the binary detached signatures of data (a rendered SHA256SUMS) with the keys that sign (R-TF-008, R-TF-021): the
+	// primary key's first, then the next key's while a rotation runs. The private keys are opened for this call alone and never leave
+	// the data port.
+	Sign(ctx context.Context, repoID int64, data []byte) ([]rows.Signature, error)
+	// PutSignatures stores, in the publish's transaction, the signatures of a version beyond the first, the one the publish stores as
+	// its file (Q-TF-56). The keys that sign must still be those that made sigs; else it answers 409 and the publish is sent again.
+	PutSignatures(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, sigs []rows.Signature) error
+	// ServedKey is the key a version's download answer names (Q-TF-55): the primary key when it has signed the version, else the key
+	// that signed the version at its publish (signedBy). found is false when neither is stored.
+	ServedKey(ctx context.Context, repoID int64, name, ver, signedBy string) (key rows.ServedKey, found bool, err error)
+	// StoredSignature is the stored signature of a version's SHA256SUMS by the key with the 64-bit ID, while the version is served.
+	StoredSignature(ctx context.Context, repoID int64, name, ver, keyID string) (sig []byte, found bool, err error)
 	// Keys are the repository's keys without their private part, the primary first.
 	Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error)
 	// RecordPublished records package.published of a publish in tx (R-TF-004, R-TF-006).

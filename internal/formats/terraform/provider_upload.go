@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 )
 
@@ -35,6 +36,9 @@ type providerPublish struct {
 	protocols []string
 	platforms []providerPlatformAttr
 	signedBy  string
+	// sigs are the signatures of the rendered SHA256SUMS, the primary key's first: the publish stores it as its file, the others
+	// beside it while a rotation runs (R-TF-021).
+	sigs []rows.Signature
 	// lead is the lead zip's stored name and h1: hash.
 	lead, leadH1 string
 	// files are every stored file of the publish, for package.published.
@@ -69,7 +73,7 @@ type spooledZip struct {
 // providerUpload is PUT upload/providers/<ns>/<type>/<version> (R-TF-006, Q-TF-7): the release in one multipart/form-data request,
 // one part per file. Each zip is spooled and checked as untrusted input outside any transaction; an uploaded SHA256SUMS is compared
 // with the uploaded files. Quader renders the version's SHA256SUMS from its own digests and signs it with the repository's primary key
-// (R-TF-008), and the zips, Quader's SHA256SUMS and signature and the publisher's manifest, SHA256SUMS and signature commit in one
+// (R-TF-008), and with the next key as well while a rotation runs (R-TF-021), and the zips, Quader's SHA256SUMS and signature and the publisher's manifest, SHA256SUMS and signature commit in one
 // transaction: the version is sealed, no platform is added later. The same zips again answer 200 with the stored version, other zips
 // 409, a deleted number 409.
 func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -145,15 +149,15 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 		sums[rel.ZipName(z.file.OS, z.file.Arch)] = z.sp.Digests().SHA256
 	}
 	rendered := renderSHA256SUMS(sums)
-	sig, err := st.Sign(ctx, repo.ID, rendered)
+	sigs, err := st.Sign(ctx, repo.ID, rendered)
 	if err != nil {
 		return err
 	}
 	pub := &providerPublish{
-		provider: pr, version: ver, protocols: parts.Protocols, platforms: platforms, signedBy: sig.Fingerprint,
+		provider: pr, version: ver, protocols: parts.Protocols, platforms: platforms, signedBy: sigs[0].Fingerprint, sigs: sigs,
 		lead: platforms[0].File, leadH1: platforms[0].H1,
 	}
-	companions, err := providerCompanions(ctx, rq, pub, rel, zips, parts, rendered, sig.Signature)
+	companions, err := providerCompanions(ctx, rq, pub, rel, zips, parts, rendered, sigs[0].Signature)
 	if err != nil {
 		return err
 	}

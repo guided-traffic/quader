@@ -315,6 +315,8 @@ export class RepositoryContent {
       }
     },
   });
+  /** Whether the panel of the Terraform signing keys offers their rotation (formats/terraform.md R-TF-021): the holder of `manage`. */
+  protected readonly managesKeys = computed(() => valueOf(this.manages) ?? false);
   protected readonly cleanupTab = computed(() => {
     const r = this.repository();
     return !!r && (r.class === 'local' || r.class === 'remote') && !this.systemRepo() && (valueOf(this.manages) ?? false);

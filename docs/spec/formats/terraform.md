@@ -365,6 +365,7 @@ Status: **Built** (TF-4, the e2e set TF-5).
 | `GET`, `HEAD v1/providers/<ns>/<type>/<version>/terraform-provider-<type>_<version>_<os>_<arch>.zip` | the stored zip |
 | `GET v1/providers/<ns>/<type>/<version>/terraform-provider-<type>_<version>_SHA256SUMS` | one line `<hex>  <file>` per zip, sorted by file name, LF; computed from the stored digests |
 | `GET v1/providers/<ns>/<type>/<version>/terraform-provider-<type>_<version>_SHA256SUMS.sig` | the stored binary detached signature of exactly those bytes |
+| `GET v1/providers/<ns>/<type>/<version>/terraform-provider-<type>_<version>_SHA256SUMS.<KEY ID>.sig` | the signature of the same bytes by a key that signed after the publish (R-TF-021, [Q-TF-55](#q-tf-55--a-signature-of-a-later-key-is-a-row-of-its-own-served-under-a-name-with-the-key-id)); `404` for a key ID that signed nothing |
 
 ```json
 {
@@ -383,8 +384,9 @@ Status: **Built** (TF-4, the e2e set TF-5).
 *(example)*
 
 - The three URLs are absolute and carry a download grant for a token caller (R-EP-021): the clients fetch them without a credential.
-- `signing_keys.gpg_public_keys` holds exactly the key that made the version's stored signature: `key_id` its 64-bit key ID in upper-case
-  hex, `ascii_armor` its armored public key. No `trust_signature`, no `packages`, no `use_registry_credentials` ([Deferred](#deferred)).
+- `signing_keys.gpg_public_keys` holds exactly the key that made the signature `shasums_signature_url` names: the primary key when it has
+  signed the version after its publish (R-TF-021), else the key of the publish; `key_id` its 64-bit key ID in upper-case hex,
+  `ascii_armor` its armored public key. No `trust_signature`, no `packages`, no `use_registry_credentials` ([Deferred](#deferred)).
 - The zip route declares no client digest in phase A (R-STOR-071; [Deferred](#deferred)).
 
 Acceptance criteria:
@@ -414,13 +416,13 @@ Acceptance criteria:
 ### R-TF-008 · The signing key of a repository
 Priority: **P2** · Covers: PKG-TF-010
 
-Status: **Built** (TF-4, the signing-key panel TF-5); rotation TF-9 (R-TF-021).
+Status: **Built** (TF-4, the signing-key panel TF-5, the import and the rotation TF-9, R-TF-021).
 
 - Every local Terraform repository has a signing key, generated in the transaction that creates the repository (the data port's
   creation hook, R-REPO-009): OpenPGP version 4, RSA 3072 bits, a signing-capable primary key without expiry, user ID
   `Quader <projectKey>/<repoKey>` ([Q-TF-9](#q-tf-9--the-key-is-rsa-3072)).
 - Stored in `tf_signing_keys`: the private key sealed with the stored-secret key (R-ARCH-021), the armored public key, fingerprint,
-  creation time, state `primary` (rotation adds `next` and `retired`). Every replica holds the key ring, so the publish signs on the replica
+  creation time, its origin (`generated` or `imported`) and its state: `primary`, `next` or `retired` (R-TF-021). Every replica holds the key ring, so the publish signs on the replica
   that takes it.
 - The publish (R-TF-006) signs the rendered `SHA256SUMS` with the primary key (`openpgp.DetachSignBinary`: unarmored, SHA-512) and stores the
   signature and the signing key's fingerprint with the version
@@ -428,7 +430,9 @@ Status: **Built** (TF-4, the signing-key panel TF-5); rotation TF-9 (R-TF-021).
 - An uploaded publisher signature is never served at the protocol's URL. It is kept with the uploaded `SHA256SUMS` as a signature of the
   role `publisher` ([signatures.md](../signatures.md) R-SIG-002, Q-SIG-440) and shown with the version.
 - The public key: `GET <repo URL>signing-key.asc` (`read`), and the repository's signing-key panel (fingerprint, algorithm, created).
-- Import of an existing key is not offered ([Deferred](#deferred)). A remote and a virtual repository hold no key (R-TF-016, R-TF-020).
+- An existing key is imported as the next key of a rotation, never as the first key (R-TF-021,
+  [Q-TF-58](#q-tf-58--an-imported-key-is-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held)). A remote and a virtual
+  repository hold no key (R-TF-016, R-TF-020).
 - The key row and the signature rows are in the same backup class as the repository's metadata, so a restore serves signatures that
   verify with the keys it restores.
 
@@ -523,14 +527,18 @@ Status: **Built** (TF-3 the module rows, TF-4 the provider rows); the mirror's r
 - A version is deleted through the management API's delete of its folder or archive (`delete`, R-STOR-018), never through a protocol
   route.
 - Errors are problem details: `400` a malformed path, `401` with the challenge, `403`, `404`, `405`, `409` (`terraform_version_exists`,
-  `terraform_version_deleted`; `conflict` for a publish to a repository without a primary key), `413`, `422` with the rule
-  (`terraform_invalid_name`, `terraform_invalid_version`, `terraform_invalid_archive`, `terraform_checksums_mismatch`), `503`. The clients show the status; Terraform's registry client prints the status line
+  `terraform_version_deleted`; `conflict` for a publish to a repository without a primary key, or one whose signing keys changed while it
+  signed (Q-TF-56); for the rotation `terraform_key_state`, `terraform_no_next_key`, `terraform_resign_incomplete` and
+  `terraform_key_in_use`), `413`, `422` with the rule (`terraform_invalid_name`, `terraform_invalid_version`,
+  `terraform_invalid_archive`, `terraform_checksums_mismatch`, `terraform_key_unsupported` for an import), `503`. The clients show the status; Terraform's registry client prints the status line
   and nothing of the body for the version lists (read in `internal/registry/client.go`). There is no error shape of the format's own for
   the Bastion (`catalog.ErrorShapes`).
 - Audit events ([operations-and-observability.md](../operations-and-observability.md) R-OPS-014): `package.published` for a module or a
   provider version, with `package`, `version`, `files` (path, SHA-256, size of each stored file) and `format: terraform`, in the
-  publish's transaction; `terraform.signing_key.created` (category repository, transactional, webhook) with `fingerprint`, `state` and
-  `algorithm: rsa3072`, in the creating transaction (R-TF-008); the delete's events are the shared ones of R-STOR-018. None is
+  publish's transaction; `terraform.signing_key.created` (category repository, transactional, webhook) with `fingerprint`, `state`,
+  `algorithm` (`rsa<bits>`) and `origin`, in the creating transaction (R-TF-008, R-TF-021); `terraform.signing_key.promoted` with
+  `newFingerprint` and `oldFingerprint` and `terraform.signing_key.retired` with `fingerprint`, in the transaction of the change
+  (R-TF-021); the delete's events are the shared ones of R-STOR-018. None is
   journaled.
 
 Acceptance criteria:
@@ -543,14 +551,16 @@ Acceptance criteria:
 ### R-TF-011 · Delete, restore and reindex
 Priority: **P2** · Covers: PKG-TF-015
 
-Status: **Partly built**: delete, restore and reindex of a module (TF-3); delete and restore of a provider version (TF-4); the reindex of
-a provider version is not built.
+Status: **Built**: delete, restore and reindex of a module (TF-3); delete and restore of a provider version (TF-4); the reindex of a
+provider version (TF-9).
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
 - A restore from the trash brings the version back with its stored signature.
-- The reindex (R-REPO-016) rebuilds the version rows from the stored items: digests, `h1:` hashes, platforms and protocols; a provider
-  version whose rendered `SHA256SUMS` differs from its signed bytes is signed again with the primary key.
+- The reindex (R-REPO-016) rebuilds the version rows from the stored items: digests, `h1:` hashes, platforms and protocols. A provider
+  version is rebuilt only when its files prove it: its stored `SHA256SUMS` is what the zips' digests render, and its signature verifies
+  under one of the repository's keys; anything else is counted as skipped and left as it is
+  ([Q-TF-57](#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it)).
 
 Acceptance criteria:
 
@@ -568,9 +578,18 @@ Acceptance criteria:
 - **Built** (TF-4, providers): the same hooks group a provider version's files (the zips, Quader's two files and the publisher's files)
   by package and version, so a delete of the version's folder or of one zip trashes the whole version and tombstones its number with the
   kind `provider`; a restore brings the version back with its stored signature, which verifies while its key is stored. Tested at the
-  unit tier (the kit's change cases and `TestR_TF_006_AProviderVersionIsPublishedInOneRequest`), not in `terraformlocal`. **Not built**:
-  the reindex of a provider version: `terraform-reindex` reads only `modules/…/archive.*` and leaves the provider rows as they are; a
-  provider version whose rows were lost is not rebuilt, and a rendered `SHA256SUMS` is not signed again.
+  unit tier (the kit's change cases and `TestR_TF_006_AProviderVersionIsPublishedInOneRequest`), not in `terraformlocal`.
+- **Built** (TF-9, the provider reindex): after the modules, `terraform-reindex` walks the live items below `providers/` in path order,
+  500 to a step, one version folder at a time ([reindex_providers.go](../../../internal/formatdata/terraform/reindex_providers.go)); the
+  last folder of a full batch waits for the next step, so a step always sees a whole version. A folder is written when it proves the
+  version: the zips with their digests and `h1:` hashes, Quader's `SHA256SUMS` equal to what the digests render, its `.sig` verified
+  under any key of the repository, a retired one included (that key becomes `signed_by`), the protocols from the publisher's manifest
+  or `["5.0"]` without one. A tombstoned number, a folder that proves nothing and a path that is no version's are skipped; no stored
+  file is rewritten. A proven version that lacks the signature of a key that signs now (the primary key after a promotion, the next
+  key during a rotation) gets it in `tf_signatures`, as `terraform-resign` would give it. The result counts `providersRead`,
+  `providersWritten` and `providersSkipped`. Unit: `TestR_TF_011_TheReindexGroupsAProviderVersionsFiles`; integration:
+  `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` of `terraformlocal` (the rows of a version deleted in the
+  database and rebuilt, the download answer and its signature read again).
 
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
@@ -628,7 +647,8 @@ Status: **Built** for the local class (TF-5); a remote's upstream step with TF-6
 - Creation: "New Terraform repository", the plain path of every format (key, description, visibility, members); a local repository asks
   nothing else. A remote asks for its upstream with the presets of R-TF-018 and the connection test, from TF-6.
 - The repository page names the bound host, or says that none is bound; the signing-key panel shows fingerprint, algorithm and creation
-  time and offers the public key.
+  time and offers the public key. Whoever manages the repository finds the rotation of R-TF-021 below the keys, in the folded section
+  **Key rotation**; the plain user's panel has no part of it.
 - The package list shows modules and providers with their kind; the version page of a module shows its archive, size and SHA-256; of a
   provider its protocols, a table of its platforms (file, `zh:`, `h1:`), Quader's signature with its key ID, and the publisher's signature
   with its verdict.
@@ -663,6 +683,14 @@ Acceptance criteria:
   `repository-terraform-details` (no host bound, the key panel; then a bound host), `package-version-terraform-provider` (a provider of
   two platforms, `publishProvider` of the seed) and `setup-terraform-bound` with the provider's snippets and OpenTofu's guide opened; the
   budget names 9 pairs.
+- **Built** (TF-9, the rotation): the panel takes `canManage` from the page (the repository's `manage`) and shows the section **Key
+  rotation** folded ([terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts)): without a next
+  key it explains the rotation and offers to generate one or to import an armored secret key with its passphrase; with one it says since
+  when both keys sign, how many versions the next key has not signed, and offers the job, the promotion (held while versions are left,
+  asked in a confirmation that names the fingerprint and what a client sees) and the removal (asked as well). Only the button of the
+  change that runs shows the spinner. Render `repository-terraform-keys` (the administrator: folded, opened, the import form, a next key
+  with three versions left, one with none, the promotion's confirmation; the next key put into the real answer in the browser); it is not
+  in the budget, so it renders when the format's code changed and every night.
 
 ### R-TF-014 · The test suites
 Priority: **P2** · Covers: quader-only
@@ -823,18 +851,59 @@ Acceptance criteria:
 ### R-TF-021 · Key rotation
 Priority: **P2** · Covers: PKG-TF-010
 
-Status: **Not built** (package TF-9).
+Status: **Built** (TF-9).
 
-- An operation generates a `next` key; a job signs every version's `SHA256SUMS` with it and stores the new signature beside the old one;
-  promotion makes it `primary`, and from then the download answer returns the new key with the new signature. The old key becomes
-  `retired`.
-- Clients pin no key: Terraform takes the keys of each download answer, so a rotation needs nothing on the client. A lock file pins only
-  hashes, which a rotation does not change.
+A rotation replaces a local repository's signing key without a client noticing. Each step is an operation of the management API
+(`manage` on the repository) and a change in the key panel of the repository's Details tab, behind the folded section **Key rotation**
+(R-TF-013); the plain user's view of the keys is unchanged.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> primary: repository created
+  [*] --> next: create or import (manage)
+  next --> primary: promote, once every live version is signed
+  primary --> retired: promote retires the old primary
+  next --> retired: remove the next key
+```
+
+| Step | Operation | What happens |
+|---|---|---|
+| Create the next key | `POST …/terraform/signing-keys` with `{"generate": true}` or `{"privateKey": "…", "passphrase": "…"}` | The key is generated (RSA 3072) or imported (Q-TF-58) as `next`, `201`; the job `terraform-resign` is queued in the same transaction. A second next key is `409` `terraform_key_state`. |
+| Sign the stored versions | the queued job, or `POST …/signing-keys/resign` (`202`, the job's reference) | The job signs every live provider version's `SHA256SUMS` with the next key and stores the signature in `tf_signatures` (Q-TF-55); it signs only a version whose stored `SHA256SUMS` is what its zips' digests render. Resumable; its progress counts versions on the jobs screen. |
+| Publish during the overlap | the upload of R-TF-006 | The version is signed by the primary and the next key (Q-TF-56). `signing-key.asc` serves both public keys. |
+| Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted. |
+| Remove the next key | `DELETE …/signing-keys/{fingerprint}` (`204`) | Only the next key; its private key and its stored signatures are erased, the key is `retired`. The primary key leaves only by a promotion. |
+
+- The download answer names the primary key when `tf_signatures` holds its signature of the version, with `shasums_signature_url` at the
+  keyed name `<SHA256SUMS name>.<KEY ID>.sig`; otherwise the key of the publish with the canonical `.sig`. During the overlap that is
+  the old primary key; after the promotion it is the new one for every version the job signed.
+- **A client after the promotion.** Terraform and OpenTofu pin no key: they verify the signature with the key of the download answer, so
+  the next `init` installs as before and prints the new key ID (`(self-signed, key ID …)`, `(signed, key ID …)`). A lock file pins only
+  the zips' hashes, which a rotation does not change, so `init` with a lock file and `providers lock` pass. A script or a policy that
+  compares the printed key ID with the old one fails until it is given the new ID; `signing-key.asc` no longer serves the retired key.
+- `listTerraformSigningKeys` answers each key's `origin`, `promotedAt`, `retiredAt`, and for the next key `unsignedVersions`, the live
+  versions it has not signed yet; the panel reads it again while that number is above zero (R-UI-213).
 
 Acceptance criteria:
 
-- After promotion, every version's download answer names the new key and its signature verifies; a version published during the job is
-  signed by the primary key of its commit (integration area `terraformlocal`).
+- After promotion, every version's download answer names the new key and its signature verifies (integration area `terraformlocal`); a
+  version published during the overlap is signed by the primary and the next key of its commit (unit, `internal/formats/terraform`).
+
+- **Built** (TF-9): migration `00232_terraform_key_rotation.sql` (the columns `origin`, `promoted_at`, `retired_at`, `retired_by`, one
+  next key per repository, the table `tf_signatures`); the changes in
+  [rotation.go](../../../internal/formatdata/terraform/rotation.go), the job in
+  [resign.go](../../../internal/formatdata/terraform/resign.go) (`terraform-resign`, queue `index`, key `terraform-resign:<repository
+  id>`, checkpoint by package and version); the operations `createTerraformSigningKey`, `resignTerraformSigningKey`,
+  `promoteTerraformSigningKey` and `retireTerraformSigningKey` in
+  [terraform_keys.go](../../../internal/api/v1/terraform_keys.go); the panel's section in
+  [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts). Unit:
+  `TestR_TF_021_TheStatesOfTheKeys`, `TestR_TF_021_TheResigningSignsOnlyWhatItChecked` (`internal/formatdata/terraform`),
+  `TestR_TF_021_TheDocumentsDuringARotation` (`internal/formats/terraform`), the panel's spec; integration:
+  `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` of `terraformlocal` (on a replica of role `api`: an imported next
+  key, the job, the promotion, the answers and signatures before and after, the refusals `terraform_key_unsupported`,
+  `terraform_key_state` and `terraform_key_in_use`). The publish during the overlap is shown at the unit tier
+  (`TestR_TF_021_TheDocumentsDuringARotation`), where both signatures of one publish are read back.
 
 ## Test plan
 
@@ -875,7 +944,7 @@ FULL.md; "Not offered" means Quader decided against it.
 | PKG-TF-007 Provider registry protocol | Phase A | R-TF-007 |
 | PKG-TF-008 Provider network mirror | Phase B for remotes | R-TF-015 |
 | PKG-TF-009 Provider package layout and deploy | Phase A as one multipart request per version | R-TF-006, Q-TF-7 |
-| PKG-TF-010 Provider signing key | Phase A: generated by Quader per repository; rotation phase B; import Deferred | R-TF-008, R-TF-021, Q-TF-8 |
+| PKG-TF-010 Provider signing key | Phase A: generated by Quader per repository; rotation and import phase B (TF-9) | R-TF-008, R-TF-021, Q-TF-8, Q-TF-58 |
 | PKG-TF-011 Remote repositories | Phase B with one URL and presets; the catalog's three URLs are not needed (the extra hosts of a preset) | R-TF-015 to R-TF-018 |
 | PKG-TF-012 Token-authenticated upstreams | Phase B as the remote's bearer credential | R-TF-018 |
 | PKG-TF-013 Include and exclude patterns | Phase B | R-TF-019 |
@@ -915,7 +984,6 @@ code by tests; the decision IDs below are reserved for those edits:
 |---|---|
 | A state backend (PKG-TF-003, PKG-TF-018 to PKG-TF-022) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader (Q-TF-19); a backend in Quader stays in FULL.md block D |
 | `terraform login` and `tofu login` (`login.v1`, PKG-TF-016) | A pipeline uses `TF_TOKEN_<host>`; an OAuth flow with loopback redirects for people comes after phase B |
-| Import of a signing key | Clients pin no key, so a generated key serves every case of phase A |
 | OpenTofu's `packages` and `use_registry_credentials` in the download answer | Optional; Terraform does not read them |
 | The client digest of the zip route (R-STOR-071) | Both clients compare the zip with `shasum`; the declaration needs its e2e case of an altered object |
 | A binding made at run time in the administration | `host_roots` is Helm configuration today (R-EP-006); a second registry needs a values change and a rollout |
@@ -1361,6 +1429,79 @@ client prints the key ID only after the check is derived from the clients' insta
 its signer), not from a run with a bad signature.
 
 **Applied in the spec:** R-TF-007, R-TF-014, [Test plan](#test-plan).
+
+### Q-TF-55 · A signature of a later key is a row of its own, served under a name with the key ID
+
+Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+
+A rotation needs a second signature of a stored `SHA256SUMS`, by the next key, while the first stays valid for the clients that read the
+answer before the promotion. The publish stores its signature as the item `…_SHA256SUMS.sig`, and a version is immutable.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A row in `tf_signatures` per version and key, served at `…_SHA256SUMS.<KEY ID>.sig` (chosen) | The answer names the keyed URL when the primary key has a row; the item of the publish stays | One table, one route variant | No stored file changes; a promotion and a removal are a delete of rows in the key change's transaction; the cascade follows a version and a key | Two places hold signatures of one version |
+| (b) Overwrite the item `…_SHA256SUMS.sig` at the promotion | One signature per version, always at the canonical name | A blob write per version in the promotion | One place | A version's stored file changes, a client between the read of the answer and the fetch gets a signature of the other key, and the promotion becomes a long job |
+| (c) A second item per version | `…_SHA256SUMS.<KEY ID>.sig` as a stored file | A blob write per version and key | The file layer holds everything | Trash, restore and purge must follow keys; a removed next key leaves files behind |
+
+**Choice:** (a). **Rationale:** the stored files of a version stay as its publish left them (R-TF-003), and a key change stays one
+transaction. **Applied in the spec:** R-TF-021, R-TF-007 (the keyed signature route).
+
+### Q-TF-56 · A publish during the overlap signs with both keys and is refused if the keys changed meanwhile
+
+Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+
+A version published while the job `terraform-resign` runs is not in its walk, or is past its cursor. It must carry the next key's
+signature, or the promotion would wait for a job that never signs it.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The publish signs with every key that signs now and checks at its commit that they are still the ones (chosen) | `Sign` opens primary and next; the commit share-locks the keys and answers `409` "send it again" when they differ | Two signatures per publish during an overlap | The promotion's count is exact; no version slips between job and promotion | A publish that meets a key change is refused once |
+| (b) The promotion queues another job for what is missing | The job runs again until the count is zero | A loop of jobs | No refusal | The promotion has no point at which it is sure; a steady publisher keeps it waiting |
+
+**Choice:** (a). **Rationale:** the key change and the publish meet at one lock, so the count the promotion reads is the truth at its
+commit. **Applied in the spec:** R-TF-021, R-TF-010.
+
+### Q-TF-57 · The reindex rebuilds a provider version only from files that prove it
+
+Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+
+R-TF-011 asked that a provider version whose rendered `SHA256SUMS` differs from its signed bytes be signed again with the primary key.
+That signs whatever the bucket holds: a zip changed in the bucket would get a fresh signature from Quader.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Write a version only when its stored `SHA256SUMS` is what the zips' digests render and its signature verifies under a key of the repository (chosen) | Retired keys count, the verifying key becomes `signed_by`; anything else is skipped and counted | One small read and a verification per version | Quader never signs what it did not check at the publish; a lost row comes back exactly | A version whose files were damaged stays out until someone looks |
+| (b) Render and sign again with the primary key | As the requirement was written | A signature per version | Every version comes back | Turns a changed bucket into a signed release |
+
+**Choice:** (a), with one addition: a proven version that lacks the signature of a key that signs now gets it, as `terraform-resign`
+gives it. **Applied in the spec:** R-TF-011.
+
+### Q-TF-58 · An imported key is an RSA key of 3072 bits or more that Quader has never held
+
+Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+
+An operator who signs providers with a key of their own (a key the clients' documentation names, a key of a former registry) imports it.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The import rules of `openpgp.ParseSecret`, RSA only, as the next key of a rotation; a fingerprint any Terraform repository holds in any state is `409` `terraform_key_in_use` (chosen) | The key goes through the overlap and the job like a generated one; a retired key never comes back | None beyond the parse | One way in for every key; the format's algorithm stays RSA (Q-TF-9); erasing a retired key means something | An imported key cannot be the first key |
+| (b) Any algorithm the parser takes | Ed25519 too | None | Smaller keys | Terraform up to 1.5 reads RSA only (Q-TF-9) |
+| (c) An import as the first key at creation | A creation body with a key | A second creation path | One step less | Two paths to test; the creation flow gains an expert field (CLAUDE.md, plain path first) |
+
+**Choice:** (a). **Applied in the spec:** R-TF-008, R-TF-021.
+
+### Q-TF-59 · The promotion waits until the next key has signed every live version
+
+Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (chosen) | The count is a query of the promotion's transaction; the panel shows it and offers the job | None | After the promotion every answer names the new key; the retired key's private half can be erased at once | A promotion waits for the job |
+| (b) Promote at once; versions without the new signature keep naming the old key | The old key stays `primary`-like for some versions | None | No wait | Two keys in the answers for an unbounded time; the old private key cannot be erased |
+
+**Choice:** (a). A version in the trash is not counted; restored after the promotion it is served under its publish's key until a
+reindex adds the primary key's signature (H-3045, [security page](../../security/terraform.md#what-this-does-not-cover)).
+**Applied in the spec:** R-TF-021.
 
 ## What this does not cover
 

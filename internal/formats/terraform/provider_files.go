@@ -56,6 +56,23 @@ func (r providerRelease) SumsName() string { return r.prefix() + "SHA256SUMS" }
 // SumsSigName is the detached signature of SHA256SUMS.
 func (r providerRelease) SumsSigName() string { return r.prefix() + "SHA256SUMS.sig" }
 
+// resignedKeyID reads the name of a stored signature of a rotation (Q-TF-55, rows.ResignedSigName): the version's SHA256SUMS, the
+// 64-bit ID of the key in 16 upper-case hexadecimal digits, ".sig". ok is false for every other name.
+func resignedKeyID(r providerRelease, name string) (keyID string, ok bool) {
+	rest, found := strings.CutSuffix(name, ".sig")
+	if !found || len(rest) < 17 || rest[len(rest)-17] != '.' {
+		return "", false
+	}
+	sums, keyID := rest[:len(rest)-17], rest[len(rest)-16:]
+	if strings.Trim(keyID, "0123456789ABCDEF") != "" {
+		return "", false
+	}
+	if f, err := r.classify(sums); err != nil || f.Kind != providerFileSums {
+		return "", false
+	}
+	return keyID, true
+}
+
 // ManifestName is the release's manifest.
 func (r providerRelease) ManifestName() string { return r.prefix() + "manifest.json" }
 

@@ -1,0 +1,345 @@
+package terraform
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/openpgp"
+)
+
+// The reindex of the provider versions (R-TF-011, Q-TF-57): after the modules, the job terraform-reindex walks the live files below
+// providers/ in path order, one version folder at a time, and writes the rows of tf_versions and tf_files of a version from its items:
+// the zips with their digests and h1: hashes, Quader's SHA256SUMS and its signature, and the publisher's files. It writes a version only
+// when what is stored proves it: the SHA256SUMS is what the zips' digests render, and its signature verifies under one of the
+// repository's keys, retired ones included, which becomes the version's signing key. Anything else is counted as skipped and left as it
+// is; the job never rewrites a stored file. A proven version that lacks the signature of a key that signs now (the primary key after a
+// promotion, the next key during a rotation) gets it, as the job terraform-resign would give it (R-TF-021): the rows of a version
+// carry its stored signatures, so a rebuild of lost rows would otherwise leave the download answer naming a retired key.
+
+// BlobReader opens a stored blob whole, verified against its digest as it is read: the reindex reads a provider version's signature
+// and manifest with it.
+type BlobReader interface {
+	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+}
+
+// providerReindexBatch is the number of files one step reads: a version has at most 64 zips and five other files, so a full batch
+// always holds a whole version.
+const providerReindexBatch = 500
+
+// maxStoredSmallFile bounds the read of a stored signature or manifest; the publish refused larger ones.
+const maxStoredSmallFile = 64 << 10
+
+// providerItem is a stored file of a provider version, the version's folder cut off its path.
+type providerItem struct {
+	q.TerraformProviderItemsAfterRow
+	file string
+}
+
+// providerFolder splits the path of a provider version's file: providers/<namespace>/<type>/<version>/<file>, file a name of the
+// release or publisher/<name>. The package is in lower case, as the format stores it.
+func providerFolder(p string) (name, ver, file string, ok bool) {
+	seg := strings.SplitN(p, "/", 5)
+	if len(seg) != 5 || seg[0] != "providers" || !version.Valid(seg[3]) || seg[4] == "" {
+		return "", "", "", false
+	}
+	for _, s := range seg[1:3] {
+		if s == "" || s != strings.ToLower(s) {
+			return "", "", "", false
+		}
+	}
+	return seg[1] + "/" + seg[2], seg[3], seg[4], true
+}
+
+// ProviderRebuildStep reads the files after the checkpoint and writes the rows of the versions they hold, all in one transaction. The
+// last version of a full batch may continue in the next one, so it waits for the next step.
+func (s *Store) ProviderRebuildStep(ctx context.Context, repoID int64, checkpoint string) (RebuildResult, error) {
+	res := RebuildResult{Next: checkpoint}
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		res = RebuildResult{Next: checkpoint}
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		list, err := qs.TerraformProviderItemsAfter(ctx, q.TerraformProviderItemsAfterParams{RepoID: repoID, After: checkpoint, RowLimit: providerReindexBatch})
+		if err != nil {
+			return err
+		}
+		groups := groupProviderItems(list)
+		res.Done = len(list) < providerReindexBatch
+		if !res.Done && len(groups) > 1 {
+			groups = groups[:len(groups)-1]
+		}
+		keys, err := s.reindexKeys(ctx, qs, repoID)
+		if err != nil {
+			return err
+		}
+		touched := map[string]bool{}
+		for _, g := range groups {
+			res.Next = g.items[len(g.items)-1].Path
+			res.Read++
+			outcome, err := s.rebuildProvider(ctx, qs, repoID, g, keys)
+			switch {
+			case err != nil:
+				return err
+			case outcome == skipped:
+				res.Skipped++
+			case outcome == written:
+				res.Written++
+				touched[g.name] = true
+			}
+		}
+		for name := range touched {
+			if _, err := qs.TerraformBumpPackage(ctx, q.TerraformBumpPackageParams{RepoID: repoID, Name: name}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return res, err
+}
+
+// providerGroup is the files of one version folder, or the files of a path that is no version's.
+type providerGroup struct {
+	name, ver string
+	items     []providerItem
+	foreign   bool
+}
+
+// groupProviderItems groups the files of a batch by their version folder: path order keeps a folder's files together.
+func groupProviderItems(list []q.TerraformProviderItemsAfterRow) []providerGroup {
+	var out []providerGroup
+	for _, r := range list {
+		name, ver, file, ok := providerFolder(r.Path)
+		if !ok {
+			out = append(out, providerGroup{items: []providerItem{{TerraformProviderItemsAfterRow: r}}, foreign: true})
+			continue
+		}
+		if n := len(out); n > 0 && !out[n-1].foreign && out[n-1].name == name && out[n-1].ver == ver {
+			out[n-1].items = append(out[n-1].items, providerItem{r, file})
+			continue
+		}
+		out = append(out, providerGroup{name: name, ver: ver, items: []providerItem{{r, file}}})
+	}
+	return out
+}
+
+// reindexKeys are what a step verifies and signs with: the public keys of every key of the repository, retired ones included, since a
+// version keeps the signature of the key that was primary at its publish; and the sealed keys that sign now, share-locked against a
+// change of the keys for the step's transaction.
+type reindexKeys struct {
+	certs   []openpgp.Certificate
+	signers []q.TerraformSigningKeySecretsRow
+}
+
+func (s *Store) reindexKeys(ctx context.Context, qs *q.Queries, repoID int64) (reindexKeys, error) {
+	if _, err := qs.TerraformShareSigners(ctx, repoID); err != nil {
+		return reindexKeys{}, err
+	}
+	signers, err := qs.TerraformSigningKeySecrets(ctx, repoID)
+	if err != nil {
+		return reindexKeys{}, err
+	}
+	list, err := qs.TerraformPublicKeys(ctx, repoID)
+	if err != nil {
+		return reindexKeys{}, err
+	}
+	out := reindexKeys{signers: signers}
+	for _, k := range list {
+		certs, err := openpgp.ParseStoredCertificates([]byte(k.PublicKey), openpgp.Limits{})
+		if err != nil {
+			return reindexKeys{}, fmt.Errorf("terraform: the stored public key %s: %w", k.Fingerprint, err)
+		}
+		out.certs = append(out.certs, certs...)
+	}
+	return out, nil
+}
+
+// rebuildProvider writes the rows of one version folder and reports what it did.
+func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, keys reindexKeys) (int, error) {
+	if g.foreign {
+		return skipped, nil
+	}
+	dead, err := qs.TerraformTombstoned(ctx, q.TerraformTombstonedParams{RepoID: repoID, Name: g.name, Version: g.ver})
+	if err != nil || dead {
+		return skipped, err // a deleted number stays withheld (R-TF-003)
+	}
+	v, rendered, ok, err := s.provenProvider(ctx, repoID, g, keys.certs)
+	if err != nil || !ok {
+		return skipped, err
+	}
+	wrote, err := putVersion(ctx, qs, v)
+	if err != nil {
+		return unchanged, err
+	}
+	signed, err := s.cosign(ctx, qs, v, rendered, keys.signers)
+	if err != nil || (!wrote && !signed) {
+		return unchanged, err
+	}
+	return written, nil
+}
+
+// cosign stores the signatures of the keys that sign now that a proven version lacks; the key of its publish has its own file. It
+// reports whether it stored any. Without the key ring it signs nothing.
+func (s *Store) cosign(ctx context.Context, qs *q.Queries, v rows.Version, rendered []byte, signers []q.TerraformSigningKeySecretsRow) (bool, error) {
+	if s.o.Ring == nil {
+		return false, nil
+	}
+	var added bool
+	now := time.Now()
+	for _, k := range signers {
+		if k.Fingerprint == v.SignedBy {
+			continue
+		}
+		have, err := qs.TerraformStoredSignature(ctx, q.TerraformStoredSignatureParams{RepoID: v.RepoID, Name: v.Name, Version: v.Version, KeyID: k.Fingerprint[24:]})
+		if err != nil {
+			return false, err
+		}
+		if len(have) > 0 {
+			continue
+		}
+		sig, err := signWith(s.o.Ring, k.ID, k.PrivateKey, rendered, now)
+		if err != nil {
+			return false, err
+		}
+		if _, err := qs.TerraformPutSignature(ctx, q.TerraformPutSignatureParams{
+			RepoID: v.RepoID, Name: v.Name, Version: v.Version, Fingerprint: k.Fingerprint, Signature: sig,
+		}); err != nil {
+			return false, err
+		}
+		added = true
+	}
+	return added, nil
+}
+
+// provenProvider builds the rows of a version from its files when they prove it: zips, a SHA256SUMS that is what their digests render,
+// and a signature of it that verifies under one of the repository's keys. It answers the rendered SHA256SUMS with the rows; ok is false
+// when the files do not prove the version.
+func (s *Store) provenProvider(ctx context.Context, repoID int64, g providerGroup, certs []openpgp.Certificate) (rows.Version, []byte, bool, error) {
+	if s.o.Blobs == nil {
+		return rows.Version{}, nil, false, errNotBuilt("the reindex of the providers without the blob store")
+	}
+	zips := map[string][]byte{}
+	var sums, sig, manifest *providerItem
+	for i := range g.items {
+		it := &g.items[i]
+		switch {
+		case strings.HasPrefix(it.file, "publisher/"):
+			if strings.HasSuffix(it.file, "_manifest.json") {
+				manifest = it
+			}
+		case strings.HasSuffix(it.file, ".zip"):
+			zips[it.file] = it.Sha256
+		case strings.HasSuffix(it.file, "_SHA256SUMS"):
+			sums = it
+		case strings.HasSuffix(it.file, "_SHA256SUMS.sig"):
+			sig = it
+		}
+	}
+	if len(zips) == 0 || sums == nil || sig == nil {
+		return rows.Version{}, nil, false, nil
+	}
+	rendered := rows.RenderSHA256SUMS(zips)
+	if d := sha256.Sum256(rendered); !bytes.Equal(d[:], sums.Sha256) {
+		return rows.Version{}, nil, false, nil
+	}
+	sigBytes, err := s.readSmall(ctx, sig)
+	if err != nil {
+		return rows.Version{}, nil, false, err
+	}
+	signer, err := openpgp.VerifyDetached(rendered, sigBytes, certs, time.Now(), openpgp.Limits{})
+	if err != nil {
+		return rows.Version{}, nil, false, nil //nolint:nilerr // a signature that does not verify is a finding, not a failure of the job
+	}
+	protocols := []string{"5.0"}
+	if manifest != nil {
+		body, err := s.readSmall(ctx, manifest)
+		if err != nil {
+			return rows.Version{}, nil, false, err
+		}
+		var ok bool
+		if protocols, ok = manifestProtocols(body); !ok {
+			return rows.Version{}, nil, false, nil
+		}
+	}
+	lead := g.items[0]
+	for _, it := range g.items {
+		if strings.HasSuffix(it.file, ".zip") && !strings.Contains(it.file, "/") {
+			lead = it
+			break
+		}
+	}
+	at := time.Now().UTC()
+	if lead.CreatedAt.Valid {
+		at = lead.CreatedAt.Time
+	}
+	v := rows.Version{
+		RepoID: repoID, Name: g.name, Version: g.ver, Kind: rows.KindProvider, SortKey: version.Key(g.ver), PublishedBy: lead.CreatedBy,
+		PublishedAt: at, Protocols: protocols, SignedBy: signer,
+	}
+	for _, it := range g.items {
+		f := rows.File{Name: it.file, ItemID: it.ItemID, Size: it.Size, H1: it.H1}
+		copy(f.SHA256[:], it.Sha256)
+		v.Files = append(v.Files, f)
+	}
+	return v, rendered, true, nil
+}
+
+// readSmall reads a stored signature or manifest whole; the blob store verifies it against its digest.
+func (s *Store) readSmall(ctx context.Context, it *providerItem) ([]byte, error) {
+	if it.Size > maxStoredSmallFile {
+		return nil, nil
+	}
+	var d [32]byte
+	copy(d[:], it.Sha256)
+	r, err := s.o.Blobs.Open(ctx, d, it.Size)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	return io.ReadAll(io.LimitReader(r, maxStoredSmallFile+1))
+}
+
+// manifestProtocol is a protocol version of a manifest, as the publish checked it (R-TF-006).
+var manifestProtocol = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}$`)
+
+// manifestProtocols reads metadata.protocol_versions of a stored manifest: ["5.0"] without the member, ok false for a manifest the
+// publish would have refused.
+func manifestProtocols(body []byte) ([]string, bool) {
+	var m struct {
+		Metadata struct {
+			ProtocolVersions *[]string `json:"protocol_versions"`
+		} `json:"metadata"`
+	}
+	if json.Unmarshal(body, &m) != nil {
+		return nil, false
+	}
+	if m.Metadata.ProtocolVersions == nil {
+		return []string{"5.0"}, true
+	}
+	got := *m.Metadata.ProtocolVersions
+	if len(got) == 0 || len(got) > 16 {
+		return nil, false
+	}
+	var out []string
+	for _, p := range got {
+		if !manifestProtocol.MatchString(p) {
+			return nil, false
+		}
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out, true
+}

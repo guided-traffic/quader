@@ -17,7 +17,8 @@ import (
 // The reindex of a local repository (R-TF-011): the job terraform-reindex walks the stored module archives in path order and writes the
 // rows of tf_versions and tf_files from each archive's path and item, creating the rows of an archive that has none (an import by copy,
 // a restore of the items alone) and raising the revision of the packages it touched. The path holds all a row needs, so the job reads no
-// archive's bytes; a number with a tombstone stays withheld. It checkpoints by path and never changes stored bytes.
+// archive's bytes; a number with a tombstone stays withheld. Then it walks the provider versions the same way (reindex_providers.go).
+// It checkpoints by path and never changes stored bytes.
 
 // Jobs enqueues a job in the caller's transaction; *jobs.Queue implements it.
 type Jobs interface {
@@ -65,15 +66,22 @@ const reindexBatch = 200
 
 // RebuildResult counts what a step of the reindex did.
 type RebuildResult struct {
-	// Read and Written count the archives read and the versions whose rows were written; an archive whose rows are as it is counts
-	// as read alone.
+	// Read and Written count the archives (the provider versions) read and the versions whose rows were written; one whose rows are as
+	// it is counts as read alone.
 	Read, Written int
-	// Skipped counts the archives left alone: a tombstoned number and a path that is not the path of a module archive. They are
-	// findings of the repository, not failures of the job.
+	// Skipped counts the archives and provider versions left alone: a tombstoned number, a path that is no version's, and a provider
+	// version whose stored files do not prove it. They are findings of the repository, not failures of the job.
 	Skipped int
 	// Next is the checkpoint to continue from and Done says the step reached the last archive.
 	Next string
 	Done bool
+}
+
+// add counts a step into a total.
+func (r *RebuildResult) add(step RebuildResult) {
+	r.Read += step.Read
+	r.Written += step.Written
+	r.Skipped += step.Skipped
 }
 
 // archiveAt is the identity a stored archive's path names: modules/<namespace>/<name>/<system>/<version>/archive.<type>, the package
@@ -163,13 +171,16 @@ func rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformA
 	return name, written, nil
 }
 
-// reindexCheckpoint is the state of the job a drain resumes from.
+// reindexCheckpoint is the state of the job a drain resumes from: the last module archive, whether the modules are done, and the last
+// file of the providers.
 type reindexCheckpoint struct {
-	After string `json:"after"`
+	After          string `json:"after"`
+	ModulesDone    bool   `json:"modulesDone"`
+	ProvidersAfter string `json:"providersAfter"`
 }
 
 // ReindexHandler is the handler of the job terraform-reindex: it reads the repository named by the job's target and steps through its
-// archives until the last (R-TF-011). A job about any other repository has nothing to rebuild.
+// module archives, then its provider versions, until the last (R-TF-011). A job about any other repository has nothing to rebuild.
 func ReindexHandler(st *Store) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)
@@ -187,16 +198,25 @@ func ReindexHandler(st *Store) jobs.Handler {
 		if _, err := run.LoadCheckpoint(&cp); err != nil {
 			return err
 		}
-		var total RebuildResult
-		for {
+		var modules, providers RebuildResult
+		for !cp.ModulesDone {
 			res, err := st.RebuildStep(ctx, repoID, cp.After)
 			if err != nil {
 				return err
 			}
-			total.Read += res.Read
-			total.Written += res.Written
-			total.Skipped += res.Skipped
-			cp.After = res.Next
+			modules.add(res)
+			cp.After, cp.ModulesDone = res.Next, res.Done
+			if err := run.SaveCheckpoint(ctx, cp); err != nil {
+				return err
+			}
+		}
+		for {
+			res, err := st.ProviderRebuildStep(ctx, repoID, cp.ProvidersAfter)
+			if err != nil {
+				return err
+			}
+			providers.add(res)
+			cp.ProvidersAfter = res.Next
 			if err := run.SaveCheckpoint(ctx, cp); err != nil {
 				return err
 			}
@@ -204,20 +224,30 @@ func ReindexHandler(st *Store) jobs.Handler {
 				break
 			}
 		}
-		return run.SetResult(map[string]int{"read": total.Read, "written": total.Written, "skipped": total.Skipped})
+		return run.SetResult(map[string]int{
+			"read": modules.Read, "written": modules.Written, "skipped": modules.Skipped,
+			"providersRead": providers.Read, "providersWritten": providers.Written, "providersSkipped": providers.Skipped,
+		})
 	}
 }
 
 // reindexTimeout bounds one attempt: it only stops a run that hangs.
 const reindexTimeout = 30 * time.Minute
 
-// RegisterJobs registers the kind in the registry the composition root freezes. h is the handler of terraform-reindex
-// ([ReindexHandler]); nil answers the permanent not_implemented of a job nothing can run.
-func RegisterJobs(r *jobs.Registry, h jobs.Handler) {
-	if h == nil {
-		h = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the reindex")) }
+// RegisterJobs registers the kinds in the registry the composition root freezes. reindex is the handler of terraform-reindex
+// ([ReindexHandler]), resign the one of terraform-resign ([ResignHandler]); nil answers the permanent not_implemented of a job nothing
+// can run.
+func RegisterJobs(r *jobs.Registry, reindex, resign jobs.Handler) {
+	if reindex == nil {
+		reindex = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the reindex")) }
+	}
+	if resign == nil {
+		resign = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the re-signing")) }
 	}
 	r.RegisterKind(ReindexJobKind, jobs.KindSpec{
-		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout, Handler: h,
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout, Handler: reindex,
+	})
+	r.RegisterKind(ResignJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: resignTimeout, Handler: resign,
 	})
 }

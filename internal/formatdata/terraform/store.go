@@ -1,8 +1,10 @@
-// Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003 to R-TF-008, R-TF-011): the
-// statements on tf_versions, tf_files, tf_tombstones and tf_signing_keys (internal/meta/postgres/queries/terraform.sql, migrations 00228
-// and 00230), behind the Store interface that internal/formats/terraform declares, the signing keys of the local repositories (generated
-// at the creation, sealed with the stored-secret key ring, opened only to sign), and the job terraform-reindex that rebuilds the module
-// rows from the stored archives. The format runs no SQL; this package holds it, and the composition root binds one value per replica. It
+// Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003 to R-TF-008, R-TF-011,
+// R-TF-021): the statements on tf_versions, tf_files, tf_tombstones, tf_signing_keys and tf_signatures
+// (internal/meta/postgres/queries/terraform.sql, migrations 00228, 00230 and 00232), behind the Store interface that
+// internal/formats/terraform declares, the signing keys of the local repositories (generated at the creation or as the next key of a
+// rotation, or imported, sealed with the stored-secret key ring, opened only to sign), the job terraform-reindex that rebuilds the rows
+// of the modules and the provider versions from the stored files, and the job terraform-resign that signs every provider version with
+// the next key. The format runs no SQL; this package holds it, and the composition root binds one value per replica. It
 // is a domain package: the values that cross it are those of internal/formats/terraform/rows, a leaf.
 package terraform
 
@@ -21,12 +23,12 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migrations 00228 and 00230 are data (R-BAK-004, R-TF-008): a restore brings back the rows of the stored versions with
-// their items, the tombstones that keep a deleted number from being published again, and the signing keys with their sealed private
-// keys, so that the restored signatures verify with the keys the download answers name; the reindex rebuilds the module rows, never a
-// tombstone or a key.
+// The tables of migrations 00228, 00230 and 00232 are data (R-BAK-004, R-TF-008, R-TF-021): a restore brings back the rows of the stored
+// versions with their items, the tombstones that keep a deleted number from being published again, the signing keys with their sealed
+// private keys and the signatures of a rotation, so that the restored signatures verify with the keys the download answers name; the
+// reindex rebuilds the rows of the versions, never a tombstone, a key or a signature.
 func init() {
-	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys"} {
+	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys", "tf_signatures"} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }
@@ -39,6 +41,9 @@ type Options struct {
 	Jobs Jobs
 	// Ring seals and opens the private signing keys (R-ARCH-021); without it no key is created and nothing is signed.
 	Ring *secrets.KeyRing
+	// Blobs reads a provider version's stored signature and manifest for the reindex (R-TF-011); without it the reindex of the
+	// providers answers not_implemented.
+	Blobs BlobReader
 	// Recorder records the events of a key's creation and of a publish in their transactions; nil records none.
 	Recorder audit.Recorder
 	// Source describes the request of an event; Actor its principal.
