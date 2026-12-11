@@ -2429,6 +2429,19 @@ test.describe('one scrollbar per page (R-UI-215)', () => {
     );
     expect(found, describe(found)).toEqual([]);
   });
+
+  test("R-UI-215 a list of a format's settings that scrolls is found, framed and short as it is; one with a row per entry is not", async ({
+    page,
+  }) => {
+    const entries = ['*.json', '*.safetensors', '*.txt', '*.model', '*.jinja'].join('\n');
+    const found = await scrolls(page, `<textarea class="area-grow" rows="3" aria-label="Files to download ahead">${entries}</textarea>`);
+    expect(
+      found.map((f) => f.detail.replace(/\d[\d,]*/g, 'N')),
+      describe(found),
+    ).toEqual(['scrolls N px of its own although it grows with its lines (N px high)']);
+    const grown = await scrolls(page, `<textarea class="area-grow" rows="5" aria-label="Files to download ahead">${entries}</textarea>`);
+    expect(grown, describe(grown)).toEqual([]);
+  });
 });
 
 test.describe('a page that loads has its spinner in the middle and does not scroll (R-UI-252)', () => {

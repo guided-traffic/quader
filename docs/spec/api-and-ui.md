@@ -11322,7 +11322,9 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
   - an overlay (a dialog's body, a drawer's body, a menu, a field's suggestions), one scroll per overlay: a box inside it is as tall as
     its content (the packages drawer's repositories, an issued token's grants and claims); a modal drawer stops the page's scroll while it
     is open, so a long text in it (the imprint or the privacy notice, R-UI-226) scrolls only there;
-  - a field that takes typed text.
+  - a field that takes typed text, but for a list of one entry per line: a list of a format's settings (the Debian repository's suites,
+    the OCI remote's platforms, the Hugging Face remote's files to download ahead) grows with its entries, three rows at least, and
+    the render check `inner-scroll` reports one that scrolls (`area-grow`).
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.

@@ -16,6 +16,9 @@ import {
 
 type Of<K extends SettingNode['kind']> = Extract<SettingNode, { kind: K }>;
 
+/** The rows a list's textarea shows at least, empty or short. */
+const LIST_ROWS = 3;
+
 function entriesOf(text: string): string[] {
   return text
     .split('\n')
@@ -143,9 +146,9 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                 } @else {
                   <label class="field-label" [for]="n.id">{{ n.label }}</label>
                   <textarea
-                    class="area-input field-w-full"
+                    class="area-input area-grow field-w-full"
                     [id]="n.id"
-                    rows="3"
+                    [rows]="listRows(n)"
                     autocomplete="off"
                     spellcheck="false"
                     [value]="listText(n)"
@@ -386,6 +389,14 @@ export class FormatSettings {
     const draft = this.drafts.get(n.id);
     if (draft !== undefined && JSON.stringify(entriesOf(draft)) === JSON.stringify(set)) return draft;
     return current === undefined ? this.entries(n).join('\n') : set.join('\n');
+  }
+
+  /**
+   * The rows of a list's textarea: one per entry, at least three (R-UI-215: a list grows the page and has no scroll region of its own;
+   * the render check `inner-scroll` reads `area-grow`). An entry is a short name or pattern, so one row holds it.
+   */
+  protected listRows(n: SettingNode): number {
+    return Math.max(LIST_ROWS, this.listText(n).split('\n').length);
   }
 
   protected listDescribedBy(n: SettingNode): string {

@@ -2126,10 +2126,11 @@ export function emptyScroll(): { window: number; panel: number } {
  * One scrollbar per page (R-UI-215, Q-UI-1113; run in the page, in the window's first height, before the render grows it, where a
  * region whose height follows the window still scrolls): inside the page (`main.content`) nothing scrolls up and down by itself,
  * but a boxed list of at most 24 rem with a frame above and below that no other scrolling box holds, a navigation column that sticks
- * beside the page, a popup, and a field that takes typed text. Inside an overlay (a dialog, a drawer, a menu, a popup) one element
- * may scroll; another that scrolls inside it is the finding. An element scrolls when its overflow upwards and downwards is `auto` or
- * `scroll` and its content is taller than its box, or a `max-block-size` caps it (a region built to scroll, which the seed's data
- * may not fill). The side bar, the window (`empty-scroll`) and a sideways scroll (`sideways`) are other checks'.
+ * beside the page, a popup, and a field that takes typed text. A textarea built to grow with its lines (`area-grow`, a list of a
+ * format's settings) is the exception among the fields: one that scrolls is a finding, in the page and in an overlay, framed or not.
+ * Inside an overlay (a dialog, a drawer, a menu, a popup) one element may scroll; another that scrolls inside it is the finding. An
+ * element scrolls when its overflow upwards and downwards is `auto` or `scroll` and its content is taller than its box, or a
+ * `max-block-size` caps it (a region built to scroll, which the seed's data may not fill). The side bar, the window (`empty-scroll`) and a sideways scroll (`sideways`) are other checks'.
  */
 export function innerScroll(): LayoutFinding[] {
   function pathOf(el: Element): string {
@@ -2158,6 +2159,11 @@ export function innerScroll(): LayoutFinding[] {
   }
   /** How far it scrolls up and down, or null where it does not; a box built to scroll (capped) counts with 0 px. */
   function scrolls(el: Element): number | null {
+    // A textarea built to grow with its lines (`area-grow`, a list of the format's settings) holds them all: one that scrolls is a finding.
+    if (el instanceof HTMLTextAreaElement && el.classList.contains('area-grow')) {
+      const over = el.scrollHeight - el.clientHeight;
+      return over > 1 ? over : null;
+    }
     if (
       el instanceof HTMLTextAreaElement ||
       el instanceof HTMLSelectElement ||
@@ -2211,6 +2217,10 @@ export function innerScroll(): LayoutFinding[] {
         el,
         `scrolls ${px(over)} px inside ${pathOf(outer).split(' > ').at(-1)}, which scrolls too`,
       );
+      continue;
+    }
+    if (el instanceof HTMLTextAreaElement) {
+      add(el, `scrolls ${px(over)} px of its own although it grows with its lines (${px(el.clientHeight)} px high)`);
       continue;
     }
     // An overlay's, or a popup's, one scroll.

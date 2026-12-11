@@ -283,6 +283,18 @@ describe('Format settings rendered from the schema', () => {
       expect(r.root.querySelector('#f-deb-suites-v')).toBeNull();
     });
 
+    it('R-UI-215 a list grows with its entries instead of scrolling: three rows at least, one row per entry and per line being typed', async () => {
+      const r = await render('virtual', { suites: ['stable', 'testing', 'unstable', 'experimental', 'bookworm'] });
+      const suites = el<HTMLTextAreaElement>(r.root, '#f-deb-suites');
+      expect(suites.rows).toBe(5);
+      expect(suites.classList).toContain('area-grow');
+      expect(el<HTMLTextAreaElement>(r.root, '#f-deb-components').rows).toBe(3);
+
+      type(suites, 'stable\ntesting\nunstable\nexperimental\nbookworm\ntrixie\n');
+      await settle(r.fixture);
+      expect(el<HTMLTextAreaElement>(r.root, '#f-deb-suites').rows).toBe(7);
+    });
+
     it('R-DEB-020 R-DEB-024 R-UI-083 a remote repository edits the upstream keys in an area; its mirror object is the mirror part, with server refusals at the member', async () => {
       const keys = new Map<string, FieldProblem>([
         ['/deb/mirror/suites', { pointer: '/deb/mirror/suites', code: 'deb_mirror_suites_required', detail: 'a mirror needs suites' }],
