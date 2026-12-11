@@ -2340,6 +2340,8 @@ async function* visibilityRefused(page: Page): AsyncGenerator<string> {
       : route.fallback(),
   );
   await block.locator('button[type="submit"]').click();
+  // the seed marks npm-internal as written by a provisioning pipeline (managed.ts), so lowering its level asks first (Q-TFP-12)
+  await page.getByRole('dialog').getByRole('button', { name: ui('repo.visibility.lower-managed-confirm', locale) }).click();
   await expect(block.getByRole('button', { name: opening(ui('repo.visibility.wiki-fold', locale)) })).toHaveAttribute('aria-expanded', 'true');
   await expect(block.locator('.field-error')).toHaveCount(2);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
