@@ -139,6 +139,33 @@ func TestR_HF_004_TheModelInfoCarriesNoXetHash(t *testing.T) {
 	}
 }
 
+// TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks: the upstream's model info without a revision names the commit before
+// a push and its model info of main the commit after, as two documents fetched on either side of the push do; the model info without a
+// revision, the model info of main and a HEAD of a file by main name one commit, main's, never one of each (R-HF-004). Unit tier,
+// milliseconds, documents of a few hundred bytes.
+func TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks(t *testing.T) {
+	m := upstream()
+	m.Docs[ModelInfoPath(testModel)] = modelInfoDoc(testModel, keptCommit)
+	h := remoteHost(m, formattest.HostOptions{})
+	for _, rq := range []struct{ method, path string }{
+		{http.MethodGet, "api/models/" + testModel},
+		{http.MethodGet, "api/models/" + testModel + "/revision/" + defaultRevision},
+		{http.MethodHead, testModel + "/resolve/" + defaultRevision + "/config.json"},
+	} {
+		resp, err := h.Serve(context.Background(), rq.method, rq.path, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var info struct{ SHA string }
+		switch got := resp.Header().Get(headerRepoCommit); {
+		case resp.Code != http.StatusOK || got != refusedCommit:
+			t.Errorf("%s %s: %d, commit %s, want main's %s", rq.method, rq.path, resp.Code, got, refusedCommit)
+		case rq.method == http.MethodGet && (json.Unmarshal(resp.Body.Bytes(), &info) != nil || info.SHA != refusedCommit):
+			t.Errorf("%s %s: the body names %q, want main's %s", rq.method, rq.path, info.SHA, refusedCommit)
+		}
+	}
+}
+
 // TestR_HF_005_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps: a tree page as the Hub wrote it (recorded once,
 // testdata/catalogue/tree.json, 1.6 KB) is stored with type, oid, size, lfs and path; the xetHash is dropped; a Link to the next page
 // becomes the page's cursor, and one to another host refuses the page (R-HF-005, R-HF-016). Unit tier, microseconds.

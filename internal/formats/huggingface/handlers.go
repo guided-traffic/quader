@@ -61,9 +61,15 @@ type revisionInfo struct {
 	info   []byte
 }
 
-// resolveRevision reads the model info of a revision ("" for the default branch) and takes its sha as the commit (R-HF-004): a branch's
-// or tag's within the metadata period, a commit's from the cache once stored. A model the upstream does not have is 404 RepoNotFound,
-// a revision it does not have 404 RevisionNotFound.
+// defaultRevision is the revision a request without one names: huggingface_hub's DEFAULT_REVISION, which hf_hub_download and
+// snapshot_download send when the caller names none.
+const defaultRevision = "main"
+
+// resolveRevision reads the model info of a revision and takes its sha as the commit (R-HF-004): a branch's or tag's within the
+// metadata period, a commit's from the cache once stored. A request without a revision reads the stored model info of main, the
+// document a resolve/main and a snapshot read as well, so that one document decides which commit the default branch names: the Hub's
+// api/models/{id} is a document of its own, fetched at another time, and would name the commit before a push while revision/main
+// names the one after. A model the upstream does not have is 404 RepoNotFound, a revision it does not have 404 RevisionNotFound.
 func resolveRevision(ctx context.Context, h formats.Host, rq *formats.Request, id, rev string) (revisionInfo, error) {
 	var (
 		doc *formats.RemoteDocument
@@ -72,7 +78,7 @@ func resolveRevision(ctx context.Context, h formats.Host, rq *formats.Request, i
 	commit, isCommit := CommitOf(rev)
 	switch {
 	case rev == "":
-		doc, err = h.Remote().Metadata(ctx, rq, formats.Path{Path: ModelInfoPath(id)}, "")
+		doc, err = h.Remote().Metadata(ctx, rq, formats.Path{Path: RevisionInfoPath(id, defaultRevision)}, "")
 	case isCommit:
 		doc, err = readImmutable(ctx, h, rq, formats.Path{Path: RevisionInfoPath(id, commit)}, "")
 	default:

@@ -64,6 +64,7 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | The `HEAD` of `resolve` sends `Accept-Encoding: identity` and reads `X-Repo-Commit`, `X-Linked-Etag` else `ETag`, `X-Linked-Size` else `Content-Length`, `Location` and the Xet signals; a missing `X-Repo-Commit` or ETag is a hard error | [V-code] `get_hf_file_metadata` (§2.2) | R-HF-006 |
 | The ETag is the file's identity and the client's cache key: the SHA-256 for LFS and Xet files, the git blob SHA-1 for files in git; the tree names them as `lfs.oid` and `oid` | [V-code] `hf_hub_url`; [V-live] `openai-community/gpt2` (§2.2) | R-HF-005 to R-HF-007 |
 | `snapshot_download` on `main` reads `sha` of the model info (asserted 40 hex) and lists files by `tree/{rev}?recursive=true`, paged by `Link: rel="next"`; v0.25 to v0.36 read `siblings` of `revision/{rev}` | [V-code] `_snapshot_download.py` at main, v0.25.0, v0.36.0 (§2.2) | R-HF-004, R-HF-005 |
+| `huggingface_hub` sends `main` when its caller names no revision (`DEFAULT_REVISION`: `hf_hub_download`, `snapshot_download`); only `model_info()` without a revision asks `api/models/{id}`, which the Hub answers with the body of `revision/main` | [V-code] huggingface_hub 1.13.0 `constants.py`, `file_download.py`, `_snapshot_download.py`, `hf_api.py`; [V-live] `hf-internal-testing/tiny-random-gpt2`, both bodies equal (2026-12-11) | R-HF-004 |
 | `paths-info` is a form-encoded `POST` (`paths=…&paths=…`) | [V-code] `get_paths_info`; [V-live] (§2.2) | R-HF-005 |
 | transformers asks for `tree/{rev}/additional_chat_templates`; the Hub answers 404 `EntryNotFound` | [V-code] `list_repo_templates`; [V-live] (§2.2) | R-HF-005 |
 | Downloads read 10 MiB chunks and retry up to five times with `Range: bytes=<n>-`; a `200` to a range restarts; the final size is compared with the expected size; no SHA-256 is checked | [V-code] `http_get` (§2.2) | R-HF-007, R-HF-011 |
@@ -91,6 +92,8 @@ Not verified, and to be proven by the package that builds the mechanism (each na
 - whether the Hub answers 401 or 403 to an account that has not accepted a gated model, and how it answers an anonymous request for a
   private model;
 - the Hub's page size of a tree;
+- whether a model's default branch can be other than `main` (a request without a revision is answered with `main`'s model info,
+  R-HF-004);
 - how the Hub answers a one-segment legacy name (`gpt2`) and a case variant of a name (a redirect is expected);
 - whether the Hub sends `Retry-After` with a 429.
 
@@ -120,7 +123,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Pattern subject, package names | `name`: the model ID `{org}/{name}` (R-HF-002); normalization is the identity |
 | Priority members, pin rules, claims | no: no class `virtual` and no `local` in L1 |
 | Package document | `api/models/{org}/{name}`, the model info |
-| `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9) |
+| `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified`, `ChecksumRequireUnsupported` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9); a file in git announces no SHA-256 (Q-HF-34) |
 | `DownloadUnit` | `DownloadUnitVersion`: the files of one commit that one caller fetches at once (R-OPS-049) |
 | Data port | [internal/formatdata/huggingface](../../../internal/formatdata/huggingface): no table of its own; it reads the generic rows of the commits a remote holds for the view, and holds the replica's cache of commit listings `huggingface_listings` ([Q-HF-18](#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache)) |
 | Settings | the member `huggingface` of the repository document: `downloadFiles` (R-HF-012) |
@@ -170,7 +173,8 @@ path cases.
   |---|---|---|
   | A file of a commit | `models/{org}/{name}/{commit}/{path}` | artifact, immutable |
   | Model info at a commit | `api/models/{org}/{name}/revision/{commit}` | metadata, immutable |
-  | Model info at a branch or tag, and at the default branch | `api/models/{org}/{name}/revision/{rev}`, `api/models/{org}/{name}` | metadata, 600 s |
+  | Model info at a branch or tag; a request without a revision reads `main`'s (R-HF-004) | `api/models/{org}/{name}/revision/{rev}` | metadata, 600 s |
+  | Model info without a revision: the mirror's discovery, and an unknown model told from an unknown revision (R-HF-010) | `api/models/{org}/{name}` | metadata, 600 s |
   | The listing of a commit (R-HF-005) | `api/models/{org}/{name}/tree/{commit}` | metadata, immutable |
   | The refs | `api/models/{org}/{name}/refs` | metadata, 600 s |
 
@@ -210,11 +214,13 @@ Priority: **P2** · Covers: PKG-HF-009, PKG-HF-012
 
 Status: **Built** (HF-12) at the unit and kit tier: the resolution, the refs filtered by the delivery rules (kit check 23); the `Held` case
 is no kit case (`NoHeld`: a commit the upstream no longer names has no name to list it under); integration
-`TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit` (HF-3). The model info of the
-default branch and that of `main` are two documents, which can name two commits for a while ([H-3067](#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits)).
+`TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit` (HF-3). A request without a
+revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`, HF-3; it closes
+[H-3067](#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits)).
 
-- A request that names a branch, a tag or no revision reads the stored model info of that revision (`…/revision/{rev}`, or the model
-  info of the default branch) within its cache period of 600 s, else fetches it from the upstream, and takes its `sha` as the commit
+- A request that names a branch, a tag or no revision reads the stored model info of that revision (`…/revision/{rev}`; without a
+  revision `…/revision/main`, the revision `huggingface_hub` sends when its caller names none) within its cache period of 600 s, else
+  fetches it from the upstream, and takes its `sha` as the commit
   ([Q-HF-5](#q-hf-5--a-branch-or-tag-resolves-by-a-stored-model-info-for-600-s-everything-a-commit-addresses-is-immutable)). The model
   info a client reads and the `X-Repo-Commit` of a `resolve` it sends next come from the same stored document, so they name one commit.
 - A `sha` that is not 40 hexadecimal characters refuses the document: 502 (R-HF-016).
@@ -989,9 +995,8 @@ cold models at once; a free account's token doubles the API limit.
 
 ### H-3067 · The model info of the default branch and that of `main` can name two commits
 
-Stage: R-HF-004. The format reads a revision's commit from two documents with periods of their own: the model info without a revision
-(`api/models/{id}`, what `model_info()` asks without one) and the revision info of `main` (`api/models/{id}/revision/main`, which a
-`resolve/main/…` and `snapshot_download()` read). When the upstream moves `main` between their two fetches, they name different commits
-until the older expires; a run against the test upstream showed it (HF-3, 2026-12-11), no test asserts it. Live since HF-12; the window
-is up to one metadata period (600 s by default). What makes it real: a push to `main` while one client asks the model info and another
-downloads; each gets a consistent commit, but `model_info().sha` and the snapshot's commit differ.
+**Closed on 2026-12-11** by HF-3 (R-HF-004): a request without a revision reads the stored model info of `main`, the document a
+`resolve/main/…`, a `tree/main` and `snapshot_download()` read, so the model info, a file and a snapshot by `main` name one commit
+(unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`). What remains: the refs (`api/models/{id}/refs`) are a document
+of their own with the same period, and llama.cpp resolves `main` by them; for up to one period after a push llama.cpp can fetch the commit
+before it while `hf` fetches the one after, each download consistent in itself. Live for a model that two kinds of client read.

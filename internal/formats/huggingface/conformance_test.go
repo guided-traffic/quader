@@ -75,7 +75,11 @@ func conformance() formattest.Fixture {
 		},
 		Remote: &formattest.RemoteFixture{
 			Upstream: strings.TrimSuffix(hubURL, "/"),
-			Docs:     []formattest.RemoteDoc{{Name: "model info", Path: ModelInfoPath(testModel), Body: modelInfoDoc(testModel, refusedCommit)}},
+			// A request without a revision is answered from the stored model info of main (R-HF-004).
+			Docs: []formattest.RemoteDoc{{
+				Name: "model info", Path: RevisionInfoPath(testModel, defaultRevision), Request: ModelInfoPath(testModel),
+				Body: modelInfoDoc(testModel, refusedCommit),
+			}},
 			Identity: "the handlers render every answer from the stored documents, and no stored document names an address of the upstream (R-HF-008)",
 		},
 		Inspect: formattest.InspectJSON(FilePath(testModel, refusedCommit, "config.json")),
