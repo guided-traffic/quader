@@ -145,7 +145,7 @@ EOF
 ^internal/formatdata/terraform/
 ^(internal|cmd)/(.*[/_.])?terraform([/_.]|$)
 ^test/terraformstub/
-^deploy/dev/terraform-clients\.yaml$
+^deploy/dev/(terraformstub|terraform-clients)\.yaml$
 ^test/e2e/terraform_
 ^test/e2e/terraformclients/
 EOF
