@@ -116,7 +116,9 @@ func MirrorDownloadPath(pkg, ver, osName, arch string) string {
 }
 
 // MirrorFilePath is the stored path of a file of a version: a zip, SHA256SUMS or its signature, at the names of a local version.
-func MirrorFilePath(pkg, ver, file string) string { return dirMirror + "/" + pkg + "/" + ver + "/" + file }
+func MirrorFilePath(pkg, ver, file string) string {
+	return dirMirror + "/" + pkg + "/" + ver + "/" + file
+}
 
 // MirrorStored is a canonical path of a mirrored provider.
 type MirrorStored struct {

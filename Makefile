@@ -1041,6 +1041,20 @@ ansible-stub-image: ## Build the counting Ansible Galaxy test upstream image (AN
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< B2 ansible-stub
 
+# >>> TF-6 terraform-stub
+# The counting Terraform registry test upstream (test/terraformstub, formats/terraform.md R-TF-015 to R-TF-018): service discovery, the
+# provider and module registry protocols, the release host and a codeload route, on four host names. Edit only between the markers.
+TERRAFORM_STUB_IMAGE ?= quader-e2e-terraformstub:$(DEV_TAG)
+
+.PHONY: terraform-stub-image
+terraform-stub-image: ## Build the counting Terraform registry test upstream image (TERRAFORM_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/terraformstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/terraformstub/terraformstub-linux-$(IMAGE_ARCH) ./test/terraformstub/cmd/terraformstub
+	$(FETCH) "the build of $(TERRAFORM_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/terraformstub/Containerfile -t $(TERRAFORM_STUB_IMAGE) .out/terraformstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< TF-6 terraform-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is

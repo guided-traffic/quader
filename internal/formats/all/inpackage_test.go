@@ -38,8 +38,14 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			taken:  []string{"daily/**", "**"},
 		},
 		"terraform": {
-			inside: []string{"modules/acme/network/aws/1.0.0/**", "modules/acme/network/aws/1.0.0/archive.tar.gz", "modules/acme/network/aws/*/archive.zip"},
-			taken:  []string{"modules/acme/network/aws/**", "modules/acme/network/**", "modules/acme/**", "modules/**", "**"},
+			inside: []string{
+				"modules/acme/network/aws/1.0.0/**", "modules/acme/network/aws/1.0.0/archive.tar.gz", "modules/acme/network/aws/*/archive.zip",
+				"mirror/registry.terraform.io/hashicorp/null/3.2.4/**", "mirror/registry.terraform.io/hashicorp/null/*/*.zip",
+			},
+			taken: []string{
+				"modules/acme/network/aws/**", "modules/acme/network/**", "modules/acme/**", "modules/**", "**",
+				"mirror/registry.terraform.io/hashicorp/null/**", "mirror/registry.terraform.io/**", "mirror/**",
+			},
 		},
 	}
 	reg := catalog.Default()

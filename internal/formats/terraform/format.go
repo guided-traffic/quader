@@ -78,9 +78,9 @@ func (Format) Descriptor() formats.Descriptor {
 	metadataTTL, notFoundTTL := 600, 300
 	return formats.Descriptor{
 		Facts: catalog.Facts{
-			ID:               ID,
-			DisplayName:      "Terraform",
-			Classes:          []formats.Class{formats.Local, formats.Remote},
+			ID:          ID,
+			DisplayName: "Terraform",
+			Classes:     []formats.Class{formats.Local, formats.Remote},
 			// The public registries as one-click choices (R-TF-018): the hosts their download answers name for the zips, SHA256SUMS
 			// and its signature, which receive no credential of the remote. The Terraform Registry's terms bound it to a cache of what
 			// is installed (Q-TF-13); no format of Quader mirrors a provider registry whole.
@@ -88,14 +88,19 @@ func (Format) Descriptor() formats.Descriptor {
 				{
 					ID: PresetTerraformRegistry, DisplayName: "Terraform Registry", URL: "https://registry.terraform.io/", Default: true,
 					ExtraHosts: []catalog.PresetHost{
-						{Pattern: "releases.hashicorp.com"}, {Pattern: "github.com"}, {Pattern: "objects.githubusercontent.com"},
-						{Pattern: "release-assets.githubusercontent.com"}, {Pattern: "codeload.github.com"},
+						{Pattern: "releases.hashicorp.com"},
+						{Pattern: "github.com"},
+						{Pattern: "objects.githubusercontent.com"},
+						{Pattern: "release-assets.githubusercontent.com"},
+						{Pattern: "codeload.github.com"},
 					},
 				},
 				{
 					ID: PresetOpenTofuRegistry, DisplayName: "OpenTofu Registry", URL: "https://registry.opentofu.org/",
 					ExtraHosts: []catalog.PresetHost{
-						{Pattern: "github.com"}, {Pattern: "objects.githubusercontent.com"}, {Pattern: "release-assets.githubusercontent.com"},
+						{Pattern: "github.com"},
+						{Pattern: "objects.githubusercontent.com"},
+						{Pattern: "release-assets.githubusercontent.com"},
 						{Pattern: "codeload.github.com"},
 					},
 				},
@@ -108,10 +113,10 @@ func (Format) Descriptor() formats.Descriptor {
 			DefaultNotFoundTTLSeconds: &notFoundTTL,
 			// A zip is compared with the SHA-256 of the verified SHA256SUMS whatever integrity.checksumPolicy says (Q-TF-14).
 			ChecksumAlwaysVerified: true,
-			Layout:           Layout,
-			ProtocolBasePath: "/api/terraform/{project}/{key}/",
-			PatternSubject:   formats.SubjectName,
-			PackageNames:     true,
+			Layout:                 Layout,
+			ProtocolBasePath:       "/api/terraform/{project}/{key}/",
+			PatternSubject:         formats.SubjectName,
+			PackageNames:           true,
 			// A claim of acme covers acme's modules (R-TF-003, authorization.md R-AUTHZ-018).
 			Namespaces: &catalog.NamespaceRule{Kind: catalog.NamespaceNamespace, Separator: "/"},
 			// A local repository holds package ownership enforced until its document says otherwise (R-AUTHZ-018).

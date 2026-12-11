@@ -261,12 +261,12 @@ func TestMakeListsTheIntegrationPackagesOnlyWhenARecipeNeedsThem(t *testing.T) {
 
 // Every e2e image this repository builds carries the label quader.build=e2e-image and is followed by a prune of the untagged images
 // with that label and no other (W7; the images deploy/dev/e2e.sh and the stub targets build were left to W7 by the pipeline's package
-// on 2026-11-23): the seven stub targets of the Makefile, the driver of e2e.sh and the five clients images' build.sh.
+// on 2026-11-23): the eight stub targets of the Makefile, the driver of e2e.sh and the five clients images' build.sh.
 func TestTheE2EImageBuildsRemoveTheUntaggedImagesTheyLeft(t *testing.T) {
 	t.Parallel()
 	const label = "quader.build=e2e-image"
 	prune := "docker image prune --force --filter dangling=true --filter label=" + label
-	for _, target := range []string{"npm-stub-image", "nuget-stub-image", "oci-stub-image", "deb-stub-image", "ansible-stub-image", "oidc-stub-image", "osv-stub-image"} {
+	for _, target := range []string{"npm-stub-image", "nuget-stub-image", "oci-stub-image", "deb-stub-image", "ansible-stub-image", "terraform-stub-image", "oidc-stub-image", "osv-stub-image"} {
 		out := makeDryRun(t, target, "IMAGE_ARCH=amd64", "QUADER_DEV_TAG=probe")
 		if !strings.Contains(out, "--label "+label) || !strings.Contains(out, prune) {
 			t.Errorf("make %s does not label its image %s and prune after it:\n%s", target, label, out)

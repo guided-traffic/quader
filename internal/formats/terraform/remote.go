@@ -90,10 +90,10 @@ func upstreamURL(rc formats.RemoteContext, p formats.Path) (*url.URL, error) {
 		return nil, notFound("The upstream serves no providers: its service discovery document names no providers.v1.")
 	}
 	ns, typ := s.Provider.Namespace, s.Provider.Type
-	switch {
-	case s.Document == fileVersions:
+	switch s.Document {
+	case fileVersions:
 		return upstreamurl.Join(d.providers, ns, typ, fileVersions)
-	case s.Document == fileDownload:
+	case fileDownload:
 		return upstreamurl.Join(d.providers, ns, typ, s.Version, fileDownload, s.OS, s.Arch)
 	}
 	return upstreamurl.Join(d.providers, ns, typ, s.Version, s.File)

@@ -287,7 +287,7 @@ case "$set_name" in
   # endpoints.default.hostRoots). CI runs `terraform` as the job e2e-terraform.
   terraform-clients) run='^TestTerraformClients$'; TERRAFORM_CLIENTS=1 ;;
   terraform-clients-down) TERRAFORM_CLIENTS=down ;;
-  terraform) run='^TestTerraform'; TERRAFORM_CLIENTS=1 ;;
+  terraform) run='^TestTerraform'; TERRAFORM_CLIENTS=1; export QUADER_E2E_TERRAFORMSTUB=1 ;;
   # <<< TF-5 terraform
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
@@ -926,6 +926,19 @@ if [ "${ANSIBLE_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_ANSIBLE_CLIENTS_POD_PREFIX="quader-e2e-ansible-" QUADER_E2E_ANSIBLE_CLIENTS_NAMESPACE="quader-e2e-ansible"
 fi
 # <<< F0 ansible
+
+# >>> TF-6 terraform-stub
+# ── the counting Terraform registry test upstream ────────────────────────────
+# QUADER_E2E_TERRAFORMSTUB=1 builds the image of test/terraformstub (make terraform-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/terraformstub.yaml: Service terraformstub.<ns>.svc on 443 and the three host names of its release, codeload and GitHub hosts, TLS
+# from the dev CA, control token in Secret quader-terraformstub. The tests read QUADER_E2E_TERRAFORMSTUB_HOST (the upstream URL of a remote
+# repository is https://$QUADER_E2E_TERRAFORMSTUB_HOST/) and QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST (the extra host of the zips). quader trusts
+# the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
+if [ "${QUADER_E2E_TERRAFORMSTUB:-0}" = "1" ]; then
+  stub_up terraformstub "Terraform registry test upstream"
+  export QUADER_E2E_TERRAFORMSTUB_HOST="terraformstub.$NS.svc" QUADER_E2E_TERRAFORMSTUB_RELEASE_HOST="terraformstub-releases.$NS.svc"
+fi
+# <<< TF-6 terraform-stub
 
 # >>> TF-5 terraform
 # ── the Terraform client pods ────────────────────────────────────────────────

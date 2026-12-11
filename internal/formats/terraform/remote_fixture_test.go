@@ -202,10 +202,10 @@ func remoteFixture() *formattest.RemoteFixture {
 // upstream dropped 0.4.0 from its list, whose zip the remote cached; index.json lists it still.
 func deliveryFixture() *formattest.DeliveryFixture {
 	return &formattest.DeliveryFixture{
-		Remote:  upstream, Upstream: upstreamOrigin + "/",
+		Remote: upstream, Upstream: upstreamOrigin + "/",
 		Package: upstreamPkg, Refused: upstreamRefused, Kept: upstreamKept,
-		Documents: []string{upstreamMirror + "index.json"},
-		Artifact:  upstreamMirror + upstreamRefused + "/" + upstreamProviderAddr.Release(upstreamRefused).ZipName("linux", "amd64"),
+		Documents:    []string{upstreamMirror + "index.json"},
+		Artifact:     upstreamMirror + upstreamRefused + "/" + upstreamProviderAddr.Release(upstreamRefused).ZipName("linux", "amd64"),
 		KeptArtifact: upstreamMirror + upstreamKept + "/" + upstreamProviderAddr.Release(upstreamKept).ZipName("linux", "amd64"),
 		Held: &formattest.HeldFixture{
 			Dropped: func() *formattest.MemRemote {
@@ -228,7 +228,7 @@ func catalogueFixture() *formattest.CatalogueFixture {
 		Name: "the Terraform Registry", Base: "https://registry.terraform.io/", Limit: 2,
 		Documents: map[string][]byte{MirrorVersionsPath("registry.terraform.io/hashicorp/null"): doc},
 		Search:    "null", Level: []string{"hashicorp"},
-		Package:   "registry.terraform.io/hashicorp/null", Absent: "registry.terraform.io/hashicorp/absent",
+		Package: "registry.terraform.io/hashicorp/null", Absent: "registry.terraform.io/hashicorp/absent",
 	}}}
 }
 
@@ -283,4 +283,3 @@ func mirrorCanonical(example string) (string, bool) {
 	}
 	return "", false
 }
-
