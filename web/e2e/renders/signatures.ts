@@ -589,7 +589,7 @@ SELECT ${bytea(objectHex)}, 0, ${subject}, ${nameSql}, ${lit(s.role)}, ${s.predi
        ${s.reason ? lit(s.reason) : 'NULL'}, ${s.signer ? jsonb(s.signer) : 'NULL'}, ${textArray(s.keyIds ?? [])}, ${proven},
        ${s.timeProof ? lit(s.timeProof) : 'NULL'}, ${lit(received)}, ${checked}, ${s.state === 'pending'}, 1, 0
  WHERE ${subject} IS NOT NULL
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name) DO UPDATE SET role = EXCLUDED.role, predicate_type = EXCLUDED.predicate_type,
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO UPDATE SET role = EXCLUDED.role, predicate_type = EXCLUDED.predicate_type,
        state = EXCLUDED.state, reason = EXCLUDED.reason, signer = EXCLUDED.signer, key_ids = EXCLUDED.key_ids, proven_at = EXCLUDED.proven_at,
        time_proof = EXCLUDED.time_proof, received_at = EXCLUDED.received_at, checked_at = EXCLUDED.checked_at, due = EXCLUDED.due,
        not_before = now() + interval '30 days';
