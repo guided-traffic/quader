@@ -204,6 +204,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   blocks are the table's designed fallback, not a broken layout. The next step would be option (c) of
   [Q-UI-2057](../spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) (the repositories as a line under the version where there is no room), which changes the owner's
   column of [Q-UI-450](../spec/api-and-ui.md#q-ui-450--a-row-of-the-versions-table-is-the-version-its-size-its-vulnerabilities-and-two-times) and therefore waits for his word.
+- **Two render screens take about 1.5 minutes each on an idle machine** (`repository-npm-remote-downloads`, `admin-usage-caller`,
+  measured by the lander on 2026-12-12) and ran past the test's limit of 5 minutes under CI's load once (run 48990893184, layout part 4):
+  what in their walks waits that long, and whether it can be shown in seconds.
 - **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
