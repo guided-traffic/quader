@@ -71,6 +71,7 @@ to `outbound.Factory.Client(PurposeRemote, …)`:
 | `proxy.max_redirects` | `WithMaxRedirects` |
 | `sourceNetwork` | `WithLocalPrefix(prefix, nil)`: the replica's first interface address inside the prefix, re-enumerated every 60 s; none: `outbound.ErrSourceNetworkUnavailable`, no fallback |
 | `outboundProxy.mode: direct` | `WithDirect` |
+| `privateAddresses: false` (a format without package names, `RemoteSettings.PrivateAddressesDenied`) | `WithoutPrivateAddresses`: the private ranges are refused beside the address policy, `allow_cidrs` does not lift it (R-GENERIC-033) |
 | `url`, `extraHosts[].sendCredentials`, `forwardAuthOnRedirect`, the credential | `WithHopPolicy(&outbound.CredentialPolicy{Origin, SendCredentials, ForwardOnRedirect, Headers})` |
 | the repository's qualified name (`<projectKey>/<repoKey>`) | `WithLogAttrs(repo)` |
 

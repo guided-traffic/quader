@@ -437,6 +437,9 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 		if s.OutboundProxy.Mode == repository.ProxyDirect {
 			o = append(o, outbound.WithDirect())
 		}
+		if s.PrivateAddressesDenied() {
+			o = append(o, outbound.WithoutPrivateAddresses())
+		}
 		return o
 	}
 	hc := c.o.Factory.Client(outbound.PurposeRemote, opts(time.Duration(s.ReadTimeoutMs)*time.Millisecond)...)

@@ -765,7 +765,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-GENERIC-006
 
 Status: **Partly built**: the preset `github` and its well-known repository (GN-1, [generic.go](../../../internal/formats/generic/generic.go),
-`TestR_GENERIC_026_TheGitHubPreset`). Not built: the test's file (GN-P4) and the screens (GN-3).
+`TestR_GENERIC_026_TheGitHubPreset`) and the public-address rule's addition (GN-P6, R-GENERIC-033). Not built: the test's file (GN-P4)
+and the screens (GN-3).
 
 - **The test** (R-REPO-024's `upstream-test` and `upstream-tests`) asks the URL itself: the format declares no probe resource, and no
   `hint`, since any folder is a valid address. Many file servers answer `403` or `404` to a folder; so the test of a format without
@@ -793,7 +794,11 @@ Acceptance criteria:
 ### R-GENERIC-033 · Remote: private addresses only with an administrator's flag
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package GN-P6).
+Status: **Partly built** (GN-P6): the member and its default in `privateAddresses` of
+[validate_remote.go](../../../internal/repository/validate_remote.go), the Owner's rule in `checkDelegatedRemote` of
+[delegated.go](../../../internal/repository/delegated.go), the check `WithoutPrivateAddresses` and `checkPrivate` of
+[policy.go](../../../internal/outbound/policy.go) on every connection of the remote's client (`build` of
+[clients.go](../../../internal/proxy/upstream/clients.go)); unit tests of the three packages. Not built: the flag on the screen (GN-3).
 
 A remote of a format without package names (Q-REPO-545; today the generic format) reads any path a reader names and keeps the raw
 answer, so it reaches the private ranges only when an administrator allows it for that repository
@@ -1691,7 +1696,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-GENERIC-40 · A generic remote reaches private addresses only with an administrator's flag
 
-Status: **Decided by the owner on 2026-12-12**: "Option b".
+Status: **Decided by the owner on 2026-12-12**: "Option b". Built by GN-P6 (R-GENERIC-033).
 
 Context: every remote reaches the private ranges (R-REPO-038), and a project's Owner who points one at an internal service reads its
 answers ([H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). Another format's remote asks only its
@@ -1761,16 +1766,13 @@ them (CLAUDE.md, "a format adds a constant").
 
 ### H-3230 · A generic remote reads every path of the host it names
 
-Component: the generic remote (R-GENERIC-009, R-GENERIC-026). Subject: the HTTP services of the networks Quader's pods reach. Live since
-GN-1. A holder of `repositories:write-config` or the Owner of any project already points a remote at an internal service and
-reads its successful answers through the cache ([H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks));
-another format's remote asks only its protocol's paths, a generic remote asks every path below its URL that a reader names, and keeps the
-answer. The denied ranges (loopback, link-local, the metadata addresses) stay refused (R-REPO-038), a `text/html` answer is refused by
-default (R-REPO-042), and the answer is served as an attachment. What makes it real: such a person, an internal service that answers a
-`GET` without authentication, and no egress policy of the cluster
-([H-516](../../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)). The mitigations are H-6's: narrowed `deny_cidrs` and
-the cluster operator's egress policy. GN-P6 closes it: a generic remote reaches the private ranges only with an administrator's
-`privateAddresses` (R-GENERIC-033, Q-GENERIC-40).
+Component: the generic remote (R-GENERIC-009, R-GENERIC-026). Subject: the HTTP services of the networks Quader's pods reach. Live since GN-1.
+**Closed on 2026-12-12** by GN-P6 (R-GENERIC-033, Q-GENERIC-40): a remote of a format without package names reaches the private ranges
+only with `privateAddresses`, which only a holder of `repositories:write-config` sets, checked on every connection of its client, so a
+project's Owner no longer reads an internal service through it. What remains, each H-6's: the remote a holder of
+`repositories:write-config` allows reads every path of the private host it names; an address outside the listed ranges (`198.18.0.0/15`, a
+public address of an internal service) is reached as by every remote; behind an outbound proxy Quader checks the name it resolves, and the
+proxy connects on its own ([H-40](../operations-and-observability.md#h-40--outbound-address-checks-are-weaker-through-an-outbound-proxy)).
 
 ### H-3231 · A file that changes without a redirect is served as first fetched
 

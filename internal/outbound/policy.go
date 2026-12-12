@@ -45,6 +45,8 @@ const (
 // are /96: the gateway reaches the IPv4 address in the last 32 bits.
 type addressPolicy struct {
 	deny, allow, nat64 []netip.Prefix
+	// private are the ranges a client built with [WithoutPrivateAddresses] refuses beside the rules above (privatePrefixes).
+	private []netip.Prefix
 }
 
 func parsePrefixes(cidrs []string) ([]netip.Prefix, error) {
@@ -102,10 +104,68 @@ func (p *addressPolicy) match(a netip.Addr) (allowed bool, denied *EgressDeniedE
 	return false, nil
 }
 
+// privatePrefixes are the ranges a client built with [WithoutPrivateAddresses] does not reach (formats/generic.md R-GENERIC-033):
+// RFC 1918, the shared address space and unique-local IPv6.
+func privatePrefixes() []netip.Prefix {
+	return []netip.Prefix{
+		netip.MustParsePrefix("10.0.0.0/8"),
+		netip.MustParsePrefix("172.16.0.0/12"),
+		netip.MustParsePrefix("192.168.0.0/16"),
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("fc00::/7"),
+	}
+}
+
+// rulePrivate is the rule a refused private address names.
+const rulePrivate = "%s, a private range this remote reaches only with remote.privateAddresses"
+
+// checkPrivate refuses an address in the private ranges: the IPv4-mapped form as the IPv4 address it maps to, an address of a
+// NAT64 prefix as the IPv4 address in its last 32 bits. allow_cidrs does not lift it: the flag is the repository's.
+func (p *addressPolicy) checkPrivate(a netip.Addr) error {
+	a = a.WithZone("").Unmap()
+	if pre, ok := p.inPrivate(a); ok {
+		return &EgressDeniedError{Addr: a, Rule: fmt.Sprintf(rulePrivate, pre)}
+	}
+	if !a.Is6() {
+		return nil
+	}
+	for _, nat := range p.nat64 {
+		if nat.Contains(a) {
+			b := a.As16()
+			if pre, ok := p.inPrivate(netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})); ok {
+				return &EgressDeniedError{Addr: a, Rule: fmt.Sprintf(rulePrivate, pre) + " through the NAT64 prefix " + nat.String()}
+			}
+		}
+	}
+	return nil
+}
+
+func (p *addressPolicy) inPrivate(a netip.Addr) (netip.Prefix, bool) {
+	for _, pre := range p.private {
+		if pre.Contains(a) {
+			return pre, true
+		}
+	}
+	return netip.Prefix{}, false
+}
+
+// checker is the address check of one client: the policy, and with private the private ranges as well.
+func (p *addressPolicy) checker(private bool) func(netip.Addr) error {
+	if !private {
+		return p.check
+	}
+	return func(a netip.Addr) error {
+		if err := p.check(a); err != nil {
+			return err
+		}
+		return p.checkPrivate(a)
+	}
+}
+
 // control returns the net.Dialer Control hook: it runs after DNS resolution and
 // before connect, with the literal IP that is about to be dialed (including a
 // zone, which check refuses).
-func (p *addressPolicy) control(onDeny func()) func(network, address string, c syscall.RawConn) error {
+func control(check func(netip.Addr) error, onDeny func()) func(network, address string, c syscall.RawConn) error {
 	return func(_, address string, _ syscall.RawConn) error {
 		host, _, err := net.SplitHostPort(address)
 		if err != nil {
@@ -115,7 +175,7 @@ func (p *addressPolicy) control(onDeny func()) func(network, address string, c s
 		if err != nil {
 			return fmt.Errorf("egress check: %q is not an IP address", host)
 		}
-		if err := p.check(a); err != nil {
+		if err := check(a); err != nil {
 			if onDeny != nil {
 				onDeny()
 			}

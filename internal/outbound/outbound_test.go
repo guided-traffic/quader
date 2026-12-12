@@ -288,7 +288,7 @@ func TestEgressPolicy(t *testing.T) {
 	t.Run("R-ARCH-022 the Control hook refuses a zoned literal before connecting", func(t *testing.T) {
 		p := New(defaultCfg()).policy
 		for _, addr := range []string{"[::1%1]:443", "[::%1]:80", "[fd00:ec2::254%eth0]:80", "[fe80::1%eth0]:80"} {
-			if err := p.control(nil)("tcp6", addr, nil); !errors.Is(err, ErrEgressDenied) {
+			if err := control(p.check, nil)("tcp6", addr, nil); !errors.Is(err, ErrEgressDenied) {
 				t.Errorf("%s: %v", addr, err)
 			}
 		}

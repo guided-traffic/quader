@@ -160,6 +160,7 @@ func New(cfg config.Outbound, opts ...Option) *Factory {
 	f.trust = tlsfiles.New(tlsfiles.Spec{CAFiles: cfg.TLS.CAFiles, SystemRoots: cfg.TLS.UseSystemRoots},
 		tlsfiles.Labels{Kind: tlsfiles.KindOutbound}, f.reloaderOptions()...)
 	var err error
+	f.policy.private = privatePrefixes()
 	if f.policy.deny, err = parsePrefixes(cfg.AddressPolicy.DenyCIDRs); err != nil {
 		errs = append(errs, fmt.Errorf("proxy.outbound.address_policy.deny_cidrs: %w", err))
 	}
@@ -218,6 +219,7 @@ type clientSettings struct {
 	trust          *tlsfiles.Reloader // WithRootCAs; nil means the factory's
 	local          *localBinder       // WithLocalPrefix
 	hop            HopPolicy          // WithHopPolicy
+	noPrivate      bool               // WithoutPrivateAddresses
 	streamWindow   int                // WithStreamReceiveWindow; 0 keeps the transport's 4 MiB
 }
 
@@ -275,6 +277,12 @@ func WithProxyURL(proxyURL *url.URL, bypassHosts ...string) ClientOption {
 func WithStreamReceiveWindow(n int) ClientOption {
 	return func(s *clientSettings) { s.streamWindow = n }
 }
+
+// WithoutPrivateAddresses makes the client refuse the private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16,
+// 100.64.0.0/10, fc00::/7, their IPv4-mapped and NAT64 forms) beside the address policy, where the policy checks: in the dialer's
+// Control hook and for the target behind an outbound proxy. allow_cidrs does not lift it. It is the client of a remote of a format
+// without package names whose remote.privateAddresses is off (formats/generic.md R-GENERIC-033).
+func WithoutPrivateAddresses() ClientOption { return func(s *clientSettings) { s.noPrivate = true } }
 
 // WithDirect forbids any proxy for this client, also proxy_from_environment.
 func WithDirect() ClientOption { return func(s *clientSettings) { s.direct = true } }
@@ -362,9 +370,10 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		c := f.denied.WithLabelValues(purpose)
 		onDeny = c.Inc
 	}
+	check := f.policy.checker(s.noPrivate)
 	dialer := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second}
 	if s.egress {
-		dialer.Control = f.policy.control(onDeny)
+		dialer.Control = control(check, onDeny)
 	}
 	dial := dialer.DialContext
 	if s.local != nil {
@@ -407,7 +416,7 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		proxy = http.ProxyFromEnvironment
 	}
 	if proxy != nil {
-		tr.Proxy = f.checkedProxy(proxy, s.egress, onDeny)
+		tr.Proxy = f.checkedProxy(proxy, s.egress, check, onDeny)
 	}
 	return tr
 }
@@ -415,7 +424,7 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 // checkedProxy wraps a proxy selector so that the target behind a proxy is
 // resolved and checked by quader itself before the request goes out; the proxy
 // connects on its own and quader cannot see that connection (H-6).
-func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress bool, onDeny func()) func(*http.Request) (*url.URL, error) {
+func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress bool, check func(netip.Addr) error, onDeny func()) func(*http.Request) (*url.URL, error) {
 	return func(r *http.Request) (*url.URL, error) {
 		p, err := sel(r)
 		if err != nil || p == nil || !egress {
@@ -423,14 +432,14 @@ func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress
 		}
 		host := r.URL.Hostname()
 		if a, perr := netip.ParseAddr(host); perr == nil {
-			return p, f.denyWrap(f.policy.check(a), onDeny)
+			return p, f.denyWrap(check(a), onDeny)
 		}
 		ips, rerr := net.DefaultResolver.LookupNetIP(r.Context(), "ip", host)
 		if rerr != nil {
 			return nil, fmt.Errorf("resolve %s for the egress check: %w", host, rerr)
 		}
 		for _, a := range ips {
-			if err := f.policy.check(a); err != nil {
+			if err := check(a); err != nil {
 				return nil, f.denyWrap(err, onDeny)
 			}
 		}

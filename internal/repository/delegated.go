@@ -23,9 +23,9 @@ import (
 //
 //   - a secret it gives is a value; a secretRef is refused, except the reference the repository holds, sent back
 //     unchanged, and that reference does not follow a change of where the credential goes either;
-//   - outboundProxy.mode direct and a sourceNetwork are an administrator's: a project
-//     administrator sets the defaults, or keeps the stored values while the url and
-//     the extra hosts stay;
+//   - outboundProxy.mode direct, a sourceNetwork and privateAddresses true (formats/generic.md R-GENERIC-033) are an
+//     administrator's: a project administrator sets the defaults, or keeps the stored values while the url and the
+//     extra hosts stay;
 //   - the mirror mode is an administrator's: an Owner keeps remote.mode
 //     and remote.mirror as stored, changes paused, or turns the mode back to
 //     pullThrough (Q-REPO-142, validate_mirror.go); while the stored mode is mirror and
@@ -99,6 +99,10 @@ func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending [
 	if sn := next.SourceNetwork; sn != nil && (pathMoves || stored.SourceNetwork == nil || *stored.SourceNetwork != *sn) {
 		v.add("/remote/sourceNetwork", errs.CodeOutboundPathRestricted,
 			"a repository of a project takes no source network of its own (null); one an administrator of Quader set stays only while url and extraHosts stay")
+	}
+	if on := next.PrivateAddresses; on != nil && *on && (pathMoves || stored.PrivateAddresses == nil || !*stored.PrivateAddresses) {
+		v.add("/remote/privateAddresses", errs.CodeOutboundPathRestricted,
+			"a repository of a project reaches no private address (false); true, set by an administrator of Quader, stays only while url and extraHosts stay")
 	}
 }
 

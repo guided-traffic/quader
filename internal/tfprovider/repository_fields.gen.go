@@ -881,6 +881,12 @@ func repositoryFields() []field {
 					maxLength:   8192,
 				},
 				{
+					name:        "private_addresses",
+					json:        "privateAddresses",
+					kind:        kindBool,
+					description: "Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format, whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.",
+				},
+				{
 					name: "read_timeout_ms",
 					json: "readTimeoutMs",
 					kind: kindInt,

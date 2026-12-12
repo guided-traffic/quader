@@ -176,6 +176,7 @@ func (r *remoteResolver) resolve(in remoteInput) RemoteSettings {
 	r.rng("/remote/connectTimeoutMs", s.ConnectTimeoutMs, 1000, 120000)
 	r.rng("/remote/readTimeoutMs", s.ReadTimeoutMs, 1000, 600000)
 	r.sourceNetwork(&s, in)
+	r.privateAddresses(&s, in)
 	r.oneOf("/remote/cacheFillAction", s.CacheFillAction, FillRead, FillDeploy)
 	r.cache(&s, in)
 	r.integrity(&s, in)
@@ -389,6 +390,21 @@ func (r *remoteResolver) sourceNetwork(s *RemoteSettings, in remoteInput) {
 		r.warn(WarnSourceNetworkSingle, "/remote/sourceNetwork",
 			"the prefix holds a single address, which fits one replica at most; name the network the replicas' addresses come from")
 	}
+}
+
+// privateAddresses resolves remote.privateAddresses (formats/generic.md R-GENERIC-033): a format without package names reads any
+// path a reader names and keeps the raw answer, so its remote reaches the private ranges only when the flag says so, false by
+// default. Every other format asks only its protocol's paths: the member is not applicable and stays null.
+func (r *remoteResolver) privateAddresses(s *RemoteSettings, in remoteInput) {
+	if r.info.PackageNames {
+		if in.PrivateAddresses != nil {
+			r.notApplicable("/remote/privateAddresses", "the "+string(r.info.ID)+
+				" format asks only its protocol's paths, so its remote reaches the private ranges as every remote does (R-REPO-038)")
+		}
+		return
+	}
+	v := boolOr(in.PrivateAddresses, false)
+	s.PrivateAddresses = &v
 }
 
 func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {

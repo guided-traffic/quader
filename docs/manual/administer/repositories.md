@@ -94,14 +94,15 @@ Pin rules, package ownership and these members have no field. The closed section
 
 | Member | What it sets |
 |---|---|
-| `local.packageOwnership` | `enforce` (default where packages have names): after the first publish only owners, `manage` holders and administrators change a name |
+| `local.packageOwnership` | `enforce` (default with package names): after the first publish only owners, `manage` holders and administrators change a name |
 | `local.autoClaim` | Whether a first publish claims the name; on where packages have names |
-| `priorityMember` of a local or remote repository | Asked first in every virtual repository that lists it |
+| `priorityMember` | A local or remote member asked first in every virtual repository |
 | `virtual.mergedMetadataTtlSeconds` | How long merged package documents are kept |
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Timeouts of upstream requests |
-| `remote.cacheFillAction` | What a caller needs besides `read` to fill the cache; `deploy` leaves it to deployers |
+| `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy` |
 | `remote.cache.maxStaleSeconds`, `availability.failureThreshold`, `circuitOpenSeconds` | Expired metadata served while the upstream fails; when it counts as down |
 | `remote.integrity`, `remote.limits`, `remote.sourceNetwork`, `remote.outboundProxy` | Checksum and content-type policy, size and concurrency bounds, the source address, the proxy |
+| `remote.privateAddresses` | Whether a generic remote reaches private addresses; an administrator's |
 
 ## After a restore
 

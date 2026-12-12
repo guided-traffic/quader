@@ -70,7 +70,7 @@ func blockRows() map[string]string {
 		"remote": `{"url": "https://registry.npmjs.org/", "extraHosts": [{"pattern": "*.npmjs.org", "sendCredentials": true}],
 			"authMode": "basic", "username": "ci", "password": {"secretRef": {"file": "registry.npmjs.org/token"}}, "clientCertificate": "partner",
 			"forwardAuthOnRedirect": true, "outboundProxy": {"mode": "named", "name": "corp"}, "connectTimeoutMs": 5000, "readTimeoutMs": 20000,
-			"sourceNetwork": "10.0.0.0/24", "cacheFillAction": "deploy",
+			"sourceNetwork": "10.0.0.0/24", "privateAddresses": true, "cacheFillAction": "deploy",
 			"cache": {"storeArtifacts": true, "metadataTtlSeconds": 600, "metadataRefreshTimeoutSeconds": 30, "notFoundTtlSeconds": 60,
 				"maxStaleSeconds": 3600, "unusedRetentionHours": 720},
 			"integrity": {"checksumPolicy": "require", "blockUnexpectedContentTypes": false, "allowedContentTypes": ["application/json"]},

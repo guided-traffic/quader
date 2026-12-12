@@ -54,6 +54,11 @@ The order of the rules in `check` ([policy.go](../../internal/outbound/policy.go
    `/96` of the cluster's DNS64 is added there) that is not decided by 1 to 4 is checked as the IPv4 address in its last 32 bits
    (`64:ff9b::a9fe:a9fe` is checked as `169.254.169.254`).
 
+6. A client of a remote of a format without package names whose `remote.privateAddresses` is off (`WithoutPrivateAddresses`,
+   `checkPrivate`) refuses what 1 to 5 permitted in the **private ranges** `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+   `100.64.0.0/10` and `fc00::/7`, IPv4-mapped and through a NAT64 prefix too. `allow_cidrs` does not lift it: the flag is the
+   repository's ([R-GENERIC-033](../spec/formats/generic.md#r-generic-033--remote-private-addresses-only-with-an-administrators-flag)).
+
 Everything else is permitted. A refusal is an `EgressDeniedError` that names the address and the rule, and it counts in
 `quader_outbound_egress_denied_total{kind}`. The proxy engine maps it to `502 egress_denied` ([classify.go](../../internal/proxy/classify.go)),
 without naming the address in the answer.
@@ -76,7 +81,9 @@ without naming the address in the answer.
 The default list does **not** contain the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` or the unique-local `fc00::/7`,
 nor the shared address space `100.64.0.0/10`, in which some clusters place pods or services, nor the benchmarking range `198.18.0.0/15`.
 An upstream that resolves to such an address is therefore reached by default, by every caller who may point a remote at it: a holder of
-`repositories:write-config` or the Owner of any project. That is recorded as
+`repositories:write-config` or the Owner of any project. The exception is a remote of a format without package names (generic), which reads
+any path a reader names: it reaches them only with `remote.privateAddresses`, which only a holder of `repositories:write-config` sets (rule 6).
+That is recorded as
 [H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks); an egress `NetworkPolicy` would narrow it, and
 the chart renders none ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
 
@@ -89,7 +96,7 @@ IPv6 addresses are refused before it is consulted, so an allow entry cannot open
 - The object store and the backup target, by design ([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)).
 - The OTLP span export ([H-53](../spec/operations-and-observability.md#h-53--span-export-bypasses-the-egress-address-policy)).
 - The connection a proxy makes after Quader checked the target ([H-40](../spec/operations-and-observability.md#h-40--outbound-address-checks-are-weaker-through-an-outbound-proxy)).
-- The private ranges, `100.64.0.0/10` and `198.18.0.0/15`, which the default list does not deny ([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)).
+- The private ranges, `100.64.0.0/10` and `198.18.0.0/15` for a remote of a format with package names, and `198.18.0.0/15` for every remote, which the default list does not deny ([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)).
 - The pod's other outbound paths: database, Valkey and Sentinel connections have their own addresses from configuration and are not
   checked by this policy. Their egress is the one of the pod network ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
 
@@ -212,7 +219,7 @@ trust store, the source network, the redirect limit and the credential policy ap
 `error.code` `egress_denied` with the address and the rule, and counts in `quader_outbound_egress_denied_total{kind="remote"}`. The
 operation needs `repositories:write-config`, or the Owner role in the project the path names; the saved test reads the repository by
 its project and key, so an Owner tests only the repositories of its project. The unsaved test of an Owner without the capability takes no
-`secretRef`, no `sourceNetwork` and no `outboundProxy.mode` but `default` (Q-REPO-127, [Q-REPO-128](../spec/repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)),
+`secretRef`, no `sourceNetwork`, no `outboundProxy.mode` but `default` and no `privateAddresses` but `false` (Q-REPO-127, [Q-REPO-128](../spec/repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)),
 so it reaches the network through the installation's path and sends no secret of the installation. A repository in offline mode, and every
 repository while `proxy.global_offline` is on, is not contacted. `Client.Allowed` ([client.go](../../internal/proxy/upstream/client.go)) refuses a URL taken from upstream metadata whose host is
 neither the upstream's nor in `extraHosts` (`502 foreign_host_denied`), and one that leaves an `https` upstream for `http` (`502

@@ -22880,8 +22880,16 @@ type RemoteSettings struct {
 	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`
 	// keeps a stored value only while the update leaves `url`, the `sendCredentials` hosts, `forwardAuthOnRedirect` and
 	// `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
-	Password      *SecretField `json:"password,omitempty"`
-	ReadTimeoutMs *int         `json:"readTimeoutMs,omitempty"`
+	Password *SecretField `json:"password,omitempty"`
+
+	// PrivateAddresses Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`,
+	// `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every
+	// connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format
+	// stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored
+	// `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format,
+	// whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.
+	PrivateAddresses *bool `json:"privateAddresses,omitempty"`
+	ReadTimeoutMs    *int  `json:"readTimeoutMs,omitempty"`
 
 	// SourceNetwork An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its
 	// own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a

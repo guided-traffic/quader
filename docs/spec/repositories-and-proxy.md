@@ -12085,7 +12085,9 @@ of `repositories:write-config`, or the Owner of any project (Q-AUTHZ-173, Q-AUTH
 upstream test at an internal HTTP service and read its responses through the cache. With an outbound proxy, Quader checks the
 target name's resolution, but the proxy connects on its own. The mitigations are narrowed `deny_cidrs` and an egress
 `NetworkPolicy` the cluster's operator writes: the chart renders none
-([H-516](../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)). There is no per-repository egress scope.
+([H-516](../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)). The one per-repository egress scope is a remote of a
+format without package names, which reaches the private ranges only with its `privateAddresses` ([formats/generic.md](formats/generic.md)
+R-GENERIC-033).
 
 ### H-7 · Claimed names are observable
 

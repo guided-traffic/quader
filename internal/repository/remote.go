@@ -97,6 +97,16 @@ type RemoteSettings struct {
 	// Syncs is remote.syncs: the interval, the pause and the byte bound of the repository's downloads kept in sync
 	// (remote-curation.md R-CUR-027, R-CUR-020). The syncs themselves are rows (remote_download_syncs), not members of the document.
 	Syncs SyncSettings `json:"syncs"`
+	// PrivateAddresses is remote.privateAddresses (formats/generic.md R-GENERIC-033): whether a remote of a format without
+	// package names may connect to the private ranges. Such a format stores false or true, false by default; nil is every other
+	// format's, whose remote reaches them as R-REPO-038 says ([RemoteSettings.PrivateAddressesDenied]).
+	PrivateAddresses *bool `json:"privateAddresses"`
+}
+
+// PrivateAddressesDenied reports whether the remote's connections refuse the private ranges: a format without package names
+// whose remote.privateAddresses is off (R-GENERIC-033).
+func (s RemoteSettings) PrivateAddressesDenied() bool {
+	return s.PrivateAddresses != nil && !*s.PrivateAddresses
 }
 
 // SyncSettings is remote.syncs (remote-curation.md R-CUR-020, R-CUR-027): configuration of the repository, which only
@@ -308,6 +318,7 @@ type remoteInput struct {
 	ConnectTimeoutMs      *int                  `json:"connectTimeoutMs"`
 	ReadTimeoutMs         *int                  `json:"readTimeoutMs"`
 	SourceNetwork         *string               `json:"sourceNetwork"`
+	PrivateAddresses      *bool                 `json:"privateAddresses"`
 	CacheFillAction       *string               `json:"cacheFillAction"`
 	Cache                 *remoteCacheInput     `json:"cache"`
 	Integrity             *remoteIntegrityInput `json:"integrity"`

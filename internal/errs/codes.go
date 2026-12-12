@@ -251,8 +251,8 @@ const (
 	// host with sendCredentials, forwardAuthOnRedirect) (Q-REPO-127).
 	CodeSecretValueRequired = "secret_value_required"
 	// CodeOutboundPathRestricted: a project Owner's remote section chooses
-	// outboundProxy.mode direct or a sourceNetwork, or keeps the stored ones while it
-	// changes the url or adds an extra host (Q-REPO-128).
+	// outboundProxy.mode direct, a sourceNetwork or privateAddresses true, or keeps the
+	// stored ones while it changes the url or adds an extra host (Q-REPO-128, R-GENERIC-033).
 	CodeOutboundPathRestricted = "outbound_path_restricted"
 )
 
@@ -1181,7 +1181,7 @@ var registry = []CodeInfo{
 	{CodeRepositoryInUse, Conflict, "Repository in use", "An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it."},
 	{CodeUnknownProject, Invalid, "Unknown project", "The project does not exist, or the caller does not administer it; the answer does not tell which."},
 	{CodeSecretValueRequired, Invalid, "Secret value required", "A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect."},
-	{CodeOutboundPathRestricted, Invalid, "Outbound path restricted", "A project Owner's remote repository takes the installation's outbound path: outboundProxy.mode direct and a sourceNetwork are an administrator's, and stay only while the url and the extra hosts do."},
+	{CodeOutboundPathRestricted, Invalid, "Outbound path restricted", "A project Owner's remote repository takes the installation's outbound path: outboundProxy.mode direct, a sourceNetwork and privateAddresses true are an administrator's, and stay only while the url and the extra hosts do."},
 	// <<< M5a projects
 	//
 	// >>> M4 ci
