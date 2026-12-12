@@ -87,13 +87,12 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
 };
 
 /**
- * A format without package names (repositories-and-proxy.md Q-REPO-545; the generic format): its patterns match a file's path, so its
- * remote's delivery rules are path sections, its upstream test may name a file, it examines no request and reaches the private ranges
- * only with an administrator's flag. The catalog says it by `patternSubject: path` on a format with the class remote, which no format
- * with package names declares; the API's descriptor carries no packageNames yet (api-and-ui.md Q-UI-2015).
+ * A format without package names (`packageNames` of its descriptor, repositories-and-proxy.md Q-REPO-545, api-and-ui.md Q-UI-2015; the
+ * generic format): its remote's delivery rules are path sections, its upstream test may name a file, its tab Downloads holds the queue
+ * alone (Q-UI-2021), it examines no request and reaches the private ranges only with an administrator's flag.
  */
-export function withoutPackageNames(format: Pick<FormatDescriptor, 'patternSubject' | 'classes'> | null | undefined): boolean {
-  return !!format && format.patternSubject === 'path' && format.classes.includes('remote');
+export function withoutPackageNames(format: Pick<FormatDescriptor, 'packageNames'> | null | undefined): boolean {
+  return format?.packageNames === false;
 }
 
 /** What a format proposes for its remote repositories (`FormatDescriptor`): the values a form leaves unwritten. */

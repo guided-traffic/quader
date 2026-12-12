@@ -493,3 +493,39 @@ export async function* debDownloadsWalk(p: Page): AsyncGenerator<string> {
   await p.unroute(listUrl);
   await p.unroute(bulksUrl);
 }
+
+/**
+ * The tab Downloads of a generic remote (api-and-ui.md Q-UI-2021): the queue alone under **File**, no bulk and no sync, with a file a
+ * client's `HEAD` fetched in the background, a client's fetch the upstream answered 404 fourteen times and one whose long path wraps.
+ * The list is answered in the browser; nothing is changed on the server.
+ */
+export async function* genericDownloadsWalk(p: Page): AsyncGenerator<string> {
+  const rows = [
+    row({
+      id: '0193a1b2-0000-7000-8000-0000000000f1', name: 'agent/1.9.0/agent-linux-amd64.tar.gz', origin: 'probe', state: 'done', outcome: 'completed',
+      attempts: 1, files: 1, stored: 1, bytes: 18_874_368, startedAt: at(-9), finishedAt: at(-9),
+    }),
+    row({
+      id: '0193a1b2-0000-7000-8000-0000000000f2', name: 'agent/1.9.1/agent-linux-arm64.tar.gz', origin: 'client', occurrences: 14, state: 'failed', attempts: 5,
+      failure: failure({
+        class: 'upstream_not_found', status: 404, address: 'https://downloads.example.com/agent/1.9.1/agent-linux-arm64.tar.gz',
+        detail: 'The upstream answered 404 Not Found.', attempt: 5,
+      }),
+    }),
+    row({
+      id: '0193a1b2-0000-7000-8000-0000000000f3',
+      name: 'release-candidates/customer-portal/2026-12-11/portal-cli-4.2.0-rc.3-windows-amd64-signed-installer.msi',
+      origin: 'client', state: 'failed', attempts: 1,
+      failure: failure({ class: 'content_refused', step: 'body', code: 'upstream_item_too_large', detail: 'The file is larger than the limit of this repository.' }),
+    }),
+  ];
+  await p.route(listUrl, (route) =>
+    route.request().method() === 'GET'
+      ? answer<'RemoteDownloadPage'>(route, { items: rows, nextCursor: null, counts: { waiting: 0, running: 0, failed: 2, done: 1 }, limit: null })
+      : route.fallback(),
+  );
+  await p.reload();
+  await expect(p.locator(rowsOfTab)).toHaveCount(3);
+  yield '';
+  await p.unroute(listUrl);
+}

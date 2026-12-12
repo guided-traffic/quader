@@ -110,6 +110,12 @@ export class RemoteDownloads {
    * plainly. Only the full document has the address.
    */
   readonly upstreamName = input<string | null>(null);
+  /**
+   * The repository's format has no package names (`packageNames` of its descriptor, repositories-and-proxy.md Q-REPO-545): the tab holds
+   * the queue alone, the rows of clients' fetches named by the file's path (api-and-ui.md Q-UI-2021). Such a remote has no download ahead,
+   * no bulk and no sync, so neither is read.
+   */
+  readonly byPath = input(false);
   /** The queue's counts after every answer, for the tab's label in the strip (`Downloads · 2 failed`). */
   readonly countsChange = output<RemoteDownloadCounts>();
 
@@ -209,7 +215,7 @@ export class RemoteDownloads {
   private bulkGeneration = 0;
   /** The list of bulks stands over the rows where the address names neither a bulk nor a package, once the repository has one. */
   protected readonly showsBulkList = computed(
-    () => this.bulkId() === null && this.name() === null && (this.bulkList().length > 0 || this.bulkListError() !== null),
+    () => !this.byPath() && this.bulkId() === null && this.name() === null && (this.bulkList().length > 0 || this.bulkListError() !== null),
   );
   protected readonly bulksCaption = $localize`:@@downloads.bulks.caption:Bulk downloads of this repository, newest first`;
   protected readonly bulkBusy = signal<ReadonlySet<string>>(new Set());
@@ -287,7 +293,11 @@ export class RemoteDownloads {
    */
   protected readonly hasActions = computed(() => this.rows().some((r) => this.action(r) !== null));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'subject', label: $localize`:@@downloads.col.subject:Package`, width: '14rem' },
+    {
+      id: 'subject',
+      label: this.byPath() ? $localize`:@@downloads.col.file:File` : $localize`:@@downloads.col.subject:Package`,
+      width: '14rem',
+    },
     { id: 'origin', label: $localize`:@@downloads.col.origin:Origin` },
     { id: 'state', label: $localize`:@@downloads.col.state:State` },
     ...(this.malware() ? [malwareColumn('version')] : []),
@@ -317,6 +327,7 @@ export class RemoteDownloads {
     });
     effect(() => {
       const repository = this.repository();
+      if (this.byPath()) return;
       untracked(() => void this.loadBulks(repository, true));
     });
   }
@@ -327,7 +338,11 @@ export class RemoteDownloads {
     const bulk = this.bulkId();
     await Promise.all([
       this.load(repository, this.filters(), false, true),
-      bulk ? refreshResource(this.bulkRead, () => this.api.bulk(repository, bulk)) : this.loadBulks(repository, false, true),
+      bulk
+        ? refreshResource(this.bulkRead, () => this.api.bulk(repository, bulk))
+        : this.byPath()
+          ? Promise.resolve()
+          : this.loadBulks(repository, false, true),
     ]);
   }
 

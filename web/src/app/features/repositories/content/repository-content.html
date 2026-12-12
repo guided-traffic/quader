@@ -136,7 +136,12 @@
     }
   } @else if (view() === 'downloads') {
     @if (remoteTabs()) {
-      <quader-remote-downloads [repository]="ref()" [image]="shape().digest" [fillAction]="fillAction()" [upstreamName]="upstreamName()" (countsChange)="queueCounts.set($event)" />
+      <!-- The format decides what the tab holds (Q-UI-2021): it waits for the first read of the catalog. -->
+      @if (formats.status() === 'loading') {
+        <quader-loading size="page" i18n="@@downloads.loading">Loading the downloads.</quader-loading>
+      } @else {
+        <quader-remote-downloads [repository]="ref()" [image]="shape().digest" [fillAction]="fillAction()" [upstreamName]="upstreamName()" [byPath]="byPath()" (countsChange)="queueCounts.set($event)" />
+      }
     }
   } @else if (view() === 'upstream') {
     <!-- >>> T-24 upstream -->

@@ -125,6 +125,14 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-UI-215 the lists grow the page: no list box of the picker scrolls by itself', async () => {
+    const { root } = await render({ members: ['npm-local'] });
+    const boxes = [...root.querySelectorAll<HTMLElement>('quader-member-picker [role="listbox"]')];
+    expect(boxes.length).toBeGreaterThan(1);
+    // The render check inner-scroll holds the whole page in a browser; jsdom reads the stylesheet's overflow.
+    expect(boxes.map((b) => getComputedStyle(b).overflowY)).toEqual(boxes.map(() => 'visible'));
+  });
+
   it('R-UI-022 Add appends the picked repositories, Move up, Move down and Move to top reorder, and the live region says where it went', async () => {
     const { fixture, root } = await render({ members: ['npm-local'] });
     await click(fixture, option(root, 'vm-available', 'npm-team'));

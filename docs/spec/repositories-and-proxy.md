@@ -250,6 +250,7 @@ API:
       "defaultNotFoundTtlSeconds": 1800,
       "defaultMaxArtifactBytes": null,
       "patternSubject": "name",
+      "packageNames": true,
       "priorityMembers": true,
       "pinsAndClaims": true,
       "checksumSidecars": false

@@ -9396,15 +9396,18 @@ paths:
                 formats:
                   - name: generic
                     displayName: Generic
-                    classes: [local]
-                    clients: []
+                    classes: [local, remote, virtual]
+                    clients:
+                      - { id: curl, displayName: curl }
                     layout: generic
                     protocolBasePath: /files/{project}/{key}/
-                    upstreamPresets: []
-                    defaultMetadataTtlSeconds: null
+                    upstreamPresets:
+                      - { id: github, displayName: GitHub releases, url: "https://github.com/", extraHosts: [], default: true }
+                    defaultMetadataTtlSeconds: 3600
                     defaultNotFoundTtlSeconds: 1800
                     defaultMaxArtifactBytes: null
                     patternSubject: path
+                    packageNames: false
                     pathPatterns: true
                     priorityMembers: false
                     pinsAndClaims: false
@@ -38004,7 +38007,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
       properties:
         name:
           type: string
@@ -38058,6 +38061,12 @@ components:
         patternSubject:
           type: string
           enum: [name, path]
+        packageNames:
+          type: boolean
+          description: |
+            Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
+            of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
+            package (a package or version rule, a request, a download ahead, a sync); its upstream test takes a `path`.
         pathPatterns:
           type: boolean
           description: |

@@ -1376,7 +1376,9 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   the document title and the breadcrumb end with the tab. **Details** follows them, the last tab of every repository's page that has
   details ([Q-UI-1067](api-and-ui.md#q-ui-1067--details-is-the-last-tab-of-a-repositorys-page-not-a-section-under-its-list)). A local or
   virtual repository has no **Upstream** and no **Downloads**, and the address of its tab Downloads (and of its tab Upstream) leads to its
-  content. A tab's filters stay in its address. A visitor without a session, whom
+  content. A remote of a format without package names has both, its tab Downloads with the queue alone
+  ([Q-UI-2021](api-and-ui.md#q-ui-2021--the-tab-downloads-of-a-remote-without-package-names-holds-the-queue-alone)). A tab's filters stay in
+  its address. A visitor without a session, whom
   the catalogue and the queue do not answer, sees neither **Upstream** nor **Downloads**, and no strip where **Details** is not there
   either, because one tab is no strip
   ([Q-CUR-150](#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself), which replaces

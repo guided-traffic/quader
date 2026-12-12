@@ -174,27 +174,26 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
     </ng-template>
   `,
   styles: `
+    /* The lists grow the page and scroll nothing of their own (R-UI-215, Q-UI-2020). */
     :host {
       display: block;
+      container-type: inline-size;
     }
     h3 {
       margin-block: 0 var(--quader-space-1);
       font: var(--quader-type-title-small);
     }
+    /* Narrow: the available repositories, the buttons in a row, the members, one under the other. */
     .lists {
       display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
+      flex-direction: column;
       gap: var(--quader-space-4);
     }
     .list {
-      flex: 1 1 16rem;
       min-inline-size: 0;
     }
     .listbox {
       min-block-size: 8rem;
-      max-block-size: 20rem;
-      overflow-y: auto;
       border: 1px solid var(--quader-border);
       border-radius: var(--quader-radius-m);
     }
@@ -254,9 +253,24 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
     }
     .buttons {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       gap: var(--quader-space-2);
-      align-self: center;
+    }
+    /* Wide: the two lists side by side, the buttons between them stick at the top of the view while a long list scrolls past. */
+    @container (min-width: 40rem) {
+      .lists {
+        flex-direction: row;
+        align-items: flex-start;
+      }
+      .list {
+        flex: 1 1 0;
+      }
+      .buttons {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        position: sticky;
+        inset-block-start: var(--quader-space-4);
+      }
     }
     .group-heading {
       margin-block-start: var(--quader-space-4);
@@ -287,13 +301,6 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
     }
     .hint {
       margin-block: var(--quader-space-1) 0;
-    }
-    @media (max-width: 40rem) {
-      .buttons {
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-self: stretch;
-      }
     }
   `,
 })

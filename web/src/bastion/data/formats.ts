@@ -19,6 +19,7 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     defaultNotFoundTtlSeconds: null,
     defaultMaxArtifactBytes: null,
     patternSubject: 'name',
+    packageNames: true,
     pathPatterns: true,
     priorityMembers: false,
     pinsAndClaims: false,
@@ -112,6 +113,7 @@ const TABLE: Readonly<Record<FormatName, Entry>> = {
     displayName: 'Generic',
     classes: ['local'],
     patternSubject: 'path',
+    packageNames: false,
     clients: [
       { id: 'curl', displayName: 'curl' },
       { id: 'wget', displayName: 'wget' },

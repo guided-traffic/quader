@@ -18151,6 +18151,11 @@ type FormatDescriptor struct {
 	// `team/app` of `team/app/image`). `null` for a format whose names have no such part (NuGet, Debian, generic files).
 	Namespaces *FormatNamespaces `json:"namespaces"`
 
+	// PackageNames Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
+	// of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
+	// package (a package or version rule, a request, a download ahead, a sync); its upstream test takes a `path`.
+	PackageNames bool `json:"packageNames"`
+
 	// PathPatterns Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no
 	// path (Debian, the ClamAV definitions; R-AUTHZ-005, Q-AUTHZ-343): a grant, a token scope, a CI inline grant or an exposure
 	// rule refuses a path pattern that restricts on such a repository, and a form that edits one for a single repository does

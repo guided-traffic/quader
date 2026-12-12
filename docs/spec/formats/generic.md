@@ -64,6 +64,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001
 | `upstreamPresets` | `github`, the default | GitHub's release downloads, the owner's choice (R-GENERIC-026, Q-GENERIC-41, R-REPO-062) |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `3600`, `1800` | The format has no metadata documents; its metadata period is how long a remote keeps a redirect within its upstream's origin as the name of a file (R-GENERIC-021, Q-GENERIC-42) |
 | `patternSubject` | `path` | Include and exclude patterns are path patterns (R-GENERIC-007) |
+| `packageNames` | `false` | A remote delivers by path sections and has no catalogue ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545); the screens read it ([api-and-ui.md](../api-and-ui.md) Q-UI-2015) |
 | `priorityMembers`, `pinsAndClaims`, `caps` | `false` | No package names, so nothing for these mechanisms to act on |
 | `clients` | `[{"id":"curl","displayName":"curl"}]` | The client of the setup snippets and the guide (R-GENERIC-016, Q-GENERIC-8) |
 
@@ -1018,8 +1019,9 @@ remote without package names ([repository-delivery.ts](../../../web/src/app/feat
 the upstream, `catalogueCaps` of [upstream_catalogue_api.go](../../../internal/api/v1/upstream_catalogue_api.go), Q-UI-2014), the member
 line of the files view ([folder-view.ts](../../../web/src/app/views/files/folder-view.ts)), the guide per class
 ([guide.go](../../../internal/formats/generic/guide.go)); the setup per class is the platform's `publishTarget` of
-[packages_api.go](../../../internal/api/v1/packages_api.go). A screen knows a format without package names by its descriptor
-(Q-UI-2015).
+[packages_api.go](../../../internal/api/v1/packages_api.go). A screen knows a format without package names by its descriptor's
+`packageNames` (Q-UI-2015). The member picker's lists grow the page (GN-4, Q-UI-2020); the remote's tab Downloads holds the queue alone
+(GN-4, `byPath` of [remote-downloads.ts](../../../web/src/app/features/repositories/downloads/remote-downloads.ts), Q-UI-2021).
 
 By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
@@ -1028,6 +1030,7 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 | **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, **Reach private addresses** (R-GENERIC-033, [api-and-ui.md](../api-and-ui.md) Q-UI-2013), the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
 | **New generic repository**, class Virtual | the key, **Members**: repositories of every format of the project and of `upstream`, each with its format's icon and name, in an order the person sets ([api-and-ui.md](../api-and-ui.md) Q-UI-2010); **Deploy target** among the local members, "none: read-only" by default | **Advanced settings**: notes, paths, access details |
 | The remote's tab **Upstream** | the delivery mode and the path rules (`section` only, a path pattern), no catalogue, no search, no requests panel ([api-and-ui.md](../api-and-ui.md) Q-UI-2012) | — |
+| The remote's tab **Downloads** | the queue: the files fetched in the background after a client's `HEAD` and the clients' failed fetches, under **File**, with their cause; no download ahead, bulk or sync ([api-and-ui.md](../api-and-ui.md) Q-UI-2021) | a row's whole failure, opened in place |
 | The virtual's files view | the merged folder (R-GENERIC-029); each row names its member as a muted line under the name ([api-and-ui.md](../api-and-ui.md) Q-UI-2011); a file's page names its member and shows its properties read-only (Q-STOR-626) | the resolution explanation of a path |
 
 - Titles name the thing: "New generic repository", "Generic remote repository". A digest stands in a file's details with a copy action,
@@ -1045,8 +1048,11 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
 Acceptance criteria:
 
-- Web unit (GN-3): the remote form sends `remote: {url}` alone when nothing else was touched; **Try a file** sends `path`; the virtual
-  form's member picker lists an npm and a generic repository; the remote's tab Upstream offers `section` alone.
+- Web unit (GN-3, GN-4): the remote form sends `remote: {url}` alone when nothing else was touched; **Try a file** sends `path`; the virtual
+  form's member picker lists an npm and a generic repository, and no list box of it scrolls by itself; the remote's tab Upstream offers
+  `section` alone; its tab Downloads names its rows under **File** and reads no bulk and no sync.
+- Go unit: the descriptor's `packageNames` is the catalog's, `false` for generic
+  (`TestR_GENERIC_001_TheDescriptorSaysWhetherTheFormatHasPackageNames`).
 - `GET …/client-setup?client=curl` of a remote has no publish snippet; of a virtual without a target none either
   (`TestR_GENERIC_031_TheClientSetupPerClass`).
 

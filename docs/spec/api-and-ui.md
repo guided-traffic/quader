@@ -5829,7 +5829,8 @@ Priority: **MVP** · Covers: UI-032
   [Q-REPO-371](repositories-and-proxy.md#q-repo-371--a-virtual-repository-lists-repositories-of-its-own-project-and-of-upstream))
   and selected (ordered). Buttons Add, Remove, Move up, Move down, Move to top work with
   keyboard and single pointer (WCAG 2.5.7); drag and drop is an optional extra. Both lists are
-  listboxes of `@angular/aria` (R-UI-001, Q-UI-1).
+  listboxes of `@angular/aria` (R-UI-001, Q-UI-1) that grow the page (R-UI-215,
+  [Q-UI-2020](#q-ui-2020--the-member-pickers-lists-grow-the-page-and-its-buttons-stick-beside-them)).
 - An "Effective resolution order" view flattens nested virtual repositories per
   [repositories-and-proxy.md](repositories-and-proxy.md); `GET …/resolution?path=` explains a sample
   path.
@@ -11358,6 +11359,9 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
 - **A page has one scrollbar, its own.** The content panel (`main`) scrolls, the window does not, and nothing inside the page scrolls
   upwards and downwards by itself. A list of any length grows the page, and its head scrolls with it; the data table is no tab stop
   and no region of its own, named by its caption.
+- **The member picker's lists grow the page** (R-UI-022): a generic virtual repository offers the repositories of every format, so its
+  list is long; where the two lists stand side by side, the buttons between them stick at the top of the view
+  ([Q-UI-2020](#q-ui-2020--the-member-pickers-lists-grow-the-page-and-its-buttons-stick-beside-them)).
 - **An opened row shows a bounded part of its list** and links to the whole: an item of a repository's content its ten newest versions
   under a head of their own and **All N tags** or **All N versions** to the package's page (R-UI-052,
   [Q-UI-1111](#q-ui-1111--an-opened-item-shows-its-ten-newest-versions-and-links-all-of-them)). An upstream package opened in a row of
@@ -11366,8 +11370,7 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
   ([Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-head-scrolls-with-it),
   [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)):
   - a boxed list of at most 24 rem with a frame above and below, inside no other box that scrolls: the trend's table of the
-    vulnerabilities (18 rem) and the usage history's table (24 rem), which stand in for charts at a fixed height, and the list box of a
-    virtual repository's members (8 to 20 rem), whose active option moves inside it;
+    vulnerabilities (18 rem) and the usage history's table (24 rem), which stand in for charts at a fixed height;
   - a navigation column that sticks beside the page, at most as high as the panel's view: the manual's contents (R-UI-050) and the
     tree of a collection's documentation (R-UI-060), in their two-column forms;
   - an overlay (a dialog's body, a drawer's body, a menu, a field's suggestions), one scroll per overlay: a box inside it is as tall as
@@ -38788,21 +38791,23 @@ flowchart LR
 **Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031; [remote-curation.md](remote-curation.md)
 R-CUR-009.
 
-### Q-UI-2015 · A screen knows a format without package names by its descriptor's pattern subject and remote class
+### Q-UI-2015 · A screen knows a format without package names by its descriptor's packageNames
 
-Status: **Decided by the development agent** on 2026-12-12 (GN-3) — selected from the options below; it stands until the owner objects.
-Built: `withoutPackageNames` of [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts).
+Status: **Decided by the development agent** on 2026-12-12 (GN-3, revised by GN-4) — selected from the options below; it stands until
+the owner objects. Built: `packageNames` of `FormatDescriptor` (`ListFormats` of
+[repositories_api.go](../../internal/api/v1/repositories_api.go), unit `TestR_GENERIC_001_TheDescriptorSaysWhetherTheFormatHasPackageNames`),
+read by `withoutPackageNames` of [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts).
 
-Context: the server's catalog has `PackageNames` (Q-REPO-545); the API's `FormatDescriptor` does not carry it. The screens of a remote
-without package names (the test's **Try a file**, the delivery section, the tab Upstream, the flag of R-GENERIC-033) need to know it.
+Context: the screens of a remote without package names (the test's **Try a file**, the delivery section, the tabs Upstream and
+Downloads, the flag of R-GENERIC-033) need to know the catalog's `PackageNames` (Q-REPO-545).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Derived: `patternSubject` `path` and the class `remote` (chosen) | No API change while `api/openapi.yaml` is in other work; true of every format today (generic; ClamAV's definitions have no remote) | Two facts standing in for a third; a future format with path patterns and package names would need (b) |
-| (b) A field `packageNames` of `FormatDescriptor` | The server's fact itself | A change of the API's schema in this package |
+| (a) Derived: `patternSubject` `path` and the class `remote` | No change of the API | Two facts standing in for a third; a format with path patterns and package names would be taken for one without |
+| (b) A member `packageNames` of `FormatDescriptor` (chosen) | The server's fact itself, one read | — |
 
-**Choice:** (a) now; (b) is the better end and replaces it when the API's schema is next changed. **Applied in the spec:**
-[formats/generic.md](formats/generic.md) R-GENERIC-031.
+**Choice:** (b); GN-3 had built (a) while the API's schema was in other work. **Applied in the spec:**
+[formats/generic.md](formats/generic.md) R-GENERIC-001, R-GENERIC-031.
 
 ### Q-UI-2016 · A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu
 
@@ -38853,6 +38858,43 @@ web interface (npm, NuGet, Ansible Galaxy). The yank is the format's `Yanker`, w
 | (c) Offer the act for every format and show the `409` | Nothing to keep | An act a person cannot use, on every version of every format |
 
 **Choice:** (a). **Applied in the spec:** R-API-085; `FormatDescriptor.yanks` of [openapi.yaml](../../api/openapi.yaml).
+
+### Q-UI-2020 · The member picker's lists grow the page, and its buttons stick beside them
+
+Status: **Decided by the development agent** on 2026-12-12 (GN-4) — selected from the options below; it stands until the owner objects.
+Built: the styles of [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts), on the creation form and the section
+**Members** of the settings; web unit `R-UI-215` of [virtual-members.spec.ts](../../web/src/app/features/repositories/virtual-members.spec.ts).
+
+Context: the picker's list boxes scrolled inside 8 to 20 rem, an exception of R-UI-215 for a short list. A generic virtual repository
+offers the repositories of every format and the registries of every format (Q-UI-2010): its list is long, and a list that fills the
+screen gets no second scrollbar (the owner, 2026-11-25).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every list grows the page; beside each other, the buttons stick at the top of the view while the lists scroll past; under 40 rem of the picker's width the lists stand one under the other with the buttons in a row between them (chosen) | One scrollbar; Add stays in reach of an option picked low in a long list; the search narrows the list (Q-UI-2010) | A long page while a project has many repositories |
+| (b) The first ten available, **Show all N** grows the rest | A short page | One more act before a repository the search would find anyway; two lists that hide part of themselves |
+| (c) The framed box of 20 rem as before | Nothing to build | The second scrollbar R-UI-215 refuses for a list that fills the screen |
+
+**Choice:** (a). **Applied in the spec:** R-UI-022, R-UI-215.
+
+### Q-UI-2021 · The tab Downloads of a remote without package names holds the queue alone
+
+Status: **Decided by the development agent** on 2026-12-12 (GN-4) — selected from the options below; it stands until the owner objects.
+Built: `byPath` of [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts); web unit
+`R-GENERIC-031` of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts).
+
+Context: such a remote has no download ahead, no bulk and no sync: each answers `422 not_applicable` (Q-REPO-545). Its queue still holds
+rows: the files it fetches in the background after a client's `HEAD` (R-REPO-065) and the fetches of clients that failed, each named by
+the file's path (R-CUR-011).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tab with the queue alone: its sentence names the background fetches and the failed ones, the column **File**, the filters by state and failure class, **Retry**; no syncs, no bulks, neither read (chosen) | A failed fetch is seen with its cause, as on every remote; nothing offered that would answer `422` | — |
+| (b) No tab Downloads | One tab less | A client's failed fetch and its cause seen nowhere; the strip's `Downloads · 2 failed` gone |
+| (c) The tab of a format with packages | Nothing to build | Sentences about downloads ahead and syncs such a remote cannot have |
+
+**Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031;
+[remote-curation.md](remote-curation.md) R-CUR-018.
 
 ## What this does not cover
 

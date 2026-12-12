@@ -5,7 +5,7 @@ import { ApiError } from '../../../api/problem';
 import { RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { SessionApi } from '../../../api/session-api';
-import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
+import { FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeSessionApi } from '../../../api/testing/fakes';
 import { FakeRemoteDownloadsApi, downloadBulk, downloadFailure, downloadLimit, downloadRow, downloadSync } from '../../../api/testing/fakes-remote-downloads';
 import { LIVE_SLOW_MS } from '../../../core/live-refresh';
@@ -22,6 +22,7 @@ function setVisibility(state: 'visible' | 'hidden'): void {
 }
 const REMOTE = { key: 'npmjs', project: 'web', class: 'remote', format: 'npm', description: '', remote: { url: 'https://registry.npmjs.org', cacheFillAction: 'read' } };
 const LOCAL = { key: 'npm-local', project: 'web', class: 'local', format: 'npm', description: '' };
+const GENERIC_REMOTE = { key: 'github', project: 'web', class: 'remote', format: 'generic', description: '', remote: { url: 'https://github.com/', cacheFillAction: 'read' } };
 
 /** The queue of the cases: one row in each state and of each origin the tab words differently. */
 function queue(fake: FakeRemoteDownloadsApi): void {
@@ -719,15 +720,19 @@ describe('The downloads a remote repository keeps in sync', () => {
 });
 
 describe('The tab strip of a remote repository', () => {
-  async function page(repo: object, options: { anonymous?: boolean; tab?: 'content' | 'downloads'; failed?: number } = {}) {
+  async function page(
+    repo: object,
+    options: { anonymous?: boolean; tab?: 'content' | 'downloads'; failed?: number; rows?: (fake: FakeRemoteDownloadsApi) => void } = {},
+  ) {
     const r = await renderScreen(RepositoryContent, {
       inputs: { project: 'web', key: (repo as { key: string }).key, ...(options.tab ? { tab: options.tab } : {}) },
       setup: (get) => {
         const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
         catalog.repositories = [...catalog.repositories, repo as never];
-        catalog.formatsResult = [PACKAGE_FORMAT];
+        catalog.formatsResult = [PACKAGE_FORMAT, GENERIC_FORMAT];
         const downloads = get(RemoteDownloadsApi) as FakeRemoteDownloadsApi;
         downloads.counts = { waiting: 0, running: 0, failed: options.failed ?? 0, done: 3 };
+        options.rows?.(downloads);
         if (options.anonymous) (get(SessionApi) as FakeSessionApi).whoamiResult = new ApiError(401, { code: 'unauthenticated', detail: 'no session' }, 'rid-401');
       },
     });
@@ -769,6 +774,26 @@ describe('The tab strip of a remote repository', () => {
     expect(links[2]!.getAttribute('aria-current')).toBe('page');
     expect(root.querySelector('quader-remote-downloads')).not.toBeNull();
     expect(root.querySelector('quader-repository-items')).toBeNull();
+  });
+
+  it('R-GENERIC-031 the tab Downloads of a remote without package names holds the queue alone, its rows named by the file; no bulk or sync is read', async () => {
+    const path = 'cli/cli/releases/download/v2.63.0/gh_2.63.0_linux_amd64.tar.gz';
+    const { root, get } = await page(GENERIC_REMOTE, {
+      tab: 'downloads',
+      rows: (fake) => {
+        fake.rows = [downloadRow({ id: 'r-file', name: path, version: '', origin: 'client', state: 'failed', attempts: 5, failure: downloadFailure() })];
+      },
+    });
+    const tab = root.querySelector<HTMLElement>('quader-remote-downloads')!;
+    expect(text(tab.querySelector('.downloads-note')!)).toBe(
+      'The files this repository fetches in the background after a client asked for them, and the fetches of clients that failed, with their cause.',
+    );
+    expect(text(tab.querySelector('[data-testid="download-rows"] thead th')!)).toBe('File');
+    expect(text(rowOf(tab, path))).toContain('Client');
+    expect(tab.querySelector('[data-testid="download-syncs"], [data-testid="download-bulks"]')).toBeNull();
+    const calls = (get(RemoteDownloadsApi) as FakeRemoteDownloadsApi).calls;
+    expect(calls.filter((c) => c.startsWith('bulks ') || c.startsWith('syncs '))).toEqual([]);
+    await expectAccessible(root);
   });
 
   it('R-CUR-018 a local repository has no tab Downloads, and the address of its tab Downloads leads to its content', async () => {

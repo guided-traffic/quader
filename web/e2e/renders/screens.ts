@@ -140,7 +140,7 @@ import {
 } from './bastions';
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
-import { debDownloadsWalk, downloadsWalk } from './downloads';
+import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { runningJob } from './job-units';
@@ -4494,6 +4494,7 @@ export const screens: readonly Screen[] = [
   // merged root and folder, each entry with the member it comes from (Q-UI-2011); the setup of each.
   { id: 'repository-generic-remote-files', path: `${P}/repositories/${genericClasses.remote}/files/${genericClasses.folder}`, kinds: all, de: ['plain'] },
   { id: 'repository-generic-remote-upstream', path: `${P}/repositories/${genericClasses.remote}/upstream`, kinds: all, walk: genericUpstreamWalk, de: ['power'] },
+  { id: 'repository-generic-remote-downloads', path: `${P}/repositories/${genericClasses.remote}/downloads`, kinds: ['power'], walk: genericDownloadsWalk, de: true },
   { id: 'repository-settings-generic-remote', path: `${P}/repositories/${genericClasses.remote}/settings`, kinds: owners, walk: allSections, de: ['admin'] },
   { id: 'repository-generic-virtual', path: `${P}/repositories/${genericClasses.virtual}`, kinds: all, de: ['plain'] },
   { id: 'repository-generic-virtual-folder', path: `${P}/repositories/${genericClasses.virtual}/files/${genericClasses.folder}`, kinds: ['plain'] },

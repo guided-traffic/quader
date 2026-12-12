@@ -31,6 +31,8 @@ it from then on without asking the server again.
   (`*` within a folder or file name, `**` across folders). **Only what is allowed** fetches nothing no rule allows. There is no search, no
   request and no download ahead: a remote of files knows no packages. See
   [delivery rules](../administer/remote-repositories.md#delivery-of-a-remote-repository).
+- **What it fetched:** the tab **Downloads** lists the files fetched in the background after a client's `HEAD` and the fetches that
+  failed, each with its cause and **Retry**.
 - **A server in your network:** a generic remote refuses private addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and the
   others) unless **Upstream details** › **Reach private addresses** is on. Only a holder of `repositories:write-config` sets it, since
   the remote then reads any path a reader names below its URL.

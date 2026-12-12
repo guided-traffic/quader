@@ -1,4 +1,8 @@
-<p class="downloads-note" i18n="@@downloads.note">What this repository downloads ahead of its clients, and the fetches of clients that failed, with their cause.</p>
+@if (byPath()) {
+  <p class="downloads-note" i18n="@@downloads.note-files">The files this repository fetches in the background after a client asked for them, and the fetches of clients that failed, with their cause.</p>
+} @else {
+  <p class="downloads-note" i18n="@@downloads.note">What this repository downloads ahead of its clients, and the fetches of clients that failed, with their cause.</p>
+}
 
 @if (limit(); as l) {
   @if (limitText(); as sentence) {
@@ -6,7 +10,7 @@
   }
 }
 
-@if (bulkId() === null && name() === null) {
+@if (!byPath() && bulkId() === null && name() === null) {
   <quader-download-syncs
     [repository]="repository()"
     [manager]="manager()"

@@ -190,7 +190,7 @@ export class RepositoryContent {
   protected readonly classIcon = classIcon;
   protected readonly formatName = computed(() => this.descriptor()?.displayName ?? this.repository()?.format ?? '');
   protected readonly isGeneric = computed(() => this.repository()?.format === 'generic');
-  /** A remote of a format without package names: its tab Upstream holds the mode and the path rules alone (Q-UI-2012). */
+  /** A remote of a format without package names: its tab Upstream holds the mode and the path rules alone (Q-UI-2012), its tab Downloads the queue alone (Q-UI-2021). */
   protected readonly byPath = computed(() => withoutPackageNames(this.descriptor()));
   protected readonly scanned = computed(() => this.descriptor()?.vulnerabilityScanning ?? false);
   protected readonly shape = computed(() => contentShapeOf(this.repository()?.format ?? '', this.repository()?.class ?? ''));

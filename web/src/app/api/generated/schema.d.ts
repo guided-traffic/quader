@@ -17211,6 +17211,12 @@ export interface components {
             /** @enum {string} */
             patternSubject: "name" | "path";
             /**
+             * @description Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
+             *     of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
+             *     package (a package or version rule, a request, a download ahead, a sync); its upstream test takes a `path`.
+             */
+            packageNames: boolean;
+            /**
              * @description Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no
              *     path (Debian, the ClamAV definitions; R-AUTHZ-005, Q-AUTHZ-343): a grant, a token scope, a CI inline grant or an exposure
              *     rule refuses a path pattern that restricts on such a repository, and a form that edits one for a single repository does
@@ -34467,16 +34473,32 @@ export interface operations {
                      *           "name": "generic",
                      *           "displayName": "Generic",
                      *           "classes": [
-                     *             "local"
+                     *             "local",
+                     *             "remote",
+                     *             "virtual"
                      *           ],
-                     *           "clients": [],
+                     *           "clients": [
+                     *             {
+                     *               "id": "curl",
+                     *               "displayName": "curl"
+                     *             }
+                     *           ],
                      *           "layout": "generic",
                      *           "protocolBasePath": "/files/{project}/{key}/",
-                     *           "upstreamPresets": [],
-                     *           "defaultMetadataTtlSeconds": null,
+                     *           "upstreamPresets": [
+                     *             {
+                     *               "id": "github",
+                     *               "displayName": "GitHub releases",
+                     *               "url": "https://github.com/",
+                     *               "extraHosts": [],
+                     *               "default": true
+                     *             }
+                     *           ],
+                     *           "defaultMetadataTtlSeconds": 3600,
                      *           "defaultNotFoundTtlSeconds": 1800,
                      *           "defaultMaxArtifactBytes": null,
                      *           "patternSubject": "path",
+                     *           "packageNames": false,
                      *           "pathPatterns": true,
                      *           "priorityMembers": false,
                      *           "pinsAndClaims": false,

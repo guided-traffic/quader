@@ -177,6 +177,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   defaultNotFoundTtlSeconds: 1800,
   defaultMaxArtifactBytes: null,
   patternSubject: 'path',
+  packageNames: false,
   pathPatterns: true,
   priorityMembers: false,
   pinsAndClaims: false,
@@ -208,6 +209,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   defaultNotFoundTtlSeconds: null,
   defaultMaxArtifactBytes: null,
   patternSubject: 'path',
+  packageNames: true,
   pathPatterns: false,
   priorityMembers: false,
   pinsAndClaims: false,
@@ -323,6 +325,7 @@ export const PACKAGE_FORMAT: FormatDescriptor = {
   // The period the form's tests set themselves: none in the field until a test's defaults bring one.
   defaultMetadataTtlSeconds: null,
   patternSubject: 'name',
+  packageNames: true,
   pathPatterns: true,
   vulnerabilityScanning: true,
   yanks: false,
@@ -414,6 +417,7 @@ export const OCI_FORMAT: FormatDescriptor = {
   defaultMetadataTtlSeconds: 300,
   defaultNotFoundTtlSeconds: 300,
   patternSubject: 'name',
+  packageNames: true,
   pathPatterns: true,
   mirror: true,
 };
