@@ -510,7 +510,8 @@ var ceilingShapes = []struct {
 // `make test-performance` sets in the nightly run (Q-ARCH-220, Q-ARCH-250), and it
 // is the p99 of the CPU time of the deciding thread, not of the wall clock
 // (Q-EP-65); without the gate the p99 is logged. The race detector slows a
-// decision by an order of magnitude, so it enforces neither time.
+// decision by an order of magnitude, so it enforces neither time and logs them
+// from 100 decisions instead of 2,000.
 func TestR_EP_013_CeilingPerformance(t *testing.T) {
 	for _, shape := range ceilingShapes {
 		t.Run(shape.name, func(t *testing.T) {
@@ -519,7 +520,12 @@ func TestR_EP_013_CeilingPerformance(t *testing.T) {
 			if n := testing.AllocsPerRun(50, func() { e.Decide(ctx, sub, c) }); n > maxAllocsPerCeilingDecision {
 				t.Errorf("one Decide with %d rules allocates %.0f times, want at most %d", MaxExposureRules, n, maxAllocsPerCeilingDecision)
 			}
-			const n = 2000
+			n := 2000
+			if raceDetector {
+				// The race run holds no time, and the decisions run one after another on one goroutine: what it checks (the
+				// outcome, and the race detector the calls) the first of 2,000 identical decisions shows as well as the last.
+				n = 100
+			}
 			cpu, release := cputime.Thread()
 			defer release()
 			wall, onCPU := make([]time.Duration, 0, n), make([]time.Duration, 0, n)
