@@ -8,8 +8,8 @@
 //
 // The leaves names, version, chart and index read a chart's name, its version and its Chart.yaml and write an index; the archive is
 // read through internal/formats/chartarchive, which the format oci shares. This package holds the routes, the upload, the index and the
-// storage hooks over the data port (store.go) that internal/formatdata/helm implements. The local and the remote class are built
-// (remote.go); the virtual class is not.
+// storage hooks over the data port (store.go) that internal/formatdata/helm implements. The local, the remote (remote.go) and
+// the virtual class (virtual.go, handlers_virtual.go) are built.
 package helm
 
 import (

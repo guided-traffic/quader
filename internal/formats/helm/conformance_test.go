@@ -153,7 +153,6 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-HELM-017",
 			formattest.CheckWiki:  "no wiki content: a chart's README is inside its archive (R-HELM-001)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of helm and its push plugin are R-HELM-020's",
 		},
@@ -162,10 +161,12 @@ func conformance() formattest.Fixture {
 
 // TestR_HELM_001_Conformance runs the conformance kit over the format (R-HELM-001, R-ARCH-010): the routes and their examples, the
 // error shape, the crafted archives of check 6, the package rows of an upload, a removal and a restore, the view, and the class remote's
-// checks over an upstream index of three versions (R-HELM-013). Milliseconds to a second; chart archives of a few hundred bytes.
+// checks over an upstream index of three versions (R-HELM-013), and the virtual class's merge of check 5 over a local and a remote
+// member (R-HELM-017). Milliseconds to a second; chart archives of a few hundred bytes.
 func TestR_HELM_001_Conformance(t *testing.T) {
 	fx := conformance()
 	remoteConformance(&fx)
+	virtualConformance(&fx)
 	formattest.Run(t, New(), fx)
 }
 

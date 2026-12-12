@@ -6,7 +6,8 @@ the archive at `charts/<name>/<name>-<version>.tgz` beside its provenance file `
 once, and its row stays as the tombstone of a deleted one. `index.yaml` is rendered from the rows at the request (HELM-3), and
 `DELETE api/charts/<name>/<version>` removes a version with its `.prov`. A version's page reads its facts and the archive's README and
 values, and the platform deprecates a version (HELM-7). A remote repository reads its upstream's `index.yaml` once per fill into rows
-and serves Quader's index rendered from them (HELM-4, [below](#the-remote)). The class virtual and the screens come later. Four leaves
+and serves Quader's index rendered from them (HELM-4, [below](#the-remote)). A virtual repository merges its members' rows into one
+index and sends uploads to its deploy target (HELM-6, [below](#the-virtual)). The screens come later. Four leaves
 read a chart's name, its version and its `Chart.yaml` and
 write an index one way for the format, its data port and the remote's parse (HELM-1); they import nothing of the format host. The files
 come out of an archive through `internal/formats/chartarchive`, the reader the format `oci` shares (HELM-P2).
@@ -97,6 +98,32 @@ flowchart LR
   `probe_hint.go` as `Hint*` constants with the method `ProbeHint`, adds a search hint to `discover` and the API, and switches `Search`
   and `CatalogueCaps` over.
 
+## The virtual
+
+Helm's index is one document for the whole repository, so the format merges it in its handler from the members' rows, as the local and
+the remote render theirs, and declares `FirstMatch` to the platform (Q-HELM-35). `Merge` of the adapter is the same pick over member
+documents, for the kit's check 5.
+
+```mermaid
+flowchart LR
+  I["GET index.yaml"] --> PL["Resolver().Plan: members after<br/>claims, tier, position, fill right"]
+  PL --> RF["a remote the caller may fill:<br/>Remote().Metadata (fresh 600 s)"]
+  RF --> K{"reads every<br/>member whole?"}
+  K -->|yes| RC["key: members' ids, revisions,<br/>settings, rules → rendition;<br/>a hit's claim lines checked again"]
+  K -->|no| RN["render; ETag key + body digest"]
+  RC & RN --> PK["per member: IndexRows or<br/>RemoteIndexRows, KeepsAway per name,<br/>delivery rules → pick → PathsAllowed"]
+  F["GET charts/&lt;name&gt;/&lt;archive&gt;[.prov]"] --> W["first member that lists the version:<br/>local Items().Serve; remote Artifact<br/>or, without the fill right, Cached"]
+  U["POST api/charts, api/prov"] --> DT["dispatcher → deploy target<br/>(route of the class local)"]
+  X["DELETE api/charts/…"] --> N["handleDelete: 405"]
+```
+
+- **The claim lines.** A kept rendition starts with one line per decision of `KeepsAway` it made (`<member> <0|1> <name>`), then a NUL,
+  then the body. A hit asks the resolver again for each line, in memory; a claim set or dropped by hand, which raises no member's
+  revision, renders anew.
+- **A failing member** is left out with its stored versions, the index carries `Cache-Status: quader; detail=partial`, and it is not kept.
+- **A file** is served from the first member whose rows list the version, so it comes from the member whose entry the index took. When no
+  member lists it, each remote the caller may fill reads its index once (the engine's freshness applies) and the walk runs again.
+
 ## Files
 
 | File | Responsibility |
@@ -135,7 +162,8 @@ flowchart LR
 | [names_server.go](../../internal/formats/helm/names_server.go) | `ServesName`, the shadowing check over the rows (R-HELM-015, Q-HELM-20); `FillIndex`, the job's work |
 | [mirror.go](../../internal/formats/helm/mirror.go) | The mirror's `Lister` (R-HELM-016): `listing` and `names`, a chart's plan from its rows |
 | [formatdata/helm/remote_names.go](../../internal/formatdata/helm/remote_names.go) | The port's names, search and served queries ([queries/helm_remote_names.sql](../../internal/meta/postgres/queries/helm_remote_names.sql)); the job `helm-remote-index`, wired in [wire_helm_remote.go](../../internal/app/wire_helm_remote.go) |
-| [virtual.go](../../internal/formats/helm/virtual.go) | The class virtual's descriptor rows (HELM-6 adds the class) |
+| [virtual.go](../../internal/formats/helm/virtual.go) | The class virtual's descriptor rows and adapter (R-HELM-017): `FirstMatch`, `Merge`, `pick`, the first member per canonical version |
+| [handlers_virtual.go](../../internal/formats/helm/handlers_virtual.go) | The virtual's `index.yaml`: members, refresh, key, rendition with its claim lines, parts, read filter; its archives and `.prov` from the member that lists them |
 | [index/read.go](../../internal/formats/helm/index/read.go) | `Read`: an upstream index as Helm reads it, bounded (32 MiB, 100,000 versions, a node budget), the entries Helm skips counted; `ReadCost` |
 | [chart/reader.go](../../internal/formats/helm/chart/reader.go) | The walk `Read` uses: maps, lists, text and an entry's fields in one pass, with the node budget's `ErrBudget` |
 | [formatdata/helm/remote.go](../../internal/formatdata/helm/remote.go) | The port over `helm_remote_entries` ([00251_helm_remote.sql](../../internal/meta/postgres/migrations/00251_helm_remote.sql), [queries/helm_remote.sql](../../internal/meta/postgres/queries/helm_remote.sql)); `PurgeRemoteCaches` |
@@ -175,6 +203,8 @@ All three cascade with their repository and are purged with a retired one (`upst
 | the kit's remote checks 4, 22, 23, 24 and 28 in `TestR_HELM_001_Conformance` ([remote_conformance_test.go](../../internal/formats/helm/remote_conformance_test.go)) | kit, the same index and archives | part of its 0.11 |
 | `TestR_HELM_014_*`, `TestR_HELM_015_*`, `TestR_HELM_016_*`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill` of `helm` ([remote_names_test.go](../../internal/formats/helm/remote_names_test.go)) | unit over the twin ([remote_names_mem_test.go](../../internal/formats/helm/remote_names_mem_test.go)); an index of about 900 bytes, answers of a few hundred bytes | under 0.01 each |
 | `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, five remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), eleven versions of about 300 bytes on three host names, about 45 requests | 3.4 to 3.5 warm, 10.1 on a cold first run; HELM-5's five cases 0.6 to 1.3 of it |
+| `TestR_HELM_017_*`, `TestR_HELM_018_*`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository` of `helm`; the kit's check 5 ([virtual_test.go](../../internal/formats/helm/virtual_test.go)) | unit over fakes of the port and the resolver: three members, seven rows; the kit over the twin, two members | under 0.01 each; part of the kit's 0.11 |
+| `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads` of [helmvirtual](../../test/integration/helmvirtual/) | integration, one installation, a replica that publishes the local member's first versions and one for the tests, a local and a remote over the stub, two virtuals, eight archives of about 300 bytes (four on the stub), about 15 requests | 3.1 (4.0 the package) |
 
 `go test ./internal/formats/helm/index/ -run Golden -update` writes the golden index again. `go run
 ./test/integration/helmlocal/testdata/gen.go` makes the signed fixture again with a new key. The cases of Helm's YAML reading are what

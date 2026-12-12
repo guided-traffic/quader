@@ -14208,10 +14208,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-32 questions on [spec/formats/helm.md](spec/formats/helm.md).
+33 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 32 questions</summary>
+<summary>Q-HELM: 33 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14247,6 +14247,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-32](spec/formats/helm.md#q-helm-32--the-platforms-deprecation-is-the-flag-deprecated-of-the-facts-the-index-writes) | The platform's deprecation is the flag `deprecated` of the facts the index writes | Decided by the development agent on 2026-12-12 | (a) `deprecated: true` set in or removed from `helm_versions.chart` | — |
 | [Q-HELM-33](spec/formats/helm.md#q-helm-33--the-hint-and-the-search-are-switched-on-with-the-screens-sentences) | The hint and the search are switched on with the screen's sentences | Decided by the development agent on 2026-12-12 | (a) HELM-5 builds and tests the reading of an answer and the search over the rows; HELM-8 adds the codes to the API, `ProbeHinter` and `Search` with the sentences | — |
 | [Q-HELM-34](spec/formats/helm.md#q-helm-34--a-row-a-concurrent-fill-changed-is-written-without-its-sum) | A row a concurrent fill changed is written without its sum | Decided by the development agent on 2026-12-12 | (a) `OnFill` writes a row whose map rows its own fill did not prepare with an empty sum, so the next fill sees it changed and records the address | — |
+| [Q-HELM-35](spec/formats/helm.md#q-helm-35--a-virtual-index-is-merged-by-the-format-from-its-members-rows-and-its-rendition-is-checked-against-the-claims-it-decided) | A virtual index is merged by the format from its members' rows, and its rendition is checked against the claims it decided | Decided by the development agent on 2026-12-12 | (a) The handler merges the members' rows; the rendition is keyed by each member's id, tier, fill right, revision, settings and delivery rules and carries the claim decisions it was rendered under, which a hit evaluates again in memory | — |
 
 </details>
 

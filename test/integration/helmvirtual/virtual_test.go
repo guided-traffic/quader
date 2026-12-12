@@ -1,0 +1,133 @@
+//go:build integration
+
+package helmvirtual
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/test/helmstub"
+)
+
+// digest12 is the first twelve characters of an archive's SHA-256, as readIndex lists them.
+func digest12(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])[:12]
+}
+
+// TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads: one stack, a local member and a remote member of the stub, in steps
+// that build on each other (R-HELM-017, R-HELM-018).
+//
+//   - An upload through the virtual repository, the push plugin's form to <virtual>api/charts, lands in its deploy target; without a
+//     target it is 405, and a removal through the virtual repository is 405.
+//   - The merged index names the virtual repository's path as contextPath and only relative URLs; tiny, in both members, lists the
+//     local's 1.0.0 with the local's digest, the uploaded 1.5.0 and the remote's 2.0.0 and 3.0.0; acme-app, which the local member
+//     claims, lists the local's 0.1.0 alone and not the stub's 99.0.0.
+//   - tiny 1.0.0 is the local member's archive, tiny 2.0.0 the remote's, fetched once from the CDN host the index names.
+//   - carol, who may not fill the remote, sees of it only what it stored: 2.0.0 and not 3.0.0, and gets 2.0.0 from its cache.
+//
+// Integration, archives of about 300 bytes, about four seconds with the stack's start.
+func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing.T) {
+	localTiny, localAcme := chart(t, "tiny", "1.0.0", "the local tiny"), chart(t, "acme-app", "0.1.0", "the local acme-app")
+	uploaded := chart(t, "tiny", "1.5.0", "tiny through the virtual repository")
+	e := newEnv(t, map[string][]byte{"tiny-1.0.0.tgz": localTiny, "acme-app-0.1.0.tgz": localAcme})
+	upstream := map[string][]byte{
+		"tiny 1.0.0": chart(t, "tiny", "1.0.0", "the stub's tiny 1.0.0"), "tiny 2.0.0": chart(t, "tiny", "2.0.0", "the stub's tiny 2.0.0"),
+		"tiny 3.0.0": chart(t, "tiny", "3.0.0", "the stub's tiny 3.0.0"), "acme-app 99.0.0": chart(t, "acme-app", "99.0.0", "a public acme-app"),
+	}
+	e.stub.SetCharts(dir,
+		helmstub.Chart{Name: "acme-app", Version: "99.0.0", Body: upstream["acme-app 99.0.0"]},
+		helmstub.Chart{Name: "tiny", Version: "1.0.0", Body: upstream["tiny 1.0.0"]},
+		helmstub.Chart{Name: "tiny", Version: "2.0.0", Body: upstream["tiny 2.0.0"], Host: helmstub.CDNHost},
+		helmstub.Chart{Name: "tiny", Version: "3.0.0", Body: upstream["tiny 3.0.0"]},
+	)
+
+	t.Run("an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
+		if a := e.push(all, "tiny-1.5.0.tgz", uploaded); a.Status != http.StatusCreated || string(a.Body) != `{"saved":true}` {
+			t.Fatalf("the upload of tiny 1.5.0: %d %s, want 201 {\"saved\":true}", a.Status, a.Body)
+		}
+		if n := e.items(local, "charts/tiny/tiny-1.5.0.tgz"); n != 1 {
+			t.Errorf("the deploy target holds %d items of tiny 1.5.0, want 1", n)
+		}
+		if n := e.items(all, "charts/tiny/tiny-1.5.0.tgz"); n != 0 {
+			t.Errorf("the virtual repository holds %d items of its own, want none", n)
+		}
+		a := e.push(readOnly, "tiny-1.2.0.tgz", chart(t, "tiny", "1.2.0", "no target"))
+		if a.Status != http.StatusMethodNotAllowed || !strings.Contains(string(a.Body), `"error"`) {
+			t.Errorf("an upload without a deploy target: %d %s, want 405 in ChartMuseum's shape", a.Status, a.Body)
+		}
+		if a := e.send(http.MethodDelete, all, "api/charts/tiny/1.0.0", e.admin, "", nil); a.Status != http.StatusMethodNotAllowed {
+			t.Errorf("a removal through the virtual repository: %d %s, want 405", a.Status, a.Body)
+		}
+		if n := e.items(local, "charts/tiny/tiny-1.0.0.tgz"); n != 1 {
+			t.Errorf("after the refused removal the deploy target holds %d items of tiny 1.0.0, want 1", n)
+		}
+	})
+
+	t.Run("the index takes each version from the first member that has it", func(t *testing.T) {
+		got := readIndex(t, e.send(http.MethodGet, all, "index.yaml", e.admin, "", nil))
+		if got.contextPath != "/api/helm/"+project+"/"+all {
+			t.Errorf("contextPath is %q, want the virtual repository's path", got.contextPath)
+		}
+		want := map[string][]string{
+			"tiny": {
+				"3.0.0@" + digest12(upstream["tiny 3.0.0"]), "2.0.0@" + digest12(upstream["tiny 2.0.0"]), "1.5.0@" + digest12(uploaded),
+				"1.0.0@" + digest12(localTiny),
+			},
+			"acme-app": {"0.1.0@" + digest12(localAcme)},
+		}
+		for name, vs := range want {
+			if !slices.Equal(got.versions[name], vs) {
+				t.Errorf("%s lists %v, want %v", name, got.versions[name], vs)
+			}
+		}
+		if len(got.versions) != len(want) {
+			t.Errorf("the index lists %v, want %v", got.versions, want)
+		}
+	})
+
+	t.Run("an archive comes from the member whose entry the index took", func(t *testing.T) {
+		for _, c := range []struct {
+			version, member string
+			body            []byte
+		}{{"1.0.0", local, localTiny}, {"2.0.0", remote, upstream["tiny 2.0.0"]}} {
+			a := e.send(http.MethodGet, all, "charts/tiny/tiny-"+c.version+".tgz", e.admin, "", nil)
+			if a.Status != http.StatusOK || !bytes.Equal(a.Body, c.body) {
+				t.Fatalf("tiny %s: %d, %d bytes, want the %s member's %d", c.version, a.Status, len(a.Body), c.member, len(c.body))
+			}
+			if got := a.Header.Get("Quader-Resolved-From"); !strings.HasSuffix(got, "/"+c.member) {
+				t.Errorf("tiny %s was resolved from %q, want %s", c.version, got, c.member)
+			}
+		}
+		if n := e.requests(helmstub.KindArchive, "tiny-2.0.0.tgz"); n != 1 {
+			t.Errorf("the stub served tiny 2.0.0 %d times, want once", n)
+		}
+		if n := e.requests(helmstub.KindArchive, "tiny-1.0.0.tgz"); n != 0 {
+			t.Errorf("the stub served tiny 1.0.0 %d times, which the local member holds", n)
+		}
+	})
+
+	t.Run("a caller who may not fill the remote sees what it stored", func(t *testing.T) {
+		got := readIndex(t, e.send(http.MethodGet, all, "index.yaml", e.carol, "", nil))
+		want := []string{"2.0.0@" + digest12(upstream["tiny 2.0.0"]), "1.5.0@" + digest12(uploaded), "1.0.0@" + digest12(localTiny)}
+		if !slices.Equal(got.versions["tiny"], want) {
+			t.Errorf("carol's tiny lists %v, want %v: the stored 2.0.0 and not the listed 3.0.0", got.versions["tiny"], want)
+		}
+		before := e.requests(helmstub.KindArchive, ".tgz")
+		if a := e.send(http.MethodGet, all, "charts/tiny/tiny-2.0.0.tgz", e.carol, "", nil); a.Status != http.StatusOK ||
+			!bytes.Equal(a.Body, upstream["tiny 2.0.0"]) {
+			t.Errorf("carol's tiny 2.0.0: %d, want the remote's stored archive", a.Status)
+		}
+		if a := e.send(http.MethodGet, all, "charts/tiny/tiny-3.0.0.tgz", e.carol, "", nil); a.Status != http.StatusNotFound {
+			t.Errorf("carol's tiny 3.0.0: %d, want 404", a.Status)
+		}
+		if n := e.requests(helmstub.KindArchive, ".tgz") - before; n != 0 {
+			t.Errorf("carol's requests reached the stub %d times, want none", n)
+		}
+	})
+}

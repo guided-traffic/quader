@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), and the
 format with the class local, its upload (HELM-2), its index, provenance files and removal (HELM-3), and the class remote reading its
-upstream's index (HELM-4). Every requirement names the package of
+upstream's index (HELM-4), and the class virtual merging its members (HELM-6). Every requirement names the package of
 [helm-plan.md](../../projektplan/plans/helm-plan.md) that builds it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
@@ -86,7 +86,9 @@ the class remote with `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`, 
 and `DependencyRanges` ([dependencies.go](../../../internal/formats/helm/dependencies.go)), the kit's check 11 over five versions and six
 ranges; HELM-5: `upstreamPresets` ([presets.go](../../../internal/formats/helm/presets.go)), `probePath`, the `NameServer`
 ([names_server.go](../../../internal/formats/helm/names_server.go)) and the mirror's `Lister` ([mirror.go](../../../internal/formats/helm/mirror.go));
-the rest HELM-6 to HELM-8: the class virtual, `ProbeHinter` and `Search` with the screen's sentences (Q-HELM-33), `clients`).
+HELM-6: the class virtual and its adapter ([virtual.go](../../../internal/formats/helm/virtual.go)), `helm` among
+`VirtualFormatName` of the API, the kit's check 5 over a local and a remote member; the rest HELM-8: `ProbeHinter` and `Search` with
+the screen's sentences (Q-HELM-33), `clients`).
 
 The format `helm` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `pypi`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -138,11 +140,12 @@ Acceptance criteria:
 ### R-HELM-002 · The repository URL, the index and the archives
 Priority: **P1** · Covers: PKG-HELM-003
 
-Status: **Partly built** (HELM-2: [routes.go](../../../internal/formats/helm/routes.go) declares the six routes; the upload, an archive of
+Status: **Built** (HELM-2: [routes.go](../../../internal/formats/helm/routes.go) declares the six routes; the upload, an archive of
 a local repository (R-HELM-008), the error shape with the Basic challenge, `404` and `405`; integration
 `TestR_HELM_009_TheChartRepositoryAPI`; HELM-3: `index.yaml`, a provenance file, `api/prov` and the removal of a local repository;
 HELM-4: `index.yaml`, an archive and a provenance file of a remote ([handlers_remote.go](../../../internal/formats/helm/handlers_remote.go));
-the rest HELM-6: the routes of the virtual class).
+HELM-6: the routes of the virtual class ([handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go)), integration
+`TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
 
 The routes below `/api/helm/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -153,7 +156,7 @@ The routes below `/api/helm/{project}/{key}/`, mounted by the dispatcher as ever
 | `GET`, `HEAD` `charts/<name>/<archive>.prov` | `helm.prov.get` | all | its provenance file (R-HELM-008) |
 | `POST` `api/charts` | `helm.upload.chart` | local, virtual | an upload of a chart and its provenance file (R-HELM-009) |
 | `POST` `api/prov` | `helm.upload.prov` | local, virtual | an upload of a provenance file alone (R-HELM-009) |
-| `DELETE` `api/charts/<name>/<version>` | `helm.chart.delete` | local | a version's removal (R-HELM-012) |
+| `DELETE` `api/charts/<name>/<version>` | `helm.chart.delete` | local, virtual | a version's removal (R-HELM-012); `405` through a virtual (R-HELM-018) |
 
 - `helm repo add <alias> <repo>` takes the URL with or without its last slash; Helm asks `<repo>index.yaml` (Q-HELM-1).
 - Any other path answers `404`; a method a route does not take answers `405` with `Allow`. ChartMuseum's read API (`GET api/charts…`)
@@ -622,18 +625,36 @@ Acceptance criteria:
 ### R-HELM-017 · Virtual: the merged index
 Priority: **P1** · Covers: PKG-HELM-014
 
-Status: **Not built** (package HELM-6).
+Status: **Built** (HELM-6: the class and `Merge` of [virtual.go](../../../internal/formats/helm/virtual.go), the index, the rendition and
+the files of [handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go); unit
+`TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository`, the kit's
+check 5; integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
 
-- **Strategy `Merge`** (R-REPO-019): the virtual's index is the union of its members' charts; a version (canonical form) is taken from the
+```mermaid
+flowchart LR
+  C["helm repo update"] -->|index.yaml| V["virtual"]
+  V -->|"live rows"| L["local member"]
+  V -->|"entry rows, filled when stale<br/>(stored rows without the fill right)"| R["remote member"]
+  L & R --> M["claims, delivery rules, then per version<br/>the first member (tier, position)"]
+  M -->|"paths the caller reads"| I["index.yaml, relative URLs,<br/>contextPath of the virtual"]
+  A["GET charts/&lt;name&gt;/&lt;archive&gt;[.prov]"] -->|"the first member that lists the version"| L & R
+```
+
+- **The merge** (R-REPO-019): the virtual's index is the union of its members' charts; a version (canonical form) is taken from the
   first member that has it in the resolution order (tier, position) (Q-HELM-21), with that member's facts and digest. The merge reads the
-  members' rows, never a stored index's bytes.
+  members' rows, never a stored index's bytes: the format merges in its handler, and the strategy it declares to the platform is
+  `FirstMatch` (Q-HELM-35).
 - **Claims decide first**: a chart a local member holds is claimed (R-REPO-023), so no remote member is consulted for it and a public chart
   of the same name cannot add a higher version (dependency confusion). A chart no claim covers is merged over every member (H-3302).
-- A member that cannot answer (an upstream failing, the circuit open) is left out and the merge goes on (R-REPO-020); a remote that cannot
-  be read keeps listing what it stored (Q-REPO-494).
+- A member that cannot answer (an upstream failing, the circuit open) is left out with what it stored and the merge goes on (R-REPO-020,
+  Q-REPO-494); such an index carries `Cache-Status: quader; detail=partial` and is never kept.
 - A caller who may not fill a remote member's cache sees only that member's stored versions (R-AUTHZ-008); an entry whose path the caller
-  may not read in its member is left out (R-AUTHZ-009). The merge is kept per the members' revisions and the caller's compiled read.
-- Every URL is the virtual's own and relative (Q-HELM-6); an archive is served from the member whose entry the index took.
+  may not read in its member is left out (R-AUTHZ-009).
+- **Kept** as a local index is (Q-HELM-30): for a caller who reads every member whole, under the members, their revisions, settings and
+  delivery rules, with the claims the rendering decided, which a hit checks again (Q-HELM-35); a `304` costs a query per member. Any other
+  caller renders on every request (H-3321).
+- Every URL is the virtual's own and relative (Q-HELM-6); an archive and its `.prov` are served from the first member that lists the
+  version, the one whose entry the index took, with `Quader-Resolved-From`.
 - `serverInfo.contextPath` names the virtual repository's path (R-HELM-018).
 
 Acceptance criteria:
@@ -645,12 +666,15 @@ Acceptance criteria:
 ### R-HELM-018 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-HELM-014
 
-Status: **Not built** (package HELM-6).
+Status: **Built** (HELM-6: the dispatcher's redirect of the class local's routes (R-REPO-021) and the refusal of `DELETE` in
+[handlers_local.go](../../../internal/formats/helm/handlers_local.go); unit `TestR_HELM_018_ARemovalThroughAVirtualRepositoryIsRefused`;
+integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
 
 - `POST <virtual>api/charts` and `api/prov` go to the virtual's deploy target as an upload to that local repository, with the target's
   checks; without a target they answer `405` (R-REPO-021). The push plugin finds the virtual's `api/charts` through its index's
   `contextPath`, so one URL serves `helm repo add` and `helm cm-push`.
-- `DELETE` is not taken through a virtual repository (`405`).
+- `DELETE` is not taken through a virtual repository (`405`): its route is of the classes local and virtual, so the dispatcher does not
+  send it to the deploy target, and the handler refuses it.
 
 Acceptance criteria:
 
@@ -1278,6 +1302,18 @@ writes the entry's row and not its map rows. The next fill then finds the row's 
 
 **Choice:** (a). **Applied in the spec:** R-HELM-013.
 
+### Q-HELM-35 · A virtual index is merged by the format from its members' rows, and its rendition is checked against the claims it decided
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The handler merges the members' rows; the rendition is keyed by each member's id, tier, fill right, revision, settings and delivery rules and carries the claim decisions it was rendered under, which a hit evaluates again in memory (chosen) | No upstream index is parsed per request; a `304` costs a query per member; a claim set by hand, which raises no revision, takes effect at the next request | The format owns its merge; a kept rendition grows by a line per chart and member decided |
+| (b) Strategy `Merge` through the platform's merge of member documents | The platform's path | A local Helm repository keeps no document (Q-HELM-5), and a remote's is its upstream's index of up to 32 MiB, parsed again by every merge |
+| (c) The rendition keyed by the revisions alone | Simpler | A chart claimed by hand keeps the remote's versions in the kept index until a member changes |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-017.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1296,7 +1332,7 @@ team that judges a chart by its images' findings. A package that maps an image r
 ### H-3302 · A chart no claim covers is merged from every member
 
 Component: the virtual merge (R-HELM-017). Subject: an internal chart in a local repository whose claim is missing, because it was
-deleted or `autoClaim` is off, while a public chart of the same name exists upstream. Dormant until HELM-6 lands. The merged index lists
+deleted or `autoClaim` is off, while a public chart of the same name exists upstream. Live since HELM-6. The merged index lists
 the public versions too, and Helm installs the highest. What makes it real: a virtual repository over that local and a remote, and a
 chart name someone published upstream. A manual claim of the name (R-REPO-023) closes it.
 
@@ -1342,6 +1378,7 @@ trash's own cascade (R-STOR-022) closes it.
 
 ### H-3321 · A reader whose grant depends on the chart renders the whole index on every request
 
-Component: the local index (R-HELM-006, Q-HELM-30). Subject: a caller with path or package patterns. Live since HELM-3. Such a caller's
-index is not kept in the rendition cache, so each request, a `304` included, reads every live row and decides each archive's path. What
-makes it real: CI jobs with narrow grants polling a repository of many versions.
+Component: the local and the virtual index (R-HELM-006, R-HELM-017, Q-HELM-30). Subject: a caller with path or package patterns, and of
+a virtual repository a caller who does not read every member whole. Live since HELM-3, for a virtual since HELM-6. Such a caller's index
+is not kept in the rendition cache, so each request, a `304` included, reads every live row of every member and decides each archive's
+path. What makes it real: CI jobs with narrow grants polling a repository of many versions.

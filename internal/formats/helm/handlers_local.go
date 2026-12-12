@@ -45,8 +45,11 @@ const filterBatch = 512
 // revision's query alone. A caller whose read depends on the chart renders on every request, and its ETag is the key's with the body's
 // digest, so that it moves with what that caller sees and nothing else.
 func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return f.handleRemoteIndex(ctx, rq, w)
+	case formats.Virtual:
+		return f.handleVirtualIndex(ctx, rq, w)
 	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: fileIndex, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
@@ -309,8 +312,11 @@ func (f *Format) handleProv(ctx context.Context, rq *formats.Request, w http.Res
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return handleRemoteFile(ctx, rq, w, a, p)
+	case formats.Virtual:
+		return f.handleVirtualFile(ctx, rq, w, a, p)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: p})
 	if err != nil {
@@ -330,6 +336,11 @@ const deleted = `{"deleted":true}`
 // the version's tombstone and raises the revision (OnItemsRemoved), so that the next index on any replica drops it. A version the
 // repository does not hold live is 404; the answer of a removal is 200 `{"deleted": true}`.
 func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Virtual {
+		return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
+			"A virtual repository takes no removal: remove the version in the local repository that holds it.", errs.WithAllow(),
+			errs.WithExtension("repositoryClass", string(rq.Repo.Class)))
+	}
 	name, given := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
 	ver := canonical(given)
 	authorize := func(p string) error {

@@ -56,6 +56,11 @@ func (f *Format) buildRoutes() []formats.Route {
 		}
 		return r
 	}
+	// A removal through a virtual repository reaches the handler, which refuses it, instead of the dispatcher's redirect to the deploy target
+	// that every other write takes (R-HELM-018): the version an index shows may be another member's.
+	removal := route(routeChartDelete, http.MethodDelete, "/"+pathDeletePrefix+"{name}/{version}", formats.Delete, remove, matchDelete,
+		[]string{"api/charts/ingress-gateway/1.4.0", "api/charts/app/0.1.0+build.7"}, f.handleDelete)
+	removal.Classes = []formats.Class{formats.Local, formats.Virtual}
 	return []formats.Route{
 		route(routeIndexGet, http.MethodGet, "/"+fileIndex, formats.Computed, read, matchExact(fileIndex), []string{fileIndex},
 			f.handleIndex),
@@ -68,8 +73,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			[]string{pathUploadCharts}, f.handleUpload),
 		route(routeUploadProv, http.MethodPost, "/"+pathUploadProv, formats.Upload, deploy, matchExact(pathUploadProv),
 			[]string{pathUploadProv}, f.handleProvUpload),
-		route(routeChartDelete, http.MethodDelete, "/"+pathDeletePrefix+"{name}/{version}", formats.Delete, remove, matchDelete,
-			[]string{"api/charts/ingress-gateway/1.4.0", "api/charts/app/0.1.0+build.7"}, f.handleDelete),
+		removal,
 	}
 }
 
@@ -90,8 +94,11 @@ func (f *Format) handleArchive(ctx context.Context, rq *formats.Request, w http.
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		return handleRemoteFile(ctx, rq, w, a, p)
+	case formats.Virtual:
+		return f.handleVirtualFile(ctx, rq, w, a, p)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: p})
 	if err != nil {
