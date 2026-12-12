@@ -2408,9 +2408,24 @@ Priority: **MVP** · Covers: ART-027, ART-001
 ```
 
 Folders return `kind: "folder"`, `explicit`, timestamps and the URL of their listing; they do not
-embed their children (R-STOR-017). Through a virtual repository the item of the serving member
-is returned with an additional `resolvedFrom` repository key, a key of the same project (virtual members are repositories of the virtual repository's project). Permission: `read`. Errors: `400`
+embed their children (R-STOR-017). Through a virtual repository the item of the serving member is returned, for every format: the local
+members in member order, then the remote members' stored items, as R-REPO-019's tiers (a) and (b) find a file, and no upstream is asked.
+A member the caller may not read, or whose patterns or the caller's path grants leave the path out, is passed over without a word
+(R-AUTHZ-017). The answer's `repository` and URLs are the member's, and `resolvedFrom` names it as `Quader-Resolved-From` does: its key,
+or `upstream/<key>` for a member of the project `upstream`. Built: `servingMember` of
+[properties.go](../../internal/files/properties.go) in `ItemInfo` of [children.go](../../internal/files/children.go); unit
+`TestR_STOR_016_TheItemThroughAVirtualRepositoryIsTheServingMembers`, integration
+`TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat` (area `genericvirtual`). Permission: `read`. Errors: `400`
 malformed path; `401`; `403`; `404`.
+
+```mermaid
+flowchart LR
+  Q["GET …/virtual/items?path=p"] --> A["(a) local members, in order:<br/>readable item at p?"]
+  A -- no --> B["(b) remote members' stored items,<br/>in order"]
+  B -- no --> N["404"]
+  A -- yes --> I["the member's item<br/>+ resolvedFrom"]
+  B -- yes --> I
+```
 
 Acceptance criteria:
 
@@ -2443,7 +2458,9 @@ Priority: **P1** · Covers: ART-028, ART-042
   built: `mergedChildren` of [children_merged.go](../../internal/files/children_merged.go)): the union of the same folder of each member the
   caller may read, a name once from the member that would serve it (local members' items, then remote members' stored items, each in
   member order), each entry with `resolvedFrom`; pages in the byte order of the path, the cursor the last path, or the member's sealed
-  position where a member's page ended at the scan limit on a row the caller may not read (Q-STOR-62). A virtual repository of another
+  position where a member's page ended at the scan limit on a row the caller may not read (Q-STOR-62). Such a folder asked without its
+  slash is `301` to the listing (Q-STOR-21) when no member serves a file of that name and a member the caller may list holds the folder
+  ([formats/generic.md](formats/generic.md) R-GENERIC-029). A virtual repository of another
   format lists the items it holds itself, which only a job-built index makes (R-ARCH-012 item 2).
 
 Permission: `read` on the folder; entries the caller cannot read are omitted.

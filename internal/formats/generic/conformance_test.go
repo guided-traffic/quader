@@ -48,10 +48,10 @@ func stored(paths ...string) func(h *formattest.Host) error {
 	}
 }
 
-// conformance is the fixture of the generic format: the one route of its remote class (R-GENERIC-020), and no package names, so the
-// checks that hold a package and its versions do not apply. A local repository has no route; /files/ serves it and its own tests hold
-// it (Q-GENERIC-7, R-GENERIC-002). Every skip carries its reason, and the kit refuses a skip the format contradicts, so a generic
-// virtual class (R-GENERIC-010) cannot keep passing without a fixture.
+// conformance is the fixture of the generic format: the one route of its remote and virtual class (R-GENERIC-020), and no package
+// names, so the checks that hold a package and its versions do not apply. A local repository has no route; /files/ serves it and its own
+// tests hold it (Q-GENERIC-7, R-GENERIC-002). A virtual repository's walk over members of every format is the platform's, held by the
+// integration area genericvirtual. Every skip carries its reason, and the kit refuses a skip the format contradicts.
 func conformance(t testing.TB) formattest.Fixture {
 	return formattest.Fixture{
 		Rejects: []string{"a/../b.bin", "folder/%2e%2e/file", "file.bin%00"},
@@ -82,7 +82,7 @@ func conformance(t testing.TB) formattest.Fixture {
 		Signatures:  signatureCases(t),
 		GateCases:   gateCases(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge:         "no virtual adapter: a virtual repository of /files/ decides each member by its own format (R-GENERIC-010)",
+			formattest.CheckMerge:         "nothing is merged: a virtual repository serves every path from one member, decided by its own format (R-GENERIC-010)",
 			formattest.CheckInspect:       "Inspect reads no archive: an upload is an opaque file, and the remote adapter reads no answer it fills",
 			formattest.CheckRevision:      "no package rows: the format writes none and keeps no hook",
 			formattest.CheckNames:         "no package names",

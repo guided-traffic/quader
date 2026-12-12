@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -48,7 +49,7 @@ func (d *Dispatcher) ServeDeploy(w http.ResponseWriter, r *http.Request, key qna
 		}
 		return answer(w, rq.Request, rq.Repo.Name, out)
 	}
-	d.serveRoute(w, r, filesShaped{f}, key, false, routed{route: &route, escaped: rest, cleaned: cleaned, toTarget: id != repo.Format})
+	d.serveRoute(w, r, filesShaped{Format: f}, key, false, routed{route: &route, escaped: rest, cleaned: cleaned, toTarget: id != repo.Format})
 	return true
 }
 
@@ -77,10 +78,17 @@ func rawDeployRoute(id formats.ID) formats.Route {
 
 // filesShaped is a format whose errors are rendered in the shape of the files API, a problem body: a deploy through /files/ is a
 // request of the files family, whatever format serves it.
-type filesShaped struct{ formats.Format }
+type filesShaped struct {
+	formats.Format
+	// folder answers a read the format found nothing for when its path names a folder ([Folder]); nil for a write.
+	folder Folder
+}
 
-// WriteError implements formats.Format.
-func (filesShaped) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+// WriteError implements formats.Format: a read's 404 whose path names a folder the caller may list is the folder's redirect.
+func (f filesShaped) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	if f.folder != nil && errs.KindOf(err) == errs.NotFound && f.folder(w, r) {
+		return
+	}
 	httpserver.Problem(w, r, err)
 }
 

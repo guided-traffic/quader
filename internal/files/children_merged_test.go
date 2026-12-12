@@ -36,7 +36,7 @@ func (s *treeStore) Live(_ context.Context, ref items.RepoRef, path string) (ite
 			if strings.HasSuffix(p, "/") {
 				kind = items.KindFolder
 			}
-			return items.Item{Path: path, Kind: kind}, true, nil
+			return items.Item{Repository: ref.Name, Path: path, Kind: kind}, true, nil
 		}
 	}
 	return items.Item{}, false, nil

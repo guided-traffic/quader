@@ -195,7 +195,7 @@ func TestR_API_053_TheGuideOfAFormat(t *testing.T) {
 		"/api/v1/formats/npm/guide?class=local&client=bun":            400,
 		"/api/v1/formats/generic/guide?class=local&client=curl":       200,
 		"/api/v1/formats/generic/guide?class=remote&client=curl":      200,
-		"/api/v1/formats/generic/guide?class=virtual&client=curl":     400,
+		"/api/v1/formats/generic/guide?class=virtual&client=curl":     200,
 		"/api/v1/formats/generic/guide?class=local&client=npm":        400,
 		"/api/v1/projects/it/repositories/files/guide?client=curl":    200,
 		"/api/v1/projects/it/repositories/files/guide?client=npm":     400,

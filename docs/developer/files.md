@@ -44,9 +44,9 @@ quotas are P1.
 | [files/files.go](../../internal/files/files.go) | `Service`, `Options`, `Caller` (`Access`, `Subject`, `Actor`, `Source`, `Recheck`), the `Access` and `Items` interfaces, `decide` and `coordinate` (with the format's package and version), `recorder` (the `Extra` that records the allowed write), `locate` and `target.resolved` |
 | [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`); `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
 | [files/deploy.go](../../internal/files/deploy.go) | `Deploy`: the coarse check, a virtual repository's deploy target (`locateWrite`, `writtenTo`), admission, spool, the fine check (`overwrite`), the commit through `items.Store.Commit`, folder creation |
-| [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only), `Open`, `Served` |
+| [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only), `Open`, `Served`; `Folder`, whether a path the format's route did not serve is a folder of a virtual repository the caller may list (the raw handler's `301`, R-GENERIC-029) |
 | [files/sidecars.go](../../internal/files/sidecars.go), [sidecar](../../internal/sidecar/sidecar.go), [items/sidecars.go](../../internal/items/sidecars.go), [rawfiles/sidecar.go](../../internal/api/rawfiles/sidecar.go) | the checksum files beside a file (R-STOR-010): `sidecarRead` (a read `Stat` resolves where no item lives), `deploySidecar` and `applySidecars` (the pending declarations checked in a file's commit); the leaf `sidecar` (`Split`, `Body`, `Parse`, `Mismatch`, `MaxPending`); the store's `DeclareSidecar`, `ApplyPendingSidecars`, `SweepPendingSidecars` (the task `sidecar-sweep`, [wire_sidecars.go](../../internal/app/wire_sidecars.go)); the answers `serveSidecar` and `writeSidecar` |
-| [files/children.go](../../internal/files/children.go) | `ItemInfo`, `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
+| [files/children.go](../../internal/files/children.go) | `ItemInfo` (through a virtual repository the serving member's item, `servingMember` of [properties.go](../../internal/files/properties.go), R-STOR-016), `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
 | [files/children_merged.go](../../internal/files/children_merged.go) | the merged folder of a virtual repository whose format's protocol is `/files/` (`mergedChildren`, `listedMembers`, `mergePages`, `openMergedCursor`; Q-STOR-719) |
 | [files/delete.go](../../internal/files/delete.go) | `Delete`: the decisions, then `items.Store.Delete` with the subtree check as its callback and, in its `Extra`, the recorded write and the format's `CheckRemoval` |
 | [items/](../../internal/items/) | the store; see [items.md](items.md) |
@@ -245,7 +245,9 @@ back into a path with `ItemPathByID`, refusing a forged or foreign seal, an id o
 
 **The merged folder.** A virtual repository holds no items. When its format's protocol is `/files/` (`repository.AnyFormatMembers`),
 `Children` lists its members' folders merged (`mergedChildren`, [Q-STOR-719](../spec/storage.md#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged));
-`Stat` answers such a folder as one and leaves its 404 to the listing. A virtual repository of another format lists its own items.
+`Stat` answers such a folder as one and leaves its 404 to the listing. Asked without its slash, the format's route answers first; on its
+`404` the raw handler asks `Folder` and redirects to the listing when a member the caller may list holds the folder. A virtual repository
+of another format lists its own items.
 
 ```mermaid
 flowchart LR

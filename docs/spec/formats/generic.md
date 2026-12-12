@@ -2,10 +2,10 @@
 
 Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018, and the checksum files of R-GENERIC-019); the
 remote class is built (GN-1: R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; the format
-registers the classes `local` and `remote`, [generic.go](../../../internal/formats/generic/generic.go)). Specified on 2026-12-12 for block
-B's F1 and partly built: the remote's delivery rules by path and its connection test of a file (R-GENERIC-024, R-GENERIC-026), the private
-addresses (R-GENERIC-033) and the platform's part of the virtual class (R-GENERIC-010, R-GENERIC-027 to R-GENERIC-029); not built: the
-virtual class itself (R-GENERIC-030), the screens (R-GENERIC-031) and tests (R-GENERIC-032), in the packages GN-P4b, GN-2 and GN-3 of
+registers the classes `local`, `remote` and `virtual`, [generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (GN-2:
+R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)). Specified on 2026-12-12 for
+block B's F1 and partly built: the remote's delivery rules by path and its connection test of a file (R-GENERIC-024, R-GENERIC-026) and
+the private addresses (R-GENERIC-033); not built: the screens (R-GENERIC-031) and tests (R-GENERIC-032), in the packages GN-P4b and GN-3 of
 [generic-plan.md](../../projektplan/plans/generic-plan.md); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
 second layout and until then has only the value `generic`; R-GENERIC-013, which needs the remote class; and the search by pattern and
@@ -575,11 +575,12 @@ Acceptance criteria:
 ### R-GENERIC-020 · A remote and a virtual generic repository are served at `/files/` by the format's route
 Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
 
-Status: **Partly built**: the platform's hand-over is built (GN-P1): `Dispatcher.ServeFiles` of
+Status: **Built**: the platform's hand-over (GN-P1): `Dispatcher.ServeFiles` of
 [files_read.go](../../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
 [handler.go](../../../internal/api/rawfiles/handler.go), no prefix for a format whose protocol is `/files/`, and the fixture format
 `testformat.Files` ([files.go](../../../internal/formats/formattest/testformat/files.go)); the format's route `generic.get` of the class
-remote (GN-1, [routes.go](../../../internal/formats/generic/routes.go)). Not built: the class virtual of the route (GN-2).
+remote (GN-1, [routes.go](../../../internal/formats/generic/routes.go)) and of the class virtual (GN-2, `serveVirtual` of
+[virtual.go](../../../internal/formats/generic/virtual.go)); unit `TestR_GENERIC_020_OneRouteOfTheClassesRemoteAndVirtual`.
 
 The generic format's protocol is `/files/` (R-GENERIC-001). A local generic repository stays the files service's
 ([Q-GENERIC-7](#q-generic-7--the-generic-format-implements-the-contract-without-routes)); a remote or virtual one needs the remote engine
@@ -838,8 +839,11 @@ Acceptance criteria:
 ### R-GENERIC-010 · A generic virtual repository resolves a path over members of any format
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Partly built**: the platform's part (GN-P2): members of every format, each decided by its own, and `virtual.pinning` refused
-([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543). Not built: the format's virtual class and its handler (GN-2).
+Status: **Built**: the platform's part (GN-P2): members of every format, each decided by its own, and `virtual.pinning` refused
+([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543); the format's virtual class and its handler (GN-2,
+[virtual.go](../../../internal/formats/generic/virtual.go)), tier (c) through the member format's route (`filesRoute` of
+[formathost/virtual.go](../../../internal/formathost/virtual.go), [Q-GENERIC-46](#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route));
+unit `TestR_GENERIC_027_ARemoteMemberOfAFilesFormatIsFilledByItsRoute`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`.
 
 A generic virtual repository puts local and remote repositories of every format behind one address
 ([Q-GENERIC-5](#q-generic-5--a-generic-virtual-repository-accepts-members-of-every-format); the platform's rule
@@ -862,11 +866,14 @@ flowchart TB
   ([Q-GENERIC-33](#q-generic-33--no-pin-rule-and-no-claim-acts-in-a-generic-virtual-repository)).
 - **The answer** carries `Quader-Resolved-From: <member>` (R-REPO-019); the resolution explanation (`…/resolution?path=`) lists each
   member's decision as its own format makes it.
-- A `HEAD` of a file is a probe of the member that serves it (R-REPO-065, Q-REPO-367).
+- A `HEAD` of a file is a probe of the member that serves it (R-REPO-065, Q-REPO-367). A file tier (c) fills is fetched by the generic
+  remote member's own route, so a name that moves is asked first and the probe names its target (R-GENERIC-021, R-GENERIC-023,
+  [Q-GENERIC-46](#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 
 Acceptance criteria:
 
-- Integration (area `genericvirtual`, GN-2): `generic-all` of `web` with the members `generic-local` (generic), `npm-local` and
+- Integration (area `genericvirtual`, GN-2; a `HEAD` of a moving name through `generic-all` stores its target in `generic-remote` and never
+  the name): `generic-all` of `web` with the members `generic-local` (generic), `npm-local` and
   `generic-remote` (generic, counting stub): a file of `generic-local` and the tarball path of `npm-local` are served with their member in
   `Quader-Resolved-From`; a path only the stub has is fetched once through `generic-remote`; with the members reversed, a path in
   `generic-local` and in the stub is still served from `generic-local` (tier a) and the stub sees no request.
@@ -874,9 +881,11 @@ Acceptance criteria:
 ### R-GENERIC-027 · Virtual: a member of another format gives its stored files, under its own checks
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Partly built**: the platform's tiers (GN-P2): the route, the read, the serve check and the upstream tier per member format
+Status: **Built**: the platform's tiers (GN-P2): the route, the read, the serve check and the upstream tier per member format
 (`MemberDescriptors` and `tiers` of [formathost/virtual.go](../../../internal/formathost/virtual.go), `Descriptor.Members` of
-[internal/virtual](../../../internal/virtual/types.go)). Not built: the format's route through them and its acceptance criteria (GN-2).
+[internal/virtual](../../../internal/virtual/types.go)); the format's route through them (GN-2); integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`, unit
+`TestR_REPO_019_TheUpstreamTierAsksOnlyRemoteMembersOfTheFilesProtocol` and
+`TestR_REPO_017_TheBridgeDecidesEachMemberOfAFilesVirtualRepositoryByItsOwnFormat`.
 
 What a member of another format contributes is what `/files/` serves of it directly
 ([Q-GENERIC-29](#q-generic-29--a-member-of-another-format-gives-its-stored-files-only)):
@@ -897,19 +906,20 @@ What a member of another format contributes is what `/files/` serves of it direc
 Acceptance criteria:
 
 - Integration (`genericvirtual`): a caller whose grant on `npm-local` reads `@acme/*` only gets `404` for the tarball path of `left-pad`
-  through `generic-all`, and the explanation counts `npm-local` among the unreadable members; a version of `npm-local` that is tombstoned
-  answers `404` through `generic-all`; a path only the stub of an npm remote member could serve answers `404` and that stub sees no
-  request.
+  through `generic-all`, and the explanation counts `npm-local` among the unreadable members.
+- Unit (`internal/formathost`, `internal/virtual`): a member's stored item is checked by its own format's `ServeCheck` (a tombstoned
+  version answers `404`); a path only an npm remote member's upstream could serve answers `404` and that upstream is not asked. The
+  checks are the same for every member format, so they run once over fakes and not against a stub per format.
 
 ### R-GENERIC-028 · Virtual: a write goes to the deploy target
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Partly built**: the platform's write is built (GN-P3), for a virtual repository of every format: `writtenTo` of
+Status: **Built**: the platform's write (GN-P3), for a virtual repository of every format: `writtenTo` of
 [deploy.go](../../../internal/files/deploy.go), the target's format's hand-over in `writeFormat` of
 [dispatch/files.go](../../../internal/api/dispatch/files.go), `Location` from `DeployResult.Repo` in
 [handler.go](../../../internal/api/rawfiles/handler.go); shown with the fixture format `testformat.Files` and an npm target
-(`TestR_REPO_021_AWriteThroughAFilesVirtualRepositoryIsItsTargetsPublish` of the area `npm`). The acceptance case below needs a generic
-virtual repository (GN-2).
+(`TestR_REPO_021_AWriteThroughAFilesVirtualRepositoryIsItsTargetsPublish` of the area `npm`), and with a generic virtual repository
+(GN-2, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`).
 
 R-REPO-021 and storage.md R-STOR-007 already say it, for every format ([Q-GENERIC-30](#q-generic-30--a-write-through-the-virtual-is-the-deploy-targets-write)):
 
@@ -930,9 +940,12 @@ Acceptance criteria:
 ### R-GENERIC-029 · Virtual: a folder lists its members' folders merged
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Partly built**: the platform's merged listing (GN-P5): `mergedChildren` of
+Status: **Built**: the platform's merged listing (GN-P5): `mergedChildren` of
 [children_merged.go](../../../internal/files/children_merged.go), `resolvedFrom` of an entry in the JSON, the HTML index and the items
-listing. Not built: a generic virtual repository to list (GN-2) and its files view (GN-3).
+listing; a generic virtual repository to list and the redirect of a folder asked without its slash (GN-2, `Folder` of
+[download.go](../../../internal/files/download.go), the `folder` hand-back of `ServeFiles` in
+[files_read.go](../../../internal/api/dispatch/files_read.go)); unit `TestR_GENERIC_029_AFolderAskedWithoutItsSlash` and
+`TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`. Its files view is GN-3's.
 
 A folder of a generic virtual repository (`GET …/files/<p>/<virtual>/<folder>/`, the JSON and the HTML index, the files view) lists
 the union of the same folder of each member the caller may read ([Q-GENERIC-31](#q-generic-31--a-folder-of-the-virtual-lists-its-members-folders-merged),
@@ -944,6 +957,9 @@ storage.md Q-STOR-719):
   (R-GENERIC-018): a caller who reads an unlisted member only by its level lists none of its entries.
 - Pages are in the byte order of the path, as R-STOR-017's listing is; the cursor is the last path, and each page asks every readable
   member for the paths after it. `recursive=true` merges the members' subtrees alike.
+- **Without the slash**, `GET …/<virtual>/<folder>` is the format's route first: a member that serves a file of that name serves it.
+  Where none does and a member the caller may list holds the folder, the answer is `301` to `…/<folder>/`, as a local repository's
+  folder is redirected ([storage.md](../storage.md) Q-STOR-21); otherwise the route's `404` stands.
 
 Acceptance criteria:
 
@@ -954,17 +970,21 @@ Acceptance criteria:
 ### R-GENERIC-030 · Virtual: a checksum file comes from the member that serves its file
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Not built** (package GN-2).
+Status: **Built** (GN-2): `virtualChecksum` of [virtual.go](../../../internal/formats/generic/virtual.go); integration
+`TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`.
 
 A checksum file through a virtual repository is answered by the member that serves the file it belongs to, never by the first member
 that has a file of the checksum's name ([Q-GENERIC-32](#q-generic-32--a-checksum-file-through-the-virtual-comes-from-the-member-that-serves-its-file)):
 the virtual resolves `<file>`, then that member answers `<file>.sha256` as R-GENERIC-019 (local) or R-GENERIC-025 (remote) says. A
-checksum file whose file no member serves answers `404`.
+checksum file whose file no member serves answers `404`. Where no member has the file stored, the generic remote members the caller may
+fill are asked in member order, each answering as R-GENERIC-025 says, and the file itself is not fetched for it
+([Q-GENERIC-47](#q-generic-47--a-checksum-file-through-the-virtual-does-not-fetch-its-file)).
 
 Acceptance criteria:
 
 - Integration (`genericvirtual`): `t.bin` in `generic-local`, `t.bin` and `t.bin.sha256` at the stub of `generic-remote` listed after it:
-  `t.bin.sha256` through `generic-all` answers the digest of `generic-local`'s `t.bin`, and the stub sees no request for it.
+  `t.bin.sha256` through `generic-all` answers the digest of `generic-local`'s `t.bin`, and the stub sees no request for it; the checksum
+  of a file `generic-remote` stored is its digest, from `generic-remote`; a checksum file of a file no member has answers `404`.
 
 ## Screens and setup of the remote and the virtual class
 
@@ -1746,6 +1766,45 @@ under Q-GENERIC-23 alone the remote would keep the first answer (H-3231). GitHub
 
 **Choice:** (b). **Applied in the spec:** R-GENERIC-021, R-GENERIC-009's members, Q-GENERIC-23, H-3231.
 
+### Q-GENERIC-46 · A remote member of the `/files/` protocol is filled by its format's route
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-2, `filesRoute` of [formathost/virtual.go](../../../internal/formathost/virtual.go)).
+
+Context: tier (c) of R-REPO-019 fetched a member's file through the remote engine (`Remote().Artifact`) with the path as it stands. A
+generic remote's moving name (Q-GENERIC-42) is no file there: the engine answered `502` for `latest/x` through the virtual, and a `HEAD`
+handed the background download the name, which it could not fetch.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The member format's own route serves the read, with a request made for the member (chosen) | The member answers through the virtual exactly as at its own address: its names, its checksum files, its probe; no format's rule is repeated in the platform | Only for a format whose protocol is `/files/`: another format's path is no route of it (Q-GENERIC-29) |
+| (b) The virtual handler of the generic format resolves names before the tiers | Nothing changes in the platform | The generic format would walk the tiers a second time; a probe would still name the moving path |
+
+```mermaid
+flowchart LR
+  T["tier (c): remote member<br/>may fill"] --> Q{"member format's protocol<br/>is /files/ and its route<br/>matches the path?"}
+  Q -- yes --> R["the member format's route,<br/>request made for the member"]
+  Q -- no --> E["Remote().Artifact<br/>(as before)"]
+```
+
+**Choice:** (a). The decision rests on a fact of the catalogue (`Facts.ServedAtFiles`), so the platform names no format. **Applied in the
+spec:** R-GENERIC-010, R-GENERIC-023.
+
+### Q-GENERIC-47 · A checksum file through the virtual does not fetch its file
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-2, `virtualChecksum` of [virtual.go](../../../internal/formats/generic/virtual.go)).
+
+Context: Q-GENERIC-32 has the member that serves `<file>` answer `<file>.sha256`. When no member has `<file>` stored, finding the member
+that would serve it means tier (c), a download of the file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask the generic remote members the caller may fill in member order for the checksum file itself; a miss passes on (chosen) | No download of a file for its digest; the publisher's checksum file is what a script expects (R-GENERIC-025) | Where the first remote has the file and its upstream no checksum file, a later remote's checksum file answers, which may be of other bytes: a client that checks its download then fails, never passes falsely |
+| (b) Fetch the file through tier (c), then answer its member's checksum | The member is the one that serves it, whatever upstream has a checksum file | A checksum request downloads a whole file, possibly gigabytes |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-030.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1791,7 +1850,7 @@ it real: a remote whose clients fetch a path the upstream overwrites in place.
 Component: the generic virtual's tiers (R-GENERIC-027, Q-GENERIC-33; `routeAnyFormat` of
 [routing.go](../../../internal/repository/routing.go)). Subject: a file cached by a remote of another format under a
 package name that a `members` claim or a pin rule of that format's virtual repository routes to another member (R-REPO-023), for
-instance a public `@acme/util` an npm remote cached before `@acme/*` was claimed. Dormant until GN-2 lands. A claim and a pin rule are
+instance a public `@acme/util` an npm remote cached before `@acme/*` was claimed. Live since GN-2. A claim and a pin rule are
 the configuration of a virtual repository of their format, so they do not act in a generic one; a `global` claim acts at the remote itself
 and holds. What makes it real: a generic virtual repository over a remote of a format with claims, and a client that fetches the
 package's file by its path from the generic address.

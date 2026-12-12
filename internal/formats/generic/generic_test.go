@@ -13,8 +13,8 @@ func TestDescriptor(t *testing.T) {
 		if d.ID != "generic" || d.Layout != "generic" || d.ProtocolBasePath != "/files/{project}/{key}/" || d.PatternSubject != formats.SubjectPath {
 			t.Fatalf("descriptor = %+v", d)
 		}
-		if len(d.Classes) != 2 || d.Classes[0] != formats.Local || d.Classes[1] != formats.Remote {
-			t.Fatalf("classes = %v: the local and the remote class are implemented", d.Classes)
+		if len(d.Classes) != 3 || d.Classes[0] != formats.Local || d.Classes[1] != formats.Remote || d.Classes[2] != formats.Virtual {
+			t.Fatalf("classes = %v: the local, the remote and the virtual class are implemented", d.Classes)
 		}
 		if d.DefaultMetadataTTLSeconds == nil || *d.DefaultMetadataTTLSeconds != 3600 || d.DefaultNotFoundTTLSeconds == nil ||
 			*d.DefaultNotFoundTTLSeconds != 1800 || d.DefaultMaxArtifactBytes != nil {
@@ -50,14 +50,14 @@ func TestR_GENERIC_026_TheGitHubPreset(t *testing.T) {
 	}
 }
 
-// TestR_GENERIC_020_OneRouteOfTheClassRemote: the format's one route is a file's GET of the class remote, which the raw handler of
-// /files/ hands over; a local repository has none (Q-GENERIC-7, Q-GENERIC-20). A HEAD reaches it and is the format's probe, and one
+// TestR_GENERIC_020_OneRouteOfTheClassesRemoteAndVirtual: the format's one route is a file's GET of the classes remote and virtual, which
+// the raw handler of /files/ hands over; a local repository has none (Q-GENERIC-7, Q-GENERIC-20). A HEAD reaches it and is the format's probe, and one
 // download is one file (Q-GENERIC-26). The format has no package names, so no catalogue and no version canon (Q-REPO-545).
-func TestR_GENERIC_020_OneRouteOfTheClassRemote(t *testing.T) {
+func TestR_GENERIC_020_OneRouteOfTheClassesRemoteAndVirtual(t *testing.T) {
 	f := Format{}
 	rs := f.Routes()
 	if len(rs) != 1 || rs[0].Name != RouteGet || rs[0].Kind != formats.Download || rs[0].Action != formats.ActionRead ||
-		!rs[0].ServesClass(formats.Remote) || rs[0].ServesClass(formats.Local) {
+		!rs[0].ServesClass(formats.Remote) || !rs[0].ServesClass(formats.Virtual) || rs[0].ServesClass(formats.Local) {
 		t.Fatalf("routes = %+v", rs)
 	}
 	for _, m := range []string{http.MethodGet, http.MethodHead} {
@@ -78,8 +78,8 @@ func TestR_GENERIC_020_OneRouteOfTheClassRemote(t *testing.T) {
 	if _, ok := f.PackageDocumentPath("x"); ok {
 		t.Fatal("generic has no package names")
 	}
-	if f.Remote() == nil || f.Virtual() != nil {
-		t.Fatal("the remote class is implemented, the virtual class is not yet")
+	if f.Remote() == nil || f.Virtual() == nil || f.Virtual().Strategy(formats.Path{Path: "a/b.bin"}) != formats.FirstMatch {
+		t.Fatal("the remote and the virtual class are implemented, and a virtual repository merges nothing (Q-GENERIC-33)")
 	}
 }
 

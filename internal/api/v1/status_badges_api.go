@@ -562,11 +562,12 @@ func (s *Server) fileStates(r *http.Request, repo qname.Repo, path string) ([]st
 	if err != nil || it.Kind != items.KindFile {
 		return nil, err
 	}
-	mv, err := s.malwareMember(r.Context(), repo, it.Malware, it.Generated)
+	// Through a virtual repository the file is its serving member's (R-STOR-016), whose states it carries.
+	mv, err := s.malwareMember(r.Context(), it.Repository, it.Malware, it.Generated)
 	if err != nil {
 		return nil, err
 	}
-	sv, err := s.signatureMember(r.Context(), repo, it)
+	sv, err := s.signatureMember(r.Context(), it.Repository, it)
 	if err != nil {
 		return nil, err
 	}

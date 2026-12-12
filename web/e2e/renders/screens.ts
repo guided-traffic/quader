@@ -5170,6 +5170,8 @@ export const screens: readonly Screen[] = [
   { id: 'guides-format-oci', path: '/ui/guides/oci', kinds: ['plain'] },
   { id: 'guides-format-anonymous', path: '/ui/guides/ansible', kinds: ['anonymous'], expected: noSession },
   { id: 'guides-class', path: '/ui/guides/npm/local', kinds: ['plain', 'power'], walk: explained },
+  // The guide of a class whose members are of every format: a generic virtual repository (R-GENERIC-010).
+  { id: 'guides-class-generic-virtual', path: '/ui/guides/generic/virtual', kinds: ['plain'], walk: explained },
   // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for
   // every reader: its home page, a long page with tables, a section's index and the page of an address it does not have.
   { id: 'docs-home', path: '/docs/', kinds: ['plain'] },

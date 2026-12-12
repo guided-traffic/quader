@@ -72,9 +72,11 @@ type Options struct {
 
 // FormatReads serves a file's GET or HEAD through /files/ of a remote or virtual repository whose format's protocol is /files/
 // (catalog.Facts.ServedAtFiles) with that format's route; it reports false, having written nothing, for any other request. marked is
-// the route the request was marked as for a Bastion. *dispatch.Dispatcher implements it.
+// the route the request was marked as for a Bastion; folder answers a read the route found nothing for whose path names a folder.
+// *dispatch.Dispatcher implements it.
 type FormatReads interface {
-	ServeFiles(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned, marked bastionmain.RouteMatch) bool
+	ServeFiles(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned, marked bastionmain.RouteMatch,
+		folder func(http.ResponseWriter, *http.Request) bool) bool
 }
 
 // FormatDeploys serves a PUT through /files/ into a repository whose format publishes the file itself (formats.RawDeployer); it reports
@@ -212,7 +214,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 	// A file's read of a remote or virtual repository whose format's protocol is /files/ is that format's request from here on
 	// (Q-ARCH-1172): the dispatcher decides it and its route fills or resolves it, marked as above. The UI's content routes are not
 	// handed over.
-	if routed && !literal && h.reads != nil && h.reads.ServeFiles(w, r, key, rest, p, match) {
+	if routed && !literal && h.reads != nil && h.reads.ServeFiles(w, r, key, rest, p, match, h.folder(key, p)) {
 		return
 	}
 	if h.svc == nil { // a replica without PostgreSQL or the object store
@@ -244,6 +246,26 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 	default:
 		httpserver.Problem(w, r, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The resource does not support this method.",
 			errs.WithAllow(http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete)))
+	}
+}
+
+// folder is the answer of a file's read handed to a format's route that found nothing at the path: the 301 to the listing when the
+// path, asked without its slash, names a folder the caller may list, as get answers it for a local repository (R-STOR-017); a virtual
+// repository's folder is its members' (formats/generic.md R-GENERIC-029). It writes nothing otherwise, and the route's 404 stands.
+func (h *Handler) folder(key qname.Repo, p repository.Cleaned) func(http.ResponseWriter, *http.Request) bool {
+	return func(w http.ResponseWriter, r *http.Request) bool {
+		if h.svc == nil {
+			return false
+		}
+		caller, err := h.caller(r, key)
+		if err != nil {
+			return false
+		}
+		if ok, err := h.svc.Folder(r.Context(), caller, key, p.Path); err != nil || !ok {
+			return false
+		}
+		http.Redirect(w, r, r.URL.EscapedPath()+"/"+queryOf(r), http.StatusMovedPermanently) //nolint:gosec // the request's own path below /files/
+		return true
 	}
 }
 

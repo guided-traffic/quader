@@ -216,13 +216,13 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 }
 
 func TestCatalog(t *testing.T) {
-	t.Run("R-GENERIC-001 R-REPO-003 the generic format is in the catalog and lists the local and the remote class", func(t *testing.T) {
+	t.Run("R-GENERIC-001 R-REPO-003 the generic format is in the catalog and lists the local, the remote and the virtual class", func(t *testing.T) {
 		f, ok := formats.Lookup("generic")
 		if !ok {
 			t.Fatal("generic is not registered by formats/all")
 		}
 		d := f.Descriptor()
-		if d.ID != "generic" || !d.Supports(formats.Local) || !d.Supports(formats.Remote) || d.Supports(formats.Virtual) {
+		if d.ID != "generic" || !d.Supports(formats.Local) || !d.Supports(formats.Remote) || !d.Supports(formats.Virtual) {
 			t.Fatalf("descriptor = %+v", d)
 		}
 	})

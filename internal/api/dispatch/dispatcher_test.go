@@ -630,7 +630,7 @@ func TestR_NPM_036_ADeployThroughFilesIntoARemoteNamesWhatFilesServesThere(t *te
 	remote := r.repos.byKey[qr("remote")]
 	route := rawDeployRoute("probe")
 	rq := &formats.Request{Repo: &remote, Route: &route, Escaped: "left-pad"}
-	_, err := r.d.redirectClass(context.Background(), filesShaped{probe{}}, rq)
+	_, err := r.d.redirectClass(context.Background(), filesShaped{Format: probe{}}, rq)
 	e, ok := errs.As(err)
 	if !ok || e.Kind != errs.MethodNotAllowed || strings.Join(e.Allow, ", ") != "GET, HEAD, DELETE" {
 		t.Fatalf("a deploy through /files/ into a remote: %v, Allow %v", err, e.Allow)

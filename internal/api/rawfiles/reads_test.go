@@ -30,7 +30,7 @@ type fakeReads struct {
 }
 
 func (f *fakeReads) ServeFiles(w http.ResponseWriter, _ *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned,
-	marked bastionmain.RouteMatch,
+	marked bastionmain.RouteMatch, _ func(http.ResponseWriter, *http.Request) bool,
 ) bool {
 	o := offeredRead{key: key, rest: rest, cleaned: cleaned, marked: marked}
 	if f.obs != nil {

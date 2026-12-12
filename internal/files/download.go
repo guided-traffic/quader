@@ -127,6 +127,34 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 	return Resolved{Repo: repo, Item: it, Decided: decided}, nil
 }
 
+// Folder reports whether a path asked without its trailing slash names a folder the caller may list (R-STOR-017): a folder of the
+// repository's own items, or of a virtual repository whose listing merges its members the same folder of a member the caller may list
+// (Q-STOR-719, listedMembers). It is the question of a read that found no file at the path, whose answer is then the 301 to the listing,
+// as Stat answers it for a local repository (formats/generic.md R-GENERIC-029). A path the caller may not list, a repository it may not
+// read and one that is disabled answer false; nothing is audited or counted.
+func (s *Service) Folder(ctx context.Context, c Caller, repoKey qname.Repo, path string) (bool, error) {
+	if path == "" {
+		return false, nil
+	}
+	t := s.locate(ctx, repoKey, path, true)
+	repo, err := t.resolved(true)
+	if errs.KindOf(err) == errs.NotFound {
+		return false, nil // a missing or disabled repository, or one the caller may not read: the route's 404 stands
+	}
+	if err != nil || !admits(repo, path, true, t.class) {
+		return false, err
+	}
+	if ok, err := c.mayList(ctx, repoKey, path, t.class); err != nil || !ok {
+		return false, err
+	}
+	if s.mergesMembers(repo) {
+		members, err := s.listedMembers(ctx, c, repo, path)
+		return len(members) > 0, err
+	}
+	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
+	return found && it.Kind == items.KindFolder, err
+}
+
 // noFile is the answer of a read that found no file at the path: the 404 of a missing path. A file's read that the caller may not list
 // at counts as a refused request, as a refused listing does (R-LIM-008): a walk of guessed paths through an unlisted repository is
 // refused requests, not misses of a readable repository (R-GENERIC-018, Q-LIM-7). The question is asked for every repository, so

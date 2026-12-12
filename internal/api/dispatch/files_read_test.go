@@ -70,7 +70,7 @@ func TestR_GENERIC_020_AFilesFormatsRemoteAndVirtualReadsReachItsRoute(t *testin
 			t.Fatal(err)
 		}
 		rec := httptest.NewRecorder()
-		return rec, d.ServeFiles(rec, req, qr(key), rest, cleaned, marked(req, qr(key)))
+		return rec, d.ServeFiles(rec, req, qr(key), rest, cleaned, marked(req, qr(key)), nil)
 	}
 
 	t.Run("a file of the remote reaches the format's route", func(t *testing.T) {
@@ -146,4 +146,51 @@ func TestR_GENERIC_020_AFilesFormatsRemoteAndVirtualReadsReachItsRoute(t *testin
 			t.Fatalf("decided %+v", got)
 		}
 	})
+}
+
+// TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss: a read the format's route answered 404 is offered to the
+// raw handler's folder answer, which redirects a path that names a folder; a folder that is none leaves the route's 404, and a refusal
+// of the decision point (a 403) is never offered (R-GENERIC-029, R-STOR-017). Unit tier, in memory, no bodies.
+func TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss(t *testing.T) {
+	f := testformat.Files{Err: authz.NotFound()}
+	repos := &fakeRepos{byKey: map[qname.Repo]repository.Repository{
+		qr("files-virtual"): {ID: "2", Name: qr("files-virtual"), Class: repository.Virtual, Format: string(testformat.FilesID)},
+	}}
+	decider := &fakeDecider{}
+	d, err := New(Options{Host: fakeHost{}, Decider: decider, Repos: repos, Formats: func() []formats.Format { return []formats.Format{f} }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve := func(isFolder bool) (*httptest.ResponseRecorder, int) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/files/it/files-virtual/tools?x=1", nil)
+		cleaned, err := repository.CleanPath("tools")
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked := 0
+		folder := func(w http.ResponseWriter, r *http.Request) bool {
+			asked++
+			if !isFolder {
+				return false
+			}
+			http.Redirect(w, r, r.URL.EscapedPath()+"/", http.StatusMovedPermanently)
+			return true
+		}
+		rec := httptest.NewRecorder()
+		if !d.ServeFiles(rec, req, qr("files-virtual"), "tools", cleaned, bastionmain.RouteMatch{Name: "files.get"}, folder) {
+			t.Fatal("the read was not handed over")
+		}
+		return rec, asked
+	}
+	if rec, asked := serve(true); rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/files/it/files-virtual/tools/" || asked != 1 {
+		t.Fatalf("a folder: %d %q, asked %d", rec.Code, rec.Header().Get("Location"), asked)
+	}
+	if rec, asked := serve(false); rec.Code != http.StatusNotFound || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") || asked != 1 {
+		t.Fatalf("no folder: %d %q, asked %d", rec.Code, rec.Header().Get("Content-Type"), asked)
+	}
+	decider.decision = authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonNoGrant}
+	if rec, asked := serve(true); rec.Code != http.StatusForbidden || asked != 0 {
+		t.Fatalf("a refusal: %d, asked %d", rec.Code, asked)
+	}
 }

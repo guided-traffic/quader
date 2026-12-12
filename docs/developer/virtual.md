@@ -344,7 +344,7 @@ into `Descriptor.Members`; the engine uses a member's own everywhere:
 | 2, 3 | its own patterns on its own name or path (`routeAnyFormat`); no pin rule, no claim (Q-GENERIC-33) |
 | 4 | `MemberUsableOn` with its own format, package and version (`memberCoordinate`) |
 | 6 (a), (b) | its own format's `ServeCheck`, served with the request made for the member (`tiers.servedBy`); a remote member's gate and global claims as at the member |
-| 6 (c) | only a remote member whose format's protocol is `/files/`; any other is `StoredOnly` (Q-GENERIC-29) |
+| 6 (c) | only a remote member whose format's protocol is `/files/`, filled by its format's own route with the request made for it, so its names and probes are its own (`tiers.filesRoute`, Q-GENERIC-46); any other is `StoredOnly` (Q-GENERIC-29) |
 
 A member whose format the replica does not know takes no part and is not counted.
 

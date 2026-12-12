@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"net/http"
+	"net/url"
 
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/rowfilter"
@@ -454,17 +455,40 @@ func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, d virtual.Des
 	return t.hit(ctx, m, d, it)
 }
 
-func (t tiers) RemoteFetch(ctx context.Context, m virtual.Member, _ virtual.Descriptor, w http.ResponseWriter) (bool, error) {
+// RemoteFetch fills the artifact from a remote member's upstream through the remote engine. A member whose format's protocol is /files/
+// is filled by that format's route as a read of the member at /files/ would be (formats/generic.md R-GENERIC-027, Q-GENERIC-46): the
+// format's own answer to its upstream (a name that moves, a checksum file, the probe of a HEAD) stays the member's.
+func (t tiers) RemoteFetch(ctx context.Context, m virtual.Member, d virtual.Descriptor, w http.ResponseWriter) (bool, error) {
 	member, err := t.forMember(m)
 	if err != nil {
 		return false, err
 	}
 	undo := t.through(ctx, m)
-	err = t.rq.Host.Remote().Artifact(ctx, member, t.p, formats.Digests{}, w)
+	if route, ok := t.filesRoute(d, member); ok {
+		err = route.Handler(ctx, member, w)
+	} else {
+		err = t.rq.Host.Remote().Artifact(ctx, member, t.p, formats.Digests{}, w)
+	}
 	if err != nil {
 		undo()
 	}
 	return err == nil, err
+}
+
+// filesRoute is the route of the member's format that serves its remote repository's read of the path at /files/, set on the member's
+// request; ok is false for a member of a format whose protocol is another, which the remote engine fills directly.
+func (t tiers) filesRoute(d virtual.Descriptor, member *formats.Request) (*formats.Route, bool) {
+	f, known := t.formatOf(d)
+	if !known || !f.Descriptor().ServedAtFiles() {
+		return nil, false
+	}
+	escaped := (&url.URL{Path: t.p.Path}).EscapedPath()
+	route, params, err := f.Match(t.rq.Method, escaped)
+	if err != nil || route == nil || !route.ServesClass(member.Repo.Class) {
+		return nil, false
+	}
+	member.Route, member.Params, member.Path, member.Escaped = route, params, t.p, escaped
+	return route, true
 }
 
 // merger is the format's part of a merge for one request.

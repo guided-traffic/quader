@@ -651,7 +651,8 @@ func ociPlatforms(v any) []sigSubject {
 // ---- one stored file (R-SIG-034)
 
 // GetFileSignatures implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures: the file is decided as the item
-// (R-STOR-016); a folder answers 404, as a path of a virtual repository does (it holds no item).
+// (R-STOR-016), and through a virtual repository it is the file of the member that serves it, reported for that member; a folder
+// answers 404.
 func (s *Server) GetFileSignatures(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKeyText gen.RepoKey, params gen.GetFileSignaturesParams) {
 	ctx := r.Context()
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
@@ -676,7 +677,7 @@ func (s *Server) GetFileSignatures(w http.ResponseWriter, r *http.Request, proje
 	}
 	var out gen.SignatureFileReport
 	if err == nil {
-		out, err = s.fileSignatureReport(ctx, sv, repoKey, it)
+		out, err = s.fileSignatureReport(ctx, sv, it.Repository, it)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

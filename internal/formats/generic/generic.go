@@ -1,11 +1,11 @@
-// Package generic is the generic format (R-GENERIC-001 to R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025): repositories that store
+// Package generic is the generic format (R-GENERIC-001 to R-GENERIC-010, R-GENERIC-021 to R-GENERIC-030): repositories that store
 // files of any kind at free-form paths. It has no package names and no client protocol beyond PUT, GET and DELETE on /files/. The
-// classes are local and remote; the virtual class arrives with R-GENERIC-010.
+// classes are local, remote and virtual.
 //
 // A local repository has no route: /files/ is its protocol, which the generic layer (internal/files, internal/api/rawfiles) serves for
-// every repository (Q-GENERIC-7). A remote repository needs the remote engine, which serves a format's routes, so the format declares one
-// route, a file's GET of the class remote, which the raw handler of /files/ hands over (R-GENERIC-020, Q-GENERIC-20): no /api/generic/
-// prefix exists. What the contract asks besides is the classification of a path, which gives a /files/ request its coordinate (R-EP-014),
+// every repository (Q-GENERIC-7). A remote and a virtual repository need the remote engine and the virtual resolver, which serve a
+// format's routes, so the format declares one route, a file's GET of those two classes, which the raw handler of /files/ hands over
+// (R-GENERIC-020, Q-GENERIC-20): no /api/generic/ prefix exists. What the contract asks besides is the classification of a path, which gives a /files/ request its coordinate (R-EP-014),
 // its exposure facts, and the setup snippets and the guide of its clients, curl, wget and PowerShell (R-GENERIC-016, R-GENERIC-017).
 package generic
 
@@ -41,7 +41,7 @@ func (Format) Descriptor() formats.Descriptor {
 			Bastion:          catalog.BastionFacts{ErrorShape: catalog.ShapeProblem},
 			ID:               ID,
 			DisplayName:      "Generic",
-			Classes:          []formats.Class{formats.Local, formats.Remote},
+			Classes:          []formats.Class{formats.Local, formats.Remote, formats.Virtual},
 			Layout:           Layout,
 			ProtocolBasePath: catalog.FilesBasePath,
 			// GitHub's release downloads, the most common source of tool binaries, as the one-click upstream (Q-GENERIC-41). No extra

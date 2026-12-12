@@ -9851,6 +9851,7 @@ func (e VersionCleanupScope) Valid() bool {
 const (
 	VirtualFormatNameAnsible   VirtualFormatName = "ansible"
 	VirtualFormatNameDeb       VirtualFormatName = "deb"
+	VirtualFormatNameGeneric   VirtualFormatName = "generic"
 	VirtualFormatNameNpm       VirtualFormatName = "npm"
 	VirtualFormatNameNuget     VirtualFormatName = "nuget"
 	VirtualFormatNameOci       VirtualFormatName = "oci"
@@ -9864,6 +9865,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameAnsible:
 		return true
 	case VirtualFormatNameDeb:
+		return true
+	case VirtualFormatNameGeneric:
 		return true
 	case VirtualFormatNameNpm:
 		return true
@@ -18470,6 +18473,10 @@ type Item struct {
 	Path       string `json:"path"`
 	Repository string `json:"repository"`
 
+	// ResolvedFrom Through a virtual repository: the member whose item this is, as `Quader-Resolved-From` names it (its key, or
+	// `upstream/<key>` for a member of the project upstream); `repository` and the URLs are the member's (R-STOR-016).
+	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
+
 	// Signatures The member `signatures` of a stored file and of a version (R-SIG-034): the badge. A version's is computed over the
 	// signatures of its files and, for an OCI tag, of its manifest and its platforms' manifests in the repository the version was
 	// read from, judged in that repository's project's scope; `GET .../versions/{version}/signatures` answers per repository.
@@ -18483,8 +18490,9 @@ type Item struct {
 	Size      *int      `json:"size,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
-	// UpstreamUrl Always null for a local repository.
-	UpstreamUrl any `json:"upstreamUrl"`
+	// UpstreamUrl The address a remote repository fetched the file from, without user information; null for a file of a
+	// local repository and for a folder.
+	UpstreamUrl *string `json:"upstreamUrl"`
 }
 
 // ItemContentStatus defines model for Item.ContentStatus.

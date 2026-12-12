@@ -1287,7 +1287,9 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   [Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own)):
   steps 2 to 4 and the tiers decide the member with the descriptor its own format gives the path, and with its own format's checks
   (`ServeCheck`, the gates, a remote's delivery rules and global claims); tier (c) asks only the upstreams of remote members whose format's
-  protocol is `/files/`. The virtual repository's own pin rules and claims do not exist for such a format. Built: `routeAnyFormat` of
+  protocol is `/files/`, each through its format's own route with a request made for the member, so its names, checksum files and probes
+  are the member's ([formats/generic.md](formats/generic.md) Q-GENERIC-46, `filesRoute`). The virtual repository's own pin rules and
+  claims do not exist for such a format. Built: `routeAnyFormat` of
   [routing.go](../../internal/repository/routing.go), `Descriptor.Members` of [internal/virtual](../../internal/virtual/types.go) and
   `MemberDescriptors` of [formathost/virtual.go](../../internal/formathost/virtual.go); a member of a format the replica does not know
   takes no part.

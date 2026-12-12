@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The items operations of R-API-025 (R-STOR-016 to R-STOR-018, R-STOR-015): the
@@ -96,12 +97,17 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		}
 	}
 	view := edge.DescribeItem(it, s.links(r))
+	if err == nil && it.Repository != repoKey {
+		// The item of the member a read through the virtual repository is served from (R-STOR-016), named as the member list names it.
+		from := repository.MemberRef(repoKey.Project, it.Repository)
+		view.ResolvedFrom = &from
+	}
 	if err == nil && it.Kind == items.KindFile {
-		view.Malware, err = s.malwareMember(r.Context(), repoKey, it.Malware, it.Generated)
+		view.Malware, err = s.malwareMember(r.Context(), it.Repository, it.Malware, it.Generated)
 	}
 	if err == nil {
 		// The badge of the file's signatures (R-SIG-034): absent for a folder and while signatures are off.
-		view.Signatures, err = s.signatureMember(r.Context(), repoKey, it)
+		view.Signatures, err = s.signatureMember(r.Context(), it.Repository, it)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

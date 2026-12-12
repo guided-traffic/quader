@@ -37,7 +37,12 @@ func checksumFile(ctx context.Context, rq *formats.Request, w http.ResponseWrite
 	if cerr != nil || !stored {
 		return err
 	}
-	d := it.Digests
+	writeDigest(rq, w, alg, it.Digests)
+	return nil
+}
+
+// writeDigest answers a checksum file with Quader's digest of a stored file, as storage.md R-STOR-010 answers it for a local file.
+func writeDigest(rq *formats.Request, w http.ResponseWriter, alg sidecar.Algorithm, d formats.Digests) {
 	body := sidecar.Body(alg, sidecar.Digests{SHA256: d.SHA256, SHA512: d.SHA512, SHA1: d.SHA1, MD5: d.MD5})
 	// The route serves downloads, whose answer a Bastion keeps by its content address (R-BAS-058): the text is the digest of an immutable
 	// file, so its own SHA-256 addresses it for good.
@@ -50,5 +55,4 @@ func checksumFile(ctx context.Context, rq *formats.Request, w http.ResponseWrite
 	if rq.Method != http.MethodHead {
 		_, _ = w.Write(body) //nolint:gosec // G705: the hex of a digest Quader computed, written as text/plain with nosniff
 	}
-	return nil
 }

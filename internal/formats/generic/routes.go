@@ -8,15 +8,16 @@ import (
 	"github.com/guided-traffic/quader/internal/sidecar"
 )
 
-// RouteGet is the format's one route (R-GENERIC-020, Q-GENERIC-20): a file's GET and HEAD of a remote repository, which the raw handler
-// of /files/ hands over (architecture.md Q-ARCH-1172). A local repository stays the files service's and has no route.
+// RouteGet is the format's one route (R-GENERIC-020, Q-GENERIC-20): a file's GET and HEAD of a remote or a virtual repository, which the
+// raw handler of /files/ hands over (architecture.md Q-ARCH-1172). A local repository stays the files service's and has no route.
 const RouteGet = "generic.get"
 
-// Routes is the one route of the remote class. A folder, a write and every request on a local repository stay the files service's.
+// Routes is the one route of the remote and the virtual class. A folder, a write and every request on a local repository stay the files
+// service's.
 func (f Format) Routes() []formats.Route {
 	return []formats.Route{{
 		Name: RouteGet, Method: http.MethodGet, Template: "/{path...}", Examples: []string{"tool.bin", "v1.2/tool.tar.gz", "a%20b/c.bin"},
-		Action: formats.ActionRead, Kind: formats.Download, Classes: []formats.Class{formats.Remote}, Handler: f.get,
+		Action: formats.ActionRead, Kind: formats.Download, Classes: []formats.Class{formats.Remote, formats.Virtual}, Handler: f.get,
 	}}
 }
 
@@ -26,11 +27,15 @@ func (f Format) Match(method, escapedPath string) (*formats.Route, formats.Param
 }
 
 // get serves a file of a remote repository (R-GENERIC-009): the stored file, else one fetch from the upstream under the remote engine
-// (R-REPO-025), or a checksum file beside a file (R-GENERIC-025). A HEAD is the probe of the file it names (R-GENERIC-023).
+// (R-REPO-025), or a checksum file beside a file (R-GENERIC-025). A HEAD is the probe of the file it names (R-GENERIC-023). A virtual
+// repository's file is its members' (virtual.go).
 func (Format) get(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	p := rq.Path.Path
 	if err := authorizeRead(ctx, rq, p); err != nil {
 		return err
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return serveVirtual(ctx, rq, w, p)
 	}
 	if file, alg, ok := sidecar.Split(p); ok {
 		return checksumFile(ctx, rq, w, p, file, alg)

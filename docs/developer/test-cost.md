@@ -2015,3 +2015,18 @@ The remote class of the generic format, its name that moves and its integration 
 
 The area is the format's own and runs in shard c beside the other remotes' areas: with 25 formats it stays one area of about 12 s, and no
 other format's leg or set gains anything [I].
+
+## 35. What the generic virtual class adds (GN-2, 2026-12-12)
+
+The virtual class of the generic format, the item information and the folder redirect through a virtual repository, and the integration
+area `genericvirtual`. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | the item through a virtual repository (tiers a and b, a hidden member, a member of another format, a folder, the root, a virtual of another format); `Folder` in ten cases | each test under 0.01 s; the package 0.40 s [V] | fakes, no bodies | none measurable |
+| Unit, `internal/api/dispatch`, `internal/formathost` | the `301` after the route's `404`, never after a `403`; a remote member of the `/files/` protocol filled by its route, another format's through the engine | under 0.01 s each [V] | in memory, no bodies | none measurable |
+| Unit and kit, `internal/formats/generic` | the class virtual of the route and its adapter; the kit over the virtual class | the package 0.81 s [V] | in memory | none measurable |
+| Integration, `genericvirtual` (shard d) | one test, nine cases on one stack and one replica: each member serves its file, a local member wins in either order, the npm grant, the write to the target and its refusals, the merged folder and its pages, the redirect without the slash, the checksum files, the item information, a `HEAD` of a moving name | the test 3.06 s, the package 4.0 s with the stack's start, two runs [V] | a stub in process on one host; files of 64 bytes, two npm tarballs of a few hundred bytes | shard d: about 4 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+
+The area is the format's own and runs in shard d beside the other virtual areas: with 25 formats it stays one area of about 4 s, and no
+other format's leg or set gains anything [I]. Its npm member is a local repository filled by a `PUT`: no npm client and no npm stub.

@@ -4964,11 +4964,14 @@ export interface paths {
         /**
          * Describe a file or folder
          * @description The metadata of an item (R-STOR-016): digests, size, media type, who created and last changed
-         *     it, the content status, `package: null` and `upstreamUrl: null` for a generic repository
-         *     (R-GENERIC-006), and the URLs. A folder carries `kind: folder`, `explicit` and the URL of its
+         *     it, the content status, `package: null` for a generic repository (R-GENERIC-006), the upstream's address of a file a
+         *     remote repository fetched (`upstreamUrl`, null otherwise), and the URLs. A folder carries `kind: folder`, `explicit` and the URL of its
          *     listing, and no children. Needs `read` on the path; a path the caller may not read answers
          *     `404`, like a missing one. A repository that is disabled is described as well; the items that
-         *     its include and exclude patterns leave out are visible here (R-GENERIC-007).
+         *     its include and exclude patterns leave out are visible here (R-GENERIC-007). Through a virtual
+         *     repository the item is the serving member's (the local members in order, then the remote
+         *     members' stored items; no upstream is asked), named by `resolvedFrom`; a member the caller may
+         *     not read is passed over.
          */
         get: operations["getItem"];
         put?: never;
@@ -17613,7 +17616,7 @@ export interface components {
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
          */
-        VirtualFormatName: "ansible" | "deb" | "npm" | "nuget" | "oci" | "ollama" | "terraform";
+        VirtualFormatName: "ansible" | "deb" | "generic" | "npm" | "nuget" | "oci" | "ollama" | "terraform";
         /**
          * @description A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
          *     principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every
@@ -18179,8 +18182,11 @@ export interface components {
             contentStatus?: "ok" | "missing" | "corrupt";
             /** @description Always null for a generic repository. */
             package: null;
-            /** @description Always null for a local repository. */
-            upstreamUrl: null;
+            /**
+             * @description The address a remote repository fetched the file from, without user information; null for a file of a
+             *     local repository and for a folder.
+             */
+            upstreamUrl: string | null;
             /** @description Files only. */
             downloadUrl?: string;
             /** @description Files only. The relative URL of the content route of the file (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, Q-UI-106). */
@@ -18188,6 +18194,11 @@ export interface components {
             /** @description Folders only. */
             listingUrl?: string;
             itemUrl: string;
+            /**
+             * @description Through a virtual repository: the member whose item this is, as `Quader-Resolved-From` names it (its key, or
+             *     `upstream/<key>` for a member of the project upstream); `repository` and the URLs are the member's (R-STOR-016).
+             */
+            resolvedFrom?: string;
             malware?: components["schemas"]["MalwareStatus"];
             signatures?: components["schemas"]["SignatureStatus"];
         };

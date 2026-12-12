@@ -93,6 +93,9 @@ type ItemView struct {
 	ContentURL      *string    `json:"contentUrl,omitempty"`
 	ListingURL      *string    `json:"listingUrl,omitempty"`
 	ItemURL         string     `json:"itemUrl"`
+	// ResolvedFrom names the member of a virtual repository whose item a description through it is, as Quader-Resolved-From names it
+	// (R-STOR-016); the caller sets it, nil for any other description.
+	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
 	// Malware is the member of R-MAL-022; the caller sets it with [DescribeMalware], nil where the answer carries none.
 	Malware *MalwareView `json:"malware,omitempty"`
 	// Signatures is the member of R-SIG-034, the badge of the file's signatures; nil for a folder and while signatures are off.
