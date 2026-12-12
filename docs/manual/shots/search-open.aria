@@ -76,7 +76,7 @@
         - cell "Visibility Each registry has its own visibility."
         - cell "Repositories 5"
         - cell "Size 0 B"
-      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 26 Members 2 Size 27 5.5 TiB":
+      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 27 Members 2 Size 27 5.5 TiB":
         - rowheader "Platform engineering platform":
           - link "Platform engineering":
             - /url: /ui/projects/platform
@@ -87,7 +87,7 @@
           - img "Public": public
           - text: Public
         - cell "Your role Developer"
-        - cell "Repositories 26"
+        - cell "Repositories 27"
         - cell "Members 2"
         - cell "Size 27 5.5 TiB":
           - text: Size

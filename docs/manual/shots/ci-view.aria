@@ -97,12 +97,12 @@
           - button "Actions for acme/web-components"
       - row:
         - cell
-      - row "Grants of Every repository of organization 4400112 Every repository of organization 4400112 acme-organization-audit-reads read 58 repositories None Actions for Every repository of organization 4400112":
+      - row "Grants of Every repository of organization 4400112 Every repository of organization 4400112 acme-organization-audit-reads read 59 repositories None Actions for Every repository of organization 4400112":
         - rowheader "Grants of Every repository of organization 4400112 Every repository of organization 4400112":
           - button "Grants of Every repository of organization 4400112"
           - text: Every repository of organization 4400112
         - cell "acme-organization-audit-reads"
-        - cell "read 58 repositories"
+        - cell "read 59 repositories"
         - cell "None"
         - cell "Actions for Every repository of organization 4400112":
           - button "Actions for Every repository of organization 4400112"
@@ -181,12 +181,12 @@
         - columnheader "Last exchange"
         - columnheader "Actions"
     - rowgroup:
-      - row "Grants of 4711, 4712, 4713 4711, 4712, 4713 protected-release-branches-of-every-project read 58 repositories <time> Actions for 4711, 4712, 4713":
+      - row "Grants of 4711, 4712, 4713 4711, 4712, 4713 protected-release-branches-of-every-project read 59 repositories <time> Actions for 4711, 4712, 4713":
         - rowheader "Grants of 4711, 4712, 4713 4711, 4712, 4713":
           - button "Grants of 4711, 4712, 4713"
           - text: 4711, 4712, 4713
         - cell "protected-release-branches-of-every-project"
-        - cell "read 58 repositories"
+        - cell "read 59 repositories"
         - cell "<time>":
           - time: <time>
         - cell "Actions for 4711, 4712, 4713":
