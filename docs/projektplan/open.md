@@ -64,8 +64,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      attestations, kept as the file's provenance) landed on 2026-12-12; PY-11 (the pages name the provenance, `api-version` 1.3)
      landed on 2026-12-12; PY-17 (a remote's npm provenance held to its `repository`, H-3318 closed) landed on 2026-12-12; PY-12 (a
      remote's provenance; a provenance under the signature gate is served once verified) landed on 2026-12-12; PY-13 (a virtual's
-     provenance) landed on 2026-12-12; PY-18 (a stored signature document detected again once its file arrives) **in work** since
-     2026-12-12; PY-P6 (the screens and the guide) is next.
+     provenance) landed on 2026-12-12; PY-18 (a stored signature document detected again once its file arrives) and PY-P6 (the screens
+     and the guide) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -74,18 +74,27 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `requirements.yaml` read) landed on 2026-12-12; HELM-2 (the format with the class local, ChartMuseum's upload API, an archive
      served) landed on 2026-12-12; HELM-P1 (the proxy reads the document that names an artifact's address, which HELM-4's remote needs; the format contract at
      version 24) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) landed on 2026-12-12; HELM-7 (a chart's
-     view, its runtimes and dependencies) landed on 2026-12-12; HELM-4 (the remote) landed on 2026-12-12; HELM-5 (the presets, the hint, the search, the shadowing check, the mirror)
-     and HELM-6 (the virtual) **in work** since 2026-12-12.
+     view, its runtimes and dependencies) landed on 2026-12-12; HELM-4 (the remote) landed on 2026-12-12; HELM-5 (the presets, the shadowing check, the mirror; the hint and the search
+     built, switched on with HELM-8's sentences) landed on 2026-12-12; HELM-6 (the virtual) landed on 2026-12-12; HELM-8 (the screens and
+     the setup) and HELM-9 (the e2e set) **in work** since 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
    by its runner's CPUs, so the order of its packages changed nothing and only less work shortens it. UT-1 landed on 2026-12-12: nine of the heaviest unit tests and packages cost about 1,067 → 274 CPU-s on the development
    machine in the job's mode, no assertion weakened, each change held by a mutation that still fails ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time));
-   what the unit job gains in CI is derived (at most about 100 s of its window) until the next push's job measures it. Next levers:
-   the coverage generator's one load shared across its subtests, the next heaviest unit tests, and the two render screens of about
-   1.5 minutes (§3), **in work** since 2026-12-12 (UT-2). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   what the unit job gains in CI is derived (at most about 100 s of its window) until the next push's job measures it. UT-2 landed on 2026-12-12: a test binary writes the
+   coverage blocks of the packages it links, not all 213,420 of the module (`test/coverage/exec.sh`), the generator's tests read the
+   documents once, the source scans filter before their expressions; `make test` about 2,400 → 1,200 CPU-s with the same blocks, and
+   the two slow render screens 105 → 35 s and 85 → 60 s ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time),
+   test-cost.md §3.5e). Next levers (UT-3): the same wrapper for `make test-integration` with a check of the combined report, the held
+   `PUT …/state` of `admin-upstream-busy` that `settle` does not know (about 150 s), the heaviest unit packages left (archtest 110,
+   api/v1 106, ciworkflows 96, testformat 80 CPU-s). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
+   The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
+   runs at once: the Bastion's areas moved to shard d on 2026-12-12 (Q-ARCH-1198,
+   [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580) section 37); `backup` alone is
+   10.5 minutes of c, the integration tier's next lever.
 
 ## 2 · Open work
 
@@ -212,9 +221,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   blocks are the table's designed fallback, not a broken layout. The next step would be option (c) of
   [Q-UI-2057](../spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) (the repositories as a line under the version where there is no room), which changes the owner's
   column of [Q-UI-450](../spec/api-and-ui.md#q-ui-450--a-row-of-the-versions-table-is-the-version-its-size-its-vulnerabilities-and-two-times) and therefore waits for his word.
-- **Two render screens take about 1.5 minutes each on an idle machine** (`repository-npm-remote-downloads`, `admin-usage-caller`,
-  measured by the lander on 2026-12-12) and ran past the test's limit of 5 minutes under CI's load once (run 48990893184, layout part 4):
-  what in their walks waits that long, and whether it can be shown in seconds.
 - **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
@@ -226,6 +232,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
   did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
   passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.
+- **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
+  time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
+  passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
+- **The renders' seed met a runner too slow to answer** (run 49012529735, `UI layout checks (screens, part 5 of 6)`, 2026-12-12): Quader
+  took 3 minutes to start, the database answered with i/o timeouts and an npm publish of the seed (`web/e2e/renders/used-by.ts:62`)
+  passed its 30 s; the other five parts passed. Once in the same log PostgreSQL wrote "SSL error: decryption failed or bad record mac"
+  and "unexpected EOF on client connection with an open transaction": not seen before; if it recurs outside such a load, it is looked into.
 - **The Ollama nightly set's minutes are derived** (9, from `e2e (huggingface)`'s 7.2 to 8.6 min on main; the set measured 5 s, the
   whole step 34 to 38 s on kind): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17 (the builder of OL-6, 2026-12-12).
 - **The Hugging Face nightly set's minutes are derived** (about 9 from Terraform's leg of the same shape; the push leg measured 7 min 47 s
