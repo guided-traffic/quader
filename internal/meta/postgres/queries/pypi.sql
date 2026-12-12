@@ -92,8 +92,10 @@ FROM package_versions pv
 WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: PyPICoreMetadataSources :many
--- The live files of a version its page reads the core metadata from (R-PYPI-021): the wheels first, whose core metadata is stored beside
--- them, then the source distributions, each in the order of their upload; with the blob of a wheel's core metadata.
+-- The live files of a version its page reads the core metadata from (R-PYPI-021): the wheels whose core metadata is stored beside them,
+-- at most max_metadata bytes, first, then the source distributions in tar.gz, each in the order of their upload; with the blob of a
+-- wheel's core metadata. A wheel of a remote whose .metadata no client fetched, and a zip source distribution, are no source. The
+-- condition is PyPIReadableCoreMetadata's.
 SELECT f.filename, f.kind, f.sha256, f.size,
        COALESCE(f.core_metadata_sha256, ''::bytea)::bytea AS core_metadata_sha256, COALESCE(b.size, 0)::bigint AS core_metadata_size
 FROM package_versions pv
@@ -101,5 +103,17 @@ JOIN packages p ON p.id = pv.package_id
 JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version = pv.version AND f.state = 'live'
 LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
 WHERE pv.id = sqlc.arg(version_id)::bigint
+  AND ((f.kind = 'wheel' AND b.size BETWEEN 1 AND sqlc.arg(max_metadata)::bigint) OR (f.kind = 'sdist' AND f.filename LIKE '%.tar.gz'))
 ORDER BY (f.kind = 'wheel') DESC, f.uploaded_at, f.filename
 LIMIT 4;
+
+-- name: PyPIReadableCoreMetadata :many
+-- The versions among the given ones that hold a source of PyPICoreMetadataSources, by its condition: whether a version's page has a
+-- README to read (R-PYPI-021).
+SELECT DISTINCT pv.id
+FROM package_versions pv
+JOIN packages p ON p.id = pv.package_id
+JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version = pv.version AND f.state = 'live'
+LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
+WHERE pv.id = ANY(sqlc.arg(ids)::bigint[])
+  AND ((f.kind = 'wheel' AND b.size BETWEEN 1 AND sqlc.arg(max_metadata)::bigint) OR (f.kind = 'sdist' AND f.filename LIKE '%.tar.gz'));

@@ -781,7 +781,8 @@ Priority: **P1** · Covers: PKG-PYPI-016, PKG-PYPI-021
 
 Status: **Built** (PY-6, PY-7): the view's data, `Describe` of [view.go](../../../internal/formats/pypi/view.go) over the facts the first
 file of a version leaves in its attributes ([facts.go](../../../internal/formats/pypi/facts.go)); unit
-`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`. The screens (PY-7): **Files** of
+`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`, `TestR_PYPI_021_AReadmeIsAnnouncedOnlyWhereAStoredFileHoldsIt`
+(PY-15), integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. The screens (PY-7): **Files** of
 [pypi-files.ts](../../../web/src/app/features/packages/pypi-files.ts) in the version's page, the facts, dependencies and project links of
 `pypiFacts`, `pypiDependencies` and `pypiLinks` ([version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts)), the
 creation flows of the three classes, the README as text (Q-PYPI-36); web units `pypi-files.spec.ts`, the PyPI cases of
@@ -794,11 +795,13 @@ creation flows of the three classes, the README as text (Q-PYPI-36); web units `
 | Summary, Keywords | the attributes | `description`, `keywords`; every list |
 | License (`License-Expression`, else the first line of `License`, else the classifiers) | the attributes | `licenses` |
 | Requires-Python, Requires-Dist and Provides-Extra as written, Home-page and Project-URL, Author, Maintainer | the attributes | `metadata`: `requiresPython`, `dependencies`, `extras`, `projectUrls`, `author`, `maintainer` |
-| Description-Content-Type (`text/x-rst` when none is named) | the attributes | `metadata.readmeContentType`, `hasReadme` |
+| Description-Content-Type (`text/x-rst` when none is named) | the attributes | `metadata.readmeContentType` |
+| Whether a README exists: a description, and a file to read it from | the attributes and the live files | `hasReadme` |
 | The description, at most 64 KiB | the stored core metadata: a live wheel's `.metadata`, else the `PKG-INFO` of a live `.tar.gz` sdist | the README |
 
 The attributes hold each text at most 1,024 bytes and each list at most 500 entries, and never the description: a version list reads the
-attributes of every version of a project.
+attributes of every version of a project. A remote stores a wheel's `.metadata` only when a client asks for it, so a version whose one
+file is such a wheel has no README to show until then (`hasReadme` false), never an empty README block.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 

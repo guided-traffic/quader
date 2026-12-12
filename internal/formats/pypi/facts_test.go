@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"reflect"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
 )
 
 // The twin's part of the version's facts (Store.PutVersionFacts, VersionAttributes, CoreMetadata): it records what the hook wrote and
@@ -51,7 +53,12 @@ func (t *twin) VersionAttributes(context.Context, []int64) (map[int64][]byte, er
 
 func (t *twin) CoreMetadata(context.Context, int64) ([]byte, bool, error) { return nil, false, nil }
 
-// viewTwin is the twin with the stored attributes and core metadata of versions.
+func (t *twin) ReadableCoreMetadata(context.Context, []int64) (map[int64]bool, error) {
+	return map[int64]bool{}, nil
+}
+
+// viewTwin is the twin with the stored attributes and core metadata of versions: a version in meta holds a file its core metadata is read
+// from, one absent from it none (a remote's wheel whose .metadata no client fetched).
 type viewTwin struct {
 	*twin
 	attrs map[int64][]byte
@@ -71,6 +78,16 @@ func (v viewTwin) VersionAttributes(_ context.Context, ids []int64) (map[int64][
 func (v viewTwin) CoreMetadata(_ context.Context, id int64) ([]byte, bool, error) {
 	m, ok := v.meta[id]
 	return m, ok, nil
+}
+
+func (v viewTwin) ReadableCoreMetadata(_ context.Context, ids []int64) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	for _, id := range ids {
+		if _, ok := v.meta[id]; ok {
+			out[id] = true
+		}
+	}
+	return out, nil
 }
 
 // ports hands the view its data port.
@@ -190,5 +207,51 @@ func TestR_PYPI_021_AReadmeOfAnotherMarkupIsShownAsText(t *testing.T) {
 		if got := markdown(ct); got != want {
 			t.Errorf("markdown(%q) = %v, want %v", ct, got, want)
 		}
+	}
+}
+
+// TestR_PYPI_021_AReadmeIsAnnouncedOnlyWhereAStoredFileHoldsIt: a remote's version is described from its wheel's METADATA when the
+// wheel is fetched, but its page reads the README from a stored file: the wheel's .metadata once a client fetched it, or a tar.gz source
+// distribution. Without one the version's page announces no README and reads none; with one it announces and reads it. The other
+// details are the same either way. The attributes of a core metadata file of about 700 bytes, milliseconds.
+func TestR_PYPI_021_AReadmeIsAnnouncedOnlyWhereAStoredFileHoldsIt(t *testing.T) {
+	m, err := dist.ParseMetadata([]byte(richMeta))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attrs, err := json.Marshal(attributesOf(m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = formats.VersionID(7)
+	ask := []formats.ViewVersion{{ID: id, Package: "acme-tools", Version: "2.0.0"}}
+	for _, c := range []struct {
+		name   string
+		meta   map[int64][]byte
+		readme string
+	}{
+		{"the wheel alone, its .metadata not fetched", nil, ""},
+		{"the wheel and its stored .metadata", map[int64][]byte{int64(id): []byte(richMeta)}, "# Acme Tools\n\nRun `acme`."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st := viewTwin{twin: newTwin(), attrs: map[int64][]byte{int64(id): attrs}, meta: c.meta}
+			view := New().View()
+			page, err := view.Describe(context.Background(), ports{st}, ask, formats.ViewSummary|formats.ViewDetails|formats.ViewFacts, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := page[id]
+			if d.HasReadme != (c.readme != "") || d.Readme != "" || d.Metadata["readmeContentType"] != "text/markdown" ||
+				d.Metadata["requiresPython"] != ">=3.9,<4" {
+				t.Fatalf("the page: %+v", d)
+			}
+			readme, err := view.Describe(context.Background(), ports{st}, ask, formats.ViewDetails|formats.ViewReadme, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := readme[id]; got.Readme != c.readme || got.HasReadme != (c.readme != "") {
+				t.Fatalf("the README: %+v", got)
+			}
+		})
 	}
 }

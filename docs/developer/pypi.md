@@ -103,7 +103,7 @@ R-PYPI-016); golden pages and pypi.org's two forms of six's page in `testdata/` 
 | [dist/requirement.go](../../internal/formats/pypi/dist/requirement.go) | `ParseRequirement`: a `Requires-Dist` line by PEP 508 (name, extras, specifier or `@ url`, marker) |
 | Web: [pypi-files.ts](../../web/src/app/features/packages/pypi-files.ts), `pypiFacts`, `pypiDependencies`, `pypiLinks` of [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | A version's **Files** in words from the tags (PEP 425, PEP 600, PEP 656), its facts, dependencies and project links (R-PYPI-021, Q-UI-2017) |
 | Web: [pypi-api.ts](../../web/src/app/api/pypi-api.ts), [pypi-upload-dialog.ts](../../web/src/app/features/repositories/content/pypi-upload-dialog.ts) | **Upload package**: the file below `/files/` with an upload token (R-PYPI-011) |
-| [formatdata/pypi/facts.go](../../internal/formatdata/pypi/facts.go) | `Runtimes` (product `python`) and `Dependencies` of a version, written in the commit and read again by the task `describe`; `CoreMetadata` from the stored blob |
+| [formatdata/pypi/facts.go](../../internal/formatdata/pypi/facts.go) | `Runtimes` (product `python`) and `Dependencies` of a version, written in the commit and read again by the task `describe`; `CoreMetadata` from the stored blob, and `ReadableCoreMetadata`, which versions hold one |
 
 ## The table `pypi_files`
 

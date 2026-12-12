@@ -27,6 +27,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/pypistub"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -152,9 +153,20 @@ func jsonPage(t *testing.T, a testenv.Answer) map[string]string {
 	return out
 }
 
-// metadata is a core metadata file of the name and version.
+// hasReadme reads whether the version's page of a project announces a README, as the administrator.
+func (e *tenv) hasReadme(name, version string) bool {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("pypi", name)+"/versions/"+version, e.admin, nil)
+	if a.Status != http.StatusOK {
+		e.t.Fatalf("the version's details: %d %.300s", a.Status, a.Body)
+	}
+	return a.JSON(e.t)["hasReadme"] == true
+}
+
+// metadata is a core metadata file of the name and version, with a one-line description in its body.
 func metadata(name, version string) string {
-	return "Metadata-Version: 2.1\nName: " + name + "\nVersion: " + version + "\nSummary: A test project\nRequires-Python: >=3.8\nRequires-Dist: urllib3>=1.26\n"
+	return "Metadata-Version: 2.1\nName: " + name + "\nVersion: " + version + "\nSummary: A test project\nRequires-Python: >=3.8\nRequires-Dist: urllib3>=1.26\n" +
+		"Description-Content-Type: text/markdown\n\nA test project.\n"
 }
 
 // wheel is a wheel of about 300 bytes: its METADATA, its WHEEL and a module.

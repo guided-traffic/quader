@@ -56,8 +56,9 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 
 // Describe reads what the screens show of a version beyond the generic rows (R-PYPI-021) from its attributes: the summary and the
 // keywords always; with ViewDetails the license, the metadata (Requires-Python, the dependencies and the extras as written, the project
-// links, author and maintainer, the README's media type) and whether a README exists; with ViewReadme the README, the description of the
-// stored core metadata (Store.CoreMetadata), at most maxReadme bytes. A version's yank is given whatever fields are asked, so every
+// links, author and maintainer, the README's media type) and whether a README exists: a description, and a stored file to read it from
+// (Store.ReadableCoreMetadata); with ViewReadme the README, the description of the stored core metadata (Store.CoreMetadata), at most
+// maxReadme bytes. A version's yank is given whatever fields are asked, so every
 // list and the details mark it (R-PYPI-012, R-API-085). Attributes that do not parse describe nothing but the yank.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
@@ -80,8 +81,14 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
+	readable := map[int64]bool{}
+	if want.Has(formats.ViewDetails) {
+		if readable, err = st.ReadableCoreMetadata(ctx, ids); err != nil {
+			return nil, err
+		}
+	}
 	for _, v := range vs {
-		d, described, err := describeVersion(ctx, st, v.ID, attrs[int64(v.ID)], want)
+		d, described, err := describeVersion(ctx, st, v.ID, attrs[int64(v.ID)], want, readable[int64(v.ID)])
 		if err != nil {
 			return nil, err
 		}
@@ -96,16 +103,16 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	return out, nil
 }
 
-// describeVersion reads a version's facts from its attributes; described is false for a version without attributes or with attributes
-// that do not parse.
-func describeVersion(ctx context.Context, st Store, id formats.VersionID, raw []byte, want formats.ViewFields) (d formats.ViewData, described bool, err error) {
+// describeVersion reads a version's facts from its attributes; readable says that a stored file holds its core metadata. described is
+// false for a version without attributes or with attributes that do not parse.
+func describeVersion(ctx context.Context, st Store, id formats.VersionID, raw []byte, want formats.ViewFields, readable bool) (d formats.ViewData, described bool, err error) {
 	var a versionAttributes
 	if raw == nil || !parses(raw, &a) {
 		return d, false, nil
 	}
 	d = formats.ViewData{Description: a.Summary, Keywords: a.Keywords}
 	if want.Has(formats.ViewDetails) {
-		describeDetails(&d, a)
+		describeDetails(&d, a, readable)
 	}
 	if want.Has(formats.ViewReadme) && a.Readme != "" {
 		if d.Readme, err = readmeOf(ctx, st, id); err != nil {
@@ -130,12 +137,14 @@ func markdown(contentType string) bool {
 // maxReadme bounds a README a version's page shows, as an npm or a NuGet README is bounded (64 KiB); the rest is cut.
 const maxReadme = 64 << 10
 
-// describeDetails adds the details of a version's page: each member of the metadata only when the version has it.
-func describeDetails(d *formats.ViewData, a versionAttributes) {
+// describeDetails adds the details of a version's page: each member of the metadata only when the version has it. A README exists when
+// the first file's metadata had a description and a stored file can be read for it (readable): a remote's wheel whose .metadata no
+// client fetched, as the version's only file, leaves none to show.
+func describeDetails(d *formats.ViewData, a versionAttributes, readable bool) {
 	if a.License != "" {
 		d.Licenses = []string{a.License}
 	}
-	d.HasReadme = a.Readme != ""
+	d.HasReadme = a.Readme != "" && readable
 	md := map[string]any{}
 	for k, v := range map[string]string{"requiresPython": a.RequiresPython, "author": a.Author, "maintainer": a.Maintainer, "readmeContentType": a.Readme} {
 		if v != "" {

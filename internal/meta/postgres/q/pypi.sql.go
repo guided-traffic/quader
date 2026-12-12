@@ -19,9 +19,15 @@ JOIN packages p ON p.id = pv.package_id
 JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version = pv.version AND f.state = 'live'
 LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
 WHERE pv.id = $1::bigint
+  AND ((f.kind = 'wheel' AND b.size BETWEEN 1 AND $2::bigint) OR (f.kind = 'sdist' AND f.filename LIKE '%.tar.gz'))
 ORDER BY (f.kind = 'wheel') DESC, f.uploaded_at, f.filename
 LIMIT 4
 `
+
+type PyPICoreMetadataSourcesParams struct {
+	VersionID   int64
+	MaxMetadata int64
+}
 
 type PyPICoreMetadataSourcesRow struct {
 	Filename           string
@@ -32,10 +38,12 @@ type PyPICoreMetadataSourcesRow struct {
 	CoreMetadataSize   int64
 }
 
-// The live files of a version its page reads the core metadata from (R-PYPI-021): the wheels first, whose core metadata is stored beside
-// them, then the source distributions, each in the order of their upload; with the blob of a wheel's core metadata.
-func (q *Queries) PyPICoreMetadataSources(ctx context.Context, versionID int64) ([]PyPICoreMetadataSourcesRow, error) {
-	rows, err := q.db.Query(ctx, pyPICoreMetadataSources, versionID)
+// The live files of a version its page reads the core metadata from (R-PYPI-021): the wheels whose core metadata is stored beside them,
+// at most max_metadata bytes, first, then the source distributions in tar.gz, each in the order of their upload; with the blob of a
+// wheel's core metadata. A wheel of a remote whose .metadata no client fetched, and a zip source distribution, are no source. The
+// condition is PyPIReadableCoreMetadata's.
+func (q *Queries) PyPICoreMetadataSources(ctx context.Context, arg PyPICoreMetadataSourcesParams) ([]PyPICoreMetadataSourcesRow, error) {
+	rows, err := q.db.Query(ctx, pyPICoreMetadataSources, arg.VersionID, arg.MaxMetadata)
 	if err != nil {
 		return nil, err
 	}
@@ -290,6 +298,43 @@ type PyPIPutYankParams struct {
 func (q *Queries) PyPIPutYank(ctx context.Context, arg PyPIPutYankParams) error {
 	_, err := q.db.Exec(ctx, pyPIPutYank, arg.VersionID, arg.Reason)
 	return err
+}
+
+const pyPIReadableCoreMetadata = `-- name: PyPIReadableCoreMetadata :many
+SELECT DISTINCT pv.id
+FROM package_versions pv
+JOIN packages p ON p.id = pv.package_id
+JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version = pv.version AND f.state = 'live'
+LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
+WHERE pv.id = ANY($1::bigint[])
+  AND ((f.kind = 'wheel' AND b.size BETWEEN 1 AND $2::bigint) OR (f.kind = 'sdist' AND f.filename LIKE '%.tar.gz'))
+`
+
+type PyPIReadableCoreMetadataParams struct {
+	Ids         []int64
+	MaxMetadata int64
+}
+
+// The versions among the given ones that hold a source of PyPICoreMetadataSources, by its condition: whether a version's page has a
+// README to read (R-PYPI-021).
+func (q *Queries) PyPIReadableCoreMetadata(ctx context.Context, arg PyPIReadableCoreMetadataParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, pyPIReadableCoreMetadata, arg.Ids, arg.MaxMetadata)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pyPIRemoveFile = `-- name: PyPIRemoveFile :many

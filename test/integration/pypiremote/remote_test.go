@@ -60,8 +60,15 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		if n := e.requests(pypistub.KindFile, "/"+whl16.Name); n != 1 {
 			t.Errorf("the stub was asked for the wheel %d times, want once", n)
 		}
+		// The version's page announces a README only once a stored file holds it: the wheel's .metadata (R-PYPI-021).
+		if r := e.hasReadme("six", "1.16"); r {
+			t.Error("six 1.16 announces a README before its .metadata is stored")
+		}
 		if a := e.get("py-remote", "packages/six/"+whl16.Name+".metadata"); a.Status != http.StatusOK || !bytes.Equal(a.Body, whl16.CoreMetadata) {
 			t.Errorf("the core metadata: %d %q", a.Status, a.Body)
+		}
+		if r := e.hasReadme("six", "1.16"); !r {
+			t.Error("six 1.16 announces no README with its .metadata stored")
 		}
 		if a := e.get("py-remote", "simple/"); a.Status != http.StatusOK || !strings.Contains(string(a.Body), "six") {
 			t.Errorf("the project list after a fill: %d %.300s", a.Status, a.Body)
