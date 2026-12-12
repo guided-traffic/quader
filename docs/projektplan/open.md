@@ -12,12 +12,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **L2 · Ollama, planned on 2026-12-12** ([plans/ollama-plan.md](plans/ollama-plan.md), [formats/ollama.md](../spec/formats/ollama.md);
      no question for the owner): ten packages, 37 builder-days, aligned with L4 (one session bound of 150 GiB, R-STOR-117; a large fill
      staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). OL-1 (the format's frame, a local repository
-     that takes Ollama's pushes) landed on 2026-12-12. **In work:** OL-P1 → OL-P2 → OL-P3 (the bound `/v2/`, the Ollama key and its
-     signed token request, the grants of registry tokens), OL-3 (its test upstream built, now the remote) and OL-7 (deletion and
-     restore). Next, as slots free: OL-2 after OL-P1 to OL-P3, OL-5 after OL-P2, then OL-4 and OL-6 (the longest chain OL-1 → OL-3 →
-     OL-4 → OL-6). OL-5 makes Ollama's facts the block's keys, with `plain` on the four of the plain path and a label for every new key
-     (the builder of OM-P4, 2026-12-12), and gives an Ollama repository's content screen its own words and its snippets their captions
-     (the builder of OL-1).
+     that takes Ollama's pushes) and OL-P1 to OL-P3 (the bound `/v2/`, the Ollama key and its signed token request, the grants of
+     registry tokens) landed on 2026-12-12. **In work:** OL-2 (serving on a bound host), OL-3 (the remote, in the landing), OL-5 (the
+     screens, setup, guide and the user's Ollama keys) and OL-7 (deletion and restore). Next: OL-4 after OL-2 and OL-3, then OL-6 (the
+     longest chain OL-1 → OL-3 → OL-4 → OL-6).
+     OL-4 adds the virtual class to Ollama's write routes (the builder of OL-3, 2026-12-12).
    - **L4 · OCI model artifacts, planned on 2026-12-12** ([plans/oci-models-plan.md](plans/oci-models-plan.md), the section "Model
      artifacts" of [formats/oci.md](../spec/formats/oci.md#model-artifacts); no question for the owner): OM-1 to OM-3 (a model is no
      image, its facts and files, its screens, with the facts block of OM-P3), OM-P4 (the model check through a tar layer), OM-P1, OM-P2
