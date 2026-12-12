@@ -151,6 +151,8 @@
   - text: "Repositories of the project:"
   - button "Add selector assets"
   - button "Add selector deb-docs-cache"
+  - button "Add selector downloads-cache"
+  - button "Add selector files"
   - button "Add selector images"
   - button "Add selector npm"
   - button "Add selector npm-docs-cache"

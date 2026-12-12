@@ -93,7 +93,7 @@
           - text: Size
           - meter "5.5 TiB of 20.0 TiB, 27 %"
           - text: 5.5 TiB
-      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories 10 Members 2 Size 85 1.9 TiB":
+      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories 12 Members 2 Size 85 1.9 TiB":
         - rowheader "Web frontend web-frontend":
           - link "Web frontend":
             - /url: /ui/projects/web-frontend
@@ -104,7 +104,7 @@
           - img "Internal": shield
           - text: Internal
         - cell "Your role Owner"
-        - cell "Repositories 10"
+        - cell "Repositories 12"
         - cell "Members 2"
         - cell "Size 85 1.9 TiB":
           - text: Size
