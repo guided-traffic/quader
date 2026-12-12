@@ -3139,6 +3139,12 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
   itself), so refusing its signature costs a client nothing; `pending` against a stored file waits, as an artifact's check does
   (R-SIG-067, the file's own check put first). What a well-formed signature can still carry is
   [H-1197](../security/artifact-signatures.md#h-1197--a-file-read-as-a-signature-passes-the-gate-as-an-attachment).
+- **What a signature file carries** is what is attached to its item in the repository (the attachment follows the item that holds the
+  original, R-SIG-004): the file read whole, or each object located inside it. A PyPI provenance holds one object per attestation, keyed by
+  its own digest (R-PYPI-027), so a match of the file's digest against the objects' alone judged it as an artifact. The other
+  signature files of the table (npm's `.sigstore`, generic's, Terraform's `SHA256SUMS.sig`, Helm's `.prov`) are read whole and attached to
+  their own item, and pass as before; a byte-identical copy of a read signature beside another file no longer passes on the original's
+  verdict, only on its own.
 - **An index covers its platform manifests.** A signature over an index commits to the digests of its children, and `cosign sign` of a tag
   signs the digest the tag names, the index of a multi-platform image, and its children only with `--recursive` (cosign's
   `cmd/cosign/cli/sign/sign.go`, read 2026-11-21: the walk skips the children unless `--recursive` is set). A client pulls the index by tag
@@ -3177,6 +3183,8 @@ Acceptance criteria:
   verifier did not read is refused as `missing`, one whose check is to come is pending, one it read passes, at a download and in the
   preview; `internal/formats/generic`: a shell script named `.cose.sig` or `.jws.sig` is of the scheme `unknown`. Integration (area
   `signatures`, `TestR_SIG_064_…`, about a second more, bytes): that script beside a signed file of a gated repository is refused.
+- Integration (area `pypilocal`, in `TestR_PYPI_026_…`, one request): under the gate the attested wheel's `.provenance`, whose
+  attestation the worker read `valid`, is served.
 
 ### R-SIG-064 · Where the gate acts
 Priority: **P1** · Covers: BEYOND-019

@@ -201,23 +201,25 @@ func (q *Queries) SignatureGateFetches(ctx context.Context, arg SignatureGateFet
 }
 
 const signatureGateFiles = `-- name: SignatureGateFiles :many
-SELECT s.object_sha256::bytea AS sha256,
+SELECT c.blob_sha256::bytea AS sha256,
        bool_or(s.state IN ('valid', 'no_key'))::boolean AS read,
        bool_or(s.state = 'pending')::boolean AS pending
-  FROM signatures s
+  FROM items c
+  JOIN signature_attachments a ON a.item_id = c.id AND a.repo_id = c.repo_id
+  JOIN signatures s ON s.id = a.signature_id
   JOIN signature_objects o ON o.sha256 = s.object_sha256
- WHERE s.object_sha256 = ANY($1::bytea[]) AND o.size <= $2::bigint
+ WHERE c.repo_id = $1::bigint AND c.blob_sha256 = ANY($2::bytea[]) AND c.trashed_at IS NULL
+   AND o.size <= $3::bigint
    AND s.state IN ('valid', 'no_key', 'pending')
-   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = $3::bigint)
    AND EXISTS (SELECT 1 FROM items i
-                WHERE i.repo_id = $3::bigint AND i.blob_sha256 = s.subject_sha256 AND i.trashed_at IS NULL)
- GROUP BY s.object_sha256
+                WHERE i.repo_id = $1::bigint AND i.blob_sha256 = s.subject_sha256 AND i.trashed_at IS NULL)
+ GROUP BY c.blob_sha256
 `
 
 type SignatureGateFilesParams struct {
+	RepoID  int64
 	Digests [][]byte
 	MaxSize int64
-	RepoID  int64
 }
 
 type SignatureGateFilesRow struct {
@@ -230,9 +232,10 @@ type SignatureGateFilesRow struct {
 // of a file the repository holds (a signature it carries is valid, or no_key: read whole, its key not known here), and whether such a check
 // is still to come (pending against a stored file). A file the verifier could not read (malformed, unsupported, failed), whose signature
 // does not verify (invalid) or that signs no file the repository holds is neither, and the gate judges it as an artifact. Within the bound
-// of an object.
+// of an object. The signatures a file carries are those attached in the repository to its item, which the attachment follows (R-SIG-004):
+// the file read whole, or each object located inside it (an attestation of a PyPI provenance, keyed by its own digest, R-PYPI-027).
 func (q *Queries) SignatureGateFiles(ctx context.Context, arg SignatureGateFilesParams) ([]SignatureGateFilesRow, error) {
-	rows, err := q.db.Query(ctx, signatureGateFiles, arg.Digests, arg.MaxSize, arg.RepoID)
+	rows, err := q.db.Query(ctx, signatureGateFiles, arg.RepoID, arg.Digests, arg.MaxSize)
 	if err != nil {
 		return nil, err
 	}
@@ -253,12 +256,14 @@ func (q *Queries) SignatureGateFiles(ctx context.Context, arg SignatureGateFiles
 
 const signatureGatePrioritize = `-- name: SignatureGatePrioritize :execrows
 UPDATE signatures SET priority = 0, not_before = LEAST(not_before, now())
- WHERE (subject_sha256 = ANY($1::bytea[]) OR object_sha256 = ANY($1::bytea[]))
+ WHERE (subject_sha256 = ANY($1::bytea[]) OR object_sha256 = ANY($1::bytea[])
+        OR id IN (SELECT a.signature_id FROM signature_attachments a JOIN items c ON c.id = a.item_id
+                   WHERE c.blob_sha256 = ANY($1::bytea[]) AND c.trashed_at IS NULL))
    AND due AND state = 'pending' AND (priority > 0 OR not_before > now())
 `
 
 // The priority work of a waiting download (R-SIG-067): the subjects' pending signatures, and those a waiting signature file carries, are
-// due at priority 0 now.
+// due at priority 0 now: those attached to its item, as SignatureGateFiles reads them.
 func (q *Queries) SignatureGatePrioritize(ctx context.Context, subjects [][]byte) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureGatePrioritize, subjects)
 	if err != nil {

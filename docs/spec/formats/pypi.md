@@ -1028,8 +1028,8 @@ of R-PYPI-026.
   compact, as the publisher statement. At most 32 per provenance. The worker checks it again as every signature (R-SIG-011).
 - **The declaration** (R-SIG-002's row): two kinds, "publish attestation" (`pep740`, `publisher`) and "provenance attestation" (`pep740`,
   `provenance`), at `<file>.provenance`, covering the file.
-- **The gate** (R-SIG-063's row): a wheel and an sdist `GateArtifact`; a `.provenance` `GateSignatureFile`; a `.metadata` `GateNone`
-  (Q-PYPI-47).
+- **The gate** (R-SIG-063's row): a wheel and an sdist `GateArtifact`; a `.provenance` `GateSignatureFile`, which passes while the worker
+  read an attestation attached to its item; a `.metadata` `GateNone` (Q-PYPI-47).
 
 ```mermaid
 flowchart LR
@@ -1046,7 +1046,7 @@ Acceptance criteria:
   upload; the stored provenance is the host's statement and the objects byte for byte, recorded on the file's row.
 - Integration (`pypilocal`, in R-PYPI-026's case): the provenance answers its bytes and media type, its SHA-256 is the row's; a delete of
   it alone `409`; deleting the wheel removes it; after the worker's check in process the version's signatures answer lists the
-  attestation `pep740` `valid`.
+  attestation `pep740` `valid`, and with the repository's gate on the provenance is served.
 
 ### R-PYPI-028 · The pages name a file's provenance, at api-version 1.3
 Priority: **P1** · Covers: BEYOND-022

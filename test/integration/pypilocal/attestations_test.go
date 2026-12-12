@@ -123,6 +123,13 @@ func TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored(t *test
 			t.Fatalf("the page names the provenance %+v", pg.Files)
 		}
 		e.wantValidAttestation()
+		// R-SIG-063: under the repository's signature gate the provenance passes as the signature file the verifier read, although
+		// its objects are its attestations, each keyed by its own digest. The replica reads the setting at once rather than at its
+		// next poll of the change.
+		e.onlyVerified()
+		if a := e.get(e.tokC, "packages/acme-tools/"+attestedWheel+".provenance"); a.Status != http.StatusOK {
+			t.Fatalf("the provenance under the gate: %d %s", a.Status, a.Body)
+		}
 	})
 
 	t.Run("R-PYPI-027 a delete of the provenance alone is 409; it goes with its file", func(t *testing.T) {
@@ -167,6 +174,15 @@ func (e *env) virtualSigstoreAnchor(trustedRoot []byte) {
 	}); a.Status != http.StatusCreated {
 		e.t.Fatalf("the anchor: %d %s", a.Status, a.Body)
 	}
+}
+
+// onlyVerified switches the repository's signature gate on in its row and drops the replica's snapshot of the repositories, so that
+// its next request reads the gate. The row is written directly: the API's write of the document would also enforce the package
+// ownership the seeded row leaves unset, and the CI job's claim would then refuse the people of the next case.
+func (e *env) onlyVerified() {
+	e.t.Helper()
+	e.st.Exec(`UPDATE repositories SET config = config || '{"signatures": {"onlyVerified": true}}'::jsonb WHERE key = $1`, repo)
+	e.r.App.Caches().FlushArea(cluster.AreaRepoConfig, "test")
 }
 
 // githubJobToken is the token of a GitHub Actions job of repository running workflow: an issuer of the OIDC double that announces
