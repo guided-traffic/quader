@@ -675,6 +675,39 @@ min after they start instead of 77. A leg grows by about 1.2 min a day at the we
 about 6 days. Per format: a format's screens spread over the five legs; what a format adds to the set (3.5) is divided by five in wall
 time and unchanged in runner minutes.
 
+### 3.5e The longest screens of the renders (2026-12-12)
+
+In the renders of Test and Release 48964953064, 138 of the 795 pairs of screen and kind of user took more than 30 s [V, the list
+reporter's times]; `admin-usage-caller` as admin 186 s, `profile-usage` 150 to 174 s, `repository-npm-remote-downloads` 102 to 114 s
+(174 s in another run, which ran past the screen's 5 minutes once). What the two slowest spent their time on, measured per state on the
+development machine (instance 6, other builders' load) [V]:
+
+| Screen | Where the time went | Change |
+|---|---|---|
+| `admin-usage-caller`, `profile-usage`, `project-usage-caller` | the layout checks of the state `table` at 390 px: 52 s of the screen's 104 s. The usage table of 288 rows stands as blocks there, and the check of the stacked lists measured each of its 1,744 column names alone: a span put in, measured and taken out, two layouts of the page a name | the names of a page measured at once (`nameBoxes` of [layout.ts](../../web/e2e/renders/layout.ts)): 43 s → 85 ms for those names, every box the same to the pixel on the 1,744 names and on the stacked lists of five other screens |
+| `repository-npm-remote-downloads` | nothing waits: 11 states at three widths, and each picture that grows the window took five waits of 0.4 s for the page to settle, two of them for the dark picture growing the window again | dark is taken in the window the light picture grew to (`shootSchemes` of [render.spec.ts](../../web/e2e/renders/render.spec.ts)): three waits a state |
+
+Seconds of the screen as one test, three alternating runs of the two screens before and after both changes [V]:
+
+| Screen | Before | After |
+|---|---|---|
+| `admin-usage-caller` as admin | 102, 108, 108 | 35, 34, 35 |
+| `repository-npm-remote-downloads` as plain | 78, 90, 90 | 72, 59, 60 |
+
+The dark picture in the grown window holds the same pictures and checks: on nine screens of 349 pictures, rendered before and after, every
+recorded field of every picture (its sideways overflow and regions, the first height's regions, its findings) was the same, and every
+dark picture had the size of its light one [V]. The same nine screens, one run each [V]: `admin-upstream-busy` 156 → 96 s,
+`admin-settings-storage` 78 → 56, `admin-system` 72 → 58, `profile-usage` as plain 43 → 29, `all-repositories` 35 → 29, `files-many`
+32 → 26, `repository-npm-remote-upstream` 114 → 108.
+
+Other screens over 90 s in that run, not changed here [V, J]: `admin-upstream-busy` (156 s): its walk holds the switch's `PUT …/state`
+with a promise of its own, which `settle` does not know as held, so ten waits run out their 15 s (150 s of it); marking the call held
+(`holdCalls` of [routes.ts](../../web/e2e/renders/routes.ts) answers through the server, which this walk must not) is a change of its
+own. `repository-npm-remote-upstream` (120 to 162 s, 87 pictures), `admin-settings-malware` (114 s), `admin-system` and
+`admin-audit-event` (102 s), `admin-settings-storage-links` (96 s), `repository-npm-upstream-readme` and `admin-settings-storage` (90 s)
+were not taken apart; `files-many` (96 s) and `admin-audit` had the same stacked names (390 px: 10.2 s and 6.3 s a state, now 37 ms and
+25 ms). Data: none added.
+
 ### 3.6 Nightly legs, per test
 
 

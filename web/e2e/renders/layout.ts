@@ -756,7 +756,7 @@ export function layoutFindings(): LayoutFinding[] {
   // its value. The value's first line stands on the name's line (`label-apart`: a meter's box under its "Now"), and the facts side
   // by side on one line of the block have their names on one middle within LINE_TOLERANCE px (`stacked-offset`: an ended token's
   // "Ended", centred with its two lines against "Limit" and "Last used", a line above them); a value of two lines grows downwards.
-  // The name is a pseudo-element, measured by a span of its text in its place (`nameBox`). A value whose first piece is wider than the room
+  // The name is a pseudo-element, measured by a span of its text in its place (`nameBoxes`). A value whose first piece is wider than the room
   // beside the name (a long key that does not break, a link of the house, which is a box of its own) starts on the next line by
   // right, and is no finding: measured, not named by a selector.
   // The first piece of a value, in the order it is read: the first word of its first text, or its first box that does not break
@@ -825,6 +825,9 @@ export function layoutFindings(): LayoutFinding[] {
   // The column's name of a cell, as it stands: the pseudo-element has no box to measure, so for the measurement it is replaced by
   // a span of the same text in the same place (an inline box of a block cell, an item of a flex or grid cell) and put back in
   // the same task. A mark of no width beside the name wrapped to its own line in a flex cell and measured a line too low.
+  // Every name of the page is measured at once: the spans of all cells stand in together, one layout places them, and each is read
+  // against its cell, so a cell that a span above it moved is read where it stood. One cell at a time cost two layouts of the page
+  // a cell: 43 s for the 1,744 names of the usage table at 390 px, where at once, with the same boxes to the pixel, took 85 ms.
   const MEASURED = 'data-quader-layout-name';
   const nameStyle = measureStyle();
   nameStyle.textContent = `[${MEASURED}]::before { content: none !important; }`;
@@ -847,46 +850,62 @@ export function layoutFindings(): LayoutFinding[] {
   // The name's text is measured as it stands, letter by letter: a name wraps between its words where its column is narrower than it,
   // never inside a word (Q-UI-1068). "Veröffentlicht" stood as "Veröffentli" / "cht" in the column of names of the list around it
   // (a Debian repository's versions opened in its packages at 390 px in German, 2026-11-24): `broken` is the word and where it broke.
-  function nameBox(
-    cell: Element,
-  ): { text: DOMRect; column: DOMRect; broken: string | null } | null {
-    const label = cell.getAttribute('data-label') ?? '';
-    if (label === '') return null;
-    const before = getComputedStyle(cell, '::before');
-    const span = document.createElement('span');
-    span.textContent = `${label} `;
-    for (const p of NAME_BOX) {
-      // An inline name has no width of its own: its computed width is `auto`, which the span keeps.
-      if (p === 'inline-size' && before.display === 'inline') continue;
-      span.style.setProperty(p, before.getPropertyValue(p));
-    }
-    cell.setAttribute(MEASURED, '');
-    cell.prepend(span);
-    const node = span.firstChild!;
-    range.setStart(node, 0);
-    range.setEnd(node, label.length);
-    const text = range.getBoundingClientRect();
-    const column = span.getBoundingClientRect();
-    let broken: string | null = null;
-    let top: number | null = null;
-    for (let i = 0; i < label.length && !broken; i++) {
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      const r = range.getClientRects()[0];
-      if (!r) continue;
-      if (
-        top !== null &&
-        r.top > top + 2 &&
-        /[\p{L}\p{N}]/u.test(label[i - 1] ?? '') &&
-        /[\p{L}\p{N}]/u.test(label[i] ?? '')
-      ) {
-        broken = `${/\S*$/u.exec(label.slice(0, i))?.[0] ?? ''}|${/^\S*/u.exec(label.slice(i))?.[0] ?? ''}`;
+  type NameBox = { text: DOMRect; column: DOMRect; broken: string | null };
+  function nameBoxes(cells: readonly Element[]): Map<Element, NameBox> {
+    const boxes = new Map<Element, NameBox>();
+    const named = cells.filter((cell) => (cell.getAttribute('data-label') ?? '') !== '');
+    const stood = named.map((cell) => cell.getBoundingClientRect());
+    const spans = named.map((cell) => {
+      const label = cell.getAttribute('data-label') ?? '';
+      const before = getComputedStyle(cell, '::before');
+      const span = document.createElement('span');
+      span.textContent = `${label} `;
+      for (const p of NAME_BOX) {
+        // An inline name has no width of its own: its computed width is `auto`, which the span keeps.
+        if (p === 'inline-size' && before.display === 'inline') continue;
+        span.style.setProperty(p, before.getPropertyValue(p));
       }
-      top = r.top;
-    }
-    span.remove();
-    cell.removeAttribute(MEASURED);
-    return { text, column, broken };
+      return span;
+    });
+    named.forEach((cell, i) => {
+      cell.setAttribute(MEASURED, '');
+      cell.prepend(spans[i]!);
+    });
+    named.forEach((cell, i) => {
+      const label = cell.getAttribute('data-label') ?? '';
+      const node = spans[i]!.firstChild!;
+      const now = cell.getBoundingClientRect();
+      const dx = stood[i]!.left - now.left;
+      const dy = stood[i]!.top - now.top;
+      const at = (r: DOMRect): DOMRect => new DOMRect(r.x + dx, r.y + dy, r.width, r.height);
+      range.setStart(node, 0);
+      range.setEnd(node, label.length);
+      const text = at(range.getBoundingClientRect());
+      const column = at(spans[i]!.getBoundingClientRect());
+      let broken: string | null = null;
+      let top: number | null = null;
+      for (let k = 0; k < label.length && !broken; k++) {
+        range.setStart(node, k);
+        range.setEnd(node, k + 1);
+        const r = range.getClientRects()[0];
+        if (!r) continue;
+        if (
+          top !== null &&
+          r.top > top + 2 &&
+          /[\p{L}\p{N}]/u.test(label[k - 1] ?? '') &&
+          /[\p{L}\p{N}]/u.test(label[k] ?? '')
+        ) {
+          broken = `${/\S*$/u.exec(label.slice(0, k))?.[0] ?? ''}|${/^\S*/u.exec(label.slice(k))?.[0] ?? ''}`;
+        }
+        top = r.top;
+      }
+      boxes.set(cell, { text, column, broken });
+    });
+    named.forEach((cell, i) => {
+      spans[i]!.remove();
+      cell.removeAttribute(MEASURED);
+    });
+    return boxes;
   }
   // ---- stacked-place: a field of a stacked list at the same place in every block (R-UI-174, Q-UI-1050) -------------------------
   // The fields of a stacked row stand a line each, the names in one column and the values in the next, so a reader finds a field at
@@ -894,12 +913,20 @@ export function layoutFindings(): LayoutFinding[] {
   // px, and no two fields of a block share a line. Side by side, as many to a line as fit, "Format" stood beside "Project" in one
   // block and beside "Class" in the next (T-25's renders, 2026-11-23).
   const places = new Map<Element, { name: number; value: number; label: string }>();
-  for (const row of Array.from(
+  const stackedRows = Array.from(
     document.querySelectorAll<HTMLTableRowElement>(
       '.quader-data-table.stacked table.data > tbody > tr',
     ),
-  )) {
-    if (!shown(row)) continue;
+  ).filter(shown);
+  const namedCells = (row: HTMLTableRowElement): Element[] =>
+    Array.from(row.cells).filter(
+      (cell) =>
+        cell.matches('td[data-label]:not(.actions)') &&
+        shown(cell) &&
+        getComputedStyle(cell, '::before').content !== 'none',
+    );
+  const names = nameBoxes(stackedRows.flatMap(namedCells));
+  for (const row of stackedRows) {
     const facts: {
       cell: Element;
       box: DOMRect;
@@ -908,13 +935,7 @@ export function layoutFindings(): LayoutFinding[] {
       piece: number | null;
       room: number;
     }[] = [];
-    for (const cell of Array.from(row.cells)) {
-      if (
-        !cell.matches('td[data-label]:not(.actions)') ||
-        !shown(cell) ||
-        getComputedStyle(cell, '::before').content === 'none'
-      )
-        continue;
+    for (const cell of namedCells(row)) {
       const parts = [lines(cell)[0]?.reduce((a, b) => (a.top <= b.top ? a : b)) ?? null];
       for (const unit of Array.from(cell.querySelectorAll(UNIT)))
         if (outermost(unit) && shown(unit) && !positioned(unit)) parts.push(boxOf(unit));
@@ -922,7 +943,7 @@ export function layoutFindings(): LayoutFinding[] {
         .filter((r): r is DOMRect => r !== null)
         .reduce<DOMRect | null>((a, b) => (a && a.top <= b.top ? a : b), null);
       const piece = firstPiece(cell);
-      const measured = nameBox(cell);
+      const measured = names.get(cell);
       if (!measured) continue;
       if (measured.broken) {
         const [head, tail] = measured.broken.split('|');

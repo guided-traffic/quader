@@ -117,12 +117,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
               if (take?.widths && !take.widths.includes(width)) continue;
               await settle(page);
               failures.notices.push(...(await staleDocsShots(page, screen.id, kind, state, width)));
-              for (const scheme of schemes) {
-                if (scheme === 'dark' && take?.dark && !take.dark.includes(width)) continue;
-                await page.emulateMedia({ colorScheme: scheme });
-                shots.push(await shoot(page, kind, screen, state || null, scheme, width));
-              }
-              await page.emulateMedia({ colorScheme: 'light' });
+              shots.push(...(await shootSchemes(page, kind, screen, state || null, width, !take?.dark || take.dark.includes(width))));
               failures.notices.push(...(await errorNotices(page, screen, width, state || null)));
             }
             continue;
@@ -138,11 +133,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
             } else {
               failures.notices.push(...(await staleDocsShots(page, screen.id, kind, '', width)));
             }
-            for (const scheme of schemes) {
-              await page.emulateMedia({ colorScheme: scheme });
-              shots.push(await shoot(page, kind, screen, tab, scheme, width));
-            }
-            await page.emulateMedia({ colorScheme: 'light' });
+            shots.push(...(await shootSchemes(page, kind, screen, tab, width, true)));
             failures.notices.push(...(await errorNotices(page, screen, width, tab)));
           }
         }
@@ -173,16 +164,47 @@ async function tabNames(page: Page): Promise<string[]> {
 }
 
 /**
+ * The pictures of one state: light, then dark in the window light grew to, then the window back to its height. The two schemes have
+ * one layout, so dark is not grown again: grown from the window's first height it took two more waits for the page to settle a state,
+ * a third of the time of a screen with many states (the downloads of a remote, 2026-12-12).
+ */
+async function shootSchemes(page: Page, kind: Kind, screen: Screen, tab: string | null, width: number, dark: boolean): Promise<Shot[]> {
+  const view = page.viewportSize() ?? { width, height: 900 };
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await shoot(page, kind, screen, tab, 'light', width, null);
+  const shots = [light.shot];
+  if (dark) {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    shots.push((await shoot(page, kind, screen, tab, 'dark', width, light.first)).shot);
+  }
+  if (page.viewportSize()?.height !== view.height) {
+    await page.setViewportSize(view);
+    await settle(page);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  return shots;
+}
+
+/**
  * The whole content: the panel `main` scrolls inside the shell, the one thing of a page that does (R-UI-215), with a height that
  * follows the window, so the window grows by what it hides and by what a box or a navigation column that keeps a scroll of its own
- * hides (a few rounds, at most 16,000 px), then shrinks back. Not while an overlay holds content (a dialog, a drawer, a menu, a
- * tooltip): such a state is pictured and measured in the window a person has, where a dialog's body scrolls and a drawer is the
- * window's height, and the checks of the overlays (`overlay-out`) measure it against that window.
+ * hides (a few rounds, at most 16,000 px); shootSchemes shrinks it back. Not while an overlay holds content (a dialog, a drawer, a
+ * menu, a tooltip): such a state is pictured and measured in the window a person has, where a dialog's body scrolls and a drawer is
+ * the window's height, and the checks of the overlays (`overlay-out`) measure it against that window. `grown` is what the light
+ * picture measured in the window's first height, for the dark one taken in the window light grew to.
  */
-async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null, scheme: Shot['scheme'], width: number): Promise<Shot> {
+async function shoot(
+  page: Page,
+  kind: Kind,
+  screen: Screen,
+  tab: string | null,
+  scheme: Shot['scheme'],
+  width: number,
+  grown: Shot['regions'] | null,
+): Promise<{ shot: Shot; first: Shot['regions'] }> {
   const view = page.viewportSize() ?? { width, height: 900 };
   // Before the window grows to the page's length: a box that scrolls by itself has its scrollbar now.
-  const first = view.height <= heightOf(width) ? await page.evaluate(sidewaysRegions) : [];
+  const first = grown ?? (view.height <= heightOf(width) ? await page.evaluate(sidewaysRegions) : []);
   let height = view.height;
   // In the app's shell the panel scrolls and the window does not; neither scrolls past the content (R-UI-173). Measured in the
   // window's first height, as the user has it.
@@ -199,7 +221,7 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
       return r.width > 1 && r.height > 1 && /\S/.test(p.textContent ?? '');
     }),
   );
-  for (let round = 0; !overlaid && round < 4; round++) {
+  for (let round = 0; !overlaid && !grown && round < 4; round++) {
     const { hidden, by } = await page.evaluate(() => {
       const vertical = (el: Element | null): number => (el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0);
       const main = document.querySelector('main');
@@ -318,11 +340,7 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
   const t0 = Date.now();
   await page.screenshot({ path: join(outDir, file), animations: 'disabled', caret: 'hide' });
   if (process.env['UI_RENDERS_DEBUG']) console.log(`shoot: ${Date.now() - t0} ms`);
-  if (height !== view.height) {
-    await page.setViewportSize(view);
-    await settle(page);
-  }
-  return {
+  const shot: Shot = {
     kind,
     screen: screen.id,
     tab,
@@ -335,6 +353,7 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
     findings: judged.defects,
     allowedFindings: judged.allowed,
   };
+  return { shot, first };
 }
 
 /** The regions inside the content panel that scroll sideways, with how far (run in the page). */
