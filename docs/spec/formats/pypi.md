@@ -68,15 +68,15 @@ references above on 2026-12-12; [I] inferred, proven by the test the requirement
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Partly built** (PY-2, PY-3, PY-4, PY-6): [format.go](../../../internal/formats/pypi/format.go) registers the format with
+Status: **Partly built** (PY-2, PY-3, PY-4, PY-6, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
 the classes `local` and `remote` and the rows `name`, `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`,
 `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
 `VersionCanon`, `VersionFetch`, `DownloadUnit`, `Probes`, `Catalogue`, the Bastion's facts, `DataPort` and `NotifyAreas` of the table
 below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`,
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
-`DocumentNamedArtifacts` (PY-4). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: the class
-`virtual` with `priorityMembers` (PY-5); `clients` (PY-7); the remote adapter's `ProbeHinter` (R-PYPI-014) and `MirrorLister` (PY-8);
-and of the optional interfaces `RemovalLocker`.
+`DocumentNamedArtifacts` (PY-4) and `MirrorLister` (PY-8). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`.
+Not built: the class `virtual` with `priorityMembers` (PY-5); `clients` (PY-7); the remote adapter's `ProbeHinter` (R-PYPI-014); and of
+the optional interfaces `RemovalLocker`.
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -598,17 +598,43 @@ Acceptance criteria:
 ### R-PYPI-016 · Remote: a mirror of named projects or of the upstream's list
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-8).
+Status: **Built** (PY-8): `MirrorMethods`, `MirrorNames` and `MirrorPlan` of [mirror.go](../../../internal/formats/pypi/mirror.go),
+the list's parse `ParseList` of [list.go](../../../internal/formats/pypi/index/list.go); unit
+`TestR_PYPI_016_TheListIsReadWithinItsBoundAndPagedByTheScope`, `TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles`; the kit's check 28
+(a pass and a download ahead store the same files of a version); integration `pypiremote` (`TestR_PYPI_013_…`, its subtest
+`R-PYPI-016 …`).
 
-- The format lists by two methods (R-REPO-051, `MirrorLister`): `names`, the projects the include patterns name literally, and `listing`,
-  the upstream's project list `<url>` read once per pass (at most 128 MiB; pypi.org's is 47 MB [V-live]). No `feed`: pypi.org's change
-  log is its deprecated XML-RPC API (Q-PYPI-17).
-- A pass's plan of a project is its page's files within the version bounds (R-REPO-052); a mirror of the preset's URL needs include
-  patterns with a literal part or `maxBytes` (Q-REPO-323).
+```mermaid
+flowchart LR
+  P["a pass (R-REPO-051)"] --> M{"method"}
+  M -- "listing (auto's first)" --> X{"every include pattern<br/>an exact name?"}
+  X -- yes --> N0["no request: the engine<br/>adds the exact names"]
+  X -- no --> L["GET &lt;url&gt;, JSON first,<br/>at most 128 MiB"]
+  L --> A["names the scope admits,<br/>normalized, sorted,<br/>10,000 a page"]
+  M -- names --> E["the include patterns<br/>without a wildcard"]
+  A & E & N0 --> PL["plan: simple/&lt;project&gt;/ through the remote<br/>→ every wheel and sdist, newest version first"]
+```
+
+- **Methods** (R-REPO-051, Q-PYPI-17): `listing` and `names`; no `feed`, as pypi.org's change log is its deprecated XML-RPC API.
+  `listing` reads the index URL's own project list (PEP 503, PEP 691) with JSON asked first, at most 128 MiB (`MaxListBytes`; pypi.org's
+  is 47 MB [V-live]); a list above the bound fails the pass's discovery, and `discovery: names` mirrors such an index. The list is read
+  once for each page of up to 10,000 names the scope admits (Q-PYPI-57). A scope whose every pattern is an exact name reads no list: the
+  engine adds those names to every full pass. An index that answers its list with `404` ends a listing pass `discovery_unavailable`.
+- **The plan** of a project is every wheel and sdist its page lists, read through the remote as a client's page is (R-REPO-051), newest
+  version first by PEP 440, a pre-release marked, each with the page's size; the engine applies the version bounds. A yanked file is
+  planned as any other (Q-PYPI-56). A wheel's `.metadata` is no item: a version is its files, as the download ahead stores it
+  (R-REPO-065), and a client's first read of it fills it from the upstream.
+- **The bound** (R-REPO-052, Q-REPO-323): a mirror of the preset's URL needs include patterns with a literal part or `maxBytes`. Bounded by
+  `maxBytes` alone, its scope admits pypi.org's whole list, several hundred thousand projects [I]: a pass reads the list once per 10,000
+  of them and asks each one's page until the bytes reach the bound and the pass ends `bound_reached`.
 
 Acceptance criteria:
 
-- Integration (`pypiremote`): a pass with `include: ["six"]` stores the stub's two files of `six` and no other project's.
+- Unit (`pypi`): the list in both forms paged by the scope, a scope of exact names without a request, a list refused for its API version or
+  its form, `404` as the method unavailable; the plan of a page of seven entries.
+- Integration (`pypiremote`): a pass with `include: ["mir*"]` reads the stub's list once, the page of `mirrored` once and stores its two
+  files with one request each; it asks no other project's page and no `.metadata`, and a read of a stored file afterwards asks the stub
+  nothing.
 
 ## The virtual class
 
@@ -810,7 +836,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 |---|---|---|---|
 | Unit and kit | names, PEP 440, file names and metadata, the pages and the negotiation, the hint, the snippets, the extractors; the kit's checks | strings and archives of a few hundred bytes built in the test | about 3 |
 | Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-006, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 15 (14.4 measured with PY-3) |
-| Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, three host names), files of about 300 bytes | about 4 (3.8 measured with PY-4, one installation) |
+| Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, three host names), files of about 300 bytes | about 5 (4.6 measured with PY-8, one installation; the mirror's pass 0.27) |
 | Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 |
 | e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019) | one image with pip, uv, Poetry and Twine; two wheels and an sdist of a few hundred bytes built in the image; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
 
@@ -1191,6 +1217,30 @@ each request; npm's tarball and Debian's package file are served `private` for t
 | (c) Pages fresh for a period | Fewer requests | A local page is current after every upload and yank only if it is revalidated |
 
 **Choice:** (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. **Applied in the spec:** R-PYPI-006, R-PYPI-008.
+
+### Q-PYPI-56 · A mirror stores a yanked file as any other
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Planned as any file of the page (chosen) | A lock file written before the yank pins it with `==`, which pip and uv still install (PEP 592); the download ahead stores it too | A version yanked whole takes a place of `maxVersionsPerPackage` |
+| (b) A version yanked whole left out (`Skipped`) | Storage only for what an unpinned install takes | Such a lock file needs the upstream, which a mirror is there to spare |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-016.
+
+### Q-PYPI-57 · A listing reads the list again for each page of names
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+A lister keeps no state between calls, and its cursor is at most 4 KiB (`discover.MaxCursorBytes`), so a list's names cannot ride in it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the list for each page; the cursor is the page's last name, the admitted names sorted (chosen) | Idempotent after a drain or on another replica; a scope with a literal part admits one page in most mirrors [I] | A scope that admits all of pypi.org reads 47 MB once per 10,000 names |
+| (b) Keep the last list in the replica's memory for the pass | One read per pass | State the engine does not know of, tens of MB held per mirror, and another replica reads it again |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-016.
 
 ### Q-PYPI-38 · PEP 740 attestations are kept, verified against the publisher's identity and served
 

@@ -13,8 +13,8 @@ import (
 	"github.com/guided-traffic/quader/test/stubkit"
 )
 
-// Integration, area pypiremote: one installation, two remotes over the stub (one of them with an account and a rule that holds back six
-// 1.17), seven projects of one to five files of about 300 bytes (R-PYPI-013, R-PYPI-015, R-PYPI-012). The stub's counts show the page
+// Integration, area pypiremote: one installation, three remotes over the stub (one of them with an account and a rule that holds back six
+// 1.17, one a mirror), six projects of one to five files of about 300 bytes (R-PYPI-013, R-PYPI-015, R-PYPI-012, R-PYPI-016). The stub's counts show the page
 // asked once per freshness period, a file once, and the account only on the index host.
 func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e := newEnv(t)
@@ -32,6 +32,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.repo("py-remote", false)
 	e.repo("py-rules", true)
 	e.st.DeliveryRule("py-rules", testenv.VersionRule("six", "1.17", "block"))
+	mirrored := mirrorSetup(t, e)
 	e.start()
 	accept := []string{"Accept", pypistub.MediaJSON}
 	whl16, whl17 := six[0], six[2]
@@ -152,5 +153,9 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 
 	t.Run("R-BAK-008 the purger empties the remote's cache", func(t *testing.T) {
 		purgeAndRefetch(t, e, "py-remote", "six", whl16.Name)
+	})
+
+	t.Run("R-PYPI-016 a mirror's pass stores the files of the projects its scope admits", func(t *testing.T) {
+		mirrorPass(t, e, mirrored)
 	})
 }

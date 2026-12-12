@@ -4952,9 +4952,7 @@ Priority: **MVP** · Covers: API-082, API-083
   no migration rewrites stored documents (Q-REPO-130). A document read and sent back therefore saves unchanged.
 - `mode: mirror` on a format whose remote adapter cannot discover packages (the catalog fact `Mirror`,
   [architecture.md](architecture.md) R-ARCH-008) answers 422 `not_applicable` at `/remote/mode`, as R-REPO-024 refuses every
-  setting that would be accepted and not enforced. npm, NuGet and OCI can: their remote adapters implement the lister
-  ([formats/npm.md](formats/npm.md#mirror-discovery), [formats/nuget.md](formats/nuget.md#mirror-discovery),
-  [formats/oci.md](formats/oci.md#mirror-discovery)). A
+  setting that would be accepted and not enforced. Which formats can is that fact; a format's page names its discovery. A
   `discovery` that the upstream does not offer is not refused at save, because only the upstream can answer it (as for
   NuGet's resources, [formats/nuget.md](formats/nuget.md) Q-NUGET-14): the pass reports `discovery_unavailable`
   (R-REPO-056).

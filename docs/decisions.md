@@ -15037,10 +15037,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-28 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+30 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 28 questions</summary>
+<summary>Q-PYPI: 30 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15072,6 +15072,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-27](spec/formats/pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A wheel's core metadata is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-12 | (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel | — |
 | [Q-PYPI-28](spec/formats/pypi.md#q-pypi-28--a-local-repositorys-files-are-private-immutable-its-pages-private-and-revalidated) | A local repository's files are `private, immutable`, its pages `private` and revalidated | Decided by the development agent on 2026-12-12 | (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. | — |
 | [Q-PYPI-38](spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served) | PEP 740 attestations are kept, verified against the publisher's identity and served | Decided by the owner on 2026-12-12 | (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) | — |
+| [Q-PYPI-56](spec/formats/pypi.md#q-pypi-56--a-mirror-stores-a-yanked-file-as-any-other) | A mirror stores a yanked file as any other | Decided by the development agent on 2026-12-12 | (a) Planned as any file of the page | — |
+| [Q-PYPI-57](spec/formats/pypi.md#q-pypi-57--a-listing-reads-the-list-again-for-each-page-of-names) | A listing reads the list again for each page of names | Decided by the development agent on 2026-12-12 | (a) Read the list for each page; the cursor is the page's last name, the admitted names sorted | — |
 
 </details>
 

@@ -4,7 +4,8 @@ The format `pypi` ([formats/pypi.md](../spec/formats/pypi.md)) is registered wit
 takes Twine's upload at its URL and a deploy through `/files/`, stores the file at `packages/<project>/<file>` with a wheel's core
 metadata beside it, and serves both, and its simple index in HTML or JSON as `Accept` asks; a version is yanked through the management
 API. A remote reads an upstream index's project pages (JSON first, PEP 691), serves them rewritten to its own addresses, and stores the
-files the pages name, from wherever the page says they live. The virtual class, the clients' setup and the screens come later. Three leaves read a name, a version and a file name one way for the format, its data port and the grading of
+files the pages name, from wherever the page says they live; in mode mirror it lists the upstream's projects and stores their files
+ahead (R-PYPI-016). The virtual class, the clients' setup and the screens come later. Three leaves read a name, a version and a file name one way for the format, its data port and the grading of
 `Requires-Python` (R-ARCH-003).
 
 ```mermaid
@@ -33,6 +34,15 @@ flowchart LR
   IF --> CF["hooks_remote.go commitFill: version,<br/>properties, pypi_files row"]
 ```
 
+A mirror's pass (R-REPO-051) lends the lister an upstream; [mirror.go](../../internal/formats/pypi/mirror.go) sends nothing of its own:
+
+| Call | What it reads | What it returns |
+|---|---|---|
+| `MirrorMethods` | nothing | `listing`, `names`; no feed (Q-PYPI-17) |
+| `MirrorNames` `listing` | `Get` of the index URL, JSON first, at most `MaxListBytes` (128 MiB); none for a scope of exact names | the admitted names after the cursor's last one, sorted, at most `Limit` (Q-PYPI-57) |
+| `MirrorNames` `names` | nothing | the include patterns without a wildcard |
+| `MirrorPlan` | `Document` of `simple/<project>` (the remote's stored page) | every wheel and sdist, newest version first; no `.metadata` (Q-PYPI-56) |
+
 ## Files
 
 | File | Responsibility |
@@ -43,9 +53,12 @@ flowchart LR
 | [handlers_remote.go](../../internal/formats/pypi/handlers_remote.go) | A remote's project page: the stored upstream page, the files it holds that the page no longer lists (Q-REPO-494), the delivery rules and the read decision (R-PYPI-015); a remote's file and the probe of a `HEAD` (Q-PYPI-15) |
 | [hooks_remote.go](../../internal/formats/pypi/hooks_remote.go) | `commitFill`: a cached file's version row with its facts and its rows of the runtime and the dependencies (`PutVersionFacts`), its properties and its `pypi_files` row; no claim |
 | [catalogue.go](../../internal/formats/pypi/catalogue.go) | The upstream catalogue: the lookup by exact name over the project page, no search, no levels; `VersionProbe` (R-PYPI-014) |
+| [mirror.go](../../internal/formats/pypi/mirror.go) | `discover.Lister`: the methods, the listing over the project list, the exact names, the plan of a project's page (R-PYPI-016) |
 | [routes.go](../../internal/formats/pypi/routes.go) | The route table and its matchers (R-PYPI-002), the canonical paths `FilePath` and `MetadataPath`, `Classify`, `PackageDocumentPath` (`simple/<project>/`), the redirect of a page's spelling, the read of a file `immutable` |
 | [handlers_local.go](../../internal/formats/pypi/handlers_local.go) | A local repository's `simple/` and `simple/<project>/`: the model from the rows, filtered by the read decision, the yanks; `ETag`, `Vary`, `304`, `406`; the files' `Cache-Control` (R-PYPI-006, R-PYPI-008, Q-PYPI-28) |
-| [index/](../../internal/formats/pypi/index/index.go) | The page model and its two renderings, PEP 503 HTML and PEP 691 JSON at api-version 1.1; `Negotiate` by q-value (R-PYPI-006, R-PYPI-007); `Parse` of an upstream's page in either form into the model ([parse.go](../../internal/formats/pypi/index/parse.go), R-PYPI-013); golden pages and pypi.org's two forms of six's page in `testdata/` (leaf) |
+| [index/](../../internal/formats/pypi/index/index.go) | The page model and its two renderings, PEP 503 HTML and PEP 691 JSON at api-version 1.1; `Negotiate` by q-value (R-PYPI-006, R-PYPI-007); `Parse` of an upstream's page in either form into the model ([parse.go](../../internal/formats/pypi/index/parse.go), R-PYPI-013);
+`ParseList` of an upstream's project list, its JSON read one entry at a time ([list.go](../../internal/formats/pypi/index/list.go),
+R-PYPI-016); golden pages and pypi.org's two forms of six's page in `testdata/` (leaf) |
 | [yank.go](../../internal/formats/pypi/yank.go) | `Yanker`: a version's yank and its reason in `pypi_yanks`, the event `package.metadata_changed` with `change` and `reason`, the revision (R-PYPI-012) |
 | [signatures.go](../../internal/formats/pypi/signatures.go), [bastion.go](../../internal/formats/pypi/bastion.go) | The declaration (no signature kept, every distribution attested, never a `.metadata`) and the Bastion's facts (R-PYPI-024) |
 | [upload.go](../../internal/formats/pypi/upload.go) | The multipart form within its bounds, the form's checks in the order of R-PYPI-009, `publish` (grants, ownership, once per file name, the shadowing check, the commit with the companion), `RawDeploy` and `ScreenPublish` (R-PYPI-011) |
@@ -123,7 +136,8 @@ Measured on the development machine (`darwin/arm64`), package seconds of `go tes
 | Unit and kit | `pypi`: `TestR_PYPI_001_Conformance` (the kit, with the yank's fixture and the remote's fixtures of [remote_conformance_test.go](../../internal/formats/pypi/remote_conformance_test.go): checks 4, 21 to 24 and 28), `TestR_REPO_065_WhatAProbeOfPyPIIs`, `TestR_PYPI_002_*`, `TestR_PYPI_006_*`, `TestR_PYPI_008_*` to `TestR_PYPI_012_*` over the in-memory host and a twin of the data port ([mem_test.go](../../internal/formats/pypi/mem_test.go)) | wheels and sdists of 300 to 600 bytes | about 0.5 |
 | Unit | `pypi`: `TestR_PYPI_021_*` (the view over an uploaded wheel), `TestR_PYPI_023_*` (the advisories' name and version), `TestR_PYPI_004_AnEpochIsALineOfItsOwn`, the kit's lines and ranges; `pypi/dist`: `TestR_PYPI_023_*` (PEP 508); `formatdata/pypi`: `TestR_VULN_038_*`, `TestR_API_086_*` | a core metadata file of about 700 bytes; strings | within the rows above |
 | Integration | [test/integration/pypilocal](../../test/integration/pypilocal/): the upload as Twine sends it, once per file name across a delete, one project per normalized name, the core metadata, the deploy through `/files/`; the pages, the yank and the deletes ([pages_test.go](../../test/integration/pypilocal/pages_test.go), one installation, about 5 s) | the same, six installations | about 14 |
-| Integration | [test/integration/pypiremote](../../test/integration/pypiremote/): the page once per period, a file once, the digest and the extra hosts, a file before its page, an HTML-only index, a remembered 404, the delivery rules and the account, a yank's `409`, the purger; against the counting stub [test/pypistub](../../test/pypistub/stub.go) | seven projects of one to five files of about 300 bytes, one installation | about 4 |
+| Unit | `pypi`: `TestR_PYPI_016_*`, the list in both forms paged by the scope and what it refuses, the plan of a page, over a fake upstream ([mirror_test.go](../../internal/formats/pypi/mirror_test.go)) | lists of seven names, a page of seven entries | under 0.01 |
+| Integration | [test/integration/pypiremote](../../test/integration/pypiremote/): the page once per period, a file once, the digest and the extra hosts, a file before its page, an HTML-only index, a remembered 404, the delivery rules and the account, a yank's `409`, the purger, a mirror's pass ([mirror_test.go](../../test/integration/pypiremote/mirror_test.go), 0.27 s); against the counting stub [test/pypistub](../../test/pypistub/stub.go) | six projects of one to five files of about 300 bytes, one installation | about 4.6 |
 
 Agreement with the packaging project was measured once (formats/pypi.md Q-PYPI-23); it is no test. The format has no e2e leg until the
 set of its clients exists (R-PYPI-025); a change of its packages renders its screens and runs the reference client's leg.
