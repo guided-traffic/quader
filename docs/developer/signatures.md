@@ -149,7 +149,9 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430).
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept), records the release's snapshot of the two
    TUF targets when it is newer than the stored ones and narrows what it takes from them (`ApplyRelease`, Q-SIG-433), and applies the
-   anchors of `signatures.anchors`.
+   anchors of `signatures.anchors`. An integration stack does not run it, so it holds no shipped anchor: a test whose gate trusts
+   `sigstore-public` or `npmjs` calls `Stack.DeclareWith` ([testenv/declare.go](../../test/integration/testenv/declare.go)) before the
+   stack starts, as `TestR_PYPI_029_…` of [pypiremote](../../test/integration/pypiremote/provenance_test.go) does.
 
 The lock order between a write that raises the epoch and a job's transaction (R-SIG-012): a writer touches a row a job may hold only
 before it takes the settings row, and a job takes the settings row only as its last statement.
