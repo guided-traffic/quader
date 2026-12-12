@@ -33,7 +33,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"ollama": {built: true},
 		// A lookup by exact name; pypi.org answers no search, and a project name has no levels (R-PYPI-014).
 		"pypi": {built: true},
-		"helm": nil, // no class remote yet (formats/helm.md R-HELM-014)
+		// A lookup by exact name over the rows of the stored index; the search over them is not built yet, a chart name has no levels
+		// (formats/helm.md R-HELM-014).
+		"helm": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -96,6 +98,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		"terraform": {"3.2.4": "3.2.4", "v3.2.4": "3.2.4", "1.0.0-rc.1": "1.0.0-rc.1", "1.0.0+build.5": "", "1.0": "", "~> 3.0": "", "": ""},
 		"ollama":    {"latest": "latest", "70b-instruct-Q4_K_M": "70b-instruct-q4_k_m", "Q8_0": "q8_0", "-bad": "", "a:b": "", "": ""},
 		"pypi":      {"1.17.0": "1.17", "1.0.0rc1": "1rc1", "2.0.POST1": "2.post1", "v1.2": "1.2", "1.0-dev": "1.dev0", "~=1.0": "", "latest": "", "": ""},
+		"helm":      {"1.2.3": "1.2.3", "v1.2": "1.2.0", "1.0.0-rc.1+build.7": "1.0.0-rc.1+build.7", "1.0.0.0": "", "^1.0": "", "latest": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

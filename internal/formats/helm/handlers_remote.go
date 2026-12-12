@@ -1,0 +1,74 @@
+package helm
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/helm/rows"
+)
+
+// handleRemoteIndex is GET and HEAD of `index.yaml` of a remote repository (R-HELM-013): the upstream's index is brought up to date
+// through the engine (fresh 600 s, revalidated by its ETag, its fill writing the rows of the entries that changed), and Quader's index is
+// rendered from the rows as a local one is (R-HELM-006): relative URLs, a rendition per revision of the rows, without `serverInfo`. It
+// lists the versions the upstream lists and those the remote stored that it no longer lists (R-REPO-029), less the versions the
+// repository's delivery rules hold back (R-CUR-003) and the archives the caller may not read. An upstream without an index is 404.
+//
+//	Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: rows ─▶ rules ─▶ PathsAllowed
+func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: fileIndex, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return err
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, remoteIndexPath(), "")
+	if err != nil {
+		return err
+	}
+	if doc.Status.Negative {
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no index.yaml.", errs.WithHeader("Cache-Status", doc.Status.Header))
+	}
+	if doc.Status.Header != "" {
+		w.Header().Set("Cache-Status", doc.Status.Header)
+	}
+	links := rq.Host.Links(rq)
+	key := formats.RenditionKey{
+		Repo: rq.RepoRef(), Variant: fileIndex + "@remote", Encoding: "identity", BaseURL: links.Base(), Endpoint: rq.Endpoint.Name,
+		Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
+	}
+	set := formats.Delivery(rq)
+	source := func(begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
+		var rev rows.Revision
+		return st.RemoteIndexRows(ctx, rq.RepoRef().ID, func(r rows.Revision) error {
+			rev = r
+			return begin(r)
+		}, func(r *rows.IndexRow) error {
+			if set != nil && !set.Decide(r.Name, canonical(r.Display)).Delivered {
+				return nil
+			}
+			if r.UploadedAt.IsZero() {
+				r.UploadedAt = rev.ChangedAt // an entry without `created`: the time of the fill that read it
+			}
+			return row(r)
+		})
+	}
+	return serveIndex(ctx, rq, w, st, key, source, "")
+}
+
+// handleRemoteFile answers GET and HEAD of a remote's chart archive or provenance file (R-HELM-013), whose read the caller passed: the
+// stored item, or one fetch from the address the index names, an archive checked against its entry's digest (BeforeArtifact). A HEAD of
+// an archive names its version without fetching more of it: a probe (R-REPO-065, Q-HELM-18), the version's archive alone, as
+// VersionProbe names it.
+func handleRemoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, a archive, path string) error {
+	if err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, immutableWriter{w}); err != nil {
+		return err
+	}
+	if rq.Method == http.MethodHead && rq.Route.Name == routeChartGet {
+		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: a.name, Version: canonical(a.version), Files: []formats.Path{{Path: path}}})
+	}
+	return nil
+}

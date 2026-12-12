@@ -17,7 +17,7 @@ import (
 // CheckDelivery is check 23 (remote-curation.md R-CUR-003, R-CUR-004, R-CUR-022), for a format with the class remote: against a remote
 // repository whose rules refuse one version of the fixture's package, no document of the format lists that version and the version's
 // file answers 403 with Cache-Control: no-store in the format's shape; against one whose rules refuse the package whole, every document
-// of the package and its file answer that refusal; in mode onlyAllowed with an allow of Kept alone, the documents list Kept and not
+// of the package and its file answer that refusal, and a listing of the whole repository answers without the package; in mode onlyAllowed with an allow of Kept alone, the documents list Kept and not
 // Refused, Kept's file is served and Refused's refused, and with no rule every document answers the refusal (R-CUR-001); against one
 // whose package's allow carries a range of versions that holds Kept and not Refused (R-CUR-026), no document lists Refused and its file
 // answers the refusal with the reason outsideRange. No request the rules refuse asks the fake upstream anything (MemRemote.Asked): the
@@ -48,9 +48,15 @@ type DeliveryFixture struct {
 	// version list, a tag list, a registration): each answers 200 without Refused under the version rule, and the refusal under the
 	// package rule.
 	Documents []string
+	// Listings are the escaped request paths of documents that list the versions of every package of the repository at once (a chart
+	// repository's index.yaml, formats/helm.md R-HELM-013): each answers 200 without Refused under the version rule, and 200 without the
+	// package under the package rule and in mode onlyAllowed with no rule for it, as the rules leave the other packages listed. The
+	// check reads the body for Package as text, so the package's name is chosen not to occur in such a document otherwise.
+	Listings []string
 	// Passthrough are the escaped request paths of documents the remote passes unchanged because the upstream signs them (a Debian
 	// remote's InRelease and Packages, Q-CUR-9): each answers 200 with exactly the fake upstream's bytes under both rules, and the
-	// filtered view of such a format is a virtual repository over the remote. A fixture names Documents, Passthrough or both, or NoLists.
+	// filtered view of such a format is a virtual repository over the remote. A fixture names Documents, Listings, Passthrough or more
+	// of them, or NoLists.
 	Passthrough []string
 	// NoLists is the reason the format has no document that lists a package's versions (an Ollama registry answers no tags list:
 	// a version is a tag, and its document is the version's file, Artifact and KeptArtifact). The checks then hold the files alone, and
@@ -86,7 +92,7 @@ type HeldFixture struct {
 
 // namesDocuments reports whether the fixture names the format's documents, or why it has none.
 func (fx *DeliveryFixture) namesDocuments() bool {
-	return len(fx.Documents)+len(fx.Passthrough) > 0 || strings.TrimSpace(fx.NoLists) != ""
+	return len(fx.Documents)+len(fx.Listings)+len(fx.Passthrough) > 0 || strings.TrimSpace(fx.NoLists) != ""
 }
 
 // DeliveryRules are the delivery mode and rules of the kit's remote repository (HostOptions.Delivery); the rules are in their
@@ -218,10 +224,10 @@ func (r *run) delivery() {
 	}
 	if fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Kept == "" || !fx.namesDocuments() || fx.Artifact == "" ||
 		fx.KeptArtifact == "" {
-		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents or Passthrough (or the reason NoLists), Artifact and KeptArtifact")
+		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents, Listings or Passthrough (or the reason NoLists), Artifact and KeptArtifact")
 		return
 	}
-	if fx.NoLists != "" && len(fx.Documents)+len(fx.Passthrough) > 0 {
+	if fx.NoLists != "" && len(fx.Documents)+len(fx.Listings)+len(fx.Passthrough) > 0 {
 		r.failf("the Delivery fixture names documents that list versions and the reason NoLists the format has none")
 		return
 	}
@@ -236,6 +242,12 @@ func (r *run) delivery() {
 		r.listsKeptOnly(fx, onlyKept, p, "mode onlyAllowed with an allow of "+fx.Kept+" alone")
 		r.refusedUnasked(fx, whole, p, "document "+p+" of a package the rules refuse whole")
 		r.refusedUnasked(fx, onlyNone, p, "document "+p+" of a package no rule allows in mode onlyAllowed")
+	}
+	for _, p := range fx.Listings {
+		r.listsKeptOnly(fx, version, p, "a rule that refuses "+fx.Refused+" alone")
+		r.listsKeptOnly(fx, onlyKept, p, "mode onlyAllowed with an allow of "+fx.Kept+" alone")
+		r.listsWithout(fx, whole, p, "a rule that refuses "+fx.Package+" whole")
+		r.listsWithout(fx, onlyNone, p, "mode onlyAllowed with no rule for "+fx.Package)
 	}
 	for _, p := range fx.Passthrough {
 		var o HostOptions
@@ -323,7 +335,7 @@ func (r *run) deliveryRange(fx *DeliveryFixture) {
 	if !ok {
 		return
 	}
-	for _, p := range fx.Documents {
+	for _, p := range append(slices.Clone(fx.Documents), fx.Listings...) {
 		r.listsKeptOnly(fx, ranged, p, "a range of the package's allow that holds "+fx.Kept+" and not "+fx.Refused)
 	}
 	for _, p := range fx.Passthrough {
@@ -352,6 +364,21 @@ func (r *run) listsKeptOnly(fx *DeliveryFixture, d *DeliveryRules, p, under stri
 		r.failf("document %s lists %s under %s, which refuses it", p, fx.Refused, under)
 	case !strings.Contains(body, fx.Kept):
 		r.failf("document %s does not list %s under %s, which delivers it", p, fx.Kept, under)
+	}
+}
+
+// listsWithout holds a listing of the whole repository under the rules d, which deliver nothing of the package, to 200 without the
+// package.
+func (r *run) listsWithout(fx *DeliveryFixture, d *DeliveryRules, p, under string) {
+	resp, _, ok := r.deliveryRequest(fx, d, p)
+	if !ok {
+		return
+	}
+	switch body := resp.Body.String(); {
+	case resp.Code != http.StatusOK:
+		r.failf("listing %s answered %d under %s, want 200 without the package", p, resp.Code, under)
+	case strings.Contains(body, fx.Package):
+		r.failf("listing %s lists %s under %s, which delivers nothing of it", p, fx.Package, under)
 	}
 }
 

@@ -41,6 +41,7 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of an upload in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	RemoteStore
 }
 
 // portOf asserts the data port a hook or a handler was handed.

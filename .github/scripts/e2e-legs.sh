@@ -204,7 +204,8 @@ EOF
 # tests, the compatibility check, the coverage report, semantic-release's tooling (the root package.json, hack/), the doubles that
 # deploy/dev/e2e.sh starts only for other sets (the test advisory source for the vuln sets, QUADER_E2E_OSVSTUB; the CI issuer for
 # ci, access-long and backup, QUADER_E2E_OIDCSTUB), the Bastion's chart (deployed by deploy/dev/bastion.sh alone), the UI
-# development profile of the layout checks (deploy/ui-dev and its sign-in provider test/devidp), the other workflows and the
+# development profile of the layout checks (deploy/ui-dev and its sign-in provider test/devidp), Helm's upstream stub (test/helmstub,
+# run by the integration area helmremote alone until Helm's e2e set deploys it), the other workflows and the
 # nightly's leg selection, and the configuration and scripts of jobs that start no cluster (golangci-lint, the two Trivy scans and
 # the report of the scan of the images the chart runs, Renovate, semantic-release, actionlint), and the nightly's record of a leg's
 # neighbours (tools/neighbours, which only performance.yml runs). A compile error in a file here that a
@@ -220,7 +221,7 @@ _test\.go$
 ^test/(chart|compat|coverage)/
 ^(package|package-lock)\.json$
 ^hack/
-^test/(osvstub|oidcstub|devidp)/
+^test/(osvstub|oidcstub|devidp|helmstub)/
 ^deploy/dev/(osvstub|oidcstub)\.yaml$
 ^deploy/helm/quader-bastion/
 ^deploy/ui-dev/

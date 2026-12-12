@@ -32,11 +32,17 @@ type twin struct {
 	published []rows.Published
 	// facts are the rows of the facts of the port (view.go), kept by facts_mem_test.go.
 	facts twinFacts
+	// entries are a remote's rows of its upstream index (remote_mem_test.go).
+	entries map[rows.EntryKey]rows.RemoteEntry
+	// puts counts the entries written.
+	puts int
 }
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{versions: map[[2]string]rows.Version{}} }
+func newTwin() *twin {
+	return &twin{versions: map[[2]string]rows.Version{}, entries: map[rows.EntryKey]rows.RemoteEntry{}}
+}
 
 func (t *twin) Version(_ context.Context, _ formats.Tx, _ int64, name, version string) (rows.Version, bool, error) {
 	t.mu.Lock()
@@ -96,7 +102,7 @@ func (t *twin) RaiseRevision(context.Context, formats.Tx, int64) (rows.Revision,
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.revision++
-	t.changed = time.Now()
+	t.changed = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(t.revision) * time.Second) // a clock two hosts share
 	return rows.Revision{Revision: t.revision, ChangedAt: t.changed}, nil
 }
 

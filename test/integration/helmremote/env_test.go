@@ -1,0 +1,179 @@
+//go:build integration
+
+// Package helmremote tests the remote class of the Helm format against the integration stack and the counting test upstream of
+// test/helmstub (formats/helm.md R-HELM-013): the upstream's index fetched once per freshness period and rendered from the rows of its
+// entries, an archive fetched once from the address only its entry names (relative on the index host or absolute on an extra host) and
+// checked against the entry's digest, a refresh that changes one entry and drops another, an index above 32 MiB refused unread, and the
+// purge of a restore. The parse, the changed-rows decision, the URL map rows, the catalogue, the probe and the delivery rules are the unit
+// tests' and the kit's (internal/formats/helm). The stub runs in the test process on TLS as charts.localhost, cdn.charts.localhost and
+// elsewhere.localhost; the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address the stub
+// listens on, as an operator would. Archives of about 300 bytes.
+//
+// What these tests do not prove, and who does: that helm installs through a remote, which is the e2e set helm's.
+package helmremote
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/test/helmstub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
+
+const project = testenv.DefaultProject
+
+// tenv is one installation with one replica, the stub and an administrator's token.
+type tenv struct {
+	t     *testing.T
+	st    *testenv.Stack
+	stub  *helmstub.Server
+	run   *helmstub.Running
+	r     *testenv.Replica
+	admin string
+}
+
+// newEnv starts the stub and a stack; the remotes are written into the database by repo before start.
+func newEnv(t *testing.T) *tenv {
+	t.Helper()
+	ss, err := stubkit.NewSelfSigned("helmremote", helmstub.LoopbackHosts()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &tenv{t: t, stub: helmstub.New()}
+	if e.run, err = e.stub.Start("127.0.0.1:0", ss.ServerConfig()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.run.Close() })
+	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "helmremote", Env: []string{
+		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
+		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
+		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+		"QUADER_API_RATE_LIMITS_ENABLED=false",
+	}})
+	ops := e.st.User("ops")
+	e.st.Bind("admin", ops)
+	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
+	return e
+}
+
+// repo writes a remote of a directory of the stub whose CDN host is an extra host.
+func (e *tenv) repo(key, dir string) {
+	e.t.Helper()
+	remote := map[string]any{
+		"url": e.run.URL(dir), "extraHosts": []any{map[string]any{"pattern": helmstub.CDNHost, "sendCredentials": false}},
+		"authMode": "none", "username": "", "password": nil,
+		"clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false, "outboundProxy": map[string]any{"mode": "direct"},
+		"connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil, "cacheFillAction": "read",
+		"cache": map[string]any{
+			"storeArtifacts": true, "metadataTtlSeconds": 600, "metadataRefreshTimeoutSeconds": 10, "notFoundTtlSeconds": 1800,
+			"maxStaleSeconds": 0, "unusedRetentionHours": 0,
+		},
+		"integrity":    map[string]any{"checksumPolicy": "verify-if-available", "blockUnexpectedContentTypes": true, "allowedContentTypes": []any{}},
+		"availability": map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 30},
+		"limits":       map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 16},
+	}
+	doc, err := json.Marshal(map[string]any{"remote": remote})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.st.Repository(key, "remote", "helm", string(doc))
+}
+
+// start starts the replica of the role all once the repositories are written.
+func (e *tenv) start() {
+	e.t.Helper()
+	e.r = e.st.Start(e.t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.run.DialOverride()})
+}
+
+// get is a client's GET of a path below a repository's URL, as the administrator.
+func (e *tenv) get(repo, p string) testenv.Answer {
+	e.t.Helper()
+	return e.st.Do(e.r, http.MethodGet, "/api/helm/"+project+"/"+repo+"/"+p, e.admin, nil)
+}
+
+// requests counts the stub's requests of a kind for paths that end in suffix.
+func (e *tenv) requests(kind, suffix string) int {
+	return e.stub.Counts().Sum(func(en stubkit.Entry) bool { return en.Kind == kind && strings.HasSuffix(en.Path, suffix) })
+}
+
+// repoID is the database id of a repository of the default project.
+func (e *tenv) repoID(key string) int64 {
+	e.t.Helper()
+	return e.st.Number(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, project, key)
+}
+
+// count is the number of a table's rows of a repository.
+func (e *tenv) count(table, repo string) int64 {
+	e.t.Helper()
+	return e.st.Number(`SELECT count(*) FROM `+table+` WHERE repo_id = $1`, e.repoID(repo))
+}
+
+// expire makes the stored index of a repository stale, so that the next request fetches it again.
+func (e *tenv) expire(repo string) {
+	e.t.Helper()
+	e.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 hour', validated_at = now() - interval '2 hours'
+	             WHERE repo_id = $1 AND kind = 'metadata'`, e.repoID(repo))
+}
+
+// index reads an answer as Quader's index.yaml: the URLs and digests of each chart's versions, "<version> <url> <digest>".
+func index(t *testing.T, a testenv.Answer) map[string][]string {
+	t.Helper()
+	var doc struct {
+		Entries map[string][]struct {
+			Version string   `yaml:"version"`
+			URLs    []string `yaml:"urls"`
+			Digest  string   `yaml:"digest"`
+		} `yaml:"entries"`
+	}
+	if a.Status != http.StatusOK || yaml.Unmarshal(a.Body, &doc) != nil {
+		t.Fatalf("the index: %d %.300s", a.Status, a.Body)
+	}
+	out := map[string][]string{}
+	for name, vs := range doc.Entries {
+		for _, v := range vs {
+			out[name] = append(out[name], v.Version+" "+strings.Join(v.URLs, ",")+" "+v.Digest)
+		}
+	}
+	return out
+}
+
+// chart is a chart archive as helm package writes it, of about 300 bytes: its Chart.yaml and a values.yaml whose comment is seed.
+func chart(t *testing.T, name, version, seed string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	gz := gzip.NewWriter(&b)
+	tw := tar.NewWriter(gz)
+	for _, f := range [][2]string{
+		{name + "/Chart.yaml", "apiVersion: v2\nname: " + name + "\ndescription: A chart of the stub\ntype: application\nversion: " + version + "\n"},
+		{name + "/values.yaml", "# " + seed + "\nreplicaCount: 1\n"},
+	} {
+		if err := tw.WriteHeader(&tar.Header{Name: f[0], Mode: 0o644, Size: int64(len(f[1])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = tw.Write([]byte(f[1]))
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}

@@ -74,7 +74,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
 		// A HEAD of a distribution file names its version; a page and a .metadata are none (formats/pypi.md Q-PYPI-15).
 		"pypi": {"HEAD pypi.file.get"},
-		"helm": nil, // no class remote yet; the probe is HELM-5's (formats/helm.md R-HELM-014)
+		// A HEAD of a chart archive names its version; the index is no probe (formats/helm.md Q-HELM-18).
+		"helm": {"HEAD helm.chart.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -159,8 +160,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
 		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)
-		// No class remote yet; R-OPS-049's row comes with the remote (formats/helm.md R-HELM-014).
-		"helm": formats.DownloadUnitUndeclared,
+		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

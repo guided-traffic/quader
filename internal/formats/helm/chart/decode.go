@@ -28,6 +28,8 @@ const maxNodes = 100_000
 type decoder struct {
 	file  string
 	nodes int
+	// max is the budget of nodes: maxNodes for a file, an index's share for an index (Reader).
+	max int
 }
 
 func decodeFile(file string, text []byte, limit int, m *Metadata) error {
@@ -41,7 +43,7 @@ func decodeFile(file string, text []byte, limit int, m *Metadata) error {
 	if len(doc.Content) == 0 {
 		return nil
 	}
-	d := &decoder{file: file}
+	d := &decoder{file: file, max: maxNodes}
 	return d.metadata(doc.Content[0], m)
 }
 
@@ -55,8 +57,8 @@ func (d *decoder) deref(n *yaml.Node) (*yaml.Node, error) {
 		n = n.Alias
 	}
 	d.nodes++
-	if d.nodes > maxNodes {
-		return nil, d.fail("", "has more than %d YAML nodes, aliases followed", maxNodes)
+	if d.nodes > d.max {
+		return nil, d.fail("", "has more than %d YAML nodes, aliases followed", d.max)
 	}
 	return n, nil
 }
@@ -161,27 +163,30 @@ var metadataFields = [...]string{
 }
 
 func (d *decoder) metadata(n *yaml.Node, m *Metadata) error {
-	texts := []*string{
+	return d.fields(n, "", metadataFields[:], func(i int, v *yaml.Node) error { return d.metadataField(m, i, v) })
+}
+
+// metadataField assigns the field metadataFields[i].
+func (d *decoder) metadataField(m *Metadata, i int, v *yaml.Node) error {
+	texts := [...]*string{
 		&m.APIVersion, &m.Name, &m.Version, &m.AppVersion, &m.Description, &m.Type, &m.KubeVersion, &m.Home, &m.Icon, &m.Condition, &m.Tags,
 	}
-	return d.fields(n, "", metadataFields[:], func(i int, v *yaml.Node) error {
-		name := metadataFields[i]
-		switch {
-		case i < len(texts):
-			return d.text(v, name, texts[i])
-		case name == "sources":
-			return d.texts(v, name, &m.Sources)
-		case name == "keywords":
-			return d.texts(v, name, &m.Keywords)
-		case name == "maintainers":
-			return d.maintainers(v, &m.Maintainers)
-		case name == "dependencies":
-			return d.dependencies(v, &m.Dependencies)
-		case name == "annotations":
-			return d.textMap(v, name, &m.Annotations)
-		}
-		return d.flag(v, name, &m.Deprecated)
-	})
+	name := metadataFields[i]
+	switch {
+	case i < len(texts):
+		return d.text(v, name, texts[i])
+	case name == "sources":
+		return d.texts(v, name, &m.Sources)
+	case name == "keywords":
+		return d.texts(v, name, &m.Keywords)
+	case name == "maintainers":
+		return d.maintainers(v, &m.Maintainers)
+	case name == "dependencies":
+		return d.dependencies(v, &m.Dependencies)
+	case name == "annotations":
+		return d.textMap(v, name, &m.Annotations)
+	}
+	return d.flag(v, name, &m.Deprecated)
 }
 
 // list walks a list field: null empties it (reset), each element through each.

@@ -77,7 +77,8 @@ func (f *Format) buildRoutes() []formats.Route {
 const archiveCacheControl = "private, max-age=31536000, immutable"
 
 // handleArchive serves a chart archive of a local repository as stored (R-HELM-008): the caller's read of the chart, the version and the
-// path, then the item with its digest's ETag, Range and conditional requests as every stored file.
+// path, then the item with its digest's ETag, Range and conditional requests as every stored file. A remote's comes through the engine
+// (handleRemoteFile).
 func (f *Format) handleArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, file := rq.Params.Get(paramName), rq.Params.Get(paramArchive)
 	a, ok := parseArchive(name, file)
@@ -88,6 +89,9 @@ func (f *Format) handleArchive(ctx context.Context, rq *formats.Request, w http.
 	target := formats.Target{Package: name, Version: canonical(a.version), Path: p, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	if rq.RepoRef().Class == formats.Remote {
+		return handleRemoteFile(ctx, rq, w, a, p)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: p})
 	if err != nil {

@@ -45,6 +45,9 @@ const filterBatch = 512
 // revision's query alone. A caller whose read depends on the chart renders on every request, and its ETag is the key's with the body's
 // digest, so that it moves with what that caller sees and nothing else.
 func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteIndex(ctx, rq, w)
+	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: fileIndex, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
@@ -52,20 +55,30 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
+	links := rq.Host.Links(rq)
+	key := formats.RenditionKey{
+		Repo: rq.RepoRef(), Variant: fileIndex + "@" + contextPath(links.Repository()), Encoding: "identity", BaseURL: links.Base(),
+		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
+		RenderVersion: RenderVersion,
+	}
+	source := func(begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
+		return st.IndexRows(ctx, rq.RepoRef().ID, begin, row)
+	}
+	return serveIndex(ctx, rq, w, st, key, source, contextPath(links.Repository()))
+}
+
+// indexSource reads the rows of an index in one snapshot: begin with their revision, then row for each version, by chart name.
+type indexSource func(begin func(rows.Revision) error, row func(*rows.IndexRow) error) error
+
+// serveIndex answers an index from its rendition, or renders it from source (R-HELM-006, R-HELM-013).
+func serveIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, key formats.RenditionKey, source indexSource, ctxPath string) error {
 	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
 	if err != nil {
 		return err
 	}
 	all := scope.Shape(rq.Repo.Name) == formats.ReadAll
-	repo := rq.RepoRef()
-	links := rq.Host.Links(rq)
-	key := formats.RenditionKey{
-		Repo: repo, Variant: fileIndex + "@" + contextPath(links.Repository()), Encoding: "identity", BaseURL: links.Base(),
-		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
-		RenderVersion: RenderVersion,
-	}
 	if all {
-		rev, err := st.Revision(ctx, repo.ID)
+		rev, err := st.Revision(ctx, key.Repo.ID)
 		if err != nil {
 			return err
 		}
@@ -78,7 +91,7 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 			return writeIndex(w, rq.Method, body, etag, rev.ChangedAt)
 		}
 	}
-	body, rev, err := renderIndex(ctx, rq, st, contextPath(links.Repository()))
+	body, rev, err := renderIndex(ctx, rq, source, ctxPath)
 	if err != nil {
 		return err
 	}
@@ -99,9 +112,9 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	return writeIndex(w, rq.Method, body, etag, rev.ChangedAt)
 }
 
-// renderIndex reads the repository's live rows in one snapshot and writes the index of those the caller may read: each chart's versions
-// in R-HELM-004's order, a batch of whole charts decided at once.
-func renderIndex(ctx context.Context, rq *formats.Request, st Store, ctxPath string) ([]byte, rows.Revision, error) {
+// renderIndex reads the index's rows in one snapshot and writes the index of those the caller may read: each chart's versions in
+// R-HELM-004's order, a batch of whole charts decided at once.
+func renderIndex(ctx context.Context, rq *formats.Request, source indexSource, ctxPath string) ([]byte, rows.Revision, error) {
 	var (
 		buf   bytes.Buffer
 		rev   rows.Revision
@@ -136,7 +149,7 @@ func renderIndex(ctx context.Context, rq *formats.Request, st Store, ctxPath str
 		batch = append(batch, e)
 		return nil
 	}
-	if err := st.IndexRows(ctx, rq.RepoRef().ID, begin, row); err != nil {
+	if err := source(begin, row); err != nil {
 		return nil, rows.Revision{}, err
 	}
 	if iw == nil {
@@ -169,7 +182,9 @@ func entryOf(r *rows.IndexRow) (pending, error) {
 	}
 	v, _ := version.Parse(r.Display)
 	e.URL = index.ArchiveURL(r.Name, r.Display)
-	e.Digest = hex.EncodeToString(r.SHA256[:])
+	if r.SHA256 != ([32]byte{}) {
+		e.Digest = hex.EncodeToString(r.SHA256[:]) // a remote's entry without a digest states none (H-3300)
+	}
 	e.Created = r.UploadedAt
 	return pending{name: r.Name, ver: v, path: ArchivePath(r.Name, r.Display), e: e}, nil
 }
@@ -293,6 +308,9 @@ func (f *Format) handleProv(ctx context.Context, rq *formats.Request, w http.Res
 	target := formats.Target{Package: name, Version: canonical(a.version), Path: p, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	if rq.RepoRef().Class == formats.Remote {
+		return handleRemoteFile(ctx, rq, w, a, p)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: p})
 	if err != nil {

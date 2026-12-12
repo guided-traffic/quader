@@ -8,14 +8,15 @@
 //
 // The leaves names, version, chart and index read a chart's name, its version and its Chart.yaml and write an index; the archive is
 // read through internal/formats/chartarchive, which the format oci shares. This package holds the routes, the upload, the index and the
-// storage hooks over the data port (store.go) that internal/formatdata/helm implements. The local class is built; the remote and the
-// virtual class are not.
+// storage hooks over the data port (store.go) that internal/formatdata/helm implements. The local and the remote class are built
+// (remote.go); the virtual class is not.
 package helm
 
 import (
 	"context"
 	"net/http"
 	"reflect"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -33,6 +34,10 @@ const Layout = "helm"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+
+	// port is the data port the composition root bound (Bind), read by the upstream catalogue of a remote, whose calls are handed no
+	// Host (catalogue.go).
+	port atomic.Pointer[portBox]
 }
 
 var _ formats.Format = (*Format)(nil)
@@ -44,10 +49,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-HELM-001 with the class local; the remote and the virtual class (R-HELM-013, R-HELM-017)
-// are not built yet.
+// Descriptor returns the catalog entry of R-HELM-001: the class local here, the class remote and its rows from remoteFacts (remote.go),
+// the virtual class's from virtualFacts (virtual.go).
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "Helm",
@@ -71,6 +76,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	virtualFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-HELM-002.

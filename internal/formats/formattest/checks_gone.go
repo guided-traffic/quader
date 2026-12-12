@@ -116,10 +116,10 @@ func (g *goneRemote) EntryState(_ context.Context, _ *formats.Request, p formats
 func (r *run) upstreamDeleted() {
 	fx := r.fx.Delivery
 	if fx == nil || fx.Remote == nil || fx.Artifact == "" || !fx.namesDocuments() {
-		r.failf("the format has the class remote and no Delivery fixture with Remote, Documents or Passthrough (or NoLists), and Artifact: check 24 cannot hold its remote to what the cache keeps")
+		r.failf("the format has the class remote and no Delivery fixture with Remote, Documents, Listings or Passthrough (or NoLists), and Artifact: check 24 cannot hold its remote to what the cache keeps")
 		return
 	}
-	for _, p := range append(slices.Clone(fx.Documents), fx.Passthrough...) {
+	for _, p := range append(append(slices.Clone(fx.Documents), fx.Listings...), fx.Passthrough...) {
 		kept, ok := r.goneRequest(fx, p, nil)
 		if !ok {
 			continue

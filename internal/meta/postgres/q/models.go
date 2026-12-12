@@ -1060,6 +1060,17 @@ type HelmIndexRevision struct {
 	ChangedAt pgtype.Timestamptz
 }
 
+type HelmRemoteEntry struct {
+	RepoID         int64
+	Name           string
+	Version        string
+	DisplayVersion string
+	Sha256         []byte
+	Created        pgtype.Timestamptz
+	Chart          json.RawMessage
+	EntrySha256    []byte
+}
+
 type HelmVersion struct {
 	RepoID         int64
 	Name           string

@@ -543,7 +543,7 @@ func (r *run) probeHandoff(fx *DeliveryFixture, v string, plan map[string]bool) 
 	for _, p := range append([]string{fx.Artifact}, r.fx.Probes...) {
 		sends = append(sends, send{http.MethodGet, p}, send{http.MethodHead, p})
 	}
-	for _, p := range fx.Documents {
+	for _, p := range append(slices.Clone(fx.Documents), fx.Listings...) {
 		sends = append(sends, send{http.MethodGet, p})
 	}
 	for _, s := range sends {

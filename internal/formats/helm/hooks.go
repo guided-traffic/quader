@@ -25,14 +25,18 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // row lock and then the repository's revision row, raising the revision, so that the checks after it run alone among the repository's
 // commits: the version once and the name's case (another upload may have taken either meanwhile). It creates the version (claiming the
 // chart for its first one), sets the archive's properties and records the version's row and package.published. A provenance file joins
-// its version (commitProv, R-HELM-023). Anything else is refused: an archive enters a Helm repository through its upload, the deploy
-// through /files/ included (R-HELM-011), and an archive that reached it any other way would be one the index does not list.
+// its version (commitProv, R-HELM-023). A file a remote stored is recorded by commitFill (R-HELM-013). Anything else is refused: an
+// archive enters a Helm repository through its upload, the deploy through /files/ included (R-HELM-011), and an archive that reached it
+// any other way would be one the index does not list.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	switch p := c.Payload.(type) {
 	case *upload:
 		return f.commitArchive(ctx, tx, c, p)
 	case *provCommit:
 		return f.commitProv(ctx, tx, c, p)
+	}
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
 		"A chart archive reaches a Helm repository through its upload API or a deploy through /files/; a copy, a move or a write of a "+
@@ -150,9 +154,10 @@ func archivesOf(items []formats.RemovedItem) map[string][]removedArchive {
 // removed archive's row becomes the tombstone of its version, which keeps the archive's digest (or goes to the trash with it), its
 // version goes with it, and the repository's revision is raised so that the index drops it. A permanent removal takes the archive's
 // provenance file with it (ItemsEvent.Cascade, R-HELM-012); a trash keeps it with the archive until the trash's own cascade exists, as
-// PyPI keeps a wheel's metadata. A provenance file removed alone takes nothing.
+// PyPI keeps a wheel's metadata. A provenance file removed alone takes nothing. A remote's cached archive is removed the same way
+// (R-HELM-013): its index lists the version from the upstream's entry again, and the tombstone binds nothing, since a fill is no upload.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
 	groups := archivesOf(e.Items)
@@ -201,9 +206,9 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 }
 
 // OnItemsRestored runs in the transaction that restored items from the trash (R-HELM-012, storage.md R-STOR-022): a restored archive's
-// row is live again and the repository's revision is raised, so that the index lists it.
+// row is live again and the repository's revision is raised, so that the index lists it; a remote's as a local's.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
 	groups := archivesOf(e.Items)

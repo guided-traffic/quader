@@ -14,7 +14,7 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-HELM-001, R-HELM-002): an upload goes through the upload route into the
 // in-memory twin of the data port, a provenance file signed by a key made once in the test; the index is rendered from the twin's rows
-// (R-HELM-006), and the checks of the remote and the virtual class are skipped until those classes join (R-HELM-013, R-HELM-017).
+// (R-HELM-006). The class remote's fixtures are remoteConformance's; the virtual class's checks are skipped until it joins (R-HELM-017).
 func conformance() formattest.Fixture {
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -153,23 +153,20 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-HELM-013",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-HELM-017",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a chart's README is inside its archive (R-HELM-001)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of helm and its push plugin are R-HELM-020's",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-HELM-017",
+			formattest.CheckWiki:  "no wiki content: a chart's README is inside its archive (R-HELM-001)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of helm and its push plugin are R-HELM-020's",
 		},
 	}
 }
 
 // TestR_HELM_001_Conformance runs the conformance kit over the format (R-HELM-001, R-ARCH-010): the routes and their examples, the
-// error shape, the crafted archives of check 6, the package rows of an upload, a removal and a restore, the view. Milliseconds to a
-// second; chart archives of a few hundred bytes.
+// error shape, the crafted archives of check 6, the package rows of an upload, a removal and a restore, the view, and the class remote's
+// checks over an upstream index of three versions (R-HELM-013). Milliseconds to a second; chart archives of a few hundred bytes.
 func TestR_HELM_001_Conformance(t *testing.T) {
-	formattest.Run(t, New(), conformance())
+	fx := conformance()
+	remoteConformance(&fx)
+	formattest.Run(t, New(), fx)
 }
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.
