@@ -56,6 +56,7 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 | An archive URL in the index may be relative; Helm resolves it against the repository URL with a trailing slash; `+` stays literal in the path | [V-live] | Q-HELM-6 |
 | Helm reads an index in JSON or in YAML; YAML is read strictly: a field Helm does not know refuses the whole index; an entry that fails Helm's validation of a chart (name, SemVer version, `type`, maintainers) is skipped with a warning; two dependencies with one name or alias pass the index loader, which ignores that error, and fail Helm's chart loader | [V-doc] `loadIndex` and `ignoreSkippableChartValidationError` of `repo/index.go` | R-HELM-006, R-HELM-007 |
 | Helm reads `Chart.yaml` and an index through `sigs.k8s.io/yaml`: YAML 1.1 into generic values, then JSON into its structs. An unquoted number or boolean in a text field becomes its text as Go writes a 32-bit float or an integer (`version: 1.10` is `1.1`, `appVersion: 0755` is `493`, `yes` is `true`); a key matches its field without regard to case; anchors and merge keys are followed | [V-live] Helm 4.3.1's `chart.Metadata` decode over a test's text, HELM-1 | R-HELM-005, Q-HELM-26 |
+| Helm's loader reads `requirements.yaml` over `Chart.yaml` whatever the `apiVersion` (for v2 with a warning). Its archive reader drops the first segment of an entry's name, cleans the rest, refuses a file outside the chart's directory, takes `\` for a separator and removes a UTF-8 byte order mark from every file | [V-doc] `LoadFiles` of `pkg/chart/v2/loader/load.go` and `LoadArchiveFiles` of `pkg/chart/loader/archive/archive.go`, Helm 4.3.1 and 3.22.0, HELM-P2 | R-HELM-005 |
 | Helm reads an index of at most 100 MiB (`MaxIndexGetSize`) and 100,000 versions (`MaxIndexEntries`) | [V-doc] | Q-HELM-14 |
 | `helm install`, `helm template` and `helm pull --verify` compare the archive with the entry's `digest` and keep archives in a cache keyed by it; a plain `helm pull` does not compare | [V-live], [V-doc] `chart_downloader.go` | R-HELM-007 |
 | `--verify` fetches `<archive URL>.prov` and checks it against the user's keyring | [V-doc] | R-HELM-008, R-HELM-023 |
@@ -190,20 +191,23 @@ Acceptance criteria:
 ### R-HELM-005 · A chart archive and what is read of it
 Priority: **P1** · Covers: PKG-HELM-009, PKG-HELM-010
 
-Status: **Partly built** (HELM-1: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
-[chart/](../../../internal/formats/helm/chart/chart.go); unit `TestR_HELM_005_*`; the archive's reader HELM-P2, the refusal of an upload
-and what is kept, the rest HELM-2/HELM-3).
+Status: **Partly built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
+[chart/](../../../internal/formats/helm/chart/chart.go), the archive's reader `Read` of
+[chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; the refusal of an upload and
+what is kept, the rest HELM-2/HELM-3).
 
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is read
-  through the shared reader of chart archives (HELM-P2, `internal/formats/chartarchive`, moved from `internal/formats/oci/chart`
-  [V]) with its bounds: at most 10,000 entries and 256 MiB declared; a link entry is never followed and one that points out of the
-  archive refuses the read. The reader returns `Chart.yaml` (at most 128 KiB), `requirements.yaml` of an `apiVersion: v1` chart (at most
-  64 KiB), the README and `values.yaml` (each cut at 64 KiB and marked, as R-OCI-042's), all at the chart's root.
+  through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256 MiB
+  declared and 448 KiB read; a link entry is never followed and one that points out of the archive refuses the read. It returns, at
+  the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64 KiB, whatever the `apiVersion`, as Helm's loader
+  reads it), each refusing the read above its bound and never cut, and the README and `values.yaml` (each cut at 64 KiB and marked, as
+  R-OCI-042's), a UTF-8 byte order mark removed as Helm's archive reader removes it. Every entry but a directory is a clean path below
+  the one top directory, without a backslash, else the read is refused: no file Helm's loader reads is passed over.
 - **`Chart.yaml`** is read with Helm's field names, Helm's reading of YAML (Q-HELM-26) and Helm's validation (Q-HELM-11): `apiVersion`
   `v1` or `v2`, none is `v1`; `name` by R-HELM-003; `version` by R-HELM-004; `type` empty, `application` or `library`; no null maintainer or
   dependency, an alias of `[a-zA-Z0-9_-]`, and no name or alias twice; text with white space made a space and what does not print removed,
-  as Helm's validation leaves it. A v1 chart's `requirements.yaml` is read over it, as Helm's loader reads it. A chart that Helm's index
-  would skip or Helm's loader refuse is refused with `400` naming the field. The lists stay within R-OCI-042's bounds (64 keywords,
+  as Helm's validation leaves it. A `requirements.yaml` is read over it, as Helm's loader reads it over a chart of any `apiVersion`. A
+  chart that Helm's index would skip or Helm's loader refuse is refused with `400` naming the field. The lists stay within R-OCI-042's bounds (64 keywords,
   32 sources, 64 maintainers, 128 dependencies, 128 annotations); a chart beyond them is refused, so that the index never differs from
   the archive.
 - **The file name agrees**: an upload that names a file (the form's file name, the path of a `/files/` write) names `<name>-<version>.tgz`
@@ -211,13 +215,13 @@ and what is kept, the rest HELM-2/HELM-3).
   takes the archive's.
 - **Kept**: the item at `charts/<name>/<archive>` (Q-HELM-2), the properties `helm.name`, `helm.version`, `helm.appVersion`, and in the
   version's attributes the facts the index and the view read (R-HELM-007, R-HELM-021): those of `Chart.yaml`, the image list of the
-  annotation `artifacthub.io/images` (R-HELM-022), the dependencies (of `requirements.yaml` for a v1 chart).
+  annotation `artifacthub.io/images` (R-HELM-022), the dependencies (of `requirements.yaml` where the chart has one).
 
 Acceptance criteria:
 
 - Unit (`chartarchive`, `helm/chart`): archives of a few hundred bytes built in the test: a v2 chart, a v1 chart with `requirements.yaml`,
   a chart of `type: operator`, two dependencies with one alias, a link out of the archive, a `Chart.yaml` of 128 KiB plus one byte, 129
-  dependencies; the file name check.
+  dependencies, a name Helm's loader reads otherwise (a second top directory, `web/./requirements.yaml`); the file name check.
 
 ## The index
 
@@ -632,7 +636,7 @@ Status: **Not built** (package HELM-7).
   of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V])
   is `"helm": {runtimeeol.ProductKubernetes}`, and `declarations` of
   [runtimes.go](../../../internal/packages/runtimes/runtimes.go) [V] gains it.
-- **Dependencies** (R-API-086): the `dependencies` of `Chart.yaml` (of `requirements.yaml` for v1) by name with their range;
+- **Dependencies** (R-API-086): the `dependencies` of `Chart.yaml` (of `requirements.yaml` where the chart has one) by name with their range;
   `DependencyRanges` answers by Helm's constraint check (Masterminds) for one candidate, `RangeUnknown` for a range the library does not
   read. A dependency's `repository` is shown as written; one at `oci://` or `file://` links to nothing.
 - **Images** (Q-HELM-23): the annotation `artifacthub.io/images` (a YAML list of `name` and `image`, at most 64 entries of 512 bytes),

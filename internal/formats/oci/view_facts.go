@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/oci/chart"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // An image's facts on the package screens (R-OCI-039 to R-OCI-041, Q-OCI-271 to Q-OCI-274).
@@ -220,7 +221,7 @@ func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, 
 	if err != nil {
 		return
 	}
-	files := chart.ReadFiles(ctx, body)
+	files := chartarchive.Read(ctx, body, chartarchive.Readme|chartarchive.Values)
 	_ = body.Close()
 	d.HasReadme = files.Readme != ""
 	if want.Has(formats.ViewReadme) {
@@ -239,12 +240,20 @@ func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, 
 	if files.ReadmeCut {
 		docs["readmeCut"] = true
 	}
-	if files.Unreadable != "" {
-		docs["unreadable"] = files.Unreadable
+	if files.Err != nil {
+		docs["unreadable"] = chartUnreadable(files.Err)
 	}
 	d.Metadata[memberChartFiles] = docs
 	d.ContentMetadata = append(d.ContentMetadata, memberChartFiles)
 	d.ContentPaths = append(d.ContentPaths, path)
+}
+
+// chartUnreadable names why a chart's package was not read to its end, as an unreadable configuration is named.
+func chartUnreadable(err error) string {
+	if untrusted.IsTooLarge(err) {
+		return rows.UnreadableTooLarge
+	}
+	return rows.UnreadableInvalid
 }
 
 // The kind of a model (R-OCI-047) and the member of the version's metadata that names its packaging.

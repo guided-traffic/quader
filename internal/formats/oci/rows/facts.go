@@ -145,18 +145,6 @@ type ChartDependency struct {
 	Alias      string `json:"alias,omitempty"`
 }
 
-// ChartFiles are the documentation a chart's content layer carries at its root (formats/oci.md R-OCI-042): its README and its
-// values.yaml, each bounded; Cut says the file was longer than the bound. Unreadable says why the archive was not read.
-type ChartFiles struct {
-	Readme     string
-	ReadmeName string
-	ReadmeCut  bool
-	Values     string
-	ValuesCut  bool
-	HasValues  bool
-	Unreadable string
-}
-
 // ImageConfig is what an image's configuration tells about how it runs and how it was built, as `docker inspect` and `docker history`
 // show it. Every string is the configuration's text, bounded; nothing is interpreted beyond its type.
 type ImageConfig struct {

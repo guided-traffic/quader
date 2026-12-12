@@ -1996,8 +1996,8 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   names Kubernetes with its end of life beside N/A ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
   [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
 - **Its README and its `values.yaml`** are read on demand from the content layer the repository holds, never unpacked to disk, by the
-  bounded reader of untrusted archives (R-ARCH-028, `internal/formats/oci/chart`): at most 10,000 entries, 256 MiB declared and 256 KiB
-  read, the first `README.md` (else `README.markdown`, `README.txt`, `README`) and the first `values.yaml` at the chart's root only (a
+  bounded reader of untrusted archives (R-ARCH-028) in the leaf `internal/formats/chartarchive`, which the format `helm` shares
+  ([architecture.md](../architecture.md) Q-ARCH-1195): at most 10,000 entries, 256 MiB declared and 256 KiB read, the first `README.md` (else `README.markdown`, `README.txt`, `README`) and the first `values.yaml` at the chart's root only (a
   subchart's or a template folder's are not the chart's), each cut at 64 KiB and marked; a link entry is never followed (one that
   points out of the archive refuses the read). The README is wiki content (R-AUTHZ-034): `hasReadme` and the README operation
   (R-API-029), rendered and sanitized by the README renderer as every format's. The values are `metadata.chartFiles` (`values`,
@@ -2018,7 +2018,7 @@ Acceptance criteria:
 
 - Unit (`internal/formats/oci/manifest`, milliseconds, `TestR_OCI_042_ReadsAChartsConfiguration`): the facts, the bound of the
   dependencies, a value of a type Helm refuses.
-- Unit (`internal/formats/oci/chart`, milliseconds): the README and the values at the root, a subchart's README and a template folder's
+- Unit (`internal/formats/chartarchive`, milliseconds): the README and the values at the root, a subchart's README and a template folder's
   not, a link entry not followed, a link out of the archive refusing the read, a file over the bound cut, no archive.
 - Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_042_HelmSignsInToTheHostAndPullsByAnOCIReference`).
 - Integration (area `oci`, `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues`, about 2 s): a chart pushed as Helm's client pushes
@@ -4895,8 +4895,8 @@ Fav beschrieben").
 | (c) A Helm repository format (`index.yaml`) | A new format | Classic Helm clients | A new format, excluded while the existing ones are finished ("quality before quantity", 2026-11-23) |
 
 **Choice:** (b). **Applied in the spec:** R-OCI-042, R-OCI-041, R-OCI-030, [Catalog coverage](#catalog-coverage). Code:
-[chart.go](../../../internal/formats/oci/manifest/chart.go), [chart/](../../../internal/formats/oci/chart/chart.go), `chartDocs` in
-[view_facts.go](../../../internal/formats/oci/view_facts.go), [setup.go](../../../internal/formats/oci/setup.go).
+[chart.go](../../../internal/formats/oci/manifest/chart.go), [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go),
+`chartDocs` in [view_facts.go](../../../internal/formats/oci/view_facts.go), [setup.go](../../../internal/formats/oci/setup.go).
 
 ### Q-OCI-276 · A chart's version page opens on its README; an image's keeps its page
 

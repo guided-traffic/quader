@@ -762,6 +762,7 @@ quader/
 │   │   ├── all/                 # imports and registers every format
 │   │   ├── catalog/             # the format catalog: facts, name rule, exposure (leaf layer, Q-ARCH-188)
 │   │   ├── untrusted/           # resource limits and bounded readers for untrusted content (R-ARCH-028; leaf layer, Q-VULN-23)
+│   │   ├── chartarchive/        # the files at a Helm chart archive's root, for the formats oci and helm (leaf layer, Q-ARCH-1195)
 │   │   ├── formattest/          # conformance kit, in-memory Host (Q-ARCH-216)
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
@@ -15346,8 +15347,10 @@ enters it, and an addition keeps the version (R-ARCH-025, as Q-ARCH-1176's `Redi
 
 ### Q-ARCH-1195 · The reader of a chart archive is one leaf that the OCI and Helm formats import
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package HELM-P2 of [helm-plan.md](../projektplan/plans/helm-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+**Built** (HELM-P2): `Read` of [chartarchive.go](../../internal/formats/chartarchive/chartarchive.go), a leaf in `formatAllowed()` of
+[imports.go](../../internal/archtest/imports.go) and in [layers.go](../../internal/archtest/layers.go); the format `oci` reads its README
+and values through it.
 
 Context: the format `oci` reads a chart archive's README and `values.yaml` through `internal/formats/oci/chart` (R-OCI-042, the bounded
 tar walk over `internal/formats/untrusted`) [V]. The format `helm` reads the same archives and their `Chart.yaml`

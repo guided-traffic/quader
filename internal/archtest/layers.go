@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -178,6 +178,9 @@ func layerTable() []layerRule {
 		// library. A leaf so that the format (edge) and its data port's job oci-describe read a stored manifest and its configuration one
 		// way (R-OCI-040, Q-OCI-271).
 		{"internal/formats/oci/manifest", layerLeaf},
+		// The reader of a Helm chart archive imports only internal/formats/untrusted and the standard library. A leaf that names no
+		// format, so that the OCI and Helm formats read a chart's files with one walk (architecture.md Q-ARCH-1195).
+		{"internal/formats/chartarchive", layerLeaf},
 		// The Terraform version grammar and its sort key import only internal/formats/versionkey and the standard library. A leaf so
 		// that the format (edge) and its data port's job terraform-reindex order a module's versions one way (formats/terraform.md
 		// R-TF-003, R-TF-011).

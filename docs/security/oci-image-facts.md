@@ -53,8 +53,8 @@ URL with a password in a label). This page says how that content is read, who se
 
 A chart's Chart.yaml is its config blob and is read, decided and shown as an image's configuration is (R-OCI-042). Its README and its
 `values.yaml` are read on demand from the chart's package, a gzip-compressed tar a pusher wrote, by the bounded reader of untrusted
-archives ([chart.go](../../internal/formats/oci/chart/chart.go), R-ARCH-028): nothing is unpacked to disk, at most 10,000 entries, 256
-MiB declared and 256 KiB read, each file cut at 64 KiB, a link entry never followed and one that points out of the archive refusing the
+archives ([chartarchive.go](../../internal/formats/chartarchive/chartarchive.go), R-ARCH-028): nothing is unpacked to disk, at most
+10,000 entries, 256 MiB declared and 256 KiB read, each file cut at 64 KiB, a link entry never followed and one that points out of the archive refusing the
 read; a file below the chart's root is never taken for its README. The README is wiki content (R-AUTHZ-034), rendered and sanitized by
 the README renderer as every format's; the values are content of the package's blob, shown as text to a caller who may read that blob.
 The package is read only where the repository holds it, and again on every view that asks for the facts or the README: nothing of the
@@ -97,7 +97,7 @@ repository before the image is signed; nothing is shown that should not be.
 
 ### H-2462 · A chart's version page inflates up to 256 MiB of its package on every view
 
-Stage: `chartDocs` of [view_facts.go](../../internal/formats/oci/view_facts.go) with the walk of [chart.go](../../internal/formats/oci/chart/chart.go).
+Stage: `chartDocs` of [view_facts.go](../../internal/formats/oci/view_facts.go) with the walk of [chartarchive.go](../../internal/formats/chartarchive/chartarchive.go).
 Subject: the CPU of the replica that serves the version page. Live. The walk skips an entry it does not want by inflating it, bounded only by
 the 256 MiB declared; the 100:1 ratio of the untrusted reader holds for what is read, not for what is skipped. A chart whose first entry is
 250 MiB of zeros (about 250 KiB compressed) before its README costs about 76 ms of a laptop's CPU per view (measured 2026-11-30), several

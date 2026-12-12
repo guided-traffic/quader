@@ -237,6 +237,9 @@ func formatAllowed() []string {
 		// The checksum files beside a stored file, a leaf: a format that declares catalog.Facts.ChecksumSidecars answers and checks
 		// them from its route with the generic layer's functions (storage.md R-STOR-010).
 		"internal/sidecar",
+		// The reader of a Helm chart archive, a leaf: the OCI format reads a chart's README and values with it and the Helm format its
+		// Chart.yaml, one walk of one untrusted form (architecture.md Q-ARCH-1195).
+		"internal/formats/chartarchive",
 	}
 }
 
