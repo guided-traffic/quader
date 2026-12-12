@@ -5,7 +5,7 @@ commits together, and what a pull of a manifest or a blob reads and serves. The 
 [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go) (`handleManifestPut`, `commitTag`, `checkReferences`,
 `shadowCheck`, `handleManifestGet`), [handlers_blob.go](../../internal/formats/oci/handlers_blob.go) (`handleBlobGet`), the commit hook
 [hooks.go](../../internal/formats/oci/hooks.go) (`OnCommit`) and the parser [manifest](../../internal/formats/oci/manifest); the
-requirements are R-OCI-006, R-OCI-009, R-OCI-010, R-OCI-013, R-OCI-014 and R-OCI-020 of [formats/oci.md](../spec/formats/oci.md). The
+requirements are R-OCI-006, R-OCI-009, R-OCI-010, R-OCI-013, R-OCI-014, R-OCI-020, R-OCI-053 and R-OCI-056 of [formats/oci.md](../spec/formats/oci.md). The
 registry token that carries the grant is [oci-registry.md](oci-registry.md), the blob uploads and the mount are
 [oci-uploads.md](oci-uploads.md), the removal of what a push stored is [oci-content.md](oci-content.md), and what a remote or a virtual
 repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virtual.md).
@@ -46,8 +46,9 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
    replay withheld under the name answers 409 until an administrator reinstates it ([oci-content.md](oci-content.md#after-a-restore)).
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
    repository holds do not count, and each must have the size its descriptor declares (`MANIFEST_INVALID` otherwise), so a screen never
-   sums a claimed size of a stored blob. A foreign layer (one with `urls` or a non-distributable media type) and the `subject` are not
-   required. An index entry the replay withheld is refused the same way. The answers name the first reference missing, and the stored size of one whose size differs
+   sums a claimed size of a stored blob. An index entry is what its media type says: a child manifest, or a blob such as a build cache's
+   layers (R-OCI-053). A layer of a foreign media type and the `subject` are not required; `urls` make nothing foreign, and no URL a
+   descriptor names is ever requested (R-OCI-056). An index entry the replay withheld is refused the same way. The answers name the first reference missing, and the stored size of one whose size differs
    ([H-2466](#h-2466--a-holder-of-deploy-without-read-learns-from-a-manifest-push-which-blobs-an-image-holds-and-their-sizes)).
 7. The shadowing check of R-REPO-048 runs while the name has no live version.
 8. The commit (below).
@@ -87,7 +88,10 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   read (`TestAuthorizationIsDecidedPerNameAndTagBeforeTheBodyIsRead`), the ownership pre-check before the body, `overwrite` for a moved
   tag, the refusals of R-OCI-013 and the crafted inputs of R-OCI-020, a withheld digest, a push that fails in the transaction and leaves
   nothing, concurrent pushes of one tag, and a manifest or tag that reaches the repository another way.
-- [manifest](../../internal/formats/oci/manifest): the parser's refusals and bounds (`TestParseRefusals`, `TestR_OCI_020_CraftedBounds`).
+- [manifest](../../internal/formats/oci/manifest): the parser's refusals and bounds (`TestParseRefusals`, `TestR_OCI_020_CraftedBounds`),
+  an index entry by its media type and foreign by media type only (`TestR_OCI_053_…`, `TestR_OCI_056_…`).
+- [test/integration/oci](../../test/integration/oci): an unstored layer or index entry with `urls` refused, and no request to a URL a
+  descriptor names (`TestProtocol`, [foreign_test.go](../../test/integration/oci/foreign_test.go)).
 - [parse_charge_test.go](../../internal/formats/oci/parse_charge_test.go): the parse's charge, and a refused charge that answers 503 and stores
   nothing (`TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`).
 - [test/integration/ocilocal](../../test/integration/ocilocal): the push against the sweep on a real database
@@ -96,13 +100,12 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 ## What this does not cover
 
 - [H-600](../spec/formats/oci.md#h-600--a-foreign-layers-size-is-the-pushers-claim): a foreign layer's declared size is not checked
-  and counts in the size the package screen shows.
+  and counts in the size the package screen shows. H-672 (an index of indexes left out a child with `urls` pushed after the inner index)
+  is closed: an entry with `urls` is required since R-OCI-056.
 - [H-602](../spec/formats/oci.md#h-602--the-first-push-of-a-name-by-digest-can-claim-the-name-for-a-caller-that-never-pushes-a-tag): a
   push by digest claims an unclaimed name for a holder of `deploy` that never pushes a tag.
 - [H-604](../spec/formats/oci.md#h-604--the-shadowing-check-is-asked-once-per-push-until-the-name-has-a-tag): each child push of a fresh
   multi-platform image asks the shadowing check again until the first tag exists.
-- [H-672](../spec/formats/oci.md#h-672--an-index-of-indexes-leaves-out-a-foreign-grandchild-pushed-after-the-inner-index): the size of an index of indexes
-  leaves out a foreign grandchild pushed after the inner index.
 
 This page does not cover the uploads that put the blobs a manifest names ([oci-uploads.md](oci-uploads.md)), the removal and the sweep
 ([oci-content.md](oci-content.md)), or the fill of a remote and the resolution of a virtual repository, which serve manifests from other

@@ -111,8 +111,10 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	}
 	for _, e := range edges {
 		if e.Kind == rows.KindManifest {
-			// An index: its content size is the sum of its children's, at any depth (Q-OCI-130).
-			return qs.OCISetIndexContentSize(ctx, q.OCISetIndexContentSizeParams{RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:]})
+			// An index: its content size is its own blob entries' and the sum of its children's, at any depth (Q-OCI-130, R-OCI-053).
+			return qs.OCISetIndexContentSize(ctx, q.OCISetIndexContentSizeParams{
+				OwnSize: in.ContentSize, RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:],
+			})
 		}
 	}
 	return nil

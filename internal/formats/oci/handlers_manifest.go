@@ -417,8 +417,8 @@ func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, s
 }
 
 // checkReferences is R-OCI-013 step 4: everything the manifest names must be stored under the name at the size its descriptor
-// declares, a layer that is foreign and the subject excepted, and a child of an index must not be a manifest the journal replay
-// withheld. With a transaction the rows are held against a removal until it ends.
+// declares, a layer of a foreign media type and the subject excepted (an index entry of no manifest type is a blob, R-OCI-053), and a
+// child of an index must not be a manifest the journal replay withheld. With a transaction the rows are held against a removal until it ends.
 func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, m *manifest.Manifest) error {
 	var paths []string
 	var required []manifest.Reference

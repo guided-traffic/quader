@@ -11,7 +11,7 @@ type BlobDescriptor struct {
 	Digest    string `json:"digest"`
 	MediaType string `json:"mediaType"`
 	Size      int64  `json:"size"`
-	// Foreign says the layer is not distributed through a registry (urls, or a non-distributable media type, Q-OCI-10): the
+	// Foreign says the layer is not distributed through a registry (a non-distributable media type, R-OCI-056): the
 	// repository is not asked to hold it.
 	Foreign bool `json:"foreign,omitempty"`
 	// Path is the file the layer's annotations name (formats/oci.md R-OCI-049), at most MaxLayerPath bytes; PathCut says it was cut there.

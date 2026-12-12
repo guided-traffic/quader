@@ -62,8 +62,8 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 	return plan, nil
 }
 
-// tagItems returns the items of one tag: the child manifests of an index that the platforms select, and of every selected image
-// manifest its config and its layers, each with the size its descriptor announces. Every item carries the tag as its version. A tag
+// tagItems returns the items of one tag: the blob entries of an index (R-OCI-053) and its child manifests that the platforms select, and
+// of every selected image manifest its config and its layers, each with the size its descriptor announces. Every item carries the tag as its version. A tag
 // the upstream no longer has has no items; one whose manifest the registry does not accept (Docker schema 1, a manifest that fails
 // the reader) has none either and returns why as skip, which the engine logs and counts (H-713 narrowed): one such tag does not fail
 // the name.
@@ -113,14 +113,15 @@ func skipReason(err error) string {
 // maxIndexChildren children with the same platforms.
 const maxIndexDepth = 2
 
-// indexItems adds the selected children of an index: each child manifest, the config and layers of an image child, and the children
-// of an index child while depth allows. A child is read and walked once per tag however many entries name it, so an upstream that
+// indexItems adds the blob entries of an index and its selected children: each child manifest, the config and layers of an image child,
+// and the blob entries and children of an index child while depth allows. A child is read and walked once per tag however many entries name it, so an upstream that
 // repeats one child in every entry of every level costs one read per distinct child, not the product of the entries per level.
 func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *itemBuilder, name string, doc []byte, m *manifest.Manifest, platforms []string, depth int) error {
 	children, err := selectChildren(doc, m, platforms)
 	if err != nil {
 		return err
 	}
+	b.indexBlobs(m)
 	for _, d := range children {
 		b.manifest(d)
 		if b.read[d.Digest] {
@@ -181,7 +182,8 @@ func (b *itemBuilder) manifest(d manifest.Descriptor) {
 	b.add(ManifestPath(b.name, d.Digest), d.Size)
 }
 
-// image adds the config and the layers of an image manifest. A layer with urls is foreign: the registry is not asked to hold it.
+// image adds the config and the layers of an image manifest. A layer of a foreign media type is not held, and its urls are never
+// fetched; a layer with urls and any other type is held as every layer (R-OCI-056).
 func (b *itemBuilder) image(m *manifest.Manifest) {
 	if m.Config != nil && !m.Config.Foreign() {
 		b.add(BlobPath(b.name, m.Config.Digest), m.Config.Size)
@@ -193,15 +195,32 @@ func (b *itemBuilder) image(m *manifest.Manifest) {
 	}
 }
 
-// selectChildren returns the entries of an index whose manifests are mirrored (Q-OCI-181). With no platforms every entry is. With
-// platforms, an entry that names a platform is selected when one of them matches it, and an attestation entry (one whose
-// vnd.docker.reference.digest annotation names an entry) when the entry it names is selected. An entry with neither is not.
+// indexBlobs adds the entries of an index that are no manifest (Q-OCI-310: a build cache's layers and its cache config), whatever the
+// platforms: the index needs every one. A foreign entry is not held.
+func (b *itemBuilder) indexBlobs(m *manifest.Manifest) {
+	for _, d := range m.Manifests {
+		if !manifest.IsManifestType(d.MediaType) && !d.Foreign() {
+			b.add(BlobPath(b.name, d.Digest), d.Size)
+		}
+	}
+}
+
+// selectChildren returns the entries of an index whose manifests are mirrored (Q-OCI-181); an entry of no manifest type is a blob
+// (indexBlobs) and none of them. With no platforms every manifest entry is. With platforms, an entry that names a platform is selected
+// when one of them matches it, and an attestation entry (one whose vnd.docker.reference.digest annotation names an entry) when the entry
+// it names is selected. An entry with neither is not.
 func selectChildren(doc []byte, m *manifest.Manifest, platforms []string) ([]manifest.Descriptor, error) {
 	if len(m.Manifests) > maxIndexChildren {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "too_many_children: an index names more than 1000 manifests")
 	}
+	entries := make([]manifest.Descriptor, 0, len(m.Manifests))
+	for _, d := range m.Manifests {
+		if manifest.IsManifestType(d.MediaType) {
+			entries = append(entries, d)
+		}
+	}
 	if len(platforms) == 0 {
-		return m.Manifests, nil
+		return entries, nil
 	}
 	refs, err := attestationRefs(doc)
 	if err != nil {
@@ -209,13 +228,13 @@ func selectChildren(doc []byte, m *manifest.Manifest, platforms []string) ([]man
 	}
 	picked := map[string]bool{}
 	var out []manifest.Descriptor
-	for _, d := range m.Manifests {
+	for _, d := range entries {
 		if refs[d.Digest] == "" && platformSelected(platforms, d.Platform) {
 			picked[d.Digest] = true
 			out = append(out, d)
 		}
 	}
-	for _, d := range m.Manifests {
+	for _, d := range entries {
 		if ref := refs[d.Digest]; ref != "" && picked[ref] {
 			out = append(out, d)
 		}

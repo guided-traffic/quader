@@ -6,7 +6,8 @@ Podman as tested clients; what stays is in [Deferred](#deferred) and in [What th
 The part [Model artifacts](#model-artifacts) (FULL.md block L4) is built: Docker models, ModelPacks, KitOps ModelKits and ORAS
 artifacts known as what they are, a model's facts, files and clients, and its layers up to 150 GiB. The part
 [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060: build caches, WebAssembly, attachment tags, foreign layers, exposure rules,
-a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is specified, not built
+a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is specified; built are BuildKit's cache index and foreign
+layers by their media type (R-OCI-053's index form, R-OCI-056)
 
 This page specifies how Quader serves container images: the OCI distribution API under `/v2/` for local, remote and virtual
 repositories of the format `oci`, which serves Docker image manifests and OCI manifests alike; the registry's token service and
@@ -645,11 +646,10 @@ Priority: **P1** · Covers: PKG-DOCKER-020, PKG-DOCKER-021, PKG-DOCKER-026, PKG-
    not a plain integer are `MANIFEST_INVALID`; unknown fields are accepted and ignored (the bytes are stored as they came). The
    `data` of a descriptor must be the standard base64 of exactly the content its size and digest name, `urls` must be absolute
    `http` or `https` URLs, and the `platform` of an index entry names an `os` and an `architecture` in a short plain form.
-4. **References.** Every config, layer and index entry must be stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise), with
-   two exceptions: a layer with `urls` or a non-distributable media type is not required (foreign layers, Q-OCI-10; R-OCI-056, not
-   built, narrows it to the media type), and the
-   `subject` may name a manifest that does not exist (yet). An index entry whose manifest the journal replay withheld is refused
-   the same way. The check runs before anything is stored and again in the commit transaction, on rows held against a removal
+4. **References.** Every config, layer and index entry must be stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise): an index
+   entry of a manifest type as a manifest, one of any other type as a blob (R-OCI-053). Two exceptions: a layer of a foreign media
+   type is not required, whatever its `urls` (R-OCI-056), and the `subject` may name a manifest that does not exist (yet). An index
+   entry whose manifest the journal replay withheld is refused the same way. The check runs before anything is stored and again in the commit transaction, on rows held against a removal
    (Q-OCI-61). A stored target must have the size its descriptor declares (`MANIFEST_INVALID` naming the digest otherwise), so the
    sizes the screens sum are the stored ones; a foreign layer's size stays the pusher's claim (H-600).
 5. **Digest.** The digest is the SHA-256 of the received bytes. A `PUT` by digest whose digest differs answers 400
@@ -1601,8 +1601,8 @@ named (Q-OCI-16).
      planned as a manifest only. A child that several entries name, in the tag's index or in a nested one, is read and walked
      once per tag. An index names at most 1,000 manifests; one with more fails its plan (`too_many_children`);
   3. the items: the selected child manifests and, of every selected image manifest, its config and its layers, each with the
-     `Size` its descriptor announces, so that `maxBytes` (R-REPO-052) is checked before a fetch. Layers with `urls` are skipped
-     (R-OCI-056, not built: only a foreign media type is).
+     `Size` its descriptor announces, so that `maxBytes` (R-REPO-052) is checked before a fetch, and an index's entries of no manifest
+     type, whatever the platforms (R-OCI-053). A layer of a foreign media type is skipped and its `urls` never fetched (R-OCI-056).
 
   Every item of a tag carries the tag as its `Version`; the engine counts versions, not items, for `maxVersionsPerPackage`
   (a correction of `SelectItems` that changes nothing for npm and NuGet, whose plans have one item per version). A
@@ -1664,7 +1664,8 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-030, R-OCI-031 (setup, screens) | templates render | view API | — | `oci` (rendered snippets), browser journey of the package screen |
 | R-OCI-036 (tags of a remote on the screens) | content page component | `test/integration/ociremote`: list and versions through the API, a moved tag, a gone tag, read scope | — | — |
 | R-OCI-032 to R-OCI-034 (replicas, backups, metrics) | — | Valkey stopped, metrics | — | `oci` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |
-| R-OCI-053 to R-OCI-060 (F4's rest and F5, not built) | fixtures of Buildx, `wkg`, `wasm-to-oci`, `helm push`; the attachment rule; the exposure range and walk | the area `oci`, about 12 s in all | — | `oci`: Helm's case only, about 10 s |
+| R-OCI-053 (index form), R-OCI-056 | BuildKit's two cache forms as fixtures (`manifest/testdata/buildcache`); foreign by media type; the plan and the probe of both | `TestProtocol`: both cache forms pushed and pulled, an unstored layer with `urls` refused, no URL requested | — | — |
+| R-OCI-053 (kind) to R-OCI-060 (F4's rest and F5, not built) | fixtures of `wkg`, `wasm-to-oci`, `helm push`; the attachment rule; the exposure range and walk | the area `oci`, about 10 s in all | — | `oci`: Helm's case only, about 10 s |
 
 ## Catalog coverage
 
@@ -1711,7 +1712,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-DOCKER-033 Proxying registries | Built | R-OCI-021 to R-OCI-024 |
 | PKG-DOCKER-034 Docker Hub rate limits | Built | R-OCI-022, R-OCI-025 |
 | PKG-DOCKER-035 `library/` | Built | R-OCI-025 |
-| PKG-DOCKER-036 Foreign layers | Accepted and served by media type; their URLs never fetched (not built) | R-OCI-056, Q-OCI-315 |
+| PKG-DOCKER-036 Foreign layers | Built: foreign by media type only; their URLs never fetched | R-OCI-056, Q-OCI-315 |
 | PKG-DOCKER-037 Project scope for a cloud registry | Not offered: the namespace prefix of the URL covers it | R-OCI-021 |
 | PKG-DOCKER-038 Chaining to another instance | Built as a plain remote with a namespace prefix | R-OCI-021 |
 | PKG-DOCKER-039 Virtual registry | Built | R-OCI-027, R-OCI-028 |
@@ -1743,14 +1744,14 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-005 Addressing | Built | R-OCI-001 |
 | PKG-OCI-006 Distribution endpoints | Built: pull, push, discovery and management; extra tags in the query F4 | R-OCI-003, R-OCI-009 to R-OCI-018 |
 | PKG-OCI-007 Manifest kinds, negotiation | Built: no conversion | R-OCI-009, R-OCI-013, Q-OCI-8 |
-| PKG-OCI-008 Non-image artifacts | Built on the registry side (content-agnostic); ORAS built; build caches and WebAssembly specified (not built) | R-OCI-013, R-OCI-050, R-OCI-053, R-OCI-054 |
+| PKG-OCI-008 Non-image artifacts | Built on the registry side (content-agnostic), build caches of both forms included; ORAS built; the kinds of a build cache and WebAssembly specified (not built) | R-OCI-013, R-OCI-050, R-OCI-053, R-OCI-054 |
 | PKG-OCI-009 Referrers API | Built | R-OCI-016, R-OCI-024 |
 | PKG-OCI-010 Referrer storage | Built (rows, no index item) | R-OCI-007, R-OCI-016 |
 | PKG-OCI-011 Referrers tag schema | Built by not needing it; remotes pass the upstream's 404 | R-OCI-016, R-OCI-024 |
 | PKG-OCI-012 Moving referrers with their subject | A copied image takes its referrers (not built) | R-OCI-059, Q-OCI-323 |
 | PKG-OCI-013 Podman | Built | R-OCI-030, R-OCI-035 |
-| PKG-OCI-014 Docker Buildx | Built for multi-platform push; registry build caches specified (not built) | R-OCI-014, R-OCI-035, R-OCI-053 |
-| PKG-OCI-015 BuildKit and registry caches | Specified (not built) | R-OCI-053 |
+| PKG-OCI-014 Docker Buildx | Built for multi-platform push and registry build caches of both forms; the cache's kind and commands specified (not built) | R-OCI-014, R-OCI-035, R-OCI-053 |
+| PKG-OCI-015 BuildKit and registry caches | Both forms stored and pulled; the kind and Buildx's commands specified (not built) | R-OCI-053 |
 | PKG-OCI-016 WebAssembly modules | Specified with `wkg`; `wasm-to-oci` not offered (not built) | R-OCI-054, Q-OCI-312 |
 | PKG-OCI-017 ORAS | Built: a client of the format with its snippets, offered for an artifact that is no image, chart or model; not run in the e2e set (Q-OCI-304) | R-OCI-050, Q-OCI-306 |
 | PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; its images, its provenance and Helm's e2e case specified (not built); the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
@@ -2257,19 +2258,20 @@ passes once on its dispatch.
 
 ## F4's rest and F5
 
-Status: specified on 2026-12-12, **not built**: the packages of [oci-plan.md](../../projektplan/plans/oci-plan.md). What FULL.md's F4 and F5
+Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1); the rest is the packages of
+[oci-plan.md](../../projektplan/plans/oci-plan.md). What FULL.md's F4 and F5
 still name, read on 2026-12-12 from each client's sources [V-live] and against the code [V]:
 
 | Client or topic | What it does on the wire | What Quader does today | Requirement |
 |---|---|---|---|
-| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind "other" with `oras`; `IsImage` true, so the image scanning scans it and its findings can block its pull; a tag that is no version, so it can be the latest | R-OCI-053 |
-| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | `400 MANIFEST_BLOB_UNKNOWN`: every index entry must be a stored manifest (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go), `checkReferences` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go)) | R-OCI-053 |
+| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind "other" with `oras` (OC-3); `IsImage` true, so the image scanning scans it and its findings can block its pull; a tag that is no version, so it can be the latest | R-OCI-053 |
+| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | Stored, its entries held as blobs (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go)); kind "other" (OC-3) | R-OCI-053 |
 | ORAS v1.4.0 | The empty config, `artifactType`, `subject` | Answered, proven by fixtures (R-OCI-013, R-OCI-050) | none |
 | Cosign v3, referrers (its default) | Sigstore bundles as referrers | Read (signatures.md R-SIG-023 to R-SIG-027); e2e `cosign sign` and `verify-attestation` | none |
 | Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag [I] | The move needs `overwrite` (`commitTag`), so a signer that holds `deploy` alone fails | R-OCI-055 |
 | `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind "other" with `oras` | R-OCI-054 |
 | `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind "other" | R-OCI-054 |
-| Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, nor is any layer or index entry with `urls` (`Descriptor.Foreign`) | R-OCI-056 |
+| Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
 | Endpoints with exposure rules | — | Not served: no exposure adapter (Q-OCI-23, H-642) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; no screen names it | R-OCI-058 |
 | Promotion | — | Client-side only, through a mount (R-OCI-012) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
@@ -2279,7 +2281,10 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 ### R-OCI-053 · BuildKit's registry cache
 Priority: **P1** · Covers: PKG-OCI-014, PKG-OCI-015
 
-Status: **Not built** (package OC-1: the index form; package OC-3: the kind and its commands).
+Status: **Built** for the index form (OC-1): `IsManifestType` and `References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go),
+`indexBlobs` and `selectChildren` of [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go), which the probe
+([probe.go](../../../internal/formats/oci/probe.go)) shares; an index's own content size is its blob entries' (`ContentSize`), its children's
+added in the store. **Not built**: the kind and its commands (package OC-3).
 
 - **An index entry that is no manifest** (its media type none of the OCI manifest and index, the Docker manifest and list) is a blob
   ([Q-OCI-310](#q-oci-310--an-index-entry-that-is-no-manifest-is-a-blob-the-index-needs)): it must be stored at `<name>/_blobs/<digest>` at its
@@ -2295,11 +2300,13 @@ Status: **Not built** (package OC-1: the index form; package OC-3: the kind and 
 
 Acceptance criteria:
 
-- Unit (`internal/formats/oci/manifest` and `internal/formats/oci`, milliseconds, fixtures of both forms recorded once with Buildx):
+- Unit (`internal/formats/oci/manifest` and `internal/formats/oci`, milliseconds, fixtures of both forms written once from BuildKit's sources, `manifest/testdata/buildcache`):
   `References` lists a cache index's entries as blobs without a platform; `checkReferences` refuses one unstored blob entry with
   `MANIFEST_BLOB_UNKNOWN`; both forms are kind `build-cache` and no image; `ViewLatest` passes over a cache tag.
-- Integration (area `oci`, about 2 s, payloads of a few hundred bytes): both forms are pushed and pulled back by tag; the sweep keeps a
-  cache index's blobs; a remote's fill of the index form stores its blobs (the counting stub).
+- Integration (area `oci`, about 2 s, payloads of a few hundred bytes): both forms are pushed and pulled back by tag; a cache index's
+  blobs are held by its reference rows, which the untagged sweep reads, so a `DELETE` of one is refused while the index exists. A remote's
+  fill reads them as blobs through the mirror plan and the probe, shown at the unit tier against a fake upstream
+  (`TestR_OCI_053_TheMirrorAndTheProbeReadACacheIndexsEntriesAsBlobs`).
 - Web unit (`clients.spec.ts`, `version-command.spec.ts`): the kind offers Buildx's two commands.
 
 ### R-OCI-054 · WebAssembly components and modules
@@ -2351,7 +2358,8 @@ decided `deploy`; one with a layer fewer, or a layer replaced, `deploy` and `ove
 ### R-OCI-056 · A layer is foreign by its media type, and its URLs are never fetched
 Priority: **P2** · Covers: PKG-DOCKER-036
 
-Status: **Not built** (package OC-1). Changes R-OCI-013 step 4, R-OCI-023 and the mirror plan's step 3 when built.
+Status: **Built** (OC-1): `Descriptor.Foreign` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go), read by the reference check,
+the virtual's link step, the mirror plan and the probe; no code path of the format requests a descriptor's `urls`.
 
 - **Foreign** is a layer of the media type `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` or
   `application/vnd.oci.image.layer.nondistributable.v1.tar` (also `+gzip`, `+zstd`): it need not be stored. `urls` alone make nothing foreign:
@@ -2365,8 +2373,8 @@ Status: **Not built** (package OC-1). Changes R-OCI-013 step 4, R-OCI-023 and th
 
 Acceptance criteria: unit (`internal/formats/oci/manifest`, milliseconds): `Foreign` by media type only; `References` marks a layer and an
 index entry with `urls` and a distributable type required. Integration (area `oci`, about 1 s): a manifest whose distributable layer carries
-`urls` and was not uploaded answers `400 MANIFEST_BLOB_UNKNOWN`; a Docker foreign layer's manifest is accepted; the counting stub records no
-request to a descriptor's URL in a remote's fill.
+`urls` and was not uploaded answers `400 MANIFEST_BLOB_UNKNOWN`; a Docker foreign layer's manifest is accepted; the listener a descriptor's
+URL names records no request. The plan and the probe of a remote leave the foreign layer out and request no URL (unit, a fake upstream).
 
 ### R-OCI-057 · The exposure rules of the format
 Priority: **P1** · Covers: quader-only
@@ -2529,7 +2537,7 @@ Acceptance criteria:
 | PKG-DOCKER-030 | P2 | Download statistics shared across the tags of a digest. |
 | PKG-DOCKER-045 (Kaniko, OpenShift) | P2 | Further producers, no registry behaviour of their own. |
 | PKG-OCI-006 (extra tags in the query) | P2 | `PUT …/manifests/<digest>?tag=…`; answered 400 `UNSUPPORTED` until then. |
-| Build caches, WebAssembly, attachment tags, foreign layers, exposure rules, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built; tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
+| A build cache's kind, WebAssembly, attachment tags, exposure rules, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built (a cache's index form and foreign layers are); tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
 | Cosign beyond referrers | — | *Built:* Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), a policy that refuses stage 3; a second signature by the tag scheme is R-OCI-055. |
 | OCI through the Bastion | — | *Superseded on 2026-11-22:* a Bastion serves the registry root and its token flow ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054, MVP; built). |
 
@@ -2740,7 +2748,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** the referrers rule needs the `subject` exception, Windows images the foreign-layer one. The development agent would
 revisit it if a supported producer pushes in another order. **Revised on 2026-12-12** by
-[Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched): `urls` alone make no layer foreign (R-OCI-056, not built).
+[Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched): `urls` alone make no layer foreign (R-OCI-056).
 
 **Applied in the spec:** R-OCI-013.
 
@@ -4028,7 +4036,7 @@ reproduced by `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage`: 397 and 549 byt
 | (a) The format reports the size through an optional interface of the format contract, `ViewSizer`, from the manifest rows of R-OCI-007 (chosen) | `ViewSizes` returns the size by version id; the core asks only a format that has the interface, once for a page of the list and once for the details, and uses the answer in place of the sum of files | No new column on the version, no change to storage or ownership; the number is the one `metadata.size` holds; one statement for a page of the version list (OCI only), the details add one to the two of `Describe`, none on a download (R-ARCH-027); `ContractVersion` stays 3 (ADR-178) and npm and NuGet are not touched or called (ADR-177) | The contract gains an interface and a capability field |
 | (a') A new case of `ViewFields` and a `ViewData.SizeBytes` member (first build, rejected in review) | `Describe` answers the size when asked with a new field | No new interface | An existing method gains a case every adapter has to know and is called for it; against the rule that a new behaviour is added, never inserted (R-ARCH-025) |
 | (b) Link the config and layer blobs to the version | The sum of linked files becomes the image size | The core stays unchanged | A blob shared by two tags or two names would be an item of several versions: it changes what an item belongs to, what a version delete removes and what the sweep keeps (R-OCI-018, R-OCI-020); the file list of a tag would list layers it has no path for |
-| (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) is not required and can be pushed after the index; the screens add the children up at every read (Q-OCI-221), so only an inner index's stored size can miss one ([H-672](#h-672--an-index-of-indexes-leaves-out-a-foreign-grandchild-pushed-after-the-inner-index)). That is why the push stores the index's size in the manifest's own row (the choice below) |
+| (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) is not required and can be pushed after the index; the screens add the children up at every read (Q-OCI-221), so only an inner index's stored size could miss one (H-672, closed since R-OCI-056 requires every child). That is why the push stores the index's size in the manifest's own row (the choice below) |
 | (d) Add the manifest documents to the sum | Manifest + config + layers | Closer to "bytes stored for the tag" | Differs from `metadata.size` and from the number clients show (`docker images` sums config and layers); the manifests are a few hundred bytes of it |
 
 **Choice:** (a). The version's `sizeBytes` is `metadata.size`: for an image manifest the summed declared size of its config and layers
@@ -5594,7 +5602,7 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 | (c) Unchanged: `urls` make a layer foreign | Nothing to build | A pusher skips the upload of any layer by naming a URL; sizes unchecked (H-600) |
 
 **Choice:** (a). **Rationale:** image-spec v1.1.1 `layer.md` deprecates non-distributable layers and says `urls` do not make one; fetching
-an address a pusher wrote is a server-side request Quader avoids everywhere. **Applied in the spec:** R-OCI-056; H-600 narrows, H-672 closes.
+an address a pusher wrote is a server-side request Quader avoids everywhere. **Applied in the spec:** R-OCI-056; H-600 narrowed, H-672 closed.
 
 ### Q-OCI-316 · No tag resolution by push time
 
@@ -5721,18 +5729,11 @@ only, and for a blob token on a listener with TLS the malware scanner's client c
 
 ### H-600 · A foreign layer's size is the pusher's claim
 
-A push refuses a manifest whose stored targets have other sizes than its descriptors declare (R-OCI-013 step 4). A foreign layer (`urls`
-or a non-distributable media type) is not stored, so its declared size goes unchecked into the summed size of the screens (R-OCI-031,
-Q-OCI-130), saturating at the largest `int64`. Live; real for a pusher who wants a misleading size on the screen and names a foreign layer
-for it. Pulls are unaffected. R-OCI-056 (not built) narrows it to the two foreign media types: `urls` alone no longer spare an upload.
-
-### H-672 · An index of indexes leaves out a foreign grandchild pushed after the inner index
-
-The screens add up an index's children at every read (`imageSize` of [view.go](../../../internal/formats/oci/view.go), Q-OCI-221), so a
-foreign child (a descriptor with `urls`, not required to be stored, R-OCI-013 step 4) counts once it is pushed. A child that is itself an
-index counts with the size its push stored (Q-OCI-130), and nothing rewrites that row when one of its own foreign children is pushed
-afterwards: the outer index's size then leaves that grandchild out. Live; real only for an index of indexes with a foreign grandchild and
-that push order. Closed once R-OCI-056 is built: an index entry with `urls` must then be stored before the index.
+A push refuses a manifest whose stored targets have other sizes than its descriptors declare (R-OCI-013 step 4). A foreign layer (a
+non-distributable media type, R-OCI-056) is not stored, so its declared size goes unchecked into the summed size of the screens (R-OCI-031,
+Q-OCI-130), saturating at the largest `int64`. Live; real for a pusher who wants a misleading size on the screen and pushes a layer of a
+foreign media type for it (`urls` alone spare no upload). Pulls are unaffected. H-672 (an index of indexes left out a child with `urls`
+pushed after the inner index) is closed: every entry of a manifest type is stored before its index.
 
 ### H-602 · The first push of a name by digest can claim the name for a caller that never pushes a tag
 

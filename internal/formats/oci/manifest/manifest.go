@@ -39,7 +39,7 @@ const (
 	mediaTypeSchema1Signed = "application/vnd.docker.distribution.manifest.v1+prettyjws"
 )
 
-// The layer types that are not distributed through a registry (foreign layers, Q-OCI-10).
+// The layer types that are not distributed through a registry (foreign layers, R-OCI-056, Q-OCI-315).
 const (
 	MediaTypeDockerForeignLayer = "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip"
 	mediaTypeOCINonDistributed  = "application/vnd.oci.image.layer.nondistributable.v1.tar"
@@ -87,7 +87,8 @@ type Descriptor struct {
 	// Digest is "sha256:" and 64 lower-case hex digits.
 	Digest string
 	Size   int64
-	// URLs mark a foreign layer.
+	// URLs are where a client may fetch the content from. They are the pusher's text: they make nothing foreign, and the registry
+	// never fetches them (R-OCI-056).
 	URLs         []string
 	ArtifactType string
 	// Platform is set on an index entry that names one.
@@ -102,14 +103,22 @@ func pathAnnotations() []string {
 	return []string{"org.cncf.model.filepath", "org.cnai.model.filepath", "org.opencontainers.image.title"}
 }
 
-// Foreign reports whether the descriptor names a layer the registry is not asked to hold: it has urls, or a media type of a layer
-// that is not distributed (Q-OCI-10).
+// Foreign reports whether the descriptor names a layer the registry is not asked to hold: one of the media types of a layer that is
+// not distributed (R-OCI-056, Q-OCI-315). urls alone make nothing foreign; the image specification says they must not.
 func (d Descriptor) Foreign() bool {
-	if len(d.URLs) > 0 {
-		return true
-	}
 	switch d.MediaType {
 	case MediaTypeDockerForeignLayer, mediaTypeOCINonDistributed, mediaTypeOCINonDistributed + "+gzip", mediaTypeOCINonDistributed + "+zstd":
+		return true
+	}
+	return false
+}
+
+// IsManifestType reports whether mt is the media type of a manifest the registry accepts. An index entry of such a type is a child
+// manifest; an entry of any other type is a blob the index needs (R-OCI-053, Q-OCI-310), as BuildKit's cache index names its layers
+// and its cache config.
+func IsManifestType(mt string) bool {
+	switch mt {
+	case MediaTypeImageManifest, MediaTypeImageIndex, MediaTypeDockerManifest, MediaTypeDockerList:
 		return true
 	}
 	return false
@@ -142,9 +151,9 @@ type Manifest struct {
 type Kind uint8
 
 const (
-	// KindBlob is a config or a layer.
+	// KindBlob is a config, a layer, or an index entry of no manifest type.
 	KindBlob Kind = iota + 1
-	// KindManifest is an index entry.
+	// KindManifest is an index entry of a manifest type.
 	KindManifest
 )
 
@@ -152,17 +161,19 @@ const (
 type Reference struct {
 	Digest string
 	Kind   Kind
-	// Platform is the platform of the first index entry that names the target and has one; "" otherwise.
+	// Platform is the platform of the first index entry that names the target as a manifest and has one; "" otherwise (a blob has
+	// none).
 	Platform string
 	// Required says the repository must hold the target for the manifest to be accepted: every target but a foreign layer
-	// that no other descriptor of the manifest names as a distributable one (Q-OCI-10).
+	// that no other descriptor of the manifest names as a distributable one (R-OCI-056).
 	Required bool
 	// Size is the size the first descriptor that names the target declares.
 	Size int64
 }
 
 // References lists what the manifest names, each digest once, in the order of first appearance: the config, the layers, or the
-// index entries. The subject is no reference.
+// index entries. An index entry is what its media type says (Q-OCI-310): a child manifest, or a blob without a platform. The subject
+// is no reference.
 func (m *Manifest) References() []Reference {
 	var out []Reference
 	at := map[string]int{}
@@ -171,7 +182,7 @@ func (m *Manifest) References() []Reference {
 		if !seen {
 			at[d.Digest] = len(out)
 			ref := Reference{Digest: d.Digest, Kind: kind, Required: !d.Foreign(), Size: d.Size}
-			if d.Platform != nil {
+			if d.Platform != nil && kind == KindManifest {
 				ref.Platform = d.Platform.String()
 			}
 			out = append(out, ref)
@@ -180,7 +191,7 @@ func (m *Manifest) References() []Reference {
 		if !d.Foreign() {
 			out[i].Required = true
 		}
-		if d.Platform != nil && out[i].Platform == "" {
+		if d.Platform != nil && kind == KindManifest && out[i].Platform == "" {
 			out[i].Platform = d.Platform.String()
 		}
 	}
@@ -191,13 +202,18 @@ func (m *Manifest) References() []Reference {
 		add(d, KindBlob)
 	}
 	for _, d := range m.Manifests {
-		add(d, KindManifest)
+		if IsManifestType(d.MediaType) {
+			add(d, KindManifest)
+		} else {
+			add(d, KindBlob)
+		}
 	}
 	return out
 }
 
-// ContentSize is the summed size of the config and the layers of an image manifest, saturated at the largest int64 (the sizes are
-// the pusher's claims, and the sum of ten thousand of them must not wrap).
+// ContentSize is the summed size of the config and the layers of an image manifest, or of the blob entries of an index (a build
+// cache's, R-OCI-053), saturated at the largest int64 (the sizes are the pusher's claims, and the sum of ten thousand of them must not
+// wrap). The child manifests of an index add theirs in the store (Q-OCI-130).
 func (m *Manifest) ContentSize() int64 {
 	var sum int64
 	add := func(n int64) {
@@ -212,6 +228,11 @@ func (m *Manifest) ContentSize() int64 {
 	}
 	for _, d := range m.Layers {
 		add(d.Size)
+	}
+	for _, d := range m.Manifests {
+		if !IsManifestType(d.MediaType) {
+			add(d.Size)
+		}
 	}
 	return sum
 }

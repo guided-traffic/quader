@@ -80,12 +80,12 @@ SELECT m.name::text AS name, m.digest, m.attachment,
  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.digest = ANY(sqlc.arg(digests)::bytea[]) AND m.name = ANY(sqlc.arg(names)::text[]);
 
 -- name: OCISetIndexContentSize :exec
--- Sets the content size of an index to the sum of its children's, saturated at the largest bigint (R-OCI-031, Q-OCI-130). The
--- required children are stored before the index (the commit transaction holds them against a removal) and a listed child cannot be
--- removed while the index exists, so their sum is final and, for a child that is an index itself, correct at any depth. A foreign
--- child (a descriptor with urls) is not required: it adds nothing here when it is not stored yet, and nothing later (H-672).
+-- Sets the content size of an index to its own (own_size: the blob entries it names, R-OCI-053) and the sum of its children's,
+-- saturated at the largest bigint (R-OCI-031, Q-OCI-130); a repeated call writes the same value. Every child is required and stored before the index (the commit transaction holds it against a
+-- removal; an entry of a manifest type is never foreign, R-OCI-056) and a listed child cannot be removed while the index exists, so the
+-- sum is final and, for a child that is an index itself, correct at any depth.
 UPDATE oci_manifests m
-   SET content_size = LEAST(COALESCE((
+   SET content_size = LEAST(sqlc.arg(own_size)::bigint::numeric + COALESCE((
          SELECT sum(c.content_size)
            FROM oci_references r
            JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target

@@ -47,6 +47,8 @@ func TestProtocol(t *testing.T) {
 		{"R-OCI-018_deleting_an_index_and_the_refusal_to_delete_a_child", deletes},
 		{"R-OCI-020_crafted_manifests_are_refused_before_a_blob_is_looked_up", crafted},
 		{"R-OCI-033_a_withheld_manifest_is_refused_on_the_pull_and_the_push", withheld},
+		{"R-OCI-053_both_forms_of_a_build_cache_are_pushed_and_pulled_back", buildCaches},
+		{"R-OCI-056_only_a_foreign_media_type_spares_an_upload", foreignLayers},
 		{"R-AUTHZ-005_path_patterns_decide_the_protocol_routes_like_the_files_routes", pathPatterns},
 	} {
 		t.Run(c.name, func(t *testing.T) { c.run(t, p) })

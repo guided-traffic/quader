@@ -12,8 +12,9 @@ import (
 
 // The probes of the format (repositories-and-proxy.md R-REPO-065, Q-OCI-224): the manifest of a tag, by GET or HEAD, names one
 // image without fetching its content, the configs and layers; a HEAD of a manifest by digest names one image the same way; a HEAD of
-// a blob names one file. A pull by digest and a GET of a blob fetch the content themselves and are none. The content of an index is the
-// manifests of the platforms of oci.platforms with their attestations, and of every image manifest its config and layers (Q-OCI-223).
+// a blob names one file. A pull by digest and a GET of a blob fetch the content themselves and are none. The content of an index is its
+// blob entries (R-OCI-053) and the manifests of the platforms of oci.platforms with their attestations, and of every image manifest its
+// config and layers (Q-OCI-223). No URL a descriptor names is ever part of it (R-OCI-056).
 
 // probes are the format's declaration of its probes (formats.Descriptor.Probes).
 func probes() []formats.ProbeRoute {
@@ -26,8 +27,8 @@ func probes() []formats.ProbeRoute {
 }
 
 // probeTag tells the host of the probe of a tag whose manifest the request was answered with: the files are the manifest under its
-// digest (the fill entered it beside the tag) and what the manifest names, an image's config and layers or an index's manifests of
-// the repository's platforms. A manifest the registry does not read is no probe.
+// digest (the fill entered it beside the tag) and what the manifest names, an image's config and layers or an index's blob entries and
+// its manifests of the repository's platforms. A manifest the registry does not read is no probe.
 func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag string, digest [32]byte, body []byte) {
 	ref := "sha256:" + hex.EncodeToString(digest[:])
 	b := &itemBuilder{name: name, version: tag, seen: map[string]bool{}}
@@ -44,6 +45,7 @@ func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag st
 		if err != nil {
 			return
 		}
+		b.indexBlobs(fm.m)
 		for _, d := range children {
 			b.manifest(d)
 		}
@@ -71,8 +73,8 @@ func probePaths(items []discover.Item) []formats.Path {
 }
 
 // ProbeContent implements [formats.RemoteAdapter] (R-REPO-065, Q-OCI-224): the files of the probe, and below every manifest among
-// them what it names, read through u (u.Artifact stores the manifest it reads): an index's manifests of the platforms of oci.platforms
-// with their attestations, an image's config and layers without the foreign ones. An index of more than 1,000 children is refused as a
+// them what it names, read through u (u.Artifact stores the manifest it reads): an index's blob entries and its manifests of the
+// platforms of oci.platforms with their attestations, an image's config and layers without the foreign ones. An index of more than 1,000 children is refused as a
 // mirror's plan refuses it; the content is cut at formats.MaxProbeFiles files.
 func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
 	platforms := mirrorMemberOf(u.Settings()).Platforms
@@ -109,6 +111,7 @@ func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p 
 			if err != nil {
 				return nil, err
 			}
+			b.indexBlobs(fm.m)
 			for _, d := range children {
 				b.manifest(d)
 			}

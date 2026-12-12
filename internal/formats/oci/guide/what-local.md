@@ -10,7 +10,7 @@ A tag points at one manifest. Pushing a tag that does not exist, or one that alr
 
 ### What Quader checks in a push
 
-A manifest is at most 4 MiB. Quader accepts Docker image manifests (schema 2), Docker manifest lists, OCI image manifests and OCI image indexes; the old Docker schema 1 format is refused with `400` `MANIFEST_INVALID`. Every layer and config a manifest names must have been uploaded to the same image name first, or the push answers `400` `MANIFEST_BLOB_UNKNOWN`; a layer that carries `urls` (a foreign layer) is the one exception. Config and layer media types are not restricted, so artifacts of any type (signatures, SBOMs, Helm charts) are stored.
+A manifest is at most 4 MiB. Quader accepts Docker image manifests (schema 2), Docker manifest lists, OCI image manifests and OCI image indexes; the old Docker schema 1 format is refused with `400` `MANIFEST_INVALID`. Every layer and config a manifest names, and every entry of an index (a manifest, or a blob such as a build cache's layers), must have been uploaded to the same image name first, or the push answers `400` `MANIFEST_BLOB_UNKNOWN`; a layer of a foreign media type (`application/vnd.docker.image.rootfs.foreign.diff.tar.gzip`, the OCI non-distributable types) is the one exception, and Quader never fetches its `urls`. Config and layer media types are not restricted, so artifacts of any type (signatures, SBOMs, Helm charts) are stored.
 
 ### Multi-platform images and referrers
 
