@@ -44,8 +44,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
-   starts from the main checkout's cache, goimports runs as its own command, and the unit job starts its slowest packages first
-   (all landed on 2026-12-12). UT-1 (the heaviest unit tests made cheap, the top 15 of the unit job) **in work** since 2026-12-12.
+   starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
+   by its runner's CPUs, so the order of its packages changed nothing and only less work shortens it. UT-1 (the heaviest unit tests made cheap, the top 15 of the unit job) **in work** since 2026-12-12.
 
 ## 2 · Open work
 
