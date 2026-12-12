@@ -1,13 +1,13 @@
 # Generic files F1 · the remote and the virtual class
 
-> **State (2026-12-12):** open, not started. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
+> **State (2026-12-12):** in work: GN-P1 and GN-P2 since 2026-12-12. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
 > and R-GENERIC-010 rewritten, R-GENERIC-020 to R-GENERIC-032, Q-GENERIC-20 to Q-GENERIC-35, H-3230 to H-3233) and the platform work F1
 > needs on the owning pages: Q-ARCH-1172 and R-ARCH-005's table ([architecture.md](../../spec/architecture.md)); Q-REPO-543 to Q-REPO-546
 > and R-REPO-017, R-REPO-019, R-REPO-021, R-REPO-024, R-REPO-065 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md));
 > Q-STOR-719, H-3234 and R-STOR-007, R-STOR-012, R-STOR-017 ([storage.md](../../spec/storage.md)); R-CUR-001 and R-CUR-007
 > ([remote-curation.md](../../spec/remote-curation.md)); Q-UI-2009 to Q-UI-2012, R-UI-022 and R-UI-082
 > ([api-and-ui.md](../../spec/api-and-ui.md)); R-OPS-049's and R-SIG-026's rows; ADR-410 ([decisions.md](../../decisions.md)). Eight
-> packages, none started. Two questions wait for the owner; neither blocks a package. A package that lands is deleted here in the same
+> packages, two in work. Two questions wait for the owner; neither blocks a package. A package that lands is deleted here in the same
 > commit.
 
 Written by the development agent on 2026-12-12 against `main` at `fe41e9ebc`, with LF-2's staged-fill bounds read on the branch `land-lf42`

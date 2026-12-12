@@ -19,20 +19,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
      TF-DOC (a module's README), HF-7 (a model's card) and TF-PDOC (a provider's documentation published with it) landed on
      2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
+   - The follow-ups of L2 and L4 landed on 2026-12-12 ([decisions.md](decisions.md#2026-12-12--the-follow-ups-of-l2-and-l4-first-then-block-b)):
+     LF-1 (an upload session reads a declared length at its start), LF-2 (a replica bounds the fills it stages, `proxy.staged_fills.*`),
+     LF-3 (the shadowing check probes the tag a push names; a remote's Ollama tags on the package screens) and LF-4 (the optional
+     interfaces in two tables a test holds to the code; Helm's own sections of the image guide).
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
-2. **The follow-ups of L2 and L4, first** ([decisions.md](decisions.md#2026-12-12--the-follow-ups-of-l2-and-l4-first-then-block-b)),
-   four packages, **in work** since 2026-12-12; LF-1 (upload sessions read a declared length at their start, the 413 names its key,
-   the session codes `CodeUpload*`), LF-2 (a replica bounds the fills it stages, in total and per caller,
-   `proxy.staged_fills.*`, H-3171 closed) and LF-4 (the optional interfaces in two tables a test holds to `CapabilitiesOf`, Helm's own
-   sections of the image guide, the key `storage.maxUploadSize`) landed on 2026-12-12:
-   - **LF-3 · Ollama:** the shadowing check probes the tag a push names, not `latest`
-     ([H-3214](../spec/formats/ollama.md#h-3214--the-shadowing-check-does-not-see-a-remotes-model-without-latest)); a remote's tags on the
-     package screens, a view beside `oci_remote_tags`
-     ([H-3210](../spec/formats/ollama.md#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)); the client facts table names
-     that `ollama pull` stores a manifest's own bytes as a blob and lists it as a layer (the builders of OL-4, OL-5 and OL-6).
-3. **Block B after the follow-ups**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each
-   format is a phase: its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
+2. **Block B**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format is a phase:
+   its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
+   - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), eight packages);
+     GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) and GN-P2 (a virtual's members of every
+     format) **in work** since 2026-12-12; GN-P3, GN-P4 and GN-1 follow GN-P1. Two questions wait for the owner
+     ([generic-plan.md](plans/generic-plan.md#questions-for-the-owner): a GitHub preset, a generic remote's private addresses); neither
+     blocks a package.
 
 ## 2 · Open work
 

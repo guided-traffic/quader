@@ -11,4 +11,4 @@ record of what was built is in the git history of the former `promt.md` and in t
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |
 | [decisions-54-plus.md](decisions-54-plus.md) | The screen of positions #54 to #131: eight parked features |
 | [full-c-audit.md](full-c-audit.md) | FULL.md block C against `main` of 2026-12-06: the global features kept for later |
-| [generic-plan.md](generic-plan.md) | FULL.md F1, the generic format's remote and virtual class: specified, eight packages not started, two owner questions that block none |
+| [generic-plan.md](generic-plan.md) | FULL.md F1, the generic format's remote and virtual class: specified, eight packages, GN-P1 and GN-P2 in work, two owner questions that block none |

@@ -145,10 +145,10 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Client setup instructions in the UI: the setup page offers `ansible-galaxy` with eight snippets, the guide per class, the repository screens with import tasks and tombstones; journey `20-ansible`
 
 ### F1 · Generic files: remote and virtual
-- ⚪ Spec page `formats/generic.md` extended
-- ⚪ Remote: proxy any HTTP file source; Virtual: one path over several repositories
+- 🟢 Spec page [formats/generic.md](../spec/formats/generic.md) extended (2026-12-12), the plan in [plans/generic-plan.md](plans/generic-plan.md)
+- 🟡 Remote: proxy any HTTP file source; Virtual: one path over several repositories, members of every format (builders in work since 2026-12-12)
 - ⚪ Integration tests
-- ⚪ E2E tests: large files to many clients with a single upstream request, upload through a virtual repository
+- 🟢 No e2e leg, decided on 2026-12-12 (Q-GENERIC-34): curl shows nothing on kind that the integration areas do not; a fill shared by many clients is the remote engine's, tested once for every format
 
 ### F2 · PyPI (Python)
 - ⚪ Spec page `formats/pypi.md`
