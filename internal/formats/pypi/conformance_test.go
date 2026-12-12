@@ -100,9 +100,22 @@ func conformance() formattest.Fixture {
 		Yank: &formattest.YankFixture{Package: "six", Version: "1.17.0", Absent: "9.9", Seed: six},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "six",
-			Prereleases:    []string{"1.2rc1", "2.1.dev1"},
-			NoVersionLine:  "the version line of the cleanup rules is R-PYPI-004's VersionLiner, not built yet",
-			NoDependencies: "a version's Requires-Dist is not read for the screens yet (R-PYPI-021)",
+			Prereleases: []string{"1.2rc1", "2.1.dev1"},
+			Lines: map[string]formattest.Line{
+				"1.1": {Major: "1", Minor: "1", Patch: "0"}, "1.2rc1": {Major: "1", Minor: "2", Patch: "0"}, "1.2": {Major: "1", Minor: "2", Patch: "0"},
+				"2.1.dev1": {Major: "2", Minor: "1", Patch: "0"}, "2.1": {Major: "2", Minor: "1", Patch: "0"},
+			},
+			// pip's reading of a Requires-Dist specifier set (R-PYPI-023): a pre-release only where an inclusive clause names one.
+			Ranges: []formattest.RangeCase{
+				{Range: ">=1.0,<2", Version: "1.2", Want: formats.RangeHolds},
+				{Range: ">=1.0,<2", Version: "2.1", Want: formats.RangeOutside},
+				{Range: "=>1.0", Version: "1.2", Want: formats.RangeUnknown},
+				{Range: ">=2", Version: "2.1.dev1", Want: formats.RangeOutside},
+				{Range: ">=2.1.dev0", Version: "2.1.dev1", Want: formats.RangeHolds},
+				{Range: "", Version: "1.2", Want: formats.RangeHolds},
+				{Range: "", Version: "1.2rc1", Want: formats.RangeOutside},
+				{Range: "@ https://files.example/six-1.17.0.tar.gz", Version: "1.2", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := wheel("six", v)(h); err != nil {

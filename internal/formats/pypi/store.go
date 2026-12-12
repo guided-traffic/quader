@@ -37,6 +37,19 @@ type Store interface {
 	// SetYank yanks, changes the reason of or unyanks a version in tx and records package.metadata_changed with the change yank or
 	// unyank; changed is false, and nothing is recorded, when the version holds that yank already.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
+
+	// The facts of a version (R-PYPI-021, R-PYPI-023).
+
+	// PutVersionFacts writes the runtime and the dependencies a version declares (package_runtimes, package_dependencies) in tx, read
+	// from its first file's Requires-Python and Requires-Dist as its attributes keep them.
+	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID int64, requiresPython string, requiresDist []string) error
+	// VersionAttributes reads the attributes of the given versions (their row ids) as OnCommit recorded them; a version without a row is
+	// absent.
+	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)
+	// CoreMetadata reads the core metadata of a version from a stored file, for its page: a live wheel's companion, else the PKG-INFO of
+	// a live source distribution. found is false for a version without such a file, a replica without the blob store, and a file that
+	// cannot be read.
+	CoreMetadata(ctx context.Context, versionID int64) (raw []byte, found bool, err error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

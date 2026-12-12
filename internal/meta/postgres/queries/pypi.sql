@@ -83,3 +83,23 @@ DELETE FROM pypi_yanks WHERE version_id = sqlc.arg(version_id)::bigint;
 -- name: PyPIYanks :many
 -- The yanks of versions by their rows, for the pages and the package screens.
 SELECT version_id, reason FROM pypi_yanks WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[]);
+
+-- name: PyPIVersionAttributes :many
+-- The attributes of the given versions as the format recorded them from each version's first file: the facts the package screens show,
+-- and the Requires-Python and Requires-Dist the task describe reads the runtime and the dependencies from again (R-PYPI-021, R-PYPI-023).
+SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+FROM package_versions pv
+WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: PyPICoreMetadataSources :many
+-- The live files of a version its page reads the core metadata from (R-PYPI-021): the wheels first, whose core metadata is stored beside
+-- them, then the source distributions, each in the order of their upload; with the blob of a wheel's core metadata.
+SELECT f.filename, f.kind, f.sha256, f.size,
+       COALESCE(f.core_metadata_sha256, ''::bytea)::bytea AS core_metadata_sha256, COALESCE(b.size, 0)::bigint AS core_metadata_size
+FROM package_versions pv
+JOIN packages p ON p.id = pv.package_id
+JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version = pv.version AND f.state = 'live'
+LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
+WHERE pv.id = sqlc.arg(version_id)::bigint
+ORDER BY (f.kind = 'wheel') DESC, f.uploaded_at, f.filename
+LIMIT 4;

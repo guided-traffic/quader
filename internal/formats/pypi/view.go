@@ -2,13 +2,16 @@ package pypi
 
 import (
 	"context"
+	"encoding/json"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
 	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
 )
 
-// View is the format's part of the package screens (R-PYPI-004): a version row is keyed by its canonical form and ordered by PEP 440.
-// A version's yank is read with the summary (R-PYPI-012); what else the screens show of a version is R-PYPI-021's, not built yet.
+// View is the format's part of the package screens (R-PYPI-004, R-PYPI-021): a version row is keyed by its canonical form and ordered by
+// PEP 440, and a version is described by the facts of its first file (facts.go) and, on its page, the README of its stored core metadata.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -50,9 +53,13 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 	return nil, nil
 }
 
-// Describe gives a version its yank, whatever fields are asked, so every list and the details mark it (R-PYPI-012, R-API-085); the facts R-PYPI-021 reads of a version are not read yet.
-func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
-	out := map[formats.VersionID]formats.ViewData{}
+// Describe reads what the screens show of a version beyond the generic rows (R-PYPI-021) from its attributes: the summary and the
+// keywords always; with ViewDetails the license, the metadata (Requires-Python, the dependencies and the extras as written, the project
+// links, author and maintainer, the README's media type) and whether a README exists; with ViewReadme the README, the description of the
+// stored core metadata (Store.CoreMetadata), at most maxReadme bytes. A version's yank is given whatever fields are asked, so every
+// list and the details mark it (R-PYPI-012, R-API-085). Attributes that do not parse describe nothing but the yank.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
 		return out, nil
 	}
@@ -68,10 +75,99 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
+	attrs, err := st.VersionAttributes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, v := range vs {
+		d, described, err := describeVersion(ctx, st, v.ID, attrs[int64(v.ID)], want)
+		if err != nil {
+			return nil, err
+		}
 		if reason, ok := yanks[int64(v.ID)]; ok {
-			out[v.ID] = formats.ViewData{Yanked: &formats.Yank{Reason: reason}}
+			d.Yanked = &formats.Yank{Reason: reason}
+			described = true
+		}
+		if described {
+			out[v.ID] = d
 		}
 	}
 	return out, nil
+}
+
+// describeVersion reads a version's facts from its attributes; described is false for a version without attributes or with attributes
+// that do not parse.
+func describeVersion(ctx context.Context, st Store, id formats.VersionID, raw []byte, want formats.ViewFields) (d formats.ViewData, described bool, err error) {
+	var a versionAttributes
+	if raw == nil || !parses(raw, &a) {
+		return d, false, nil
+	}
+	d = formats.ViewData{Description: a.Summary, Keywords: a.Keywords}
+	if want.Has(formats.ViewDetails) {
+		describeDetails(&d, a)
+	}
+	if want.Has(formats.ViewReadme) && a.Readme != "" {
+		if d.Readme, err = readmeOf(ctx, st, id); err != nil {
+			return d, false, err
+		}
+	}
+	return d, true, nil
+}
+
+// parses reads a version's attributes into a; attributes that do not parse describe nothing, so their error is the answer false.
+func parses(raw []byte, a *versionAttributes) bool { return json.Unmarshal(raw, a) == nil }
+
+// maxReadme bounds a README a version's page shows, as an npm or a NuGet README is bounded (64 KiB); the rest is cut.
+const maxReadme = 64 << 10
+
+// describeDetails adds the details of a version's page: each member of the metadata only when the version has it.
+func describeDetails(d *formats.ViewData, a versionAttributes) {
+	if a.License != "" {
+		d.Licenses = []string{a.License}
+	}
+	d.HasReadme = a.Readme != ""
+	md := map[string]any{}
+	for k, v := range map[string]string{"requiresPython": a.RequiresPython, "author": a.Author, "maintainer": a.Maintainer, "readmeContentType": a.Readme} {
+		if v != "" {
+			md[k] = v
+		}
+	}
+	if len(a.RequiresDist) > 0 {
+		md["dependencies"] = a.RequiresDist
+	}
+	if len(a.ProvidesExtra) > 0 {
+		md["extras"] = a.ProvidesExtra
+	}
+	if len(a.ProjectURLs) > 0 {
+		links := make([]map[string]string, len(a.ProjectURLs))
+		for i, l := range a.ProjectURLs {
+			links[i] = map[string]string{"label": l.Label, "url": l.URL}
+		}
+		md["projectUrls"] = links
+	}
+	if len(md) > 0 {
+		d.Metadata = md
+	}
+}
+
+// readmeOf reads the description of a version's stored core metadata, cut at maxReadme bytes on a character boundary; "" when no file of
+// the version can be read, which the screens show as a version without a README.
+func readmeOf(ctx context.Context, st Store, id formats.VersionID) (string, error) {
+	raw, found, err := st.CoreMetadata(ctx, int64(id))
+	if err != nil || !found {
+		return "", err
+	}
+	m, err := dist.ParseMetadata(raw)
+	if err != nil {
+		return "", nil //nolint:nilerr // a stored metadata file that no longer parses shows no README; the file itself is unchanged
+	}
+	text := m.Description
+	if len(text) > maxReadme {
+		cut := maxReadme
+		for cut > 0 && !utf8.RuneStart(text[cut]) {
+			cut--
+		}
+		text = text[:cut]
+	}
+	return text, nil
 }

@@ -11,12 +11,14 @@ import (
 	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
+	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
@@ -140,6 +142,15 @@ func npmBlobs(s *blob.Store) npmdata.BlobReader {
 	return npmBlobReader{s}
 }
 
+// pypiBlobs is the blob reader of the PyPI data port: a stored core metadata or source distribution a version's page reads its README
+// from, whole and verified against the digest (formats/pypi.md R-PYPI-021).
+func pypiBlobs(s *blob.Store) pypidata.BlobReader {
+	if s == nil {
+		return nil
+	}
+	return npmBlobReader{s}
+}
+
 type npmBlobReader struct{ s *blob.Store }
 
 // debBlobs is the blob reader of the Debian data port: the control archive of a stored package file (R-DEB-037) and its data archive
@@ -162,7 +173,7 @@ func (b npmBlobReader) Open(ctx context.Context, sha256 [32]byte, size int64) (i
 func runtimeSources() map[string]runtimes.Source {
 	return map[string]runtimes.Source{
 		string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
-		string(ansibleformat.ID): ansibledata.RuntimeSource,
+		string(ansibleformat.ID): ansibledata.RuntimeSource, string(pypiformat.ID): pypidata.RuntimeSource,
 	}
 }
 
@@ -170,5 +181,6 @@ func dependencySources() map[string]dependents.Source {
 	return map[string]dependents.Source{
 		string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,
 		string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
+		string(pypiformat.ID): pypidata.DependencySource,
 	}
 }

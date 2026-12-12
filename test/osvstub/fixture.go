@@ -30,6 +30,9 @@ const (
 	// The Debian test source package: an entry of Debian 12 (bookworm), the release a test suite names (formats/debian.md Q-DEB-149).
 	DebianSource = "quader-test-src" // 1.0-1 affected, 1.0-2 fixed, in Debian:12
 
+	// The PyPI test project, as an advisory names it (formats/pypi.md R-PYPI-023): Quader matches it as quader-test-pyvuln.
+	PyPIVuln = "Quader_Test.PyVuln" // 1.0 affected, 1.0.1 fixed
+
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -52,6 +55,7 @@ const (
 	IDNuGetLate   = "GHSA-aaaa-aaaa-0103"
 	IDNuGetMal    = "MAL-2026-1301"
 	IDDebian      = "DSA-9001-1"
+	IDPyPI        = "GHSA-aaaa-aaaa-0201"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -114,6 +118,8 @@ func npmPkg(name string) Package { return Package{Ecosystem: "npm", Name: name} 
 
 func nugetPkg(name string) Package { return Package{Ecosystem: "NuGet", Name: name} }
 
+func pypiPkg(name string) Package { return Package{Ecosystem: "PyPI", Name: name} }
+
 // debianPkg is a source package in Debian 12, as Debian's records name it.
 func debianPkg(name string) Package { return Package{Ecosystem: "Debian:12", Name: name} }
 
@@ -136,7 +142,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, and one Debian source package. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package and one PyPI project. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -174,6 +180,8 @@ func DefaultFixture() *Fixture {
 	debian := ghsa(IDDebian, "quader-test-src before 1.0-2", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: debianPkg(DebianSource), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-2"))})
 	debian.DatabaseSpecific = nil
+	pypi := ghsa(IDPyPI, "quader-test-pyvuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: pypiPkg(PyPIVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
 
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
@@ -201,6 +209,7 @@ func DefaultFixture() *Fixture {
 				rec(nugetHigh), rec(malicious(IDNuGetMal, NuGetMal, nugetPkg(NuGetMal), "1.0.0")), rec(nugetMedium),
 			},
 			"Debian": {rec(debian)},
+			"PyPI":   {rec(pypi)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

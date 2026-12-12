@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const pyPICoreMetadataSources = `-- name: PyPICoreMetadataSources :many
+SELECT f.filename, f.kind, f.sha256, f.size,
+       COALESCE(f.core_metadata_sha256, ''::bytea)::bytea AS core_metadata_sha256, COALESCE(b.size, 0)::bigint AS core_metadata_size
+FROM package_versions pv
+JOIN packages p ON p.id = pv.package_id
+JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version = pv.version AND f.state = 'live'
+LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
+WHERE pv.id = $1::bigint
+ORDER BY (f.kind = 'wheel') DESC, f.uploaded_at, f.filename
+LIMIT 4
+`
+
+type PyPICoreMetadataSourcesRow struct {
+	Filename           string
+	Kind               string
+	Sha256             []byte
+	Size               int64
+	CoreMetadataSha256 []byte
+	CoreMetadataSize   int64
+}
+
+// The live files of a version its page reads the core metadata from (R-PYPI-021): the wheels first, whose core metadata is stored beside
+// them, then the source distributions, each in the order of their upload; with the blob of a wheel's core metadata.
+func (q *Queries) PyPICoreMetadataSources(ctx context.Context, versionID int64) ([]PyPICoreMetadataSourcesRow, error) {
+	rows, err := q.db.Query(ctx, pyPICoreMetadataSources, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PyPICoreMetadataSourcesRow{}
+	for rows.Next() {
+		var i PyPICoreMetadataSourcesRow
+		if err := rows.Scan(
+			&i.Filename,
+			&i.Kind,
+			&i.Sha256,
+			&i.Size,
+			&i.CoreMetadataSha256,
+			&i.CoreMetadataSize,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pyPIDeleteYank = `-- name: PyPIDeleteYank :execrows
 DELETE FROM pypi_yanks WHERE version_id = $1::bigint
 `
@@ -348,6 +398,39 @@ func (q *Queries) PyPIStoredVersions(ctx context.Context, arg PyPIStoredVersions
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pyPIVersionAttributes = `-- name: PyPIVersionAttributes :many
+SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+FROM package_versions pv
+WHERE pv.id = ANY($1::bigint[])
+`
+
+type PyPIVersionAttributesRow struct {
+	ID         int64
+	Attributes string
+}
+
+// The attributes of the given versions as the format recorded them from each version's first file: the facts the package screens show,
+// and the Requires-Python and Requires-Dist the task describe reads the runtime and the dependencies from again (R-PYPI-021, R-PYPI-023).
+func (q *Queries) PyPIVersionAttributes(ctx context.Context, ids []int64) ([]PyPIVersionAttributesRow, error) {
+	rows, err := q.db.Query(ctx, pyPIVersionAttributes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PyPIVersionAttributesRow{}
+	for rows.Next() {
+		var i PyPIVersionAttributesRow
+		if err := rows.Scan(&i.ID, &i.Attributes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

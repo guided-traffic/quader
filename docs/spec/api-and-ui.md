@@ -2883,6 +2883,7 @@ reads the format's own stored row where that row is written, in the same transac
 | NuGet | one list (kind `""`), every target framework's group; a range per distinct range | the ID in lower case (`packages.name`) | the push's commit (`nuget_version.metadata`) | the fill's commit (origin `cache`) |
 | Debian | `Pre-Depends`, `Depends`, `Recommends`, `Suggests`, `Enhances`; `Provides` kept as provided names | as written, the architecture qualifier dropped (`python3:any` is `python3`); every alternative of `a \| b` | the upload's commit, from every live file of the version (`deb_binaries`), and again when one of several files goes to the trash, goes for good or is restored | the job `deb-remote-describe` (R-DEB-037) |
 | Ansible Galaxy | one list (kind `""`) | `<namespace>.<name>` in lower case | the publish's commit and the reindex (`ansible_collection_versions`) | the fill's commit |
+| PyPI | one list (kind `""`): every `Requires-Dist` of the version's first file, an extra's and a marker's included; a range per line, `@ <url>` for a direct reference | the name per PEP 503 (`names.Normalize`) | the upload's commit, from the attributes of the version (`package_versions.attributes`) | none yet: the remote is not built ([formats/pypi.md](formats/pypi.md) R-PYPI-023) |
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-charts-dependencies-are-not-matched-to-the-charts-quader-holds)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
 
@@ -2923,7 +2924,7 @@ is no path for an earlier release's data.
 
 **The screen** ([Q-UI-1350](#q-ui-1350--used-by-stands-under-the-dependencies-in-their-block),
 [Q-UI-1351](#q-ui-1351--past-50-the-section-says-how-many-more-and-leads-to-the-projects-package-list)): the tab **Details** of a version's
-page shows **Used by** right after **Dependencies**, in npm, NuGet, Debian and Ansible Galaxy (an Ansible role has none): one line per
+page shows **Used by** right after **Dependencies**, in npm, NuGet, Debian, Ansible Galaxy and PyPI (an Ansible role has none): one line per
 dependent, its name a link to its version that uses the version on the page (else its newest that depends), the version, then each
 relation as the format names it (the kind, the name it asks for where it is a name the package provides, the range muted), and a mark only
 where the range does not hold the version: **other version**, a neutral badge, or **range not read**, muted, each with its sentence on
@@ -2994,7 +2995,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 
 | Format | Vulnerabilities | Malware scan | Signature |
 |---|---|---|---|
-| npm, NuGet | graded from advisories, the end of life of the runtime a version declares (**C · runtime end of life**, R-VULN-038) | yes | yes |
+| npm, NuGet, PyPI | graded from advisories, the end of life of the runtime a version declares (**C · runtime end of life**, R-VULN-038) | yes | yes |
 | OCI | an image graded by its scan, its OS's end of life; a chart **N/A · Not an image** | yes | yes |
 | Debian | graded from Debian's advisories by its source package and release ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)); a version in no release's suite **N/A · Not checked** | yes | always **No signature** (the index is signed, not the package) |
 | Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
@@ -32729,7 +32730,7 @@ dependency without a range against a feed holding only 1.5.0-beta failed with NU
 `[1.0-0,2.0)` took it); ansible-core 2.21.6 (every case of the table test answered by `meets_requirements` and the resolver's rule itself).
 `unknown` is never `no`: a mark says only what the range tells. A name a Debian version provides without a version holds only a relation
 without a constraint (Debian Policy 7.5). The derived table keeps a versioned `Provides` as its version alone (`dependents.Reader` 2).
-**Applied in the spec:** R-API-086. Code: `internal/formats/dependencies.go`, the `RangeHolds` of npm, NuGet, Debian and Ansible Galaxy,
+**Applied in the spec:** R-API-086. Code: `internal/formats/dependencies.go`, the `RangeHolds` of npm, NuGet, Debian, Ansible Galaxy and PyPI,
 `version.RequirementHolds` of `internal/formats/ansible/version`.
 
 ### Q-API-465 · A unit's malware state is its deciding part's member, with three members of the unit

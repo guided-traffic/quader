@@ -27,13 +27,6 @@ type upload struct {
 // links, so that a read of it is no fetch of the version (FetchAnyFile, Q-PYPI-8).
 type companion struct{}
 
-// versionAttributes are the facts of a version taken from its first file (R-PYPI-009, R-PYPI-021).
-type versionAttributes struct {
-	Summary        string `json:"summary,omitempty"`
-	RequiresPython string `json:"requiresPython,omitempty"`
-	License        string `json:"license,omitempty"`
-}
-
 var _ formats.ItemsRestorer = (*Format)(nil)
 
 // OnCommit runs in the transaction that wrote an item (R-PYPI-009, R-PYPI-010). The file of an upload takes the package row lock,
@@ -73,7 +66,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	claim, first, err := f.joinVersion(ctx, c, p, pkg, live)
+	claim, first, err := f.joinVersion(ctx, tx, c, p, pkg, live)
 	if err != nil {
 		return err
 	}
@@ -105,9 +98,10 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 }
 
 // joinVersion links the file to the live version of its canonical form, or creates the version with the file as its lead: a version is
-// open for files (R-PYPI-010). The version's first file names it as the client spelled it (DisplayVersion) and gives it its facts; for
-// the project's first version the claim and the namespace auto claim run (R-REPO-023).
-func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
+// open for files (R-PYPI-010). The version's first file names it as the client spelled it (DisplayVersion) and gives it its facts, with
+// the rows of the runtime and the dependencies it declares (R-PYPI-021, R-PYPI-023); for the project's first version the claim and the
+// namespace auto claim run (R-REPO-023).
+func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
 	in := p.in
 	for _, v := range live {
 		if v.Version == in.version() {
@@ -132,14 +126,23 @@ func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, p *uplo
 		}
 		claim = res.String()
 	}
-	attrs, err := json.Marshal(versionAttributes{Summary: in.meta.Summary, RequiresPython: in.meta.RequiresPython, License: in.meta.License})
+	facts := attributesOf(in.meta)
+	attrs, err := json.Marshal(facts)
 	if err != nil {
 		return "", false, err
 	}
-	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: in.version(), DisplayVersion: in.file.Version.String(), LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
 	})
-	return claim, first, err
+	if err != nil {
+		return "", false, err
+	}
+	// The runtime and the dependencies the version declares, from the same facts the task describe reads again (R-PYPI-023).
+	st, err := portOf(c.Data)
+	if err != nil {
+		return "", false, err
+	}
+	return claim, first, st.PutVersionFacts(ctx, tx, int64(id), facts.RequiresPython, facts.RequiresDist)
 }
 
 // removedFile is a distribution file among the items of a removal or a restore.

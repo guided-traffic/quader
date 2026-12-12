@@ -364,9 +364,10 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: ollama data port: %w", err)
 	}
 	bindOllamaCreateHook(ollama)
-	// An upload is recorded as package.published in its transaction (formats/pypi.md R-PYPI-009).
+	// An upload is recorded as package.published in its transaction (formats/pypi.md R-PYPI-009); a version's page reads its README from
+	// the stored core metadata (R-PYPI-021).
 	pypi, err := pypidata.New(pypidata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: pypiBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {

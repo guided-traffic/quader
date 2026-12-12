@@ -31,7 +31,9 @@ flowchart LR
 | [upload.go](../../internal/formats/pypi/upload.go) | The multipart form within its bounds, the form's checks in the order of R-PYPI-009, `publish` (grants, ownership, once per file name, the shadowing check, the commit with the companion), `RawDeploy` and `ScreenPublish` (R-PYPI-011) |
 | [hooks.go](../../internal/formats/pypi/hooks.go) | `OnCommit`: the version keyed by `pep440.Canonical`, the claim of a first version, the properties, the row and the event; `OnItemsRemoved`: the row to its tombstone (or the trash), the version without a live file, the companion's cascade, the refusal of a companion removed without its wheel (Q-PYPI-27); `OnItemsRestored` |
 | [store.go](../../internal/formats/pypi/store.go) | `Store`, the data port, which [internal/formatdata/pypi](../../internal/formatdata/pypi/store.go) implements over [pypi.sql](../../internal/meta/postgres/queries/pypi.sql) and the tables of migrations 00246 and 00247 |
-| [view.go](../../internal/formats/pypi/view.go) | The package screens' order (`pep440.CompareStrings`, `SortKey`), pre-releases, the stored versions of a local project and their yanks |
+| [view.go](../../internal/formats/pypi/view.go) | The package screens' order (`pep440.CompareStrings`, `SortKey`), pre-releases, the stored versions of a local project; `Describe` from a version's facts and its yank, the README from its core metadata (R-PYPI-021, R-PYPI-012) |
+| [facts.go](../../internal/formats/pypi/facts.go) | `attributesOf`: the facts of the version's first file, bounded, as `package_versions.attributes` keeps them |
+| [vulnerability.go](../../internal/formats/pypi/vulnerability.go), [dependencies.go](../../internal/formats/pypi/dependencies.go), [cleanup.go](../../internal/formats/pypi/cleanup.go) | The advisories' name and version (ecosystem `PyPI`), `RangeHolds` by PEP 440, `VersionLine` (R-PYPI-023, R-PYPI-004) |
 | [errors.go](../../internal/formats/pypi/errors.go), [text.go](../../internal/formats/pypi/text.go) | One line `<code>: <detail>` of text/plain with the Basic challenge on a `401` (Q-PYPI-19) |
 | [rows/rows.go](../../internal/formats/pypi/rows/rows.go) | The values that cross the data port: a file's row and its states, the event of an upload (leaf) |
 | [names/names.go](../../internal/formats/pypi/names/names.go) | A project name's rule and PEP 503's normalized name, `Foo.Bar` → `foo-bar` (R-PYPI-003, Q-PYPI-2) |
@@ -40,6 +42,8 @@ flowchart LR
 | [pep440/specifier.go](../../internal/formats/pypi/pep440/specifier.go) | `ParseSpecifiers`; `Match` (every clause), `Admits` and `Filter` (PEP 440's pre-release rule) |
 | [dist/filename.go](../../internal/formats/pypi/dist/filename.go) | The wheel's and the sdist's file name: `Parse`, `ParseFor` a project (Q-PYPI-23), the compressed tag sets, `CompareBuild` (R-PYPI-005) |
 | [dist/metadata.go](../../internal/formats/pypi/dist/metadata.go) | `Read`: the one `.dist-info/METADATA` of a wheel or the one `PKG-INFO` of an sdist through the untrusted readers; `ParseMetadata`; `Agree` (R-PYPI-005) |
+| [dist/requirement.go](../../internal/formats/pypi/dist/requirement.go) | `ParseRequirement`: a `Requires-Dist` line by PEP 508 (name, extras, specifier or `@ url`, marker) |
+| [formatdata/pypi/facts.go](../../internal/formatdata/pypi/facts.go) | `Runtimes` (product `python`) and `Dependencies` of a version, written in the commit and read again by the task `describe`; `CoreMetadata` from the stored blob |
 
 ## The table `pypi_files`
 
@@ -74,6 +78,17 @@ it; a version whose every file is trashed does not (H-3260). The table is data f
 `SortKey` is `versionkey.Of` over it, so `1.0` and `1.0.0` have one precedence and two keys; the version row is keyed by the canonical
 form, so the key stored is the canonical form's.
 
+## A version's facts
+
+The commit writes them once, from the first file's core metadata; nothing reads an archive again for them.
+
+| Fact | Kept in | Read by |
+|---|---|---|
+| Summary, license, keywords, links, author, maintainer, `Requires-Python`, `Requires-Dist`, extras, README type | `package_versions.attributes` (each value at most 1 KiB, a list at most 500) | `Describe`, the runtimes and the dependents |
+| `Requires-Python` | `package_runtimes`, product `python` | the end-of-life verdict (R-VULN-056) |
+| `Requires-Dist` | `package_dependencies`, the name per PEP 503 | **Used by**, `dependsOn` (R-API-086) |
+| README | the stored core metadata: a wheel's `<file>.metadata`, an sdist's `PKG-INFO` from the `.tar.gz` | `Describe` with `ViewReadme`, at most 64 KiB |
+
 ## Tests
 
 Measured on the development machine (`darwin/arm64`), package seconds of `go test` and of the integration run:
@@ -83,6 +98,7 @@ Measured on the development machine (`darwin/arm64`), package seconds of `go tes
 | Unit, leaves | `pypi/names`, `pypi/pep440`, `pypi/dist`: the specifications' tables, the metadata reader over crafted archives (`TestR_PYPI_003_*` to `TestR_PYPI_005_*`) | strings; archives of a few hundred bytes built in the test | about 0.5 |
 | Unit | `pypi/index`: the negotiation table, the golden pages, a file's entry (`TestR_PYPI_006_*`, `TestR_PYPI_007_*`) | a model of three files; pages of a few hundred bytes | about 0.2 |
 | Unit and kit | `pypi`: `TestR_PYPI_001_Conformance` (the kit, with the yank's fixture), `TestR_PYPI_002_*`, `TestR_PYPI_006_*`, `TestR_PYPI_008_*` to `TestR_PYPI_012_*` over the in-memory host and a twin of the data port ([mem_test.go](../../internal/formats/pypi/mem_test.go)) | wheels and sdists of 300 to 600 bytes | about 0.5 |
+| Unit | `pypi`: `TestR_PYPI_021_*` (the view over an uploaded wheel), `TestR_PYPI_023_*` (the advisories' name and version), `TestR_PYPI_004_AnEpochIsALineOfItsOwn`, the kit's lines and ranges; `pypi/dist`: `TestR_PYPI_023_*` (PEP 508); `formatdata/pypi`: `TestR_VULN_038_*`, `TestR_API_086_*` | a core metadata file of about 700 bytes; strings | within the rows above |
 | Integration | [test/integration/pypilocal](../../test/integration/pypilocal/): the upload as Twine sends it, once per file name across a delete, one project per normalized name, the core metadata, the deploy through `/files/`; the pages, the yank and the deletes ([pages_test.go](../../test/integration/pypilocal/pages_test.go), one installation, about 5 s) | the same, six installations | about 14 |
 
 Agreement with the packaging project was measured once (formats/pypi.md Q-PYPI-23); it is no test. The format has no e2e leg until the

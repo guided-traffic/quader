@@ -195,7 +195,7 @@ the format decides what that holds.
 **The runtimes a version declares** follow the same path ([vulnerabilities.md](vulnerabilities.md#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056),
 R-VULN-038): [internal/packages/runtimes](../../internal/packages/runtimes) keeps `package_runtimes` (migration 00209) with `Put`, `Reader`
 and `Fill`; each writer above calls the format's `Runtimes` and `runtimes.Put` beside `dependents.Put` (npm `engines.node`, NuGet's target
-frameworks, Ansible's `requires_ansible`).
+frameworks, Ansible's `requires_ansible`, PyPI's `Requires-Python`).
 
 **Privacy and time.** The read takes the repositories of the format the scope reads, whole or row by row, and walks
 `package_dependencies_by_name (repo_id, name)` for those alone; the list's visibility (`whole`, `rows`, `withheld`) applies to each row

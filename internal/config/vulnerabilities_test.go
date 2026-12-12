@@ -79,13 +79,13 @@ func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 	if v.Findings.ResolvedRetention != 9600*time.Hour || v.Export.MaxRows != 100000 {
 		t.Errorf("findings %+v export %+v", v.Findings, v.Export)
 	}
-	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian"}) {
+	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI"}) {
 		t.Errorf("EffectiveEcosystems = %v", got)
 	}
 }
 
-// R-VULN-025 acceptance: `quader admin config validate` refuses max_shrink: 1.5, ecosystems: [PyPI] on a release without a
-// PyPI adapter, and mode: repository without repository.
+// R-VULN-025 acceptance: `quader admin config validate` refuses max_shrink: 1.5, ecosystems: [Go] on a release without a
+// Go adapter, and mode: repository without repository.
 func TestR_VULN_025_TheRefusals(t *testing.T) {
 	cases := []struct {
 		name, file string
@@ -94,7 +94,7 @@ func TestR_VULN_025_TheRefusals(t *testing.T) {
 	}{
 		{"max_shrink above 1", "vulnerabilities:\n  sources:\n    osv:\n      max_shrink: 1.5\n", nil, []string{"vulnerabilities.sources.osv.max_shrink"}},
 		{"max_shrink below 0", "vulnerabilities:\n  sources:\n    osv:\n      max_shrink: -0.1\n", nil, []string{"vulnerabilities.sources.osv.max_shrink"}},
-		{"an ecosystem without an adapter", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [npm, PyPI]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems", "PyPI"}},
+		{"an ecosystem without an adapter", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [npm, Go]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems", "Go"}},
 		{"the ecosystem is spelled as OSV spells it", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [nuget]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems"}},
 		{"mode repository without repository", "vulnerabilities:\n  sources:\n    osv:\n      mode: repository\n", nil, []string{"vulnerabilities.sources.osv.repository"}},
 		{"kev mode repository without repository", "vulnerabilities:\n  sources:\n    kev:\n      mode: repository\n", nil, []string{"vulnerabilities.sources.kev.repository"}},

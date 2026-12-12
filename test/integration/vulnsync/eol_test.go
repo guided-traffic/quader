@@ -9,8 +9,8 @@ import (
 	"github.com/guided-traffic/quader/test/osvstub"
 )
 
-// eolLines is the number of release lines of the products the source keeps in the stub's data (osvstub.DefaultEOL without python).
-const eolLines = 19
+// eolLines is the number of release lines of the products the source keeps in the stub's data (osvstub.DefaultEOL without go).
+const eolLines = 20
 
 // TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the products the source keeps and
 // leaves the others; the next run asks with If-None-Match and changes nothing; a line whose day has come (the stored date moved to today,
@@ -32,7 +32,7 @@ func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 	if got := e.number(`SELECT count(*) FROM runtime_eol_line`); got != eolLines {
 		t.Fatalf("%d lines stored, want %d", got, eolLines)
 	}
-	if got := e.number(`SELECT count(*) FROM runtime_eol_line WHERE product = 'python'`); got != 0 {
+	if got := e.number(`SELECT count(*) FROM runtime_eol_line WHERE product = 'go'`); got != 0 {
 		t.Errorf("a product nobody declares was stored")
 	}
 	if got := e.text(`SELECT eol_from::text || ' ' || latest FROM runtime_eol_line WHERE product = 'nodejs' AND line = '14'`); got != "2023-04-30 14.21.3" {

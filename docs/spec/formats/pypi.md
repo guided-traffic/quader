@@ -67,13 +67,14 @@ references above on 2026-12-12; [I] inferred, proven by the test the requirement
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Partly built** (PY-2): [format.go](../../../internal/formats/pypi/format.go) registers the format with the class `local`
+Status: **Partly built** (PY-2, PY-3, PY-6): [format.go](../../../internal/formats/pypi/format.go) registers the format with the class `local`
 alone and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`,
 `VersionFetch`, the Bastion's facts and `DataPort` of the table below; it implements `ItemsRestorer`, `RawDeployer`,
-`ScreenPublisher` and `Yanker` (PY-3). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: the classes `remote` and
-`virtual` with `upstreamPresets`, `probePath`, the periods, `priorityMembers`, `checksumAlwaysVerified`, `VersionCanon` (which the
-catalogue's test admits only with the class remote, R-CUR-006), `DownloadUnit`, `Probes` and `Catalogue` (PY-4, PY-5); `clients` (PY-7);
-`NotifyAreas`; and of the optional interfaces `RemovalLocker`, `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (PY-6).
+`ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (R-PYPI-023). Kit
+`TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: the classes `remote` and `virtual` with
+`upstreamPresets`, `probePath`, the periods, `priorityMembers`, `checksumAlwaysVerified`, `VersionCanon` (which the catalogue's test
+admits only with the class remote, R-CUR-006), `DownloadUnit`, `Probes` and `Catalogue` (PY-4, PY-5); `clients` (PY-7); `NotifyAreas`;
+and of the optional interfaces `RemovalLocker`.
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -182,7 +183,9 @@ Status: **Partly built**: the leaf is built (PY-1): `Parse`, `String`, `Canonica
 [pep440/version.go](../../../internal/formats/pypi/pep440/version.go) and [pep440/order.go](../../../internal/formats/pypi/pep440/order.go),
 `ParseSpecifiers`, `Match`, `Admits` and `Filter` of [pep440/specifier.go](../../../internal/formats/pypi/pep440/specifier.go); unit
 `TestR_PYPI_004_*` and `FuzzR_PYPI_004_TheNormalFormIsIdempotent`. The upload's refusal and the version row keyed by the canonical form,
-shown by its first file's spelling, are built (PY-2, `TestR_PYPI_009_AWheelAndAnSdistAreStored`); `VersionLiner` is not (PY-6).
+shown by its first file's spelling, are built (PY-2, `TestR_PYPI_009_AWheelAndAnSdistAreStored`), and so is `VersionLiner` (PY-6,
+[cleanup.go](../../../internal/formats/pypi/cleanup.go), the kit's lines and `TestR_PYPI_004_AnEpochIsALineOfItsOwn`); the refusal in a
+delivery rule comes with the class remote (PY-4).
 
 - A version is parsed by PEP 440: an optional epoch `N!`, release segments, a pre-release (`a`, `b`, `rc`), a post-release, a
   development release and a local label `+…`. A string that does not parse is no version: `400 invalid_version` at an upload, `422
@@ -198,10 +201,12 @@ shown by its first file's spelling, are built (PY-2, `TestR_PYPI_009_AWheelAndAn
 - **Specifiers** read PEP 440's operators as the packaging project does, which pip vendors: a pre-release is admitted only when an inclusive
   clause (`==`, `===`, `~=`, `>=`, `<=`) names one or when nothing else matches; `!=`, `<` and `>` request none. A version string is
   ASCII and at most 255 bytes, a specifier set at most 4,096 (Q-PYPI-22).
-- **A version's line** for the cleanup rules (`VersionLiner`, R-STOR-038): major is the first release segment, minor the second, the line
-  `<epoch>!<major>` where the epoch is not 0.
+- **A version's line** for the cleanup rules (`VersionLiner`, R-STOR-038): major, minor and patch are the first three release segments
+  (`0` where the version writes none); a pre-, post-, development release and a local label are in the numbers of their release. An epoch
+  starts a numbering of its own, so the versions of an epoch other than 0 are the line `<epoch>!` (`1!2.0` is in `1!`) and are compared
+  only with each other.
 - The rules live in a leaf package `internal/formats/pypi/pep440` (parse, normal form, compare, sort key, specifier sets), which
-  `internal/vuln/runtimeeol` may import as it imports npm's and Ansible Galaxy's version rules ([runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go) [V]).
+  `internal/vuln/runtimeeol` imports to judge `Requires-Python` ([runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go) [V], R-PYPI-023).
 
 Acceptance criteria:
 
@@ -656,7 +661,21 @@ Acceptance criteria:
 ### R-PYPI-021 · The screens of a PyPI repository
 Priority: **P1** · Covers: PKG-PYPI-016, PKG-PYPI-021
 
-Status: **Not built** (package PY-6 for the view, PY-7 for the screens).
+Status: **Partly built** (PY-6): the view's data, `Describe` of [view.go](../../../internal/formats/pypi/view.go) over the facts the first
+file of a version leaves in its attributes ([facts.go](../../../internal/formats/pypi/facts.go)); unit
+`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`. Not built: the screens (PY-7), and the README of reStructuredText or
+plain text shown as text: the README operation renders every source as Markdown, so the screens read `readmeContentType` (PY-7).
+
+| What the view reads | From | Member of the version's data |
+|---|---|---|
+| Summary, Keywords | the attributes | `description`, `keywords`; every list |
+| License (`License-Expression`, else the first line of `License`, else the classifiers) | the attributes | `licenses` |
+| Requires-Python, Requires-Dist and Provides-Extra as written, Home-page and Project-URL, Author, Maintainer | the attributes | `metadata`: `requiresPython`, `dependencies`, `extras`, `projectUrls`, `author`, `maintainer` |
+| Description-Content-Type (`text/x-rst` when none is named) | the attributes | `metadata.readmeContentType`, `hasReadme` |
+| The description, at most 64 KiB | the stored core metadata: a live wheel's `.metadata`, else the `PKG-INFO` of a live `.tar.gz` sdist | the README |
+
+The attributes hold each text at most 1,024 bytes and each list at most 500 entries, and never the description: a version list reads the
+attributes of every version of a project.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -696,25 +715,35 @@ Acceptance criteria: none beyond R-PYPI-007's.
 ### R-PYPI-023 · Vulnerabilities, the Python runtime, dependencies and cleanup
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-6).
+Status: **Built** (PY-6): [vulnerability.go](../../../internal/formats/pypi/vulnerability.go),
+[dependencies.go](../../../internal/formats/pypi/dependencies.go), [cleanup.go](../../../internal/formats/pypi/cleanup.go); the
+extractors `Runtimes` and `Dependencies` of [internal/formatdata/pypi](../../../internal/formatdata/pypi/facts.go), written when a version
+is created and read again by the task `describe`; the product `python` of `runtimeeol`. Unit `TestR_PYPI_023_*`,
+`TestR_VULN_038_APyPIVersionDeclaresRequiresPython`, `TestR_API_086_APyPIVersionDependsOnItsRequiresDist`, the verdict cases of
+`python` and the kit's ranges and lines.
 
 - **Advisories** (R-VULN-009): `VulnerabilityAdapter` with the OSV ecosystem `PyPI`; an advisory's name is normalized as R-PYPI-003, its
   version as R-PYPI-004, compared by PEP 440.
 - **The runtime** (R-VULN-056): a version declares Python by its `Requires-Python`, read into `package_runtimes` by the format's extractor
-  (the first file's, as the version's facts). `internal/vuln/runtimeeol` gains the product `python` (endoflife.date's `python`, release
-  lines `3.9`, `3.13`), judged by a PEP 440 specifier set with `pep440`. The format's row of
+  (the first file's, as the version's facts); a `Requires-Python` PEP 440 does not read declares nothing, as pip ignores it.
+  `internal/vuln/runtimeeol` has the product `python` (endoflife.date's `python`, release lines `3.9`, `3.13`), judged by a PEP 440
+  specifier set with `pep440`, pre-releases matched as any version (pip judges `Requires-Python` so). The format's row of
   `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]) is
   `"pypi": {runtimeeol.ProductPython}`. A version whose `Requires-Python` admits no supported Python line grades C at best.
-- **Dependencies** (R-API-086): `Requires-Dist` names with their specifier sets; `DependencyRanges` answers `RangeHolds` or `RangeOutside`
-  by PEP 440, `RangeUnknown` for a requirement with a URL; a marker or an extra does not change the verdict.
+- **Dependencies** (R-API-086): `Requires-Dist` names, normalized, with their specifier sets as the range (`@ <url>` for a direct
+  reference); `DependencyRanges` answers `RangeHolds` or `RangeOutside` by PEP 440's rule for one candidate, `RangeUnknown` for a
+  requirement with a URL or a set PEP 440 does not read; a marker or an extra does not change the verdict.
 - **Cleanup rules** read the version line of R-PYPI-004; no version is protected by the format.
 - **Malware**: every wheel, sdist and `.metadata` is scanned and gated as every stored file (R-MAL-013); ClamAV reads zip and tar.gz. The
-  format's answer when the gate holds a file back is `403` in the text shape, one line (R-MAL-016's row). Image scanning does not apply.
+  format's answer when the gate holds a file back is `403` in the text shape, one line, as every error of its routes (R-MAL-016's row, PY-3).
+  Image scanning does not apply.
 
 Acceptance criteria:
 
-- Unit (`runtimeeol`, one case of the verdict test): `>=3.9` on the day 3.9 ended and 3.13 is supported is `supported`; `<3.9` is
-  `end_of_life`. Unit (`pypi`): the extractor reads `Requires-Python`; the adapter's names and versions.
+- Unit (`runtimeeol`, the cases of `python` in the verdict test): over the data's lines 3.14 (supported), 3.1 and 2.7 (ended), `>=3.9`
+  is `supported` and `<3.9` `end_of_life`. Unit (`formatdata/pypi`): the extractor reads `Requires-Python` (`>=3.8`, `>=3.8,<4`,
+  `~=3.10`, `!=3.9.*`; none and a malformed set declare nothing) and `Requires-Dist`. Unit (`pypi`): the adapter's names and versions;
+  the kit's ranges and lines.
 
 ### R-PYPI-024 · Signatures, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
@@ -769,7 +798,8 @@ and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md))
 page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows (PY-P1
 and PY-P2, made); R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (PY-3, made; R-SIG-002's row
 was made with this page); R-REPO-065's probe row,
-R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list (PY-6).
+R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003 (PY-6,
+made).
 
 ## Deferred
 

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06 (3 KB), with python as a product nobody keeps.
+// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06 (3 KB), with go as a product nobody keeps.
 func fixture(t *testing.T) map[string][]Line {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/products-full.json")
@@ -69,8 +69,13 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductKubernetes, ">= 1.21.0-0 < 1.35.0-0"}, StateEndOfLife, "2026-10-27", ""},
 		{Need{ProductKubernetes, "^1.20"}, StateSupported, "", ""},
 		{Need{ProductKubernetes, ">=v1.40"}, StateUnknown, "", ""},
+		// PyPI Requires-Python (PEP 440, R-PYPI-023): 3.14 is supported, 3.1 and 2.7 ended (the cut's lines).
+		{Need{ProductPython, ">=3.9"}, StateSupported, "", ""},
+		{Need{ProductPython, "<3.9"}, StateEndOfLife, "2020-01-01", ""},
+		{Need{ProductPython, "!=3.9.*"}, StateSupported, "", ""},
+		{Need{ProductPython, ">=4"}, StateUnknown, "", ""},
 		// A product the table does not know has no verdict.
-		{Need{"python", ">=3.8"}, StateUnknown, "", ""},
+		{Need{"go", ">=1.21"}, StateUnknown, "", ""},
 	} {
 		v := judge(tc.need, lines[tc.need.Product], today)
 		if v.State != tc.state || fmtDay(v.Since) != tc.since || fmtDay(v.TargetEndOfLife) != tc.target {
@@ -142,7 +147,7 @@ func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
 // refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
 func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	lines := fixture(t)
-	if len(lines) != 7 || len(lines[ProductNodeJS]) != 9 || lines["python"] != nil {
+	if len(lines) != 8 || len(lines[ProductNodeJS]) != 9 || len(lines[ProductPython]) != 3 || lines["go"] != nil {
 		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
 	}
 	if u := lines[ProductUbuntu][2]; u.Line != "22.04" || u.Codename != "Jammy Jellyfish" || lines[ProductKubernetes][0].Codename != "" {

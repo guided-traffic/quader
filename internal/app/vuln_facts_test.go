@@ -19,7 +19,7 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	old, fresh := now.Add(-48*time.Hour), now
 	rows := []store.SourceRow{
 		{Source: "osv", Ecosystem: "npm", State: "complete", SyncedAt: &old, Failures: 3},
-		{Source: "osv", Ecosystem: "PyPI", State: "complete", SyncedAt: &fresh},
+		{Source: "osv", Ecosystem: "Go", State: "complete", SyncedAt: &fresh},
 	}
 	got := vulnFactsFrom(v, rows, now)
 	if got.Enforcement != gen.VulnerabilityDataFactsEnforcement("enforce") {
@@ -29,8 +29,8 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	for _, s := range got.Sources {
 		by[string(s.Source)+"/"+s.Ecosystem] = s
 	}
-	if len(by) != 6 {
-		t.Fatalf("sources = %d, want npm, NuGet, Debian, PyPI, kev, eol: %+v", len(by), got.Sources)
+	if len(by) != 7 {
+		t.Fatalf("sources = %d, want npm, NuGet, Debian, PyPI, Go, kev, eol: %+v", len(by), got.Sources)
 	}
 	if s := by["eol/"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOnline || s.State != "empty" {
 		t.Errorf("eol (R-VULN-056) = %+v", s)
@@ -41,7 +41,7 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	if s := by["osv/NuGet"]; s.State != "empty" || s.Stale || s.SyncedAt != nil {
 		t.Errorf("NuGet without a row = %+v", s)
 	}
-	if s := by["osv/PyPI"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOff {
+	if s := by["osv/Go"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOff {
 		t.Errorf("a stored ecosystem the configuration does not name has mode %q, want off", s.Mode)
 	}
 	if s := by["kev/"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeRepository {

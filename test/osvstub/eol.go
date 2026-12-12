@@ -33,6 +33,7 @@ func DefaultEOL() map[string][]EOLRelease {
 		"debian":     {{"12", "2023-06-10", "2028-06-30", "12.15", "Bookworm"}, {"10", "2019-07-06", "2024-06-30", "10.13", "Buster"}},
 		"ubuntu":     {{"24.04", "2024-04-25", "2029-05-31", "24.04.5", "Noble Numbat"}, {"20.04", "2020-04-23", "2025-05-31", "20.04.6", "Focal Fossa"}},
 		"python":     {{"3.14", "2025-10-07", "2030-10-31", "3.14.2", ""}},
+		"go":         {{"1.25", "2025-08-12", "", "1.25.5", ""}},
 	}
 }
 
@@ -54,7 +55,7 @@ func eolBody(products map[string][]EOLRelease, at time.Time) []byte {
 		Releases []release `json:"releases"`
 	}
 	var result []product
-	for _, name := range []string{"ansible-core", "debian", "dotnet", "dotnetfx", "kubernetes", "nodejs", "python", "ubuntu"} {
+	for _, name := range []string{"ansible-core", "debian", "dotnet", "dotnetfx", "go", "kubernetes", "nodejs", "python", "ubuntu"} {
 		rs, ok := products[name]
 		if !ok {
 			continue

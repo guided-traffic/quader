@@ -9,8 +9,8 @@
 // [Need]s (internal/packages/runtimes); a format whose runtime is a product of the table adds nothing here, one whose runtime is new adds
 // its row and a case of the verdict table (runtimeeol_test.go).
 //
-// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader and the version rules of npm and Ansible Galaxy,
-// which are leaves too.
+// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader and the version rules of npm, Ansible Galaxy and
+// PyPI, which are leaves too.
 package runtimeeol
 
 import (
@@ -21,6 +21,7 @@ import (
 
 	ansibleversion "github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
+	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
 )
 
 // The products of the end-of-life data (endoflife.date's names) the formats' versions declare.
@@ -32,6 +33,7 @@ const (
 	ProductKubernetes    = "kubernetes"
 	ProductDebian        = "debian"
 	ProductUbuntu        = "ubuntu"
+	ProductPython        = "python"
 	maxCodename          = 32
 	maxDeclared          = 256
 	maxNeedsPerVersion   = 20
@@ -140,6 +142,18 @@ func products() []product {
 				return nil, false
 			}
 			return r.SatisfiesString, true
+		})},
+		// A PyPI version's Requires-Python, a PEP 440 specifier set over Python's releases. pip judges it with pre-releases admitted
+		// (a Python 3.14.0rc1 runs a version that requires >=3.9), so a clause is matched as written, without PEP 440's pre-release rule.
+		{ProductPython, "Python", rangeRule(func(s string) (func(string) bool, bool) {
+			set, err := pep440.ParseSpecifiers(s)
+			if err != nil {
+				return nil, false
+			}
+			return func(v string) bool {
+				pv, err := pep440.Parse(v)
+				return err == nil && set.Match(pv)
+			}, true
 		})},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
