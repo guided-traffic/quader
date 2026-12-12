@@ -553,6 +553,7 @@ formats.Route: field Action authz.Action
 formats.Route: field Classes []Class
 formats.Route: field ClientDigest ClientDigest
 formats.Route: field DownloadGrant bool
+formats.Route: field DownloadGrantTTL time.Duration
 formats.Route: field Examples []string
 formats.Route: field Handler HandlerFunc
 formats.Route: field HubTokenSpelling bool
@@ -562,6 +563,7 @@ formats.Route: field Match func(string) (Params, bool)
 formats.Route: field Method string
 formats.Route: field Name string
 formats.Route: field PackageParam string
+formats.Route: field RegistryTokenGrant bool
 formats.Route: field Template string
 formats.Route: field TokenScheme bool
 formats.Route: field Wiki bool
@@ -877,6 +879,7 @@ formats.KindSearch: value = catalog.KindSearch
 formats.KindWrite: value = catalog.KindWrite
 formats.Local: value = catalog.Local
 formats.MaxDeprecationMessage: value = 1024
+formats.MaxDownloadGrantTTL: value = 24 * time.Hour
 formats.MaxProbeFiles: value = 1000
 formats.MaxSignatureRaw: value = 256 << 10
 formats.Merge: value = (repeated, place 1 of its group)

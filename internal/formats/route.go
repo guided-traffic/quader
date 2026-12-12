@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -144,6 +145,14 @@ type Route struct {
 	// like APIKey, and refuses it with 401 invalid_grant everywhere else. Register refuses it on a route that is no GET of the kind
 	// Download or Computed, and in a format of the registry root.
 	DownloadGrant bool
+	// RegistryTokenGrant extends DownloadGrant to a request a registry token authenticated (endpoints.md R-EP-023): the grant names
+	// the Quader credential the token narrows, a token or an Ollama key, and is minted for the request's own path only, which the
+	// token's grant admitted. Ollama reads a blob's parts from its answer's Location without a credential. Register refuses it
+	// without DownloadGrant, in a format of the registry root and on a route the dispatcher does not serve below /v2/.
+	RegistryTokenGrant bool
+	// DownloadGrantTTL is the life of the grants the route's answers mint, at most [MaxDownloadGrantTTL] and never later than the
+	// credential's expiry (R-EP-023); zero is server.download_grant_ttl. Register refuses it without DownloadGrant.
+	DownloadGrantTTL time.Duration
 	// Wiki marks a route that serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part
 	// wiki, so a caller who may read the artifacts and not the wiki is refused as for a missing resource. The kit (check 15)
 	// requires the Kind Metadata or Computed and the action read.

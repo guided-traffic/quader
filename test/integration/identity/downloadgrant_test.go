@@ -40,7 +40,7 @@ func TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable(t *testing.T) {
 	rules.DownloadGrantRoute = func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/terraform/") }
 	alice := a.user("alice")
 	pat := a.pat(alice)
-	grant := signer.Mint("quader.test", grantArchive, pat.Record.ID, pat.Record.ExpiresAt)
+	grant := signer.Mint("quader.test", grantArchive, pat.Record.ID, 0, pat.Record.ExpiresAt)
 	get := func(ctx context.Context, query string) (auth.Result, error) {
 		return stage.Authenticate(httptest.NewRequestWithContext(ctx, http.MethodGet, "https://quader.test"+grantArchive+"?"+query, nil), rules)
 	}

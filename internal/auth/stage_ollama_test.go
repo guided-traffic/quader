@@ -26,6 +26,7 @@ import (
 // olkTokens knows Ollama keys by the hash of their public key, as the token service's cache does (R-AUTH-049), and counts lookups.
 type olkTokens struct {
 	keys    map[[32]byte]token.Info
+	revoked map[string]bool
 	lookups int
 }
 

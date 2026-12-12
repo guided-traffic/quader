@@ -115,7 +115,7 @@ func grantRules(asked *atomic.Int64) EndpointRules {
 
 // grantURL is the URL of path on the host with a grant for the token ID minted for mintPath.
 func (c *grantCast) grantURL(host, path, mintPath, tokenID string) string {
-	return "https://" + host + path + "?" + c.signer.Mint(grantHostName, mintPath, tokenID, nil)
+	return "https://" + host + path + "?" + c.signer.Mint(grantHostName, mintPath, tokenID, 0, nil)
 }
 
 // TestR_EP_021_AGrantIsDecidedAsItsTokensOwnRequest: a grant minted for a token on a declaring route authenticates the request as that
@@ -200,7 +200,7 @@ func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 			return u[:len(u)-2] + "AA"
 		}, nil, 1},
 		{"R-EP-021 a key the ring does not hold", func(c *grantCast) string {
-			return "https://" + grantHostName + grantArchive + "?" + grantSigner(t, c.now, "k9").Mint(grantHostName, grantArchive, "t-pat", nil)
+			return "https://" + grantHostName + grantArchive + "?" + grantSigner(t, c.now, "k9").Mint(grantHostName, grantArchive, "t-pat", 0, nil)
 		}, nil, 1},
 		{"R-EP-021 a passed qdr_exp", func(c *grantCast) string {
 			u := archive("t-pat")(c)

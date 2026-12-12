@@ -972,21 +972,26 @@ Acceptance criteria:
 ### R-EP-023 · A grant for a registry token's request, with a route's own life
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-P3 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates
-a blob's `GET` with a registry token and reads the blob's parts from the answer's `Location` without a credential, for as long as the
-download runs.
+Built (2026-12-12, package OL-P3 of the Ollama plan): the two fields and their rules in [route.go](../../internal/formats/route.go) and
+`checkDownloadGrant` of [formats.go](../../internal/formats/formats.go), the minting in
+[formathost/grants.go](../../internal/formathost/grants.go), the route's life in `Signer.Mint`
+([downloadgrant](../../internal/auth/downloadgrant/grant.go)), an Ollama key's grant in [grant.go](../../internal/auth/grant.go) and the
+stage's match below the bound `/v2/` in `Dispatcher.DownloadGrantRoute`. The fixture `testformat.Registry` declares both on its blob; no
+format does yet. Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates a blob's `GET` with a registry token
+and reads the blob's parts from the answer's `Location` without a credential, for as long as the download runs.
 
 - **A registry token's request** ([Q-EP-109](#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows)).
   On a route that declares `Route.RegistryTokenGrant` beside `DownloadGrant`, `Host.DownloadGrants().URL` mints the grant for a request
   a registry token authenticated (R-OCI-005), bound to the Quader credential the token narrows: `qdr_tid` is that credential's ID, an
-  Ollama key's (R-AUTH-049) or a token's. The grant's path lies within the registry token's grant (the route's repository and name); the
-  MAC binds it to that path, and at use the credential is decided on that path as R-EP-021 has it. An anonymous registry token gets no
-  grant. Every other route keeps Q-EP-107.
+  Ollama key's (R-AUTH-049) or a token's. The grant's path is the request's own, which the registry token's grant admitted; a URL of
+  another path is the format's error. The MAC binds the grant to that path, and at use the credential is decided on that path as
+  R-EP-021 has it. An anonymous registry token and a scan token get no grant. Every other route keeps Q-EP-107.
 - **A route's own life** ([Q-EP-110](#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours)). `Route.DownloadGrantTTL` sets
-  the life of the grants a route's answers mint, at most 24 hours and never later than the credential's own expiry; without it
-  `server.download_grant_ttl` applies.
+  the life of the grants a route's answers mint, at most 24 hours and never later than the credential's own expiry (for a registry
+  token, the credential it narrows, not the token's minutes); without it `server.download_grant_ttl` applies.
 - **Not in the registry root's format.** `Register` refuses both fields there, as it refuses `DownloadGrant` (R-EP-021), a life above 24
-  hours, and either field on a route that declares no grant.
+  hours, either field on a route that declares no grant, and `RegistryTokenGrant` where no registry token arrives: on a route outside
+  `v2/` or of a format that does not declare `BoundRegistry` (R-EP-022).
 - Everything else of R-EP-021 holds: the form, the refusals, the logs' redaction of `qdr_sig`, and a grant that cannot be listed or
   revoked by itself and ends with its credential.
 
@@ -996,8 +1001,10 @@ Acceptance criteria:
   whose `qdr_tid` is the credential the token names and whose `qdr_exp` is the route's life, capped by the credential's expiry; on a route
   without `RegistryTokenGrant` it gets none; the grant admits its path until its `qdr_exp` and not after the credential's revocation
   (`TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife`).
-- Unit (`internal/formats`): `Register` refuses a life above 24 hours, either field on a route without `DownloadGrant`, and either field
-  in the registry root's format.
+- Unit (`internal/formats`): `Register` refuses a life above 24 hours, either field on a route without `DownloadGrant`, either field in
+  the registry root's format, and `RegistryTokenGrant` where no registry token arrives (`TestR_EP_023_RegisterHoldsARoutesOwnGrantToItsRules`).
+- Unit (`internal/api/dispatch`): the stage's question is answered below the bound `/v2/` as the dispatcher serves it
+  (`TestR_EP_023_TheStagesGrantMatchCoversTheBoundV2`).
 
 ## Exposure rules
 

@@ -80,10 +80,14 @@ func NewSigner(ring *secrets.KeyRing, ttl time.Duration, now func() time.Time) (
 // TTL is the configured lifetime of a grant.
 func (s *Signer) TTL() time.Duration { return s.ttl }
 
-// Mint returns the grant's query for the token tokenID on host and the escaped path: qdr_exp is now plus the lifetime, never later
-// than tokenExpires (nil: the token does not expire), in whole seconds.
-func (s *Signer) Mint(host, escapedPath, tokenID string, tokenExpires *time.Time) string {
-	exp := s.now().Add(s.ttl)
+// Mint returns the grant's query for the token tokenID on host and the escaped path: qdr_exp is now plus life, never later than
+// tokenExpires (nil: the token does not expire), in whole seconds. life is the route's own (R-EP-023, at most 24 hours, which
+// Register holds); zero is the configured lifetime.
+func (s *Signer) Mint(host, escapedPath, tokenID string, life time.Duration, tokenExpires *time.Time) string {
+	if life <= 0 {
+		life = s.ttl
+	}
+	exp := s.now().Add(life)
 	if tokenExpires != nil && tokenExpires.Before(exp) {
 		exp = *tokenExpires
 	}

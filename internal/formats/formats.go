@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -931,17 +932,28 @@ func checkClientDigest(id ID, r *Route) error {
 	return nil
 }
 
+// MaxDownloadGrantTTL is the longest life a route may give its grants (Route.DownloadGrantTTL, endpoints.md R-EP-023, Q-EP-110).
+const MaxDownloadGrantTTL = 24 * time.Hour
+
 // checkDownloadGrant refuses a declaration of the download grant (R-EP-021, ADR-340) on a route that is no GET of the kind Download or
-// Computed - a grant reads, and only what a client fetches without its credential - and in a format of the registry root, whose routes
-// below /v2/ the dispatcher's match for the authentication stage does not cover, so a grant there could never be accepted.
+// Computed - a grant reads, and only what a client fetches without its credential - and in a format of the registry root, whose
+// clients send their registry token with every request. The grant of a registry token's request and a route's own life (R-EP-023)
+// need the grant; the first only where a registry token arrives, a route of a format that declares BoundRegistry below v2/, and the
+// life at most [MaxDownloadGrantTTL].
 func checkDownloadGrant(d Descriptor, r *Route) error {
 	switch {
+	case !r.DownloadGrant && (r.RegistryTokenGrant || r.DownloadGrantTTL != 0):
+		return fmt.Errorf("%q: route %q gives a registry token's request a grant or its grants a life without declaring the download grant (R-EP-023)", d.ID, r.Name)
 	case !r.DownloadGrant:
 		return nil
 	case r.Method != http.MethodGet || (r.Kind != Download && r.Kind != Computed):
 		return fmt.Errorf("%q: route %q (%s %s) declares the download grant, which only a GET of the kind download or computed can (R-EP-021)", d.ID, r.Name, r.Method, r.Kind)
 	case d.RegistryRoot:
-		return fmt.Errorf("%q: route %q declares the download grant in a format of the registry root (R-EP-021)", d.ID, r.Name)
+		return fmt.Errorf("%q: route %q declares the download grant in a format of the registry root (R-EP-021, R-EP-023)", d.ID, r.Name)
+	case r.DownloadGrantTTL < 0 || r.DownloadGrantTTL > MaxDownloadGrantTTL:
+		return fmt.Errorf("%q: route %q gives its grants a life of %s, which is not between 0 and %s (R-EP-023)", d.ID, r.Name, r.DownloadGrantTTL, MaxDownloadGrantTTL)
+	case r.RegistryTokenGrant && (!d.BoundRegistry || !IsBoundRegistryRoute(r)):
+		return fmt.Errorf("%q: route %q gives a registry token's request a grant, but no registry token reaches it: only a route below v2/ of a format that declares BoundRegistry is served below /v2/ (R-EP-023)", d.ID, r.Name)
 	}
 	return nil
 }

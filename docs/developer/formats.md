@@ -51,7 +51,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 |---|---|
 | [formats.go](../../internal/formats/formats.go) | `ContractVersion`, the aliases and constants, `Format`, `Descriptor`, `Register` / `Validate` / `CatalogEntry`, `Lookup`, `List`, `Descriptors`, the optional capabilities (`ItemsRestorer`, `Capabilities`, `CapabilitiesOf`, `CapabilitiesFor`; the remote adapter's `Discoverer`, `FillInspector` and `FillStreamer` are declared in remote.go) |
 | [scope.go](../../internal/formats/scope.go) | The repositories a request may name: `ServeRoute` puts them in the handler's context, `RepositoryAllowed` is the check of the stores and the package writer (Q-ARCH-260) |
-| [route.go](../../internal/formats/route.go) | `Route` (with `ClientDigest`, whether every client checks the route's body against a digest, R-STOR-071, and `DownloadGrant`, whether the route's URLs take a download grant, R-EP-021), `RouteKind`, `Params`, `Template`, `MatchRoutes`, `Request`, `Refusal` (`WithRefusal`, `RefusalFrom`), `EndpointFacts`, `Target`, `PathKind`, `PathInfo` |
+| [route.go](../../internal/formats/route.go) | `Route` (with `ClientDigest`, whether every client checks the route's body against a digest, R-STOR-071, `DownloadGrant`, whether the route's URLs take a download grant, R-EP-021, and `RegistryTokenGrant` and `DownloadGrantTTL`, a registry token's grant and the grants' life, R-EP-023), `RouteKind`, `Params`, `Template`, `MatchRoutes`, `Request`, `Refusal` (`WithRefusal`, `RefusalFrom`), `EndpointFacts`, `Target`, `PathKind`, `PathInfo` |
 | [host.go](../../internal/formats/host.go) | `Host` (with `PathsAllowed`, the listing form of `Authorize` for many paths, ADR-174, and `DownloadGrants`, ADR-340) and its parts: `Ingestor`, `ItemStore`, `PackageStore`, `LinkBuilder`, `RenditionCache` |
 | [grants.go](../../internal/formats/grants.go) | `DownloadGrants` (`URL(rq, rawURL)`: the absolute URL with a grant for the request's token, or unchanged where the request has none to give) and `NoDownloadGrants` (R-EP-021) |
 | [hooks.go](../../internal/formats/hooks.go) | The storage-hook types: `RepoRef`, `ItemRef`, `CommitEvent`, `ItemsEvent`, `Inspection`, `PackageWriter`, `OwnershipWrite` |
@@ -444,6 +444,7 @@ A client that calls `/v2/<name>/…` on the host of a name and has no setting fo
 | declares `BoundRegistry` (refused on the registry root's format) | `Dispatcher.RegistryBinding` reads the binding once and names the format that serves `/v2/` there ([registry_target.go](../../internal/api/dispatch/registry_target.go)) |
 | has GET routes whose templates start `/v2/` (`formats.IsBoundRegistryRoute`; `Validate` refuses the fact without one) | serves `/v2/<rest>` on the bound host through the route of `v2/<rest>`, repository fixed; `/v2/`, `/v2/_catalog` (empty) and `/v2/_token` stay the core's |
 | names a name by `PackageDocumentPath` and its route's `PackageParam` | the token service reads a scope's name in the bound repository; the enforcement point knows the routes (`registry.BoundRegistryRoutes`) and maps each action to a token action ([formats/oci.md](../spec/formats/oci.md) R-OCI-043) |
+| sets `DownloadGrant`, `RegistryTokenGrant` and a `DownloadGrantTTL` on a route below `v2/` whose URL a client reads without a credential | `Dispatcher.DownloadGrantRoute` answers the stage below `/v2/` by the same match; the registry token's request gets a grant of the credential it narrows ([R-EP-023](../spec/endpoints.md#r-ep-023--a-grant-for-a-registry-tokens-request-with-a-routes-own-life)) |
 
 The fixture `testformat.Registry` ([registry.go](../../internal/formats/formattest/testformat/registry.go)) declares it, so the platform's
 tests need no real format. A Bastion serves none of it yet ([H-3118](../spec/bastion.md#h-3118--a-bastion-does-not-serve-ollamas-bound-v2)).
@@ -494,12 +495,14 @@ sequenceDiagram
 |---|---|
 | A route takes a grant only where it sets `DownloadGrant: true`; a grant elsewhere is `401 invalid_grant` | `formats.Route.DownloadGrant` ([route.go](../../internal/formats/route.go)), `Dispatcher.DownloadGrantRoute` |
 | Only a `GET` of the kind `Download` or `Computed`, and no route of a format whose `RegistryRoot` is set | `Register` (`checkDownloadGrant`, [formats.go](../../internal/formats/formats.go)) |
-| `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, registry token, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
+| `DownloadGrantTTL` gives the grants of the route's answers their life, at most 24 hours; `RegistryTokenGrant` gives a registry token's request a grant for its own path, naming the credential the token narrows, only on a route below `v2/` of a format that declares `BoundRegistry` (R-EP-023) | `checkDownloadGrant` |
+| `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, a registry token where the route does not declare it, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
 | The in-memory host returns the URL unchanged unless `HostOptions.Grants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
 
 Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.file`, the three URLs of a provider's download answer
 ([handlers.go](../../internal/formats/terraform/handlers.go) `download`, [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go) `providerDownload`). The mechanism's own test format is in
-[grant_test.go](../../internal/api/dispatch/grant_test.go).
+[grant_test.go](../../internal/api/dispatch/grant_test.go); a registry token's grant is declared by the fixture `testformat.Registry`'s blob
+([registry.go](../../internal/formats/formattest/testformat/registry.go)).
 
 ## Wiring
 

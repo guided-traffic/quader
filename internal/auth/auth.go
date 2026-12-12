@@ -76,6 +76,9 @@ type Credential struct {
 	// and Scope are those of the quader token it was issued for (nothing for an anonymous one), and ExpiresAt is the registry
 	// token's expiry.
 	Registry *registrytoken.Grant
+	// NarrowedExpiresAt is, with a registry token, the expiry of the quader token it was issued for: the bound of a download grant
+	// its request gets (endpoints.md R-EP-023). Nil when that token does not expire, and for every other credential.
+	NarrowedExpiresAt *time.Time
 	// ScanID is the scan's ID of a scan token (R-OCI-037), for the request log; empty for every other credential.
 	ScanID string
 	// Blob is what a blob token reaches (malware-scanning.md R-MAL-006): one repository and one blob. Nil for every other credential.

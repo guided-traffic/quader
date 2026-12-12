@@ -15,7 +15,7 @@ const RegistryID formats.ID = "testreg"
 // Registry is a fixture format that declares catalog.Facts.BoundRegistry (endpoints.md R-EP-022): its clients address a repository
 // by a host bound to it and call /v2/<namespace>/<model>/… there, so the platform's bound /v2/, its token service and its enforcement
 // point are tested without the format that needs them. A name is two segments of lower-case letters, digits, '.', '_' and '-'. It
-// has a manifest read, a manifest write and a blob read; every handler records the request it was handed in Seen and answers 204.
+// has a manifest read, a manifest write and a blob read whose URL carries a grant (R-EP-023); every handler records the request it was handed in Seen and answers 204.
 type Registry struct {
 	formats.Base
 	// Seen collects the requests the handlers were handed; nil collects nothing.
@@ -50,6 +50,9 @@ func (g Registry) Routes() []formats.Route {
 			Name: "testreg.blob.get", Method: http.MethodGet, Template: "/v2/{namespace}/{model}/blobs/{reference}",
 			Examples: []string{"v2/ns/m/blobs/sha256:00"}, Match: registryMatch("blobs"), PackageParam: "name",
 			Action: formats.ActionRead, Kind: formats.Download, Handler: g.record,
+			// A blob's URL carries a grant of the registry token's request for a day (R-EP-023), as a client that reads it in parts
+			// without a credential needs.
+			DownloadGrant: true, RegistryTokenGrant: true, DownloadGrantTTL: formats.MaxDownloadGrantTTL,
 		},
 	}
 }

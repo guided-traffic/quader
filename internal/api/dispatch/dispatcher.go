@@ -88,6 +88,9 @@ type Dispatcher struct {
 	bound map[string]formats.Format
 	// granted holds the IDs of the formats with a route that declares the download grant ([Dispatcher.DownloadGrantRoute]).
 	granted map[string]bool
+	// grantedBelowV2 says that a format that declares BoundRegistry has a route below v2/ that declares the download grant
+	// (R-EP-023): only then does [Dispatcher.DownloadGrantRoute] read the match below /v2/.
+	grantedBelowV2 bool
 	// registries maps the ID of each format that serves /v2/ on a host bound to one of its repositories to that format: the
 	// registry root's (R-OCI-029) and every one that declares catalog.Facts.BoundRegistry (R-EP-022), as registered, without
 	// the challenge wrapper ([Dispatcher.RegistryBinding], registry_target.go).
@@ -120,6 +123,11 @@ func New(o Options) (*Dispatcher, error) {
 		routes := f.Routes()
 		if len(routes) > 0 && (f.Descriptor().RegistryRoot || f.Descriptor().BoundRegistry) {
 			d.registries[string(f.Descriptor().ID)] = f
+		}
+		if f.Descriptor().BoundRegistry {
+			d.grantedBelowV2 = d.grantedBelowV2 || slices.ContainsFunc(routes, func(r formats.Route) bool {
+				return r.DownloadGrant && formats.IsBoundRegistryRoute(&r)
+			})
 		}
 		if len(routes) == 0 || f.Descriptor().RegistryRoot {
 			continue
@@ -170,10 +178,25 @@ func (d *Dispatcher) HubTokenSpellingRoute(r *http.Request) bool {
 // DownloadGrantRoute reports whether the request reaches a route that declares [formats.Route.DownloadGrant] (endpoints.md R-EP-021,
 // ADR-340): a route whose URLs a client fetches without its credential. The authentication stage asks it to know where a download grant
 // in the query is a credential, with the same match as [Dispatcher.APIKeyRoute], so the stage and the dispatcher agree on the route. A
-// format without such a route costs a map lookup.
+// format without such a route costs a map lookup. Below /v2/ the match is the registry root's (registryMatch), which serves a bound
+// format's route there (R-EP-022, R-EP-023); it reads the host's binding only when such a format declares a grant below v2/.
 func (d *Dispatcher) DownloadGrantRoute(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.EscapedPath(), "/v2/") {
+		if !d.grantedBelowV2 || !servedHere(r) {
+			return false
+		}
+		m, err := d.registryMatch(r)
+		return err == nil && m.route != nil && m.route.DownloadGrant
+	}
 	route := d.matchedRoute(r, d.granted)
 	return route != nil && route.DownloadGrant
+}
+
+// servedHere reports whether the request's endpoint serves packages and the route family of its path (R-EP-005); without an endpoint
+// in the context, it does.
+func servedHere(r *http.Request) bool {
+	ep := httpserver.EndpointFrom(r.Context())
+	return ep == nil || (ep.Serves(config.SurfacePackages) && ep.Serves(httpserver.FamilyOfPath(r.URL.Path)))
 }
 
 // matchedRoute is the route the request reaches, or nil: the dispatcher's own match, which the stage asks before the dispatcher runs.
@@ -187,8 +210,7 @@ func (d *Dispatcher) matchedRoute(r *http.Request, flagged map[string]bool) *for
 		return nil
 	}
 	rest := addr.Rest
-	if ep := httpserver.EndpointFrom(r.Context()); ep != nil &&
-		(!ep.Serves(config.SurfacePackages) || !ep.Serves(httpserver.FamilyOfPath(r.URL.Path))) {
+	if !servedHere(r) {
 		return nil
 	}
 	if strings.HasPrefix(rest, "/") {

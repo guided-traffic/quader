@@ -108,3 +108,74 @@ func TestR_EP_021_ARequestNoTokenAuthenticatedGetsTheURLUnchanged(t *testing.T) 
 		t.Error("a relative URL got a grant")
 	}
 }
+
+// TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife: on a route that declares RegistryTokenGrant, a request a registry token
+// authenticated gets a grant for its own path that names the credential the token narrows (an Ollama key here) and lives as long as the
+// route says, capped by that credential's expiry, not by the registry token's minutes; a route without the declaration, an anonymous
+// registry token and a scan token get none, and a grant for another path is the format's error. A token's own request gets the route's
+// life too.
+func TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	s := grantSigner(t, now)
+	h := &Host{o: Options{Grants: s}}
+	const blob = "https://models.example.com/v2/library/llama/blobs/sha256:0a"
+	declaring := &formats.Route{DownloadGrant: true, RegistryTokenGrant: true, DownloadGrantTTL: 24 * time.Hour}
+	at := func(p caller.Principal, route *formats.Route) *formats.Request {
+		r := httptest.NewRequest("GET", "/v2/library/llama/blobs/sha256:0a", nil)
+		return &formats.Request{Request: r.WithContext(caller.WithPrincipal(r.Context(), p)), Route: route}
+	}
+	registry := func(narrowedExpires *time.Time) caller.Principal {
+		p := tokenCaller(caller.MethodBearer, caller.TokenOLK, nil)
+		minutes := now.Add(5 * time.Minute)
+		p.Credential.ExpiresAt = &minutes // the registry token's own expiry
+		p.Credential.Registry = &caller.RegistryGrant{NarrowedExpiresAt: narrowedExpires}
+		return p
+	}
+	expOf := func(t *testing.T, got string) string {
+		t.Helper()
+		u, _ := url.Parse(got)
+		id, err := s.Verify(u.Hostname(), u.EscapedPath(), u.RawQuery)
+		if err != nil || id != "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20" {
+			t.Fatalf("the stage's check of %s: %q %v", got, id, err)
+		}
+		return u.Query().Get(downloadgrant.ParamExpires)
+	}
+
+	got, err := h.DownloadGrants().URL(at(registry(nil), declaring), blob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exp := expOf(t, got); exp != "1796990400" { // now + 24 h
+		t.Fatalf("a key that does not expire: qdr_exp %s, want the route's day", exp)
+	}
+	keyEnds := now.Add(2 * time.Hour)
+	got, _ = h.DownloadGrants().URL(at(registry(&keyEnds), declaring), blob)
+	if exp := expOf(t, got); exp != "1796911200" { // now + 2 h
+		t.Fatalf("a key that expires in two hours: qdr_exp %s", exp)
+	}
+	got, _ = h.DownloadGrants().URL(at(tokenCaller(caller.MethodBearer, caller.TokenPAT, nil), declaring), blob)
+	if exp := expOf(t, got); exp != "1796990400" {
+		t.Fatalf("a PAT's own request on the route: qdr_exp %s, want the route's day", exp)
+	}
+
+	anonymous := caller.AnonymousPrincipal()
+	anonymous.Credential = caller.Credential{Method: caller.MethodBearer, Registry: &caller.RegistryGrant{}}
+	scan := registry(nil)
+	scan.Credential.Registry.Digest = "sha256:0a"
+	for name, c := range map[string]struct {
+		p     caller.Principal
+		route *formats.Route
+	}{
+		"a route without RegistryTokenGrant": {registry(nil), &formats.Route{DownloadGrant: true}},
+		"a request without a route":          {registry(nil), nil},
+		"an anonymous registry token":        {anonymous, declaring},
+		"a scan token":                       {scan, declaring},
+	} {
+		if got, err := h.DownloadGrants().URL(at(c.p, c.route), blob); err != nil || got != blob {
+			t.Errorf("%s: %q %v, want the URL unchanged", name, got, err)
+		}
+	}
+	if _, err := h.DownloadGrants().URL(at(registry(nil), declaring), "https://models.example.com/v2/library/other/blobs/sha256:0a"); err == nil {
+		t.Error("a registry token's request got a grant for another path")
+	}
+}

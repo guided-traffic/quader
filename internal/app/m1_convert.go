@@ -1,6 +1,8 @@
 package app
 
 import (
+	"time"
+
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
@@ -14,7 +16,7 @@ import (
 // sessions only where the surface holds ui, the accepted token types, whether
 // only tokens bound to the endpoint pass, and whether a request without a
 // credential may become anonymous. The defaults are those of R-EP-001: the
-// default endpoint accepts sessions, PATs, SATs and CI tokens, unbound, and
+// default endpoint accepts sessions, PATs, SATs, CI tokens, links and Ollama keys, unbound, and
 // defers to R-AUTH-037; a further endpoint accepts only SATs bound to it and no
 // anonymous request (Q-EP-10). Configuration validation refuses an empty list
 // of token types, which the stage would read as no restriction.
@@ -45,7 +47,7 @@ func principalFromResult(r auth.Result) caller.Principal {
 		if r.Credential.Registry != nil {
 			// An anonymous registry token: anonymous, with its grant as a further ceiling (R-OCI-005).
 			p.Credential = caller.Credential{
-				Method: caller.AuthMethod(r.Credential.Method), ExpiresAt: r.Credential.ExpiresAt, Registry: registryGrant(r.Credential.Registry),
+				Method: caller.AuthMethod(r.Credential.Method), ExpiresAt: r.Credential.ExpiresAt, Registry: registryGrant(r.Credential.Registry, nil),
 			}
 		}
 		return p
@@ -68,7 +70,7 @@ func principalFromResult(r auth.Result) caller.Principal {
 			TechnicalTokenID: r.Credential.TechnicalTokenID,
 			BasicUsername:    r.Credential.BasicUsername,
 			Scope:            r.Credential.Scope,
-			Registry:         registryGrant(r.Credential.Registry),
+			Registry:         registryGrant(r.Credential.Registry, r.Credential.NarrowedExpiresAt),
 			// The scan's ID of a scan token, for the request log of the scan listener (R-OCI-037).
 			ScanID: r.Credential.ScanID,
 		},
@@ -119,11 +121,11 @@ func linkCreator(c *auth.LinkCreator) *caller.LinkCreator {
 }
 
 // registryGrant converts the grant of a registry token to the edge's value (R-OCI-005); nil stays nil.
-func registryGrant(g *registrytoken.Grant) *caller.RegistryGrant {
+func registryGrant(g *registrytoken.Grant, narrowedExpires *time.Time) *caller.RegistryGrant {
 	if g == nil {
 		return nil
 	}
-	out := &caller.RegistryGrant{Catalog: g.Catalog, Digest: g.Digest}
+	out := &caller.RegistryGrant{Catalog: g.Catalog, Digest: g.Digest, NarrowedExpiresAt: narrowedExpires}
 	for _, e := range g.Entries {
 		out.Entries = append(out.Entries, caller.RegistryEntry{
 			Repo: e.Repo, Name: e.Name,

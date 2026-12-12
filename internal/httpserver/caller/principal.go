@@ -228,6 +228,10 @@ type RegistryGrant struct {
 	// the enforcement point admits that manifest by its digest and the blobs of the
 	// entry's name, nothing else. Empty for a client's registry token.
 	Digest string
+	// NarrowedExpiresAt is the expiry of the Quader credential the token was issued for (Credential.TokenID): the bound of the
+	// download grant a request of it gets on a route that declares one (endpoints.md R-EP-023). Nil when that credential does not
+	// expire and for an anonymous token.
+	NarrowedExpiresAt *time.Time
 }
 
 // RegistryEntry is one entry of a [RegistryGrant]: the repository and the image

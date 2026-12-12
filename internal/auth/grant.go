@@ -26,9 +26,11 @@ type IDValidator interface {
 	CheckID(ctx context.Context, id string, req token.Request) (token.Info, error)
 }
 
-// grantable reports whether a grant may name a token of the type: the tokens of R-AUTH-022 a client presents to a registry's API.
+// grantable reports whether a grant may name a token of the type: the tokens of R-AUTH-022 a client presents to a registry's API, and
+// an Ollama key, which a registry token's request on a route that declares it names (R-EP-023). The MAC binds a grant to the path it
+// was minted for, so an Ollama key's grant stands only where such a route minted it.
 func grantable(t token.Type) bool {
-	return t == token.TypePAT || t == token.TypeSAT || t == token.TypeCIT
+	return t == token.TypePAT || t == token.TypeSAT || t == token.TypeCIT || t == token.TypeOLK
 }
 
 // byGrant authenticates a request whose query carries a download grant and no Authorization header (R-EP-021). On a route that does

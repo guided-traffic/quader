@@ -42,7 +42,7 @@ func TestTheRegistryGrantCrossesTheSeam(t *testing.T) {
 			t.Fatal("a request without a credential carries a grant")
 		}
 		var none *registrytoken.Grant
-		if registryGrant(none) != nil {
+		if registryGrant(none, nil) != nil {
 			t.Fatal("a nil grant converted to one")
 		}
 	})

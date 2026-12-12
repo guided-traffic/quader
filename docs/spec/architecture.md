@@ -1669,6 +1669,8 @@ type Route struct {
 	TokenScheme bool  // the route accepts "Authorization: Token <quader token>", the scheme the Galaxy clients send (R-ANS-006); examined only there, from the dispatcher's own match (Q-ANS-4, ADR-191)
 	HubTokenSpelling bool // the route reads a Quader token in the Hugging Face Hub's spelling, hf_qdr<type><rest> (R-AUTH-022, R-HF-009); mapped back only there, from the dispatcher's own match (ADR-368)
 	DownloadGrant bool // a client fetches the route's URLs without its credential, so the format puts the request's download grant on them (Host.DownloadGrants, endpoints.md R-EP-021, ADR-340); the stage accepts a grant only there, from the dispatcher's own match; Register requires a GET of the kind Download or Computed outside the registry root
+	RegistryTokenGrant bool // with DownloadGrant: a registry token's request gets a grant for its own path, naming the credential the token narrows (endpoints.md R-EP-023, ADR-383); Register requires a route below "v2/" of a format that declares BoundRegistry
+	DownloadGrantTTL time.Duration // with DownloadGrant: the life of the grants the route's answers mint, at most MaxDownloadGrantTTL (24 h), never past the credential's expiry; zero is server.download_grant_ttl (R-EP-023)
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
@@ -2420,7 +2422,9 @@ func NoCommandLineLogins() CommandLineLogins
 
 // DownloadGrants puts the download grant of endpoints.md R-EP-021 on a URL of a route that declares Route.DownloadGrant (ADR-340): the
 // grant of the token that authenticated rq (a PAT, a SAT or a CI token through Authorization or the API-key header), bound to the URL's
-// host and path. Every other request gets rawURL unchanged; a URL that is not absolute is an error.
+// host and path, living as long as rq's route says (Route.DownloadGrantTTL). On a route that declares Route.RegistryTokenGrant a
+// registry token's request gets the grant of the credential the token narrows, for its own path only (R-EP-023). Every other request
+// gets rawURL unchanged; a URL that is not absolute is an error.
 type DownloadGrants interface {
 	URL(rq *Request, rawURL string) (string, error)
 }
@@ -3202,6 +3206,9 @@ type UploadSession struct {
 // "v2/" of its protocol base path (formats.IsBoundRegistryRoute(*Route) bool) the dispatcher serves below "/v2/" on a host bound to one
 // of its repositories; Facts.BoundPrefixes() derives "/v2/" for it. The catalog refuses it on the format of RegistryRoot, formats.Validate
 // on a format without a GET route below "v2/". It is an addition: ContractVersion stays 21.
+// Route also gains RegistryTokenGrant and DownloadGrantTTL, with the constant MaxDownloadGrantTTL (24 h) (ADR-383, endpoints.md R-EP-023,
+// Q-EP-109, Q-EP-110). formats.Validate refuses either without DownloadGrant, a life outside 0 to MaxDownloadGrantTTL, and
+// RegistryTokenGrant outside a route below "v2/" of a format that declares BoundRegistry. It is an addition: ContractVersion stays 21.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)

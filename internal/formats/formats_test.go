@@ -489,6 +489,46 @@ func TestR_EP_021_RegisterTakesTheDownloadGrantOnlyOnARead(t *testing.T) {
 	})
 }
 
+// TestR_EP_023_RegisterHoldsARoutesOwnGrantToItsRules: a registry token's grant and a route's own life need the download grant, a life
+// lies between 0 and 24 hours, and a registry token's grant stands only where a registry token arrives, a route below v2/ of a format
+// that declares BoundRegistry; the registry root's format declares neither.
+func TestR_EP_023_RegisterHoldsARoutesOwnGrantToItsRules(t *testing.T) {
+	blob := func(edit func(*Route)) Route {
+		r := route("blob.get", http.MethodGet, "/v2/{name}/blobs/{digest}", "v2/a/blobs/d")
+		r.DownloadGrant, r.RegistryTokenGrant, r.DownloadGrantTTL = true, true, MaxDownloadGrantTTL
+		edit(&r)
+		return r
+	}
+	bound := func(id string, r ...Route) fake {
+		d := valid(id)
+		d.ProtocolBasePath, d.BoundRegistry = "/api/"+id+"/{project}/{key}/", true
+		return fake{d: d, routes: r}
+	}
+	if err := Validate(bound("probe-reg-grant", blob(func(*Route) {}))); err != nil {
+		t.Fatalf("a bound registry's blob with both: %v", err)
+	}
+	root := valid("probe-reg-grant-root")
+	root.RegistryRoot, root.ProtocolBasePath = true, "/v2/{project}/{key}/"
+	unbound := bound("probe-reg-grant-unbound", blob(func(*Route) {}))
+	unbound.d.BoundRegistry = false
+	for name, c := range map[string]struct {
+		f    fake
+		want string
+	}{
+		"a registry token's grant without the download grant": {bound("probe-reg-grant-a", blob(func(r *Route) { r.DownloadGrant, r.DownloadGrantTTL = false, 0 })), "without declaring the download grant"},
+		"a life without the download grant":                   {bound("probe-reg-grant-b", blob(func(r *Route) { r.DownloadGrant, r.RegistryTokenGrant = false, false })), "without declaring the download grant"},
+		"a life above 24 hours":                               {bound("probe-reg-grant-c", blob(func(r *Route) { r.DownloadGrantTTL = MaxDownloadGrantTTL + time.Second })), "not between 0 and 24h0m0s"},
+		"a negative life":                                     {bound("probe-reg-grant-d", blob(func(r *Route) { r.DownloadGrantTTL = -time.Second })), "not between 0"},
+		"a route outside v2/":                                 {bound("probe-reg-grant-e", route("manifest.get", http.MethodGet, "/v2/{name}/manifests/{reference}", "v2/a/manifests/r"), blob(func(r *Route) { r.Template, r.Examples = "/{name}/blobs/{digest}", []string{"a/blobs/d"} })), "no registry token reaches it"},
+		"a format that serves no /v2/":                        {unbound, "no registry token reaches it"},
+		"the registry root's format":                          {fake{d: root, routes: []Route{blob(func(r *Route) { r.Template, r.Examples = "/{name}/blobs/{digest}", []string{"a/blobs/d"} })}}, "registry root"},
+	} {
+		if err := Validate(c.f); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: Validate = %v, want it to say %q", name, err, c.want)
+		}
+	}
+}
+
 // TestR_ARCH_010_RegisterChecksTheDataPort: a data port is an interface type.
 func TestR_ARCH_010_RegisterChecksTheDataPort(t *testing.T) {
 	d := valid("probe-port")

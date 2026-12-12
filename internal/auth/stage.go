@@ -702,7 +702,7 @@ func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, 
 		// compared too, because a cache hit does not compare it and the endpoint's token types were decided on the claim.
 		return reject("binding_mismatch")
 	}
-	return s.accept(r, ep, info, Credential{Method: MethodBearer, ExpiresAt: &expires, Registry: &grant}, reject)
+	return s.accept(r, ep, info, Credential{Method: MethodBearer, ExpiresAt: &expires, Registry: &grant, NarrowedExpiresAt: info.ExpiresAt}, reject)
 }
 
 // tokenRequest is the request's source and failed-credential throttle as the token service's validation takes them.

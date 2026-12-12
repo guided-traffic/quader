@@ -113,3 +113,43 @@ func TestR_EP_022_TheV2OfABoundHostIsItsRepositorysFormats(t *testing.T) {
 		}
 	})
 }
+
+// TestR_EP_023_TheStagesGrantMatchCoversTheBoundV2: the authentication stage's question whether a request reaches a route that declares
+// the download grant has the answer the dispatcher serves by below /v2/: yes for the bound format's blob on its host, no for its
+// manifest, for the path on an unbound host and on a host bound to a repository of the registry root's format, and no for the core
+// routes.
+func TestR_EP_023_TheStagesGrantMatchCoversTheBoundV2(t *testing.T) {
+	reg, oci := qname.Repo{Project: "ai", Key: "models"}, qname.Repo{Project: "web", Key: "oci"}
+	repos := &fakeRepos{byKey: map[qname.Repo]repository.Repository{
+		reg: {ID: "1", Name: reg, Class: repository.Local, Format: string(testformat.RegistryID)},
+		oci: {ID: "2", Name: oci, Class: repository.Local, Format: "rootprobe"},
+	}}
+	d, err := New(Options{
+		Host: fakeHost{}, Decider: &fakeDecider{}, Repos: repos,
+		Formats: func() []formats.Format { return []formats.Format{testformat.Registry{}, rootProbe{}} },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asks := func(path string, bound qname.Repo) bool {
+		r := httptest.NewRequestWithContext(httpserver.WithResolved(context.Background(), httpserver.RequestInfo{RootRepository: bound}),
+			http.MethodGet, path, nil)
+		return d.DownloadGrantRoute(r)
+	}
+	if !asks("/v2/ns/m/blobs/sha256:00", reg) {
+		t.Fatal("the bound format's blob is no grant route")
+	}
+	for name, c := range map[string]struct {
+		path  string
+		bound qname.Repo
+	}{
+		"its manifest":                  {"/v2/ns/m/manifests/1", reg},
+		"an unbound host":               {"/v2/ns/m/blobs/sha256:00", qname.Repo{}},
+		"a host of the registry root's": {"/v2/ns/m/blobs/sha256:00", oci},
+		"the token service":             {"/v2/_token", reg},
+	} {
+		if asks(c.path, c.bound) {
+			t.Errorf("%s: a grant route", name)
+		}
+	}
+}

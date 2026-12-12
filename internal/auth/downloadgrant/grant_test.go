@@ -57,7 +57,7 @@ func TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken(t *testing.T) {
 	now := t0
 	dir := t.TempDir()
 	s := signerAt(t, &now, "k1", keyFile(t, dir, "k1", 1))
-	q := s.Mint(host, archive, tokenID, nil)
+	q := s.Mint(host, archive, tokenID, 0, nil)
 	if !strings.HasPrefix(q, "qdr_exp=1796904300&qdr_tid="+tokenID+"&qdr_sig=v1.k1.") {
 		t.Fatalf("minted %q, want qdr_exp the minting time plus 300 s, the token and the signature of key k1", q)
 	}
@@ -108,12 +108,12 @@ func TestR_EP_021_TheExpiryIsTheLifetimeAndNeverAfterTheToken(t *testing.T) {
 	now := t0
 	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
 	soon := t0.Add(90*time.Second + 500*time.Millisecond)
-	q := s.Mint(host, archive, tokenID, &soon)
+	q := s.Mint(host, archive, tokenID, 0, &soon)
 	if !strings.HasPrefix(q, "qdr_exp=1796904090&") {
 		t.Fatalf("minted %q, want the token's expiry in whole seconds", q)
 	}
 	later := t0.Add(24 * time.Hour)
-	if q := s.Mint(host, archive, tokenID, &later); !strings.HasPrefix(q, "qdr_exp=1796904300&") {
+	if q := s.Mint(host, archive, tokenID, 0, &later); !strings.HasPrefix(q, "qdr_exp=1796904300&") {
 		t.Fatalf("minted %q, want the lifetime", q)
 	}
 	now = soon
@@ -128,12 +128,12 @@ func TestR_EP_021_AKeyRotationKeepsOutstandingGrants(t *testing.T) {
 	now := t0
 	dir := t.TempDir()
 	k1, k2 := keyFile(t, dir, "k1", 1), keyFile(t, dir, "k2.2026-12", 2)
-	q := signerAt(t, &now, "k1", k1, k2).Mint(host, archive, tokenID, nil)
+	q := signerAt(t, &now, "k1", k1, k2).Mint(host, archive, tokenID, 0, nil)
 	rotated := signerAt(t, &now, "k2.2026-12", k1, k2)
 	if _, err := rotated.Verify(host, archive, q); err != nil {
 		t.Fatalf("a grant of the old active key after the rotation: %v", err)
 	}
-	q2 := rotated.Mint(host, archive, tokenID, nil)
+	q2 := rotated.Mint(host, archive, tokenID, 0, nil)
 	if !strings.Contains(q2, "qdr_sig=v1.k2.2026-12.") {
 		t.Fatalf("minted %q, want the new active key, whose ID holds dots", q2)
 	}
@@ -149,7 +149,7 @@ func TestR_EP_021_AKeyRotationKeepsOutstandingGrants(t *testing.T) {
 func TestR_EP_021_AMalformedGrantIsRefused(t *testing.T) {
 	now := t0
 	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
-	q := s.Mint(host, archive, tokenID, nil)
+	q := s.Mint(host, archive, tokenID, 0, nil)
 	exp, _, _ := strings.Cut(q, "&")
 	for name, query := range map[string]string{
 		"R-EP-021 no signature":           exp + "&qdr_tid=" + tokenID,

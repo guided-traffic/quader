@@ -5,9 +5,11 @@ package formats
 // the token that authenticated the request, to the URL's host and to its path. Host.DownloadGrants returns it.
 type DownloadGrants interface {
 	// URL returns rawURL, an absolute URL the format built with Host.Links, with the grant's query qdr_exp, qdr_tid and qdr_sig
-	// appended. A request that a PAT, a SAT or a CI token authenticated through Authorization or the API-key header gets a grant; an
-	// anonymous request, a session, a client certificate, a registry token and a request that a grant authenticated get rawURL
-	// unchanged, so the client fetches it as it fetched the answer. A URL that is not absolute is an error.
+	// appended, living as long as the request's route says (Route.DownloadGrantTTL, R-EP-023). A request that a PAT, a SAT or a CI
+	// token authenticated through Authorization or the API-key header gets a grant. A registry token's request gets one on a route that
+	// declares Route.RegistryTokenGrant, naming the credential the token narrows, and only for the request's own path: another path is
+	// an error. An anonymous request, a session, a client certificate, a registry token elsewhere and a request that a grant
+	// authenticated get rawURL unchanged, so the client fetches it as it fetched the answer. A URL that is not absolute is an error.
 	URL(rq *Request, rawURL string) (string, error)
 }
 
