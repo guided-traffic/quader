@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package ollamalocal tests what only the integration stack shows of the local class of the Ollama format (formats/ollama.md): Ollama's
-// request sequences on a host bound to the repository, sent by the test's client of them (client_test.go): the token handshake it signs
+// request sequences on a host bound to the repository, sent by the client of them (test/ollamaclient): the token handshake it signs
 // with its server's key (R-OLL-006), the blob's Location whose grant authorizes the parts it reads without a credential (R-OLL-007), its
 // pushes through the bound host (R-OLL-008, R-OLL-009) and the session's bound (R-OLL-010); and the malware gate on a model's blobs
 // (R-OLL-017, R-MAL-045). The grammar, the reader, the hooks and the push sequences by path are the unit tests' and the kit's. Payloads of
@@ -9,9 +9,6 @@
 package ollamalocal
 
 import (
-	"crypto/ed25519"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
 	"os"
 	"strings"
@@ -22,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/ollamaclient"
 )
 
 func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
@@ -68,20 +66,9 @@ func newEnv(t *testing.T, environ ...string) *env {
 		`"base_url":"http://` + boundHost + `","hosts":["` + boundHost + `","` + publicHost + `"],"surface":["packages"],"exposure":"all",` +
 		`"auth":{"token_types":["pat","sat","olk"],"bound_tokens_only":false,"anonymous":true},` +
 		`"host_roots":{"` + boundHost + `":"` + project + `/` + private + `","` + publicHost + `":"` + project + `/` + public + `"}}}`})
-	e.key = serverKey(t, "alice's gpu server")
+	e.key = ollamaclient.ServerKey(t, "alice's gpu server")
 	e.keyID = e.register(e.alice, e.key)
 	return e
-}
-
-// serverKey is an Ollama server's key made from a phrase: `~/.ollama/id_ed25519` of a server.
-func serverKey(t *testing.T, phrase string) ssh.Signer {
-	t.Helper()
-	seed := sha256.Sum256([]byte(phrase))
-	s, err := ssh.NewSignerFromKey(ed25519.NewKeyFromSeed(seed[:]))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
 }
 
 // register adds the server's public key, the line of `~/.ollama/id_ed25519.pub`, as an Ollama key of the token's owner (R-AUTH-049) and
@@ -98,15 +85,9 @@ func (e *env) register(token string, key ssh.Signer) string {
 }
 
 // ollama is a client of Ollama's request sequences with the key, connected to the endpoint "ollama" whatever host a URL names.
-func (e *env) ollama(key ssh.Signer) *ollama {
-	return newOllama(e.t, e.rep.Addr(endpoint), key)
+func (e *env) ollama(key ssh.Signer) *ollamaclient.Client {
+	return ollamaclient.New(e.t, e.rep.Addr(endpoint), key)
 }
 
 // on is the base URL of a host of the endpoint "ollama", as Quader's links name it.
 func on(host string) string { return "http://" + host }
-
-// sha is the registry's digest of bytes, "sha256:<hex>".
-func sha(b []byte) string {
-	s := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(s[:])
-}
