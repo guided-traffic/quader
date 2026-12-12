@@ -1527,11 +1527,11 @@ read once from the records of the pipeline. A format's phase writes its row here
 | Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
 | Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
 | Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 0 | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
 | Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
 | Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
 | Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 0 | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
@@ -1546,8 +1546,10 @@ about 3.5 minutes ([section 33](#33-what-the-ollama-formats-e2e-leg-adds-ol-6-20
 
 The PyPI column (PY-2, 2026-12-12) is not in the mean either: the class local with its upload, measured on the development machine
 (`darwin/arm64`) [V]: the unit seconds of `go test -race -cover ./internal/formats/pypi/... ./internal/formatdata/pypi` (the format 3.0,
-its leaves 3.8), the kit's run of `TestR_PYPI_001_Conformance`, and the area `pypilocal` of [pypi.md](pypi.md#tests). It has no e2e leg,
-no nightly set and no screen yet; they come with its clients and its screens, estimated at about 9 minutes each by the format's plan [I].
+its leaves 3.8), the kit's run of `TestR_PYPI_001_Conformance`, and the area `pypilocal` of [pypi.md](pypi.md#tests). Its leg and its
+nightly set (PY-9) are `format-ollama`'s, the leg of the same shape, until a run on `main` writes their own; locally the set's step took
+79 s after a `make dev-up` of 4.6 minutes ([section 36](#36-what-the-pypi-formats-e2e-leg-adds-py-9-2026-12-12)). Its render rows are
+not counted yet.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -2035,3 +2037,23 @@ area `genericvirtual`. Measured once on the development machine (`darwin/arm64`,
 
 The area is the format's own and runs in shard d beside the other virtual areas: with 25 formats it stays one area of about 4 s, and no
 other format's leg or set gains anything [I]. Its npm member is a local repository filled by a `PUT`: no npm client and no npm stub.
+
+## 36. What the PyPI format's e2e leg adds (PY-9, 2026-12-12)
+
+The format's leg, its client image with four clients, the Python package index test upstream in the cluster and the nightly's
+`format-pypi`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other
+sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/pypistub` | `TestStubOfTheE2ESet`: the stub's configured hosts, its control API and its corpus | 0.01 s, the package 0.25 s [V] | two wheels of 1.2 KB built in code | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg, its paths, its pins, its job, its minutes in the lanes; the client image's fetches through `fetch.sh` | no new test; the package 33 to 40 s beside other sessions' runs, the format's share not separable [V] | none | the job `unit tests`: under a second [I] |
+| e2e, set `pypi` | `TestR_PYPI_019_PyPIClients` (the pins, the edge, a clean home), `TestR_PYPI_019_FourClients` (Twine, Poetry, uv, pip, one case each) | go test 26.3 and 23.8 s in two runs (the four cases 2 to 9 s each, the installation 2 to 3 s); the driver, the stub and the pod 30 s with the client image cached; the step 79 s, 109 s when the image was rebuilt [V] | the stub's two wheels and six files of 311 bytes to 1.2 KB, about 8 KB | no other leg: `e2e (pypi)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the client image, the step | locally about 6 minutes (`make dev-up` 4.6 minutes, the step 79 s) [V]; in CI about 9 min [I: `format-ollama`'s, the leg of the same shape] | the client image of 323 MB, never pushed | a push that changes the format: about 9 runner minutes [I] |
+| Client image | `quader-e2e-pypiclients-python`: pip, uv, Poetry and Twine of their pins and 53 pinned packages on the pinned Python 3.15 image, with the forwarder | 42 s with the base present [V]; in CI only when the key of the set `pypi` changes (a pin, the Dockerfile, the constraints, the scripts it mounts, the forwarder) [I: 1 to 2 min, the base of 54 MB compressed for `linux/amd64` as HF-5 measured it, and the four clients with their dependencies from pypi.org] | 323 MB kept | the job `clients images`, row `pypi`: a lookup of about a minute on a hit (the `huggingface` row 0.75 to 1.1 min [V]), only on a run whose leg runs |
+| Test upstream image | `quader-e2e-pypistub`: the stub as its own process, the corpus generated in code | 2 s to build [V], built by `e2e.sh` in the leg; its start with the client pod 13 s [V] | 9.4 MB | `e2e (pypi)` only |
+| Nightly, `format-pypi` | the same leg in lane 3 after `format-npm` | 9 min [I] in `nightlyMinutes` | as above | lane 3: 151 to 160 minutes, still below lane 1's 260 |
+
+With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image: the four clients
+share one image and one pod, so a fifth Python client adds a case and no image. What the upload, the pages, the remote and the virtual
+repository do between a client and the upstream is tested once, in process, in the format's three integration areas.

@@ -724,19 +724,28 @@ Acceptance criteria:
 ### R-PYPI-019 · pip, uv, Poetry and Twine
 Priority: **P1** · Covers: PKG-PYPI-022, PKG-PYPI-023, PKG-PYPI-024, PKG-PYPI-025
 
-Status: **Not built** (package PY-9 proves each difference on the kind cluster).
+Status: **Built** (PY-9): the four cases of `TestR_PYPI_019_FourClients` and the smoke test `TestR_PYPI_019_PyPIClients` in
+[pypi_test.go](../../../test/e2e/pypi_test.go), the image of [test/e2e/pypiclients](../../../test/e2e/pypiclients) with pip 26.3.1,
+uv 0.13.15, Poetry 2.5.3 and Twine 7.0.0 on Python 3.15 (`E2E_PYPICLIENTS_*` of [versions.env](../../../tools/versions.env)), the stub
+in the cluster from [deploy/dev/pypistub.yaml](../../../deploy/dev/pypistub.yaml), the leg `e2e (pypi)` and the nightly's `format-pypi`
+([e2e.md](../../developer/e2e.md#the-pypi-tests)).
 
-What each client does on the wire that no other does, and the one e2e case that shows it (R-PYPI-025):
+What each client does on the wire that no other does, and the one e2e case that shows it (R-PYPI-025). [V-e2e]: seen in runs of the set
+`pypi` with those releases on 2026-12-12; Twine's `--skip-existing` and uv's `--check-url` alone only in its first form, which the set no
+longer runs, and Twine's refusal also read in its `settings.py`.
 
 | Client | Installs | Publishes | Its own difference |
 |---|---|---|---|
-| pip | the index URL; JSON by `Accept` | — | sends the credential `.netrc` holds for the index's host, and asks its keyring only after a `401` [I]; checks the `#sha256=` fragment with `--require-hashes` |
-| uv | the index URL; JSON, and `.metadata` before a wheel | `uv publish --publish-url <repo>`, token as `__token__` | `--check-url <index>` reads the index to skip a file it holds |
-| Poetry | a source of priority `primary`; HTML | `poetry publish -r <name>` | parses the HTML page; its own multipart form |
-| Twine | — | `twine upload --repository-url <repo>` | sends all three digests; `--skip-existing` reads the `409` |
+| pip | the index URL; JSON by `Accept` | — | sends the credential `.netrc` holds for the index's host with its first request, no `401` before it [V-e2e]; with `--no-input` and no keyring the `401` ends it without a prompt [V-e2e]; installs with `--require-hashes` against the wheel's SHA-256 [V-e2e] and checks the `#sha256=` fragment |
+| uv | the index URL; JSON, and `.metadata` before a wheel: `uv lock` reads the core metadata and no wheel, `uv sync` the wheel once [V-e2e] | `uv publish --index <name>`, the index's `publish-url`; token as `__token__` | `--index <name>` reads the index as the check URL with the index's credential and skips a file it holds [V-e2e]; `--check-url <index>` alone reads it without a credential, takes the `401` and uploads again [V-e2e] |
+| Poetry | a source of priority `primary`; JSON: Poetry 2.5.3 sends `Accept: application/vnd.pypi.simple.v1+json, */*;q=0.1` (its `http_repository.py`) | `poetry publish -r <name>` | its own multipart form; installs through the virtual repository what it published into the deploy target [V-e2e] |
+| Twine | — | `twine upload -r <name>` (`~/.pypirc`) or `--repository-url <repo>` | sends all three digests; prints the `409` and Quader's text and stops [V-e2e]. Twine 7 refuses `--skip-existing` for any index but pypi.org's and test.pypi.org's before it sends a request [V-e2e] |
 
 - setuptools and distutils produce the wheels and sdists; their `setup.py upload` and `register` are not supported, as pypi.org no longer
   supports them [I]. Pipenv reads pip's index settings and is not a client of its own.
+- What the set showed corrects three facts of [Client behaviour](#client-behaviour-this-page-relies-on) marked [I]: Poetry asks for JSON,
+  not HTML; Twine's `--skip-existing` reads no `409` from an index other than pypi.org; uv's check URL needs the index's credential on a
+  private repository, which `--index <name>` gives it.
 
 Acceptance criteria: R-PYPI-025's e2e set.
 
@@ -885,7 +894,11 @@ Acceptance criteria:
 ### R-PYPI-025 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built** (PY-1 to PY-9): the unit and kit tiers and the three integration areas of [pypi.md](../../developer/pypi.md#tests),
+the counting stub [test/pypistub](../../../test/pypistub) in process and, as its own process with a control API, in the cluster
+([deploy/dev/pypistub.yaml](../../../deploy/dev/pypistub.yaml)); the e2e set `pypi` of R-PYPI-019 with the leg `e2e (pypi)` and the
+nightly's `format-pypi` ([e2e.md](../../developer/e2e.md#the-pypi-tests)). The snippets' unit cases come with R-PYPI-020 (PY-7), the
+attestations' with R-PYPI-026 to R-PYPI-030.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -895,14 +908,15 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-006, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 15 (14.4 measured with PY-3) |
 | Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, three host names), files of about 300 bytes | about 5 (4.6 measured with PY-8, one installation; the mirror's pass 0.27) |
 | Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 (4.4 measured with PY-5, one installation) |
-| e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019) | one image with pip, uv, Poetry and Twine; two wheels and an sdist of a few hundred bytes built in the image; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
+| e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019), and the image's smoke test | one image with pip, uv, Poetry and Twine; the stub's two wheels of 1.2 KB, six files of 311 bytes to 1.2 KB built in the test or by `poetry build`, about 8 KB in all; the stub as upstream | the set 26.3 and 23.8 s, its step 79 s (109 s with the client image rebuilt) in two runs [V, locally]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases**, each one thing no cheaper tier shows (Q-PYPI-21): (1) Twine uploads a wheel and an sdist to the local repository
-  and again with `--skip-existing` after the bytes changed (its form with three digests, its reading of the `409`); (2) Poetry publishes
-  through the virtual repository's deploy target and installs from the virtual repository by its HTML page; (3) uv publishes with
-  `--check-url` to the local repository and installs through the virtual repository over the remote (JSON, `.metadata` before the
-  wheel); (4) pip installs with `--require-hashes` from a private remote with the credential in `.netrc`, and an anonymous pip gets the `401`
-  with the challenge.
+  (its form with three digests) and again after the bytes changed: it prints the `409` and Quader's text and stops; (2) Poetry publishes
+  through the virtual repository into its deploy target and installs from the virtual repository; (3) uv publishes to the local
+  repository and skips, the second time, the file its check URL finds; it locks over the virtual repository and the remote from
+  `.metadata` alone and downloads the wheel only to install it; (4) pip installs with `--require-hashes` from a private remote with the
+  credential in `.netrc`, and an anonymous pip gets the `401` with the challenge. Where the clients differ from the plan's expectation
+  (Twine's `--skip-existing`, uv's check URL, Poetry's JSON) is R-PYPI-019's.
 - The set is `pypi`; it runs on a push only when PyPI's own code changes, and in the nightly as `format-pypi`. It loads one client image
   and no other format's.
 - The attestations' cases are R-PYPI-026 to R-PYPI-030's: about 1 unit second and about 6 integration seconds, no end-to-end case

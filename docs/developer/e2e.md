@@ -4835,6 +4835,103 @@ make e2e SET=ollama               # the stub, the pod and every TestR_OLL_021_..
 `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods. CI runs `ollama` as the job `e2e (ollama)` of Test and Release on
 every change that touches the format, and as `format-ollama` in lane 2 of the nightly; it does not hold Semantic Release back.
 
+## The PyPI tests
+
+The PyPI format ([R-PYPI-019](../spec/formats/pypi.md#r-pypi-019--pip-uv-poetry-and-twine),
+[R-PYPI-025](../spec/formats/pypi.md#r-pypi-025--test-suites-and-their-cost)) has a set of its own, `pypi`, with pip, uv, Poetry and
+Twine in one client pod. One installation per run holds three repositories: a local one, a remote whose upstream is the counting Python
+package index test upstream [test/pypistub](../../test/pypistub), and a virtual one over both whose deploy target is the local one. A
+service account reads and deploys on them (`pypi-*`); its token is every client's credential, as `__token__`. The repositories are private,
+so an anonymous request is answered `401`.
+
+`deploy/dev/e2e.sh` (marker `PY-9 pypi`, switch `QUADER_E2E_PYPISTUB=1` of the set) builds the stub (`make pypi-stub-image`), loads it
+into kind and starts it from [deploy/dev/pypistub.yaml](../../deploy/dev/pypistub.yaml): the index on `pypistub.<ns>.svc` and the host its
+pages name the files on, `pypistub-files.<ns>.svc`, as pypi.org names `files.pythonhosted.org`; both on 443 with one certificate of the dev
+CA. The remote reaches the files host as an extra host without the credential. The stub serves the two projects of its corpus
+([corpus.go](../../test/pypistub/corpus.go): `quader-e2e-uv` and `quader-e2e-pip`, one wheel each, built in code) and counts every request
+by kind, host and credential; its control API below `/-/stub/` reads and zeroes the counters behind the token of the Secret
+`quader-pypistub` and is never counted. Nothing of the set reaches pypi.org.
+
+```mermaid
+flowchart LR
+  C["pip, uv, Poetry, Twine<br/>(pod quader-e2e-pypi-python)"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> L["pypi-local"]
+  E --> V["pypi-all (virtual)"]
+  E --> R["pypi-remote"]
+  V -- "member, deploy target" --> L
+  V -- "member" --> R
+  R -- "pages" --> S["pypistub"]
+  R -- "files, .metadata,<br/>no credential" --> F["pypistub-files"]
+```
+
+What Quader served is read from `quader_http_requests_total` of every serving replica, by the format's route (the `handler` label:
+`pypi.upload`, `pypi.project.get`, `pypi.file.get`, `pypi.metadata.get`, …), method and status; what the stub received, from its control
+API; what a client wrote, from the files in its home. Each case writes the client's configuration in the form the setup snippets give
+([R-PYPI-020](../spec/formats/pypi.md#r-pypi-020--setup-snippets-and-guide-per-client)) into a home of its own; the token lives in a file of
+that home and no command line carries it. The set stays in the default profile.
+
+### The PyPI clients
+
+| Pin | Client |
+|---|---|
+| `E2E_PYPICLIENTS_PIP_VERSION` | pip 26.3.1 |
+| `E2E_PYPICLIENTS_UV_VERSION` | uv 0.13.15 |
+| `E2E_PYPICLIENTS_POETRY_VERSION` | Poetry 2.5.3 |
+| `E2E_PYPICLIENTS_TWINE_VERSION` | Twine 7.0.0 |
+
+All four run on `E2E_PYPICLIENTS_IMAGE`, Python 3.15 slim on Debian 13 by digest (the `hf` image's), the newest releases on 2026-12-12.
+Every other package of the image is pinned in [constraints.txt](../../test/e2e/pypiclients/constraints.txt) (53 packages), whose header
+gives the command that resolves it again. Renovate moves the four versions as PEP 440 versions in one pull request that waits for review
+(group "PyPI clients" of `renovate.json`); the base's tag never moves, only its digest. `make versions-check` runs
+[check-pins.mjs](../../test/e2e/pypiclients/check-pins.mjs) (the forms of the pins, the Renovate comment above each version, the
+constraints without the four clients, the build arguments without a default), and `TestR_PYPI_019_PyPIClients` compares each client's
+version with its pin.
+
+| Part | What it is |
+|---|---|
+| image | `make pypi-clients-image` runs [test/e2e/pypiclients/build.sh](../../test/e2e/pypiclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then the [Dockerfile](../../test/e2e/pypiclients/Dockerfile): pip of its pin, then uv, Poetry and Twine under the constraints, each install through `fetch.sh`; the build fails when `pip check` fails, when anything but the constraints is installed, or when a client prints another version. `quader-e2e-pypiclients-python:dev`, a test image, never pushed; 42 s on the development machine (`linux/arm64`) with the base present, 323 MB |
+| what the image adds | the forwarder, the entrypoint (it refuses to start without `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE`) and `quader-clean` ([clean.sh](../../test/e2e/pypiclients/clean.sh)): a command in a new home, so that no cache, configuration or credential of an earlier command reaches it. The environment switches off pip's version check and uv's Python downloads, and sets keyring's null backend: pip and Poetry find no keyring, as on a CI runner |
+| reach and trust | the forwarder listens on the edge's port on the pod's loopback and forwards to the in-cluster edge, so `https://localhost:<edge port>/api/pypi/…` works unchanged; `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` point at the mounted dev CA (pip's truststore and uv read the first, Poetry and Twine, which verify with requests, the second). Nothing is baked into the image |
+| pod | [deploy/dev/pypi-clients.yaml](../../deploy/dev/pypi-clients.yaml), rendered by `e2e.sh` (marker `PY-9 pypi`, `named_clients_up pypi`): the pod `quader-e2e-pypi-python` in the namespace `quader-e2e-pypi` (Pod Security `baseline`), on the control-plane node, no ServiceAccount token, no credential. The dev CA is the ConfigMap `quader-e2e-pypi-ca` |
+| tests | [pypi_test.go](../../test/e2e/pypi_test.go): `pyTry` and `pyMust` (a script through `kubectl exec`, in a clean home or a kept one), `pyHome` (a home of the case's own with its files, the token file and `.netrc` 0600), `pyServedNow` (the replicas' answers by route), `newPYEnv` (the service account, its token and the three repositories, read on every replica before a case starts) |
+
+### The PyPI tests
+
+| Test | What it proves |
+|---|---|
+| `TestR_PYPI_019_PyPIClients` | each client is the release its pin names, the pod reaches the edge's port with the edge's certificate verified, and every command starts in a clean home |
+| `TestR_PYPI_019_FourClients`, `R-PYPI-010 R-PYPI-019 twine …` | `twine upload -r quader` (`~/.pypirc`) of a wheel and an sdist to the local repository: two uploads answered 2xx, the files held with their SHA-256 and created by the service account. A wheel of the same name with other bytes: one `409`, Twine prints `409 Conflict` and Quader's `pypi_file_exists: …` and fails, the stored files unchanged. Twine 7 refuses `--skip-existing` for any index but pypi.org's and test.pypi.org's, so the case shows the `409` and its text |
+| `…`, `R-PYPI-017 R-PYPI-019 poetry …` | `poetry build` and `poetry publish -r quader` to the virtual repository: two uploads answered 2xx, both files in the local repository, created by the service account. Then `poetry source add --priority=primary` of the virtual repository's index and `poetry add`: the virtual repository serves the page and the wheel, and the installed module is the published one |
+| `…`, `R-PYPI-008 R-PYPI-019 uv …` | `uv publish --index quader` (the index's `publish-url`, its URL as the check URL with `UV_INDEX_QUADER_*`): one upload; again: no upload, the index page read, uv says it skips the file. `uv lock` over the virtual repository and the remote: the core metadata (`.metadata`) and no file; `uv sync`: the wheel once. The stub received the metadata and the wheel on its files host, without a credential |
+| `…`, `R-PYPI-013 R-PYPI-019 pip …` | `pip install --require-hashes` from the private remote with the token in `~/.netrc`: the page and the wheel answered with the credential at once, no `401`; the stub fetched the wheel once from its files host. Without `.netrc`, `pip download --no-input` ends on the `401`, and the challenge is `Basic realm="quader"` |
+
+Measured locally on `linux/arm64` on 2026-12-12 (`make e2e SET=pypi` on the worktree's own cluster after a `make dev-up` of 4 min 36 s,
+beside other sessions' runs) [V], two runs: the go test of the set 26.3 and 23.8 s: `TestR_PYPI_019_PyPIClients` 5.0 and 3.3 s,
+`TestR_PYPI_019_FourClients` 20.5 and 19.9 s (the installation 2.0 and 3.1 s; Twine 2.2 and 2.4 s, Poetry 9.1 and 7.7 s, uv 4.6 and 1.9 s,
+pip 2.6 and 4.8 s). The driver, the stub's image and start and the pod before the tests 30 s with the client image cached, 69 s when the
+first run rebuilt it after a change of its Dockerfile; the whole step 79 s, and 109 s with the rebuild. Data: the stub's two wheels of 1,162 and 1,172 bytes, and six files
+built in the test (Twine's wheel of 1,181 bytes and sdist of 311, the changed wheel of 1,180, uv's wheel of 1,183) or by `poetry build` (a
+wheel of 1,110 bytes and an sdist of 525), about 8 KB in all.
+
+What the upload, the pages, the remote and the virtual repository do between a client and the upstream (the form's checks, the
+negotiation, the merge, every refusal) is tested once, in process, at the integration tier
+([test/integration/pypilocal](../../test/integration/pypilocal), [pypiremote](../../test/integration/pypiremote),
+[pypivirtual](../../test/integration/pypivirtual)); the set shows only what each client does that no other does.
+
+### Running the PyPI clients
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=pypi-clients       # build the client image, start the pod, run TestR_PYPI_019_PyPIClients (the pod stays up)
+make e2e SET=pypi-clients-down  # remove the pod and its namespace
+make pypi-clients-image         # only build the image into the local Docker
+make e2e SET=pypi               # the stub, the pod and every TestR_PYPI_019_...
+```
+
+`QUADER_E2E_PYPI_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up pypi` of
+`e2e.sh`). CI runs `pypi` as the job `e2e (pypi)` of Test and Release on every change that touches the format's own files, and as
+`format-pypi` in lane 3 of the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
