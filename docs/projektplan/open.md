@@ -45,20 +45,27 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      repository takes uploads from Twine and through `/files/`), PY-P2 (a version is yanked with a reason through the API),
      PY-P3 (the yank's mark, banner, dialog and act on the version's page), PY-3 (a local repository's index pages in HTML and
      JSON, the reads and PyPI's yank), PY-6 (a version described from its core metadata, matched against advisories and its
-     Python's end of life; the default sync of osv.dev now also fetches `PyPI/all.zip`, 38.7 MB on 2026-12-12 against npm's 224 MB)
-     and PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
-     landed on 2026-12-12; PY-5 (the virtual) and PY-7 (the screens and the setup) **in work** since 2026-12-12; PY-8 (the mirror)
-     takes the next free slot. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     Python's end of life; the default sync of osv.dev now also fetches `PyPI/all.zip`, 38.7 MB on 2026-12-12 against npm's 224 MB),
+     PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
+     and PY-8 (a remote as a mirror of the projects its scope names or the upstream's list admits) landed on 2026-12-12; PY-5 (the
+     virtual) and PY-7 (the screens and the setup) **in work** since 2026-12-12; PY-10 (a wheel's core metadata stored ahead) and PY-9
+     (the e2e set, after PY-5) follow. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
      their requirements and packages, on the platform's signatures (rules.md §5), **in work** since 2026-12-12 (a planner).
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
-     F2 frees, HELM-P2 and HELM-1 first (they depend on nothing).
+     F2 frees, HELM-P2 and HELM-1 first (they depend on nothing); HELM-1 (names, versions, `Chart.yaml`, the index's writer)
+     **in work** since 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
-   by its runner's CPUs, so the order of its packages changed nothing and only less work shortens it. UT-1 (the heaviest unit tests made cheap, the top 15 of the unit job) **in work** since 2026-12-12.
+   by its runner's CPUs, so the order of its packages changed nothing and only less work shortens it. UT-1 landed on 2026-12-12: nine of the heaviest unit tests and packages cost about 1,067 → 274 CPU-s on the development
+   machine in the job's mode, no assertion weakened, each change held by a mutation that still fails ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time));
+   what the unit job gains in CI is derived (at most about 100 s of its window) until the next push's job measures it. Next levers,
+   not started: the coverage generator's one load shared across its subtests. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
+   detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
 
 ## 2 · Open work
 
