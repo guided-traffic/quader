@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -94,6 +95,20 @@ func buildScopes(m store.TrustMaterial, log *slog.Logger) *scopes {
 	}
 	slices.Sort(sc.projectIDs)
 	return sc
+}
+
+// anyIdentity is the identity of the shipped anchor sigstore-public: every identity of the public Sigstore.
+var anyIdentity = regexp.MustCompile(`.*`)
+
+// publicRootVerifies reports whether the public Sigstore root in use verifies the bundle of ev, whatever identity signed it: the record of
+// a signature invalid by publisher_mismatch alone that npm's attestations endpoint of a local repository reads (signatures.md R-SIG-084,
+// Q-SIG-455). Whether sigstore-public is switched on and whether a block matches the signer are read when the endpoint answers.
+func (sc *scopes) publicRootVerifies(ev *scheme.Evidence) bool {
+	if sc == nil || sc.inst == nil || sc.inst.PublicRoot == nil || ev == nil || ev.Sigstore == nil {
+		return false
+	}
+	j, err := sigstore.Judge(ev.Sigstore, sc.inst.PublicRoot, sigstore.Identity{Pattern: anyIdentity})
+	return err == nil && j.Known
 }
 
 // decision is what the trust step decided of one signature: its rows, or, for a no_key signature an anchor's key decided, its

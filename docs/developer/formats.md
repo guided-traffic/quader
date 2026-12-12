@@ -769,8 +769,9 @@ test of its own).
 
 The optional capabilities of the formats' wire behaviour of signatures ([signatures.md](signatures.md#package-3-built)), read by
 `CapabilitiesOf` like every other: `RemoteCaps.Signatures` (`formats.SignatureFetcher`, a remote adapter that fetches its signatures in the
-background: OCI, npm) and `Capabilities.SignatureCoverage` (`formats.SignatureCoverage`, a format whose signatures cover an index:
-Debian). `Host.Signatures()` answers what a format asks of the verdicts before it serves a signature (`formats.SignatureVerdicts`;
+background: OCI, npm), `Capabilities.SignatureCoverage` (`formats.SignatureCoverage`, a format whose signatures cover an index:
+Debian) and `Capabilities.SignaturePublishers` (`formats.SignaturePublishers`, a format whose publisher statement is in its own rows: npm's
+version `repository`, read after `Detect` in the recording transaction, ADR-445). `Host.Signatures()` answers what a format asks of the verdicts before it serves a signature (`formats.SignatureVerdicts`;
 `formats.NoSignatureVerdicts` until the trust step is wired), `Host.Signatures().CheckAttestations` checks an upload's attestations while
 it waits and writes the publisher statement from the uploading CI job (R-SIG-081, R-SIG-082; the kit's double is `formattest.Attestations`,
 [signatures.md](signatures.md#an-uploads-attestations-r-sig-081-to-r-sig-083)), and `Host.Signatures().Refuse` applies the gate per repository to a stored

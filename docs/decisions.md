@@ -6740,6 +6740,31 @@ the statement as a field of `SignatureLocator` (it describes the signature's cla
 
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-022, R-SIG-080, Q-SIG-457; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-445 · A format reads a candidate's publisher statement from its own rows
+
+**Status:** Decided by the development agent on 2026-12-12 in building package PY-P7
+([Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change))
+— it stands until the owner objects. Built. An addition to the frozen contract: `ContractVersion` stays 23.
+
+**Context.** ADR-441 has the detector hand a candidate's publisher statement. npm's statement is the version's `repository`, which is in
+the stored manifest of a local version, not in the provenance bundle a detector is handed; a detector reads only those bytes and runs
+no SQL (`SignatureAdapter.Detect`).
+
+**Decision.** The optional interface `formats.SignaturePublishers` (`Capabilities.SignaturePublishers`): after `Detect`, in the
+transaction that records the event's candidates, the core hands them to `Publishers` with the format's data port, which sets their
+`Publisher`. npm reads the repository member of the versions' stored manifests (`Store.Repositories`) for a local repository's
+provenance and normalizes it as npm writes it. `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A format whose detector hands its statement (PyPI) changes nothing. The read runs once per recorded event that names a
+provenance, one statement. A remote's npm attestations are held to nothing until its record of the stored document keeps the
+`repository` ([H-3318](security/artifact-signatures.md#h-3318--a-remotes-npm-provenance-is-not-held-to-the-packages-repository)).
+
+**Alternatives considered.** A reader of other stored documents in `SignatureEvent` (a change of PY-P5's file, and a local version has no
+stored document); the detector of the tarball reading its `package.json` (the stored manifest is the publish document's, and the bundle
+is committed after the tarball); a map the commit hook fills for the detector (lost to discovery, which detects without a commit).
+
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-084, Q-SIG-455; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -15697,7 +15722,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-452](spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits) | An upload's attestations are checked in the replica that serves the upload, while it waits | Decided by the development agent on 2026-12-12 | (a) In the serving replica, synchronously, through `SignatureVerdicts.CheckAttestations` | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-453](spec/signatures.md#q-sig-453--the-uploads-check-is-offline-and-needs-a-verified-log-entry) | The upload's check is offline and needs a verified log entry | Decided by the development agent on 2026-12-12 | (a) The public root in use and the anchors' roots; at least one transparency entry verified inside the bundle; no request | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-454](spec/signatures.md#q-sig-454--pep-740s-attestation-is-a-scheme-of-its-own-read-by-converting-it-into-a-sigstore-bundle) | PEP 740's attestation is a scheme of its own, read by converting it into a Sigstore bundle | Decided by the development agent on 2026-12-12 | (a) A scheme `pep740`, converted into a bundle of version 0.3 and checked by the verifier of `sigstore-bundle` | — |
-| [Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change) | npm's provenance is held to the package's repository, and what npm's clients get does not change | Decided by the development agent on 2026-12-12 | (a) Held at the check as PyPI's; the local endpoint keeps Q-SIG-35's rule, judged by the Sigstore steps alone | — |
+| [Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change) | npm's provenance is held to the package's repository, and what npm's clients get does not change | Decided by the development agent on 2026-12-12 | (a) Held at the check as PyPI's; the local endpoint keeps Q-SIG-35's rule, judged by the Sigstore steps alone | [ADR-445](#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |
 | [Q-SIG-456](spec/signatures.md#q-sig-456--the-details-name-a-publisher-in-words-and-keep-identities-and-digests-in-the-technical-details) | The details name a publisher in words and keep identities and digests in the technical details | Decided by the development agent on 2026-12-12 | (a) **Published from** "GitHub · acme/tools · workflow release.yml"; the certificate's identity, the log index and the statement's digest in the technical details | — |
 | [Q-SIG-457](spec/signatures.md#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key) | The publisher statement is part of its signature row's key | Decided by the development agent on 2026-12-12 | (a) `publisher` joins the row's unique key, `NULLS NOT DISTINCT` | [ADR-441](#adr-441--a-signature-candidate-carries-the-publisher-statement-its-format-keeps) |
 | [Q-SIG-459](spec/signatures.md#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked) | With signatures switched off, an upload's attestations are not checked | Decided by the development agent on 2026-12-12 | (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |

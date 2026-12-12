@@ -181,6 +181,10 @@ type Evidence struct {
 	Sigstore *SigstoreEvidence `json:"sigstore,omitempty"`
 	// Key is a keyless scheme's signature: a key of an anchor verifies it against signatures.signed_digest (Q-SIG-23).
 	Key *KeyEvidence `json:"key,omitempty"`
+	// PublicRoot is the job's record of a signature invalid by publisher_mismatch alone, whose Sigstore steps passed: the public Sigstore
+	// root in use verified its bundle (signatures.md R-SIG-084, Q-SIG-455). npm's attestations endpoint of a local repository serves such a
+	// bundle as it serves a valid one; no trust step reads it.
+	PublicRoot bool `json:"publicRoot,omitempty"`
 }
 
 // Timestamp is an RFC 3161 token that matched the signature it stamps.

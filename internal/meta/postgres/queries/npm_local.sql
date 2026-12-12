@@ -200,3 +200,12 @@ DELETE FROM npm_tombstones t
    AND t.repo_id = sqlc.arg(repo_id)::bigint AND t.name = sqlc.arg(name)::text AND t.version = pv.version
    AND t.integrity = nv.integrity;
 -- <<< M2 npm-read
+
+-- name: NPMVersionRepositories :many
+-- The repository member of the stored manifests of versions of a local repository (signatures.md R-SIG-084): the publisher statement a
+-- version's provenance is held to. '' for a manifest that names none; no row for a version without a stored manifest.
+SELECT p.name::text AS name, pv.version::text AS version, COALESCE((nv.manifest -> 'repository')::text, '')::text AS repository
+  FROM generate_series(1, cardinality(sqlc.arg(names)::text[])) AS i
+  JOIN packages p ON p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = (sqlc.arg(names)::text[])[i]
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = (sqlc.arg(versions)::text[])[i]
+  JOIN npm_versions nv ON nv.version_id = pv.id;

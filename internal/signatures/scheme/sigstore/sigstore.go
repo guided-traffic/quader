@@ -35,7 +35,13 @@ func Check(ctx context.Context, in scheme.Input) (scheme.Output, error) {
 	}
 	rd := read(o, in)
 	if err := checkIntegrity(in, o, rd); err != nil {
-		return refused(in, rd, err)
+		out, err := refused(in, rd, err)
+		if err == nil && out.Result.Reason == signatures.ReasonPublisherMismatch {
+			// Every Sigstore step passed before the publisher's, the last (R-SIG-084): the job judges this evidence against the public root
+			// and records the outcome, which npm's attestations endpoint of a local repository reads (Q-SIG-455).
+			out.Evidence = evidenceOf(o, rd)
+		}
+		return out, err
 	}
 	return answer(o, rd), nil
 }

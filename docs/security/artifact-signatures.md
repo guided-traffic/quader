@@ -592,9 +592,19 @@ triggers, sent by a CI job that may upload to a repository.
 
 Component: npm's attestations endpoint of a local repository (R-SIG-028, R-SIG-084,
 [Q-SIG-455](../spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change)).
-Subject: consumers of a local npm repository that run `npm audit signatures`. Live today for every provenance: until PY-P7 lands a local
-provenance of any repository's workflow reads **Verified · public**. After it the version reads **Invalid signature** in Quader, alarms and
-is refused by a gate, but the endpoint keeps offering the bundle, because npm's client checks the bundle and its subject and not the
-repository [I], and so counts it as a verified attestation. registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job
-that publishes a package of another repository's name with a provenance of its own workflow, to a repository without a gate, consumed by
-a pipeline that trusts `npm audit signatures` alone.
+Subject: consumers of a local npm repository that run `npm audit signatures`. Live: such a version reads **Invalid signature** in Quader,
+alarms and is refused by a gate, but the endpoint keeps offering the bundle while the public root verifies it (the job's `publicRoot`
+record), because npm's client checks the bundle and its subject and not the repository [I], and so counts it as a verified attestation.
+registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
+name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
+
+### H-3318 · A remote's npm provenance is not held to the package's repository
+
+Component: the check of a remote npm repository's provenance (R-SIG-084,
+[ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)). Subject: consumers of a remote or
+virtual npm repository that read Quader's verdict or rely on a gate. Live for every remote: its rows keep no version's `repository`, so its
+provenance carries no statement, and one of any repository's workflow reads **Verified · public**. Against registry.npmjs.org this changes
+nothing, because it refuses such a publish [V-doc]. What makes it real: an upstream that does not hold a provenance to the package's
+repository (another registry, a mirror that rewrites documents) serving a package of a known name with a provenance of another
+repository's workflow. Holding it needs the `repository` stored on `npm_remote_versions` when a package document fills, a column this
+change could not add: migrations run without a gap, and numbers 00249 to 00251 are not yet merged.

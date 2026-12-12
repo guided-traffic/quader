@@ -1115,13 +1115,17 @@ func (q *Queries) SignatureObjectHolders(ctx context.Context, sha256 []byte) ([]
 }
 
 const signaturePublicProvenance = `-- name: SignaturePublicProvenance :many
-SELECT DISTINCT ON (a.location) a.location::text AS path, COALESCE(s.predicate_type, '')::text AS predicate_type
+SELECT a.location::text AS path, COALESCE(s.predicate_type, '')::text AS predicate_type, (s.state = 'invalid')::boolean AS held,
+       COALESCE(s.signer ->> 'oidcIssuer', '')::text AS issuer, COALESCE(s.signer ->> 'identity', '')::text AS identity, s.key_ids
   FROM signature_attachments a
   JOIN signatures s ON s.id = a.signature_id
-  JOIN signature_trust t ON t.signature_id = s.id AND t.project_id IS NULL
   JOIN signature_anchors an ON an.scope = 'shipped' AND an.key = 'sigstore-public' AND an.enabled
- WHERE a.repo_id = $1::bigint AND a.location = ANY($2::text[]) AND s.state = 'valid'
-   AND t.state <> 'blocked' AND an.id = ANY(t.anchor_ids)
+ WHERE a.repo_id = $1::bigint AND a.location = ANY($2::text[])
+   AND ((s.state = 'valid'
+         AND EXISTS (SELECT 1 FROM signature_trust t
+                      WHERE t.signature_id = s.id AND t.project_id IS NULL AND t.state <> 'blocked' AND an.id = ANY(t.anchor_ids)))
+     OR (s.state = 'invalid' AND s.reason = 'publisher_mismatch'
+         AND COALESCE((convert_from(s.evidence, 'UTF8')::jsonb ->> 'publicRoot')::boolean, false)))
  ORDER BY a.location, s.id
 `
 
@@ -1133,10 +1137,16 @@ type SignaturePublicProvenanceParams struct {
 type SignaturePublicProvenanceRow struct {
 	Path          string
 	PredicateType string
+	Held          bool
+	Issuer        string
+	Identity      string
+	KeyIds        []string
 }
 
-// The provenance bundles among stored files of a repository that npm may be served (R-SIG-028, Q-SIG-35): a signature attached at the
-// path, valid, whose installation trust row is not blocked and names the shipped anchor sigstore-public while it is switched on.
+// The provenance bundles among stored files of a repository that npm may be served (R-SIG-028, Q-SIG-35), while the shipped anchor
+// sigstore-public is switched on: a signature attached at the path that is valid with an installation trust row that names that anchor
+// and is not blocked, or that is invalid by publisher_mismatch alone with the job's record that the public root verified its bundle
+// (held, R-SIG-084, Q-SIG-455). A held one has no trust row: it comes with its signer and key IDs, which the caller matches with the blocks.
 func (q *Queries) SignaturePublicProvenance(ctx context.Context, arg SignaturePublicProvenanceParams) ([]SignaturePublicProvenanceRow, error) {
 	rows, err := q.db.Query(ctx, signaturePublicProvenance, arg.RepoID, arg.Paths)
 	if err != nil {
@@ -1146,7 +1156,14 @@ func (q *Queries) SignaturePublicProvenance(ctx context.Context, arg SignaturePu
 	items := []SignaturePublicProvenanceRow{}
 	for rows.Next() {
 		var i SignaturePublicProvenanceRow
-		if err := rows.Scan(&i.Path, &i.PredicateType); err != nil {
+		if err := rows.Scan(
+			&i.Path,
+			&i.PredicateType,
+			&i.Held,
+			&i.Issuer,
+			&i.Identity,
+			&i.KeyIds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1220,13 +1237,14 @@ func (q *Queries) SignatureReachingProjects(ctx context.Context, arg SignatureRe
 
 const signatureRecheckInvalid = `-- name: SignatureRecheckInvalid :execrows
 UPDATE signatures SET due = true, attempts = 0, not_before = now()
- WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch') AND NOT due
+ WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch', 'publisher_mismatch') AND NOT due
 `
 
 // The signatures whose invalid verdict an anchor's material of the installation may have decided (R-SIG-012): a log entry or a timestamp
-// a trust root refuted, a signature a key the issuer names refuted. A write that takes such an anchor away or changes its material makes
-// them due again, so that no verdict outlives the material that decided it. The state stays invalid until the check writes its verdict
-// (fail closed), and a check that finds the same verdict records no new event.
+// a trust root refuted, a signature a key the issuer names refuted, and a publisher's mismatch, whose record that the public root
+// verified the bundle the root decided (R-SIG-084). A write that takes such an anchor away or changes its material makes them due again,
+// so that no verdict outlives the material that decided it. The state stays invalid until the check writes its verdict (fail closed),
+// and a check that finds the same verdict records no new event.
 func (q *Queries) SignatureRecheckInvalid(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureRecheckInvalid)
 	if err != nil {

@@ -436,3 +436,31 @@ func clampInt32(n int64) int32 {
 	}
 	return int32(n) //nolint:gosec // G115: n is at most MaxInt32 here; a count is not negative
 }
+
+// Repositories implements the read of a version's repository member (signatures.md R-SIG-084).
+func (s *Store) Repositories(ctx context.Context, tx meta.Tx, repoID int64, versions []rows.NameVersion) ([]rows.VersionRepository, error) {
+	if len(versions) == 0 {
+		return nil, nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	names, numbers := make([]string, len(versions)), make([]string, len(versions))
+	for i, v := range versions {
+		names[i], numbers[i] = v.Name, v.Version
+	}
+	rs, err := qs.NPMVersionRepositories(ctx, q.NPMVersionRepositoriesParams{RepoID: repoID, Names: names, Versions: numbers})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]rows.VersionRepository, 0, len(rs))
+	for _, r := range rs {
+		vr := rows.VersionRepository{NameVersion: rows.NameVersion{Name: r.Name, Version: r.Version}}
+		if r.Repository != "" {
+			vr.Repository = []byte(r.Repository)
+		}
+		out = append(out, vr)
+	}
+	return out, nil
+}

@@ -393,6 +393,9 @@ type Capabilities struct {
 	// SignatureCoverage answers which signed documents name a stored file (signatures.md R-SIG-030); nil for a format whose signatures
 	// cover the artifact itself.
 	SignatureCoverage SignatureCoverage
+	// SignaturePublishers reads the publisher statement of a detector's candidates from the format's own rows (signatures.md R-SIG-084,
+	// ADR-445); nil for a format whose detector hands it, or that keeps none.
+	SignaturePublishers SignaturePublishers
 	// AttestationReferrer stores Quader's receipt attestation among an artifact's referrers on the format's own wire (signatures.md
 	// R-SIG-054); nil for a format whose attestations the API alone serves.
 	AttestationReferrer AttestationReferrer
@@ -467,6 +470,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc
+	}
+	if sp, ok := f.(SignaturePublishers); ok {
+		c.SignaturePublishers = sp
 	}
 	if ar, ok := f.(AttestationReferrer); ok {
 		c.AttestationReferrer = ar

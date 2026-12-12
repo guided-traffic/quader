@@ -608,3 +608,47 @@ func (q *Queries) NPMVersionFacts(ctx context.Context, arg NPMVersionFactsParams
 	}
 	return items, nil
 }
+
+const nPMVersionRepositories = `-- name: NPMVersionRepositories :many
+
+SELECT p.name::text AS name, pv.version::text AS version, COALESCE((nv.manifest -> 'repository')::text, '')::text AS repository
+  FROM generate_series(1, cardinality($1::text[])) AS i
+  JOIN packages p ON p.repo_id = $2::bigint AND p.name = ($1::text[])[i]
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = ($3::text[])[i]
+  JOIN npm_versions nv ON nv.version_id = pv.id
+`
+
+type NPMVersionRepositoriesParams struct {
+	Names    []string
+	RepoID   int64
+	Versions []string
+}
+
+type NPMVersionRepositoriesRow struct {
+	Name       string
+	Version    string
+	Repository string
+}
+
+// <<< M2 npm-read
+// The repository member of the stored manifests of versions of a local repository (signatures.md R-SIG-084): the publisher statement a
+// version's provenance is held to. ” for a manifest that names none; no row for a version without a stored manifest.
+func (q *Queries) NPMVersionRepositories(ctx context.Context, arg NPMVersionRepositoriesParams) ([]NPMVersionRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, nPMVersionRepositories, arg.Names, arg.RepoID, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMVersionRepositoriesRow{}
+	for rows.Next() {
+		var i NPMVersionRepositoriesRow
+		if err := rows.Scan(&i.Name, &i.Version, &i.Repository); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

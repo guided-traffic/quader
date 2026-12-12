@@ -6,8 +6,10 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"io"
@@ -26,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore/sigstoretest"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	"github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/internal/signatures/trust"
@@ -707,3 +710,77 @@ func TestR_SIG_039_TheMetricsAreRegistered(t *testing.T) {
 
 // testKeyID is npm's keyid of the test's keys: "SHA256:" and the base64 of 32 bytes.
 var testKeyID = "SHA256:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
+
+// TestR_SIG_084_TheJobRecordsThatThePublicRootVerifiedAHeldBundle: an npm provenance whose certificate names another repository than its
+// statement is invalid by publisher_mismatch, and the job records in its evidence that the public root verified the bundle; under a public
+// root that does not know the bundle it records nothing, and a valid one carries no record. Unit, milliseconds, a bundle of a virtual
+// Sigstore made in the test (about 4 KB).
+func TestR_SIG_084_TheJobRecordsThatThePublicRootVerifiedAHeldBundle(t *testing.T) {
+	vs, err := sigstoretest.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tarball := []byte("a tarball of acme-tools")
+	sum := sha512.Sum512(tarball)
+	sg, err := vs.Sign(sigstoretest.GitHub("acme/tools", "release.yml", "push"),
+		sigstoretest.Statement(sigstoretest.PredicateSLSA, "pkg:npm/acme-tools@1.0.0", "sha512", sum[:]), t0.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := sg.Bundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := vs.TrustedRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := sigstoretest.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherRoot, err := other.TrustedRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(t *testing.T, root []byte, repository string) signatures.Result {
+		t.Helper()
+		f := newFake()
+		j := newJob(t, f, Options{})
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{PublicRoot: root}, j.o.Log)}
+		c := store.Check{
+			Signature: signatures.Signature{
+				ID: 5, Role: signatures.RoleProvenance, State: signatures.StatePending, Subject: sha256.Sum256(tarball),
+				Publisher: []byte(`{"kind":"npm","repository":"` + repository + `"}`),
+			},
+			Object:        signatures.Object{Scheme: signatures.SchemeSigstoreBundle, Raw: bundle, Size: int64(len(bundle)), MediaType: "application/json"},
+			SubjectStored: true, SubjectSHA512: sum[:], SubjectSize: int64(len(tarball)),
+		}
+		if err := w.one(context.Background(), c); err != nil {
+			t.Fatal(err)
+		}
+		return f.results[5]
+	}
+	recorded := func(r signatures.Result) bool {
+		var ev scheme.Evidence
+		return len(r.Evidence) > 0 && json.Unmarshal(r.Evidence, &ev) == nil && ev.PublicRoot
+	}
+	t.Run("held to another repository under the public root", func(t *testing.T) {
+		r := run(t, public, "https://github.com/acme/other")
+		if r.State != signatures.StateInvalid || r.Reason != signatures.ReasonPublisherMismatch || !recorded(r) {
+			t.Fatalf("%s %s, recorded %v", r.State, r.Reason, recorded(r))
+		}
+	})
+	t.Run("a public root that does not know the bundle", func(t *testing.T) {
+		r := run(t, otherRoot, "https://github.com/acme/other")
+		if r.Reason != signatures.ReasonPublisherMismatch || recorded(r) {
+			t.Fatalf("%s %s, recorded %v", r.State, r.Reason, recorded(r))
+		}
+	})
+	t.Run("the repository it names", func(t *testing.T) {
+		r := run(t, public, "https://github.com/acme/tools")
+		if r.State != signatures.StateValid || recorded(r) {
+			t.Fatalf("%s %s, recorded %v", r.State, r.Reason, recorded(r))
+		}
+	})
+}

@@ -82,7 +82,7 @@ The formats' wire behaviour, R-SIG-023 to R-SIG-033; the decisions are Q-SIG-97 
 - **`Host.Signatures()`** answers `formats.NoSignatureVerdicts` until package 2 sets `formathost.Options.Verdicts` to its trust step (wired,
   below): a
   local npm provenance bundle is served to npm only when `PublicProvenance` vouches for it (valid, trusted by a shipped public anchor in the
-  installation's scope).
+  installation's scope, or held to another repository after the public root verified it, R-SIG-084).
 - **The fetch's knobs** take the configuration of R-SIG-040 (wired, below): `fetch.Options.RefreshAfter`,
   `fetch.HandlerOptions.RequestsPerHour`, and the format's bounds through `fetch.HandlerOptions.RunContext` (ADR-233). The job reads the
   repository member `signatures.fetch` from the repository document (default true), which a remote repository now accepts (Q-SIG-108).
@@ -185,6 +185,7 @@ than every snapshot to come ([00100_signature_trust_names](../../internal/meta/p
 ```mermaid
 flowchart LR
   D["detector: SignatureCandidate<br/>Publisher = the format's statement"] --> C["formathost: publisherOf<br/>compact, an object, at most 4 KiB"]
+  R["SignaturePublishers (npm)<br/>the version's repository from its rows"] -.->|"same transaction"| C
   C --> S["store: signatures.publisher<br/>part of the row's key"]
   S --> J["job: Input.Publisher"]
   J --> V["sigstore.Check<br/>pep740: fromAttestation → bundle 0.3"]
@@ -196,7 +197,16 @@ flowchart LR
 
 The statement is the format's claim, not the signature's: it is not signed, so it is stored per row (Q-SIG-457) and the check holds the
 leaf certificate's Fulcio extensions to it (`certificate.ParseExtensions`), after every step of the bundle passed. A signature without a
-statement is checked as before.
+statement is checked as before. A format whose statement is in its own rows implements `formats.SignaturePublishers` (ADR-445): the
+core calls it after `Detect` in the recording transaction with the data port, so npm reads a local version's `repository` from the
+manifest the tarball's hook stored a moment before (`Store.Repositories`, normalized by `repositoryURL` of
+[signatures.go](../../internal/formats/npm/signatures.go); R-SIG-084).
+
+**A held npm bundle** (Q-SIG-455): a `publisher_mismatch` keeps the Sigstore evidence, and the job records `publicRoot` in it when the
+public root in use verifies the bundle (`publicRootVerifies` of [trust.go](../../internal/signatures/job/trust.go)); `PublicProvenance`
+([verdicts.go](../../internal/signatures/store/verdicts.go)) lists such a bundle while `sigstore-public` is on and no block matches its
+signer (`signatures.BlockMatches`), so what npm's clients get does not change. A refreshed root makes these verdicts due again
+(`SignatureRecheckInvalid`).
 
 ### An upload's attestations (R-SIG-081 to R-SIG-083)
 
@@ -227,7 +237,7 @@ check's deadline is `signatures.check_timeout` for all attestations of one uploa
 
 | Meeting point | Wired | Test |
 |---|---|---|
-| `formathost.Options.Verdicts` | the store's `PublicProvenance` (valid, not blocked, known by the shipped `sigstore-public` in the installation's scope) through `storeVerdicts` ([wire_signatures.go](../../internal/app/wire_signatures.go)), set on the format host while the signatures are on | the npm format's unit tests of `localAttestations` with a fake; the query in the area `signatures` is not exercised by a public bundle (none can be made in a test) |
+| `formathost.Options.Verdicts` | the store's `PublicProvenance` (valid, not blocked, known by the shipped `sigstore-public` in the installation's scope; or held by `publisher_mismatch` alone with the job's record, R-SIG-084) through `storeVerdicts` ([wire_signatures.go](../../internal/app/wire_signatures.go)), set on the format host while the signatures are on | the npm format's unit tests of `localAttestations` with a fake; `TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm` (area `signatures`, rows written by the test: a public bundle cannot be made in a test) |
 | `formathost.Options.Attestations` | the `upload.Checker` of `newUploadCheck` ([wire_signatures.go](../../internal/app/wire_signatures.go)): the store, the audit recorder, the replica's registry, `check_timeout`, `max_object_size` and `max_chain`; set on the format host while the signatures are on | `TestR_SIG_081_TheHostHandsTheCheckTheUploadsCITokenAndTheRepositorysProject`; the query `CiIssuancePublisher` is exercised by no integration area yet (PY-10) |
 | `fetch.HandlerOptions.Observe` | `(*job.Metrics).RemoteRequest`, the counter of R-SIG-039 registered by the jobs of the replica | — |
 | The configuration of the fetch | `refresh_after` to the queue, `requests_per_hour` to the handler, `max_manifests_per_subject` and `max_object_size` to the format in the context of a run (`formats.WithSignatureFetchLimits`, ADR-233) | `TestR_SIG_026_TheFetchStoresAtMostFourManifests` |

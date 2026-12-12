@@ -133,7 +133,7 @@ before any lookup ([repositories-and-proxy.md](../repositories-and-proxy.md) R-R
 | GET | `-/external/{remoteKey}/{path}` | R-NPM-034 (P1) | 404 | 404 | yes |
 | POST | `/-/npm/v1/oidc/token/exchange/package/{name}` (**host root**) | R-NPM-022 (P1) | — | — | — |
 | POST | `-/npm/v1/oidc/token/exchange/package/{name}` | R-NPM-022 (P1) | yes | yes | yes |
-| GET | `-/npm/v1/keys`, `-/npm/v1/attestations/{name}@{version}` | [signatures.md](../signatures.md) R-SIG-028 (built; routes `npm.keys.get`, `npm.attestations.get`) | `{"keys": []}`; the stored provenance bundle when the trust step vouches that it verified against the public Sigstore, else 404 | the upstream's, stored for the metadata period | the union of the members' keys; the attestations of the first member that has them, in resolution order |
+| GET | `-/npm/v1/keys`, `-/npm/v1/attestations/{name}@{version}` | [signatures.md](../signatures.md) R-SIG-028 (built; routes `npm.keys.get`, `npm.attestations.get`) | `{"keys": []}`; the stored provenance bundle when it verified against the public Sigstore, also one held to another repository (R-SIG-084), else 404 | the upstream's, stored for the metadata period | the union of the members' keys; the attestations of the first member that has them, in resolution order |
 | GET | `-/npm/v1/tokens…`, `-/npm/v1/user`, `-/org/…`, `-/team/…`, `-/package/{name}/access`, `-/package/{name}/visibility`, `-/package/{name}/collaborators`, `-/all` | Deferred | 404 | 404 | 404 |
 | POST | `-/stage/package/{name}` | Deferred | 501 | 501 | 501 |
 

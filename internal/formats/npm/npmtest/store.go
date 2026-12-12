@@ -10,6 +10,7 @@ package npmtest
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"sync"
@@ -431,6 +432,32 @@ func (s *Store) RegistryKeys(context.Context) ([]rows.RegistryKey, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]rows.RegistryKey{}, s.Keys...), nil
+}
+
+// Repositories answers the repository member of the stored manifests of published versions (signatures.md R-SIG-084).
+func (s *Store) Repositories(_ context.Context, _ formats.Tx, repo int64, versions []rows.NameVersion) ([]rows.VersionRepository, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []rows.VersionRepository
+	for _, nv := range versions {
+		p := s.pkgs[pkgKey(repo, nv.Name)]
+		if p == nil {
+			continue
+		}
+		for _, v := range p.versions {
+			if v.version != nv.Version {
+				continue
+			}
+			var m struct {
+				Repository json.RawMessage `json:"repository"`
+			}
+			if err := json.Unmarshal(v.manifest, &m); err != nil {
+				return nil, err
+			}
+			out = append(out, rows.VersionRepository{NameVersion: nv, Repository: m.Repository})
+		}
+	}
+	return out, nil
 }
 
 // SetSignatures gives a version the dist.signatures array the documents render, as the job signing's rows would (R-SIG-050); nil

@@ -61,6 +61,7 @@ formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field ScreenPublisher ScreenPublisher
 formats.Capabilities: field ServeFacts ServeFactsKeyer
 formats.Capabilities: field SignatureCoverage SignatureCoverage
+formats.Capabilities: field SignaturePublishers SignaturePublishers
 formats.Capabilities: field SourceSpeller SourceSpeller
 formats.Capabilities: field VersionLine VersionLiner
 formats.Capabilities: field ViewEmbedder ViewEmbedder
@@ -685,6 +686,7 @@ formats.SignatureLocator: field Path string
 formats.SignatureLocator: field Raw []byte
 formats.SignatureLocator: field SHA256 [32]byte
 formats.SignatureLocator: field Size int64
+formats.SignaturePublishers: method Publishers(context.Context, Tx, any, SignatureEvent, []SignatureCandidate) error
 formats.SignatureVerdicts: method CheckAttestations(context.Context, *Request, RepoRef, AttestationCheck) (AttestationAnswer, error)
 formats.SignatureVerdicts: method PublicProvenance(context.Context, RepoRef, []string) (map[string]string, error)
 formats.SignatureVerdicts: method Refuse(context.Context, *Request, RepoRef, string, [32]byte) error

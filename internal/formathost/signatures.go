@@ -64,6 +64,13 @@ func (d Deps) recordAt(ctx context.Context, tx meta.Tx, f formats.Format, ev for
 			"format", f.Descriptor().ID, "repo", ev.Repo.Name.String(), "path", ev.Path.Path, "err", err)
 		got = nil
 	}
+	if sp := formats.CapabilitiesOf(f).SignaturePublishers; sp != nil && len(got) > 0 {
+		// The statement a format keeps in its own rows (npm's version repository, R-SIG-084, ADR-445): read in this transaction, so a
+		// row the commit's own hook wrote is seen.
+		if err := sp.Publishers(ctx, tx, d.Bindings.Get(f.Descriptor().ID), ev, got); err != nil {
+			return err
+		}
+	}
 	b := signatures.Batch{RepoID: ev.Repo.ID, CarrierItem: ev.Item.ID, Fresh: fresh && ev.Item.ID != 0, Priority: priority, Sources: detectorSources()}
 	if ev.Item.ID == 0 {
 		b.Document = ev.Path.Path

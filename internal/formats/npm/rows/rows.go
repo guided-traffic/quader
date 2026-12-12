@@ -234,6 +234,17 @@ type RemoteVersion struct {
 	PublishedAt                time.Time
 }
 
+// NameVersion names one version of a package.
+type NameVersion struct{ Name, Version string }
+
+// VersionRepository is the repository member of a local version's stored manifest as
+// JSON (a string or an object with url), nil when it names none (signatures.md
+// R-SIG-084).
+type VersionRepository struct {
+	NameVersion
+	Repository []byte
+}
+
 // RemoteFill is the document a metadata fill of a remote repository stores, as the
 // fill transaction records it (R-NPM-024). DocModified is its time.modified, zero
 // when it has none or none that parses; FetchedAt is the time the core stores the

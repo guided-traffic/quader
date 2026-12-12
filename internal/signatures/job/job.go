@@ -519,6 +519,10 @@ func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, received ti
 	j := w.j
 	id := c.Signature.ID
 	r := out.Result
+	if r.State == signatures.StateInvalid && r.Reason == signatures.ReasonPublisherMismatch && out.Evidence != nil {
+		out.Evidence.PublicRoot = w.sc.publicRootVerifies(out.Evidence)
+		r.Evidence = nil // marshalled below with the record
+	}
 	if out.Evidence != nil && len(r.Evidence) == 0 {
 		if b, err := json.Marshal(out.Evidence); err == nil {
 			r.Evidence = b

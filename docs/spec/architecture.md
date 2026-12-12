@@ -2159,6 +2159,7 @@ type Capabilities struct {
 	NameSpellingRewriter NameSpellingRewriter // nil for a format that states no rules for the other spelling (api-and-ui.md Q-API-489, ADR-328)
 	DocumentRewriter DocumentRewriter  // nil for a format that states no rules for its documents' paths (api-and-ui.md Q-API-489, ADR-328)
 	SignatureCoverage SignatureCoverage // nil for a format whose signatures cover the artifact itself (signatures.md R-SIG-030)
+	SignaturePublishers SignaturePublishers // nil for a format whose detector hands its publisher statement, or that keeps none (R-SIG-084, ADR-445)
 	AttestationReferrer AttestationReferrer // nil for a format whose attestations the API alone serves (signatures.md R-SIG-054)
 	Deprecations  DeprecationFinder    // nil for a format whose versions are never deprecated (api-and-ui.md R-API-085, ADR-286)
 	Deprecator    Deprecator           // nil for a format whose protocol carries no deprecation Quader sets (R-API-085, ADR-286)
@@ -2939,6 +2940,13 @@ type SignatureCoverage interface {
 	Covering(ctx context.Context, data any, repo RepoRef, path string, sha256 [32]byte) ([]CoveringDocument, error)
 }
 
+// SignaturePublishers is the optional interface of a format whose publisher statement is in its own rows, not in the bytes Detect reads
+// (npm's version repository, signatures.md R-SIG-084, ADR-445): called after Detect in the transaction that records the candidates, it
+// sets their Publisher from the format's data port.
+type SignaturePublishers interface {
+	Publishers(ctx context.Context, tx Tx, data any, ev SignatureEvent, cands []SignatureCandidate) error
+}
+
 type CoveringDocument struct {
 	Path     string    // the signed document's canonical path: "dists/bookworm/InRelease"
 	SHA256   [32]byte  // its digest, the subject of its signatures
@@ -3033,7 +3041,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 45: 23 on the format and 22 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 46: 24 on the format and 22 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3056,6 +3064,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewRanker` | `ViewRanker` | the ranks of what the package search finds | R-ANS-057, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
+| `SignaturePublishers` | `SignaturePublishers` | the publisher statement of a detector's candidates, read from the format's rows in the record's transaction | R-SIG-084, [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |
 | `AttestationReferrer` | `AttestationReferrer` | Quader's receipt attestation stored among an artifact's referrers on the format's own wire | R-SIG-054 |
 | `DeprecationFinder` | `Deprecations` | the stored versions that are deprecated, for the package list's filter | R-API-085, [ADR-286](../decisions.md#adr-286--deprecation-is-one-state-of-the-format-contract-set-through-one-management-operation-and-decided-by-the-format) |
 | `Deprecator` | `Deprecator` | a deprecation set and cleared in a local repository through the format's protocol | R-API-085, ADR-286 |

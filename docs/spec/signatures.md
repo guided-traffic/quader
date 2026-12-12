@@ -1322,8 +1322,8 @@ carry the tarball's SHA-512.
   fill of a package document queues the fetch of the keys once a day; the rewrite of `dist.attestations.url`
   ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document carries no `dist.attestations` in stage 1
   ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)).
-- **Held to the package's repository** (R-SIG-084, not built: PY-P7): a provenance whose certificate names another source repository than
-  the version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
+- **Held to the package's repository** (R-SIG-084, built for a local repository): a provenance whose certificate names another source
+  repository than the version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`
   until stage 2 signs local packages, and in an installation without a signing identity after it
   ([H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
@@ -4247,33 +4247,46 @@ Acceptance criteria:
 ### R-SIG-084 · npm's provenance is held to the package's repository
 Priority: **P1** · Covers: BEYOND-021
 
-Status: **Not built** (package PY-P7).
+Status: **Built** (PY-P7) for a local repository: the statement in [signatures.go](../../internal/formats/npm/signatures.go)
+`Publishers` and `repositoryURL`, read through the optional interface `SignaturePublishers`
+([ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)); the record in
+[job.go](../../internal/signatures/job/job.go) `write`; the endpoint's rule in `SignaturePublicProvenance` and
+[verdicts.go](../../internal/signatures/store/verdicts.go) `PublicProvenance`. A remote's provenance is checked without a statement
+([H-3318](../security/artifact-signatures.md#h-3318--a-remotes-npm-provenance-is-not-held-to-the-packages-repository)).
+Unit `TestR_SIG_084_*` (`internal/formats/npm`, `internal/signatures/job`); integration
+`TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm` (area `signatures`) and
+`TestR_SIG_084_ALocalProvenanceIsHeldToTheRepositoryItsVersionNames` (area `npm`).
 
-- **Today** [V]: a local publish keeps the provenance bundle beside the tarball (`.sigstore`, role `provenance`), a remote stores the
-  upstream's attestations document, and the worker checks each against the trust roots
-  ([signatures.go](../../internal/formats/npm/signatures.go), [handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go));
-  `sigstore-public` takes every identity, so a provenance of any repository's workflow reads **Verified · public**. registry.npmjs.org
-  refuses a publish whose provenance names another source repository than the package's `repository` [V-doc], so its provenances match.
-- **The same path** (Q-SIG-455): npm's detector hands, with each provenance (not npm's publish attestation, which is the registry's own),
-  the statement `{"kind": "npm", "repository": <URL>}` from the version's `repository` in the stored package document (a string or
-  `{"url"}`), normalized as npm writes it: `git+` and `.git` dropped, `git://` and `ssh://git@` to `https://`, `github:o/r` and `o/r` to
-  `https://github.com/o/r`. A version without `repository` has the statement `""`, which no certificate matches.
+- **Before** [V]: `sigstore-public` took every identity, so a provenance of any repository's workflow read **Verified · public**.
+  registry.npmjs.org refuses a publish whose provenance names another source repository than the package's `repository` [V-doc], so its
+  provenances match.
+- **The same path** (Q-SIG-455): each local provenance (not npm's publish attestation, which is the registry's own) carries the statement
+  `{"kind": "npm", "repository": <URL>}` from the version's `repository` (a string or `{"url"}`). The detector reads the content alone, so
+  npm's `Publishers` adds the statements in the recording transaction from the manifest the tarball's commit stored (ADR-445).
+  Normalized as npm writes it: `git+`, a `#committish` and a trailing `.git` or `/` dropped; `git://`, `ssh://git@` and `git@host:` to
+  `https://`; `github:o/r` and `o/r` to `https://github.com/o/r`, `gitlab:o/r` to `https://gitlab.com/o/r`; the host lower-cased, the path
+  kept. A version without `repository`, or with one that is no such URL (user info, a query, another scheme, over 2048 bytes), has the
+  statement `""`, which no certificate matches.
 - **What npm's clients get does not change:** a remote's and a virtual's attestations endpoint serves the upstream's document as stored; a
   local one keeps offering a bundle the public Sigstore verifies (Q-SIG-35), also one held to another publisher, because npm's client
   checks no repository [I] and a withheld bundle would change its answer. To keep that rule `PublicProvenance` reads the Sigstore steps'
-  outcome, not the state: the check records in the row's evidence that the public root verified the bundle before the publisher step, and
-  the query takes a bundle `valid`, or `invalid` by `publisher_mismatch` alone, with that record, while `sigstore-public` is on and no block
-  matches the signer [I]. Quader's screens and a gate (R-SIG-062) read the verdict
+  outcome, not the state: for a bundle refused by `publisher_mismatch` alone the job keeps the evidence and records `publicRoot: true`
+  when the public root verifies it with any identity, and the query takes a bundle `valid` with an installation trust row of
+  `sigstore-public`, or `invalid` by `publisher_mismatch` with that record, while `sigstore-public` is on and no block matches the signer.
+  A change of a root or an anchor makes such a verdict due again. Quader's screens and a gate (R-SIG-062) read the verdict
   ([H-3313](../security/artifact-signatures.md#h-3313--a-local-npm-version-whose-provenance-names-another-repository-is-still-offered-to-npm)).
 
 Acceptance criteria:
 
-- Unit (`internal/formats/npm`, milliseconds): `Detect` hands the normalized repository for six spellings and `""` for none.
-- Integration (area `signatures`, about 0.5 s more, rows written by the test): `PublicProvenance` still lists a local bundle whose check
-  ended in `publisher_mismatch` after the public root verified it, and no longer lists it once its signer is blocked.
-- Integration (area `npm`, about 1 s more): a local publish with a bundle of the virtual Sigstore (committed, about 6 KB, its root an
-  installation anchor) for a package whose `repository` is `acme/tools` reads `valid`; the same bundle for a package of `acme/other` reads
-  `invalid` (`publisher_mismatch`).
+- Unit (`internal/formats/npm`, milliseconds): the normalized repository for eleven spellings of one repository, and `""` for none and for
+  sixteen refused inputs; a local provenance gets its version's statement, the registry's attestation and a remote none.
+- Unit (`internal/signatures/job`, milliseconds): the record is written when the public root verifies a held bundle, not under another
+  root and not for a valid one.
+- Integration (area `signatures`, about 0.3 s more, rows written by the test): `PublicProvenance` lists a local bundle whose check ended
+  in `publisher_mismatch` with the record, and not without it, for another reason, with `sigstore-public` off or once its signer is blocked.
+- Integration (area `npm`, about 1.5 s more, a web and a worker replica): a local publish with a bundle of the virtual Sigstore
+  (committed, about 6 KB, its root an installation anchor) for a package whose `repository` is `github:acme/tools` reads `valid`; the
+  same bundle for a package of `acme/other` reads `invalid` (`publisher_mismatch`).
 
 ## Decisions
 

@@ -208,7 +208,12 @@ func TestR_SIG_080_ThePublisherStatementHoldsTheCertificateToItsPublisher(t *tes
 		in.Publisher = []byte(`{"kind":"npm","repository":"https://github.com/acme/tools"}`)
 		wantState(t, check(t, in), signatures.StateValid, "")
 		in.Publisher = []byte(`{"kind":"npm","repository":"https://github.com/acme/Tools"}`)
-		wantState(t, check(t, in), signatures.StateInvalid, signatures.ReasonPublisherMismatch)
+		out := check(t, in)
+		wantState(t, out, signatures.StateInvalid, signatures.ReasonPublisherMismatch)
+		// R-SIG-084: the Sigstore steps passed before the publisher's, so the evidence the job judges against the public root is kept.
+		if out.Evidence == nil || out.Evidence.Sigstore == nil || len(out.Evidence.Sigstore.Digest) == 0 {
+			t.Fatalf("a publisher's mismatch keeps no evidence: %+v", out.Evidence)
+		}
 	})
 }
 
