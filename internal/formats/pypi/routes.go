@@ -269,8 +269,8 @@ func (f *Format) handleRedirect(ctx context.Context, rq *formats.Request, w http
 // handleFile answers GET and HEAD of a stored distribution file, a wheel's core metadata or a file's provenance from the item store,
 // with the platform's content headers, validators and ranges, and the Cache-Control of immutable content (R-PYPI-008, R-PYPI-027). A
 // name the repository does not hold is 404. A remote's file goes through the remote engine (handleRemoteFile, R-PYPI-013), a virtual's
-// through its members (virtualFile); a remote's provenance is its upstream's, a document (handleRemoteProvenance), and a virtual serves
-// none until it serves its members' (R-PYPI-029).
+// through its members (virtualFile); a remote's provenance is its upstream's, a document (handleRemoteProvenance), and a virtual's is
+// the one of the member its page takes the file from (virtualProvenance, R-PYPI-029).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	project, file := rq.Params.Get(paramProject), rq.Params.Get(paramFile)
 	d, err := dist.ParseFor(file, project)
@@ -287,7 +287,7 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 		case formats.Remote:
 			return f.handleRemoteProvenance(ctx, rq, w, d, path)
 		case formats.Virtual:
-			return notFound(file + suffixProvenance)
+			return f.virtualProvenance(ctx, rq, w, d, path)
 		}
 	}
 	switch rq.Repo.Class {

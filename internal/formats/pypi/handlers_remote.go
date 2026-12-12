@@ -142,12 +142,18 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 // address the page's entry names (the URL map's row its fill recorded). The provenance is a document of the page's period, revalidated
 // when a client asks after it, since an index may add attestations later; it is served as stored, whatever the worker reads of it.
 func (f *Format) handleRemoteProvenance(ctx context.Context, rq *formats.Request, w http.ResponseWriter, d dist.File, path string) error {
-	canon := d.Version.Canonical()
-	target := formats.Target{Package: d.Project, Version: canon, Path: path, Actions: []formats.Action{formats.ActionRead}}
+	target := formats.Target{Package: d.Project, Version: d.Version.Canonical(), Path: path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	if err := formats.Undelivered(rq, d.Project, canon, rules.KindArtifact); err != nil {
+	return serveRemoteProvenance(ctx, rq, w, d, path)
+}
+
+// serveRemoteProvenance answers a remote's `<file>.provenance` once the read is decided, on the remote's own request or on a virtual
+// repository's request made for the remote member that serves the file (virtualProvenance), whose engine asks the upstream only for a
+// caller who may fill the member (R-AUTHZ-008).
+func serveRemoteProvenance(ctx context.Context, rq *formats.Request, w http.ResponseWriter, d dist.File, path string) error {
+	if err := formats.Undelivered(rq, d.Project, d.Version.Canonical(), rules.KindArtifact); err != nil {
 		return err
 	}
 	file := pathBase(strings.TrimSuffix(path, suffixProvenance))

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -54,22 +55,14 @@ func virtualList(ctx context.Context, rq *formats.Request, st Store) (index.List
 
 // virtualPage is the model of a virtual repository's `simple/<project>/` (R-PYPI-017, R-PYPI-018): the page the virtual engine merged
 // for the caller's plan (claims first, then the members the caller may read), less the files the caller may not read in the member they
-// come from. A project of which nothing is left answers 404, as one no member knows.
+// come from, each provenance at the virtual repository's absolute address (R-PYPI-029). A project of which nothing is left answers 404,
+// as one no member knows.
 func (f *Format) virtualPage(ctx context.Context, rq *formats.Request, project string) (index.Page, string, error) {
 	target := formats.Target{Package: project, Path: dirSimple + "/" + project, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return index.Page{}, "", err
 	}
-	p := pagePath(project)
-	m, err := rq.Host.Resolver().Metadata(ctx, rq, p, f.Classify(p), "")
-	if err != nil {
-		return index.Page{}, "", err
-	}
-	var merged vpage
-	if err := json.Unmarshal(m.Bytes, &merged); err != nil {
-		return index.Page{}, "", errs.E(errs.Internal, errs.CodeInternal, "A merged page of the PyPI format does not decode.", errs.WithCause(err))
-	}
-	files, err := readable(ctx, rq, project, merged.Files)
+	files, cacheStatus, err := f.mergedFiles(ctx, rq, project)
 	if err != nil {
 		return index.Page{}, "", err
 	}
@@ -78,14 +71,80 @@ func (f *Format) virtualPage(ctx context.Context, rq *formats.Request, project s
 	}
 	pg := index.Page{Name: project, Files: make([]index.File, len(files))}
 	versions := map[string]bool{}
+	links := rq.Host.Links(rq)
 	for i, vf := range files {
 		pg.Files[i] = vf.File
+		if vf.Provenance != "" {
+			// The merged document names the provenance's path; the page names it absolute, as PEP 740 asks (R-PYPI-028).
+			pg.Files[i].Provenance = links.Path(vf.Provenance)
+		}
 		if canon := canonicalOf(project, vf.Filename); !versions[canon] {
 			versions[canon] = true
 			pg.Versions = append(pg.Versions, vf.Version)
 		}
 	}
-	return pg, m.CacheStatus, nil
+	return pg, cacheStatus, nil
+}
+
+// mergedFiles are the files of the page the virtual engine merged for the caller's plan that the caller may read in the member each
+// comes from, and the merged cache's status.
+func (f *Format) mergedFiles(ctx context.Context, rq *formats.Request, project string) ([]vfile, string, error) {
+	p := pagePath(project)
+	m, err := rq.Host.Resolver().Metadata(ctx, rq, p, f.Classify(p), "")
+	if err != nil {
+		return nil, "", err
+	}
+	var merged vpage
+	if err := json.Unmarshal(m.Bytes, &merged); err != nil {
+		return nil, "", errs.E(errs.Internal, errs.CodeInternal, "A merged page of the PyPI format does not decode.", errs.WithCause(err))
+	}
+	files, err := readable(ctx, rq, project, merged.Files)
+	return files, m.CacheStatus, err
+}
+
+// virtualProvenance answers GET and HEAD of a virtual repository's `<file>.provenance` (R-PYPI-029): the provenance of the member the
+// caller's merged page takes the file from, never another member's, so that a file and its provenance never come from two members
+// (R-PYPI-017). A local member's is its item, checked and served as the virtual repository's read of it, as the engine serves a local
+// member's file; a remote member's is its upstream's document, read on the request made for that member. A file the page does not list
+// for the caller, one whose entry names no provenance and a provenance the caller may not read in the member are 404.
+func (f *Format) virtualProvenance(ctx context.Context, rq *formats.Request, w http.ResponseWriter, d dist.File, path string) error {
+	target := formats.Target{Package: d.Project, Version: d.Version.Canonical(), Path: path, Actions: []formats.Action{formats.ActionRead}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	file := pathBase(strings.TrimSuffix(path, suffixProvenance))
+	files, _, err := f.mergedFiles(ctx, rq, d.Project)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(files, func(vf vfile) bool { return vf.Filename == file })
+	if i < 0 || files[i].Provenance == "" {
+		return notFound(file + suffixProvenance)
+	}
+	mrq, ok, err := memberRequest(rq, files[i].Member)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return notFound(file + suffixProvenance)
+	}
+	// A path pattern of a grant on the member decides the provenance's path there, as it decides the file's (R-AUTHZ-005).
+	if allowed, err := rq.Host.PathsAllowed(ctx, mrq, formats.ActionRead, []string{path}); err != nil {
+		return err
+	} else if !allowed[0] {
+		return notFound(file + suffixProvenance)
+	}
+	if mrq.Repo.Class == formats.Remote {
+		return serveRemoteProvenance(ctx, mrq, w, d, path)
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, mrq.RepoRef(), formats.Path{Path: path})
+	if err != nil {
+		return err
+	}
+	if !found || it.Folder {
+		return notFound(file + suffixProvenance)
+	}
+	return rq.Host.Items().Serve(ctx, rq, immutableWriter{w}, it, formats.ServeStored)
 }
 
 // readable keeps the merged files the caller may read in the member each comes from (R-AUTHZ-005, R-AUTHZ-009): a path pattern of a

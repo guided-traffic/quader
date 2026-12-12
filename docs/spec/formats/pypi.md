@@ -937,6 +937,8 @@ flowchart LR
   U -- "all pass" --> S["packages/&lt;project&gt;/&lt;file&gt;.provenance<br/>publisher: the uploading CI job (R-PYPI-027)"]
   PO["pypi.org's page: provenance URL"] --> R["remote: fetched after the file,<br/>checked by the worker (R-PYPI-029)"]
   S & R --> P["pages: data-provenance, provenance,<br/>api-version 1.3 (R-PYPI-028)"]
+  S & R --> VM["virtual: the provenance of the member<br/>its page takes the file from (R-PYPI-029)"]
+  VM --> P
   S & R --> B["badge and details (R-PYPI-030)"]
 ```
 
@@ -1021,7 +1023,7 @@ of R-PYPI-026.
   file on a delete and the trash's purge, and stays in place while its file lies in the trash, as a `.metadata` does; a delete of it alone
   answers `409 conflict`; a deploy of a `.provenance` through `/files/` is refused as no distribution's name. It is served from its item
   with the file's headers and `Content-Type: application/vnd.pypi.integrity.v1+json`; a remote serves its upstream's as a document
-  (R-PYPI-029), a virtual none until PY-13. Quader's receipt attestation (R-PYPI-024) covers the file, never its `.provenance`.
+  (R-PYPI-029), a virtual its member's (R-PYPI-029). Quader's receipt attestation (R-PYPI-024) covers the file, never its `.provenance`.
 - **Detected** (R-SIG-022): each attestation of the object is a signature of the scheme `pep740` (R-SIG-080) and its own object: the part
   of the provenance located by `#/attestation_bundles/<b>/attestations/<a>`, with that part's SHA-256 and size; subject the file,
   `subject_name` its file name; role `provenance` for SLSA provenance, else `publisher`; source `sibling`; its bundle's `publisher`,
@@ -1055,8 +1057,8 @@ Status: **Built** (PY-11): `File.Provenance` of [index.go](../../../internal/for
 `projectPage` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go) for a row with a provenance;
 `TestR_PYPI_028_AFilesProvenance`, the golden pages of `TestR_PYPI_006_PagesMatchTheirGoldenForms`,
 `TestR_PYPI_028_ThePageNamesTheProvenanceAtItsAddress`, and the integration case of R-PYPI-026; a remote's page by `upstreamPage` of
-[remote.go](../../../internal/formats/pypi/remote.go) (PY-12, R-PYPI-029). Until PY-13 builds the virtual's part of R-PYPI-029, a
-virtual's pages are at 1.3 and name no provenance (`"provenance": null`), and its `.provenance` answers `404`.
+[remote.go](../../../internal/formats/pypi/remote.go) (PY-12, R-PYPI-029); a virtual's by `virtualPage` of
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go) (PY-13, R-PYPI-029).
 
 - A file with a provenance carries `data-provenance="<URL>"` on its anchor and `"provenance": "<URL>"` in JSON; a file without one carries
   no attribute and `"provenance": null`.
@@ -1078,14 +1080,17 @@ Acceptance criteria:
 ### R-PYPI-029 · A remote fetches its upstream's provenance and checks it; a virtual serves its member's
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Partly built** (PY-12: the remote; the virtual PY-13): the address and the fetch in
+Status: **Built** (PY-12: the remote; PY-13: the virtual): the address and the fetch in
 [remote.go](../../../internal/formats/pypi/remote.go) (`PrepareFill`, `prepareProvenance`, `upstreamPage`), the client's read in
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go) (`handleRemoteProvenance`), the background fetch in
 [signatures_fetch.go](../../../internal/formats/pypi/signatures_fetch.go) queued by `commitFill` of
-[hooks_remote.go](../../../internal/formats/pypi/hooks_remote.go); `TestR_PYPI_029_*` and `TestR_SIG_026_*PyPI*` of
-[remote_provenance_test.go](../../../internal/formats/pypi/remote_provenance_test.go), the integration case
-[provenance_test.go](../../../test/integration/pypiremote/provenance_test.go). A virtual's pages name no provenance and its `.provenance`
-answers `404` until PY-13.
+[hooks_remote.go](../../../internal/formats/pypi/hooks_remote.go); the virtual's page and read in
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go) (`virtualPage`, `virtualProvenance`) over the merge of
+[virtual.go](../../../internal/formats/pypi/virtual.go); `TestR_PYPI_029_*` and `TestR_SIG_026_*PyPI*` of
+[remote_provenance_test.go](../../../internal/formats/pypi/remote_provenance_test.go) and
+[virtual_test.go](../../../internal/formats/pypi/virtual_test.go), the integration cases
+[provenance_test.go](../../../test/integration/pypiremote/provenance_test.go) and
+[virtual_test.go](../../../test/integration/pypivirtual/virtual_test.go). Not built: the **Order** below (PY-18).
 
 - **The address.** `PrepareFill` records `packages/<project>/<file>.provenance` → the URL of the upstream entry's `provenance` or
   `data-provenance`, resolved against the page's URL, beside the file's row; an entry that names none records none, and the path answers
@@ -1112,7 +1117,10 @@ answers `404` until PY-13.
   refuses the file (R-SIG-062). Which publisher a project of the upstream should have is not Quader's to say (H-3310).
 - **Delivery rules**: a held-back file's provenance is held back with it (R-PYPI-015).
 - **A virtual repository** names, for each file of its merged page, the provenance of the member whose file it serves, at its own address,
-  and serves it from that member: a file and its provenance never come from two members (R-PYPI-017).
+  and serves it from that member: a file and its provenance never come from two members (R-PYPI-017). The member is the one the caller's
+  merged page takes the file from (the claims, the plan and the caller's read as for the page); its provenance is a local member's item,
+  served as the virtual repository's read of it, or a remote member's document, read for that member. A file whose member names none
+  answers `404`, whatever another member names. The merged document keeps the provenance's path, never an address (Q-PYPI-6).
 - **Who reads it** is Quader's alone, as for the file (R-PYPI-013).
 
 Acceptance criteria:
@@ -1121,14 +1129,18 @@ Acceptance criteria:
   resolved, and none for an entry without; Quader's page names the provenance at the serving repository's absolute address in both forms;
   a client's `GET` answers the stored provenance with its type and `304`, a file without one `404` with no request but the page's; a
   provenance above 256 KiB or of another form is `502`; the fetcher asks one URL for a file its stored page names and none otherwise; a
-  fill of a distribution file queues one fetch with its digest, a `.metadata` none.
-- Integration (`pypiremote`, about 4.5 s with the stack's start, 0.7 s of requests): the stub serves sampleproject 4.0.0's wheel and its provenance as pypi.org served them
+  fill of a distribution file queues one fetch with its digest, a `.metadata` none. A virtual's page over a local and a remote member
+  names each file's provenance at the virtual's address, the local member's item and the remote member's document are served, and a
+  file of the local member without one is `404` with no request for the remote's.
+- Integration (`pypiremote`, about 3.7 s with the stack's start, 1.2 s of requests): the stub serves sampleproject 4.0.0's wheel and its provenance as pypi.org served them
   (about 14 KB, committed by PY-P4): the remote's page names the provenance at Quader's address; a `GET` serves it after one upstream
   request; after a client's fetch of the wheel the job stores it without a client asking and the worker in process reads it `valid` under
   the release's public root, and a client's `GET` is answered from the store; a copy whose `publisher` names `pypa/other` reads `invalid`
-  (`publisher_mismatch`); an entry with `null` asks nothing and its `.provenance` answers `404`.
-- Integration (`pypivirtual`, about 1 s more): through the virtual repository over that remote the page names the provenance at the
-  virtual's address and a `GET` serves the remote's bytes.
+  (`publisher_mismatch`); an entry with `null` asks nothing and its `.provenance` answers `404`; under a signature gate the wheel's
+  first download waits for the fetch and the check and is served.
+- Integration (`pypivirtual`, in R-PYPI-017's case): through the virtual repository the page names the remote member's provenance at
+  the virtual's address and a `GET` serves the remote's bytes; the local member's wheel, whose upstream twin names one, names none and
+  its `.provenance` answers `404` with no request to the upstream.
 
 ### R-PYPI-030 · What the screens and the guide say of an attestation
 Priority: **P1** · Covers: BEYOND-022
@@ -1694,8 +1706,9 @@ A lister keeps no state between calls, and its cursor is at most 4 KiB (`discove
 ### Q-PYPI-38 · PEP 740 attestations are kept, verified against the publisher's identity and served
 
 Status: **Decided by the owner on 2026-12-12**: "(c) Store and verify", chosen from the options below as the development agent put
-them to him. Specified the same day: R-PYPI-026 to R-PYPI-030 and [signatures.md](../signatures.md) R-SIG-080 to R-SIG-084; not built
-(PY-10 to PY-13, PY-P4 to PY-P7 of [pypi-plan.md](../../projektplan/plans/pypi-plan.md)).
+them to him. Specified the same day: R-PYPI-026 to R-PYPI-030 and [signatures.md](../signatures.md) R-SIG-080 to R-SIG-084; built
+by PY-P4, PY-P5, PY-P7 and PY-10 to PY-13 except the screens and the guide (R-PYPI-030, R-SIG-083's sentences: PY-P6 of
+[pypi-plan.md](../../projektplan/plans/pypi-plan.md)).
 
 Context: a publisher's provenance (PEP 740) reaches an index as the upload's `attestations` field, and pypi.org serves it as
 `data-provenance`. As specified before this answer, F2 read it past and served none (H-3251); Quader's receipt attestation (R-PYPI-024)
@@ -1729,7 +1742,7 @@ of a private index that omits hashes, and an attacker between Quader and that in
 
 Component: the pages (R-PYPI-028) and the installers. Subject: a file installed through Quader whose attestation is invalid or missing.
 Live: since PY-10 Quader refuses an upload whose attestation fails and checks every stored one; since PY-11 a local repository's page
-names the provenance, since PY-12 a remote's page names its upstream's, and until PY-13 a virtual passes none on. Quader shows the verdict at the file and alarms on an
+names the provenance, since PY-12 a remote's page names its upstream's, since PY-13 a virtual's names its member's. Quader shows the verdict at the file and alarms on an
 invalid one; pip and uv read no `provenance` [I] and install the file. What makes it real: a team that relies on provenance without a
 signature gate on the repository (R-SIG-061), which refuses such a file, and without a tool of its own.
 

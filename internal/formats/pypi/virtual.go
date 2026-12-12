@@ -24,6 +24,7 @@ import (
 //	                                                    └─▶ remote members: the stored upstream page (+ held files, rules, populate right)
 //	                    Merge: by file name, the first member in (tier, position) wins (Q-PYPI-18); each file names its member
 //	                    the handler: the files each member lets the caller read ──▶ one model ──▶ HTML or JSON
+//	GET packages/six/<file>.provenance ──▶ the merged page's entry of the file ──▶ its member: the local item, the remote's document
 
 // virtualFacts are the descriptor's facts of the class virtual (R-PYPI-017): the class, and priority members (R-REPO-022), so that a
 // local repository can be asked before every other member whatever the list's order.
@@ -48,7 +49,8 @@ type vfile struct {
 }
 
 // vpage is a local member's page and the merged page: the document the merged-metadata cache keeps. It names no caller and no address
-// but the relative ones of every page (Q-PYPI-6), so every caller of one plan shares it.
+// but the relative ones of every page (Q-PYPI-6), so every caller of one plan shares it: a file's provenance is its path in the
+// repository, which the handler makes absolute on the virtual repository's address (R-PYPI-029).
 type vpage struct {
 	Files []vfile
 }
@@ -65,8 +67,8 @@ func (virtualAdapter) Strategy(p formats.Path) formats.Strategy {
 // ArtifactPrefix: a remote caches a project's files below `packages/<project>/`.
 func (virtualAdapter) ArtifactPrefix(name string) string { return dirPackages + "/" + name + "/" }
 
-// LocalDocument renders a local member's page from its rows (R-ARCH-015): every live file with its facts and its version's yank,
-// whatever the caller may read, which the handler decides per member. The revision is read before the rows, so a commit that raced the
+// LocalDocument renders a local member's page from its rows (R-ARCH-015): every live file with its facts, its version's yank and its
+// provenance's path, whatever the caller may read, which the handler decides per member. The revision is read before the rows, so a commit that raced the
 // read can only make the recorded revision older than the document. A member without a live file of the project holds no page.
 func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, member formats.RepoRef, p formats.Path, _ string) ([]byte, formats.RevSeq, bool, error) {
 	project, ok := pageOf(p.Path)
@@ -94,6 +96,9 @@ func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, me
 	for _, r := range files {
 		e := vfile{File: rowEntry(project, r), Version: cmp.Or(display[r.Version], r.Version)}
 		e.YankReason, e.Yanked = yanks[r.Version]
+		if r.Provenance != nil {
+			e.Provenance = ProvenancePath(project, r.Filename)
+		}
 		pg.Files = append(pg.Files, e)
 	}
 	doc, err := json.Marshal(pg)
@@ -116,7 +121,8 @@ func rowEntry(project string, r rows.File) index.File {
 }
 
 // Merge takes each file name from the first member that has it in the resolution order, local members before remote ones and each
-// tier in its position (Q-PYPI-18); the entry is that member's, its yank, Requires-Python and core metadata included. A remote member's
+// tier in its position (Q-PYPI-18); the entry is that member's, its yank, Requires-Python, core metadata and provenance included, so a
+// file and its provenance never come from two members (R-PYPI-029). A remote member's
 // part is its stored upstream page with the files it holds that the page no longer lists (Q-REPO-494), less the versions its delivery
 // rules hold back (R-CUR-003) and, for a caller who may not fill it, the versions it has not cached (R-AUTHZ-008). A remote member whose
 // page cannot be read is left out with the files it holds still listed (ADR-325, Q-REPO-500).

@@ -295,8 +295,8 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p forma
 // relative address, with the facts the upstream gave it (hash, size, upload time, Requires-Python, yank, core metadata), in the
 // upstream's order; the versions are those of the files, as the client spelled them in the file names. A link whose name is no wheel or
 // sdist of the project is left out. A file whose entry names a provenance names it at links' absolute address of `<file>.provenance`
-// (R-PYPI-028, R-PYPI-029); without links (a read that renders no page, a virtual's merge until it serves its members' provenances) it
-// names none.
+// (R-PYPI-028, R-PYPI-029); without links (a read that renders no page, a virtual's merge) it names that path in the repository, which
+// a virtual's handler makes absolute on its own address.
 func upstreamPage(doc []byte, project string, links formats.LinkBuilder) (index.Page, index.Form, error) {
 	up, form, err := index.Parse(doc)
 	if err != nil {
@@ -311,10 +311,12 @@ func upstreamPage(doc []byte, project string, links formats.LinkBuilder) (index.
 		}
 		seen[f.Filename] = true
 		f.URL = index.FileURL(project, f.Filename)
-		if f.Provenance != "" && links != nil {
+		switch {
+		case f.Provenance == "":
+		case links != nil:
 			f.Provenance = links.Path(ProvenancePath(project, f.Filename))
-		} else {
-			f.Provenance = ""
+		default:
+			f.Provenance = ProvenancePath(project, f.Filename)
 		}
 		pg.Files = append(pg.Files, f)
 		if v := d.Version.String(); !slices.Contains(pg.Versions, v) {

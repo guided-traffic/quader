@@ -4,11 +4,14 @@ package pypivirtual
 
 import (
 	"bytes"
+	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/pypistub"
 )
 
@@ -16,10 +19,14 @@ import (
 // serving six 1.16 and 1.17 and acme-tools 99.0, files of about 300 bytes (R-PYPI-017, R-PYPI-018). The local member's six 1.17 is
 // uploaded through the virtual repository, Twine's form for the wheel and /files/ for the sdist, and its acme-tools 1.0, a name it
 // claims; the virtual repository's pages then merge the two members by file name, the claim keeps the stub's acme-tools away, and each
-// file is served by the member that holds it.
+// file and its provenance (R-PYPI-029, a few dozen bytes) are served by the member that holds the file.
 func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	e := newEnv(t)
-	e.stub.SetProject("six", upstreamFiles(t, "six", "1.16.0", "1.17.0")...)
+	// The stub names a provenance for both wheels of six; the local member's 1.17 wheel, uploaded without attestations, has none.
+	six := upstreamFiles(t, "six", "1.16.0", "1.17.0")
+	prov := []byte(`{"version":1,"attestation_bundles":[]}`)
+	six[0].Provenance, six[2].Provenance = prov, prov
+	e.stub.SetProject("six", six...)
 	e.stub.SetProject("acme-tools", upstreamFiles(t, "acme-tools", "99.0")...)
 	accept := []string{"Accept", pypistub.MediaJSON}
 	whl, tgz := wheel(t, "six", "1.17.0", "local"), sdist(t, "six", "1.17.0", "local")
@@ -90,6 +97,39 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 		}
 		if n := e.requests(pypistub.KindFile, "/six-1.17.0-py3-none-any.whl"); n != 0 {
 			t.Errorf("the stub was asked %d times for the wheel the local member holds", n)
+		}
+	})
+
+	t.Run("R-PYPI-029 a file's provenance is its member's, at the virtual repository's address", func(t *testing.T) {
+		var doc struct {
+			Files []struct {
+				Filename   string  `json:"filename"`
+				Provenance *string `json:"provenance"`
+			} `json:"files"`
+		}
+		a := e.get(e.admin, all, "simple/six/", accept...)
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &doc) != nil {
+			t.Fatalf("the page: %d %.300s", a.Status, a.Body)
+		}
+		got := map[string]string{}
+		for _, f := range doc.Files {
+			if f.Provenance != nil {
+				got[f.Filename] = *f.Provenance
+			}
+		}
+		want := map[string]string{six[0].Name: "http://" + testenv.DefaultHost + "/api/pypi/" + project + "/" + all + "/packages/six/" + six[0].Name + ".provenance"}
+		if !maps.Equal(got, want) {
+			t.Errorf("the page names the provenances %v, want %v: the remote's wheel at the virtual repository's address, none for the local member's", got, want)
+		}
+		if a := e.get(e.admin, all, "packages/six/"+six[0].Name+".provenance"); a.Status != http.StatusOK || !bytes.Equal(a.Body, prov) ||
+			a.Header.Get("Content-Type") != pypistub.MediaProvenance {
+			t.Errorf("the remote member's provenance: %d %s %q", a.Status, a.Header.Get("Content-Type"), a.Body)
+		}
+		if a := e.get(e.admin, all, "packages/six/six-1.17.0-py3-none-any.whl.provenance"); a.Status != http.StatusNotFound {
+			t.Errorf("the provenance of the local member's wheel: %d, want 404 although the remote names one", a.Status)
+		}
+		if n := e.requests(pypistub.KindProvenance, "/six-1.17.0-py3-none-any.whl/provenance"); n != 0 {
+			t.Errorf("the stub was asked %d times for the provenance of the wheel the local member serves", n)
 		}
 	})
 

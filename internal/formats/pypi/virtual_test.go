@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -290,5 +291,79 @@ func TestR_PYPI_017_ThePagesOfAVirtualRepository(t *testing.T) {
 	}
 	if r := get(t, h, "simple/seven/", "", ""); r.Code != http.StatusNotFound {
 		t.Errorf("a project no member page holds: %d, want 404", r.Code)
+	}
+}
+
+// TestR_PYPI_029_AVirtualServesEachFilesProvenanceFromItsMember: a virtual repository's page names each file's provenance at its own
+// address, the provenance of the member the page takes the file from; its `.provenance` is served from that member, a local member's
+// item or a remote member's document, and a file whose member names none is 404 although the other member names one. In-memory host,
+// pages of a few hundred bytes, provenances of a few dozen.
+func TestR_PYPI_029_AVirtualServesEachFilesProvenanceFromItsMember(t *testing.T) {
+	const (
+		remoteWheel = "six-1.16.0-py3-none-any.whl"
+		localWheel  = "six-1.17.0-py3-none-any.whl"
+		localSdist  = "six-1.17.0.tar.gz"
+		localProv   = `{"version":1,"attestation_bundles":[{"publisher":{"kind":"GitHub"},"attestations":[]}]}`
+	)
+	ctx := context.Background()
+	tw := newTwin()
+	attested := sha256.Sum256([]byte(localProv))
+	for _, r := range []rows.File{
+		{RepoID: vLocal.ID, Project: "six", Filename: localWheel, Version: "1.17", Provenance: &attested},
+		{RepoID: vLocal.ID, Project: "six", Filename: localSdist, Version: "1.17"},
+	} {
+		if err := tw.PutFile(ctx, nil, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The remote names a provenance for every file, the two of 1.17 the local member serves among them.
+	named := entries(remoteWheel, localWheel, localSdist)
+	for i := range named {
+		named[i].Provenance = "https://pypi.org/integrity/six/" + named[i].Filename + "/provenance"
+	}
+	page := upstream(index.JSON, "six", "remote", named...)
+	mem := &formattest.MemRemote{Docs: map[string][]byte{dirSimple + "/six": page, ProvenancePath("six", remoteWheel): []byte(provBody)}}
+	res := virtualResolver{docs: map[string][]formats.MemberDocument{}}
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Virtual, RepoKey: "py-all", Data: tw, Resolver: res, Remote: mem})
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{repoOf(vLocal), repoOf(vRemote)}, nil, 60)
+	h.PutItem(ProvenancePath("six", localWheel), mediaProvenance, []byte(localProv))
+	rq, err := h.NewRequest(ctx, http.MethodGet, "simple/six/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, _, ok, err := New().Virtual().LocalDocument(ctx, rq, vLocal, pagePath("six"), "")
+	if err != nil || !ok {
+		t.Fatalf("the local member's page: %v %v", ok, err)
+	}
+	res.docs["simple/six"] = []formats.MemberDocument{
+		{Member: vLocal, Tier: formats.TierLocal, Position: 0, Doc: local},
+		{Member: vRemote, Tier: formats.TierRemote, Position: 1, Doc: page},
+	}
+
+	links := formattest.Links(formattest.DefaultBaseURL, ID, h.Repo().Name)
+	got := map[string]any{}
+	for _, f := range jsonPage(t, h, "six").Files {
+		got[f["filename"].(string)] = f["provenance"]
+	}
+	want := map[string]any{
+		remoteWheel: links.Path(ProvenancePath("six", remoteWheel)), localWheel: links.Path(ProvenancePath("six", localWheel)), localSdist: nil,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the page names the provenances %v, want %v: each at the virtual repository's address, none for the sdist", got, want)
+	}
+
+	for _, c := range []struct{ file, body string }{{localWheel, localProv}, {remoteWheel, provBody}} {
+		r := get(t, h, "packages/six/"+c.file+".provenance", "", "")
+		if r.Code != http.StatusOK || r.Body.String() != c.body || r.Header().Get("Content-Type") != mediaProvenance {
+			t.Errorf("%s's provenance: %d %q %q, want its member's", c.file, r.Code, r.Header().Get("Content-Type"), r.Body.String())
+		}
+	}
+	if r := get(t, h, "packages/six/"+localSdist+".provenance", "", ""); r.Code != http.StatusNotFound {
+		t.Errorf("the provenance of a file whose member names none: %d, want 404", r.Code)
+	}
+	for _, a := range mem.Asked() {
+		if strings.HasSuffix(a, localWheel+suffixProvenance) || strings.HasSuffix(a, localSdist+suffixProvenance) {
+			t.Errorf("the remote was asked %q for a file the local member serves", a)
+		}
 	}
 }

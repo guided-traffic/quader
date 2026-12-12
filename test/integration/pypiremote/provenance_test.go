@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/pypistub"
 )
@@ -29,7 +30,8 @@ const (
 // asks the integrity API once without a client asking, the provenance is stored and the worker reads its attestation valid under the
 // shipped public root; a client's GET of the provenance is then answered from the store. The sdist, whose entry names none, asks
 // nothing and its provenance is 404. A second remote whose upstream holds the same attestation under another repository's publisher
-// statement reads it invalid by publisher_mismatch.
+// statement reads it invalid by publisher_mismatch. Before all, a third remote with the signature gate on serves the installation's first
+// download of the wheel once its provenance is fetched and its attestation passes under sigstore-public (R-SIG-067).
 //
 // Integration, area pypiremote: the two committed fixtures (about 14 KB) and an sdist of about 300 bytes through the stub, one replica
 // of the role all; about 2 s with the worker's checks.
@@ -47,6 +49,13 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	e.stub.SetProject("sampleproject", pypistub.File{Name: sampleWheel, Body: whl, Provenance: prov}, pypistub.File{Name: sampleSdist, Body: sd})
 	e.repo("py-prov", false)
 	e.repo("py-other", false)
+	e.repo("py-gated", false)
+	e.st.Exec(`UPDATE repositories SET config = config || '{"signatures": {"onlyVerified": true}}'::jsonb WHERE key = 'py-gated'`)
+	// The release's shipped anchors, which quader migrate writes and the stack does not: the gate's trust in the attestation rests on
+	// sigstore-public.
+	if err := e.st.DeclareWith(func(*config.Config) {}); err != nil {
+		t.Fatal(err)
+	}
 	e.start()
 	verdicts := func(repo string) string {
 		return e.st.Text(`SELECT coalesce(string_agg(s.state || ':' || coalesce(s.reason, ''), ',' ORDER BY s.id), '')
@@ -79,6 +88,17 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 		}
 	})
 
+	t.Run("under the signature gate the wheel's first download waits for its provenance and then passes", func(t *testing.T) {
+		// R-SIG-067: the installation's first download of the wheel holds its fill, prioritizes the fetch the fill queued, the check of
+		// the attestation it stored and its trust under sigstore-public, and is answered once it passes, within the gate's wait.
+		if a := e.get("py-gated", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK || !bytes.Equal(a.Body, whl) {
+			t.Fatalf("the wheel under the gate: %d %.300s", a.Status, a.Body)
+		}
+		if got := verdicts("py-gated"); got != "valid:" {
+			t.Errorf("the verdicts %q, want one valid", got)
+		}
+	})
+
 	t.Run("the download of the wheel fetches its provenance, which the worker reads valid", func(t *testing.T) {
 		if a := e.get("py-prov", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK {
 			t.Fatalf("the wheel: %d %.300s", a.Status, a.Body)
@@ -91,15 +111,15 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 		if got != "valid:" {
 			t.Fatalf("the verdicts %q, want one valid", got)
 		}
-		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 1 {
-			t.Errorf("%d requests of the integrity API, want 1", n)
+		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 2 {
+			t.Errorf("%d requests of the integrity API, want 2: the gated remote's and this one's", n)
 		}
 		a := e.get("py-prov", "packages/sampleproject/"+sampleWheel+".provenance")
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, prov) || a.Header.Get("Content-Type") != pypistub.MediaProvenance {
 			t.Fatalf("the client's GET of the provenance: %d %s", a.Status, a.Header.Get("Content-Type"))
 		}
-		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 1 {
-			t.Errorf("the client's GET asked the upstream: %d requests of the integrity API, want 1", n)
+		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 2 {
+			t.Errorf("the client's GET asked the upstream: %d requests of the integrity API, want 2", n)
 		}
 	})
 
@@ -114,8 +134,8 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 		if a := e.get("py-prov", "packages/sampleproject/"+sampleSdist+".provenance"); a.Status != http.StatusNotFound {
 			t.Errorf("the sdist's provenance: %d, want 404", a.Status)
 		}
-		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 1 {
-			t.Errorf("%d requests of the integrity API, want the wheel's 1", n)
+		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 2 {
+			t.Errorf("%d requests of the integrity API, want the wheel's 2", n)
 		}
 	})
 
