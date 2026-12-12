@@ -239,10 +239,11 @@ trustedCA:
 ingress:
   enabled: true
   className: haproxy
-  hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost]   # the base URL's host and the bound hosts of the Terraform e2e set (additional_base_urls)
+  # the base URL's host, the bound hosts of the Terraform e2e set and the second name of the profile oci (additional_base_urls, lib.sh)
+  hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost, oci-models.quader.localhost]
   tls:
     - secretName: quader-edge-tls
-      hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost]
+      hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost, oci-models.quader.localhost]
   backendTLS:
     controller: haproxy
     verify: true

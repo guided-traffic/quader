@@ -1940,3 +1940,25 @@ The stub `test/ollamastub`, the remote class and its integration area. Measured 
 
 The area is the format's own and runs in shard c beside the other remotes' areas: with 25 formats it stays one area of about 10 s, and no
 other format's leg or set gains anything [I].
+
+## 31. What the model clients add to the OCI format (OM-4, OM-5, 2026-12-12)
+
+The four model clients' snippets and the version's commands (R-OCI-050), Model Runner in the set `oci` and the closing run's Docker Hub
+models (R-OCI-052). Measured once on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside
+other sessions' runs at a load average of 30 to 48 on 20 cores) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_OCI_050_TheModelClientsSnippets`: the four clients' snippets on a host, a bound host and a Bastion, Model Runner's mirror snippet | under 10 ms; the package 0.37 s [V] | none | the job `unit tests`: nothing measurable |
+| Unit, `internal/api/registry` | `TestR_OCI_050_TheRealmIsOnTheAuthorityTheRequestArrivedOn`: the realm's authority on an endpoint and a bound host | under 10 ms; the package 0.48 s [V] | none | nothing measurable |
+| Kit | check 8 reads the guide's part "Models" | no measurable change [V] | the guide's text | nothing |
+| Integration, `oci` | `TestR_OCI_047_…` reads `modelPackaging` from the package list and the version list | the test 4.5 s alone [V], its two new reads milliseconds [I]; the area 100 s [V] | the models the test pushes already | nothing measurable |
+| Web unit | `clients.spec.ts` and `version-command.spec.ts`: the clients of each packaging, `oras` for an attachment | the two files 9 and 3 ms (35 and 8 tests) [V] | the fakes' rows | nothing measurable |
+| e2e, set `oci` | `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel`: `dmr serve`, the three snippets, one push and one pull of each packaging, `dmr list` | 3.45 s in the set (the subtests 1.18 and 0.89 s) [V], against the plan's 45 s; alone 178 s, of which 175 s are the set's fixture, which the set pays once | the 112-byte GGUF twice, two manifests and configs of a few hundred bytes | `e2e (oci)`: about 5 s, the case and the copy of `dmr` to the node (0.8 s) [V] |
+| e2e, the leg as a whole | `make e2e SET=oci`, 73 tests and subtests | 19 min 54 s, go test 1016 s [V] (the run before, with the case failing at 2.4 s: 18 min 57 s, go test 929 s); `TestOCIMirror_R_REPO_055_…` alone 519 s against 174 s in CI | as before | as the row above; CI ran the leg in 801 and 961 s (section 2) |
+| Client image | `quader-e2e-ociclients-dmr`: `dmr` built from the module's source by `build.sh` | 53 s with a cold build cache, 3 s with a warm one [V]; in CI only when the key of the set `oci` changes, about 1 to 2 min [I] | 28.3 MB, never pushed; the module and its dependencies from the Go module proxy | the job `clients images`, row `oci`: about 1 to 2 min on a cache miss [I]; the leg loads 28 MB more |
+| Closing run | `TestOCIClosingModels`: the manifests and configs of `ai/smollm2:latest` and `:360m` through a Docker Hub remote whose download on a probe is off | the subtests 12.2 and 9.8 s; the case 62 s alone, about 40 s of it the fixture the closing run pays once [V] | four anonymous requests of a few KB to Docker Hub, no layer | only the closing dispatch's `e2e (oci-closing)` |
+
+What every format does with a model is tested once, in process (`TestR_OCI_047_…`); the e2e case shows only what Model Runner does
+differently on the wire, and `kit`, `modctl` and `oras` are proven by their fixtures. With 25 formats the case stays in the set `oci`,
+and no other format's leg loads `dmr`.

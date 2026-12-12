@@ -13,7 +13,7 @@
 # internal/tools/ciworkflows hold both).
 #
 # Why: each build installs OS packages and tools from hosts outside (the Ubuntu and Debian archives, npm, NuGet, PyPI,
-# Microsoft's registry, Docker Hub, quay.io, ghcr.io). In Test and Release 44519652288 (2026-11-19) `e2e (nuget)` and `e2e (ci)` failed in
+# Microsoft's registry, Docker Hub, quay.io, ghcr.io, the Go module proxy). In Test and Release 44519652288 (2026-11-19) `e2e (nuget)` and `e2e (ci)` failed in
 # the image build after ten minutes because archive.ubuntu.com did not answer (F-158), although nothing the image is made of had
 # changed. With the cache a leg whose inputs did not change loads the images from the tar and contacts none of those hosts. On
 # 2026-11-23 the inputs had changed, and three legs of one push and eight of the nightly built the same NuGet image side by side
@@ -77,10 +77,11 @@ case "$set_name" in
     build() { "$repo_root/test/e2e/nugetclients/build.sh" "${images[0]}"; } ;;
   oci)
     dir=test/e2e/ociclients
-    images=("quader-e2e-ociclients-docker:$tag" "quader-e2e-ociclients-podman:$tag" "quader-e2e-ociclients-cosign:$tag")
-    pins=(E2E_OCICLIENTS_DOCKER_IMAGE E2E_OCICLIENTS_PODMAN_IMAGE E2E_OCICLIENTS_COSIGN_IMAGE)
+    images=("quader-e2e-ociclients-docker:$tag" "quader-e2e-ociclients-podman:$tag" "quader-e2e-ociclients-cosign:$tag" "quader-e2e-ociclients-dmr:$tag")
+    pins=(E2E_OCICLIENTS_DOCKER_IMAGE E2E_OCICLIENTS_PODMAN_IMAGE E2E_OCICLIENTS_COSIGN_IMAGE E2E_OCICLIENTS_DMR_VERSION E2E_OCICLIENTS_DMR_SUM)
+    # build.sh bounds the Go module downloads of dmr with fetch.sh on the host; the script changes no byte of an image, so it is no input
     scripts=()
-    build() { "$repo_root/test/e2e/ociclients/build.sh" "${images[0]}" "${images[1]}" "${images[2]}"; } ;;
+    build() { "$repo_root/test/e2e/ociclients/build.sh" "${images[0]}" "${images[1]}" "${images[2]}" "${images[3]}"; } ;;
   apt)
     dir=test/e2e/aptclients
     images=("quader-e2e-aptclients-debian13:$tag" "quader-e2e-aptclients-debian12:$tag" "quader-e2e-aptclients-ubuntu2404:$tag" "quader-e2e-aptclients-ubuntu2204:$tag")

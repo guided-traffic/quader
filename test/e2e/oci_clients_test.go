@@ -5,9 +5,12 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -173,4 +176,109 @@ func TestOCIClients(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel: Docker Model Runner, the one model client of the set (formats/oci.md R-OCI-052,
+// Q-OCI-304), as the standalone `dmr` of the pinned version with the rendered snippets of the client docker-model, `dmr` for `docker
+// model` (the same command tree). The configure snippet's `docker login` signs it in (Model Runner reads $HOME/.docker/config.json, so
+// the scenario's directory is its home); the publish snippet pushes a Docker model of a 112-byte GGUF to a private repository, the same
+// command with --format cncf a ModelPack; the install snippet and a pull of the ModelPack bring both back through `dmr serve`, and `dmr
+// list` names both. Model Runner speaks plain HTTP to a registry named localhost (H-3195), so the commands name the installation by its
+// second name of the profile oci, oci-models.quader.localhost (deploy/dev/lib.sh), as a Quader on a private network is named: the
+// pusher and the daemon ask for their tokens at the realm on that name's authority (R-OCI-003), which Model Runner's realm guard admits
+// for a loopback address from v1.2.11 on (H-3140). What a model's push makes of the version (its kind, packaging and facts) is tested in
+// process (test/integration/oci, R-OCI-047). E2E, a few seconds per command, the GGUF twice; the set oci, no leg of its own.
+func TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel(t *testing.T) {
+	fx := ociFx(t)
+	rendered, host := ociRegistryHost(t), "oci-models.quader.localhost:"+edgePort(t)
+	gguf, err := os.ReadFile(filepath.Join(cfg.repo, "internal", "formats", "oci", "testdata", "models", "tiny.gguf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "oci-models-" + fx.run
+	fx.adm.do(http.MethodPost, reposRoute, map[string]any{"key": key, "class": "local", "format": "oci"}).want(t, "create "+key, 201)
+	t.Cleanup(func() { deleteRepository(t, fx.adm, key) })
+	ensurePolicy(t, fx.adm, "e2e-oci-models-"+fx.run, []string{key}, [2]any{"sa:" + ociPublisher, []string{"read", "deploy", "delete"}})
+	ociReadableOnEveryReplica(t, fx.token, key)
+
+	c := fx.client(t, 0, ociDocker, "model-runner")
+	c.write("model.gguf", gguf)
+	// The daemon of this run on a port of the run, so that a daemon a failed run left in a reused pod is never the one asked.
+	n, _ := strconv.ParseUint(fx.run, 16, 32)
+	port := 20000 + n%20000
+	env := fmt.Sprintf(`export HOME="$PWD" DOCKER_CONFIG="$PWD/.docker" DO_NOT_TRACK=1 MODEL_RUNNER_HOST=http://127.0.0.1:%d; `, port)
+	dmr := func(what, script string) string {
+		t.Helper()
+		out, err := c.shell(env + script)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s\n%s", what, err, script, tailLines(out, 25))
+		}
+		return out
+	}
+
+	want := nugetPinned(t, "E2E_OCICLIENTS_DMR_VERSION")
+	if out := dmr("dmr --version", "dmr --version"); !strings.Contains(out, want) {
+		t.Fatalf("dmr --version printed %q, tools/versions.env pins %s", out, want)
+	}
+	// in a session of its own, so that it outlives the exec that starts it; the shell writes its PID and becomes the daemon
+	dmr("dmr serve", fmt.Sprintf(`setsid sh -c 'echo $$ >serve.pid; exec dmr serve --port %d --models-path "$PWD/models"' >serve.log 2>&1 </dev/null &`, port))
+	t.Cleanup(func() {
+		// the daemon this test started, by its PID
+		if out, err := c.shell(`kill "$(cat serve.pid)"`); err != nil {
+			t.Logf("stopping dmr serve: %v\n%s", err, out)
+		}
+	})
+	waitFor(t, "dmr serve to answer", time.Minute, 250*time.Millisecond, func() bool {
+		_, err := c.shell(env + "dmr list --quiet")
+		return err == nil
+	})
+	defer func() {
+		if t.Failed() {
+			out, _ := c.shell("tail -n 40 serve.log")
+			t.Logf("the log of dmr serve:\n%s", out)
+		}
+	}()
+
+	// the snippets as the setup API renders them for the base URL, run with `dmr` and the second name
+	snippets := fx.setupSnippets(t, key, "docker-model", "mymodel", "1.0")
+	for _, id := range []string{"docker-model.configure.shell", "docker-model.publish", "docker-model.install"} {
+		if !strings.Contains(snippets[id], rendered) {
+			t.Fatalf("the setup of %s for docker-model has no snippet %s that names %s: %v", key, id, rendered, snippets)
+		}
+	}
+	asDMR := func(id string) string {
+		return strings.NewReplacer("docker model ", "dmr ", rendered, host).Replace(snippets[id])
+	}
+	prefix := host + "/" + repoRef(key)
+	docker, modelPack := prefix+"/mymodel:1.0", prefix+"/mymodel:1.0-cncf"
+
+	t.Run("R-OCI-052 R-OCI-050 the publish snippet pushes a Docker model and --format cncf a ModelPack", func(t *testing.T) {
+		dmr("the configure snippet", asDMR("docker-model.configure.shell"))
+		dmr("the publish snippet", asDMR("docker-model.publish"))
+		dmr("the push of the ModelPack", `dmr package --gguf "$PWD/model.gguf" --format cncf --push `+modelPack)
+		if fx.digestOf(t, key, "mymodel", "1.0") == fx.digestOf(t, key, "mymodel", "1.0-cncf") {
+			t.Fatal("the Docker model and the ModelPack are one manifest")
+		}
+	})
+
+	t.Run("R-OCI-052 R-OCI-050 the install snippet pulls the Docker model, dmr pulls the ModelPack, and dmr list names both", func(t *testing.T) {
+		dmr("the install snippet", asDMR("docker-model.install"))
+		dmr("the pull of the ModelPack", "dmr pull "+modelPack)
+		var models []struct {
+			Tags []string `json:"tags"`
+		}
+		out := dmr("dmr list", "dmr list --json 2>/dev/null")
+		if err := json.Unmarshal([]byte(out), &models); err != nil {
+			t.Fatalf("dmr list --json: %v\n%s", err, out)
+		}
+		have := map[string]bool{}
+		for _, m := range models {
+			for _, tag := range m.Tags {
+				have[tag] = true
+			}
+		}
+		if !have[docker] || !have[modelPack] {
+			t.Fatalf("dmr list names %v, want %s and %s", models, docker, modelPack)
+		}
+	})
 }

@@ -6425,7 +6425,7 @@ cosign (R-SIG-052, and the pusher's signature in a gated repository of R-SIG-064
 | (d) cosign on the runner, outside the cluster | | Nothing in kind | A download per run from outside, which the client images' cache exists to avoid (F-158); the clients' network and CA would have to be rebuilt on the runner |
 
 **Choice:** (a). No smaller real cosign exists: the release binary is the 136 MB. **Applied in the spec:** R-SIG-052, R-SIG-060. Code:
-[Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign), [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) `oci_cosign_node`,
+[Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign), [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) `oci_tools_node`,
 [oci-clients.yaml](../../deploy/dev/oci-clients.yaml).
 
 ### Q-SIG-196 · A release is judged as the gate switched on with the stored anchors

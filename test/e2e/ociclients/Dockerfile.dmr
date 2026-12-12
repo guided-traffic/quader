@@ -1,0 +1,11 @@
+# Docker Model Runner's standalone `dmr` of the model case of the OCI acceptance suite (formats/oci.md R-OCI-052, Q-OCI-304,
+# docs/developer/e2e.md#the-oci-clients): the binary alone, about 28 MB, which the set `oci` alone needs. It is a test image: never pushed
+# and never run, built by test/e2e/ociclients/build.sh, which builds the binary from the module's source at E2E_OCICLIENTS_DMR_VERSION of
+# tools/versions.env and checks the module's sum (no release carries a binary of that version). deploy/dev/e2e.sh copies the binary out
+# of it onto the control-plane node for the set `oci` only, where the Docker container of each client pod finds it (a hostPath of
+# deploy/dev/oci-clients.yaml, linked by entrypoint-docker.sh); the sets oci-closing and oci-long load nothing of it into the cluster.
+#
+#   --build-context dmr=<dir>   a directory with the static binary dmr-linux-<arch> (build.sh builds it)
+FROM scratch
+ARG TARGETARCH
+COPY --from=dmr dmr-linux-${TARGETARCH} /dmr

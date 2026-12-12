@@ -83,6 +83,7 @@ spec:
     - tf-registry.quader.localhost   # the bound hosts of the Terraform e2e set (values-dev.yaml additional_base_urls)
     - tf-limits.quader.localhost
     - tf-remote.quader.localhost
+    - oci-models.quader.localhost    # a second name of the installation in the profile oci, for Model Runner (lib.sh)
   ipAddresses:
     - 127.0.0.1
     - ::1

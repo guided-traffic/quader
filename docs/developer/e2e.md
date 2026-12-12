@@ -112,7 +112,7 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
                             push loops detached in the client pods, the k6 NuGet requests and their conditions
   nuget_ha_test.go          drain variant A under the npm and NuGet load, R-ARCH-024's drain (TestNuGetHA)
   k6/nuget.js               the k6 NuGet requests of R-HA-059: registrations, version lists and packages of nuget-all, 30 requests/s
-  oci_clients_test.go       the OCI client pods (R-OCI-035): the pod helpers, pinning to a replica, the smoke test (TestOCIClients)
+  oci_clients_test.go       the OCI client pods (R-OCI-035): the pod helpers, pinning to a replica, the smoke test (TestOCIClients), Model Runner's case (TestOCI_R_OCI_052_...)
   oci_env_test.go           the OCI harness: fixture (oci-e2e, oci-e2e-open, publisher), ociClient (docker or podman in a pod), the control API of the OCI test upstream, upstreamRepos
   oci_local_test.go         login, push, pull, anonymous pull, Buildx, docker manifest, Podman manifests (TestOCILocal)
   oci_remote_test.go        pull-through, six concurrent pulls on three replicas, the mirror with the upstream stopped (TestOCIRemote, TestOCIRemoteMirror)
@@ -120,10 +120,10 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
   oci_engine_test.go        the Docker Engine mirror of a bound host (TestOCIEngineMirror), a Kubernetes pod with an image pull secret (TestOCIKubernetes)
   oci_bastion_test.go       the client case of R-BAS-060: an image pulled through a Bastion by docker, podman and the kubelet (TestOCI_R_BAS_051_ThroughABastion)
   oci_snippets_test.go      the rendered setup snippets run by the clients (TestOCISnippets)
-  oci_closing_test.go       the closing run: Valkey stopped, the read-only subset against Docker Hub (TestOCIClosing, TestOCIClosingPublic)
+  oci_closing_test.go       the closing run: Valkey stopped, the read-only subset against Docker Hub (TestOCIClosing, TestOCIClosingPublic, TestOCIClosingModels)
   oci_long_test.go          the long set oci-long: the drain of the pod that receives a 300 MiB push (TestOCILong_R_OCI_011_...)
   oci_mirror_test.go        R-REPO-055 with an OCI pass while docker and podman pull (set oci); oci_long_mirror_test.go: the drain of the node of an OCI pass (set oci-long)
-  ociclients/               the OCI client images (below): Dockerfile.docker, Dockerfile.podman, entrypoints, build.sh, check-pins.mjs
+  ociclients/               the OCI client images (below): Dockerfile.docker, .podman, .cosign, .dmr, entrypoints, build.sh, check-pins.mjs
   mirror_env_test.go        the mirror harness (R-REPO-059): the worker pool `mirror` added to the scatter profile (Q-REPO-306), the repositories in mode mirror, the status and the run, the
                             pool's counters, the CoreDNS rewrite of the public registry's name, the sampler of the job table, the clients
   npm_mirror_test.go        set npm: R-REPO-055 npm ci while a pass runs (TestNPMMirror_R_REPO_055_ClientsFirst; its install-time ratio is enforced in npm-ha-soak), E6b.3 a restore with the npm test upstream stopped
@@ -213,7 +213,7 @@ make nuget-clients-smoke     # the image like a pod against the counting NuGet t
 make nuget-reference-check   # perf/nuget/reference against a regeneration (no cluster, no Docker)
 make e2e SET=oci-clients     # build the OCI clients images, start the Docker Engine and Podman pods of the namespace quader-e2e-clients, run the smoke test (the pods stay up)
 make e2e SET=oci             # every TestOCI... but the closing and long names: login, push and pull through local, remote, mirror, virtual and bound-host repositories with docker and podman, Buildx, the Kubernetes pull, the setup snippets, an image through a Bastion (CI job e2e-oci, when the push changes OCI's own paths; nightly job format-oci); three client pods, the counting OCI test upstream and the profile oci
-make e2e SET=oci-closing     # the additions of the closing run (TestOCIClosing: Valkey stopped; TestOCIClosingPublic: the read-only subset against Docker Hub; exports QUADER_E2E_OCI_CLOSING=1); CI leg of a closing dispatch
+make e2e SET=oci-closing     # the additions of the closing run (TestOCIClosing: Valkey stopped; TestOCIClosingPublic and TestOCIClosingModels: the read-only subset against Docker Hub; exports QUADER_E2E_OCI_CLOSING=1); CI leg of a closing dispatch
 make e2e SET=oci-long        # TestOCILong: the drain of the pod that receives a push of a 300 MiB layer (CI: job e2e-oci of the nightly workflow)
 make oci-clients-image       # only build the two OCI clients images into the local Docker
 make e2e SET=bastion         # the short scenarios of R-BAS-049 with npm, pnpm, Yarn 4 and dotnet restore (CI job e2e-bastion, when the push changes the Bastion's paths; nightly)
@@ -3048,17 +3048,24 @@ The real clients of the OCI tests ([R-OCI-035](../spec/formats/oci.md#r-oci-035-
 `make versions-check` runs [check-pins.mjs](../../test/e2e/ociclients/check-pins.mjs)). `TestOCIClients` compares `docker version`, `docker buildx version` and `podman --version` with the tags of
 the pins.
 
-cosign, the binary `/ko-app/cosign` of the official image pinned as `E2E_OCICLIENTS_COSIGN_IMAGE`, is a third image of its own,
-`quader-e2e-ociclients-cosign:dev` ([Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign), the binary alone on `scratch`, about
-136 MB), which the set `oci` alone puts into the cluster: `oci_cosign_node` of deploy/dev/e2e.sh (`OCI_COSIGN=1`) copies the binary to
-`/opt/quader-e2e-cosign` on the control-plane node before the pods start, the pod mounts that directory (a `hostPath` of
-[oci-clients.yaml](../../deploy/dev/oci-clients.yaml)) and [entrypoint-docker.sh](../../test/e2e/ociclients/entrypoint-docker.sh) links it
-as `cosign` in the Docker container. Its two cases run in `e2e (oci)`: the verification of Quader's receipt attestation of a pushed image
-(`TestOCIAttestation_R_SIG_052_…`, [oci_attestation_test.go](../../test/e2e/oci_attestation_test.go), which compares `cosign version` with
-the pin's tag) and the signature of the pusher in a gated repository (`TestOCIGate_R_SIG_064_…`, [oci_gate_test.go](../../test/e2e/oci_gate_test.go),
-signatures.md R-SIG-064, Q-SIG-211). The sets `oci-closing` and `oci-long` load nothing of it into kind. A second checkout that builds the
-images under names of its own sets `QUADER_E2E_OCI_DOCKER_IMAGE`, `QUADER_E2E_OCI_PODMAN_IMAGE` and `QUADER_E2E_OCI_COSIGN_IMAGE`
-(deploy/dev/e2e.sh).
+Two clients of the set `oci` alone are binaries in images of their own, on `scratch`, never containers:
+
+| Binary | Image | Pin | Its cases in `e2e (oci)` |
+|---|---|---|---|
+| cosign, `/ko-app/cosign` of the official image, about 136 MB | `quader-e2e-ociclients-cosign:dev` ([Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign)) | `E2E_OCICLIENTS_COSIGN_IMAGE` | Quader's receipt attestation verified (`TestOCIAttestation_R_SIG_052_…`, [oci_attestation_test.go](../../test/e2e/oci_attestation_test.go)); the pusher's signature in a gated repository (`TestOCIGate_R_SIG_064_…`, [oci_gate_test.go](../../test/e2e/oci_gate_test.go), Q-SIG-211) |
+| Docker Model Runner's standalone `dmr`, about 28 MB, built by build.sh from `./cmd/dmr` of the module `github.com/docker/model-runner` (no release carries a binary of v1.2.11) | `quader-e2e-ociclients-dmr:dev` ([Dockerfile.dmr](../../test/e2e/ociclients/Dockerfile.dmr)) | `E2E_OCICLIENTS_DMR_VERSION` and `E2E_OCICLIENTS_DMR_SUM`, the module's Go checksum, which build.sh compares | a Docker model and a ModelPack pushed, pulled and listed (`TestOCI_R_OCI_052_…`, [oci_clients_test.go](../../test/e2e/oci_clients_test.go), formats/oci.md R-OCI-052) |
+
+`oci_tools_node` of deploy/dev/e2e.sh (`OCI_TOOLS=1`, the set `oci` only) copies both to `/opt/quader-e2e-oci-tools` on the
+control-plane node before the pods start, the pod mounts that directory (a `hostPath` of [oci-clients.yaml](../../deploy/dev/oci-clients.yaml))
+and [entrypoint-docker.sh](../../test/e2e/ociclients/entrypoint-docker.sh) links them as `cosign` and `dmr` in the Docker container. Each case
+compares the binary's version with its pin. The sets `oci-closing` and `oci-long` load neither into kind. A second checkout that builds the
+images under names of its own sets `QUADER_E2E_OCI_DOCKER_IMAGE`, `QUADER_E2E_OCI_PODMAN_IMAGE`, `QUADER_E2E_OCI_COSIGN_IMAGE` and
+`QUADER_E2E_OCI_DMR_IMAGE` (deploy/dev/e2e.sh).
+
+Model Runner's case runs `dmr serve` in the Docker container of one pod, on a port of the run, with the scenario's directory as its home:
+Model Runner reads `$HOME/.docker/config.json` and not `DOCKER_CONFIG`, so the configure snippet's `docker login` signs in the pusher
+and the daemon alike. The rendered snippets of the client `docker-model` run with `dmr` for `docker model` (the same command tree); the case
+stops the daemon by the PID it wrote.
 
 ```mermaid
 flowchart LR
@@ -3077,7 +3084,7 @@ flowchart LR
 
 | What | Where |
 |---|---|
-| images | `make oci-clients-image` runs [test/e2e/ociclients/build.sh](../../test/e2e/ociclients/build.sh): the forwarder of the npm clients (`test/e2e/clients/fwd`) for `linux/<arch>`, [Dockerfile.docker](../../test/e2e/ociclients/Dockerfile.docker) on the pinned dind image (`quader-e2e-ociclients-docker:dev`), [Dockerfile.podman](../../test/e2e/ociclients/Dockerfile.podman) on the pinned Podman image (`quader-e2e-ociclients-podman:dev`) and [Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign), the pinned cosign binary alone (`quader-e2e-ociclients-cosign:dev`). All three are test images, never pushed; the pins are build arguments without a default |
+| images | `make oci-clients-image` runs [test/e2e/ociclients/build.sh](../../test/e2e/ociclients/build.sh): the forwarder of the npm clients (`test/e2e/clients/fwd`) for `linux/<arch>`, [Dockerfile.docker](../../test/e2e/ociclients/Dockerfile.docker) on the pinned dind image (`quader-e2e-ociclients-docker:dev`), [Dockerfile.podman](../../test/e2e/ociclients/Dockerfile.podman) on the pinned Podman image (`quader-e2e-ociclients-podman:dev`), [Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign), the pinned cosign binary alone (`quader-e2e-ociclients-cosign:dev`), and [Dockerfile.dmr](../../test/e2e/ociclients/Dockerfile.dmr), the `dmr` it builds from the pinned module, alone (`quader-e2e-ociclients-dmr:dev`). All four are test images, never pushed; the pins are build arguments without a default, or for `dmr` the module's version and sum |
 | pod | [deploy/dev/oci-clients.yaml](../../deploy/dev/oci-clients.yaml): the Namespace `quader-e2e-clients` with Pod Security `privileged` (dockerd and Podman need a privileged container, root and a writable root file system, which the level `restricted` of the namespace `quader` refuses) and the Pod, rendered once per client with `sed` by [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) (marker T16 oci-clients). The pods run on the control-plane node like the npm and NuGet clients, mount no ServiceAccount token and hold no credential. Their volumes are emptyDirs (`/var/lib/docker`, `/var/lib/containers`, `/work`) |
 | trust | the dev CA is a ConfigMap (`quader-e2e-oci-ca`), never in an image. [entrypoint-docker.sh](../../test/e2e/ociclients/entrypoint-docker.sh) puts it into `/etc/docker/certs.d/<host>/ca.crt` for `localhost:<edge port>` and `oci-mirror.quader.localhost:<edge port>` and into the system trust (BuildKit inside dockerd fetches the token of `buildx build --push` with a client that reads the system trust, not `certs.d`); [entrypoint-podman.sh](../../test/e2e/ociclients/entrypoint-podman.sh) puts it into `/etc/containers/certs.d/<host>/ca.crt` |
 | address | the forwarder in the Docker container listens on `127.0.0.1:<edge port>` and relays to `haproxy-ingress.ingress-controller.svc.cluster.local:443`; the pod shares one network namespace, so both clients reach it as `localhost:<edge port>`, the host of the setup snippets, and verify the edge's certificate for `localhost`. `ociPin` writes a packages pod's address into the forwarder's target file (`/tmp/target`), which pins a pod to one replica until `ociUnpin` |
@@ -3115,6 +3122,7 @@ deployment target; deleted with the test), so the cache a test starts with is em
 | Test | Criterion | What it does |
 |---|---|---|
 | `TestOCIClients` | R-OCI-035 | the pinned versions of dockerd, the CLI, Buildx and Podman; both clients verify the edge's certificate and are refused by the registry for a wrong token |
+| `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel` | R-OCI-052, R-OCI-050 | `dmr` of the pin with the setup API's `docker-model` snippets: `docker login`, a Docker model and a ModelPack (`--format cncf`) of the 112-byte GGUF of `internal/formats/oci/testdata/models` pushed to a private repository, both pulled through `dmr serve` and named by `dmr list` |
 | `TestOCILocal` | R-OCI-001, R-OCI-004, R-OCI-014, R-OCI-032 | login with both clients; `docker push` and `docker pull` by another pod; `podman push`, `docker pull` and `podman pull` on other pods; a push without a login refused; anonymous pull from `oci-e2e-open` with `docker` and `podman`, anonymous push refused; `docker buildx build --platform linux/amd64,linux/arm64 --push`, `docker pull --platform linux/arm64`, `podman manifest inspect`; `docker manifest create` and `push` (a Docker manifest list); `podman build --manifest` and `podman manifest push --all` (an OCI index) |
 | `TestOCIRemote` | R-OCI-021 to R-OCI-023, R-OCI-032 | a pull through a remote of the counting test upstream: one manifest `GET`, each layer of the platform once, the CDN host sees no credential; the same image pulled by `docker` and `podman` on two other pods costs no upstream request; six concurrent pulls (three pods pinned to the three replicas, `docker` and `podman` each, the upstream holding each blob 1 s) fetch each layer once; a missing tag is not pulled |
 | `TestOCIRemoteMirror` | R-OCI-026, R-REPO-050 | a mirror (`includePatterns: ["acme/*"]`, `oci.mirror.tags` `["1.*", "latest"]`, the catalog switch of the upstream) runs a pass on the main worker; the upstream's connections are cut (`down: reset` of the stub); the referrers of a mirrored image answer 404 (Q-OCI-204: found by this row, fixed in the product); `docker` and `podman` pull the mirrored tags, and `acme/a:2.0` cannot be pulled |
@@ -3128,6 +3136,7 @@ deployment target; deleted with the test), so the cache a test starts with is em
 | `TestOCILong_R_OCI_011_DrainOfThePodThatReceivesAPush` | R-OCI-011, R-HA-052 | set `oci-long`: `docker push` of an image with a 300 MiB layer, the client pod's forwarder pinned to one packages pod; once the session has received 48 MiB the pod's node is drained and the forwarder released to the edge; the push exits 0, the pulled image has the pushed digest, and after the abandoned session is aged past `session_ttl` and a collection run (`POST /api/v1/system/tasks/gc/run`) the bucket holds no multipart upload (`aws s3api list-multipart-uploads`, a Job) |
 | `TestOCIClosing` | R-OCI-032 | set `oci-closing`, the closing run (`QUADER_E2E_OCI_CLOSING=1`): with Valkey stopped, `docker push` and `docker pull` through local, remote and virtual repositories, and six concurrent pulls on three replicas that cost at most one upstream request per layer and replica: the three `packages` replicas and the worker of each run of the pulls' probe's background download (R-REPO-065), whose fill joins no other replica's flight without Valkey |
 | `TestOCIClosingPublic` | R-OCI-025, R-OCI-026, R-OCI-035 | the read-only subset against Docker Hub: a pull-through remote of `https://registry-1.docker.io/` pulls `library/busybox:latest` anonymously (as `busybox` and `library/busybox`, one cached copy), and a mirror with `tags: ["latest"]` of `library/busybox` stores it. Docker Hub's request count is not observable from outside, and the test does not assert the six manifest `GET` requests of R-OCI-035 |
+| `TestOCIClosingModels` | R-OCI-052, R-OCI-047 | the manifests and configs of Docker Hub's `ai/smollm2:latest` (a Docker model) and `:360m` (a ModelPack) through a remote with `downloadOnProbe` off, four anonymous requests of a few KB and no layer; each version reads as a model of its packaging |
 
 ### The Bastion case of the set oci
 
@@ -3188,7 +3197,7 @@ another format's client meets a Bastion differently from the replays (R-BAS-060)
 make image VERSION=dev && make dev-up            # a cluster created before deploy/dev/kind.yaml set config_path of containerd: deploy/dev/down.sh, then make dev-up
 make e2e SET=oci-clients     # build the clients images, start the three pods, run TestOCIClients (the pods stay up)
 make e2e SET=oci             # every TestOCI... but the closing and long names; the counting OCI test upstream and three client pods (CI: job e2e-oci of Test and Release, when the push changes OCI's own paths; nightly job format-oci)
-make e2e SET=oci-closing     # TestOCIClosing and TestOCIClosingPublic (CI: job e2e-oci of a closing=true dispatch)
+make e2e SET=oci-closing     # TestOCIClosing, TestOCIClosingPublic and TestOCIClosingModels (CI: job e2e-oci of a closing=true dispatch)
 make e2e SET=oci-long        # TestOCILong... (CI: job e2e-oci of the nightly workflow)
 make e2e SET=oci-clients-down  # remove the pods and their namespace
 make oci-clients-image       # only build the two images into the local Docker

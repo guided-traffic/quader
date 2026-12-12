@@ -2,12 +2,15 @@
 
 package e2e
 
-// The additions of the full run of Test and Release on the commit that closes the phase (R-OCI-032, R-OCI-035): the registry with Valkey
-// stopped, and a read-only subset against Docker Hub. The workflow starts them only when it is dispatched with closing=true; a run of them
+// The additions of the full run of Test and Release on the commit that closes the phase (R-OCI-032, R-OCI-035, R-OCI-052): the registry with
+// Valkey stopped, and a read-only subset against Docker Hub, its models' manifests and configs included. The workflow starts them only when it is dispatched with closing=true; a run of them
 // without QUADER_E2E_OCI_CLOSING=1 is a failure, never a skip, so they cannot go missing from the closing run (deploy/dev/e2e.sh oci-closing).
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -202,4 +205,60 @@ func TestOCIClosingPublic(t *testing.T) {
 		c.login(host)
 		c.pull(fx.image(t, mirror, "library/busybox", "latest"))
 	})
+}
+
+// TestOCIClosingModels reads two of Docker Hub's models through a Docker Hub remote (formats/oci.md R-OCI-052): the manifests and configs
+// of ai/smollm2:latest, a Docker model, and ai/smollm2:360m, a ModelPack, a few kilobytes and never a layer (the weights are hundreds of
+// megabytes). The remote's background download of a probe is off: the GET of a tag's manifest would otherwise fetch the layers
+// (R-REPO-065). Each version then reads as a model of its packaging (R-OCI-047); ai/ takes no library/ (Q-OCI-14). Four anonymous requests
+// to Docker Hub, about twenty seconds.
+func TestOCIClosingModels(t *testing.T) {
+	requireOCIClosingRun(t)
+	fx := ociFx(t)
+	key := "oci-hub-models-" + fx.run
+	fx.adm.do("POST", reposRoute, map[string]any{
+		"key": key, "class": "remote", "format": "oci",
+		"remote": map[string]any{
+			"url":             "https://registry-1.docker.io/",
+			"extraHosts":      []map[string]any{{"pattern": "auth.docker.io", "sendCredentials": false}},
+			"downloadOnProbe": false,
+		},
+	}).want(t, "create "+key, 201)
+	t.Cleanup(func() { deleteRepository(t, fx.adm, key) })
+	ensurePolicy(t, fx.adm, "e2e-oci-hub-models-"+fx.run, []string{key}, [2]any{"sa:" + ociPublisher, []string{"read"}})
+	time.Sleep(3 * time.Second) // the bound of R-AUTHZ-028
+
+	for _, tc := range []struct{ tag, packaging string }{{"latest", "docker"}, {"360m", "modelpack"}} {
+		t.Run("R-OCI-052 R-OCI-047 the manifest and config of ai/smollm2:"+tc.tag+" through the remote, a model packaged as "+tc.packaging, func(t *testing.T) {
+			base := "/v2/" + repoRef(key) + "/ai/smollm2"
+			var manifest struct {
+				Config struct {
+					Digest string `json:"digest"`
+					Size   int64  `json:"size"`
+				} `json:"config"`
+			}
+			fx.registry(t).do(http.MethodGet, base+"/manifests/"+tc.tag, nil, "Accept", ociManifestAccept).
+				want(t, "the manifest of ai/smollm2:"+tc.tag, 200).JSON(t, &manifest)
+			if manifest.Config.Digest == "" || manifest.Config.Size > 64<<10 {
+				t.Fatalf("the manifest of ai/smollm2:%s names the config %+v, want one of a few kilobytes", tc.tag, manifest.Config)
+			}
+			fx.registry(t).do(http.MethodGet, base+"/blobs/"+manifest.Config.Digest, nil).want(t, "the config of ai/smollm2:"+tc.tag, 200)
+
+			var version struct {
+				Metadata map[string]any `json:"metadata"`
+			}
+			waitFor(t, "ai/smollm2:"+tc.tag+" to read as a model", time.Minute, time.Second, func() bool {
+				r := fx.adm.get("/api/v1/packages/lookup?format=oci&name=" + url.QueryEscape("ai/smollm2"))
+				var p struct {
+					ID string `json:"id"`
+				}
+				if r.Status != 200 || json.Unmarshal(r.Body, &p) != nil {
+					return false
+				}
+				v := fx.adm.get("/api/v1/packages/" + p.ID + "/versions/" + tc.tag)
+				return v.Status == 200 && json.Unmarshal(v.Body, &version) == nil &&
+					version.Metadata["kind"] == "model" && version.Metadata["modelPackaging"] == tc.packaging
+			})
+		})
+	}
 }
