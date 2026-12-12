@@ -62,8 +62,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
      F2 frees, HELM-P2 and HELM-1 first (they depend on nothing); HELM-1 (chart names, Helm's versions and constraints, `Chart.yaml`
-     read as Helm reads it, the index's streaming writer) landed on 2026-12-12; HELM-P2 (the chart archive's reader shared with OCI)
-     **in work** since 2026-12-12.
+     read as Helm reads it, the index's streaming writer) and HELM-P2 (the chart archive's reader shared with OCI, `Chart.yaml` and
+     `requirements.yaml` read) landed on 2026-12-12; HELM-2 (the format with the class local, ChartMuseum's upload API) **in work**
+     since 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
