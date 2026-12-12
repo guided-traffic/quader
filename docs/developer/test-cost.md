@@ -700,10 +700,8 @@ dark picture had the size of its light one [V]. The same nine screens, one run e
 `admin-settings-storage` 78 → 56, `admin-system` 72 → 58, `profile-usage` as plain 43 → 29, `all-repositories` 35 → 29, `files-many`
 32 → 26, `repository-npm-remote-upstream` 114 → 108.
 
-Other screens over 90 s in that run, not changed here [V, J]: `admin-upstream-busy` (156 s): its walk holds the switch's `PUT …/state`
-with a promise of its own, which `settle` does not know as held, so ten waits run out their 15 s (150 s of it); marking the call held
-(`holdCalls` of [routes.ts](../../web/e2e/renders/routes.ts) answers through the server, which this walk must not) is a change of its
-own. `repository-npm-remote-upstream` (120 to 162 s, 87 pictures), `admin-settings-malware` (114 s), `admin-system` and
+Other screens over 90 s in that run, not changed here [V, J]: `admin-upstream-busy` (156 s), since taken by UT-3 (§39: its held
+`PUT …/state` is a held load `settle` knows, 94 → 6 s on the development machine). `repository-npm-remote-upstream` (120 to 162 s, 87 pictures), `admin-settings-malware` (114 s), `admin-system` and
 `admin-audit-event` (102 s), `admin-settings-storage-links` (96 s), `repository-npm-upstream-readme` and `admin-settings-storage` (90 s)
 were not taken apart; `files-many` (96 s) and `admin-audit` had the same stacked names (390 px: 10.2 s and 6.3 s a state, now 37 ms and
 25 ms). Data: none added.

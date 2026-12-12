@@ -106,15 +106,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    coverage blocks of the packages it links, not all 213,420 of the module (`test/coverage/exec.sh`), the generator's tests read the
    documents once, the source scans filter before their expressions; `make test` about 2,400 → 1,200 CPU-s with the same blocks, and
    the two slow render screens 105 → 35 s and 85 → 60 s ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time),
-   test-cost.md §3.5e). UT-3 **in work** since 2026-12-12, with the next levers: the same wrapper for `make test-integration` with a check of the combined report, the held
-   `PUT …/state` of `admin-upstream-busy` that `settle` does not know (about 150 s), the heaviest unit packages left (archtest 110,
-   api/v1 106, ciworkflows 96, testformat 80 CPU-s; ciworkflows waits for HELM-9), the integration area `backup` (628 s in shard c). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   test-cost.md §3.5e). UT-3 landed on 2026-12-12: the integration tier writes its coverage in Go's binary form and merges it once
+   (shard c's 16 binaries 44–59 → 27–30 s), the held switch of `admin-upstream-busy` is a held load `settle` knows (94 → 6 s), api/v1,
+   testformat and archtest parse and generate their shared inputs once (106 → 74, 80 → 56, 110 → 100 CPU-s), `backup` seeds 60,000
+   audit rows instead of 250,000 and uploads its seed eight at a time (about 31 s of shard c), and the walk of
+   `admin-upstream-registry-cache` keeps its polled job routed; measured on the development machine, CI's gains derived
+   ([test-cost.md](../developer/test-cost.md) §39). UT-4 **in work** since 2026-12-12: the layout checks on their fixture pages in three
+   browsers (their step's 5-minute bound), the renders' settle waits (a screen's time is its count of waits × 400 ms: 105 on
+   `repository-npm-remote-upstream`), the two slow tests of `internal/tools/ciworkflows` (19 s and 14 s of git and shell starts) and
+   `registrytoken/blob` in the vuln leg's paths. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
    runs at once: the Bastion's areas moved to shard d on 2026-12-12 (Q-ARCH-1198,
-   [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580) section 37); `backup` alone is
-   10.5 minutes of c, the integration tier's next lever.
+   [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580) section 37); `backup` is
+   10.5 minutes of c, most of it the product's own restores and clock waits (`Resumption` 80 s, `RestoreOntoAnExistingBlobStore` 40 s).
 
 ## 2 · Open work
 
@@ -245,28 +251,28 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (`internal/formats/nuget/handlers_publish.go`) and R-STOR-018 refuses a subtree that holds one; PyPI's `.metadata` met the same and
   became an ordinary item guarded by the format's removal hook (Q-PYPI-27). Derived from the code by the builder of PY-3, 2026-12-12, not
   measured: one integration case measures it, then the same fix or the platform's folder delete taking a generated item with its source.
-- **`TestProtocol` of the area `oci` answered 503 "the database is not available"** once under a machine load of about 40 (the builder of
-  OM-5, 2026-12-12; it passed on the next run): watched in CI.
+- **The integration stack's database answered 503 "the database is not available: context deadline exceeded" three times on
+  2026-12-12, each at a machine load of about 40** and each passing alone on the same tree: `TestProtocol` of `oci` (the builder of
+  OM-5), `TestR_DEB_027_…` of `debvirtual` in the gate of HELM-10 (the replica's readiness checks of the database, the schema and the
+  object store timed out together; the area took 575 s against 127 s; alone 34 s) and `TestR_ARCH_024_…` of `files` in the gate of OC-2
+  (its setup's policy; alone 28 s): load, not code; watched in CI, where the runners carry no such load.
 - **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
   did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
   passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
-- **`TestR_DEB_027_AReaderWhoMayNotFillReadsTheCachedOnlyIndexAndGetsEveryFileItLists` answered 503 "the database is not
-  available"** once in the landing gate of HELM-10 at a machine load of about 42: the replica's readiness checks of the database, the
-  schema and the object store timed out together and the area `debvirtual` took 575 s against 127 s (2026-12-12; the test passed alone
-  in 34 s on the same tree): watched in CI, beside the same 503 of `TestProtocol` above.
 - **`internal/auth/registrytoken/blob.go` (the malware scanner's blob token) counts as OCI's code in `.github/scripts/e2e-legs.sh`**,
   while the leg `vuln` lists only `registrytoken/scan` (seen by the builder of HELM-10, 2026-12-12): a change there starts `e2e (oci)`,
-  not `e2e (vuln)`; `^internal/auth/registrytoken/blob` joins the vuln paths with the next change of the legs' paths.
+  not `e2e (vuln)`; `^internal/auth/registrytoken/blob` joins the vuln paths: given to UT-4.
 - **The layout checks on their fixture pages passed their step's 5-minute bound twice under load** (Test and Release 49001166612 and
   49027831456, 2026-12-12; the green runs of that day took 2 min 48 s to 3 min 26 s; every check passed, the step was cut while WebKit's
-  last ones ran at 1 to 2 s each): the next lever of the test time after UT-3 (the three browsers' fixture checks, not the bound).
-- **The render screen `admin-upstream-registry-cache` recorded "GET /api/v1/system/jobs/…c0de answered 404"** (run 49022972770,
-  part 1 of 6, 2026-12-12): its walk (`registryCacheWalk`) removes the route of the fake job while `quader-job-progress` on the open page
-  still polls it, and a poll in that window reaches the server (read, not reproduced): given to UT-3 with the same pattern in the other
-  walks. In the same run the four integration shards passed under the cut of Q-ARCH-1198.
+  last ones ran at 1 to 2 s each): given to UT-4 (the three browsers' fixture checks, not the bound).
+- **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
+  (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
+  120,000 rows (about 4 s a run).
+- **`TestR_BAK_026_TargetSSE` spends 12.6 s on five retries** because the local object store answers an SSE write with 500 (the builder of
+  UT-3, 2026-12-12): a store that refuses with a status that is not retried, or a retry setting of the backup target (a product change).
 - **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
   `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
   of that push was skipped; the next push releases both. Overload, not code; the job's limit stays, since raising it would only hide
