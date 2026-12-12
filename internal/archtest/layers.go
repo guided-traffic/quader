@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/terraform/{version,moduledoc,providerdocs}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -188,6 +188,13 @@ func layerTable() []layerRule {
 		{"internal/formats/terraform/moduledoc", layerLeaf},
 		// The reader of a provider's documentation archive, shared by the publish and its data port's reindex (R-TF-023).
 		{"internal/formats/terraform/providerdocs", layerLeaf},
+		// The PyPI rule libraries import only internal/formats/versionkey, the standard library and each other: PEP 440's versions,
+		// their sort key and specifier sets (pep440), PEP 503's project names (names) and the distribution files (dist). Leaves so that
+		// the format (edge), its data port and the grading of Requires-Python (internal/vuln/runtimeeol) read a version one way
+		// (formats/pypi.md R-PYPI-003 to R-PYPI-005).
+		{"internal/formats/pypi/pep440", layerLeaf},
+		{"internal/formats/pypi/names", layerLeaf},
+		{"internal/formats/pypi/dist", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

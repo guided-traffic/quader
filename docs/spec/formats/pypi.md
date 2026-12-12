@@ -1,6 +1,6 @@
 # PyPI package indexes
 
-Status: specified on 2026-12-12 for block B's F2 and not built. Every requirement names the package of
+Status: specified on 2026-12-12 for block B's F2; the rules of names, versions and file names are built (PY-1), the rest not. Every requirement names the package of
 [pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
 were read in the code at `b476004d3` (2026-12-12).
 
@@ -141,7 +141,9 @@ Acceptance criteria:
 ### R-PYPI-003 · One project per normalized name
 Priority: **P1** · Covers: PKG-PYPI-003
 
-Status: **Not built** (package PY-1).
+Status: **Partly built**: the name rule is built (PY-1): `Check`, `Normalize` and `Parse` of
+[names/names.go](../../../internal/formats/pypi/names/names.go); unit `TestR_PYPI_003_NamesNormalizeAsPEP503`. The upload's refusal, the
+one package row, the display name and the rules acting on the normalized name are not built (PY-2, PY-4).
 
 - A project's name is valid when it matches PEP 508's `^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])$` without regard to case and has at most
   214 characters; anything else is refused at an upload with `400 invalid_name`.
@@ -161,7 +163,11 @@ Acceptance criteria:
 ### R-PYPI-004 · Versions are PEP 440's
 Priority: **P1** · Covers: PKG-PYPI-007
 
-Status: **Not built** (package PY-1).
+Status: **Partly built**: the leaf is built (PY-1): `Parse`, `String`, `Canonical`, `Compare` and `SortKey` of
+[pep440/version.go](../../../internal/formats/pypi/pep440/version.go) and [pep440/order.go](../../../internal/formats/pypi/pep440/order.go),
+`ParseSpecifiers`, `Match`, `Admits` and `Filter` of [pep440/specifier.go](../../../internal/formats/pypi/pep440/specifier.go); unit
+`TestR_PYPI_004_*` and `FuzzR_PYPI_004_TheNormalFormIsIdempotent`. The format's refusals, the version row keyed by the canonical form and
+`VersionLiner` are not built (PY-2, PY-6).
 
 - A version is parsed by PEP 440: an optional epoch `N!`, release segments, a pre-release (`a`, `b`, `rc`), a post-release, a
   development release and a local label `+…`. A string that does not parse is no version: `400 invalid_version` at an upload, `422
@@ -174,6 +180,9 @@ Status: **Not built** (package PY-1).
   `a`, `b`, `rc` or `.dev`.
 - **Local versions** (`2.5.1+cu121`) are accepted in every class; PyTorch's indexes publish them [I]. Specifiers compare them as PEP 440
   says (a local label is ignored unless the specifier names one).
+- **Specifiers** read PEP 440's operators as the packaging project does, which pip vendors: a pre-release is admitted only when an inclusive
+  clause (`==`, `===`, `~=`, `>=`, `<=`) names one or when nothing else matches; `!=`, `<` and `>` request none. A version string is
+  ASCII and at most 255 bytes, a specifier set at most 4,096 (Q-PYPI-22).
 - **A version's line** for the cleanup rules (`VersionLiner`, R-STOR-038): major is the first release segment, minor the second, the line
   `<epoch>!<major>` where the epoch is not 0.
 - The rules live in a leaf package `internal/formats/pypi/pep440` (parse, normal form, compare, sort key, specifier sets), which
@@ -188,17 +197,20 @@ Acceptance criteria:
 ### R-PYPI-005 · Distribution files and what is read of them
 Priority: **P1** · Covers: PKG-PYPI-007, PKG-PYPI-009, PKG-PYPI-010
 
-Status: **Not built** (package PY-1 reads the names, PY-2 the contents).
+Status: **Partly built**: the file names are read (PY-1): `Parse`, `ParseFor`, `Tags` and `CompareBuild` of
+[dist/filename.go](../../../internal/formats/pypi/dist/filename.go); unit `TestR_PYPI_005_FileNamesFollowTheWheelAndSdistGrammars`,
+`TestR_PYPI_005_AFileNameIsReadForItsProject`, `TestR_PYPI_005_BuildTagsOrderAsTheWheelFormatSays`. The contents, the agreement check and
+the properties are not built (PY-2).
 
 | Kind | Name | Metadata read from |
 |---|---|---|
 | Wheel | `{name}-{version}(-{build})?-{python}-{abi}-{platform}.whl`, the name escaped with `_` | the one `{name}-{version}.dist-info/METADATA` at the top of the zip |
-| Source distribution | `{name}-{version}.tar.gz` (PEP 625); `.zip` accepted | `{name}-{version}/PKG-INFO` at the top of the archive |
+| Source distribution | `{name}-{version}.tar.gz` (PEP 625); `.zip` accepted; a legacy name split as Q-PYPI-23 says | `{name}-{version}/PKG-INFO` at the top of the archive |
 
 - **Agreement is always checked** (Q-PYPI-7): the file name's name and version, the form's `name` and `version` (R-PYPI-009) and the
   metadata's `Name` and `Version` must be one project (normalized) and one version (canonical); a file whose name follows neither
-  grammar, an egg, an `.exe`, an `.msi` or a `.tar.bz2` is refused with `400 invalid_filename`. There is no switch: an index whose names
-  disagree with its metadata gives pip a file it skips.
+  grammar or is longer than 255 bytes (Q-PYPI-22), an egg, an `.exe`, an `.msi` or a `.tar.bz2` is refused with `400 invalid_filename`.
+  There is no switch: an index whose names disagree with its metadata gives pip a file it skips.
 - **What is read** of the metadata, within the bounds of R-ARCH-028 and a metadata file of at most 4 MiB: `Metadata-Version`, `Name`,
   `Version`, `Summary`, `Requires-Python`, `Requires-Dist`, `Provides-Extra`, `License-Expression` (else `License`, else the
   `License ::` classifiers), `Classifier`, `Keywords`, `Project-URL`, `Home-page`, `Author`, `Maintainer`, `Description` with
@@ -972,6 +984,37 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (c) No e2e set | Cheapest | Nothing shows that Poetry parses Quader's HTML or Twine reads its `409` |
 
 **Choice:** (a). **Applied in the spec:** R-PYPI-025.
+
+### Q-PYPI-22 · A version, a specifier set and a file name are bounded
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+PEP 440 and the file name grammars set no length; the strings come from uploads, upstream pages and metadata lines.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A version at most 255 bytes and ASCII, a specifier set at most 4,096, a file name at most 255 and printable ASCII (chosen) | 255 is the longest file name a file system stores, so no installable file is refused; outside ASCII, case folding would make two spellings one version | A version longer than any file name could hold is refused in a delivery rule too |
+| (b) No bounds | As the packaging project | A metadata line of 64 KiB (R-PYPI-005) parses as thousands of clauses |
+| (c) The 64 characters of NuGet's gallery (Q-NUGET-21) | Short | Refuses versions an installable file name holds |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-004, R-PYPI-005.
+
+### Q-PYPI-23 · A source distribution's file name is split at its last hyphen, or after the project's name when it is known
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+PEP 625's name has one hyphen; older sdists on pypi.org write the project's name with hyphens (`python-dateutil-2.8.2.tar.gz`) and pip
+installs them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Without the project the last hyphen, as the packaging project's `parse_sdist_filename`; for a project after its name, as pip (chosen) | The reference library's rule and pip's; every caller in the format knows the project, so the read is exact there | `foo-2-1.tar.gz` read alone is `foo-2` 1, read for `foo` it is `foo` 2.post1 |
+| (b) The first hyphen after which a version follows | Reads a legacy version with a hyphen alone | Disagrees with the reference library |
+| (c) Exactly one hyphen | PEP 625 | Refuses old sdists pip installs, so a remote leaves them out of its pages |
+
+Measured once on 2026-12-12 against the packaging project 24.1, which pip vendors: of 38 file names, the ones it accepts and Quader
+refuses are names R-PYPI-003 refuses (`_foo`, `foo.`, an empty name), an empty tag and path characters; the 27,667 versions and 52
+specifier sets of the same run agreed in every form, order and match. **Choice:** (a). **Applied in the spec:** R-PYPI-005.
 
 ## What this does not cover
 

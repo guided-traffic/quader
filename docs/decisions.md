@@ -14996,10 +14996,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-21 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+23 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 21 questions</summary>
+<summary>Q-PYPI: 23 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15024,6 +15024,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-19](spec/formats/pypi.md#q-pypi-19--errors-are-one-line-of-text) | Errors are one line of text | Decided by the development agent on 2026-12-12 | (a) `text/plain`, `<code>: <detail>` | — |
 | [Q-PYPI-20](spec/formats/pypi.md#q-pypi-20--the-setup-snippets-keep-the-token-in-the-clients-credential-store) | The setup snippets keep the token in the client's credential store | Decided by the development agent on 2026-12-12 | (a) `.netrc`, uv's and Twine's variables, Poetry's `http-basic` | — |
 | [Q-PYPI-21](spec/formats/pypi.md#q-pypi-21--one-e2e-set-with-four-cases-one-per-clients-difference) | One e2e set with four cases, one per client's difference | Decided by the development agent on 2026-12-12 | (a) Four cases in one set and one image, each what one client does differently | — |
+| [Q-PYPI-22](spec/formats/pypi.md#q-pypi-22--a-version-a-specifier-set-and-a-file-name-are-bounded) | A version, a specifier set and a file name are bounded | Decided by the development agent on 2026-12-12 | (a) A version at most 255 bytes and ASCII, a specifier set at most 4,096, a file name at most 255 and printable ASCII | — |
+| [Q-PYPI-23](spec/formats/pypi.md#q-pypi-23--a-source-distributions-file-name-is-split-at-its-last-hyphen-or-after-the-projects-name-when-it-is-known) | A source distribution's file name is split at its last hyphen, or after the project's name when it is known | Decided by the development agent on 2026-12-12 | (a) Without the project the last hyphen, as the packaging project's `parse_sdist_filename`; for a project after its name, as pip | — |
 
 </details>
 
