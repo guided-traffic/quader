@@ -24,7 +24,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"terraform":   {"terraform", "tofu"},
 		"huggingface": {"hf", "llama.cpp"},
 		"ollama":      {"ollama"},
-		"pypi":        nil, // pip, uv, Poetry and Twine join with their setup snippets (formats/pypi.md R-PYPI-019, R-PYPI-020)
+		"pypi":        {"pip", "uv", "poetry"}, // pip with Twine is one client (formats/pypi.md R-PYPI-020, Q-PYPI-35)
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

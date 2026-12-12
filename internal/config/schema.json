@@ -446,7 +446,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Off breaks NuGet restore, _auth users and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form, Q-OCI-57); Basic with a password is impossible regardless.",
+                  "description": "Off breaks NuGet restore, _auth users, every PyPI client (pip, Twine, uv and Poetry send the token as Basic's password) and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form, Q-OCI-57); Basic with a password is impossible regardless.",
                   "type": "boolean",
                   "x-quader-env": "QUADER_AUTH_CLIENTS_BASIC_ENABLED"
                 }

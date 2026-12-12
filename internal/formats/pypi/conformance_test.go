@@ -104,6 +104,8 @@ func conformance() formattest.Fixture {
 		},
 		// The version check 9 yanks, changes the reason of and unyanks (R-PYPI-012, R-API-085).
 		Yank: &formattest.YankFixture{Package: "six", Version: "1.17.0", Absent: "9.9", Seed: six},
+		// The names the setup snippets and the guide spell although they read like a credential (check 8, setup.go).
+		OptionNames: optionNames(),
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "six",
 			Prereleases: []string{"1.2rc1", "2.1.dev1"},
@@ -139,8 +141,7 @@ func conformance() formattest.Fixture {
 		// The virtual class (R-PYPI-017): virtual_test.go.
 		Merge: mergeFixture(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckWiki:  "no wiki content: a project's description is metadata of its version",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pip, uv, Poetry and Twine are R-PYPI-020's",
+			formattest.CheckWiki: "no wiki content: a project's description is metadata of its version",
 		},
 	}
 }

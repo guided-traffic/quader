@@ -151,7 +151,7 @@ func (b CLIPollBinding) Ranges() []netip.Prefix {
 
 // AuthClientBasic switches Basic presentation of a token.
 type AuthClientBasic struct {
-	Enabled bool `yaml:"enabled" default:"true" doc:"Off breaks NuGet restore, _auth users and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form, Q-OCI-57); Basic with a password is impossible regardless."`
+	Enabled bool `yaml:"enabled" default:"true" doc:"Off breaks NuGet restore, _auth users, every PyPI client (pip, Twine, uv and Poetry send the token as Basic's password) and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form, Q-OCI-57); Basic with a password is impossible regardless."`
 }
 
 // AuthRateLimit holds the brute-force limits of R-AUTH-038.
