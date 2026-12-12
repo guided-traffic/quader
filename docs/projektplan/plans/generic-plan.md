@@ -1,13 +1,13 @@
 # Generic files F1 · the remote and the virtual class
 
-> **State (2026-12-12):** in work since 2026-12-12: GN-4; GN-P2, GN-P1, GN-P5, GN-P3, GN-1, GN-P6, GN-P7, GN-P4, GN-2, GN-P4b and GN-3 landed on 2026-12-12: F1 is built whole, GN-4 holds what GN-3's report left. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
+> **State (2026-12-12):** F1 is built whole: GN-P2, GN-P1, GN-P5, GN-P3, GN-1, GN-P6, GN-P7, GN-P4, GN-2, GN-P4b, GN-3 and GN-4 (what GN-3's report left) landed on 2026-12-12; no package is open. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
 > and R-GENERIC-010 rewritten, R-GENERIC-020 to R-GENERIC-033, Q-GENERIC-20 to Q-GENERIC-35, Q-GENERIC-40 to Q-GENERIC-42 (the owner's answers), H-3230 to H-3233) and the platform work F1
 > needs on the owning pages: Q-ARCH-1172 and R-ARCH-005's table ([architecture.md](../../spec/architecture.md)); Q-REPO-543 to Q-REPO-546
 > and R-REPO-017, R-REPO-019, R-REPO-021, R-REPO-024, R-REPO-065 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md));
 > Q-STOR-719, H-3234 and R-STOR-007, R-STOR-012, R-STOR-017 ([storage.md](../../spec/storage.md)); R-CUR-001 and R-CUR-007
 > ([remote-curation.md](../../spec/remote-curation.md)); Q-UI-2009 to Q-UI-2012, R-UI-022 and R-UI-082
 > ([api-and-ui.md](../../spec/api-and-ui.md)); R-OPS-049's and R-SIG-026's rows; ADR-410 ([decisions.md](../../decisions.md)). Nine
-> packages, GN-P7, GN-P4b and GN-4, eleven landed, one in work. The owner answered both questions on 2026-12-12. A package that lands is deleted here in the same
+> packages, GN-P7, GN-P4b and GN-4, all twelve landed. The owner answered both questions on 2026-12-12. A package that lands is deleted here in the same
 > commit.
 
 Written by the development agent on 2026-12-12 against `main` at `fe41e9ebc`, with LF-2's staged-fill bounds read on the branch `land-lf42`
@@ -69,7 +69,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GN-4 | What GN-3's report left: the member picker's list grows the page instead of scrolling inside itself (`max-block-size: 20rem` of the picker; R-UI-215, a generic virtual offers members of every format, so the list is long); `packageNames` in the API's `FormatDescriptor`, and the web reads it in place of its derivation from the pattern subject `path` and the class remote (Q-UI-2015); a remote of a format without package names shows its Downloads tab only as far as it has something to show (the fetched files) or not at all | R-UI-215, Q-UI-2015, R-GENERIC-031 | `web/src/app/features/repositories/` (`member-picker.ts`, the Downloads tab), `api/openapi.yaml` (`FormatDescriptor`), `internal/api/v1/` (the descriptor), the generated clients | web unit a few s; renders of the picker and the remote's tabs, both schemes, wide and narrow; Go unit +0.1 s | 1 | — |
 
 F1: 29 builder-days [I], GN-P7 and GN-P4b included, GN-P6, the preset and the moving names included. At most four builders, and no two at once in the same file:
 
@@ -77,10 +76,10 @@ F1: 29 builder-days [I], GN-P7 and GN-P4b included, GN-P6, the preset and the mo
 |---|---|---|
 | 1 | GN-P1, GN-P3 and GN-P7 (landed on 2026-12-12) | — |
 | 2 | GN-P2, GN-P5 and GN-P6 (landed on 2026-12-12) | — |
-| 3 | GN-P4, GN-P4b and GN-3 (landed on 2026-12-12) | GN-4 (in work since 2026-12-12) |
+| 3 | GN-P4, GN-P4b and GN-3 (landed on 2026-12-12) | GN-4 (landed on 2026-12-12) |
 | 4 | GN-1 and GN-2 (landed on 2026-12-12) | — |
 
-What is left is GN-4, about 1 day. GN-P1 to GN-P5 name no format: they hold a fixture format or an npm
+Nothing is left. GN-P1 to GN-P5 name no format: they hold a fixture format or an npm
 repository and run in no format's leg.
 
 ## The tests and what they cost in CI
