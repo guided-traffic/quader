@@ -980,7 +980,7 @@
                       <dt i18n="@@pkg.image.artifact-type">Artifact type</dt>
                       <dd translate="no">{{ img.artifactType }}</dd>
                     }
-                    <dt i18n="@@pkg.image.total-size">Size</dt>
+                    <dt>{{ imageSizeLabel() }}</dt>
                     <dd><quader-version-size [bytes]="img.size" [partial]="img.sizePartial" /></dd>
                     <!-- Every fact of a model the facts line leaves (R-UI-287): context size, precision, capabilities, name, created. -->
                     @if (modelFactList(); as mf) {

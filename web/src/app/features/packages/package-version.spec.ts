@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -22,7 +22,7 @@ import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeRepositoriesApi, GENERIC_FORMAT, HELM_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 
 type Opened = Awaited<ReturnType<typeof open>>;
 
@@ -751,6 +751,40 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(r.root.querySelector('[data-testid="runs-scripts"]')!)).toContain('PowerShell scripts');
       const plain = await nuget();
       expect(plain.root.querySelector('[data-testid^="runs-"]')).toBeNull();
+    });
+  });
+
+  describe('Helm', () => {
+    it('R-HELM-021 a signed chart names its archive size in the Artifact block, while the facts line counts the archive with its .prov', async () => {
+      const shown = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'helm', name: 'gateway', version: '1.3.0', tab: 'details' },
+          setup: (get) => {
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [GENERIC_FORMAT, HELM_FORMAT];
+            const fake = get(PackagesApi) as FakePackagesApi;
+            ociFixture(fake);
+            const id = 'pkg_01JBQ9HELMHLM';
+            fake.packages.push({ ...OCI_PACKAGE, id, format: 'helm', name: 'gateway', latestVersion: '1.3.0', versionCount: 1, repositories: ['web/charts'] });
+            const oci = fake.versionList.find((v) => v.version === '1.1.0')!;
+            const archive = { ...oci.files[0]!, path: 'charts/gateway/gateway-1.3.0.tgz', sizeBytes: 211 };
+            fake.versionList.push({
+              ...oci,
+              packageId: id,
+              format: 'helm',
+              name: 'gateway',
+              version: '1.3.0',
+              sizeBytes: 767,
+              metadata: { kind: 'helm-chart', digest: 'sha256:' + '5e'.repeat(32), size: 211, chart: { name: 'gateway', version: '1.3.0' } },
+              files: [archive, { ...archive, path: 'charts/gateway/gateway-1.3.0.tgz.prov', sizeBytes: 556 }],
+            });
+          },
+        }),
+      );
+      const r = { ...shown, fake: shown.get(PackagesApi) as FakePackagesApi };
+      expect(text(r.root.querySelector('.version-facts')!)).toContain('767 B');
+      expect(pairs(r)).toContain('Archive size 211 B');
+      expect(pairs(r).some((p) => p.startsWith('Size '))).toBe(false);
     });
   });
 

@@ -758,8 +758,8 @@ Status: **Built** (HELM-7: the version's data the page reads, [view.go](../../..
 [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the dependencies (Q-UI-2061), the
 deprecation without a message (Q-UI-2060), the sentence that a chart is not scanned for vulnerabilities; web unit
 `repository-create.spec.ts`, `chart-facts.spec.ts`, `deprecation-dialog.spec.ts`; the renders `new-helm-*`, `package-version-helm*`,
-`package-helm-versions`, `repository-helm-upload`. The format's mark stays the letter: no permission for Helm's logo is recorded,
-Q-UI-225).
+`package-helm-versions`, `repository-helm-upload`; HELM-10: the Helm project's icon as the format's mark, Q-UI-225, and the label
+**Archive size**, web unit `format-icon.spec.ts`, `package-version.spec.ts`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -771,7 +771,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **The version's page** shows the blocks an OCI chart's page shows (R-OCI-042, Q-UI-2030): **Chart** (app version, description, type,
   Kubernetes version, home, sources, keywords), **Maintainers**, the dependencies (name, range, repository, condition, alias), the README
   first where there is one, **Values**; and **Images**, the images the chart's annotation names as text (R-HELM-022), **Provenance**
-  (the signature's state, R-HELM-023), **Download** of the archive. The digest stands in the version's details with a copy action, never
+  (the signature's state, R-HELM-023), **Download** of the archive. The block of the archive's facts names its size **Archive size**: the
+  version's size in the facts line counts the archive with its `.prov`. The digest stands in the version's details with a copy action, never
   as a column or a title (R-UI-283). A deprecated version carries the mark and the banner; **Deprecate version** sets the flag alone,
   without a message field (Q-UI-2060). A dependency is a link to its package only when it comes from a chart repository (Q-UI-2061).
   **Provenance** says whether a `.prov` is stored beside the archive and carries the signature's badge, which links to the version's
@@ -790,6 +791,8 @@ Acceptance criteria:
 
 - Renders `helm-*` (both schemes, 390, 1,024 and 1,440 px): a version with README, values, three dependencies and two images; a deprecated
   version; the three creation flows; the connection test's hint.
+- Web unit: a signed version's block says **Archive size** with the archive's bytes while the facts line counts it with its `.prov`; the
+  format's mark is the Helm project's icon, its white variant on the dark scheme.
 
 ## Scanning, signatures and the Bastion
 

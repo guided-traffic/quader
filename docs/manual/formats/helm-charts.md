@@ -34,7 +34,7 @@ A remote offers **Prometheus Community**, **Jetstack (cert-manager)**, **Argo** 
 | Tab | What it shows |
 |---|---|
 | **README** | the chart's README, read from its archive |
-| **Details** | the chart's facts (app version, type, Kubernetes version, keywords), its maintainers, its dependencies with their ranges, repositories, aliases and conditions, the images its annotation names, and its provenance file |
+| **Details** | the chart's facts (app version, type, Kubernetes version, keywords), the archive's size (the facts line above counts the provenance file too), its maintainers, its dependencies with their ranges, repositories, aliases and conditions, the images its annotation names, and its provenance file |
 | **Values** | the chart's `values.yaml` as written |
 | **Files** | the archive and its provenance file; the SHA-256 behind the fingerprint button |
 

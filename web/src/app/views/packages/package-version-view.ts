@@ -957,6 +957,14 @@ export class PackageVersionView {
         ? $localize`:@@pkg.model.heading:Model`
         : $localize`:@@pkg.image.artifact-heading:Artifact`,
   );
+  /**
+   * The label of the artifact's size: a Helm repository's version holds its archive and, when signed, its `.prov` beside it, which the
+   * facts line counts; the block names the archive alone (R-HELM-021). An image's, a model's and an OCI chart's size is the whole
+   * artifact's, as the facts line's.
+   */
+  protected readonly imageSizeLabel = computed(() =>
+    this.format() === 'helm' ? $localize`:@@pkg.image.archive-size:Archive size` : $localize`:@@pkg.image.total-size:Size`,
+  );
   // A hash is a detail (R-UI-283): a file's and an image part's hashes open from the checksums button at the end of its row.
   protected readonly checksumsOf = checksumsOf;
   protected readonly sha256Fact = sha256Fact;
