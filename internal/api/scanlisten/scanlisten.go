@@ -17,6 +17,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -88,7 +89,8 @@ func databaseReader(p caller.Principal) bool {
 }
 
 // blob serves one blob to the malware scanner (R-MAL-006): the token's digest, read through the token's repository while it holds the
-// blob, whole (no Range), with Content-Length, Repr-Digest and application/octet-stream.
+// blob, whole, or one range of it where the request names one as `bytes=<first>-<last>` within the blob (206 with Content-Range,
+// R-MAL-046); any other Range is answered 416. Content-Length, Repr-Digest of the whole blob and application/octet-stream.
 func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p := caller.PrincipalFrom(ctx)
@@ -116,22 +118,34 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	size := held.Size
+	off, n, ok := byteRange(r, size)
+	if !ok {
+		w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(size, 10))
+		httpserver.Problem(w, r, errs.E(errs.RangeNotSatisfiable, errs.CodeRangeNotSatisfiable,
+			"The scan listener serves one range of the blob as bytes=<first>-<last>."))
+		return
+	}
 	// The usage store records the read under the token's repository, as the format host records a download under the repository that
 	// served it (Q-LIM-80); the subject is system and nothing limits it (Q-LIM-66).
 	limits.FromContext(ctx).Served(held.RepoID)
 	hd := w.Header()
 	hd.Set("Content-Type", "application/octet-stream")
-	hd.Set("Content-Length", strconv.FormatInt(size, 10))
+	hd.Set("Content-Length", strconv.FormatInt(n, 10))
 	hd.Set("Repr-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(d[:])+":")
-	hd.Set("Accept-Ranges", "none")
+	hd.Set("Accept-Ranges", "bytes")
 	hd.Set("Cache-Control", "no-store")
+	status, o := http.StatusOK, blob.OpenOptions{}
+	if n != size {
+		status, o.Range = http.StatusPartialContent, &object.ByteRange{Offset: off, Length: n}
+		hd.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", off, off+n-1, size))
+	}
 	if r.Method == http.MethodHead {
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(status)
 		return
 	}
-	body, err := h.o.Blobs.Open(ctx, d, size, blob.OpenOptions{})
+	body, err := h.o.Blobs.Open(ctx, d, size, o)
 	if err != nil {
-		for _, k := range []string{"Content-Type", "Content-Length", "Repr-Digest", "Accept-Ranges"} {
+		for _, k := range []string{"Content-Type", "Content-Length", "Repr-Digest", "Accept-Ranges", "Content-Range"} {
 			hd.Del(k)
 		}
 		if errors.Is(err, object.ErrNotFound) {
@@ -143,15 +157,39 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = body.Close() }()
-	h.copy(w, r, body, digest)
+	h.copy(w, r, status, body, digest)
+}
+
+// byteRange reads the Range of a blob's request: the whole blob without one or on HEAD, the range `bytes=<first>-<last>` with
+// first <= last < size; ok is false for any other Range, which the route does not serve.
+func byteRange(r *http.Request, size int64) (off, n int64, ok bool) {
+	spec := r.Header.Get("Range")
+	if spec == "" || r.Method != http.MethodGet {
+		return 0, size, true
+	}
+	rest, ok := strings.CutPrefix(spec, "bytes=")
+	first, last, cut := strings.Cut(rest, "-")
+	if !ok || !cut || !digits(first) || !digits(last) {
+		return 0, 0, false
+	}
+	from, ferr := strconv.ParseInt(first, 10, 64)
+	to, terr := strconv.ParseInt(last, 10, 64)
+	if ferr != nil || terr != nil || from > to || to >= size {
+		return 0, 0, false
+	}
+	return from, to - from + 1, true
+}
+
+func digits(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
 }
 
 // copy writes a body after the status line. A body that fails in the middle aborts the response, so the reader sees a truncated
 // transfer and never a complete wrong one (R-STOR-013); the malware scanner hashes what it reads and ends the scan digest_mismatch or
 // registry_unavailable.
-func (h *handler) copy(w http.ResponseWriter, r *http.Request, body io.Reader, name string) {
+func (h *handler) copy(w http.ResponseWriter, r *http.Request, status int, body io.Reader, name string) {
 	cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, name)
-	cw.WriteHeader(http.StatusOK)
+	cw.WriteHeader(status)
 	if _, err := io.Copy(cw, body); err != nil {
 		if r.Context().Err() != nil {
 			return // the reader went away
@@ -225,5 +263,5 @@ func (h *handler) file(w http.ResponseWriter, r *http.Request) {
 		hd.Set("Repr-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(raw[:])+":")
 	}
 	hd.Set("Cache-Control", "no-store")
-	h.copy(w, r, body, f.Name)
+	h.copy(w, r, http.StatusOK, body, f.Name)
 }

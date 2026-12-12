@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func (f *fakeStore) Held(_ context.Context, repo qname.Repo, d blob.Digest) (sca
 	return scanread.Held{}, false, nil
 }
 
-func (f *fakeStore) Open(_ context.Context, d blob.Digest, size int64, _ blob.OpenOptions) (io.ReadCloser, error) {
+func (f *fakeStore) Open(_ context.Context, d blob.Digest, size int64, o blob.OpenOptions) (io.ReadCloser, error) {
 	f.opened++
 	b, ok := f.blobs[d]
 	if !ok || f.missing[d] {
@@ -51,6 +52,9 @@ func (f *fakeStore) Open(_ context.Context, d blob.Digest, size int64, _ blob.Op
 	}
 	if int64(len(b)) != size {
 		return nil, errors.New("size")
+	}
+	if o.Range != nil {
+		b = b[o.Range.Offset : o.Range.Offset+o.Range.Length]
 	}
 	return io.NopCloser(bytes.NewReader(b)), nil
 }
@@ -113,7 +117,7 @@ func TestR_MAL_006_TheBlobRouteServesTheTokensBlobWhileItsRepositoryHoldsIt(t *t
 	}
 	h := w.Header()
 	if h.Get("Content-Type") != "application/octet-stream" || h.Get("Content-Length") != "39" ||
-		h.Get("Repr-Digest") != "sha-256=:"+base64.StdEncoding.EncodeToString(d[:])+":" || h.Get("Accept-Ranges") != "none" ||
+		h.Get("Repr-Digest") != "sha-256=:"+base64.StdEncoding.EncodeToString(d[:])+":" || h.Get("Accept-Ranges") != "bytes" ||
 		h.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("headers %v", h)
 	}
@@ -122,16 +126,6 @@ func TestR_MAL_006_TheBlobRouteServesTheTokensBlobWhileItsRepositoryHoldsIt(t *t
 		w := e.do("HEAD", path, blobReader(npmLocal, d))
 		if w.Code != 200 || w.Body.Len() != 0 || w.Header().Get("Content-Length") != "39" || e.st.opened != before {
 			t.Fatalf("HEAD: %d %v, opened %d", w.Code, w.Header(), e.st.opened-before)
-		}
-	})
-	t.Run("a Range is ignored: the scanner reads the whole blob", func(t *testing.T) {
-		r := httptest.NewRequest("GET", path, nil)
-		r.Header.Set("Range", "bytes=0-3")
-		r = r.WithContext(caller.WithPrincipal(r.Context(), blobReader(npmLocal, d)))
-		w := httptest.NewRecorder()
-		e.mux.ServeHTTP(w, r)
-		if w.Code != 200 || w.Body.Len() != len(content) {
-			t.Fatalf("%d %d", w.Code, w.Body.Len())
 		}
 	})
 	t.Run("404 without saying why", func(t *testing.T) {
@@ -154,6 +148,44 @@ func TestR_MAL_006_TheBlobRouteServesTheTokensBlobWhileItsRepositoryHoldsIt(t *t
 			}
 		}
 	})
+}
+
+// R-MAL-046: the blob route serves one range of the blob as bytes=<first>-<last> with 206 and its Content-Range, so the scanner reads a
+// tar's entries up to malware.scanner.max_file_size and not the ones above it; any other Range is answered 416 with the blob's size.
+func TestR_MAL_046_TheBlobRouteServesOneRangeOfTheBlob(t *testing.T) {
+	e := newEnv()
+	content := []byte("a kilobyte would do; eight bytes do too")
+	d := e.st.put(content, npmLocal)
+	path := registrytoken.BlobPath("sha256:" + d.Hex())
+	get := func(spec string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Range", spec)
+		r = r.WithContext(caller.WithPrincipal(r.Context(), blobReader(npmLocal, d)))
+		w := httptest.NewRecorder()
+		e.mux.ServeHTTP(w, r)
+		return w
+	}
+	for spec, want := range map[string]string{"bytes=2-10": "kilobyte ", "bytes=0-38": string(content), "bytes=38-38": "o"} {
+		w := get(spec)
+		code := 206
+		if len(want) == len(content) {
+			code = 200 // the whole blob
+		}
+		if w.Code != code || w.Body.String() != want || w.Header().Get("Content-Length") != strconv.Itoa(len(want)) {
+			t.Fatalf("%s: %d %q %v", spec, w.Code, w.Body.String(), w.Header())
+		}
+		if code == 206 && w.Header().Get("Content-Range") == "" {
+			t.Fatalf("%s: no Content-Range", spec)
+		}
+	}
+	if cr := get("bytes=2-10").Header().Get("Content-Range"); cr != "bytes 2-10/39" {
+		t.Fatalf("Content-Range %q", cr)
+	}
+	for _, spec := range []string{"bytes=0-39", "bytes=5-4", "bytes=-4", "bytes=4-", "bytes=0-1,4-5", "items=0-1", "bytes= 0-1", "bytes=+1-2"} {
+		if w := get(spec); w.Code != 416 || w.Header().Get("Content-Range") != "bytes */39" || w.Body.Len() == 0 {
+			t.Errorf("%s: %d %v", spec, w.Code, w.Header())
+		}
+	}
 }
 
 // R-MAL-006, Q-MAL-27: the database routes list the version in use and serve a file of it or of the previous version by the digest the
