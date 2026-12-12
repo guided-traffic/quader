@@ -48,9 +48,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      Python's end of life; the default sync of osv.dev now also fetches `PyPI/all.zip`, 38.7 MB on 2026-12-12 against npm's 224 MB),
      PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
      PY-8 (a remote as a mirror of the projects its scope names or the upstream's list admits) and PY-5 (a virtual repository merges
-     its members' pages by file name and takes uploads into its deploy target) landed on 2026-12-12; PY-7 (the screens and the setup)
-     and PY-9 (the e2e set) **in work** since 2026-12-12; PY-14 (a mirror and a download ahead store a wheel's announced core metadata, so an installer finds it offline) landed on
-     2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     its members' pages by file name and takes uploads into its deploy target), PY-14 (a mirror and a download ahead store a wheel's
+     announced core metadata, so an installer finds it offline) and PY-7 (the setup and guide of pip, uv and Poetry, a version's
+     files, the upload on the screen, the creation flows) landed on 2026-12-12; PY-9 (the e2e set) and PY-15 (a remote version's
+     README block only where its metadata is stored) **in work** since 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
      specified on 2026-12-12 ([R-PYPI-026](../spec/formats/pypi.md) to R-PYPI-030, R-SIG-080 to R-SIG-084 of
      [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
@@ -185,6 +186,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The versions table stands as blocks in German at 1024 px** when a version lives in two repositories and the column
+  Repositories shows (the render `package-pypi-versions`, de, the builder of PY-7, 2026-12-12; shared table code, not PyPI's): its
+  columns' widths in German, **in work** since 2026-12-12 with PY-15.
 - **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
