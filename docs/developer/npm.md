@@ -344,7 +344,8 @@ the stub's keys and attestations ([test/npmstub/signatures.go](../../test/npmstu
 [provenance_document_test.go](../../test/integration/npm/provenance_document_test.go) (a local provenance named and no longer named with
 its verdict, through the local and a virtual repository, and one held to another repository no longer named after its signer's block)
 and `signing` [npm_test.go](../../test/integration/signing/npm_test.go); end to end
-[npm_signing_test.go](../../test/e2e/npm_signing_test.go).
+[npm_signing_test.go](../../test/e2e/npm_signing_test.go) (Quader's registry signature, and a real local provenance that
+`npm audit signatures` verifies).
 
 ## Security audit
 

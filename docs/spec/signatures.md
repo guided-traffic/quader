@@ -1402,7 +1402,10 @@ Acceptance criteria:
   follows the held provenances once per anchor epoch (`TestR_SIG_028_…`).
 - End to end (the existing set `e2e (npm)`, one case, about 5 s, bytes): `npm audit signatures` passes for a package of the npm test upstream
   installed through `npm-remote`, with the test upstream's key served at `-/npm/v1/keys`. Built as R-SIG-050's case: left-pad of the
-  test upstream, installed through a remote of its own and a virtual repository, verifies by the key its remote announces.
+  test upstream, installed through a remote of its own and a virtual repository, verifies by the key its remote announces. A local
+  provenance (`TestNPMSignatures_R_SIG_028_…`, one client run, about 3 s): abbrev@3.0.1 of registry.npmjs.org with its provenance bundle, published to
+  `npm-local` and installed from it, prints "1 package has a verified attestation" and exits 0. npm verifies a provenance only against
+  the public Sigstore's root from its TUF repository, so a bundle of the tests' virtual Sigstore cannot stand in.
 
 ### R-SIG-029 · NuGet: the signature inside the package
 Priority: **P1** · Covers: quader-only

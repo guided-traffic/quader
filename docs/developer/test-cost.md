@@ -240,6 +240,8 @@ Seconds are the `Elapsed` of the test event in the `go test -json` stream [V]; "
 
 Run 2 split of the 1428 s: set-up steps 324, `make e2e` outside the listed tests 134 (inferred: step time minus the sum of the top-level tests), teardown and uploads 17, test classes client 65 / repeated 766 / infra-test 4 / once 0, in-test set-up 118.
 
+Added since: `TestNPMSignatures_R_SIG_028_…`, about 3 s of the leg ([section 40](#40-what-a-local-provenances-npm-audit-signatures-adds-to-npms-leg-py-21-2026-12-13)).
+
 #### e2e (nuget): run 2 job 136146450846 (1341 s), run 1 job 135994996032 (1243 s)
 
 | top-level test | run 2 s | run 1 s | owner | class | seconds in the test outside its subtests | note |
@@ -2266,3 +2268,16 @@ Left as they are [J]: `Resumption` needs a restore per point of interruption; th
 retries of `TargetSSE` are the product's (a retry setting of the backup target would be a product change);
 `TestR_BAK_029_IncrementalAndRetention` waits 1.1 s twice for the next second of a backup ID, which a run here already outlasts, so
 no mutation could hold a shorter wait. Data: none added; the KillNine source is 190,000 rows smaller.
+
+## 40. What a local provenance's `npm audit signatures` adds to npm's leg (PY-21, 2026-12-13)
+
+Measured on the development machine (the cluster `linux/arm64` in kind, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/job` | `TestR_SIG_028_TheTrustStepFollowsTheHeldProvenancesOncePerEpoch`: the held provenances followed once per anchor epoch | milliseconds [V] | none | the job `unit tests`: nothing measurable |
+| Integration, area `npm` | `TestR_SIG_028_ALocalDocumentNamesTheProvenanceTheEndpointServes` gains a step: the same bundle held in `npm-claims`, named, and no longer named after the block | the test 2.83 s in all [V], PY-20 wrote 2 to 3 s; the step one publish and the reads of a third document, about 0.1 s [I] | the tarball of 208 bytes and the bundle of 6.4 KB published once more | the shard of the area `npm`: about 0.1 s [I] |
+| e2e, set `npm` | `TestNPMSignatures_R_SIG_028_NpmAuditSignaturesVerifiesALocalProvenance`: a PUT of abbrev@3.0.1 with its provenance, the wait for the document, one `npm install` and one `npm audit signatures` of npm 12 | the case 2.5 s after R-SIG-050's case and 2.8 s alone on the same installation (409 on the rerun), `npm audit signatures` 0.79 and 1.25 s of it; alone the test took 46.9 s, the rest the set's fixture, which a run of the set builds once [V] | a tarball of 2.4 KB and a bundle of 10 KB, committed | `e2e (npm)` and the nightly's `format-npm`: about 3 s each; no other leg, no client image |
+
+npm verifies a provenance only against the public Sigstore, so the case needs the client pod's way to its TUF repository, which the
+set's R-SIG-050 case already needs (H-1184). With 25 formats it stays one case of npm's own set.

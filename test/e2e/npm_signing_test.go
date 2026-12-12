@@ -3,11 +3,19 @@
 package e2e
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha1" //nolint:gosec // npm's dist.shasum is SHA-1
+	"crypto/sha512"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +120,118 @@ func TestNPMSignatures_R_SIG_050_NpmAuditSignaturesVerifiesALocalAndAnUpstreamPa
 	t.Logf("npm audit signatures exited %d in %s:\n%s", r.Code, r.Dur.Round(10*time.Millisecond), tailLines(r.Out, 20))
 	if r.Code != 0 || !strings.Contains(r.Out, "2 packages have verified registry signatures") {
 		t.Fatalf("npm audit signatures exited %d:\n%s", r.Code, tailLines(r.Out, 40))
+	}
+}
+
+// TestNPMSignatures_R_SIG_028_NpmAuditSignaturesVerifiesALocalProvenance: a package published to npm-local with its provenance bundle,
+// which the signature job verifies under the shipped anchor sigstore-public, is named with dist.attestations in npm-local's document, and
+// `npm audit signatures` in a project that installed it from npm-local fetches the bundle from npm-local's attestations endpoint, checks
+// it against the public Sigstore and exits 0 with "1 package has a verified attestation" (R-SIG-028, Q-SIG-103 revised). npm verifies a
+// provenance only against the public Sigstore's root from its TUF repository, so the package is a real one: abbrev@3.0.1 of
+// registry.npmjs.org (ISC), its tarball and the provenance bundle its attestations endpoint answers (testdata/npm-provenance; the
+// statement's subject names the package, so its name stays). A rerun on the same installation finds the version published (409) and
+// audits it again. End to end, one client run, about 3 s beside the set's fixture, a tarball of 2.4 KB and a bundle of 10 KB.
+func TestNPMSignatures_R_SIG_028_NpmAuditSignaturesVerifiesALocalProvenance(t *testing.T) {
+	fx := npmFx(t)
+	start := time.Now() // the fixture and the scatter profile are the set's; what follows is the case's own cost
+	defer func() {
+		t.Logf("the case took %s beside the set's fixture", time.Since(start).Round(100*time.Millisecond))
+	}()
+	const name, version = "abbrev", "3.0.1"
+	read := func(file string) []byte {
+		t.Helper()
+		b, err := os.ReadFile("testdata/npm-provenance/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	tgz, bundle := read(name+"-"+version+".tgz"), read(name+"-"+version+".sigstore")
+	manifest := npmPackageJSON(t, tgz)
+	sum512, sum1 := sha512.Sum512(tgz), sha1.Sum(tgz) //nolint:gosec // npm's dist.shasum is SHA-1
+	manifest["_id"] = name + "@" + version
+	manifest["dist"] = map[string]any{
+		"integrity": "sha512-" + base64.StdEncoding.EncodeToString(sum512[:]), "shasum": hex.EncodeToString(sum1[:]),
+		"tarball": "http://x/" + name + "/-/" + name + "-" + version + ".tgz",
+	}
+	pub := map[string]any{
+		"_id": name, "name": name, "dist-tags": map[string]string{"latest": version}, "versions": map[string]any{version: manifest},
+		"_attachments": map[string]any{
+			name + "-" + version + ".tgz": map[string]any{
+				"content_type": "application/octet-stream", "data": base64.StdEncoding.EncodeToString(tgz), "length": len(tgz),
+			},
+			name + "-" + version + ".sigstore": map[string]any{
+				"content_type": "application/vnd.dev.sigstore.bundle.v0.3+json", "data": base64.StdEncoding.EncodeToString(bundle),
+				"length": len(bundle),
+			},
+		},
+	}
+	r, err := fx.adm.withToken(fx.token).send(http.MethodPut, npmAddr(npmLocalKey)+"/"+name, pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.want(t, "publish "+name+"@"+version+" with its provenance", 201, 409)
+
+	// The document names the provenance once the job's verdict raised the package's revision.
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		var d struct {
+			Versions map[string]struct {
+				Dist struct {
+					Attestations struct {
+						URL string `json:"url"`
+					} `json:"attestations"`
+				} `json:"dist"`
+			} `json:"versions"`
+		}
+		r := fx.publisherGet(t, npmAddr(npmLocalKey)+"/"+name)
+		if r.Status == http.StatusOK && json.Unmarshal(r.Body, &d) == nil &&
+			strings.HasSuffix(d.Versions[version].Dist.Attestations.URL, "/-/npm/v1/attestations/"+name+"@"+version) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("npm-local's document names no dist.attestations of %s@%s after 30 s: %s", name, version, r)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+
+	c := newNPMClient(t, fx, "npm12", 0)
+	c.registryKey = npmLocalKey
+	dir := c.project("audit-provenance", map[string]any{"dependencies": map[string]string{name: version}})
+	c.configure(dir)
+	c.must(dir, "install", "--no-audit")
+	a := c.run(dir, "audit", "signatures")
+	t.Logf("npm audit signatures exited %d in %s:\n%s", a.Code, a.Dur.Round(10*time.Millisecond), tailLines(a.Out, 20))
+	if a.Code != 0 || !strings.Contains(a.Out, "1 package has a verified attestation") {
+		t.Fatalf("npm audit signatures exited %d:\n%s", a.Code, tailLines(a.Out, 40))
+	}
+}
+
+// npmPackageJSON is the package.json of an npm tarball, the manifest a publish sends beside it.
+func npmPackageJSON(t testing.TB, tgz []byte) map[string]any {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(tgz))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			t.Fatalf("the tarball holds no package/package.json: %v", err)
+		}
+		if h.Name != "package/package.json" {
+			continue
+		}
+		b, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
 	}
 }
 
