@@ -382,14 +382,16 @@ func TestResourceLimits(t *testing.T) {
 		zeros := func(n int) []byte {
 			return build(t, ent{name: "package/package.json", body: pkgJSON}, ent{name: "package/blob.bin", body: string(make([]byte, n))})
 		}
-		// 64 MiB of zeros is about 64 KiB compressed: a ratio of 1000:1.
-		wantTooLarge(t, zeros(64<<20), Limits{})
+		// 64 MiB of zeros is about 64 KiB compressed: a ratio of 1000:1. Validate only reads the archive, so both of its cases
+		// read the one built here: compressing 64 MiB takes seconds under the race detector.
+		big := zeros(64 << 20)
+		wantTooLarge(t, big, Limits{})
 		// A small archive is never judged by its ratio.
 		if _, err := validate(t, zeros(4<<20), Limits{}); err != nil {
 			t.Fatalf("4 MiB of zeros: %v", err)
 		}
 		// The cap is the caller's to tighten or lift.
-		if _, err := validate(t, zeros(64<<20), Limits{MaxTotalRatio: 1 << 20}); err != nil {
+		if _, err := validate(t, big, Limits{MaxTotalRatio: 1 << 20}); err != nil {
 			t.Fatalf("with the cap lifted: %v", err)
 		}
 		wantTooLarge(t, zeros(16<<20), Limits{MaxTotalRatio: 10})
