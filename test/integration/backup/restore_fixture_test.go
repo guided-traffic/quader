@@ -77,7 +77,7 @@ func seedSource(t *testing.T, s *testenv.Stack, files, bulkAudit int, ring *secr
 	s.Exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type) VALUES (gen_random_uuid(), '2025-03-15 10:00+00', 'x.old', 'system', 'success', 'system')`)
 
 	if bulkAudit > 0 {
-		// Enough rows in the current month's partition to make the load of audit_event take seconds.
+		// Enough rows in the current month's partition that the load of audit_event lasts for many polls of a test.
 		s.Exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, details)
 			SELECT gen_random_uuid(), date_trunc('month', now()) + (g || ' seconds')::interval, 'x.bulk', 'system', 'success', 'system', jsonb_build_object('n', g, 'pad', repeat('p', 80))
 			  FROM generate_series(1, $1) g`, bulkAudit)

@@ -22,9 +22,9 @@ func TestR_BAK_029_ConsistencyUnderLoad(t *testing.T) {
 	in := newInstall(t)
 	realCanary(t, in)
 	ctx := context.Background()
-	for i := range 300 {
-		in.mustUpload(in.repo, fmt.Sprintf("seed/%03d.bin", i), fmt.Sprintf("seed content %d", i))
-	}
+	in.uploadAll(300, func(i int) (string, string) {
+		return fmt.Sprintf("seed/%03d.bin", i), fmt.Sprintf("seed content %d", i)
+	})
 
 	r := in.newRig(t)
 	r.cfg.Copy.Concurrency = 1 // a copy that takes a while, so that the loop runs during it
@@ -130,5 +130,36 @@ func TestR_BAK_029_ConsistencyUnderLoad(t *testing.T) {
 	t.Logf("%d distinct blobs of the restored items match their digests", n)
 	if code := deepVerify(t, r); code != 0 {
 		t.Fatalf("verify --deep exits %d, want 0", code)
+	}
+}
+
+// uploadAll uploads n files into the install's repository, the path and content of the i-th from file, eight at a time: an upload
+// is a write to the store and a commit, about 60 ms of waiting, and 300 of them one after the other took 19 of the 46 s of
+// TestR_BAK_029_ConsistencyUnderLoad on a workstation (2026-12-12). The first error fails the test once all have ended.
+func (in *install) uploadAll(n int, file func(i int) (path, content string)) {
+	in.t.Helper()
+	var (
+		wg    sync.WaitGroup
+		mu    sync.Mutex
+		first error
+		slots = make(chan struct{}, 8)
+	)
+	for i := range n {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			path, content := file(i)
+			if _, err := in.upload(context.Background(), in.repo, path, []byte(content)); err != nil {
+				mu.Lock()
+				if first == nil {
+					first = fmt.Errorf("upload %s: %w", path, err)
+				}
+				mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+	if first != nil {
+		in.t.Fatal(first)
 	}
 }

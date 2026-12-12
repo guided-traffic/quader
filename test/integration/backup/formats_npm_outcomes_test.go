@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -275,7 +274,7 @@ func TestR_NPM_047_ReinstateRefusesWhatItMustNotBringBack(t *testing.T) {
 	})
 }
 
-// The command of R-NPM-047 runs as `quader admin npm reinstate`: built here and run against the installation's database.
+// The command of R-NPM-047 runs as `quader admin npm reinstate` against the installation's database.
 func TestR_NPM_047_AdminNPMReinstateCommand(t *testing.T) {
 	e := newFormatsEnv(t)
 	r := e.replica("web-1")
@@ -288,11 +287,8 @@ func TestR_NPM_047_AdminNPMReinstateCommand(t *testing.T) {
 	}
 	_ = integrity
 
-	bin := filepath.Join(t.TempDir(), "quader")
-	build := exec.Command("go", "build", "-o", bin, "github.com/guided-traffic/quader/cmd/quader")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
+	// The package's one build of the binary (quaderBinary), which the restore and create commands' tests run as well.
+	bin := quaderBinary(t)
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(bin, append([]string{"admin", "npm", "reinstate"}, args...)...)
 		cmd.Env = testenv.ChildEnv(append(e.st.Environ(), "QUADER_POD_NAME=admin-cli-test")...)

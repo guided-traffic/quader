@@ -148,7 +148,9 @@ func (d *destination) resume(t *testing.T, id string) int {
 }
 
 func TestR_BAK_021_KillNine(t *testing.T) {
-	src := newSourceRows(t, 300, 250000)
+	// 60,000 audit events keep the COPY of the load in pg_stat_activity for about 0.4 s on a workstation, forty polls of the kill
+	// during step 4; the 250,000 of before held it 1.9 s and cost every restore of the test that long.
+	src := newSourceRows(t, 300, 60000)
 	tablesOf := exportedTables(src)
 	ref := src.destination()
 	if _, err := ref.restore(backup.RestoreOptions{SkipRevocationJournal: true}); err != nil {
@@ -174,7 +176,7 @@ func TestR_BAK_021_KillNine(t *testing.T) {
 	}
 
 	t.Run("R-BAK-021 kill -9 during step 2, the schema steps", func(t *testing.T) {
-		dst := src.destination("QUADER_BACKUP_COPY_CONCURRENCY=1")
+		dst := src.destination()
 		p := dst.startQuader(t, "restore-first", "restore", id, "--skip-revocation-journal")
 		p.until(t, "a few migration steps", time.Minute, func() bool {
 			n, err := dst.stack.TryNumber("SELECT count(*) FROM schema_migration")
