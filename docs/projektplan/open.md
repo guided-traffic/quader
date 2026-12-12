@@ -39,8 +39,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      reaches private addresses only with an administrator's flag (Q-GENERIC-40), and that GitHub's release downloads are the
      format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
-     and PEP 503, the leaves) and PY-P1 (a file named by its package's document is fetched after that document) landed on
-     2026-12-12; PY-2 (the format and the local upload) and PY-P2 (the yank's state and operation) **in work** since 2026-12-12, the others take the slots F1 frees.
+     and PEP 503, the leaves), PY-P1 (a file named by its package's document is fetched after that document), PY-2 (a local
+     repository takes uploads from Twine and through `/files/`) and PY-P2 (a version is yanked with a reason through the API)
+     landed on 2026-12-12; PY-P3 (the yank's screens) and PY-3 (the index pages and the reads) **in work** since 2026-12-12, the
+     others take the slots F1 frees.
      One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
