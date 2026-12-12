@@ -1,0 +1,83 @@
+- heading "Set up client" [level=1]
+- img "Public": public
+- link "platform/pypi-local":
+  - /url: /ui/projects/platform/repositories/pypi-local
+- img "Also distributed through the Bastion ui-dev (localhost:<port>)": fort
+- text: PyPI Local
+- textbox "Client address": https://localhost:<port>/api/pypi/platform/pypi-local/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "pip and Twine" [selected]
+  - option "uv"
+  - option "Poetry"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:<port>)" [selected]
+  - option "Bastion ui-dev · localhost:<port>"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: Save as
+    - code: pip.conf
+    - text: in pip's configuration folder; the guide below names it for each system.
+  - figure "File pip.conf":
+    - text: pip.conf
+    - button "Download pip.conf": Download
+    - button "Copy snippet"
+    - text: "[global] index-url = https://localhost:<port>/api/pypi/platform/pypi-local/simple/"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ pip install <package>
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Save as
+    - code: ~/.pypirc
+    - text: ": Twine then knows this repository as"
+    - code: quader
+    - text: .
+  - figure "File ~/.pypirc":
+    - text: ~/.pypirc
+    - button "Download ~/.pypirc": Download
+    - button "Copy snippet"
+    - text: "[distutils] index-servers = quader [quader] repository = https://localhost:<port>/api/pypi/platform/pypi-local/ username = __token__"
+  - paragraph:
+    - text: Uploads the files
+    - code: python -m build
+    - text: wrote, with the token from the variable.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ TWINE_PASSWORD=\"${QUADER_TOKEN}\" \\ twine upload -r quader dist/*"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Point the client at the index" [level=3]:
+    - button "Point the client at the index"
+  - heading "Where the client keeps the token" [level=3]:
+    - button "Where the client keeps the token"
+  - heading "Install packages" [level=3]:
+    - button "Install packages"
+  - heading "Publish a package" [level=3]:
+    - button "Publish a package"
+  - heading "Yank and delete" [level=3]:
+    - button "Yank and delete"
+  - heading "Lock files and hashes" [level=3]:
+    - button "Lock files and hashes"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

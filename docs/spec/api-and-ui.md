@@ -1731,7 +1731,8 @@ remain as their owners define them.)
   who may read the version but not the wiki of the repository that holds it, [authorization.md](authorization.md) R-AUTHZ-034),
   `metadata` (a
   format-specific object whose schema the format page owns), `repositories`
-  (`[{"project", "key", "class", "publishedAt"}]`) and `files` (`[{"path", "sizeBytes", "sha256", "downloadUrl"}]`).
+  (`[{"project", "key", "class", "publishedAt"}]`) and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "downloadUrl"}]`;
+  `storedAt` is when the file was stored in its repository, a PyPI file's upload time, [pypi.md](formats/pypi.md) R-PYPI-021).
   The members of npm's `metadata` that the UI reads are `distTags`, `dependencies`, `devDependencies`,
   `peerDependencies`, `optionalDependencies`, `engines` (name to string), `bundleDependencies` and `optionalPeers` (names),
   `authors`, `homepage`, `repositoryUrl`, `bugsUrl`, `deprecated`, `types`, `publisher` (`_npmUser`), and what Quader read of the
@@ -1872,7 +1873,8 @@ remain as their owners define them.)
   (R-UI-008), so a request without it renders only on a miss (Q-API-167).
 - README answer: `{"contentType": "text/markdown", "html": "<h1>…</h1>", "truncated": false, "externalImagesBlocked": 2}`;
   `contentType` is `text/html` for a README that is an upstream's HTML (an Ansible role's, [ansible.md](formats/ansible.md) R-ANS-056,
-  ADR-285), sanitized by the same policy and not rendered; 404 when the version has none, with the answer of a version that is not visible, and the same 404 when the caller may read
+  ADR-285), sanitized by the same policy and not rendered; `text/plain` for a README in a markup Quader does not render (a PyPI
+  description of reStructuredText or plain text, [pypi.md](formats/pypi.md) Q-PYPI-36), its text escaped in one `pre`; 404 when the version has none, with the answer of a version that is not visible, and the same 404 when the caller may read
   the version but not the wiki of the repository that holds it: the README is wiki content (R-AUTHZ-034). Rendering and sanitizing follow R-UI-008; README extraction (npm:
   the tarball's first top-level README, stored at publish and read from the cached tarball for a version a remote cached,
   [R-NPM-051](formats/npm.md#r-npm-051--the-readme-of-a-version-is-read-from-its-tarball-when-it-is-not-stored); NuGet: the `<readme>` file
@@ -38829,8 +38831,10 @@ Q-ARCH-1178.
 
 ### Q-UI-2017 · A PyPI version's files are a table of what each runs on, the hash in a row's details
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package PY-7 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+**Built** (PY-7): [pypi-files.ts](../../web/src/app/features/packages/pypi-files.ts) in the tab **Files** of the version's page; the name is
+the download (Q-UI-1051), the kind and the size under it, the tags and the SHA-256 behind its checksums button; web units
+`pypi-files.spec.ts` and the PyPI case of `package-version.spec.ts`; render `package-version-pypi-files`.
 
 Context: a PyPI version holds an sdist and up to dozens of wheels, each for a Python and a platform its tags name
 (`cp312-cp312-manylinux_2_17_x86_64`). A person asks "is there one for my machine", not which digest.

@@ -1,4 +1,4 @@
-- heading "Upstream registries 18" [level=1]
+- heading "Upstream registries 19" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -333,6 +333,26 @@
       - cell "Details Hugging Face GGUF":
         - link "Details Hugging Face GGUF":
           - /url: /ui/admin/upstream/huggingface-gguf
+    - row "PyPI":
+      - rowheader "PyPI"
+    - row "PyPI upstream/pypi Switch on PyPI Visibility Internal Internal Size 0 B Details PyPI":
+      - rowheader "PyPI upstream/pypi":
+        - link "PyPI":
+          - /url: /ui/admin/upstream/pypi
+        - text: upstream/pypi
+      - cell "Switch on PyPI":
+        - switch "Switch on PyPI"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of PyPI":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details PyPI":
+        - link "Details PyPI":
+          - /url: /ui/admin/upstream/pypi
     - row "Terraform":
       - rowheader "Terraform"
     - row "Terraform Registry upstream/terraform-registry Switch on Terraform Registry Visibility Internal Internal Size 0 B Details Terraform Registry":

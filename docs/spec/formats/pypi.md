@@ -68,15 +68,15 @@ references above on 2026-12-12; [I] inferred, proven by the test the requirement
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Partly built** (PY-2, PY-3, PY-4, PY-5, PY-6, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
+Status: **Partly built** (PY-2, PY-3, PY-4, PY-5, PY-6, PY-7, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
 the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers` and `pypi` among `VirtualFormatName` of the API,
-PY-5) and the rows `name`, `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
+PY-5) and the rows `name`, `clients` (pip and Twine, uv, Poetry: [setup.go](../../../internal/formats/pypi/setup.go), Q-PYPI-35), `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
 `VersionCanon`, `VersionFetch`, `DownloadUnit`, `Probes`, `Catalogue`, the Bastion's facts, `DataPort` and `NotifyAreas` of the table
 below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`,
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
-`DocumentNamedArtifacts` (PY-4), `MirrorLister` (PY-8), and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go)
-(PY-5). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: `clients` (PY-7); the remote adapter's
-`ProbeHinter` (R-PYPI-014); and of the optional interfaces `RemovalLocker`.
+`DocumentNamedArtifacts` (PY-4), `MirrorLister` (PY-8), `ProbeHinter` (PY-7, [probe_hint.go](../../../internal/formats/pypi/probe_hint.go)),
+and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go) (PY-5). Kit `TestR_PYPI_001_Conformance`;
+`TestR_API_079_…` holds `FetchAnyFile`. Not built: of the optional interfaces `RemovalLocker`.
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -93,7 +93,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local project's name keeps remotes away from it (R-PYPI-017) |
 | `checksumAlwaysVerified`, `VerifyAnnouncedDigests` | `true` | a page's SHA-256 binds the file (R-PYPI-013) |
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | a description is metadata of the version, the clients read listings, no namespaces, digests are in the pages |
-| `clients` | `pip`, `uv`, `Poetry`, `Twine` | R-PYPI-019 |
+| `clients` | `pip` (pip and Twine), `uv`, `poetry` | R-PYPI-019, R-PYPI-020; Twine publishes only, so it is one client with pip (Q-PYPI-35) |
 | `PropertyPrefix` | `pypi.` | `pypi.name`, `pypi.version`, `pypi.summary` on every file (R-PYPI-005) |
 | `VersionCanon` | PEP 440's normal form (R-PYPI-004) | delivery rules and the catalogue |
 | `VersionFetch` | `FetchAnyFile` | each wheel and the sdist is the whole version for its platform; the `.metadata` file is no fetch (R-PYPI-008) |
@@ -405,8 +405,8 @@ sequenceDiagram
   (`pypi_files`: digest, size, Requires-Python, the core metadata's digest, the upload time) and the version's facts from its first
   file (R-PYPI-021). The audit event is the platform's `package.published`.
 - **Answers**: `200` with the body `OK` for a stored file and for the same bytes again (R-PYPI-010); `400` with the code for what the
-  form or the file breaks; `403` without `deploy`; `409` for a file name taken (R-PYPI-010); `413` beyond the repository's limits; `422
-  shadows_remote_package` from the shadowing check (R-REPO-048). Each body is one line `<code>: <detail>`.
+  form or the file breaks; `403` without `deploy`; `409` for a file name taken (R-PYPI-010); `413` beyond the repository's limits; `403
+  shadows_remote_package` or `503 shadow_check_unavailable` from the shadowing check (R-REPO-048). Each body is one line `<code>: <detail>`.
 - An upload to a remote answers `405`; to a virtual repository it goes to the deploy target (R-PYPI-018).
 
 Acceptance criteria:
@@ -439,9 +439,11 @@ Acceptance criteria:
 ### R-PYPI-011 · A distribution deployed through the screen or through `/files/`
 Priority: **P1** · Covers: PKG-PYPI-008
 
-Status: **Partly built** (PY-2): `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/pypi/upload.go); unit
-`TestR_PYPI_011_ADeployThroughFilesIsTheUpload`, integration `TestR_PYPI_011_ADeployThroughFiles`. The screen's **Upload** and its
-render are not built (PY-7).
+Status: **Built** (PY-2, PY-7): `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/pypi/upload.go); unit
+`TestR_PYPI_011_ADeployThroughFilesIsTheUpload`, integration `TestR_PYPI_011_ADeployThroughFiles`. The screen's **Upload package**:
+[pypi-api.ts](../../../web/src/app/api/pypi-api.ts) and [pypi-upload-dialog.ts](../../../web/src/app/features/repositories/content/pypi-upload-dialog.ts),
+web units `pypi-api.spec.ts` and `pypi-upload-dialog.spec.ts`; the render seed uploads its project so (`web/e2e/renders/pypi.ts`). The
+result links the project, not the version: the version's normal form may differ from the file name's (`1.17.0` is `1.17`).
 
 - **The screen** uploads through `/files/` (`ScreenPublisher` of a `RawDeployer`, R-NPM-036's mechanism, Q-PYPI-25): **Upload** on a
   local repository's page takes a `.whl` or `.tar.gz` and puts it below the repository's `/files/` address, which runs the deploy below.
@@ -553,7 +555,7 @@ Acceptance criteria:
 ### R-PYPI-014 · Remote: the preset, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-PYPI-017
 
-Status: **Partly built** (PY-4): the preset and its well-known repository (`remoteFacts` of
+Status: **Built** (PY-4, PY-5, PY-7): the preset and its well-known repository (`remoteFacts` of
 [format.go](../../../internal/formats/pypi/format.go)), the probe (`handleRemoteFile` of
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)), the catalogue and `VersionProbe`
 ([catalogue.go](../../../internal/formats/pypi/catalogue.go)), the download unit; unit `TestR_REPO_065_WhatAProbeOfPyPIIs`, the kit's
@@ -562,9 +564,10 @@ checks 22 and 28, the tables of `internal/formats/all`. A probe names every file
 the version is the download (the kit's check 28). Through a virtual repository (PY-5) a probe names the files of the version the merged
 page takes from the probed file's member, the member the host decides the probe on (`virtualVersionFiles` of
 [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); unit
-`TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`. Not built: the hint, `ProbeHinter`: its code is an enum value of the API
-(`UpstreamTestResult.hint.code`), which the screens' generated types and their words in both languages must carry in the same change, and
-those are the web's (PY-7). The test asks the project list without a hint meanwhile; its verdict is the status's, as with the hint.
+`TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`. The hint (PY-7): `ProbeHint` of
+[probe_hint.go](../../../internal/formats/pypi/probe_hint.go), the code `pypi_simple_index_expected` of the API and its words
+(`upstream-test-words.ts`), unit `TestR_PYPI_014_TheHintNamesTheIndexURL`, the render `new-pypi-remote`. An HTML answer is a simple index
+when it declares `pypi:repository-version` (PEP 629) or holds links and no script and no form; a JSON answer when it has `projects`.
 
 - **The preset** `pypi` (R-REPO-062): display name **PyPI**, `https://pypi.org/simple/`, `extraHosts` `files.pythonhosted.org` without the
   credential, the default; its well-known repository `upstream/pypi` exists from the release that brings the format (R-REPO-066).
@@ -572,7 +575,8 @@ those are the web's (PY-7). The test asks the project list without a hint meanwh
   (`maxProbeBody`, [probe.go](../../../internal/proxy/upstream/probe.go) [V]). The format's hint (`ProbeHinter`, ADR-329) says, for an
   answer of `text/html` without a simple index's anchors or JSON without `projects`, a sentence that names the address: "This is not a
   simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/)", the URL with `simple/` appended when it does not end so.
-  The verdict stays the status's.
+  The verdict stays the status's. The hint reads answers of `2xx`, `400` and `404`; a refusal, a limit and a server's failure say nothing
+  of the address.
 - **The probe** (R-REPO-065, Q-PYPI-15): `HEAD` of `pypi.file.get`, "a HEAD of a distribution file". The project page and the
   `.metadata` are no probe: uv reads the core metadata of many candidate versions while it resolves [I], and each would start a download.
 - **The catalogue** (R-CUR-007, Q-PYPI-16): the lookup by exact name reads the project page; `NoSearch` "pypi.org offers no search API;
@@ -739,19 +743,25 @@ Acceptance criteria: R-PYPI-025's e2e set.
 ### R-PYPI-020 · Setup snippets and guide per client
 Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-026
 
-Status: **Not built** (package PY-7).
+Status: **Built** (PY-7): [setup.go](../../../internal/formats/pypi/setup.go), the guide
+[guide.go](../../../internal/formats/pypi/guide.go) with [guide/](../../../internal/formats/pypi/guide/), the captions of
+[clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_PYPI_020_*`, the kit's check of the setup, renders
+`setup-pypi-local` and `setup-pypi-remote`. The virtual class's snippets are the local's (`writable` of setup.go).
+pip and Twine are one client (Q-PYPI-35): Twine's snippets are pip's publish snippets.
 
 The client setup (R-API-030) gives each client its snippets for the repository, with the token never on a command line (Q-PYPI-20):
 
 | Client | Install | Publish | The token |
 |---|---|---|---|
-| pip | `pip.conf`: `[global] index-url = <index>` | — | `~/.netrc`: `machine <host> login __token__ password <token>` |
+| pip (pip and Twine) | `pip.conf`: `[global] index-url = <index>` | `~/.pypirc`: `[quader] repository = <repo>`, `username = __token__`; `twine upload -r quader dist/*` | `~/.netrc`, written by a command: `machine <host> login __token__ password <token>`; publishing `TWINE_PASSWORD` |
 | uv | `pyproject.toml`: `[[tool.uv.index]] name = "quader"`, `url = "<index>"`, `publish-url = "<repo>"`, `default = true` | `uv publish --index quader` | `UV_INDEX_QUADER_USERNAME=__token__`, `UV_INDEX_QUADER_PASSWORD`; publishing `UV_PUBLISH_TOKEN` |
 | Poetry | `poetry source add --priority=primary quader <index>` | `poetry config repositories.quader <repo>`, `poetry publish -r quader` | `poetry config http-basic.quader __token__`, which asks for the token at a prompt |
-| Twine | — | `~/.pypirc`: `[quader] repository = <repo>`, `username = __token__`, `twine upload -r quader dist/*` | `TWINE_PASSWORD` in the environment |
 
 - The commands and variables are the clients' documented ones [I]; the e2e set (R-PYPI-025) runs each client's.
-- A remote's and a virtual's install snippets are the same with their own `<index>`; a remote has no publish snippet.
+- A remote's and a virtual's install snippets are the same with their own `<index>`; a remote has no publish snippet, and uv's
+  `pyproject.toml` of a remote names no `publish-url`.
+- `~/.netrc` takes no variable, so its snippet is a command that appends the line with `printf` from `QUADER_TOKEN`, after creating the
+  file readable by its owner only.
 - The guide (R-UI-049) explains the plain path once: the repository URL to publish, `simple/` below it to install.
 
 Acceptance criteria:
@@ -762,10 +772,15 @@ Acceptance criteria:
 ### R-PYPI-021 · The screens of a PyPI repository
 Priority: **P1** · Covers: PKG-PYPI-016, PKG-PYPI-021
 
-Status: **Partly built** (PY-6): the view's data, `Describe` of [view.go](../../../internal/formats/pypi/view.go) over the facts the first
+Status: **Built** (PY-6, PY-7): the view's data, `Describe` of [view.go](../../../internal/formats/pypi/view.go) over the facts the first
 file of a version leaves in its attributes ([facts.go](../../../internal/formats/pypi/facts.go)); unit
-`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`. Not built: the screens (PY-7), and the README of reStructuredText or
-plain text shown as text: the README operation renders every source as Markdown, so the screens read `readmeContentType` (PY-7).
+`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`. The screens (PY-7): **Files** of
+[pypi-files.ts](../../../web/src/app/features/packages/pypi-files.ts) in the version's page, the facts, dependencies and project links of
+`pypiFacts`, `pypiDependencies` and `pypiLinks` ([version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts)), the
+creation flows of the three classes, the README as text (Q-PYPI-36); web units `pypi-files.spec.ts`, the PyPI cases of
+`package-version.spec.ts` and `repository-create.spec.ts`; the renders `new-pypi-*`, `setup-pypi-*`, `package-pypi-versions`,
+`package-version-pypi-*`. A file's upload time is the API's `storedAt` of `PackageFile`
+(R-API-030), when the file was stored in the repository.
 
 | What the view reads | From | Member of the version's data |
 |---|---|---|
@@ -797,13 +812,13 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 Acceptance criteria:
 
 - Web unit (`pypi-files.spec.ts`): tags to words for the table of PEP 425's common platforms; an unknown tag shown as written.
-- Renders `pypi-*` (both schemes, 390, 1,024 and 1,440 px): a version with six wheels and an sdist, a yanked version, the three creation
-  flows, the connection test's hint.
+- Renders `pypi-*` (both schemes, 390, 1,024 and 1,440 px): a version with six wheels and an sdist, a yanked version, the creation
+  flows of the registered classes, the connection test's hint.
 
 ### R-PYPI-022 · Build tools use the native clients
 Priority: **P1** · Covers: PKG-PYPI-027
 
-Status: **Not built** (package PY-7: the guide's paragraph).
+Status: **Built** (PY-7): the guide's section `pypi.lockfiles` ([lockfiles.md](../../../internal/formats/pypi/guide/lockfiles.md)).
 
 Quader ships no wrapper around pip, uv, Poetry, Pipenv or Twine. The hashes a build records are in the pages (R-PYPI-007) and in the
 clients' lock files, and a version's files and digests are read through the package API. Recording build metadata belongs to the
@@ -1545,6 +1560,39 @@ each request; npm's tarball and Debian's package file are served `private` for t
 | (c) Pages fresh for a period | Fewer requests | A local page is current after every upload and yank only if it is revalidated |
 
 **Choice:** (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. **Applied in the spec:** R-PYPI-006, R-PYPI-008.
+
+### Q-PYPI-35 · pip and Twine are one client of the setup
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+R-PYPI-019 names four clients. The format contract's kit requires of every client a configure and an install snippet
+(`setup`, check 8 of [checks.go](../../../internal/formats/formattest/checks.go) [V]); Twine only publishes, and pip has no publish of its
+own. Hugging Face joined `hf` and `huggingface_hub` the same way ([format.go](../../../internal/formats/huggingface/format.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One client `pip`, "pip and Twine": pip's index and token, Twine's `.pypirc` and upload as its publish snippets (chosen) | pip and Twine are the pair pypi.org documents for installing and publishing; the kit's rule stands for every format | One tab holds two tools |
+| (b) Twine a client of its own with a configure snippet and no install | The four names of R-PYPI-019 | The kit's rule bent for one format; a tab without an install |
+| (c) No Twine; uv and Poetry publish | Fewer snippets | The most used upload tool missing |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-001, R-PYPI-020.
+
+### Q-PYPI-36 · A README of reStructuredText or plain text is escaped by the server and answered as `text/plain`
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+R-PYPI-021 said the screens read `readmeContentType`, since the README operation rendered every source as Markdown. A PyPI description is
+reStructuredText unless `Description-Content-Type` names another markup; read as Markdown, its underlines become rules and its `::` blocks
+run into the text.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The view says the README is text (`ViewData.ReadmeText`); the README operation answers it escaped in a `pre` with `contentType` `text/plain`, and the screen wraps its lines (chosen) | One sanitizing place, the server's; every client of the API gets the text as written; the screen needs one class | A member more of the contract's `ViewData` |
+| (b) The screen reads `readmeContentType` and shows the source | No server change | The operation still answers Markdown's HTML; the screen would need the source beside it |
+| (c) Render reStructuredText | The page pypi.org shows | A second markup renderer and its sanitizing, for one format |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-021; `PackageReadme.contentType` of [openapi.yaml](../../../api/openapi.yaml);
+[architecture.md](../architecture.md) R-ARCH-008's `ViewData`.
 
 ### Q-PYPI-56 · A mirror stores a yanked file as any other
 

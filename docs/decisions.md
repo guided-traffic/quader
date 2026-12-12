@@ -15070,10 +15070,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-38 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+40 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 38 questions</summary>
+<summary>Q-PYPI: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15104,6 +15104,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-25](spec/formats/pypi.md#q-pypi-25--the-screen-uploads-a-distribution-through-files) | The screen uploads a distribution through `/files/` | Decided by the development agent on 2026-12-12 | (a) The screen puts the file below `/files/`, which runs the format's deploy | — |
 | [Q-PYPI-27](spec/formats/pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A wheel's core metadata is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-12 | (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel | — |
 | [Q-PYPI-28](spec/formats/pypi.md#q-pypi-28--a-local-repositorys-files-are-private-immutable-its-pages-private-and-revalidated) | A local repository's files are `private, immutable`, its pages `private` and revalidated | Decided by the development agent on 2026-12-12 | (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. | — |
+| [Q-PYPI-35](spec/formats/pypi.md#q-pypi-35--pip-and-twine-are-one-client-of-the-setup) | pip and Twine are one client of the setup | Decided by the development agent on 2026-12-12 | (a) One client `pip`, "pip and Twine": pip's index and token, Twine's `.pypirc` and upload as its publish snippets | — |
+| [Q-PYPI-36](spec/formats/pypi.md#q-pypi-36--a-readme-of-restructuredtext-or-plain-text-is-escaped-by-the-server-and-answered-as-textplain) | A README of reStructuredText or plain text is escaped by the server and answered as `text/plain` | Decided by the development agent on 2026-12-12 | (a) The view says the README is text (`ViewData.ReadmeText`); the README operation answers it escaped in a `pre` with `contentType` `text/plain`, and the screen wraps its lines | — |
 | [Q-PYPI-38](spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served) | PEP 740 attestations are kept, verified against the publisher's identity and served | Decided by the owner on 2026-12-12 | (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-PYPI-41](spec/formats/pypi.md#q-pypi-41--an-upload-whose-attestation-fails-is-refused-whole) | An upload whose attestation fails is refused whole | Decided by the development agent on 2026-12-12 | (a) `400 attestation_invalid`, nothing stored | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-PYPI-42](spec/formats/pypi.md#q-pypi-42--the-provenance-is-an-item-provenance-that-quader-writes-the-attestations-byte-for-byte) | The provenance is an item `<file>.provenance` that Quader writes, the attestations byte for byte | Decided by the development agent on 2026-12-12 | (a) An item beside the file, the companion of R-PYPI-008 | — |
