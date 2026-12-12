@@ -51,8 +51,9 @@ const (
 	dir      = "charts"
 )
 
-// tenv is one installation with one replica, the stub, an administrator's token and carol's, who reads every repository and may not
-// fill the remote (its cacheFillAction is deploy).
+// tenv is one installation with one replica, the stub, an administrator's token, carol's, who reads every repository and may not
+// fill the remote (its cacheFillAction is deploy), and dave's, who may read and deploy to the local member and the virtual repository and
+// holds no manage.
 type tenv struct {
 	t     *testing.T
 	st    *testenv.Stack
@@ -60,6 +61,7 @@ type tenv struct {
 	r     *testenv.Replica
 	admin string
 	carol string
+	dave  string
 }
 
 // newEnv makes the installation. Its one replica starts after the members joined and reads them in its first snapshot; the local member
@@ -87,7 +89,7 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Repository(local, "local", "helm", `{"local":{"autoClaim":false}}`)
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'acme-app', 'manual', 'members' FROM repositories WHERE key = $1`, local)
 	e.st.Repository(remote, "remote", "helm", remoteConfig(t, run.URL(dir)))
-	ops, carol := e.st.User("ops"), e.st.User("carol")
+	ops, carol, dave := e.st.User("ops"), e.st.User("carol"), e.st.User("dave")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	for _, v := range []string{all, readOnly} {
@@ -101,6 +103,8 @@ func newEnv(t *testing.T) *tenv {
 		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, local)
 	e.st.Policy("helm-readers", []string{"read"}, []string{local, remote, all, readOnly}, carol)
 	e.carol = e.st.Token(carol, scope.Default())
+	e.st.Policy("helm-deployers", []string{"read", "deploy"}, []string{local, all}, dave)
+	e.dave = e.st.Token(dave, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }
@@ -162,6 +166,12 @@ func (e *tenv) send(method, repo, p, token, contentType string, body []byte) tes
 // <name>-<version>.tgz, to <repo>api/charts, as the administrator.
 func (e *tenv) push(repo, file string, archive []byte) testenv.Answer {
 	e.t.Helper()
+	return e.pushAs(e.admin, repo, file, archive)
+}
+
+// pushAs is push with the token of another caller.
+func (e *tenv) pushAs(token, repo, file string, archive []byte) testenv.Answer {
+	e.t.Helper()
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
 	p, err := w.CreateFormFile("chart", file)
@@ -172,7 +182,7 @@ func (e *tenv) push(repo, file string, archive []byte) testenv.Answer {
 	if err := w.Close(); err != nil {
 		e.t.Fatal(err)
 	}
-	return e.send(http.MethodPost, repo, "api/charts", e.admin, w.FormDataContentType(), b.Bytes())
+	return e.send(http.MethodPost, repo, "api/charts", token, w.FormDataContentType(), b.Bytes())
 }
 
 // requests counts the stub's requests of a kind for paths that end in suffix.

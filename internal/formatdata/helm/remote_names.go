@@ -24,7 +24,7 @@ import (
 //	shadowing check ─▶ RemoteServesName: no index stored ─▶ QueueIndexFill ─▶ job helm-remote-index ─▶ Fill(index.yaml) ─▶ the rows
 
 // IndexFillJobKind fills a remote's upstream index in the background (queue index, coalesced per repository): the shadowing check of a
-// remote that holds no index queues it, so that a retry decides (R-HELM-015).
+// remote that holds no index queues it and waits for it (R-HELM-015, R-REPO-048).
 const IndexFillJobKind = "helm-remote-index"
 
 // The bounds of one run: an index of at most 32 MiB, fetched and parsed once; a failing upstream is tried again a few times.

@@ -75,7 +75,7 @@ Everything a remote knows by chart name is read from the rows of its stored inde
 
 ```mermaid
 flowchart LR
-  SC["shadowing check (R-REPO-048)"] --> NS["names_server.go ServesName:<br/>HelmRemoteServesName"]
+  SC["shadowing check (R-REPO-048)"] -->|"asked again while the fill runs, at most 10 s"| NS["names_server.go ServesName:<br/>HelmRemoteServesName"]
   NS -->|no index stored| Q["QueueIndexFill → job helm-remote-index<br/>(queue index, one per repository)"]
   Q --> FI["FillIndex: Document(index.yaml)<br/>through the background upstream"]
   FI --> R[("helm_remote_entries")]
@@ -89,8 +89,9 @@ flowchart LR
 ```
 
 - **Served, known, unknown.** A name is served when an entry row or a live version of the remote has it, known when the remote holds an
-  index at all; neither queues the fill and answers unknown, which the engine turns into `503 shadow_check_unavailable` with a retry. A
-  run of the job whose remote holds its index by then does nothing: a retry may have queued it again while the first ran.
+  index at all; neither queues the fill and answers unknown. The engine's bridge ([formathost/name_servers.go](../../internal/formathost/name_servers.go))
+  asks again while the fill runs, at most 10 s, and only then answers `503 shadow_check_unavailable` (R-REPO-048). A run of the job whose
+  remote holds its index by then does nothing: a later question may have queued it again while the first ran.
 - **The search folds case in Quader** (R-HA-013): each word reaches `HelmRemoteSearch` as `textfold.Pattern` writes it, matched with `~`
   against the name, the description and the keywords; nothing of a word is an operator.
 - **The hint and the search** are attached together with their sentences (Q-HELM-33): `ProbeHint` of

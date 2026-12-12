@@ -1798,6 +1798,13 @@ R-NUGET-015):
    `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
    who need not hold that action.
 
+A format without a package document (Debian, Helm) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
+indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository)).
+A scope R has not read yet enqueues its fill through the background path, and the check asks again while the fill runs (after
+50 ms, each pause doubled up to 1 s) until it has settled the scope, at most 10 s: the first publish waits for one fill, as a format
+with a package document waits for its one probe. A scope still unread after that, and a failing answer, is undetermined with
+`Retry-After: 10`.
+
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome
 depends on whether the caller holds `manage`, and before the commit (step 6); for item operations,
@@ -9700,6 +9707,18 @@ different question.
 
 **Applied in the spec:** R-REPO-003, R-REPO-048 (the Debian work package edits its text), [formats/debian.md](formats/debian.md) R-DEB-023. Code:
 `formats.NameServer`, `formats.RemoteCaps.Names`, `virtual.NameServers` (`Options.Names`), `formathost.NewNameServers`.
+
+**Revised on 2026-12-12:** the check waits for the fill it enqueued. A first `helm cm-push` of a `deploy` holder through a virtual
+repository over a remote whose index nobody had read was answered 503 until the background fill ended, and the push failed on it;
+Debian's first upload met the same.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine asks the `NameServer` again while the fill runs, at most 10 s (chosen) | The first publish waits for one fill, as one of a format with a package document waits for its probe; one place for every format with a `NameServer`; the fetch stays in the background job, outside the upload | A publish over an upstream that hangs waits 10 s before its 503 |
+| (b) Enqueue the fill when a remote joins a virtual repository | No wait in a publish | A new hook of the repository service; a push right after the creation still meets an unread index; Debian's scope is the virtual repository's settings and moves with them |
+| (c) Both | The index is often read before the first push | The costs of (b) for what (a) decides alone |
+
+**Choice:** (a). Code: `ServesName` of [name_servers.go](../../internal/formathost/name_servers.go).
 
 ### Q-REPO-271 · A format with a job-built index serves one stored merged index per suite, outside the merged-metadata cache
 

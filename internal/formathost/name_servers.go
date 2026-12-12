@@ -9,15 +9,32 @@ import (
 	"github.com/guided-traffic/quader/internal/virtual"
 )
 
-// nameServersRetry is how long a caller is told to wait when the scope of a remote member is not settled: the format enqueued the fetch
-// and the parse through the background path, and a few seconds decide a small archive (R-DEB-023, Q-DEB-41).
+// nameServersRetry is how long a caller is told to wait when the scope of a remote member did not settle within nameServersWait: the
+// format enqueued the fetch and the parse through the background path, and a retry decides once they ended (R-DEB-023, Q-DEB-41).
 const nameServersRetry = 10 * time.Second
+
+// nameServersWait bounds how long the check waits for the fill a format's NameServer queued when it found the scope unread (R-REPO-048,
+// Q-REPO-270): the first publish waits for one fill of the remote's index, as a format with a package document waits for its one probe,
+// instead of answering shadow_check_unavailable, on which a first helm cm-push failed. A fill that has not ended by then (an
+// upstream that hangs, no replica claiming the job) answers as before.
+const nameServersWait = 10 * time.Second
+
+// nameServersPoll is the first pause between two questions while the check waits; each pause doubles up to nameServersPollMax, so a fill
+// of a small index is seen within a few hundredths of a second and a long one costs a question a second.
+const (
+	nameServersPoll    = 50 * time.Millisecond
+	nameServersPollMax = time.Second
+)
 
 // nameServers is the virtual engine's NameServers (Q-REPO-270): it asks the format's NameServer of the remote member for the name in
 // the scope of the virtual repository of the pair. A format without one (every format whose upstream has a document per package) is
 // asked by the engine's probe and never reaches this.
 type nameServers struct {
 	h formats.Host
+	// of is the NameServer of a format, nil for one without; the registry's in the product.
+	of func(formats.ID) formats.NameServer
+	// wait bounds the wait for an unread scope's fill (nameServersWait in the product).
+	wait time.Duration
 }
 
 // bindingHost is the Host a NameServer is handed when the shadowing check runs: the data ports of the formats and nothing else. The
@@ -31,27 +48,50 @@ type bindingHost struct {
 func (h bindingHost) FormatData(id formats.ID) any { return h.b.Get(id) }
 
 // NewNameServers returns the virtual engine's name servers over the data ports of the formats.
-func NewNameServers(b *Bindings) virtual.NameServers { return nameServers{h: bindingHost{b: b}} }
+func NewNameServers(b *Bindings) virtual.NameServers {
+	return nameServers{h: bindingHost{b: b}, of: registeredNameServer, wait: nameServersWait}
+}
 
-// ServesName implements [virtual.NameServers]. A remote whose format has no NameServer, or whose answer fails, is undetermined: the
-// caller without manage gets 503 shadow_check_unavailable (R-REPO-048 step 5).
+func registeredNameServer(id formats.ID) formats.NameServer {
+	return formats.RemoteCapabilities(id).Names
+}
+
+// ServesName implements [virtual.NameServers]. A scope the remote has not read yet is asked again until the fill the format queued has
+// settled it, within the bound of nameServersWait (R-REPO-048, Q-REPO-270). A remote whose format has no NameServer, whose answer fails,
+// or whose scope is still unread after the bound is undetermined: the caller without manage gets 503 shadow_check_unavailable.
 func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string) (virtual.ProbeResult, error) {
-	caps := formats.RemoteCapabilities(formats.ID(x.Remote.Format))
-	if caps.Names == nil {
+	ns := n.of(formats.ID(x.Remote.Format))
+	if ns == nil {
 		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
 	}
-	served, known, err := caps.Names.ServesName(ctx, n.h, formats.NameQuery{
+	q := formats.NameQuery{
 		Remote: repoRef(x.Remote), Via: repoRef(x.Virtual), ViaSettings: memberOf(x.Virtual.Config, x.Virtual.Format), Name: name,
-	})
-	switch {
-	case err != nil:
-		return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, err
-	case served:
-		return virtual.ProbeResult{Outcome: virtual.Served}, nil
-	case known:
-		return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 	}
-	return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, nil
+	deadline := time.Now().Add(n.wait)
+	pause := nameServersPoll
+	for {
+		served, known, err := ns.ServesName(ctx, n.h, q)
+		switch {
+		case err != nil:
+			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, err
+		case served:
+			return virtual.ProbeResult{Outcome: virtual.Served}, nil
+		case known:
+			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+		}
+		left := time.Until(deadline)
+		if left <= 0 {
+			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, nil
+		}
+		t := time.NewTimer(min(pause, left))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, ctx.Err()
+		case <-t.C:
+		}
+		pause = min(2*pause, nameServersPollMax)
+	}
 }
 
 // memberOf is the member of a repository's stored document that holds the settings of a format ("deb" for the Debian format).

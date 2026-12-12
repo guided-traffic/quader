@@ -5,9 +5,9 @@
 // entries, an archive fetched once from the address only its entry names (relative on the index host or absolute on an extra host) and
 // checked against the entry's digest, a refresh that changes one entry and drops another, an index above 32 MiB refused unread, and the
 // purge of a restore (R-HELM-013); the search's statement over the rows (R-HELM-014); the cache view of what the remote stores, the
-// account sent to the index host and not to the CDN host, the shadowing check through a virtual repository and the queued fill of a
-// remote that holds no index (R-HELM-015), and a mirror pass of a named chart (R-HELM-016). The parse, the changed-rows decision, the
-// URL map rows, the catalogue, the probe, the search's paging, the mirror's plans and the delivery rules are the unit tests' and the
+// account sent to the index host and not to the CDN host, the shadowing check through a virtual repository, which waits for the fill it
+// queued of a remote that holds no index (R-HELM-015), and a mirror pass of a named chart (R-HELM-016). The parse, the changed-rows
+// decision, the URL map rows, the catalogue, the probe, the search's paging, the mirror's plans and the delivery rules are the unit tests' and the
 // kit's (internal/formats/helm). The stub runs in the test process on TLS as charts.localhost, cdn.charts.localhost and
 // elsewhere.localhost; the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address the stub
 // listens on, as an operator would. Archives of about 300 bytes.

@@ -23,6 +23,8 @@ func digest12(b []byte) string {
 // TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads: one stack, a local member and a remote member of the stub, in steps
 // that build on each other (R-HELM-017, R-HELM-018).
 //
+//   - A first push of a caller without manage, before anything read the remote's index, is taken: the shadowing check waits for the
+//     index's fill it queued (R-REPO-048, R-HELM-015); the fill asked the stub's index once.
 //   - An upload through the virtual repository, the push plugin's form to <virtual>api/charts, lands in its deploy target: the first
 //     versions of the local member's charts, the one of tiny, which the remote serves too, past the shadowing check of a holder of manage
 //     (R-REPO-023), and a later version; without a target it is 405, and a removal through the virtual repository is 405.
@@ -36,6 +38,7 @@ func digest12(b []byte) string {
 func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing.T) {
 	localTiny, localAcme := chart(t, "tiny", "1.0.0", "the local tiny"), chart(t, "acme-app", "0.1.0", "the local acme-app")
 	uploaded := chart(t, "tiny", "1.5.0", "tiny through the virtual repository")
+	fresh := chart(t, "fresh-app", "1.0.0", "dave's first")
 	e := newEnv(t)
 	upstream := map[string][]byte{
 		"tiny 1.0.0": chart(t, "tiny", "1.0.0", "the stub's tiny 1.0.0"), "tiny 2.0.0": chart(t, "tiny", "2.0.0", "the stub's tiny 2.0.0"),
@@ -47,6 +50,17 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 		helmstub.Chart{Name: "tiny", Version: "2.0.0", Body: upstream["tiny 2.0.0"], Host: helmstub.CDNHost},
 		helmstub.Chart{Name: "tiny", Version: "3.0.0", Body: upstream["tiny 3.0.0"]},
 	)
+
+	// The first step, before anything reads the remote's index: dave holds deploy and no manage, so the shadowing check of his first
+	// version must decide; the check waits for the fill of the remote's index it queued, and his push is taken, not answered 503.
+	t.Run("R-REPO-048 a deploy-only first push over a remote whose index was never read waits for its fill", func(t *testing.T) {
+		if a := e.pushAs(e.dave, all, "fresh-app-1.0.0.tgz", fresh); a.Status != http.StatusCreated {
+			t.Fatalf("dave's first push through the virtual repository: %d %.300s, want 201 once the remote's index is read", a.Status, a.Body)
+		}
+		if n := e.requests(helmstub.KindIndex, "/"+dir+"/index.yaml"); n != 1 {
+			t.Errorf("the remote's index was asked %d times, want once, by the fill", n)
+		}
+	})
 
 	t.Run("an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
 		for file, body := range map[string][]byte{"tiny-1.0.0.tgz": localTiny, "acme-app-0.1.0.tgz": localAcme} {
@@ -85,7 +99,8 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 				"3.0.0@" + digest12(upstream["tiny 3.0.0"]), "2.0.0@" + digest12(upstream["tiny 2.0.0"]), "1.5.0@" + digest12(uploaded),
 				"1.0.0@" + digest12(localTiny),
 			},
-			"acme-app": {"0.1.0@" + digest12(localAcme)},
+			"acme-app":  {"0.1.0@" + digest12(localAcme)},
+			"fresh-app": {"1.0.0@" + digest12(fresh)},
 		}
 		for name, vs := range want {
 			if !slices.Equal(got.versions[name], vs) {

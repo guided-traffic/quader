@@ -398,7 +398,8 @@ type DocumentNamedArtifacts interface {
 // NameServer is the optional interface of a [RemoteAdapter] whose upstream has no document per package: the shadowing check of
 // repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads the
 // rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check decides.
-// known is false when an index of that scope is not parsed yet; the format then enqueues its parse.
+// known is false when an index of that scope is not parsed yet; the format then enqueues its parse, and the engine asks again while the
+// parse runs, at most 10 seconds (R-REPO-048).
 type NameServer interface {
 	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
 }

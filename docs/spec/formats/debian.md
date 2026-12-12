@@ -1229,8 +1229,9 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   does not have the suite (a row with `document = 'absent'` in `deb_remote_releases`, written in PostgreSQL when the upstream
   answers 404 or 410 for the suite's release documents; a negative entry in Valkey never admits, R-REPO-048 step 2). A suite of
   V's scope for which R has neither a stored release nor such a record, or whose indexes are not all parsed, makes the answer
-  undetermined (Q-DEB-41): the caller without `manage` gets 503 `shadow_check_unavailable`, and the check enqueues the release
-  fetch and the parse through the background path (Q-REPO-272), so a retry decides. A remote that is offline is not served
+  undetermined (Q-DEB-41): the check enqueues the release fetch and the parse through the background path (Q-REPO-272) and waits
+  for them, at most 10 s (R-REPO-048); unsettled after that, the caller without `manage` gets 503 `shadow_check_unavailable`, and a
+  retry decides. A remote that is offline is not served
   (R-REPO-048 step 3). A name that exists only in a component or architecture V does not serve is not served through V and does
   not block the upload.
 - The rows are cache rows: a restore without remote caches deletes them, and the rows of `deb_remote_files` with them, with the cache
@@ -1248,11 +1249,11 @@ Acceptance criteria:
 - In `apt` (members `deb-local`, `debian`), a `deploy` holder's first upload of `quader-hello`, which the stub lists, answers 403
   `shadows_remote_package`; of `acme-tool`, which it does not list, 201.
 - With `apt` serving `main` and `contrib`, the first upload of `contrib-only`, which the stub lists only in `contrib`, answers 403
-  `shadows_remote_package`; before `contrib` was parsed it answers 503 `shadow_check_unavailable` and the parse is enqueued; with
+  `shadows_remote_package`, also before `contrib` was parsed: the upload enqueues the parse and waits for it; with
   `apt` serving only `main`, the same upload answers 201.
 - `apt` lists `testing` in `deb.suites`, and `debian` never fetched the release of `testing`: a `deploy` holder's first upload of a
-  name the stub does not list anywhere answers 503 `shadow_check_unavailable` and enqueues the fetch; after it, the upload answers
-  201. With a stub that answers 404 for `testing`, the record `absent` is written and the upload answers 201 without a parse.
+  name the stub does not list anywhere enqueues the fetch, waits for it and answers 201. With a stub that answers 404 for `testing`,
+  the record `absent` is written and the upload answers 201 without a parse.
 - After the stub publishes a new release whose `main/binary-amd64/Packages` changed and offers it only through a pdiff, the rows
   of that index are replaced within ten seconds of the release being stored, without a client fetching the full index.
 
@@ -2995,6 +2996,10 @@ after the second review of 2026-11-08.
 
 **Rationale:** the check may admit a deploy holder's upload only on facts stored in PostgreSQL. The development agent would revisit
 (c) if the 503 window shows up in practice.
+
+**Revised on 2026-12-12** by [Q-REPO-270](../repositories-and-proxy.md#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository),
+after the window showed up for Helm: the upload waits for the fetch and the parse it enqueued, at most 10 s; they stay in the
+background job, so the facts are still PostgreSQL's.
 
 **Applied in the spec:** R-DEB-019, R-DEB-023; Q-REPO-270.
 

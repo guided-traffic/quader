@@ -589,7 +589,8 @@ the account, which the engine sends; Quader's cache view of a remote, `<key>~cac
 - **The shadowing check** (R-REPO-048, Q-HELM-20) has no package document to read: the format answers it as a `NameServer` from the rows of
   the remote's stored index (Debian's way, Q-REPO-270). A remote whose index was never parsed answers `known: false`, and the format
   enqueues its fill: the job `helm-remote-index` (queue `index`, one per repository) fetches the index through the remote's background
-  path, so that the caller's retry after `503 shadow_check_unavailable` decides.
+  path, and the check waits for it, at most 10 s (R-REPO-048), so a first push is decided; a fill not ended by then answers
+  `503 shadow_check_unavailable`.
 - **The cache view** (`<key>~cache/index.yaml`, R-REPO-032) is rendered from the versions the remote stores alone, never from the
   entries of the upstream's index.
 - **An account** (`authMode: basic`) is sent to the upstream's origin only; `github.com` never receives it. A private repository whose
@@ -599,8 +600,8 @@ Acceptance criteria:
 
 - Kit: check 23 holds the delivery rules on `index.yaml` and an archive (a rule that holds a version back leaves it out of both).
 - Unit (`helm`, `TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`): served, known and unknown with the fill queued.
-- Integration (`helmremote`): a publish to a local whose virtual's remote holds no index answers `503 shadow_check_unavailable` and
-  queues the fill, and once the fill ran `403 shadows_remote_package`; a name the remote does not list is taken; the index host saw the
+- Integration (`helmremote`): a publish to a local whose virtual's remote holds no index waits for the fill it queues and answers
+  `403 shadows_remote_package`; a name the remote does not list is taken; the index host saw the
   account and the CDN host no `Authorization`; the cache view lists the three stored versions of five entries.
 
 ### R-HELM-016 · Remote: a mirror of named charts or of the whole index
@@ -686,10 +687,13 @@ integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
   `contextPath`, so one URL serves `helm repo add` and `helm cm-push`.
 - `DELETE` is not taken through a virtual repository (`405`): its route is of the classes local and virtual, so the dispatcher does not
   send it to the deploy target, and the handler refuses it.
+- A first upload of a `deploy` holder over a remote member whose index nobody has read waits for the index's fill (R-HELM-015), so
+  `helm cm-push` is answered on its first try.
 
 Acceptance criteria:
 
-- Integration (`helmvirtual`): an upload to the virtual lands in its target and is in the merged index; without a target `405`.
+- Integration (`helmvirtual`): an upload to the virtual lands in its target and is in the merged index; without a target `405`; a
+  `deploy` holder's first push, before anything read the remote's index, is `201` and the stub's index was asked once.
 
 ## Clients and screens
 

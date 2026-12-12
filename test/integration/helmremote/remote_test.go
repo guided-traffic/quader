@@ -219,22 +219,13 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 			return e.st.Do(e.r, http.MethodPost, "/api/helm/"+project+"/helm-local/api/charts", tokA, chart(t, name, "1.0.0", "l"),
 				"Content-Type", "application/octet-stream")
 		}
-		// The remote holds no index: the check is undetermined (shadow_check_unavailable, in Helm's error shape {"error": ...}), and the
-		// fill of the index is queued.
-		if a := upload("acme-app"); a.Status != http.StatusServiceUnavailable || a.Header.Get("Retry-After") == "" {
-			t.Fatalf("the first upload: %d %.300s, want 503 with Retry-After", a.Status, a.Body)
+		// The remote holds no index: the check queues its fill and waits for it (R-REPO-048), so the first upload is decided:
+		// shadows_remote_package, in Helm's error shape {"error": ...}.
+		if a := upload("acme-app"); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "a remote repository serves") {
+			t.Errorf("the first upload of the remote's chart: %d %.300s, want 403 naming the remote's package", a.Status, a.Body)
 		}
-		var last testenv.Answer
-		testenv.WaitFor(t, "the queued fill to settle the check", 30*time.Second, func() bool {
-			last = upload("acme-app")
-			return last.Status != http.StatusServiceUnavailable
-		})
-		// shadows_remote_package.
-		if last.Status != http.StatusForbidden || !strings.Contains(string(last.Body), "a remote repository serves") {
-			t.Errorf("an upload of the remote's chart: %d %.300s, want 403 naming the remote's package", last.Status, last.Body)
-		}
-		// The rows were written by the job's fill: its success may commit a moment after them, and a retry that found no rows yet may
-		// have queued another, which finds the index fresh.
+		// The rows were written by the job's fill: its success may commit a moment after them, and a question of the waiting check
+		// that found no rows yet may have queued another, which finds the index fresh.
 		if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = $1`, helmdata.IndexFillJobKind); n < 1 {
 			t.Errorf("%d fills of the index were queued, want the check's", n)
 		}
