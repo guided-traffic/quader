@@ -19,18 +19,24 @@ type linkBuilder struct {
 	// template is the protocol base path of the request's format (catalog.Facts.ProtocolBasePath).
 	template string
 	key      qname.Repo
-	// bound is true on a host whose root is bound to the repository (EndpointFacts.Bound) for the format of the registry root, whose
-	// routes answer there without the project and the key. Every other format answers on a bound host only below its protocol base
-	// path with both (a declared bound path aside, catalog.Facts.BoundPaths), so its links keep them.
+	// bound is true on a host whose root is bound to the repository (EndpointFacts.Bound) for a format whose routes answer there without
+	// the project and the key: the registry root's and one that declares catalog.Facts.BoundRegistry (R-EP-022). Every other format
+	// answers on a bound host only below its protocol base path with both (a declared bound path aside, catalog.Facts.BoundPaths), so
+	// its links keep them.
 	bound bool
+	// boundBase is the path the format's routes lie below on its bound host: the registry root's "/v2/", "/" for a format that declares
+	// BoundRegistry, whose routes are "v2/…" (R-EP-022).
+	boundBase string
 }
 
 var _ formats.LinkBuilder = linkBuilder{}
 
-func newLinks(rq *formats.Request, template string, registryRoot bool) linkBuilder {
+// newLinks builds the links of a request of a format whose protocol base path is template; boundBase is the path its routes lie below
+// on a host bound to one of its repositories, "" for a format whose routes answer there only below template.
+func newLinks(rq *formats.Request, template, boundBase string) linkBuilder {
 	return linkBuilder{
 		base:     strings.TrimSuffix(httpserver.InfoFrom(rq.Context()).BaseURL, "/"),
-		template: template, key: rq.Repo.Name, bound: rq.Endpoint.Bound && registryRoot,
+		template: template, key: rq.Repo.Name, bound: rq.Endpoint.Bound && boundBase != "", boundBase: boundBase,
 	}
 }
 
@@ -38,7 +44,7 @@ func (l linkBuilder) Base() string { return l.base }
 
 func (l linkBuilder) Registry(serving qname.Repo) string {
 	if l.bound {
-		return l.base + strings.Replace(l.template, "{project}/{key}/", "", 1)
+		return l.base + l.boundBase
 	}
 	return l.base + qname.ProtocolBase(l.template, serving)
 }

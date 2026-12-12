@@ -17,6 +17,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -242,19 +243,26 @@ func (h *Host) RestoredAt(ctx context.Context) (time.Time, error) {
 
 // Links implements [formats.Host].
 func (h *Host) Links(rq *formats.Request) formats.LinkBuilder {
-	template, root := h.protocolBase(rq.Repo.Format)
-	return newLinks(rq, template, root)
+	template, boundBase := h.protocolBase(rq.Repo.Format)
+	return newLinks(rq, template, boundBase)
 }
 
-// protocolBase is the protocol base path template of a registered format: "/api/<id>/{project}/{key}/", or the registry
-// root's "/v2/{project}/{key}/", and whether the format declares the registry root. The dispatcher only routes a request to a
-// registered format.
-func (h *Host) protocolBase(id string) (string, bool) {
+// protocolBase is the protocol base path template of a registered format, "/api/<id>/{project}/{key}/" or the registry root's
+// "/v2/{project}/{key}/", and the path its routes lie below on a host bound to one of its repositories: "/v2/" for the registry root's,
+// "/" for a format that declares BoundRegistry (its routes are "v2/…", R-EP-022), "" for every other. The dispatcher only routes a
+// request to a registered format.
+func (h *Host) protocolBase(id string) (template, boundBase string) {
 	if f, ok := h.o.Formats(id); ok {
 		d := f.Descriptor()
-		return d.ProtocolBasePath, d.RegistryRoot
+		switch {
+		case d.RegistryRoot:
+			return d.ProtocolBasePath, strings.Replace(d.ProtocolBasePath, "{project}/{key}/", "", 1)
+		case d.BoundRegistry:
+			return d.ProtocolBasePath, "/"
+		}
+		return d.ProtocolBasePath, ""
 	}
-	return "/api/" + id + "/{project}/{key}/", false
+	return "/api/" + id + "/{project}/{key}/", ""
 }
 
 // coordinate completes a target into the coordinate the decision point decides:

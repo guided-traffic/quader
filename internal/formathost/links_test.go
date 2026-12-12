@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -53,7 +54,7 @@ func TestLinksOnABoundHostOmitTheRepository(t *testing.T) {
 	key := qname.Repo{Project: "web", Key: "docker"}
 	shared := linkBuilder{base: "https://quader.example.com", template: "/v2/{project}/{key}/", key: key}
 	bound := shared
-	bound.bound = true
+	bound.bound, bound.boundBase = true, "/v2/"
 	for got, want := range map[string]string{
 		shared.Registry(key):         "https://quader.example.com/v2/web/docker/",
 		shared.ClientName("app"):     "web/docker/app",
@@ -75,11 +76,37 @@ func TestLinksOnABoundHostKeepTheRepositoryOfAFormatWithoutTheRegistryRoot(t *te
 		Repo:     &repository.Repository{Name: key},
 		Endpoint: formats.EndpointFacts{Bound: true, BoundRepo: key},
 	}
-	l := newLinks(rq, "/api/terraform/{project}/{key}/", false)
+	l := newLinks(rq, "/api/terraform/{project}/{key}/", "")
 	if got, want := l.Repository(), "/api/terraform/infra/tf-local/"; got != want {
 		t.Errorf("Repository: %s, want %s", got, want)
 	}
-	if got := newLinks(rq, "/v2/{project}/{key}/", true).Repository(); got != "/v2/" {
+	if got := newLinks(rq, "/v2/{project}/{key}/", "/v2/").Repository(); got != "/v2/" {
 		t.Errorf("Repository of the registry root on its bound host: %s, want /v2/", got)
+	}
+}
+
+// A format that declares BoundRegistry serves its routes "v2/…" at the root of its bound host (R-EP-022): its links there name
+// "/v2/<name>/…" without the project and the key, which a client of the host (Ollama) sends its next request to with the registry token
+// that only /v2/ takes; by path they keep both.
+func TestR_EP_022_LinksOfABoundRegistryFormatOnItsHostAreItsV2(t *testing.T) {
+	key := qname.Repo{Project: "team", Key: "models"}
+	h := &Host{o: Options{Deps: Deps{Formats: func(id string) (formats.Format, bool) {
+		return testformat.Registry{}, id == string(testformat.RegistryID)
+	}}}}
+	for _, tc := range []struct {
+		bound bool
+		want  string
+	}{
+		{true, "/v2/ns/m/blobs/uploads/x"},
+		{false, "/api/testreg/team/models/v2/ns/m/blobs/uploads/x"},
+	} {
+		rq := &formats.Request{
+			Request:  httptest.NewRequest(http.MethodPost, "/v2/ns/m/blobs/uploads/", nil),
+			Repo:     &repository.Repository{Name: key, Format: string(testformat.RegistryID)},
+			Endpoint: formats.EndpointFacts{Bound: tc.bound},
+		}
+		if got := h.Links(rq).Path("v2/ns/m/blobs/uploads/x"); got != tc.want {
+			t.Errorf("bound %v: %s, want %s", tc.bound, got, tc.want)
+		}
 	}
 }
