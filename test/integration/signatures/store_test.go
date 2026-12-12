@@ -6,13 +6,20 @@
 package signatures
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"net/http"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/signatures"
+	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -149,5 +156,74 @@ func TestR_SIG_010_TheOriginOfAnUploadIsASnapshot(t *testing.T) {
 		"run_id": "9001", "job_id": "77", "ref": "main", "ref_type": "branch", "ref_protected": true, "actor_login": "dev"}`
 	if got := e.count(`SELECT (o.ci = $1::jsonb)::text FROM artifact_origins o JOIN items i ON i.id = o.item_id WHERE i.path = 'b.bin'`, want); got != "true" {
 		t.Fatalf("ci = %s\nwant %s", e.count(`SELECT o.ci::text FROM artifact_origins o JOIN items i ON i.id = o.item_id WHERE i.path = 'b.bin'`), want)
+	}
+}
+
+// TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow: the store keeps a candidate's publisher statement on the signature's row and
+// hands it to the check; the same attestation of the same file under two statements is two rows, each held to its own, and the same
+// statement again is the row that is there (R-SIG-080, Q-SIG-457, migration 00248). Integration in process, no replica, under a second,
+// rows of bytes.
+func TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow(t *testing.T) {
+	ctx := context.Background()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "sigpublisher"})
+	st.Repository("web/files-internal", "local", "generic", `{}`)
+	db, err := postgres.Open(ctx, st.DatabaseConfig(), "sigpublisher", meta.RoleWorker, testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	s := sigstore.New(sigstore.Options{Runner: db})
+	repo := st.Number(`SELECT id FROM repositories WHERE key = 'files-internal'`)
+	raw := []byte(`{"version":1,"verification_material":{},"envelope":{}}`)
+	cand := func(publisher string) signatures.Candidate {
+		c := signatures.Candidate{
+			Object:  signatures.Object{SHA256: sha256.Sum256(raw), Scheme: signatures.SchemePEP740, Raw: raw, Size: int64(len(raw))},
+			Subject: sha256.Sum256([]byte("a wheel")), SubjectName: "acme_tools-1.0-py3-none-any.whl", Role: signatures.RolePublisher,
+			Source: "sibling", Location: "packages/acme-tools/acme_tools-1.0-py3-none-any.whl.provenance#/attestation_bundles/0/attestations/0",
+		}
+		if publisher != "" {
+			c.Publisher = []byte(publisher)
+		}
+		return c
+	}
+	const (
+		tools = `{"kind":"GitHub","repository":"acme/tools","workflow":"release.yml","environment":"","claims":{}}`
+		other = `{"kind":"GitHub","repository":"acme/other","workflow":"release.yml","environment":"","claims":{}}`
+	)
+	record := func(cands ...signatures.Candidate) {
+		t.Helper()
+		if err := db.InTx(ctx, func(tx meta.Tx) error {
+			return s.Record(ctx, tx, signatures.Batch{RepoID: repo, Candidates: cands, Priority: signatures.PriorityUpload})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record(cand(tools), cand(other), cand(""))
+	record(cand(tools))
+	if got := st.Text(`SELECT string_agg(o.scheme || ' ' || COALESCE(s.publisher->>'repository', '-'), ', ' ORDER BY s.id)
+		FROM signatures s JOIN signature_objects o ON o.sha256 = s.object_sha256`); got != "pep740 acme/tools, pep740 acme/other, pep740 -" {
+		t.Fatalf("rows = %q", got)
+	}
+	due, err := s.DueChecks(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := map[string]bool{}
+	for _, c := range due {
+		var v any
+		if len(c.Signature.Publisher) > 0 && json.Unmarshal(c.Signature.Publisher, &v) != nil {
+			t.Fatalf("the check is handed %q", c.Signature.Publisher)
+		}
+		if m, ok := v.(map[string]any); ok {
+			held[m["repository"].(string)] = true
+		} else {
+			held["-"] = true
+		}
+	}
+	if len(due) != 3 || !held["acme/tools"] || !held["acme/other"] || !held["-"] {
+		t.Fatalf("the check is handed %d rows: %v", len(due), held)
+	}
+	if _, err := st.TryText(`UPDATE signatures SET publisher = '"GitHub"'::jsonb RETURNING 'stored'`); err == nil {
+		t.Fatal("a statement that is no JSON object was stored")
 	}
 }

@@ -1,8 +1,10 @@
 package formathost
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"log/slog"
 	"strings"
 
@@ -127,6 +129,11 @@ func candidateOf(f formats.Format, ev formats.SignatureEvent, c formats.Signatur
 	if !formats.SignatureRoleValid(c.Role) || !formats.SignatureSourceValid(c.Source) || c.Location == "" || c.Part < 0 {
 		return out, false
 	}
+	pub, ok := publisherOf(c.Publisher)
+	if !ok {
+		return out, false
+	}
+	out.Publisher = pub
 	obj, carrier, ok := objectOf(c.Object, stored)
 	if !ok {
 		return out, false
@@ -167,6 +174,23 @@ func candidateOf(f formats.Format, ev formats.SignatureEvent, c formats.Signatur
 	loc, _, _ := strings.Cut(c.Location, "#")
 	out.Name = f.Classify(formats.Path{Path: loc}).Package
 	return out, true
+}
+
+// publisherOf is a candidate's publisher statement as the store keeps it (R-SIG-080): compact JSON of an object of at most
+// formats.MaxSignaturePublisher bytes, nil for none; ok is false for a statement that is no JSON object or is larger.
+func publisherOf(raw []byte) ([]byte, bool) {
+	if len(raw) == 0 {
+		return nil, true
+	}
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil || buf.Len() > formats.MaxSignaturePublisher {
+		return nil, false
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(buf.Bytes(), &obj) != nil || obj == nil {
+		return nil, false
+	}
+	return buf.Bytes(), true
 }
 
 // objectOf resolves the original: its bytes, a blob it is part of, or a stored file. carrier is the stored file when the locator named

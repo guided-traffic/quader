@@ -105,6 +105,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
 | The contract between the job and the verifiers: `Input` (the row, the object, the subject with its SHA-512 and size, the signed content, the keys, the trust roots, the bounds, a blob reader), `Output` (the `Result`, the evidence, the number of parts), `Evidence` (what the trust step judges: chain, timestamps, a Sigstore bundle with its artifact digest, a keyless scheme's signature), `ErrTransient`, `ErrBlobMissing` | [scheme/scheme.go](../../internal/signatures/scheme/scheme.go) |
 | The dispatch by scheme with the object bound, the check's deadline and the recovery of a panic | [scheme/all](../../internal/signatures/scheme/all/all.go) |
 | `sigstore-bundle` and `cosign-legacy` (sigstore-go; the older layout converted to a bundle of version 0.1), `LoadRoot` and `Judge` for an identity anchor | [scheme/sigstore](../../internal/signatures/scheme/sigstore/sigstore.go) |
+| `pep740` (a PEP 740 attestation object converted to a bundle of version 0.3, its statement's one subject by the parsed file name) and the publisher statement, the integrity check's last step (R-SIG-080) | [pep740.go](../../internal/signatures/scheme/sigstore/pep740.go), [publisher.go](../../internal/signatures/scheme/sigstore/publisher.go) |
+| The virtual Sigstore of the tests: a Fulcio authority of its own and sigstore-go's virtual log, issuing a CI job's certificate, signing PEP 740 attestations, provenance objects and bundles of version 0.3, and its trusted root; `go run ./internal/tools/sigstorefixtures` writes with it the fixtures an integration area commits, so the area imports no Sigstore package | [sigstoretest](../../internal/signatures/scheme/sigstore/sigstoretest/sigstoretest.go), [internal/tools/sigstorefixtures](../../internal/tools/sigstorefixtures/main.go) |
 | `notation-jws`, `notation-cose` (notation-core-go, tspclient-go) | [scheme/notation](../../internal/signatures/scheme/notation/notation.go) |
 | `nuget-cms`: the CMS (its own reader on `encoding/asn1`, a signer named by issuer and serial number or by its key, Q-SIG-216), the countersignatures, the timestamps, the unsigned-package hash; the real tools' signatures of the measurement in `testdata/` | [scheme/nugetcms](../../internal/signatures/scheme/nugetcms/nugetcms.go) |
 | `openpgp`: the committed digest, `VerifyDigest` for a key added later, Debian's cleartext, Ansible's chain to every file | [scheme/openpgp](../../internal/signatures/scheme/openpgp/openpgp.go) |
@@ -177,6 +179,24 @@ of them, and their names stay out of the ones the schema test of the area `postg
 Raised by 2^32, a copy of the epoch would make a trust row look current for good, and the TUF number would make the stored root look newer
 than every snapshot to come ([00100_signature_trust_names](../../internal/meta/postgres/migrations/00100_signature_trust_names.sql),
 [spec](../spec/signatures.md) R-SIG-041). The registered ones are the ETags `signature_settings.version` and `signature_anchors.version`.
+
+### A publisher statement (R-SIG-080)
+
+```mermaid
+flowchart LR
+  D["detector: SignatureCandidate<br/>Publisher = the format's statement"] --> C["formathost: publisherOf<br/>compact, an object, at most 4 KiB"]
+  C --> S["store: signatures.publisher<br/>part of the row's key"]
+  S --> J["job: Input.Publisher"]
+  J --> V["sigstore.Check<br/>pep740: fromAttestation → bundle 0.3"]
+  V --> I["integrity: … log entries,<br/>then checkPublisher"]
+  I -->|"match"| OK["valid → trust step"]
+  I -->|"another publisher"| BAD["invalid · publisher_mismatch"]
+  I -->|"kind not in the table"| UN["unsupported · publisher_unknown"]
+```
+
+The statement is the format's claim, not the signature's: it is not signed, so it is stored per row (Q-SIG-457) and the check holds the
+leaf certificate's Fulcio extensions to it (`certificate.ParseExtensions`), after every step of the bundle passed. A signature without a
+statement is checked as before.
 
 ### What package 2 wires of package 3
 
@@ -361,6 +381,7 @@ added. What each state is decided from:
 | `Role`, `SchemeHint` | As far as the detector can tell from what it read; the read may correct both (`Result.Role`) |
 | `Source`, `Location` | The attachment: how the signature reaches its subject and where (an item path, or `path#pointer` in a document) |
 | `SignedContent` | What a keyless scheme or NuGet hashes: the zero locator is the subject's bytes; `Blob`+`Locator` (`unsigned`, `cleartext`, `entry:<name>`) a view of a blob; `Raw` a message, whose SHA-256 the store keeps as `signed_digest` |
+| `Publisher` | The publisher statement the format keeps beside the signature (PyPI's bundle `publisher`, npm's repository; R-SIG-080): a JSON object of at most `MaxSignaturePublisher` compact, nil for none; the core drops a candidate whose statement is no object or larger, and the store keeps it in `signatures.publisher`, part of the row's key (Q-SIG-457) |
 
 ### The store (`internal/signatures/store`, [store.go](../../internal/signatures/store/store.go))
 

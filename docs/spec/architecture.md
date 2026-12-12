@@ -2793,6 +2793,7 @@ type SignatureCandidate struct {
 	Source        string // referrer, referrers_tag, cosign_tag, index_entry, document, embedded, sibling, release (upload is no detector's)
 	Location      string // the attachment's location (R-SIG-004)
 	SignedContent SignatureLocator // what a keyless scheme or NuGet hashes; the zero locator is the subject's bytes
+	Publisher     []byte           // the publisher statement, a JSON object of at most MaxSignaturePublisher bytes (signatures.md R-SIG-080)
 }
 
 // SignatureLocator names bytes: by a path of the event's repository, by a blob's digest, or as the bytes themselves.
@@ -2843,6 +2844,7 @@ const (
 	SignatureSchemeOpenPGP        = "openpgp"
 	SignatureSchemeNPMRegistry    = "npm-registry"
 	SignatureSchemePublicKey      = "public-key"
+	SignatureSchemePEP740         = "pep740"
 	SignatureSchemeUnknown        = "unknown"
 )
 
@@ -2865,6 +2867,7 @@ const (
 )
 
 const MaxSignatureRaw = 256 << 10
+const MaxSignaturePublisher = 4 << 10
 
 func NoSignatures(reason, attestsNone string) SignatureAdapter
 func SignatureRoleValid(role string) bool

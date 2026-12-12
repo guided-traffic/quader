@@ -430,7 +430,10 @@ the administrator switched `sigstore-public` off or the repository chose anchors
 e-mail account or a CI job of a public forge, and an npm package published from such a job carries a provenance that verifies against it, so
 a writer of a gated local repository, or an upstream of a gated remote, passes the gate with a signature of an identity of its own. The
 setting says so beside the choice, and the details name the identity. What makes it real: a gate switched on with the default choice in the
-belief that it accepts only the installation's own signers.
+belief that it accepts only the installation's own signers. A format that keeps a publisher statement beside the signature (PyPI's
+provenance, npm's repository) narrows it: a signature whose certificate names another publisher than the statement is `invalid` and passes
+no gate (R-SIG-080), so another identity's signature passes only where no statement is held: every format but PyPI and npm, and those
+two as long as their detectors hand no statement, which neither does yet.
 
 ### H-1195 · Under any anchor, a project Owner's own anchor passes the gate of its project's repositories
 

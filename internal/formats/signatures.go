@@ -189,6 +189,11 @@ type SignatureCandidate struct {
 	// SignedContent is what a keyless scheme or NuGet hashes: the subject, an entry of it, its unsigned view, or the message itself
 	// (npm's registry signature: Raw). The zero locator is the subject's own bytes.
 	SignedContent SignatureLocator
+	// Publisher is the publisher statement (signatures.md R-SIG-080): what the format keeps, apart from the signature, about who publishes
+	// the subject (PyPI's provenance `publisher`, npm's version `repository`), a JSON object with its "kind" of at most
+	// MaxSignaturePublisher bytes compact; the check holds the signature's certificate to it. nil for none; the core drops a candidate
+	// whose statement is no JSON object or is larger.
+	Publisher []byte
 }
 
 // SignatureLocator names bytes for the signature store: by a path of the event's repository, by a blob's digest, or as the bytes
@@ -256,6 +261,7 @@ const (
 	SignatureSchemeOpenPGP        = "openpgp"
 	SignatureSchemeNPMRegistry    = "npm-registry"
 	SignatureSchemePublicKey      = "public-key"
+	SignatureSchemePEP740         = "pep740"
 	SignatureSchemeUnknown        = "unknown"
 )
 
@@ -287,6 +293,9 @@ const (
 // MaxSignatureRaw is the most bytes of a signature object kept as bytes in the store (R-SIG-003, Q-SIG-22).
 const MaxSignatureRaw = 256 << 10
 
+// MaxSignaturePublisher is the most bytes of a candidate's publisher statement, compact (R-SIG-080).
+const MaxSignaturePublisher = 4 << 10
+
 // SignatureRoleValid reports whether role is one of R-SIG-001's roles.
 func SignatureRoleValid(role string) bool {
 	switch role {
@@ -300,7 +309,8 @@ func SignatureRoleValid(role string) bool {
 func SignatureSchemeValid(scheme string) bool {
 	switch scheme {
 	case SignatureSchemeSigstoreBundle, SignatureSchemeCosignLegacy, SignatureSchemeNotationJWS, SignatureSchemeNotationCOSE,
-		SignatureSchemeNuGetCMS, SignatureSchemeOpenPGP, SignatureSchemeNPMRegistry, SignatureSchemePublicKey, SignatureSchemeUnknown:
+		SignatureSchemeNuGetCMS, SignatureSchemeOpenPGP, SignatureSchemeNPMRegistry, SignatureSchemePublicKey, SignatureSchemePEP740,
+		SignatureSchemeUnknown:
 		return true
 	}
 	return false

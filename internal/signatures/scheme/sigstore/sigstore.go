@@ -1,8 +1,9 @@
 // Package sigstore verifies the Sigstore family of signatures (signatures.md R-SIG-005 to R-SIG-007, R-SIG-013, R-SIG-023, R-SIG-028,
-// R-SIG-032): a Sigstore bundle
-// (sigstore-bundle: a message signature or a DSSE envelope, keyless, with a key, or with a private PKI) and cosign's older layout
-// (cosign-legacy: the simple-signing layers of a sha256-<hex>.sig manifest and the DSSE layers of an .att manifest, converted to a bundle),
-// with sigstore-go v1.4.0. It also judges a bundle against a Sigstore identity anchor for the trust step (R-SIG-008): [LoadRoot] and
+// R-SIG-032, R-SIG-080): a Sigstore bundle
+// (sigstore-bundle: a message signature or a DSSE envelope, keyless, with a key, or with a private PKI), cosign's older layout
+// (cosign-legacy: the simple-signing layers of a sha256-<hex>.sig manifest and the DSSE layers of an .att manifest, converted to a bundle)
+// and PEP 740's attestation object (pep740, converted to a bundle of version 0.3), with sigstore-go v1.4.0. A publisher statement the
+// format handed is held to the leaf certificate as the check's last step (publisher.go). It also judges a bundle against a Sigstore identity anchor for the trust step (R-SIG-008): [LoadRoot] and
 // [Judge].
 //
 // The check runs in this order, and the first step that fails decides the state: the object is found and parsed within the bounds of
@@ -10,7 +11,8 @@
 // is unsupported; the bundle's digest or the statement's subject must name the subject (digest_mismatch, subject_mismatch); the chain the
 // signature carries must sign its leaf (chain_broken); the signature must verify with the leaf's key or a known key (signature_mismatch,
 // or no_key when no key is known, Q-SIG-23); every log entry and timestamp is verified against every trust root that knows its log or
-// authority (log_entry_invalid, timestamp_invalid; one no root knows leaves time_proof unset, R-SIG-006, R-SIG-007, Q-SIG-41).
+// authority (log_entry_invalid, timestamp_invalid; one no root knows leaves time_proof unset, R-SIG-006, R-SIG-007, Q-SIG-41); the leaf
+// must name the publisher a statement names (publisher_mismatch; a kind Quader does not compare is publisher_unknown, R-SIG-080).
 package sigstore
 
 import (
@@ -23,7 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
-// Check reads and checks one signature of the schemes sigstore-bundle and cosign-legacy. An error is a check that could not run (it wraps
+// Check reads and checks one signature of the schemes sigstore-bundle, cosign-legacy and pep740. An error is a check that could not run (it wraps
 // [scheme.ErrTransient]); every other outcome is the Output's Result.
 func Check(ctx context.Context, in scheme.Input) (scheme.Output, error) {
 	in.Limits = limitsOf(in.Limits)

@@ -4,7 +4,8 @@
 //
 // The verifiers sit in sub-packages, one per family of schemes, and only internal/signatures/... imports the verification libraries:
 //
-//	sigstore   sigstore-bundle and cosign-legacy (sigstore-go), and the judgement of a bundle against an identity anchor
+//	sigstore   sigstore-bundle, cosign-legacy and pep740 (sigstore-go), the publisher statement, and the judgement of a bundle against an
+//	           identity anchor
 //	notation   notation-jws and notation-cose (notation-core-go, tspclient-go)
 //	nugetcms   nuget-cms: the CMS SignedData of a package, its countersignatures and its timestamps (digitorus/pkcs7, digitorus/timestamp)
 //	openpgp    openpgp: a signature packet over a content and its trailer (go-crypto)
@@ -134,6 +135,10 @@ type Input struct {
 	ContentLocator string
 	SignedDigest   []byte
 	DigestAlg      string
+
+	// Publisher is the publisher statement the format handed with the signature (R-SIG-080): the check holds the certificate to it as its
+	// last step. nil for none: the signature is checked without it.
+	Publisher []byte
 
 	// ReceivedAt is the earlier of the object's and the subject's receipt (R-SIG-007): the time of a signature without a proof.
 	ReceivedAt time.Time

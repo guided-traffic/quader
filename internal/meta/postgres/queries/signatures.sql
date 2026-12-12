@@ -28,30 +28,32 @@ SELECT o.sha256, o.scheme, NULLIF(o.media_type, ''), NULLIF(o.raw, ''::bytea), N
 ON CONFLICT (sha256) DO NOTHING;
 
 -- name: SignatureInsertRows :exec
--- The signatures of a batch, once per object, part, subject and subject name; one that is there keeps its verdict (R-SIG-003). A row
--- that waits behind the bounds of R-SIG-013 (an object larger than signatures.max_object_size) is born malformed and not due (Q-SIG-49).
+-- The signatures of a batch, once per object, part, subject, subject name and publisher statement (Q-SIG-457); one that is there keeps
+-- its verdict (R-SIG-003). A row that waits behind the bounds of R-SIG-013 (an object larger than signatures.max_object_size) is born
+-- malformed and not due (Q-SIG-49). An empty publisher element is none.
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, content_sha256, content_locator, signed_digest,
-                        digest_alg, state, reason, due, priority)
+                        digest_alg, state, reason, due, priority, publisher)
 SELECT s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), s.role, NULLIF(s.content_sha256, ''::bytea),
        NULLIF(s.content_locator, ''), NULLIF(s.signed_digest, ''::bytea), NULLIF(s.digest_alg, ''),
        CASE WHEN s.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN s.too_large THEN 'limits_exceeded' END,
-       NOT s.too_large, s.priority
+       NOT s.too_large, s.priority, NULLIF(s.publisher, '')::jsonb
   FROM (SELECT unnest(sqlc.arg(objects)::bytea[]) AS object_sha256, unnest(sqlc.arg(parts)::smallint[]) AS part,
                unnest(sqlc.arg(subjects)::bytea[]) AS subject_sha256, unnest(sqlc.arg(subject_names)::text[]) AS subject_name,
                unnest(sqlc.arg(roles)::text[]) AS role, unnest(sqlc.arg(content_sha256s)::bytea[]) AS content_sha256,
                unnest(sqlc.arg(content_locators)::text[]) AS content_locator, unnest(sqlc.arg(signed_digests)::bytea[]) AS signed_digest,
                unnest(sqlc.arg(digest_algs)::text[]) AS digest_alg, unnest(sqlc.arg(too_large)::boolean[]) AS too_large,
-               unnest(sqlc.arg(priorities)::smallint[]) AS priority) AS s
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name) DO NOTHING;
+               unnest(sqlc.arg(priorities)::smallint[]) AS priority, unnest(sqlc.arg(publishers)::text[]) AS publisher) AS s
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING;
 
 -- name: SignatureIDs :many
 -- The ids of the signatures of a batch, in the order of the arrays (ordinality).
 SELECT k.ord::bigint AS ord, s.id::bigint AS id
   FROM (SELECT unnest(sqlc.arg(objects)::bytea[]) AS object_sha256, unnest(sqlc.arg(parts)::smallint[]) AS part,
                unnest(sqlc.arg(subjects)::bytea[]) AS subject_sha256, unnest(sqlc.arg(subject_names)::text[]) AS subject_name,
-               generate_subscripts(sqlc.arg(objects)::bytea[], 1) AS ord) AS k
+               unnest(sqlc.arg(publishers)::text[]) AS publisher, generate_subscripts(sqlc.arg(objects)::bytea[], 1) AS ord) AS k
   JOIN signatures s ON s.object_sha256 = k.object_sha256 AND s.part = k.part AND s.subject_sha256 = k.subject_sha256
                    AND s.subject_name IS NOT DISTINCT FROM NULLIF(k.subject_name, '')
+                   AND s.publisher IS NOT DISTINCT FROM NULLIF(k.publisher, '')::jsonb
  ORDER BY k.ord;
 
 -- name: SignatureReplaceAttachments :exec
@@ -240,13 +242,13 @@ WITH ins AS (
             sqlc.arg(role)::text, NULLIF(sqlc.arg(predicate_type)::text, ''), NULLIF(sqlc.arg(signed_digest)::bytea, ''::bytea),
             NULLIF(sqlc.arg(digest_alg)::text, ''), 'valid', sqlc.arg(key_ids)::text[], false, now(), sqlc.arg(identity_id)::bigint,
             sqlc.narg(signer)::jsonb, NULLIF(sqlc.arg(claimed_at)::text, '')::timestamptz)
-    ON CONFLICT (object_sha256, part, subject_sha256, subject_name) DO NOTHING
+    ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
     RETURNING id)
 SELECT id FROM ins
 UNION ALL
 SELECT s.id FROM signatures s
  WHERE s.object_sha256 = sqlc.arg(object_sha256)::bytea AND s.part = 0 AND s.subject_sha256 = sqlc.arg(subject_sha256)::bytea
-   AND s.subject_name IS NOT DISTINCT FROM NULLIF(sqlc.arg(subject_name)::text, '')
+   AND s.subject_name IS NOT DISTINCT FROM NULLIF(sqlc.arg(subject_name)::text, '') AND s.publisher IS NULL
 LIMIT 1;
 
 -- name: SignatureAttachIssued :exec

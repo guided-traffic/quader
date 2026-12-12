@@ -392,9 +392,10 @@ const signatureIDs = `-- name: SignatureIDs :many
 SELECT k.ord::bigint AS ord, s.id::bigint AS id
   FROM (SELECT unnest($1::bytea[]) AS object_sha256, unnest($2::smallint[]) AS part,
                unnest($3::bytea[]) AS subject_sha256, unnest($4::text[]) AS subject_name,
-               generate_subscripts($1::bytea[], 1) AS ord) AS k
+               unnest($5::text[]) AS publisher, generate_subscripts($1::bytea[], 1) AS ord) AS k
   JOIN signatures s ON s.object_sha256 = k.object_sha256 AND s.part = k.part AND s.subject_sha256 = k.subject_sha256
                    AND s.subject_name IS NOT DISTINCT FROM NULLIF(k.subject_name, '')
+                   AND s.publisher IS NOT DISTINCT FROM NULLIF(k.publisher, '')::jsonb
  ORDER BY k.ord
 `
 
@@ -403,6 +404,7 @@ type SignatureIDsParams struct {
 	Parts        []int16
 	Subjects     [][]byte
 	SubjectNames []string
+	Publishers   []string
 }
 
 type SignatureIDsRow struct {
@@ -417,6 +419,7 @@ func (q *Queries) SignatureIDs(ctx context.Context, arg SignatureIDsParams) ([]S
 		arg.Parts,
 		arg.Subjects,
 		arg.SubjectNames,
+		arg.Publishers,
 	)
 	if err != nil {
 		return nil, err
@@ -444,13 +447,13 @@ WITH ins AS (
             $4::text, NULLIF($5::text, ''), NULLIF($6::bytea, ''::bytea),
             NULLIF($7::text, ''), 'valid', $8::text[], false, now(), $9::bigint,
             $10::jsonb, NULLIF($11::text, '')::timestamptz)
-    ON CONFLICT (object_sha256, part, subject_sha256, subject_name) DO NOTHING
+    ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
     RETURNING id)
 SELECT id FROM ins
 UNION ALL
 SELECT s.id FROM signatures s
  WHERE s.object_sha256 = $1::bytea AND s.part = 0 AND s.subject_sha256 = $2::bytea
-   AND s.subject_name IS NOT DISTINCT FROM NULLIF($3::text, '')
+   AND s.subject_name IS NOT DISTINCT FROM NULLIF($3::text, '') AND s.publisher IS NULL
 LIMIT 1
 `
 
@@ -552,18 +555,18 @@ func (q *Queries) SignatureInsertObjects(ctx context.Context, arg SignatureInser
 
 const signatureInsertRows = `-- name: SignatureInsertRows :exec
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, content_sha256, content_locator, signed_digest,
-                        digest_alg, state, reason, due, priority)
+                        digest_alg, state, reason, due, priority, publisher)
 SELECT s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), s.role, NULLIF(s.content_sha256, ''::bytea),
        NULLIF(s.content_locator, ''), NULLIF(s.signed_digest, ''::bytea), NULLIF(s.digest_alg, ''),
        CASE WHEN s.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN s.too_large THEN 'limits_exceeded' END,
-       NOT s.too_large, s.priority
+       NOT s.too_large, s.priority, NULLIF(s.publisher, '')::jsonb
   FROM (SELECT unnest($1::bytea[]) AS object_sha256, unnest($2::smallint[]) AS part,
                unnest($3::bytea[]) AS subject_sha256, unnest($4::text[]) AS subject_name,
                unnest($5::text[]) AS role, unnest($6::bytea[]) AS content_sha256,
                unnest($7::text[]) AS content_locator, unnest($8::bytea[]) AS signed_digest,
                unnest($9::text[]) AS digest_alg, unnest($10::boolean[]) AS too_large,
-               unnest($11::smallint[]) AS priority) AS s
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name) DO NOTHING
+               unnest($11::smallint[]) AS priority, unnest($12::text[]) AS publisher) AS s
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
 `
 
 type SignatureInsertRowsParams struct {
@@ -578,10 +581,12 @@ type SignatureInsertRowsParams struct {
 	DigestAlgs      []string
 	TooLarge        []bool
 	Priorities      []int16
+	Publishers      []string
 }
 
-// The signatures of a batch, once per object, part, subject and subject name; one that is there keeps its verdict (R-SIG-003). A row
-// that waits behind the bounds of R-SIG-013 (an object larger than signatures.max_object_size) is born malformed and not due (Q-SIG-49).
+// The signatures of a batch, once per object, part, subject, subject name and publisher statement (Q-SIG-457); one that is there keeps
+// its verdict (R-SIG-003). A row that waits behind the bounds of R-SIG-013 (an object larger than signatures.max_object_size) is born
+// malformed and not due (Q-SIG-49). An empty publisher element is none.
 func (q *Queries) SignatureInsertRows(ctx context.Context, arg SignatureInsertRowsParams) error {
 	_, err := q.db.Exec(ctx, signatureInsertRows,
 		arg.Objects,
@@ -595,6 +600,7 @@ func (q *Queries) SignatureInsertRows(ctx context.Context, arg SignatureInsertRo
 		arg.DigestAlgs,
 		arg.TooLarge,
 		arg.Priorities,
+		arg.Publishers,
 	)
 	return err
 }

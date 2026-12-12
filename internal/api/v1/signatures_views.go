@@ -173,6 +173,11 @@ func sigEntry(v signatures.View, subj sigSubject, names func(int64) string) gen.
 		Attachments: make([]gen.SignatureAttachment, 0, len(v.Attachments)),
 	}
 	e.Type = cmp.Or(sg.PredicateType, who.PredicateType, v.MediaType, cmp.Or(v.Scheme, signatures.SchemeUnknown))
+	var stmt map[string]any
+	if json.Unmarshal(who.Publisher, &stmt) == nil && stmt != nil {
+		// The publisher statement the check held the certificate to (R-SIG-080), as the format keeps it.
+		e.Publisher = &stmt
+	}
 	if e.KeyIds == nil {
 		e.KeyIds = []string{}
 	}

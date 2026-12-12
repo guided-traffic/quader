@@ -27,7 +27,8 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
-// The integrity check (R-SIG-006): the algorithms, the subject, the chain, the signature, then the proofs of time.
+// The integrity check (R-SIG-006): the algorithms, the subject, the chain, the signature, the proofs of time, then the publisher
+// statement (R-SIG-080).
 
 // checkIntegrity runs the integrity check of o against the input; rd gains the key, the proofs and the evidence's parts.
 func checkIntegrity(in scheme.Input, o *object, rd *reading) error {
@@ -44,7 +45,10 @@ func checkIntegrity(in scheme.Input, o *object, rd *reading) error {
 	if err != nil {
 		return err
 	}
-	return prove(o, rd, roots(in.Roots), keys)
+	if err := prove(o, rd, roots(in.Roots), keys); err != nil {
+		return err
+	}
+	return checkPublisher(o, in.Publisher)
 }
 
 // checkAlgorithms refuses a weak algorithm (unsupported, weak_algorithm: SHA-1, RSA below signatures' minimum) and an RSA key above the
@@ -88,6 +92,9 @@ func checkSubject(o *object, in scheme.Input) error {
 		}
 		o.artifactAlg, o.artifactDigest = "sha256", o.digest
 		return nil
+	}
+	if o.stmt != nil && in.Scheme == signatures.SchemePEP740 {
+		return checkAttestationStatement(o, in)
 	}
 	if o.stmt != nil {
 		return checkStatement(o, in)

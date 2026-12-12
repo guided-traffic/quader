@@ -22139,7 +22139,7 @@ export interface components {
          */
         SignatureRole: "publisher" | "provenance" | "registry" | "attestation";
         /** @enum {string} */
-        SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "unknown";
+        SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "unknown";
         /**
          * @description The trust of a valid signature in the reader's scope (R-SIG-008); `blocked` reads **Signed · signer not trusted** with the block's date and reason (Q-SIG-24).
          * @enum {string}
@@ -22255,6 +22255,14 @@ export interface components {
             /** @description The subjects of the chain the signature carries, leaf first. */
             chain?: string[];
             ci?: components["schemas"]["SignatureCertificateCI"];
+            /**
+             * @description The publisher statement the format keeps beside the signature, as it keeps it, which the check held the certificate to
+             *     (R-SIG-080), for example PyPI's bundle `publisher` (`kind`, `repository`, `workflow`, `environment`, …).
+             *     Absent when the format keeps none.
+             */
+            publisher?: {
+                [key: string]: unknown;
+            };
             /** @description Every identifier an anchor or a block can match (R-SIG-005). */
             keyIds: string[];
             keyId?: string;

@@ -632,6 +632,7 @@ formats.SignatureAdapter: method Gate(context.Context, Host, RepoRef, []GateItem
 formats.SignatureCandidate: field Location string
 formats.SignatureCandidate: field Object SignatureLocator
 formats.SignatureCandidate: field Part int
+formats.SignatureCandidate: field Publisher []byte
 formats.SignatureCandidate: field Role string
 formats.SignatureCandidate: field SchemeHint string
 formats.SignatureCandidate: field SignedContent SignatureLocator
@@ -896,6 +897,7 @@ formats.Local: value = catalog.Local
 formats.MaxDeprecationMessage: value = 1024
 formats.MaxDownloadGrantTTL: value = 24 * time.Hour
 formats.MaxProbeFiles: value = 1000
+formats.MaxSignaturePublisher: value = 4 << 10
 formats.MaxSignatureRaw: value = 256 << 10
 formats.MaxYankReason: value = 512
 formats.Merge: value = (repeated, place 1 of its group)
@@ -955,6 +957,7 @@ formats.SignatureSchemeNotationCOSE: value = "notation-cose"
 formats.SignatureSchemeNotationJWS: value = "notation-jws"
 formats.SignatureSchemeNuGetCMS: value = "nuget-cms"
 formats.SignatureSchemeOpenPGP: value = "openpgp"
+formats.SignatureSchemePEP740: value = "pep740"
 formats.SignatureSchemePublicKey: value = "public-key"
 formats.SignatureSchemeSigstoreBundle: value = "sigstore-bundle"
 formats.SignatureSchemeUnknown: value = "unknown"

@@ -45359,7 +45359,7 @@ components:
       description: The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
     SignatureScheme:
       type: string
-      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, unknown]
+      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, unknown]
     SignatureTrustState:
       type: string
       enum: [public, internal, untrusted, blocked]
@@ -45528,6 +45528,13 @@ components:
           items: {type: string}
         ci:
           $ref: "#/components/schemas/SignatureCertificateCI"
+        publisher:
+          type: object
+          additionalProperties: true
+          description: |
+            The publisher statement the format keeps beside the signature, as it keeps it, which the check held the certificate to
+            (R-SIG-080), for example PyPI's bundle `publisher` (`kind`, `repository`, `workflow`, `environment`, …).
+            Absent when the format keeps none.
         keyIds:
           type: array
           description: Every identifier an anchor or a block can match (R-SIG-005).

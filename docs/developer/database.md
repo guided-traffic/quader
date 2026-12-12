@@ -898,6 +898,16 @@ that lands beside it; the runner needs numbers without a gap, so the two land to
 [wellknown.md](wellknown.md)) removes its `signature_attachments`, which are content; the signatures and objects they leave are the
 store's orphans for the job of R-SIG-011, and `artifact_origins` goes with the items.
 
+## A signature's publisher statement (00248)
+
+[00248_signature_publisher](../../internal/meta/postgres/migrations/00248_signature_publisher.sql) is an expand step of R-SIG-080: the
+scheme `pep740` in `signature_objects`' `CHECK`, and `signatures.publisher` (jsonb, an object of at most 8 KiB as text; the store writes
+at most 4 KiB compact, jsonb's text form adds spaces). The column joins the row's unique key, `UNIQUE NULLS NOT DISTINCT (object_sha256,
+part, subject_sha256, subject_name, publisher)` (Q-SIG-457): the same attestation under two statements is two rows, one without a
+statement is one row as before. Every insert's `ON CONFLICT` and every join on the key in
+[signatures.sql](../../internal/meta/postgres/queries/signatures.sql) and
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) names the column.
+
 ## The formats' wire behaviour of the signatures (00096)
 
 [00096_signature_wire](../../internal/meta/postgres/migrations/00096_signature_wire.sql) is an expand step of stage 1's package 3

@@ -316,3 +316,23 @@ func TestR_SIG_034_TheMemberSignatures(t *testing.T) {
 		}
 	})
 }
+
+// TestR_SIG_080_AnEntryShowsThePublisherStatementItsCheckHeldItTo: the signer's statement is the entry's publisher as the format keeps
+// it; a signature without one has none. Unit, milliseconds.
+func TestR_SIG_080_AnEntryShowsThePublisherStatementItsCheckHeldItTo(t *testing.T) {
+	const identity = "https://github.com/acme/tools/.github/workflows/release.yml@refs/heads/main"
+	v := sigViewFor(1, [32]byte{0xaa}, signatures.RolePublisher, signatures.StateValid, nil, 1)
+	v.Scheme = signatures.SchemePEP740
+	v.Signature.Signer = mustJSON(signatures.Signer{
+		Identity:  identity,
+		Publisher: json.RawMessage(`{"kind":"GitHub","repository":"acme/tools","workflow":"release.yml","environment":null}`),
+	})
+	e := sigEntry(v, sigSubject{}, func(int64) string { return "" })
+	if e.Scheme != gen.SignatureSchemePep740 || e.Publisher == nil || (*e.Publisher)["kind"] != "GitHub" || (*e.Publisher)["repository"] != "acme/tools" {
+		t.Fatalf("scheme %s, publisher %v", e.Scheme, e.Publisher)
+	}
+	v.Signature.Signer = mustJSON(signatures.Signer{Identity: identity})
+	if e := sigEntry(v, sigSubject{}, func(int64) string { return "" }); e.Publisher != nil {
+		t.Fatalf("a signature without a statement shows %v", *e.Publisher)
+	}
+}

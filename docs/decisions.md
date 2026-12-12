@@ -6715,6 +6715,29 @@ read more than a few kilobytes.
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-080 to R-SIG-082, Q-SIG-451 to Q-SIG-453; [formats/pypi.md](spec/formats/pypi.md)
 R-PYPI-026, Q-PYPI-41.
 
+### ADR-441 · A signature candidate carries the publisher statement its format keeps
+
+**Status:** Decided by the development agent on 2026-12-12 in building package PY-P4
+([Q-SIG-450](spec/signatures.md#q-sig-450--a-publisher-statement-is-held-at-the-integrity-check-and-a-difference-is-an-invalid-signature),
+[Q-SIG-457](spec/signatures.md#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key)) — it stands until the owner
+objects. Built. Additions to the frozen contract: `ContractVersion` stays 23.
+
+**Context.** PyPI keeps beside each attestation the publisher it was published from, and npm a version's repository; neither is in the
+signed bytes. The integrity check holds the certificate to that statement (R-SIG-080), so the detector, which reads the format's
+document, has to hand it to the core that stores and checks it.
+
+**Decision.** `formats.SignatureCandidate` gains `Publisher []byte`, a JSON object of at most `formats.MaxSignaturePublisher` (4 KiB)
+compact, nil for none; `formats.SignatureSchemePEP740` names PEP 740's attestation object. The core compacts the statement and drops a
+candidate whose statement is no object or larger; the store keeps it in `signatures.publisher`, part of the row's key (Q-SIG-457).
+`internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A format without a statement changes nothing. A signature held under two statements is two rows, each checked once.
+
+**Alternatives considered.** The statement read by the core from the format's document (a format's document parsed outside its package);
+the statement as a field of `SignatureLocator` (it describes the signature's claim, not where its bytes are).
+
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-022, R-SIG-080, Q-SIG-457; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -15430,10 +15453,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-237 questions on [spec/signatures.md](spec/signatures.md).
+238 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 237 questions</summary>
+<summary>Q-SIG: 238 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15667,13 +15690,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-432](spec/signatures.md#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job) | A row older than a change of material waits for the trust job | Decided by the development agent on 2026-12-10 | (b) Pending: a decision that only an anchor in force with changed material could pass waits (R-SIG-067) and answers `503` with `Retry-After`; another anchor of the row still passes, a removed or switched-off one refuses at once | — |
 | [Q-SIG-433](spec/signatures.md#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away) | An upgrade records the release's snapshot and narrows what it takes away | Decided by the development agent on 2026-12-10 | (a) `quader migrate` records the release's documents in `signature_trust_roots` under the release's TUF version when it is newer than every stored one, and compares them with the stored ones through `narrow.go` | — |
 | [Q-SIG-440](spec/signatures.md#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not) | Terraform: the publisher's SHA256SUMS signature is detected, Quader's own is not | Decided by the development agent on 2026-12-10 | (a) The publisher's signature is detected with the uploaded `SHA256SUMS` as its subject; a zip is an artifact covered by that `SHA256SUMS`; Quader's own signature is not detected | — |
-| [Q-SIG-450](spec/signatures.md#q-sig-450--a-publisher-statement-is-held-at-the-integrity-check-and-a-difference-is-an-invalid-signature) | A publisher statement is held at the integrity check, and a difference is an invalid signature | Decided by the development agent on 2026-12-12 | (a) The integrity check compares the certificate with the statement as its last step; a difference is `invalid`, `publisher_mismatch` | — |
+| [Q-SIG-450](spec/signatures.md#q-sig-450--a-publisher-statement-is-held-at-the-integrity-check-and-a-difference-is-an-invalid-signature) | A publisher statement is held at the integrity check, and a difference is an invalid signature | Decided by the development agent on 2026-12-12 | (a) The integrity check compares the certificate with the statement as its last step; a difference is `invalid`, `publisher_mismatch` | [ADR-441](#adr-441--a-signature-candidate-carries-the-publisher-statement-its-format-keeps) |
 | [Q-SIG-451](spec/signatures.md#q-sig-451--the-publisher-of-a-local-upload-is-the-ci-job-that-uploaded-it-and-there-is-no-list-of-trusted-publishers) | The publisher of a local upload is the CI job that uploaded it, and there is no list of trusted publishers | Decided by the development agent on 2026-12-12 | (a) Quader writes the statement from the CI job that uploaded; the trust roots are the anchors that exist; no setting | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-452](spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits) | An upload's attestations are checked in the replica that serves the upload, while it waits | Decided by the development agent on 2026-12-12 | (a) In the serving replica, synchronously, through `SignatureVerdicts.CheckAttestations` | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-453](spec/signatures.md#q-sig-453--the-uploads-check-is-offline-and-needs-a-verified-log-entry) | The upload's check is offline and needs a verified log entry | Decided by the development agent on 2026-12-12 | (a) The public root in use and the anchors' roots; at least one transparency entry verified inside the bundle; no request | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-454](spec/signatures.md#q-sig-454--pep-740s-attestation-is-a-scheme-of-its-own-read-by-converting-it-into-a-sigstore-bundle) | PEP 740's attestation is a scheme of its own, read by converting it into a Sigstore bundle | Decided by the development agent on 2026-12-12 | (a) A scheme `pep740`, converted into a bundle of version 0.3 and checked by the verifier of `sigstore-bundle` | — |
 | [Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change) | npm's provenance is held to the package's repository, and what npm's clients get does not change | Decided by the development agent on 2026-12-12 | (a) Held at the check as PyPI's; the local endpoint keeps Q-SIG-35's rule, judged by the Sigstore steps alone | — |
 | [Q-SIG-456](spec/signatures.md#q-sig-456--the-details-name-a-publisher-in-words-and-keep-identities-and-digests-in-the-technical-details) | The details name a publisher in words and keep identities and digests in the technical details | Decided by the development agent on 2026-12-12 | (a) **Published from** "GitHub · acme/tools · workflow release.yml"; the certificate's identity, the log index and the statement's digest in the technical details | — |
+| [Q-SIG-457](spec/signatures.md#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key) | The publisher statement is part of its signature row's key | Decided by the development agent on 2026-12-12 | (a) `publisher` joins the row's unique key, `NULLS NOT DISTINCT` | [ADR-441](#adr-441--a-signature-candidate-carries-the-publisher-statement-its-format-keeps) |
 
 </details>
 

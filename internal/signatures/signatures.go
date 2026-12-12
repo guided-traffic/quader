@@ -51,6 +51,7 @@ const (
 	SchemeOpenPGP        = "openpgp"
 	SchemeNPMRegistry    = "npm-registry"
 	SchemePublicKey      = "public-key"
+	SchemePEP740         = "pep740"
 	SchemeUnknown        = "unknown"
 )
 
@@ -86,7 +87,15 @@ const (
 	ReasonLimitsExceeded     = "limits_exceeded"
 	ReasonSubjectMissing     = "subject_missing"
 	ReasonContentUnreadable  = "content_unreadable"
+	// ReasonPublisherMismatch and ReasonPublisherUnknown are a publisher statement's (R-SIG-080): the certificate names another publisher
+	// than the statement (invalid), or the statement is of a kind Quader does not compare (unsupported).
+	ReasonPublisherMismatch = "publisher_mismatch"
+	ReasonPublisherUnknown  = "publisher_unknown"
 )
+
+// MaxPublisher is the most bytes of a publisher statement's compact JSON (R-SIG-080): what a format keeps about who publishes a subject,
+// apart from the signature (PyPI's provenance `publisher`, npm's version `repository`).
+const MaxPublisher = 4 << 10
 
 // The priorities of a due signature (R-SIG-011): 0 a client's upload, 1 a fill, a pass or a background fetch, 2 a subject that
 // arrived after its signature, 3 discovery and the daily retry of failed.
@@ -140,6 +149,9 @@ type Candidate struct {
 	ContentLocator string
 	SignedDigest   []byte
 	DigestAlg      string
+	// Publisher is the publisher statement the format hands with the signature (R-SIG-080): compact JSON of at most MaxPublisher bytes,
+	// an object with its "kind"; nil for none. It is part of what makes the row (Q-SIG-457).
+	Publisher []byte
 }
 
 // Batch is what one commit or one stored document carries: the candidates, and the carrier whose attachments they replace.
@@ -198,21 +210,23 @@ type Signature struct {
 	PredicateType  string
 	ContentBlob    [32]byte
 	ContentLocator string
-	State          State
-	Reason         string
-	Signer         json.RawMessage
-	KeyIDs         []string
-	SignedDigest   []byte
-	DigestAlg      string
-	ClaimedAt      time.Time
-	ProvenAt       time.Time
-	TimeProof      string
-	ReceivedAt     time.Time
-	CheckedAt      time.Time
-	Due            bool
-	Priority       int
-	Attempts       int
-	NotBefore      time.Time
+	// Publisher is the publisher statement the check holds the signature to (R-SIG-080), nil for none.
+	Publisher    json.RawMessage
+	State        State
+	Reason       string
+	Signer       json.RawMessage
+	KeyIDs       []string
+	SignedDigest []byte
+	DigestAlg    string
+	ClaimedAt    time.Time
+	ProvenAt     time.Time
+	TimeProof    string
+	ReceivedAt   time.Time
+	CheckedAt    time.Time
+	Due          bool
+	Priority     int
+	Attempts     int
+	NotBefore    time.Time
 }
 
 // Attachment is where a signature reaches its subject in a repository (R-SIG-004).

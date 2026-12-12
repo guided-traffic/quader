@@ -195,7 +195,7 @@ func (s *Store) bounded(in []signatures.Candidate) []signatures.Candidate {
 	seen := map[string]bool{}
 	out := make([]signatures.Candidate, 0, len(in))
 	for _, c := range in {
-		key := fmt.Sprintf("%x|%d|%x|%s|%s", c.Object.SHA256, c.Part, c.Subject, c.SubjectName, c.Location)
+		key := fmt.Sprintf("%x|%d|%x|%s|%s|%s", c.Object.SHA256, c.Part, c.Subject, c.SubjectName, c.Publisher, c.Location)
 		switch {
 		case seen[key], per[c.Subject] >= s.o.MaxPerSubject, c.Object.Size < 1, len(c.Object.Raw) > signatures.MaxRaw,
 			(c.Object.Raw == nil) == (c.Object.ItemBlob == [32]byte{}):
@@ -230,6 +230,7 @@ func (s *Store) insert(ctx context.Context, qs *q.Queries, cands []signatures.Ca
 		rp.ContentLocators, rp.SignedDigests = append(rp.ContentLocators, c.ContentLocator), append(rp.SignedDigests, c.SignedDigest)
 		rp.DigestAlgs, rp.TooLarge = append(rp.DigestAlgs, c.DigestAlg), append(rp.TooLarge, o.Size > s.o.MaxObjectSize)
 		rp.Priorities = append(rp.Priorities, int16(priority)) //nolint:gosec // 0 to 3
+		rp.Publishers = append(rp.Publishers, string(c.Publisher))
 	}
 	if err := qs.SignatureInsertObjects(ctx, op); err != nil {
 		return err
@@ -246,6 +247,7 @@ func (s *Store) ids(ctx context.Context, qs *q.Queries, cands []signatures.Candi
 	for _, c := range cands {
 		p.Objects, p.Parts = append(p.Objects, c.Object.SHA256[:]), append(p.Parts, int16(min(c.Part, 32767))) //nolint:gosec // bounded
 		p.Subjects, p.SubjectNames = append(p.Subjects, c.Subject[:]), append(p.SubjectNames, c.SubjectName)
+		p.Publishers = append(p.Publishers, string(c.Publisher))
 	}
 	rows, err := qs.SignatureIDs(ctx, p)
 	if err != nil {
@@ -496,6 +498,14 @@ func signatureOf(r q.SignaturesDueRow) signatures.Signature {
 		ReceivedAt: timeOf(r.ReceivedAt.Valid, r.ReceivedAt.Time), CheckedAt: timeOf(r.CheckedAt.Valid, r.CheckedAt.Time), Due: r.Due, Priority: int(r.Priority), Attempts: int(r.Attempts),
 		NotBefore: timeOf(r.NotBefore.Valid, r.NotBefore.Time),
 	}
+}
+
+// publisherOf is a publisher statement as the row's text answers it: nil for none (R-SIG-080).
+func publisherOf(text string) []byte {
+	if text == "" {
+		return nil
+	}
+	return []byte(text)
 }
 
 func digest(b []byte) [32]byte {

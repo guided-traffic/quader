@@ -7749,6 +7749,7 @@ const (
 	SignatureSchemeNpmRegistry    SignatureScheme = "npm-registry"
 	SignatureSchemeNugetCms       SignatureScheme = "nuget-cms"
 	SignatureSchemeOpenpgp        SignatureScheme = "openpgp"
+	SignatureSchemePep740         SignatureScheme = "pep740"
 	SignatureSchemePublicKey      SignatureScheme = "public-key"
 	SignatureSchemeSigstoreBundle SignatureScheme = "sigstore-bundle"
 	SignatureSchemeUnknown        SignatureScheme = "unknown"
@@ -7768,6 +7769,8 @@ func (e SignatureScheme) Valid() bool {
 	case SignatureSchemeNugetCms:
 		return true
 	case SignatureSchemeOpenpgp:
+		return true
+	case SignatureSchemePep740:
 		return true
 	case SignatureSchemePublicKey:
 		return true
@@ -24389,6 +24392,11 @@ type SignatureEntry struct {
 
 	// ProvenAt The time a timestamp or a log entry proves.
 	ProvenAt *time.Time `json:"provenAt,omitempty"`
+
+	// Publisher The publisher statement the format keeps beside the signature, as it keeps it, which the check held the certificate to
+	// (R-SIG-080), for example PyPI's bundle `publisher` (`kind`, `repository`, `workflow`, `environment`, …).
+	// Absent when the format keeps none.
+	Publisher *map[string]interface{} `json:"publisher,omitempty"`
 
 	// Reason The closed reason of R-SIG-006 for an `invalid`, `unsupported`, `pending` or `failed` signature.
 	Reason *string `json:"reason"`

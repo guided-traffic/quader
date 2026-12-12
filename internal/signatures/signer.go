@@ -1,6 +1,9 @@
 package signatures
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Signer is what the read takes from a signature (R-SIG-005), stored as signatures.signer (jsonb, at most 64 KiB) and shown by the API
 // (R-SIG-034). Every value is the signature's claim until the integrity check and the trust step confirm it. A scheme fills what it
@@ -49,6 +52,9 @@ type Signer struct {
 	CommitmentType string   `json:"commitmentType,omitempty"`
 	ServiceIndex   string   `json:"serviceIndex,omitempty"`
 	Owners         []string `json:"owners,omitempty"`
+	// Publisher is the publisher statement the check held the signature to (R-SIG-080): PyPI's provenance `publisher`, npm's version
+	// `repository`, as the format handed it; absent for a signature without one.
+	Publisher json.RawMessage `json:"publisher,omitempty"`
 	// DockerReference is the image reference an older cosign payload names (critical.identity.docker-reference): shown, judged by nothing.
 	DockerReference string `json:"dockerReference,omitempty"`
 	// SchemeName names a scheme Quader does not read where it can tell it (Docker Content Trust, minisign).

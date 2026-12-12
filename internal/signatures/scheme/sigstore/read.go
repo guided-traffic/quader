@@ -93,6 +93,9 @@ func read(o *object, in scheme.Input) *reading {
 		rd.signer.KeyID = rd.keyIDs[0]
 	}
 	rd.signer.HashAlgorithm = hashName(o)
+	if json.Valid(in.Publisher) {
+		rd.signer.Publisher = in.Publisher
+	}
 	rd.signer.Log = logEntries(o)
 	rd.signer.Timestamps = timestampInfos(o)
 	if len(o.notes) > 0 {
@@ -101,8 +104,8 @@ func read(o *object, in scheme.Input) *reading {
 	return rd
 }
 
-// roleOf corrects the detector's role by what the signature is: an in-toto statement by its predicate, a message signature and cosign's
-// simple signing as the publisher's.
+// roleOf corrects the detector's role by what the signature is: an in-toto statement by its predicate (PyPI's publish attestation is the
+// publisher's), a message signature and cosign's simple signing as the publisher's.
 func roleOf(o *object, detected string) string {
 	if o.stmt == nil {
 		return signatures.RolePublisher
@@ -111,7 +114,7 @@ func roleOf(o *object, detected string) string {
 	switch {
 	case strings.HasPrefix(p, predicateSLSAPrefix):
 		return signatures.RoleProvenance
-	case p == predicateCosignSign:
+	case p == predicateCosignSign, p == predicatePyPIPublish:
 		return signatures.RolePublisher
 	case p == predicateNPMPublish:
 		return signatures.RoleRegistry

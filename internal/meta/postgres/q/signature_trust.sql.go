@@ -33,15 +33,15 @@ func (q *Queries) SignatureAddKeyIDs(ctx context.Context, arg SignatureAddKeyIDs
 
 const signatureAddParts = `-- name: SignatureAddParts :execrows
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, content_sha256, content_locator, signed_digest,
-                        digest_alg, priority)
+                        digest_alg, priority, publisher)
 SELECT s.object_sha256, p.part::smallint, s.subject_sha256, s.subject_name, s.role, s.content_sha256, s.content_locator,
        CASE WHEN s.content_sha256 IS NULL AND o.scheme = 'npm-registry' THEN s.signed_digest END,
-       CASE WHEN s.content_sha256 IS NULL AND o.scheme = 'npm-registry' THEN s.digest_alg END, s.priority
+       CASE WHEN s.content_sha256 IS NULL AND o.scheme = 'npm-registry' THEN s.digest_alg END, s.priority, s.publisher
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  CROSS JOIN generate_series(1, $1::int - 1) AS p(part)
  WHERE s.id = $2::bigint AND s.part = 0
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name) DO NOTHING
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
 `
 
 type SignatureAddPartsParams struct {
@@ -49,8 +49,8 @@ type SignatureAddPartsParams struct {
 	ID    int64
 }
 
-// The rows of parts 1 to parts-1 of an object for the subject and subject name of a part-0 row (R-SIG-003): the parts a detector could
-// not name, due at the part-0 row's priority.
+// The rows of parts 1 to parts-1 of an object for the subject, subject name and publisher statement of a part-0 row (R-SIG-003): the
+// parts a detector could not name, due at the part-0 row's priority.
 func (q *Queries) SignatureAddParts(ctx context.Context, arg SignatureAddPartsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureAddParts, arg.Parts, arg.ID)
 	if err != nil {
@@ -540,7 +540,8 @@ SELECT a.repo_id, n.id, a.location, a.item_id, a.source, a.name
   FROM signatures s
   JOIN signature_attachments a ON a.signature_id = s.id
   JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
-                   AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.part BETWEEN 1 AND $1::int - 1
+                   AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                   AND n.part BETWEEN 1 AND $1::int - 1
  WHERE s.id = $2::bigint
 ON CONFLICT (repo_id, signature_id, location) DO NOTHING
 `
@@ -550,7 +551,8 @@ type SignatureCopyPartAttachmentsParams struct {
 	ID    int64
 }
 
-// The attachments of a part-0 row, made for the rows of the object's other parts against the same subject and subject name.
+// The attachments of a part-0 row, made for the rows of the object's other parts against the same subject, subject name and publisher
+// statement.
 func (q *Queries) SignatureCopyPartAttachments(ctx context.Context, arg SignatureCopyPartAttachmentsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureCopyPartAttachments, arg.Parts, arg.ID)
 	if err != nil {
@@ -580,6 +582,7 @@ const signatureDueRows = `-- name: SignatureDueRows :many
 SELECT s.id, s.object_sha256, s.part, s.subject_sha256, COALESCE(s.subject_name, '')::text AS subject_name, s.role,
        s.content_sha256, COALESCE(s.content_locator, '')::text AS content_locator, s.state, s.signed_digest,
        COALESCE(s.digest_alg, '')::text AS digest_alg, s.priority, s.attempts, s.not_before,
+       COALESCE(s.publisher::text, '')::text AS publisher,
        o.scheme, COALESCE(o.media_type, '')::text AS media_type, o.raw, o.item_blob, COALESCE(o.locator, '')::text AS locator, o.size,
        o.first_seen_at,
        (b.sha256 IS NOT NULL)::boolean AS subject_stored, b.sha512 AS subject_sha512, COALESCE(b.size, 0)::bigint AS subject_size,
@@ -612,6 +615,7 @@ type SignatureDueRowsRow struct {
 	Priority         int16
 	Attempts         int32
 	NotBefore        pgtype.Timestamptz
+	Publisher        string
 	Scheme           string
 	MediaType        string
 	Raw              []byte
@@ -652,6 +656,7 @@ func (q *Queries) SignatureDueRows(ctx context.Context, arg SignatureDueRowsPara
 			&i.Priority,
 			&i.Attempts,
 			&i.NotBefore,
+			&i.Publisher,
 			&i.Scheme,
 			&i.MediaType,
 			&i.Raw,

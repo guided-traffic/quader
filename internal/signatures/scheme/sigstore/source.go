@@ -61,6 +61,9 @@ func load(ctx context.Context, in scheme.Input) (*object, error) {
 	if err := checkJSON(data, in.Limits); err != nil {
 		return nil, err
 	}
+	if in.Scheme == signatures.SchemePEP740 {
+		return fromAttestation(data, in.Limits)
+	}
 	var p probe
 	if err := json.Unmarshal(data, &p); err != nil {
 		return nil, malformed("the signature is not a JSON object")

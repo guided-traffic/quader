@@ -26,7 +26,7 @@ type verifier func(ctx context.Context, in scheme.Input) (scheme.Output, error)
 // verifierOf is the check of a scheme's family; ok is false for a scheme Quader does not read.
 func verifierOf(name string) (verifier, bool) {
 	switch name {
-	case signatures.SchemeSigstoreBundle, signatures.SchemeCosignLegacy:
+	case signatures.SchemeSigstoreBundle, signatures.SchemeCosignLegacy, signatures.SchemePEP740:
 		return sigstore.Check, true
 	case signatures.SchemeNotationJWS, signatures.SchemeNotationCOSE:
 		return notation.Check, true

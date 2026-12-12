@@ -475,7 +475,7 @@ func (w *work) input(ctx context.Context, c store.Check) (scheme.Input, error) {
 		ObjectSHA256: o.SHA256, Raw: o.Raw, ItemBlob: o.ItemBlob, Locator: o.Locator, ObjectSize: o.Size,
 		Subject: s.Subject, SubjectName: s.SubjectName,
 		ContentBlob: s.ContentBlob, ContentLocator: s.ContentLocator, SignedDigest: s.SignedDigest, DigestAlg: s.DigestAlg,
-		ReceivedAt: receivedAt(c), Now: j.o.Now(), Blobs: j.o.Blobs, Keys: w.sc.keys, Roots: w.sc.roots, Limits: j.o.Limits,
+		Publisher: s.Publisher, ReceivedAt: receivedAt(c), Now: j.o.Now(), Blobs: j.o.Blobs, Keys: w.sc.keys, Roots: w.sc.roots, Limits: j.o.Limits,
 	}
 	if c.SubjectStored {
 		in.SubjectSHA512, in.SubjectSize = c.SubjectSHA512, c.SubjectSize

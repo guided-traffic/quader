@@ -54,7 +54,7 @@ func (s *Store) DueChecks(ctx context.Context, limit int, inFlight []int64) ([]C
 					ID: r.ID, Object: digest(r.ObjectSha256), Part: int(r.Part), Subject: digest(r.SubjectSha256), SubjectName: r.SubjectName,
 					Role: r.Role, ContentBlob: digest(r.ContentSha256), ContentLocator: r.ContentLocator, State: signatures.State(r.State),
 					SignedDigest: r.SignedDigest, DigestAlg: r.DigestAlg, Due: true, Priority: int(r.Priority), Attempts: int(r.Attempts),
-					NotBefore: timeOf(r.NotBefore.Valid, r.NotBefore.Time),
+					NotBefore: timeOf(r.NotBefore.Valid, r.NotBefore.Time), Publisher: publisherOf(r.Publisher),
 				},
 				Object: signatures.Object{
 					SHA256: digest(r.ObjectSha256), Scheme: r.Scheme, MediaType: r.MediaType, Raw: r.Raw, ItemBlob: digest(r.ItemBlob),

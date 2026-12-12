@@ -1199,7 +1199,7 @@ The attestations (Q-PYPI-38). Made in their change: R-SIG-080 to R-SIG-084 and Q
 H-3311 and H-3313 ([security/artifact-signatures.md](../../security/artifact-signatures.md)); ADR-435
 ([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows (PY-10), R-SIG-026's row (PY-12), the
 scheme `pep740` and the reasons in R-SIG-003, R-SIG-005 and R-SIG-006, the candidate's member in R-SIG-022 and
-[architecture.md](../architecture.md) R-ARCH-008 (PY-P4), the event and metrics of R-SIG-039 (PY-P5).
+[architecture.md](../architecture.md) R-ARCH-008 (PY-P4, made, with Q-SIG-457 and ADR-441), the event and metrics of R-SIG-039 (PY-P5).
 
 ## Deferred
 

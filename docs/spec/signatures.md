@@ -20,8 +20,8 @@ protocol expects. It blocks nothing. Stage 2, Quader signs, is specified in the 
 npm's registry signatures of local packages and a signed receipt attestation of every artifact. Stage 3, the gate per repository, is
 specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
 A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
-section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084, not
-built: packages PY-P4 to PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084:
+R-SIG-080 built, the rest not built: packages PY-P5 to PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
 möglich) allen Artefaktarten unterstützen. Dabei muss es zwischen öffentlich gültigen oder intern gültigen Signaturen unterscheiden
@@ -130,7 +130,7 @@ The words of this page:
 | Signature object | The bytes of one signature as its format carries it: a Sigstore bundle, a Notation envelope, the layer and annotations of an older cosign signature, a CMS `SignedData`, an OpenPGP signature packet, an npm registry signature `{keyid, sig}` |
 | Subject | What a signature covers, by its digest: a blob (an OCI manifest, an npm tarball, a NuGet package, an Ansible collection archive, a generic file, a Debian release document), or, for npm's registry signature, the string `<name>@<version>:<integrity>` together with the tarball it names |
 | Role | `publisher` (the publisher or its build: a signature that proves the origin of the content), `provenance` (a signed attestation of how the content was built), `registry` (a registry's own signature: npm's registry signature and publish attestation, nuget.org's repository countersignature, a Debian archive's signed index, a Galaxy signing service), `attestation` (any other attached statement: an SBOM, a scan result, an unsigned build attestation) |
-| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), or `unknown` |
+| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), or `unknown` |
 | Attachment | Where a signature reaches a subject in one repository: the item or the place in a document that carries it (R-SIG-004) |
 | Trust anchor | What the installation trusts a signer by: a CA certificate, an OpenPGP key, a public key or a Sigstore identity (R-SIG-015) |
 | Scope | The set of anchors that judges a signature: the installation's (shipped, from the Helm values, the administrator's), or a project's (the installation's plus the project's own while the switch allows them, R-SIG-019) |
@@ -181,7 +181,7 @@ blob against the collection, [storage.md](storage.md) R-STOR-024):
 CREATE TABLE signature_objects (                     -- the original of a signature, once per its own SHA-256
   sha256        bytea  PRIMARY KEY CHECK (octet_length(sha256) = 32),  -- an OCI signature's: the manifest that carries it (Q-SIG-48)
   scheme        text   NOT NULL CHECK (scheme IN ('sigstore-bundle', 'cosign-legacy', 'notation-jws', 'notation-cose', 'nuget-cms',
-                                                    'openpgp', 'npm-registry', 'public-key', 'unknown')),
+                                                    'openpgp', 'npm-registry', 'public-key', 'pep740', 'unknown')),
   media_type    text   NULL CHECK (length(media_type) <= 255),
   raw           bytea  NULL CHECK (octet_length(raw) <= 262144),  -- the bytes, when no item of their own keeps them (Q-SIG-22)
   item_blob     bytea  NULL CHECK (octet_length(item_blob) = 32), -- the blob of the item that is the original, when one is
@@ -217,7 +217,8 @@ CREATE TABLE signatures (                            -- one per (object, subject
   priority        smallint NOT NULL DEFAULT 1 CHECK (priority BETWEEN 0 AND 3),
   attempts        integer NOT NULL DEFAULT 0,
   not_before      timestamptz NOT NULL DEFAULT now(),
-  UNIQUE NULLS NOT DISTINCT (object_sha256, part, subject_sha256, subject_name)  -- a signature without a subject name is one row too
+  publisher       jsonb  NULL CHECK (jsonb_typeof(publisher) = 'object' AND octet_length(publisher::text) <= 8192),  -- R-SIG-080
+  UNIQUE NULLS NOT DISTINCT (object_sha256, part, subject_sha256, subject_name, publisher)  -- one row per statement it is held to (Q-SIG-457)
 );
 CREATE INDEX signatures_subject ON signatures (subject_sha256);
 CREATE INDEX signatures_due     ON signatures (priority, not_before) WHERE due;
@@ -321,6 +322,7 @@ integrity check and the trust step confirm it; the screens say which (R-SIG-035)
 | `openpgp` | per signature packet: the version, the issuer fingerprint or key ID, the creation time, the hash and public-key algorithms, the hashed subpackets; the user ID and the key's validity once a key is known |
 | `npm-registry` | the `keyid` and the signature; the message `<name>@<version>:<integrity>` the version names |
 | `public-key` | the signature and the algorithm; the key's hint where the format gives one |
+| `pep740` | as `sigstore-bundle`, from the bundle of version 0.3 its attestation object is converted into (R-SIG-080); the publisher statement the format keeps beside it, as `signer.publisher` |
 
 - `key_ids` holds every identifier a trust anchor or a block can match: the SHA-256 fingerprint of each certificate of the chain, the issuer
   and serial of the leaf (`<issuer DN>|<serial>`), an OpenPGP fingerprint and key ID, an npm `keyid`, the SHA-256 of a raw public key.
@@ -352,6 +354,7 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 | `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file) |
 | `npm-registry` | the ECDSA signature verifies with a known key over `<name>@<version>:<integrity>` (`crypto.createVerify('SHA256')` in npm's pacote, read 2026-11-21) | none |
 | `public-key` | the signature verifies with a known key over the subject's digest | none |
+| `pep740` | as `sigstore-bundle` for the converted bundle; the statement is an in-toto v1 statement of the predicate `https://docs.pypi.org/attestations/publish/v1` or SLSA provenance v1 with one subject, whose SHA-256 is the subject's and whose name is the `subject_name`, compared as the format parses its file names; the certificate carries what a publisher statement requires (R-SIG-080) | none |
 
 - **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`): the keys of the anchors of any scope, and, for the
   integrity check alone, a key the upstream itself announces (npm's `-/npm/v1/keys` of a remote, a Galaxy signing service's key, Debian's
@@ -363,11 +366,13 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
   content again. A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012).
 - **Closed reasons:** `digest_mismatch`, `subject_mismatch` (a payload, a target descriptor or an attestation's subject names other
   content), `signature_mismatch`, `chain_broken`, `log_entry_invalid`, `timestamp_invalid`, `attribute_missing`, `weak_algorithm`,
-  `scheme_unknown`, `version_unsupported`, `limits_exceeded`, `subject_missing`, `content_unreadable`.
+  `scheme_unknown`, `version_unsupported`, `limits_exceeded`, `subject_missing`, `content_unreadable`, `publisher_mismatch` (the
+  certificate does not name the publisher its statement names) and `publisher_unknown` (a statement of a kind Quader does not hold a
+  certificate to, `unsupported`) of R-SIG-080.
 - An `invalid` verdict records `signature.invalid` once per signature and counts in `quader_signatures_invalid` (R-SIG-039).
 - **The first step that fails decides** ([Q-SIG-112](#q-sig-112--the-first-step-of-the-check-that-fails-decides)): the object is found and
   parsed within the bounds; the read; a weak algorithm; the subject or the digest; the chain; the signature; the log entries and
-  timestamps. An OpenPGP signature whose committed digest does not begin with the packet's hash tag is `invalid` (`digest_mismatch`)
+  timestamps; the publisher statement (R-SIG-080). An OpenPGP signature whose committed digest does not begin with the packet's hash tag is `invalid` (`digest_mismatch`)
   without any key; a `public-key` signature names no key, so a file replaced under it stays `no_key` (no known key verifies it) rather
   than `invalid` ([Q-SIG-115](#q-sig-115--what-a-keyless-check-can-tell-without-a-key)); an Ed25519 raw signature signs the message, not a
   digest, so a `no_key` one is not decided later from the stored digest.
@@ -397,7 +402,7 @@ since is information in the details.
 
   | Scheme | Proof |
   |---|---|
-  | `sigstore-bundle`, `cosign-legacy` | a log entry's integrated time with a verified inclusion promise or proof against a log key of the scope's trust root; an RFC 3161 timestamp by an authority of that trust root |
+  | `sigstore-bundle`, `cosign-legacy`, `pep740` | a log entry's integrated time with a verified inclusion promise or proof against a log key of the scope's trust root; an RFC 3161 timestamp by an authority of that trust root |
   | `notation-jws`, `notation-cose`, `nuget-cms` | an RFC 3161 timestamp whose authority's chain ends in a CA anchor with the use `timestamping` (R-SIG-015) |
   | `openpgp`, `npm-registry`, `public-key` | none: Quader's receipt |
 
@@ -1032,6 +1037,7 @@ type SignatureCandidate struct {
     Source        string           // referrer, referrers_tag, cosign_tag, index_entry, document, embedded, sibling, release (upload is no detector's)
     Location      string           // the attachment's location (R-SIG-004)
     SignedContent SignatureLocator // what a keyless scheme or NuGet hashes: the subject, an entry of it, its unsigned view
+    Publisher     []byte           // the publisher statement, a JSON object of at most 4 KiB compact (R-SIG-080); nil for none
 }
 ```
 
@@ -1045,6 +1051,10 @@ object store; a detector's error never fails the commit. A format without signat
 - `Register` panics for a format whose `Signatures()` is nil, so a format that does not declare does not start, and the test of
   `internal/formats/all` fails ([Q-SIG-43](#q-sig-43--the-contract-gains-a-signature-method-every-format-implements-at-version-8)).
 - `ContractVersion` rises to 8, and every format implements the method in the same change.
+- **A candidate's publisher statement** (`Publisher`, R-SIG-080, an addition at version 23,
+  [ADR-441](../decisions.md#adr-441--a-signature-candidate-carries-the-publisher-statement-its-format-keeps)) is compacted by the core
+  (`publisherOf`, [formathost/signatures.go](../../internal/formathost/signatures.go)); one that is no JSON object or longer than
+  `MaxSignaturePublisher` (4 KiB) drops its candidate, as a path that holds nothing does.
 - **A format adds no list entry for a signature** ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r6): an item that carries a
   signature, a tag that only names a subject's attachments and a document field never become a package or a version of their own; the
   kit holds it.
@@ -4082,7 +4092,15 @@ A format whose protocol names no publisher (OCI, generic files) keeps today's ru
 ### R-SIG-080 · A publisher statement holds a Sigstore attestation to its publisher
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-P4).
+Status: **Built** (PY-P4): the conversion and the statement's subject in
+[pep740.go](../../internal/signatures/scheme/sigstore/pep740.go), the table of kinds in
+[publisher.go](../../internal/signatures/scheme/sigstore/publisher.go), the step last in `checkIntegrity`; the column and the scheme by
+migration 00248, the row's key by [Q-SIG-457](#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key); the member
+`publisher` of a signature in the API. The virtual Sigstore of the tests is
+[sigstoretest](../../internal/signatures/scheme/sigstore/sigstoretest/sigstoretest.go), and
+[internal/tools/sigstorefixtures](../../internal/tools/sigstorefixtures/main.go) writes the fixtures integration areas commit with it.
+Unit `TestR_SIG_080_*`; integration `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` (area `signatures`). No format's
+detector hands a statement yet (PY-10, PY-P7).
 
 - **The statement** is what a format keeps, apart from the signature, about who publishes the subject: PyPI's bundle `publisher`
   ([formats/pypi.md](formats/pypi.md) R-PYPI-027, R-PYPI-029), npm's version `repository` (R-SIG-084). The detector hands it in the
@@ -4090,16 +4108,18 @@ Status: **Not built** (package PY-P4).
   signature's row (`signatures.publisher`, jsonb, a column the package adds); `signer.publisher` shows it (R-SIG-034).
 - **The scheme `pep740`** (Q-SIG-454): a PEP 740 attestation object is converted into a Sigstore bundle of version 0.3 (its certificate,
   its first transparency entry, its DSSE envelope of the statement and the signature) and checked by the verifier of `sigstore-bundle`
-  (R-SIG-006), whose read and time it takes (R-SIG-005, R-SIG-007). Beside that check the statement has one subject, whose SHA-256 is the
-  subject's and whose name is the `subject_name` the detector gave, compared as the format parses its file names.
+  (R-SIG-006), whose read and time it takes (R-SIG-005, R-SIG-007). Beside that check the statement is an in-toto v1 statement of the
+  predicate `https://docs.pypi.org/attestations/publish/v1` or SLSA provenance v1 (another is `unsupported`, `version_unsupported`) with
+  one subject, whose SHA-256 is the subject's (else `digest_mismatch`) and whose name is the `subject_name` the detector gave, compared as
+  the format parses its file names (else `subject_mismatch`).
 - **Held at the integrity check** (Q-SIG-450), its last step after the log entries (Q-SIG-112's order): the leaf certificate carries what
   the statement's kind requires. The PyPI rows are pypi-attestations' publisher policies (its source read on 2026-12-12 [V-doc]), so a
   provenance pypi.org accepted passes here too:
 
   | Kind | Issuer (Fulcio 1.1 and 1.8) | The certificate names | Not compared |
   |---|---|---|---|
-  | `GitHub` (`repository`, `workflow`, `environment`) | `https://token.actions.githubusercontent.com`, or `claims.issuer` when the statement names one | Source Repository URI (1.12) `https://github.com/<repository>` (an Enterprise Server's host for its issuer); Build Config URI (1.18) `…/<repository>/.github/workflows/<workflow>@<any ref>`; a Build Trigger (1.20) other than `pull_request_target` and `issue_comment` | `environment`, which no certificate carries |
-  | `GitLab` (`repository`, `workflow_filepath`, `environment`) | `https://gitlab.com`, or `claims.issuer` | Source Repository URI `https://gitlab.com/<repository>` (the issuer's host); Build Config URI `…/<repository>//<workflow_filepath>@<any ref>` | `environment` |
+  | `GitHub` (`repository`, `workflow`, `environment`) | `https://token.actions.githubusercontent.com`, or `claims.issuer` when the statement names one | Source Repository URI (1.12) `https://github.com/<repository>` (an Enterprise Server's host for its issuer); Build Config URI (1.18) `…/<repository>/.github/workflows/<workflow>@<ref>`, `<ref>` the certificate's own Source Repository Digest (1.13) or Ref (1.14); a Build Trigger (1.20) other than `pull_request_target` and `issue_comment` | `environment`, which no certificate carries |
+  | `GitLab` (`repository`, `workflow_filepath`, `environment`) | `https://gitlab.com`, or `claims.issuer` | Source Repository URI `https://gitlab.com/<repository>` (the issuer's host); Build Config URI `…/<repository>//<workflow_filepath>@<ref>`, `<ref>` as for GitHub | `environment` |
   | `Google` (`email`, `sub`) | `https://accounts.google.com` | the alternative name's e-mail equal to `email` | `sub` |
   | `CircleCI` (`project_id`, `pipeline_definition_id`, `vcs_origin`, `vcs_ref`) | `https://oidc.circleci.com` | Build Signer URI (1.9) `https://circleci.com/api/v2/projects/<project_id>/pipeline-definitions/<pipeline_definition_id>`; `vcs_origin` and `vcs_ref`, when set, as pypi-attestations compares them | — |
   | `npm` (`repository`) | any | Source Repository URI (1.12) equal to the normalized `repository` (R-SIG-084), case-sensitive | — |
@@ -4181,7 +4201,7 @@ Acceptance criteria:
 ### R-SIG-083 · What the badge, the details, the API and the audit say of a publisher attestation
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-P6 the screens; PY-P4 the API's member; PY-P5 the event and the metrics).
+Status: **Not built** (package PY-P6 the screens; PY-P5 the event and the metrics). Built (PY-P4): the API's member and reasons.
 
 - **The badge** keeps R-SIG-009's rule: a valid publish attestation or provenance of the public Sigstore reads **Verified · public**, of a
   private one an anchor knows **Verified · internal**, one held to another publisher **Invalid signature**.
@@ -4191,7 +4211,8 @@ Status: **Not built** (package PY-P6 the screens; PY-P4 the API's member; PY-P5 
   with the IDs in the technical details, npm's "GitHub · acme/tools" from its repository); the sentence "Signed by the workflow its publisher names." or, for a difference, "Signed by
   <the certificate's identity>, not by the publisher this package names."; the time and its proof as before; the certificate's identity,
   issuer, the log index and the statement's digest in the technical details, never as a label (R-UI-283).
-- **The API** (R-SIG-034): a signature's `signer.publisher` and the reasons `publisher_mismatch` and `publisher_unknown`.
+- **The API** (R-SIG-034): a signature's `publisher` (the read's `signer.publisher`) and the reasons `publisher_mismatch` and
+  `publisher_unknown`.
 - **The audit event** (R-SIG-039's table, written by PY-P5): `signature.attestation_refused`, mode A, no journal, recorded when an upload
   was refused for an attestation (R-SIG-081), with `repository`, `path`, `attestation`, `reason`, `publisher` and `identity`. A stored
   signature found invalid records `signature.invalid` as before.
@@ -7444,6 +7465,22 @@ Status: **Decided by the development agent on 2026-12-12** (package PY-P6); it s
 | (b) The certificate's identity URI as the signer line, as for a CI job's signature today | — | Complete at once | A person reads `https://github.com/acme/tools/.github/workflows/release.yml@refs/heads/main` to learn the repository |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-083; [formats/pypi.md](formats/pypi.md) R-PYPI-030.
+
+### Q-SIG-457 · The publisher statement is part of its signature row's key
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P4); it stands until the owner objects.
+
+Context: a row is one signature against one subject (Q-SIG-21), checked once and shown in every repository that attaches it. The statement
+is not in the signed bytes: two repositories, or a re-uploaded provenance, can hold the same attestation of the same file under two
+statements, and the verdict depends on which one (R-SIG-080).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `publisher` joins the row's unique key, `NULLS NOT DISTINCT` (chosen) | Migration 00248 | Each statement gets its own verdict; a signature without one stays one row; the same statement again is the row that is there | Such a signature is read and checked once per statement |
+| (b) The first statement stays, a later one is dropped | — | One row as before | The second repository shows a verdict about a statement it does not hold |
+| (c) The latest statement replaces the earlier and the row is checked again | — | One row | The verdict of the first repository changes with what another uploads |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-003, R-SIG-080.
 
 ## What this does not cover
 

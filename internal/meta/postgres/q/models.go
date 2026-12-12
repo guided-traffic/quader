@@ -2146,6 +2146,7 @@ type Signature struct {
 	NotBefore      pgtype.Timestamptz
 	Evidence       []byte
 	IdentityID     pgtype.Int8
+	Publisher      json.RawMessage
 }
 
 type SignatureAnchor struct {
