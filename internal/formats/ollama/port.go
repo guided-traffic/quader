@@ -12,6 +12,7 @@ import (
 // internal/formatdata/ollama and bound by the composition root. The hooks write through it in the item's transaction; the handlers and
 // the package view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
+	RemoteStore
 	// ExistingItems returns the paths among the given ones that are live files of the repository, with their sizes. In a transaction
 	// it holds their rows against a concurrent removal until the transaction ends.
 	ExistingItems(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]int64, error)

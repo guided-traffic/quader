@@ -69,7 +69,7 @@ var (
 	}
 	kept = []string{
 		"authz_policy_selector", "cleanup_rules", "deb_signing_keys", "endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
-		"managed_marker", "namespace_claims", "property_set_repositories",
+		"managed_marker", "namespace_claims", "ollama_remote_keys", "property_set_repositories",
 		"remote_delivery_requests", "remote_delivery_rules", "remote_download_syncs", "repository_bastion", "repository_secrets", "service_account",
 		"signature_releases", "tf_signing_keys", "upstream_account_credential",
 		"virtual_deploy_targets", "virtual_members", "virtual_pin_rules",

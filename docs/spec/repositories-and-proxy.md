@@ -1961,9 +1961,9 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today fifteen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today seventeen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `galaxy` (Ansible Galaxy), `terraform-registry`,
-    `opentofu-registry` (Terraform), `huggingface` (Hugging Face). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -2891,8 +2891,8 @@ Priority: **MVP** · Covers: RMT-004
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | none | |
 | `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com`, no credential | yes |
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | none: the CDN a file is redirected to receives no credential ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | yes |
-| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011; not built, package OL-3) | yes |
-| `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014; not built, package OL-3) | |
+| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011) | yes |
+| `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014) | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -4782,6 +4782,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Ansible Galaxy | `GET` and `HEAD` of a collection's version document; `HEAD` of a collection's or a role's archive | the archive ([Q-ANS-80](formats/ansible.md#q-ans-80--the-version-document-and-a-head-of-an-archive-are-probes)) | `ansible-galaxy` reads the version document and then fetches the archive itself: the download overlaps the client's own fetch |
 | Debian | `HEAD` of a package file in the pool or of a flat repository; through a virtual repository also by the member path of its index | the package file ([Q-DEB-122](formats/debian.md#q-deb-122--a-head-of-a-package-file-is-the-one-probe-of-apt)) | APT reads the indexes of whole components and fetches the files itself; a HEAD of a package file is the only request that names one |
 | Hugging Face | `GET` and `HEAD` of the model info, of the default branch or of a revision; `HEAD` of a file | the files of the resolved commit that `huggingface.downloadFiles` names; of a `HEAD` of a file the file ([formats/huggingface.md](formats/huggingface.md) R-HF-012, Q-HF-12) | the tree and paths-info, which a client reads to choose among the files |
+| Ollama | `GET` and `HEAD` of the manifest of a tag | the manifest's config and layers; of a list every child and its config and layers ([formats/ollama.md](formats/ollama.md) R-OLL-016) | A pull by digest fetches its own content |
 | generic | none: no class remote | — | — |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the

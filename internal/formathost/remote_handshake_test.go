@@ -74,7 +74,7 @@ func TestR_ARCH_008_AdapterPassesTheHandshakeToTheFormat(t *testing.T) {
 	if _, _, err := none.ReadToken(context.Background(), 200, nil); err == nil {
 		t.Error("ReadToken of a format without a handshake succeeded")
 	}
-	if handshakeOf(formats.RemoteCaps{}, &repository.Repository{}, nil, nil) != nil {
+	if handshakeOf(formats.RemoteCaps{}, &repository.Repository{}, nil, nil, nil) != nil {
 		t.Error("handshakeOf returned a handshake for a format without one")
 	}
 }

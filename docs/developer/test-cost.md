@@ -1927,10 +1927,16 @@ unless marked [I].
 
 The card is a property of the format, tested once per tier; no e2e case and no other format's leg changes.
 
-## 30. What the Ollama test upstream adds (OL-3, 2026-12-12)
+## 30. What the Ollama test upstream and the Ollama remote add (OL-3, 2026-12-12)
 
-The stub `test/ollamastub`. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+The stub `test/ollamastub`, the remote class and its integration area. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `test/ollamastub` | seven tests: the challenge and the signed token request with its four refusals, the signature against `x/crypto/ssh`, manifests and a list as registry.ollama.ai serves them, blobs through the object store, the Hub's Ollama view, the CONNECT proxy, the control API | the package 0.34 to 0.39 s, 1.6 s with `-race` [V] | four generated models; GGUFs of 128 bytes, text layers of bytes | the job `unit tests`: under a second |
+| Unit and kit, `internal/formats/ollama` | the remote: the signed token request and its refusals, the type of a fetched manifest, the lookup of a name, the probes; kit checks 4, 22, 23, 24 and 28 on the remote's twin | the package 0.45 s with the remote's tests, each of them under 0.01 s, the kit's run 0.03 s [V] | the stub's recorded manifests; two tags of a few bytes | the job `unit tests`: about 0.1 s |
+| Unit, `internal/api/v1`, `internal/proxy` | the API's answer of the remote's public key; a signing format's token key without its nonce and time | under 0.01 s and 0.02 s [V] | a generated key | none measurable |
+| Integration, `ollamaremote` (shard c) | four tests: the remote's key answered and sealed, written at its first use for a remote migrate wrote, the signed token request and its one token for a manifest and a blob, a realm on another host refused, no push; a manifest labelled JSON stored with its type, a list's child, a tag moved after a period of 2 s; a blob through the 307 without a credential and served while the upstream is down, one wrong byte never stored, a blob above the limit refused; a pull through the Hub's view | the package 9.0 to 10.2 s in four runs, 15.7 s beside the area conventions with the stack's lock [V]; the tag's period case 2.5 s, the rest 1.1 to 2.5 s per test, each test's stack start included | the stub in process; GGUFs of 128 bytes, text layers of bytes | shard c: about 10 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+
+The area is the format's own and runs in shard c beside the other remotes' areas: with 25 formats it stays one area of about 10 s, and no
+other format's leg or set gains anything [I].

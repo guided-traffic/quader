@@ -492,6 +492,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Shared, _ = ra.(SharedContent)
 		c.Remote.Auth, _ = ra.(Authenticator)
 		c.Remote.Stood, _ = ra.(StoodChallengeReader)
+		_, c.Remote.Signs = ra.(TokenSigner)
 		c.Remote.Refusal, _ = ra.(RefusalReader)
 		c.Remote.Exchange, _ = ra.(CredentialExchanger)
 		c.Remote.Revalidate, _ = ra.(Revalidator)
@@ -624,9 +625,8 @@ func Validate(f Format) error {
 	if err := checkAdapter(id, "Virtual", d.Supports(Virtual), f.Virtual() != nil); err != nil {
 		return err
 	}
-	if caps := CapabilitiesOf(f).Remote; caps.Stood != nil && caps.Auth == nil {
-		// The reading of a stood 401 belongs to a handshake: without an Authenticator the engine never asks it (Q-OCI-127).
-		return fmt.Errorf("%q implements StoodChallengeReader on its remote adapter without an Authenticator", id)
+	if err := checkHandshakeParts(id, CapabilitiesOf(f).Remote); err != nil {
+		return err
 	}
 	for _, p := range d.UpstreamPresets {
 		// A preset's URL is compared with the stored, normalized URL of a repository (R-REPO-062): written any other way it would
@@ -822,6 +822,21 @@ func checkSignatures(f Format, d Descriptor) error {
 				return fmt.Errorf("%q declares the signature kind %q with the scheme %q", d.ID, k.Name, s)
 			}
 		}
+	}
+	return nil
+}
+
+// checkHandshakeParts refuses an optional interface of a handshake on a remote adapter without the handshake: the engine never asks it.
+func checkHandshakeParts(id ID, caps RemoteCaps) error {
+	if caps.Auth != nil {
+		return nil
+	}
+	if caps.Signs {
+		return fmt.Errorf("%q implements TokenSigner on its remote adapter without an Authenticator", id)
+	}
+	if caps.Stood != nil {
+		// The reading of a stood 401 belongs to a handshake: without an Authenticator the engine never asks it (Q-OCI-127).
+		return fmt.Errorf("%q implements StoodChallengeReader on its remote adapter without an Authenticator", id)
 	}
 	return nil
 }

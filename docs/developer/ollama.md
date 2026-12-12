@@ -1,8 +1,8 @@
 # The Ollama format
 
 The format `ollama` ([formats/ollama.md](../spec/formats/ollama.md)) keeps and serves Ollama models. Package OL-1 built its frame with the
-class `local`, reached by path at `/api/ollama/<project>/<key>/v2/`; an `ollama` client needs the host bound to the repository, which
-OL-P1 and OL-2 build. The format imports no sibling: it stands on the platform's upload sessions, item store and package rows
+class `local`, OL-3 the class `remote` of `registry.ollama.ai` and Hugging Face's Ollama view; both are reached by path at
+`/api/ollama/<project>/<key>/v2/`; an `ollama` client needs the host bound to the repository, which OL-P1 and OL-2 build. The format imports no sibling: it stands on the platform's upload sessions, item store and package rows
 (Q-OLL-1, ADR-380).
 
 ## Files
@@ -18,8 +18,12 @@ OL-P1 and OL-2 build. The format imports no sibling: it stands on the platform's
 | [hooks.go](../../internal/formats/ollama/hooks.go), [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go) | `OnCommit` writes the rows and the version; `OnItemsRemoved` cascades along the references (R-OLL-005, Q-OLL-19) |
 | [view.go](../../internal/formats/ollama/view.go) | The package view: a tag is an unranked version, newest push first (Q-OLL-17) |
 | [setup.go](../../internal/formats/ollama/setup.go), [guide/](../../internal/formats/ollama/guide) | The client's snippets and guide; their words on the setup screen come with OL-5 |
-| [rows/](../../internal/formats/ollama/rows/rows.go) | The values that cross the data port (leaf) |
-| [internal/formatdata/ollama](../../internal/formatdata/ollama/store.go) | The data port over `ollama_manifests` and `ollama_references` ([00240_ollama.sql](../../internal/meta/postgres/migrations/00240_ollama.sql)) |
+| [remote.go](../../internal/formats/ollama/remote.go), [remote_handlers.go](../../internal/formats/ollama/remote_handlers.go) | The remote adapter: the upstream request, the type of a fetched manifest (Q-OLL-12), the fill and its rows; the remote's reads of a tag, a digest and a blob (R-OLL-012, R-OLL-013) |
+| [remotekey.go](../../internal/formats/ollama/remotekey.go) | The challenge's reader and the signed token request, only for a realm on the upstream's own host (R-OLL-011, ADR-401) |
+| [catalogue.go](../../internal/formats/ollama/catalogue.go), [held.go](../../internal/formats/ollama/held.go), [probe.go](../../internal/formats/ollama/probe.go) | The upstream catalogue by name (Q-OLL-13, Q-OLL-30), the tags a remote holds, the probes and the version canon (R-OLL-016) |
+| [rows/](../../internal/formats/ollama/rows/rows.go) | The values that cross the data port (leaf); [rows/remote.go](../../internal/formats/ollama/rows/remote.go) the key's wire form, fingerprint and signature |
+| [internal/formatdata/ollama](../../internal/formatdata/ollama/store.go) | The data port over `ollama_manifests` and `ollama_references` ([00240_ollama.sql](../../internal/meta/postgres/migrations/00240_ollama.sql)); [remote.go](../../internal/formatdata/ollama/remote.go) the remote's key in `ollama_remote_keys` ([00242_ollama_remote_keys.sql](../../internal/meta/postgres/migrations/00242_ollama_remote_keys.sql)), sealed, created at the remote's creation or its first use (Q-OLL-29), the held tags, the download's versions, the purge after a restore |
+| [internal/api/v1/ollama_remote_key.go](../../internal/api/v1/ollama_remote_key.go) | `GET …/ollama/remote-key`: the public half and its fingerprint |
 
 ## A push
 
@@ -47,6 +51,29 @@ sequenceDiagram
 A list's children are pushed as blobs before the list; the list's commit writes a row for each child with the child's own references
 (Q-OLL-8). The tag item holds the same bytes as the manifest item, so a pull by tag needs one read.
 
+## A pull through a remote
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant Q as Remote
+    participant U as Upstream
+    participant S as Object store or CDN
+    C->>Q: GET manifests/<tag>
+    Q->>U: GET manifests/<tag> (Quader's User-Agent)
+    U-->>Q: 200, or 401 and the signed token request first
+    Q-->>C: the manifest with the type its document names
+    C->>Q: GET blobs/<d>
+    Q->>U: GET blobs/<d> (the token, if one was needed)
+    U-->>Q: 307 to the object store, or the Hub's resolve and its CDN
+    Q->>S: GET without any credential
+    S-->>Q: the bytes, verified against <d> before the last one leaves
+    Q-->>C: the blob
+```
+
+A remote's writes answer 405. The remote's key is opened by the data port for one signature and never reaches the format; the engine
+sends the signature in place of a credential, to the upstream's origin alone, and keeps the token for its lifetime.
+
 ## Removal
 
 `LockRemoval` locks the package before the items go. A removed tag removes its version and, when no other tag names it, the manifest
@@ -60,5 +87,10 @@ manifest of the name names. A blob that a kept manifest names is refused with 40
 | `TestR_OLL_002_*`, `TestR_OLL_004_*`, `FuzzR_OLL_004_Parse` | unit | the grammar's table; two recorded manifests of 860 B and about 600 B |
 | `TestR_OLL_003_Conformance`, `FuzzR_ARCH_028_Match` | kit on the memory host | the fixture's examples |
 | `TestR_OLL_005_*`, `TestR_OLL_008_*`, `TestR_OLL_009_*` | unit on the kit's memory host ([mem_test.go](../../internal/formats/ollama/mem_test.go)) | blobs of a few bytes |
+| `TestR_OLL_011_TheSignedTokenRequest`, `TestR_OLL_012_TheTypeOfAFetchedManifest`, `TestR_OLL_016_TheLookupOfAName`, `TestR_REPO_065_WhatAProbeOfOllamaIs` | unit, the remote's twin in [mem_remote_test.go](../../internal/formats/ollama/mem_remote_test.go) | recorded manifests of `test/ollamastub` |
+| kit checks 4, 22, 23, 24, 28 | kit ([remote_conformance_test.go](../../internal/formats/ollama/remote_conformance_test.go)) | two tags of a few bytes |
+| `TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey` | unit (`internal/api/v1`) | a generated key |
+| [test/integration/ollamaremote](../../test/integration/ollamaremote) | integration against the stack and `test/ollamastub` in process | GGUFs of 128 bytes, text layers of bytes |
 
-The package runs in about 0.3 s. The integration area `ollamalocal` and the e2e set come with OL-2 and OL-6.
+The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s. The integration area `ollamalocal` and the e2e set come with
+OL-2 and OL-6.

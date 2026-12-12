@@ -2,7 +2,9 @@
 
 Status: L2 in work (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L2; the
 build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Package OL-1 built the format's frame with the class `local` on
-2026-12-12, tested at the unit and kit tier; the bound host, the remote and the virtual class, the screens and the client's tests follow.
+2026-12-12, tested at the unit and kit tier; package OL-3 the class `remote` with its presets, its key, its catalogue and its probes, tested
+at the unit and kit tier and in the integration area `ollamaremote`; the bound host, the virtual class, the screens and the client's tests
+follow.
 Each requirement names the package that builds it.
 
 This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
@@ -75,10 +77,10 @@ Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
 ### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (OL-1): [internal/formats/ollama](../../../internal/formats/ollama) registered by `internal/formats/all`
-with the class `local`, `ollama` among `FormatName` and `LocalFormatName` of the API, `NoSignatures`, no runtimes, no dependencies and
-no version line; the classes `remote` and `virtual` with the presets, the default artifact limit and the download unit join with OL-3
-and OL-4 (Q-OLL-18); `BoundRegistry` and the bound `/v2/` with OL-P1 and OL-2.
+Status: **Built in part** (OL-1, OL-3): [internal/formats/ollama](../../../internal/formats/ollama) registered by `internal/formats/all`
+with the classes `local` and `remote`, `ollama` among `FormatName`, `LocalFormatName` and `RemoteFormatName` of the API, the two presets,
+the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version line; the class `virtual`
+joins with OL-4 (Q-OLL-18); `BoundRegistry` and the bound `/v2/` with OL-P1 and OL-2.
 
 Quader MUST offer the format `ollama` with the classes `local`, `remote` and `virtual` (Q-OLL-1, Q-OLL-4). Its client is Ollama (`ollama
 pull`, `ollama push`, and every program that asks an Ollama server to pull).
@@ -405,7 +407,23 @@ Acceptance criteria:
 ### R-OLL-011 · Remote repository: upstreams, presets and the remote's own key
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-3).
+Status: **Built** (OL-3): [remotekey.go](../../../internal/formats/ollama/remotekey.go),
+[formatdata/ollama/remote.go](../../../internal/formatdata/ollama/remote.go) (migration `00242_ollama_remote_keys.sql`),
+[ollama_remote_key.go](../../../internal/api/v1/ollama_remote_key.go) (`GET …/repositories/{repoKey}/ollama/remote-key`), the engine's
+`TokenSigner` (ADR-401); unit `TestR_OLL_011_TheSignedTokenRequest`, `TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey`; integration
+`TestR_OLL_011_TheRemotesOwnKey`. The block on the remote's screen joins with OL-5.
+
+```mermaid
+sequenceDiagram
+    participant R as Quader remote
+    participant U as Upstream
+    R->>U: GET /v2/<name>/manifests/<tag>
+    U-->>R: 401 Bearer realm="https://<upstream host>/v2/token"
+    Note over R: a realm on another host: 502 upstream_auth_failed
+    R->>U: GET /v2/token?nonce&scope&service&ts, Authorization: <key>:<signature>
+    U-->>R: 200 {"token": …}
+    R->>U: the request again, Authorization: Bearer …
+```
 
 - **Upstreams.** A remote's `url` is an Ollama registry: `https://registry.ollama.ai/` (the default preset), Hugging Face's Ollama view
   `https://huggingface.co/` (R-OLL-014), another Quader's Ollama repository by its bound host, or any registry that speaks the protocol of
@@ -413,15 +431,19 @@ Status: **Not built** (package OL-3).
 - **The remote's key** (Q-OLL-10). Every Ollama remote has an ed25519 key of its own, generated in the transaction that creates the
   remote and stored with its private key sealed by the stored-secret key ring (R-ARCH-021), as a Terraform repository's signing key is
   ([formats/terraform.md](terraform.md) R-TF-008): the table `ollama_remote_keys` (`repo_id`, `public_key`, `private_key` sealed,
-  `created_at`), `secrets.Register("ollama_remote_keys", "repo_id", "private_key")`. When the upstream answers 401 with a Bearer challenge
-  whose realm's host is the upstream's, the remote signs the token request as Ollama does (R-AUTH-050's form) and uses the token; it never
-  signs for a realm on another host. The remote's details show the public key in the form `ssh-ed25519 AAAA…`, with a copy action and the
+  `created_at`), `secrets.Register("ollama_remote_keys", "repo_id", "private_key")`. A remote written without the repository service's
+  hook, as `quader migrate` writes the presets of the project `upstream` without a key ring, gets its key at its first use, the API's read
+  or a signature (Q-OLL-29). When the upstream answers 401 with a Bearer challenge whose realm's host is the upstream's, the remote signs
+  the token request as Ollama does (R-AUTH-050's form) and uses the token; the engine sends the signature in place of a credential, to the
+  upstream's origin alone (ADR-401), and keeps the token for its lifetime under the service and the scope. It never signs for a realm on
+  another host (502 `upstream_auth_failed`). The remote's details show the public key in the form `ssh-ed25519 AAAA…`, with a copy action and the
   sentence that it is added at the upstream to read private models there (`https://ollama.com/settings/keys` for `registry.ollama.ai`, a
   user's Ollama keys at another Quader, R-UI-284; a service account holds none yet, R-AUTH-049).
 - `registry.ollama.ai` answers a request that is not Ollama's without a challenge [V-live]; the key keeps a remote working if it starts
   to challenge every request [I].
 - The remote sends `Accept: application/vnd.ollama.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json` and
   Quader's own `User-Agent`.
+- A remote takes no push: the writes of R-OLL-003 answer 405 on it.
 
 Acceptance criteria:
 
@@ -432,10 +454,12 @@ Acceptance criteria:
 ### R-OLL-012 · Remote repository: manifests and lists by tag
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-3).
+Status: **Built** (OL-3): [remote.go](../../../internal/formats/ollama/remote.go),
+[remote_handlers.go](../../../internal/formats/ollama/remote_handlers.go); unit `TestR_OLL_012_TheTypeOfAFetchedManifest`, kit checks 4,
+23 and 24; integration `TestR_OLL_012_ManifestsAndListsByTag`.
 
 - **The media type** (Q-OLL-12). The answer's `Content-Type`, where it is one of the two types of R-OLL-004; where it is
-  `application/json` (with any parameters), the document's `mediaType`; otherwise the fill is refused as `upstream_invalid`. The bytes
+  `application/json` (with any parameters), the document's `mediaType`; otherwise the fill is refused with 502 `upstream_failed`. The bytes
   are stored as they came, the digest is their SHA-256: `registry.ollama.ai` sends no `Docker-Content-Digest` [V-live], and Ollama
   hashes the bytes itself.
 - A manifest by tag is a metadata entry with the remote's metadata period; its revalidation is a `GET` (the upstream sends no digest
@@ -452,7 +476,8 @@ Acceptance criteria:
 ### R-OLL-013 · Remote repository: blobs
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-3).
+Status: **Built** (OL-3): [remote.go](../../../internal/formats/ollama/remote.go) (`DigestAddressed`, `VerifyAnnouncedDigests`);
+integration `TestR_OLL_013_Blobs` and the blob case of `TestR_OLL_011_TheRemotesOwnKey`.
 
 - A blob is fetched through the upstream's redirects (R2, the Hub's `resolve` and its CDN), which receive no credential (R-REPO-039),
   verified against the digest of its address before its last byte leaves (`DigestAddressed`, `VerifyAnnouncedDigests`, R-REPO-078 rule
@@ -471,7 +496,8 @@ Acceptance criteria:
 ### R-OLL-014 · The Ollama view of Hugging Face
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-3).
+Status: **Built** (OL-3): the preset in [format.go](../../../internal/formats/ollama/format.go); integration
+`TestR_OLL_014_APullThroughTheHuggingFaceView`. The pull by hand through the real preset is not done yet.
 
 Hugging Face serves an Ollama registry of its GGUF repositories, built on the fly (`hf.co/<org>/<repo>:<quant>`). Quader reaches it as an
 **Ollama remote with the preset `huggingface-gguf`** (`https://huggingface.co/`), not as a view of a Hugging Face remote (Q-OLL-9,
@@ -516,13 +542,15 @@ Acceptance criteria:
 ### R-OLL-016 · The upstream catalogue, probes and what one download is
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-3).
+Status: **Built** (OL-3): [catalogue.go](../../../internal/formats/ollama/catalogue.go), [held.go](../../../internal/formats/ollama/held.go),
+[probe.go](../../../internal/formats/ollama/probe.go), `OllamaDownloadVersions` of the data port; unit `TestR_OLL_016_TheLookupOfAName`,
+`TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28. The probe through a virtual repository joins with OL-4.
 
 - **Catalogue** (R-CUR-007, Q-OLL-13): the lookup by exact name; no search (`NoSearch`: "registry.ollama.ai and Hugging Face's Ollama
   view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
   model at once). A package's versions are the tags the remote holds and, for a filter text that is a tag, that tag when the upstream
-  has it (one manifest request). Sizes are `perVersion`: a tag's size is its layers' sum, read from its manifest. No tag is scraped from a
-  web page.
+  has it (one manifest request); a filter that is no tag asks for `latest` (Q-OLL-30). Sizes are `perVersion`: a tag's size is its
+  layers' sum, read from its manifest. No tag is scraped from a web page.
 - **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
   and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning).
 - **One download** is one tag pulled with its blobs (`DownloadUnitImage`, R-OPS-049); the data port resolves a blob's digest to the
@@ -666,8 +694,9 @@ the session bound's default of 150 GiB in R-STOR-117 and Q-STOR-710 ([storage.md
 ([api-and-ui.md](../api-and-ui.md)); R-MAL-045 ([malware-scanning.md](../malware-scanning.md)); Q-HF-59 and the Deferred line
 ([formats/huggingface.md](huggingface.md)); H-3118 ([bastion.md](../bastion.md)); the presets' rows in R-REPO-062's table; ADR-380 to
 ADR-383; the page's row in
-[spec/README.md](../README.md). Made by the packages that build L2 (the plan's checklist): the format's rows in R-OPS-049's table,
-R-REPO-065's probe table, R-SIG-063's table, R-ARCH-003's tree, and the client-facing tables of the README.
+[spec/README.md](../README.md). Made by OL-3: the format's rows in R-OPS-049's and R-REPO-065's tables, the preset repositories in
+R-REPO-066, `TokenSigner` in R-ARCH-008 (ADR-401), the sealed column in R-ARCH-021. Made by the packages that build L2 (the plan's
+checklist): R-SIG-063's table, R-ARCH-003's tree, and the client-facing tables of the README.
 
 ## Deferred
 
@@ -937,6 +966,38 @@ objects.
 
 **Choice:** (a). **Applied in the spec:** R-OLL-005.
 
+### Q-OLL-29 · A remote written without its key gets it at its first use
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-3 — selected from the options below; it stands until the owner
+objects.
+
+Context: Q-OLL-10 generates the key in the transaction that creates the remote, through the repository service's creation hook, which
+the replica's data port runs. `quader migrate` writes the presets of the project `upstream` (R-REPO-067) with no data port and no key ring:
+the Job reads only the configuration.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The data port creates the key when a remote has none, at the API's read or at a signature, once: the insert does nothing on a conflict (chosen) | Every remote has its key when it is first needed, whoever wrote the row; the public half is shown before the first pull | A read of the API may write a row |
+| (b) The migration Job gets the key ring | The key at creation everywhere | The Job sees a secret it never needed (R-REPO-077's rule that it reads only the configuration) |
+| (c) A sweep at a replica's start | No write on a read | A preset switched on between two starts has no key; a second place that writes keys |
+
+**Choice:** (a); the creation hook stays for every remote a user creates. **Applied in the spec:** R-OLL-011.
+
+### Q-OLL-30 · A lookup without a tag asks the upstream for `latest`
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-3 — selected from the options below; it stands until the owner
+objects.
+
+Context: R-OLL-016 looks a typed tag up with one manifest request. A person who types only a model's name, of a model the remote never
+fetched, would find nothing: no upstream lists tags (H-3114).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named (chosen) | The name alone finds a model the upstream has, as `ollama pull <name>` does; one request | A model without `latest` is found only by a typed tag |
+| (b) No request without a tag | No request a person did not type | The plain lookup of a name finds nothing on a new remote |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-016.
+
 ## What this does not cover
 
 ### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
@@ -973,3 +1034,11 @@ key is an Ollama key, not a Hub account. What makes it real: private GGUF reposi
 Component: the upstream catalogue (R-OLL-016). Subject: a person browsing a remote. Live. No upstream answers a tags list or `/v2/`
 [V-live], so the catalogue shows the tags the remote holds and finds another only when it is typed; no mirror pass can walk a namespace.
 What makes it real: browsing ollama.com's library from Quader instead of its website.
+
+### H-3199 · Every request to an upstream that challenges reads and opens the remote's key
+
+Component: the signed token request (R-OLL-011, ADR-401). Subject: a remote whose upstream challenges every request. Dormant:
+`registry.ollama.ai` challenges only Ollama's own `User-Agent` [V-live], and the remote sends Quader's. The engine asks the format for the
+token request before each request to an upstream whose challenge it remembers, and the format signs it then, so each such request reads the
+key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
+request, such as another Quader with private models; it costs a database read per upstream request, not a token request.

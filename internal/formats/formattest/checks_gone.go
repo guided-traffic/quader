@@ -18,7 +18,8 @@ import (
 // Cache-Status detail upstream-gone), answers 200 and still lists both versions; the cached file of a version answers 200, and the
 // format's gate asks the upstream for no document before it is served; a file the cache does not hold answers 404, the engine's
 // answer for a package the upstream deleted. And when the upstream only stopped listing a version the remote holds, every version list
-// of the format still lists it (DeliveryFixture.Held); a format whose lists cannot names why (NoHeld).
+// of the format still lists it (DeliveryFixture.Held); a format whose lists cannot names why (NoHeld), and a format without lists
+// (NoLists) has no such case.
 const CheckUpstreamDeleted Check = 24
 
 // goneAt is the instant the kit's upstream deleted the package.
@@ -114,8 +115,8 @@ func (g *goneRemote) EntryState(_ context.Context, _ *formats.Request, p formats
 // upstreamDeleted is check 24.
 func (r *run) upstreamDeleted() {
 	fx := r.fx.Delivery
-	if fx == nil || fx.Remote == nil || fx.Artifact == "" || len(fx.Documents)+len(fx.Passthrough) == 0 {
-		r.failf("the format has the class remote and no Delivery fixture with Remote, Documents or Passthrough, and Artifact: check 24 cannot hold its remote to what the cache keeps")
+	if fx == nil || fx.Remote == nil || fx.Artifact == "" || !fx.namesDocuments() {
+		r.failf("the format has the class remote and no Delivery fixture with Remote, Documents or Passthrough (or NoLists), and Artifact: check 24 cannot hold its remote to what the cache keeps")
 		return
 	}
 	for _, p := range append(slices.Clone(fx.Documents), fx.Passthrough...) {
@@ -155,7 +156,7 @@ func (r *run) upstreamDeleted() {
 func (r *run) heldListed(fx *DeliveryFixture) {
 	h := fx.Held
 	switch {
-	case h == nil && fx.NoHeld != "":
+	case h == nil && (fx.NoHeld != "" || fx.NoLists != ""):
 		return
 	case h == nil || h.Dropped == nil || h.Hold == nil || len(h.Lists) == 0:
 		r.failf("the Delivery fixture has no Held case (Dropped, Hold and Lists) and no NoHeld reason: check 24 cannot hold the format's version lists to a version the remote holds")

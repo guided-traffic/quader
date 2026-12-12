@@ -1913,6 +1913,15 @@ type StoodChallengeReader interface {
 	StoodMissing(p Path, header http.Header) bool
 }
 
+// TokenSigner: an optional interface of the Authenticator, found by type assertion (ADR-401). The format signs the token request with a
+// key of the repository's own (an Ollama remote's, formats/ollama.md R-OLL-011) and puts the signature in the request's Authorization;
+// the engine sends that Authorization in place of the repository's credential, to the upstream's origin on the first hop and to no other
+// host. The format answers TokenRequest only for a realm on the upstream's own host. Register refuses an adapter that has it without an
+// Authenticator.
+type TokenSigner interface {
+	SignsTokenRequest()
+}
+
 // RefusalReader: an optional interface of the remote adapter, found by type assertion; it needs no Authenticator. The format reads an
 // upstream's 401 or 403 for the request made for p as an answer of its own (R-REPO-078 rule 3, ADR-357): UpstreamRefusal.Missing is the
 // upstream's 404 with a negative entry (a revalidated stored document keeps being served), UpstreamRefusal.Err the format's own refusal
@@ -1980,6 +1989,7 @@ type RemoteCaps struct {
 	Shared    SharedContent   // the stored path a missing artifact is linked to instead of fetched (Q-OCI-280); nil for none
 	Auth       Authenticator // the token handshake with the upstream; nil for a format whose upstreams authenticate by the credential alone
 	Stood      StoodChallengeReader // the reading of a 401 that stood after the handshake; nil for none
+	Signs      bool                 // the handshake signs the token request itself (TokenSigner, ADR-401)
 	Refusal    RefusalReader        // the reading of an upstream's 401 or 403 (R-REPO-078 rule 3); nil leaves them 502
 	Exchange   CredentialExchanger  // the exchange of the stored credential at a single-sign-on realm; nil for none
 	Revalidate Revalidator   // the format's own revalidation request; nil for the engine's conditional GET
@@ -3500,7 +3510,8 @@ pages. Two more are specified on 2026-11-23
     alone the documents list it and not the refused one, and the kept file (`KeptArtifact`) is served; with no rule every document
     answers the refusal. No request the rules refuse asks the fixture's upstream anything, a query or an exchange included
     ([Q-ARCH-1100](#q-arch-1100--check-23-holds-mode-onlyallowed-and-asks-the-upstream-nothing-for-what-the-rules-refuse)). A format
-    without the class remote skips it with the reason.
+    that ranks no version skips the case of an allow by a range (`NoRange`: Ollama's tags, Q-OLL-17). A format without the class remote
+    skips it with the reason.
 24. The upstream deleted the package ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-029, Q-REPO-494), for a format with
     the class remote, over check 23's fixture: every document of the package, handed over as the engine hands the stored copy of a
     document the upstream deleted (`GoneAt` set, `detail=upstream-gone`), answers `200` with the body it has when nothing was deleted; the
@@ -3508,7 +3519,9 @@ pages. Two more are specified on 2026-11-23
     does not hold answers `404`. And when the upstream only dropped `Refused` while the remote holds it (the fixture's `Held`: the upstream
     without it, the format's rows of the cached version, the version lists), every version list still names it, and none does without
     the rows; a format whose lists cannot names why (`NoHeld`: a Debian remote's signed upstream indexes; its virtual repository keeps
-    the version listed, [formats/debian.md](formats/debian.md) R-DEB-025). A format without the class remote skips it with the reason.
+    the version listed, [formats/debian.md](formats/debian.md) R-DEB-025), and a format whose remote serves no version list names that
+    (`NoLists`: an Ollama remote, whose upstream answers no tags list, [formats/ollama.md](formats/ollama.md) R-OLL-016); its fixture
+    names no document and checks 23 and 24 run on its files. A format without the class remote skips it with the reason.
 
 Check 26 is specified with the checksum files ([storage.md](storage.md) R-STOR-010, built in `checks_sidecars.go`):
 
@@ -5469,7 +5482,9 @@ files too (`file_link.sealed_secret`), so that their creator is shown them again
 ([storage.md](storage.md) R-STOR-112). It seals the random keys of the local administrator's password fingerprints
 (`break_glass_fingerprint_key.sealed_key`, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-610) and of the
 declared accounts' fingerprints (`upstream_account_fingerprint_key.sealed_key`, [repositories-and-proxy.md](repositories-and-proxy.md)
-Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint.
+Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint. It seals the private halves of the keys a format
+holds for a repository: a Debian and a Terraform repository's signing key (`deb_signing_keys.private_key`, `tf_signing_keys.private_key`)
+and an Ollama remote's own key (`ollama_remote_keys.private_key`, [formats/ollama.md](formats/ollama.md) R-OLL-011).
 [identity-and-authentication.md](identity-and-authentication.md) and
 [repositories-and-proxy.md](repositories-and-proxy.md) hand this key to this page.
 

@@ -642,6 +642,19 @@ The Terraform format's management operations - the signing key of a local reposi
 
 </details>
 
+## `ollama`
+
+The Ollama format's management operations - the own key of a remote repository.
+
+<details>
+<summary>1 operation</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| Get the public key of an Ollama remote | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key` | `read` on the repository |
+
+</details>
+
 ## `ansible`
 
 The Ansible Galaxy format's management operations - the token of the screens' publish, import tasks and tombstones (F0).

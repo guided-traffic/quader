@@ -9529,6 +9529,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the public key of an Ollama remote
+         * @description The public half of the remote's own ed25519 key (formats/ollama.md R-OLL-011, Q-OLL-10), generated when the remote was created:
+         *     the line a person adds at the upstream (`https://ollama.com/settings/keys` for registry.ollama.ai, a user's Ollama keys at
+         *     another Quader) to read private models there, and its fingerprint. The private half is sealed and never part of an answer.
+         *     Needs `read` on the repository. A repository that is not an Ollama remote answers `400 not_applicable`.
+         */
+        get: operations["getOllamaRemoteKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys": {
         parameters: {
             query?: never;
@@ -17569,7 +17597,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "deb" | "huggingface" | "npm" | "nuget" | "oci" | "terraform";
+        RemoteFormatName: "ansible" | "deb" | "huggingface" | "npm" | "nuget" | "oci" | "ollama" | "terraform";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -24690,6 +24718,15 @@ export interface components {
             withheldAt?: string | null;
             /** Format: date-time */
             retiredAt?: string | null;
+        };
+        /** @description The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer. */
+        OllamaRemoteKey: {
+            /** @description The key in the form of an authorized_keys line, as ollama.com and an Ollama server take it. */
+            publicKey: string;
+            /** @description The OpenSSH fingerprint of the key. */
+            fingerprint: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @description A signing key of a local Terraform repository (R-TF-008, R-TF-021). The private key is never part of an answer. */
         TerraformSigningKey: {
@@ -46349,6 +46386,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getOllamaRemoteKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaRemoteKey"];
                 };
             };
             400: components["responses"]["BadRequest"];

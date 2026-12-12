@@ -7165,6 +7165,35 @@ not complete does not exist.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-118, H-3170; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-401 · A format's handshake may sign the token request with a key of the repository's own
+
+**Status:** Decided by the development agent on 2026-12-12 while building
+[formats/ollama.md](spec/formats/ollama.md) R-OLL-011 — it stands until the owner objects.
+
+**Context.** An Ollama registry answers a challenge's token request only when it is signed with an ed25519 key the account registered
+(R-AUTH-050's form); an Ollama remote holds such a key of its own (Q-OLL-10). The engine's handshake removes the Authorization of the
+request a format's `TokenRequest` returns, so that the client's hop policy alone adds the repository's credential, to the hosts that may
+have it (R-REPO-033). A signature made by the format would never leave.
+
+**Decision.**
+
+- The format contract gains the optional interface `formats.TokenSigner` (`SignsTokenRequest()`, a marker) and the field
+  `RemoteCaps.Signs`; the engine reads it through `proxy.TokenSigner`. The contract's version stays: it is an addition.
+- For a format that signs, the engine sends the Authorization of the token request in place of the repository's credential, by the
+  hop policy's rule for a handshake's token (`outbound.WithAuthorization`): to the upstream's origin on the first hop, to no other host
+  and no redirect target. Every other check of the handshake stays: the host rule of R-REPO-033, the egress policy, the token cache.
+- The format answers `TokenRequest` only for a realm on the upstream's own host, so the signature goes to the upstream alone.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** Ollama's remote signs; no other format does. A remote with a stored credential and a signing format sends the
+signature, not the credential, to the token service; its custom headers go with it as with any request to the origin.
+
+**Alternatives considered.** A credential mode "own key" of the repository's hop policy: the hop policy knows nothing of a request's
+URL, which the signature covers, and would sign every request to the upstream instead of the token request. Signing inside the outbound
+client: the private key would leave the data port, which opens it for one signature.
+
+**Spec:** [formats/ollama.md](spec/formats/ollama.md) R-OLL-011; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -14643,10 +14672,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-19 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+21 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 19 questions</summary>
+<summary>Q-OLL: 21 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14659,7 +14688,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-7](spec/formats/ollama.md#q-oll-7--the-tensor-paths-bodyless-post-opens-a-session) | The tensor path's bodyless POST opens a session | Decided by the development agent on 2026-12-11 | (a) A `POST ?digest=` with no body: 201 when held, else 202 and a session; with a body: monolithic | — |
 | [Q-OLL-8](spec/formats/ollama.md#q-oll-8--a-model-lists-children-are-blobs-recorded-at-the-lists-commit) | A model list's children are blobs, recorded at the list's commit | Decided by the development agent on 2026-12-11 | (a) A child is a blob item of the name; the list records it as `child`, the child's commit its own references | — |
 | [Q-OLL-9](spec/formats/ollama.md#q-oll-9--the-ollama-view-of-hugging-face-is-a-preset-of-the-ollama-remote) | The Ollama view of Hugging Face is a preset of the Ollama remote | Decided by the development agent on 2026-12-11 | (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` | — |
-| [Q-OLL-10](spec/formats/ollama.md#q-oll-10--a-remote-holds-an-ed25519-key-of-its-own-generated-at-its-creation) | A remote holds an ed25519 key of its own, generated at its creation | Decided by the development agent on 2026-12-11 | (a) Generated in the creation's transaction, sealed, its public half shown | — |
+| [Q-OLL-10](spec/formats/ollama.md#q-oll-10--a-remote-holds-an-ed25519-key-of-its-own-generated-at-its-creation) | A remote holds an ed25519 key of its own, generated at its creation | Decided by the development agent on 2026-12-11 | (a) Generated in the creation's transaction, sealed, its public half shown | [ADR-401](#adr-401--a-formats-handshake-may-sign-the-token-request-with-a-key-of-the-repositorys-own) |
 | [Q-OLL-11](spec/formats/ollama.md#q-oll-11--a-remotes-artifact-limit-is-the-session-bounds-150-gib) | A remote's artifact limit is the session bound's 150 GiB | Decided by the development agent on 2026-12-11 | (a), a value in the field (ADR-358). | [ADR-358](#adr-358--a-format-may-declare-the-artifact-limit-a-new-remote-of-it-stores) |
 | [Q-OLL-12](spec/formats/ollama.md#q-oll-12--a-remote-reads-a-manifests-type-from-its-document-when-the-upstream-labels-it-json) | A remote reads a manifest's type from its document when the upstream labels it JSON | Decided by the development agent on 2026-12-11 | (a) `Content-Type` when it is a manifest type, the document's `mediaType` when it is `application/json`, else refused | — |
 | [Q-OLL-13](spec/formats/ollama.md#q-oll-13--an-upstreams-tags-are-looked-up-by-name) | An upstream's tags are looked up by name | Decided by the development agent on 2026-12-11 | (a) The held tags, and a tag the person types, looked up with one manifest request | — |
@@ -14669,6 +14698,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-17](spec/formats/ollama.md#q-oll-17--a-tag-is-no-ranked-version-a-models-tags-are-listed-by-their-push) | A tag is no ranked version: a model's tags are listed by their push | Decided by the development agent on 2026-12-12, building OL-1 | (a) Every tag an unranked string: `Compare` by bytes, the sort key of an unranked version, no pre-release; the lists newest push first | — |
 | [Q-OLL-18](spec/formats/ollama.md#q-oll-18--the-classes-join-with-the-packages-that-build-them) | The classes join with the packages that build them | Decided by the development agent on 2026-12-12, building OL-1 | (a) OL-1 declares `local`; OL-3 adds `remote` with its presets, its limit and its download unit, OL-4 `virtual` | — |
 | [Q-OLL-19](spec/formats/ollama.md#q-oll-19--a-blob-that-a-kept-manifest-names-is-not-removed) | A blob that a kept manifest names is not removed | Decided by the development agent on 2026-12-12, building OL-1 | (a) The removal of such a blob is refused with 409 `DENIED`, naming the manifest; a manifest's removal cascades to the blobs and children no other manifest of the name names | — |
+| [Q-OLL-29](spec/formats/ollama.md#q-oll-29--a-remote-written-without-its-key-gets-it-at-its-first-use) | A remote written without its key gets it at its first use | Decided by the development agent on 2026-12-12, building OL-3 | (a); the creation hook stays for every remote a user creates. | — |
+| [Q-OLL-30](spec/formats/ollama.md#q-oll-30--a-lookup-without-a-tag-asks-the-upstream-for-latest) | A lookup without a tag asks the upstream for `latest` | Decided by the development agent on 2026-12-12, building OL-3 | (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named | — |
 
 </details>
 

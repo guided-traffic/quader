@@ -142,6 +142,8 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   'terraform-registry': 'Terraform Registry',
   'opentofu-registry': 'OpenTofu Registry',
   huggingface: 'Hugging Face',
+  ollama: 'Ollama',
+  'huggingface-gguf': 'Hugging Face GGUF',
 };
 
 /**

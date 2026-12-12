@@ -66,7 +66,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"terraform": {"HEAD terraform.mirror.archive"},
 		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012).
 		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get"},
-		"ollama":      nil, // no class remote yet: the remote's probes join with it (formats/ollama.md R-OLL-011)
+		// The manifest of a tag names one model or list; a blob names no version and is fetched under the tag's probe (R-OLL-016).
+		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -149,8 +150,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		// No class remote yet (R-TF-001).
 		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
-		// No class remote yet: the remote declares DownloadUnitImage with it (formats/ollama.md R-OLL-016).
-		"ollama": formats.DownloadUnitUndeclared,
+		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

@@ -1034,6 +1034,7 @@ this table before it lands:
 | Debian | `DownloadUnitVersion` | one binary package's file (an `apt install` of ten packages is ten downloads); a source package's `.dsc` with its tarballs, which classify as the source's name and version | the row's run | the version's file |
 | Terraform | `DownloadUnitFile` | one platform's zip of a provider version, the one a client installs (formats/terraform.md R-TF-016); the documents the remote verifies it by are metadata | the row's run | the version's zips |
 | Hugging Face | `DownloadUnitVersion` | the files of one commit that one caller fetches at once (formats/huggingface.md R-HF-002); the model info, refs and listing it reads are metadata | the row's run | — (no mirror mode) |
+| Ollama | `DownloadUnitImage` | the model one caller pulls by its name and tag: the manifest, a list's children, the configs and layers; named by the tag whose manifest names its first blob (formats/ollama.md R-OLL-016) | the row's run: the tag's manifest, children, configs and layers | — (no mirror mode) |
 | generic | none (no class remote, R-GENERIC-001) | one file, if it ever gains the class | — | — |
 | the vulnerability database | (OCI) | — | — | the database task's run (origin `scanner_database`), one unit named as its image and tag |
 

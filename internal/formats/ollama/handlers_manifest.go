@@ -84,8 +84,12 @@ func serveStored(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 }
 
 // handleManifestGet is GET and HEAD of a manifest by tag or by digest (R-OLL-003): the stored bytes with their type, whatever Accept
-// says, so that the digest Ollama computes of the body is the stored one. A tag or a digest outside the grammar names no manifest.
+// says, so that the digest Ollama computes of the body is the stored one. A tag or a digest outside the grammar names no manifest. A
+// remote repository answers from its upstream (remote_handlers.go).
 func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.remoteManifestGet(ctx, rq, w)
+	}
 	name, ref := rq.Params.Get(paramName), rq.Params.Get(paramReference)
 	var path, version string
 	if strings.Contains(ref, ":") {

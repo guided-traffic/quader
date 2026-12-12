@@ -128,6 +128,8 @@ tags:
     description: The Debian (APT) format's management operations - signing keys, coordinates of package files and the index state (T-17).
   - name: terraform
     description: The Terraform format's management operations - the signing key of a local repository.
+  - name: ollama
+    description: The Ollama format's management operations - the own key of a remote repository.
   - name: ansible
     description: The Ansible Galaxy format's management operations - the token of the screens' publish, import tasks and tombstones (F0).
   # <<< M1 repository
@@ -24119,6 +24121,44 @@ paths:
           $ref: "#/components/responses/Unavailable"
   # <<< M5 backup
   # The signing key of a local Terraform repository (formats/terraform.md R-TF-008): generated with the repository, read by its panel.
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+    get:
+      operationId: getOllamaRemoteKey
+      tags: [ollama]
+      summary: Get the public key of an Ollama remote
+      description: |
+        The public half of the remote's own ed25519 key (formats/ollama.md R-OLL-011, Q-OLL-10), generated when the remote was created:
+        the line a person adds at the upstream (`https://ollama.com/settings/keys` for registry.ollama.ai, a user's Ollama keys at
+        another Quader) to read private models there, and its fingerprint. The private half is sealed and never part of an answer.
+        Needs `read` on the repository. A repository that is not an Ollama remote answers `400 not_applicable`.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The public key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OllamaRemoteKey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -38521,7 +38561,7 @@ components:
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
-      enum: [ansible, deb, huggingface, npm, nuget, oci, terraform]
+      enum: [ansible, deb, huggingface, npm, nuget, oci, ollama, terraform]
     VirtualFormatName:
       type: string
       description: The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
@@ -49098,6 +49138,22 @@ components:
           format: date-time
         retiredAt:
           type: [string, "null"]
+          format: date-time
+    OllamaRemoteKey:
+      type: object
+      description: The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer.
+      required: [publicKey, fingerprint, createdAt]
+      properties:
+        publicKey:
+          type: string
+          pattern: "^ssh-ed25519 [A-Za-z0-9+/]+=*$"
+          description: The key in the form of an authorized_keys line, as ollama.com and an Ollama server take it.
+        fingerprint:
+          type: string
+          pattern: "^SHA256:[A-Za-z0-9+/]{43}$"
+          description: The OpenSSH fingerprint of the key.
+        createdAt:
+          type: string
           format: date-time
     TerraformSigningKey:
       type: object

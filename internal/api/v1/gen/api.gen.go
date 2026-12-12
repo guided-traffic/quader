@@ -6192,6 +6192,7 @@ const (
 	RemoteFormatNameNpm         RemoteFormatName = "npm"
 	RemoteFormatNameNuget       RemoteFormatName = "nuget"
 	RemoteFormatNameOci         RemoteFormatName = "oci"
+	RemoteFormatNameOllama      RemoteFormatName = "ollama"
 	RemoteFormatNameTerraform   RemoteFormatName = "terraform"
 )
 
@@ -6209,6 +6210,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameNuget:
 		return true
 	case RemoteFormatNameOci:
+		return true
+	case RemoteFormatNameOllama:
 		return true
 	case RemoteFormatNameTerraform:
 		return true
@@ -20534,6 +20537,17 @@ type OllamaKeyList struct {
 
 	// NextCursor Opaque; `null` on the last page.
 	NextCursor *string `json:"nextCursor"`
+}
+
+// OllamaRemoteKey The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer.
+type OllamaRemoteKey struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Fingerprint The OpenSSH fingerprint of the key.
+	Fingerprint string `json:"fingerprint"`
+
+	// PublicKey The key in the form of an authorized_keys line, as ollama.com and an Ollama server take it.
+	PublicKey string `json:"publicKey"`
 }
 
 // OwnedPackage One name an identity owns.
@@ -34943,6 +34957,9 @@ type ServerInterface interface {
 	// MoveRepository Move a repository to another project
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/move)
 	MoveRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// GetOllamaRemoteKey Get the public key of an Ollama remote
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key)
+	GetOllamaRemoteKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
 	// ClearPackageDeprecation Undo the deprecation of a version or a package
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation)
 	ClearPackageDeprecation(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, params ClearPackageDeprecationParams)
@@ -51731,6 +51748,41 @@ func (siw *ServerInterfaceWrapper) MoveRepository(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetOllamaRemoteKey operation middleware
+func (siw *ServerInterfaceWrapper) GetOllamaRemoteKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOllamaRemoteKey(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ClearPackageDeprecation operation middleware
 func (siw *ServerInterfaceWrapper) ClearPackageDeprecation(w http.ResponseWriter, r *http.Request) {
 
@@ -63704,6 +63756,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/verifications", wrapper.ListBackupVerifications)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/summary", wrapper.GetBackupSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/{runId}", wrapper.GetBackupRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key", wrapper.GetOllamaRemoteKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys", wrapper.ListTerraformSigningKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys", wrapper.CreateTerraformSigningKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign", wrapper.ResignTerraformSigningKey)

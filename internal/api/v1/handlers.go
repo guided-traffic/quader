@@ -336,6 +336,8 @@ type Options struct {
 	TerraformKeys TerraformKeyStore
 	// TerraformDocs is the data port's read of a provider version's documentation (terraform_docs.go); nil answers it with 503.
 	TerraformDocs TerraformDocStore
+	// OllamaRemoteKeys is the data port's read of an Ollama remote's own key (ollama_remote_key.go); nil answers it with 503.
+	OllamaRemoteKeys OllamaRemoteKeyStore
 	// Ansible is the data port's management group behind the Ansible Galaxy operations (ansible_stub.go); nil answers them with 503.
 	Ansible AnsibleStore
 	// AnsibleHost returns the Host of the management operations a format decides, through which a signature posted to a virtual

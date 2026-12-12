@@ -30,7 +30,15 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		if len(d) != 32 || !ValidDigest(tail) || digestOf(d) != tail {
 			return errs.E(errs.Conflict, errs.CodeConflict, "The content of a blob is not the content its digest names.")
 		}
+		if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+			return f.remoteCommit(ctx, tx, c) // a list's child, read by InspectFill, records its row (Q-OLL-8)
+		}
 		return nil
+	}
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		// The fill of a remote: the rows of a manifest by digest come from its inspection; those of a tag's manifest were written by
+		// OnFill, and the alias item carries none (remote.go).
+		return f.remoteCommit(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict, "A repository of the format ollama takes models and tags only through the registry protocol below v2/.")
 }

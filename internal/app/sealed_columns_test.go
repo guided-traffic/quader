@@ -13,7 +13,8 @@ import (
 // secrets.Columns and no longer counts them itself (Q-ARCH-701). Milliseconds.
 func TestR_ARCH_021_TheReencryptionWalksEverySealedColumn(t *testing.T) {
 	want := []string{
-		"break_glass_fingerprint_key.sealed_key", "deb_signing_keys.private_key", "file_link.sealed_secret", "repository_secrets.sealed", "signing_identities.sealed_key",
+		"break_glass_fingerprint_key.sealed_key", "deb_signing_keys.private_key", "file_link.sealed_secret", "ollama_remote_keys.private_key",
+		"repository_secrets.sealed", "signing_identities.sealed_key",
 		"storage_keys.sealed_key", "tf_signing_keys.private_key", "upload_sessions.sealed_data_key", "upstream_account_fingerprint_key.sealed_key",
 	}
 	var got []string

@@ -482,6 +482,12 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote` | `promoteTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}` | `retireTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 
+**ollama** (the own key of a remote repository, [formats/ollama.md](../spec/formats/ollama.md) R-OLL-011)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key` | `getOllamaRemoteKey` | action `read` on `path.projectKey`/`path.repoKey` |
+
 **ansible**
 
 | Method and path | Operation | Permission |

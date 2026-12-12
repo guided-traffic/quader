@@ -1565,6 +1565,13 @@ type OllamaReference struct {
 	Format   pgtype.Text
 }
 
+type OllamaRemoteKey struct {
+	RepoID     int64
+	PublicKey  string
+	PrivateKey string
+	CreatedAt  pgtype.Timestamptz
+}
+
 type Package struct {
 	ID           int64
 	RepoID       int64

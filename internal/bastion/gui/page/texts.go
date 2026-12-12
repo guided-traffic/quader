@@ -61,7 +61,8 @@ func properNames() map[string]string {
 	return map[string]string{
 		"docker-hub": "Docker Hub", "quay": "Quay", "ghcr": "GitHub (ghcr.io)", "gitlab": "GitLab", "nuget-org": "nuget.org",
 		"galaxy": "Ansible Galaxy", "debian": "Debian", "ubuntu": "Ubuntu", "terraform-registry": "Terraform Registry",
-		"opentofu-registry": "OpenTofu Registry", "huggingface": "Hugging Face",
+		"opentofu-registry": "OpenTofu Registry", "huggingface": "Hugging Face", "ollama": "Ollama",
+		"huggingface-gguf": "Hugging Face GGUF",
 	}
 }
 

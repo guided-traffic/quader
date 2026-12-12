@@ -93,6 +93,22 @@ type StoodReader interface {
 	StoodMissing(path string, header http.Header) bool
 }
 
+// TokenSigner is an optional interface of an [Authenticator]: the format signs the token request itself with a key of the repository's
+// own (an Ollama remote's, formats/ollama.md R-OLL-011). The engine then sends the Authorization of the request TokenRequest returns in
+// place of the repository's credential, by the hop policy's rule for a handshake's token (outbound.WithAuthorization): to the upstream's
+// origin on the first hop and to no other host. The format answers only a realm on the upstream's own host.
+type TokenSigner interface {
+	SignsTokenRequest() bool
+}
+
+// signed is the format's own Authorization of a token request, "" when the format signs none.
+func signed(auth Authenticator, treq *http.Request) string {
+	if s, ok := auth.(TokenSigner); ok && s.SignsTokenRequest() {
+		return treq.Header.Get("Authorization")
+	}
+	return ""
+}
+
 // stoodMissing reports whether the format reads the 401 of resp as a missing resource. It is asked only when the handshake sent a token and
 // the upstream refused it (refused): a repository with a static bearer token, a challenge the format has no handshake for and a request
 // that carried no token say nothing of the resource (R2-3).
@@ -302,9 +318,13 @@ func tokenKeyOf(h handshake, key string, u *url.URL) tokenKey {
 	}
 	fp := h.cl.CredentialFingerprint()
 	// The whole query of the realm is part of the key, the service and any other parameter the upstream put in its address; the scope is
-	// not, because it is the format's key (R2-5).
+	// not, because it is the format's key (R2-5). A format that signs the request puts a nonce and a time of its own in the query, so its
+	// key names the service and the scope and the query is no part of it (TokenSigner): the token is asked for once, not per request.
 	q := u.Query()
 	q.Del("scope")
+	if signed(h.auth, &http.Request{Header: http.Header{"Authorization": {"-"}}}) != "" {
+		q = nil
+	}
 	d := sha256.New()
 	for _, part := range []string{key, strings.ToLower(u.Scheme), strings.ToLower(u.Hostname()), port, u.EscapedPath(), q.Encode(), string(fp[:])} {
 		_, _ = fmt.Fprintf(d, "%d:%s", len(part), part)
@@ -479,6 +499,10 @@ func (e *Engine) requestToken(ctx context.Context, h handshake, treq *http.Reque
 	ctx = outbound.WithCredentialsOnTheFirstHopOnly(outbound.WithCall(ctx, outbound.Call{OnBehalfOf: h.caller.Principal, Repo: name, Attempt: 1, JobID: h.jobID}))
 	if h.noCredential {
 		ctx = outbound.WithoutCredentials(ctx)
+	}
+	if own := signed(h.auth, treq); own != "" {
+		// The format's own signature in place of the repository's credential (TokenSigner), on the first hop to the upstream's origin.
+		ctx = outbound.WithAuthorization(ctx, own)
 	}
 	out := treq.Clone(ctx)
 	out.Header.Del("Authorization") // the client's hop policy alone adds the credential, to the hosts that may have it

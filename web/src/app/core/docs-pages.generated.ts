@@ -586,6 +586,7 @@ export interface DocPages {
     | 'limits'
     | 'malware'
     | 'meta'
+    | 'ollama'
     | 'ownership'
     | 'packages'
     | 'permissions'

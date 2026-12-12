@@ -28,7 +28,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"terraform": {built: true},
 		// A lookup by model ID and the Hub's search; a model ID names its organization at once (R-HF-002).
 		"huggingface": {search: "search", built: true},
-		"ollama":      nil, // no class remote yet: the lookup joins with it (formats/ollama.md R-OLL-016)
+		// A lookup by name, the tags the remote holds and the one looked up; no Ollama registry answers a search or a tags list (R-OLL-016).
+		"ollama": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -74,7 +75,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 
 // TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon: the canonical form of a version per format, the form a delivery rule stores and
 // the decision folds into (R-CUR-006): npm and Ansible Galaxy the SemVer text as given, NuGet its URL form (Q-CUR-3), Debian the
-// version as the index row has it, OCI the tag as given; a range, a tag where a version is meant, or an empty string is none.
+// version as the index row has it, OCI the tag as given, Ollama the tag in lower case; a range, a tag where a version is meant, or an
+// empty string is none.
 func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 	table := map[formats.ID]map[string]string{ // input -> canonical, "" for refused
 		"npm":     {"4.17.21": "4.17.21", "1.0.0-rc.1+build.5": "1.0.0-rc.1+build.5", "v1.0.0": "", "^1.0.0": "", "latest": "", "": ""},
@@ -88,6 +90,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 			"main": "", "refs/pr/1": "", "0123456789abcdef": "", "": "",
 		},
 		"terraform": {"3.2.4": "3.2.4", "v3.2.4": "3.2.4", "1.0.0-rc.1": "1.0.0-rc.1", "1.0.0+build.5": "", "1.0": "", "~> 3.0": "", "": ""},
+		"ollama":    {"latest": "latest", "70b-instruct-Q4_K_M": "70b-instruct-q4_k_m", "Q8_0": "q8_0", "-bad": "", "a:b": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

@@ -723,25 +723,33 @@ func (p *populate) Endpoint() (string, bool) { return p.rq.Subject.Endpoint, p.r
 type authenticator struct {
 	auth     formats.Authenticator
 	stood    formats.StoodChallengeReader
+	signs    bool
 	repo     *repository.Repository
 	settings json.RawMessage
 	disc     any
+	// data is the format's bound data port: a handshake that signs with a key of the repository's own reads it there (an Ollama
+	// remote's key, formats/ollama.md R-OLL-011).
+	data any
 }
 
 var _ proxy.Authenticator = (*authenticator)(nil)
 
 // handshakeOf returns the handshake of the format whose capabilities are caps for a request the engine makes without the
-// format's adapter (a pass-through query, a pass's discovery request); nil for a format without one.
-func handshakeOf(caps formats.RemoteCaps, repo *repository.Repository, settings json.RawMessage, disc any) proxy.Authenticator {
+// format's adapter (a pass-through query, a pass's discovery request); nil for a format without one. data is the format's bound data
+// port.
+func handshakeOf(caps formats.RemoteCaps, repo *repository.Repository, settings json.RawMessage, disc, data any) proxy.Authenticator {
 	if caps.Auth == nil {
 		return nil
 	}
-	return &authenticator{auth: caps.Auth, stood: caps.Stood, repo: repo, settings: settings, disc: disc}
+	return &authenticator{auth: caps.Auth, stood: caps.Stood, signs: caps.Signs, repo: repo, settings: settings, disc: disc, data: data}
 }
+
+// SignsTokenRequest implements [proxy.TokenSigner] over the format's [formats.TokenSigner].
+func (a *authenticator) SignsTokenRequest() bool { return a.signs }
 
 // TokenRequest implements [proxy.Authenticator]: the request path is the zero [formats.Path] when the engine has none.
 func (a *authenticator) TokenRequest(ctx context.Context, b proxy.UpstreamBase, orig *http.Request, path string, status int, challenge http.Header) (*http.Request, string, bool, error) {
-	rc := formats.RemoteContext{Repo: a.repo, Upstream: b.URL, Settings: a.settings, Discovery: a.disc}
+	rc := formats.RemoteContext{Repo: a.repo, Upstream: b.URL, Settings: a.settings, Discovery: a.disc, Data: a.data}
 	return a.auth.TokenRequest(ctx, rc, orig, formats.Path{Path: path}, status, challenge)
 }
 
@@ -752,7 +760,7 @@ func (a *authenticator) StoodMissing(path string, header http.Header) bool {
 
 // ReadToken implements [proxy.Authenticator].
 func (a *authenticator) ReadToken(ctx context.Context, status int, body []byte) (string, time.Duration, error) {
-	rc := formats.RemoteContext{Repo: a.repo, Settings: a.settings, Discovery: a.disc}
+	rc := formats.RemoteContext{Repo: a.repo, Settings: a.settings, Discovery: a.disc, Data: a.data}
 	if u, err := repoUpstream(a.repo); err == nil {
 		rc.Upstream = u
 	}
@@ -800,7 +808,7 @@ func (e *exchanger) ReadExchange(ctx context.Context, status int, body []byte) (
 
 // handshake is the adapter's handshake, nil for a format without one.
 func (a *adapter) handshake() proxy.Authenticator {
-	return handshakeOf(a.caps, a.repo, a.settings, a.disc)
+	return handshakeOf(a.caps, a.repo, a.settings, a.disc, a.data)
 }
 
 var _ proxy.CredentialExchanger = (*adapter)(nil)
@@ -844,6 +852,12 @@ func (a *adapter) ReadToken(ctx context.Context, status int, body []byte) (strin
 func (a *adapter) StoodMissing(path string, header http.Header) bool {
 	sr, ok := a.handshake().(proxy.StoodReader)
 	return ok && sr.StoodMissing(path, header)
+}
+
+// SignsTokenRequest implements [proxy.TokenSigner]: a format without a handshake, or whose handshake does not sign, answers false.
+func (a *adapter) SignsTokenRequest() bool {
+	ts, ok := a.handshake().(proxy.TokenSigner)
+	return ok && ts.SignsTokenRequest()
 }
 
 var _ proxy.RefusalReader = (*adapter)(nil)

@@ -31,6 +31,7 @@ type twin struct {
 	manifests map[mkey]rows.Manifest
 	refs      map[mkey][]rows.Reference
 	published []rows.Published
+	remote    remoteTwin
 }
 
 type mkey struct {

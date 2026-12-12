@@ -344,13 +344,15 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
 	}
 	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
+	// A remote's own key is sealed with the stored-secret key ring (formats/ollama.md R-OLL-011).
 	ollama, err := ollamadata.New(ollamadata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: ollama data port: %w", err)
 	}
+	bindOllamaCreateHook(ollama)
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama,
@@ -649,6 +651,44 @@ func bindTerraformCreateHook(s *terraformdata.Store) {
 			return st.CreateFirstKey(ctx, tx, repo.ID, repo.Name.String())
 		})
 	})
+}
+
+// ollamaHook is the Ollama creation hook (formats/ollama.md R-OLL-011, Q-OLL-10), registered once like debHook and following the store
+// of the replica composed last.
+var ollamaHook struct {
+	once  sync.Once
+	store atomic.Pointer[ollamadata.Store]
+}
+
+// bindOllamaCreateHook gives every new Ollama remote its own key in the transaction that creates it. A remote created by quader migrate
+// (a preset of the project upstream), where no data port runs, gets it at its first use (Q-OLL-29). A local and a virtual repository
+// hold none.
+func bindOllamaCreateHook(s *ollamadata.Store) {
+	ollamaHook.store.Store(s)
+	ollamaHook.once.Do(func() {
+		repository.RegisterCreateHook(string(ollamaformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, class string) error {
+			if class != string(repository.Remote) {
+				return nil
+			}
+			st := ollamaHook.store.Load()
+			if st == nil {
+				return fmt.Errorf("formats: the Ollama data port is not composed")
+			}
+			return st.CreateRemoteKey(ctx, tx, repo.ID)
+		})
+	})
+}
+
+// ollamaKeyStore is the Ollama data port's read of a remote's key for the management API, nil on a replica without the port.
+func (a *App) ollamaKeyStore() v1.OllamaRemoteKeyStore {
+	fp := part[formatPortsArea](a.parts)
+	if fp.bindings == nil {
+		return nil
+	}
+	if s, ok := fp.bindings.Get(ollamaformat.ID).(v1.OllamaRemoteKeyStore); ok {
+		return s
+	}
+	return nil
 }
 
 // terraformKeyStore is the Terraform data port's key read for the management API, nil on a replica without the port.

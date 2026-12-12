@@ -46,8 +46,15 @@ type DeliveryFixture struct {
 	Documents []string
 	// Passthrough are the escaped request paths of documents the remote passes unchanged because the upstream signs them (a Debian
 	// remote's InRelease and Packages, Q-CUR-9): each answers 200 with exactly the fake upstream's bytes under both rules, and the
-	// filtered view of such a format is a virtual repository over the remote. A fixture names Documents, Passthrough or both.
+	// filtered view of such a format is a virtual repository over the remote. A fixture names Documents, Passthrough or both, or NoLists.
 	Passthrough []string
+	// NoLists is the reason the format has no document that lists a package's versions (an Ollama registry answers no tags list:
+	// a version is a tag, and its document is the version's file, Artifact and KeptArtifact). The checks then hold the files alone, and
+	// check 24's held case, which needs a list, does not apply.
+	NoLists string
+	// NoRange is the reason the format ranks no version (a model's tag, Q-OLL-17): a range of a package's allow holds none, and the
+	// range case of check 23 does not apply.
+	NoRange string
 	// Artifact is the escaped request path of a file of the refused version; KeptArtifact the escaped request path of a file of the kept
 	// one, which mode onlyAllowed with an allow of Kept delivers.
 	Artifact, KeptArtifact string
@@ -71,6 +78,11 @@ type HeldFixture struct {
 	// Lists are the escaped request paths of the documents that list the package's versions; each lists Refused under Hold, and
 	// none does without it (which shows that Dropped dropped it).
 	Lists []string
+}
+
+// namesDocuments reports whether the fixture names the format's documents, or why it has none.
+func (fx *DeliveryFixture) namesDocuments() bool {
+	return len(fx.Documents)+len(fx.Passthrough) > 0 || strings.TrimSpace(fx.NoLists) != ""
 }
 
 // DeliveryRules are the delivery mode and rules of the kit's remote repository (HostOptions.Delivery); the rules are in their
@@ -190,9 +202,13 @@ func (r *run) delivery() {
 		r.failf("the format has the class remote and no Delivery fixture: check 23 cannot hold its documents to the delivery rules")
 		return
 	}
-	if fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Kept == "" || len(fx.Documents)+len(fx.Passthrough) == 0 || fx.Artifact == "" ||
+	if fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Kept == "" || !fx.namesDocuments() || fx.Artifact == "" ||
 		fx.KeptArtifact == "" {
-		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents or Passthrough, Artifact and KeptArtifact")
+		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents or Passthrough (or the reason NoLists), Artifact and KeptArtifact")
+		return
+	}
+	if fx.NoLists != "" && len(fx.Documents)+len(fx.Passthrough) > 0 {
+		r.failf("the Delivery fixture names documents that list versions and the reason NoLists the format has none")
 		return
 	}
 	version := &DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindVersion, Name: fx.Package, Version: r.canonical(fx.Refused), Effect: rc.Block}}}
@@ -247,10 +263,10 @@ func (r *run) delivery() {
 // deliveryRange is the range case of check 23 (R-CUR-026): under a package's allow whose range holds Kept and not Refused, no document
 // lists Refused, a passthrough document stays the upstream's bytes, and Refused's file answers the refusal with the reason
 // outsideRange. A format without a view adapter has no order of versions, and the store refuses a range there (not_applicable): the
-// case does not apply.
+// case does not apply, nor does it for a format that ranks no version (NoRange).
 func (r *run) deliveryRange(fx *DeliveryFixture) {
 	view := r.f.View()
-	if view == nil {
+	if view == nil || strings.TrimSpace(fx.NoRange) != "" {
 		return
 	}
 	// The range is compared by the view adapter's order, which check 11 holds: an order that does not order Kept and Refused one way

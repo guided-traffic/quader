@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -39,6 +40,8 @@ const ClientOllama = "ollama"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// port is the data port the composition root bound (Bind), read by the upstream catalogue, whose calls are handed no Host.
+	port atomic.Pointer[portBox]
 }
 
 var _ formats.Format = (*Format)(nil)
@@ -50,18 +53,41 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-OLL-001. The class local alone for now: the remote class brings the presets, the artifact
-// limit of a new remote and the download unit, which the catalog refuses on a format without it; the virtual class its adapter.
+// DefaultMaxArtifactBytes is the artifact limit of a new remote (R-OLL-001, Q-OLL-11): 150 GiB, the default bound of an upload session,
+// so a model's layer that one Quader takes, another's remote of it fetches.
+const DefaultMaxArtifactBytes int64 = 150 << 30
+
+// upstreamPresets are the format's two public registries (R-OLL-001, R-REPO-062), registry.ollama.ai the default. Neither has an extra
+// host: a token realm is followed only on the upstream's own host (R-OLL-011), and R2 and the Hub's CDN, to which a blob is redirected,
+// receive no credential (R-REPO-039).
+func upstreamPresets() []catalog.UpstreamPreset {
+	return []catalog.UpstreamPreset{
+		{ID: "ollama", DisplayName: "Ollama", URL: "https://registry.ollama.ai/", Default: true},
+		{ID: "huggingface-gguf", DisplayName: "Hugging Face GGUF", URL: "https://huggingface.co/"},
+	}
+}
+
+// Descriptor returns the catalog entry of R-OLL-001. The classes local and remote; the virtual class joins with its adapter.
 func (f *Format) Descriptor() formats.Descriptor {
+	metadataTTL, notFoundTTL, maxArtifact := 300, 300, DefaultMaxArtifactBytes
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "Ollama",
-			Classes:          []formats.Class{formats.Local},
+			Classes:          []formats.Class{formats.Local, formats.Remote},
 			Layout:           Layout,
 			ProtocolBasePath: "/api/ollama/{project}/{key}/",
-			PatternSubject:   formats.SubjectName,
-			PackageNames:     true,
+			UpstreamPresets:  upstreamPresets(),
+			// The upstream test requests /v2/: registry.ollama.ai answers it 404, which reads as reachable; a key is first used at a model
+			// that needs it (R-REPO-024).
+			ProbePath:                 "v2/",
+			DefaultMetadataTTLSeconds: &metadataTTL,
+			DefaultNotFoundTTLSeconds: &notFoundTTL,
+			DefaultMaxArtifactBytes:   &maxArtifact,
+			// A manifest by digest and a blob are named by their SHA-256, which every fill is verified against (R-OLL-013).
+			ChecksumAlwaysVerified: true,
+			PatternSubject:         formats.SubjectName,
+			PackageNames:           true,
 			// A name is "<namespace>/<model>": the namespace has a page of its own (R-UI-220), as `library` or an organization does.
 			Namespaces:    &catalog.NamespaceRule{Kind: catalog.NamespaceNamespace, Separator: "/"},
 			PinsAndClaims: true,
@@ -82,6 +108,13 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A manifest is read within 4 MiB, 32 levels of nesting and 100,000 JSON values (R-OLL-004).
 		Limits:   untrusted.Limits{JSONDepth: maxDepth, JSONMembers: maxValues},
 		DataPort: reflect.TypeFor[Store](),
+		// The manifest of a tag, by GET or HEAD, names one version (R-REPO-065, R-OLL-016); probe.go.
+		Probes: probes(),
+		// The upstream catalogue: the lookup by exact name, no search and no levels (R-OLL-016); catalogue.go.
+		Catalogue:              formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels},
+		VersionCanon:           versionCanon{},
+		DownloadUnit:           formats.DownloadUnitImage, // a tag with its manifest, its config and its layers (R-OPS-049)
+		VerifyAnnouncedDigests: true,
 	}
 }
 
@@ -195,7 +228,8 @@ func matchUploadSession(escaped string) (formats.Params, bool) {
 }
 
 // buildRoutes is the endpoint map of R-OLL-003. There is no tags list, no catalog, no referrers and no DELETE: Ollama sends none, and
-// every other path answers 404 NAME_UNKNOWN from the dispatcher. A HEAD reaches the GET route of its path.
+// every other path answers 404 NAME_UNKNOWN from the dispatcher. A HEAD reaches the GET route of its path. The writes serve the local
+// class, so that a remote answers 405; the reads serve every class.
 func (f *Format) buildRoutes() []formats.Route {
 	const (
 		read    = formats.ActionRead
@@ -206,10 +240,14 @@ func (f *Format) buildRoutes() []formats.Route {
 	route := func(name, method, tmpl string, kind formats.RouteKind, action formats.Action,
 		match func(string) (formats.Params, bool), examples []string, h formats.HandlerFunc,
 	) formats.Route {
-		return formats.Route{
+		r := formats.Route{
 			Name: name, Method: method, Template: tmpl, Examples: examples, Action: action, Kind: kind,
 			Match: match, Handler: named(h), PackageParam: paramName,
 		}
+		if action != read {
+			r.Classes = []formats.Class{formats.Local}
+		}
+		return r
 	}
 	return []formats.Route{
 		route(routeManifestGetTag, http.MethodGet, "/v2/{namespace}/{model}/manifests/{tag}", formats.Metadata, read,

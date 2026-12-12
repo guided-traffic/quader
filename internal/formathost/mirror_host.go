@@ -510,12 +510,21 @@ func (u *passUpstream) Delivers(name, version string) bool {
 	return u.repo.Delivery().Decide(name, version).Delivered
 }
 
+// data is the data port of the pass's format, which a handshake that signs with a key of the repository reads (an Ollama remote,
+// R-OLL-011); nil where the mirror host has no Host.
+func (u *passUpstream) data() any {
+	if u.m == nil || u.m.h == nil {
+		return nil
+	}
+	return u.m.h.FormatData(formats.ID(u.repo.Format))
+}
+
 // Get implements [discover.Upstream] through [proxy.Engine.Get]: the host check, the credential rule and the background slot are
 // the engine's; a rate-limit answer is returned as the engine's typed error, which discover.AsRateLimited finds.
 func (u *passUpstream) Get(ctx context.Context, target *url.URL, accept string, max int64) (*discover.Response, error) {
 	res, err := u.m.e.Get(ctx, proxy.Get{
 		Remote: u.rem, URL: target, Accept: accept, Max: max, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
-		Auth:     handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil),
+		Auth:     handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
 		Exchange: exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
 	})
 	if err != nil {
@@ -530,7 +539,7 @@ var _ discover.Header = (*passUpstream)(nil)
 func (u *passUpstream) Head(ctx context.Context, target *url.URL, accept string) (*discover.Response, error) {
 	res, err := u.m.e.Get(ctx, proxy.Get{
 		Remote: u.rem, URL: target, Method: http.MethodHead, Accept: accept, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
-		Auth:     handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil),
+		Auth:     handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
 		Exchange: exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
 	})
 	if err != nil {

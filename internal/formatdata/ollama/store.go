@@ -1,5 +1,6 @@
-// Package ollama is the data port of the ollama format (Q-ARCH-193, formats/ollama.md R-OLL-005, R-OLL-009): the statements on
-// ollama_manifests and ollama_references (internal/meta/postgres/queries/ollama.sql, migration 00240) behind the Store interface that
+// Package ollama is the data port of the ollama format (Q-ARCH-193, formats/ollama.md R-OLL-005, R-OLL-009, R-OLL-011): the statements
+// on ollama_manifests and ollama_references (internal/meta/postgres/queries/ollama.sql, migration 00240) and on the remotes' own keys
+// (ollama_remote.sql, migration 00242, remote.go) behind the Store interface that
 // internal/formats/ollama declares, and the event package.published of a push. The format runs no SQL; this package holds it, and the
 // composition root binds one value per replica. The values that cross it are those of internal/formats/ollama/rows, a leaf.
 package ollama
@@ -17,12 +18,13 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migration 00240 are data (R-BAK-004): a restore brings back the rows of the stored manifests with their items, so that a
-// removal after it knows what each manifest names.
+// The tables of migrations 00240 and 00242 are data (R-BAK-004): a restore brings back the rows of the stored manifests with their items,
+// so that a removal after it knows what each manifest names, and a remote's own key, which an upstream may hold as a user's key.
 func init() {
-	for _, t := range []string{"ollama_manifests", "ollama_references"} {
+	for _, t := range []string{"ollama_manifests", "ollama_references", "ollama_remote_keys"} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }
@@ -36,6 +38,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Ring seals and opens the remotes' own keys (R-OLL-011); nil: a remote's key can be neither made nor used.
+	Ring *secrets.KeyRing
 }
 
 // Store implements the data port of the format.

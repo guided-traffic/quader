@@ -26,8 +26,9 @@ type RemoteContext struct {
 	Discovery any
 	// Data is the format's bound data port of the replica the call runs on (C-3), as the storage hooks get it, so that a
 	// hook reaches what the replica configured for the format: NuGet's InspectFill reads a cached package within the
-	// replica's nuget.archive limits, as a push does (ADR-326). nil without Descriptor.DataPort, and in the handshake and
-	// the credential exchange of a request the engine makes without the format's adapter (a mirror pass, the catalogue).
+	// replica's nuget.archive limits, as a push does (ADR-326), and an Ollama remote's handshake reads the remote's own key
+	// (R-OLL-011) in every request the engine makes, a mirror pass's and the catalogue's among them. nil without
+	// Descriptor.DataPort, and in the credential exchange of a request the engine makes without the format's adapter.
 	Data any
 }
 
@@ -322,6 +323,16 @@ type StoodChallengeReader interface {
 	StoodMissing(p Path, header http.Header) bool
 }
 
+// TokenSigner is an optional interface of an [Authenticator]: the format signs the token request with a key of the repository's own
+// (an Ollama remote's key, formats/ollama.md R-OLL-011) and puts the signature in the request's Authorization. The engine then sends
+// that Authorization in place of the repository's credential, to the upstream's origin on the first hop and to no other host; the
+// format answers TokenRequest only for a realm on the upstream's own host. Register reads it off the remote adapter into RemoteCaps.Signs and refuses an adapter that
+// has it without an Authenticator.
+type TokenSigner interface {
+	// SignsTokenRequest marks the adapter; it is never called.
+	SignsTokenRequest()
+}
+
 // RefusalReader is an optional interface of a [RemoteAdapter]: the format reads an upstream's 401 or 403 as an answer of its own
 // (repositories-and-proxy.md R-REPO-078 rule 3, Q-REPO-512), where its upstream tells a resource the remote's account may not read
 // (Hugging Face: a gated model) or one that does not exist apart from a refused credential. Unlike [StoodChallengeReader] it needs no
@@ -403,6 +414,8 @@ type RemoteCaps struct {
 	Auth Authenticator
 	// Stood is the adapter's reading of a 401 that stood after the handshake (Q-OCI-127); nil for an adapter that has none.
 	Stood StoodChallengeReader
+	// Signs reports whether the adapter's handshake signs the token request itself ([TokenSigner], R-OLL-011).
+	Signs bool
 	// Refusal is the adapter's reading of an upstream's 401 or 403 (R-REPO-078 rule 3); nil for an adapter that leaves them 502.
 	Refusal RefusalReader
 	// Exchange is the adapter's exchange of the stored credential at a realm (R-ANS-019); nil for an adapter that has none.

@@ -469,6 +469,7 @@ formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field Signatures SignatureFetcher
+formats.RemoteCaps: field Signs bool
 formats.RemoteCaps: field Stood StoodChallengeReader
 formats.RemoteCaps: field VersionProbe VersionProber
 formats.RemoteContext: field Data any
@@ -691,6 +692,7 @@ formats.Target: field Part authz.Part
 formats.Target: field Path string
 formats.Target: field Version string
 formats.Tier: type uint8
+formats.TokenSigner: method SignsTokenRequest()
 formats.Tx: alias meta.Tx
 formats.URLMapping: field Path Path
 formats.URLMapping: field Upstream string

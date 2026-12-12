@@ -724,6 +724,11 @@ func TestR_REPO_033_TokenIsNotReusedUnderAnotherCredentialOrTokenService(t *test
 	if tokenKeyOf(h, "k", mustURL("https://auth.example.com:443/token?service=a&scope=y")) != base {
 		t.Error("the default port and another scope change the key")
 	}
+	// A format that signs its token request (ADR-401) puts a nonce and a time in the query: its key is the format's alone.
+	signing := handshake{cl: cl, rem: w.rem, auth: signingAuth{}}
+	if tokenKeyOf(signing, "k", mustURL("https://auth.example.com/token?nonce=a&ts=1")) != tokenKeyOf(signing, "k", mustURL("https://auth.example.com/token?nonce=b&ts=2")) {
+		t.Error("a signing format's nonce and time change the key")
+	}
 
 	// The rotated secret: a client with another password has another fingerprint.
 	w2 := newHSWorld(t, func(s *repository.RemoteSettings) { s.AuthMode = repository.AuthBasic; s.Username = "robot" })
@@ -744,6 +749,11 @@ func TestR_REPO_033_TokenIsNotReusedUnderAnotherCredentialOrTokenService(t *test
 		t.Error("a rotated secret keeps the key")
 	}
 }
+
+// signingAuth is a handshake that signs its token request (TokenSigner).
+type signingAuth struct{ Authenticator }
+
+func (signingAuth) SignsTokenRequest() bool { return true }
 
 func mustURL(s string) *url.URL {
 	u, err := url.Parse(s)

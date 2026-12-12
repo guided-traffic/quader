@@ -40,9 +40,9 @@ func protocolOf(canonical string) string {
 	return apiRoot + "/" + canonical
 }
 
-// conformance is the fixture of the kit over the local class (R-OLL-003): a push goes through the manifest route into the in-memory twin
-// of the data port, its blobs stored as an upload stores them; the checks of the remote and the virtual class are skipped until those
-// classes join.
+// conformance is the fixture of the kit (R-OLL-003): a push goes through the manifest route into the in-memory twin of the data port,
+// its blobs stored as an upload stores them; the remote class's fixtures are remote_conformance_test.go's; the checks of the virtual
+// class are skipped until it joins.
 func conformance() formattest.Fixture {
 	const name = "team/llama"
 	seed := func(tags ...string) func(h *formattest.Host) error {
@@ -120,14 +120,15 @@ func conformance() formattest.Fixture {
 			NoDependencies: "a model names no other model",
 			Seed:           seed(tags...),
 		},
+		Remote:    remoteFixture(),
+		Catalogue: catalogueFixture(),
+		Delivery:  remoteDelivery(),
+		// A pull of 3b reads the tag's manifest (Delivery.Artifact, the probe), then its config and its layers: check 28 holds the plans
+		// to all of them.
+		Download: remoteDownload(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-OLL-011 to R-OLL-014",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-OLL-015",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a model has no README Quader reads",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-OLL-015",
+			formattest.CheckWiki:  "no wiki content: a model has no README Quader reads",
 		},
 	}
 }

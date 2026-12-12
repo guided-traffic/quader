@@ -201,7 +201,7 @@ func (c *catalogueUpstream) read(ctx context.Context, path, variant string) ([]b
 	caps := formats.RemoteCapabilities(formats.ID(c.pu.repo.Format))
 	res, err := pe.Peruse(ctx, preq, proxy.Get{
 		Max: c.max, MirrorHosts: c.pu.hosts, Ceiling: c.pu.pass.Ceiling,
-		Auth:     handshakeOf(caps, &c.pu.repo, c.pu.settings, nil),
+		Auth:     handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
 		Exchange: exchangerOf(caps, &c.pu.repo, c.pu.settings),
 	}, c.Document)
 	if err != nil {
