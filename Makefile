@@ -373,15 +373,38 @@ LINT_TIMEOUT ?= 20m
 # directory for every checkout of the machine (docs/developer/build-and-test.md, "The lint's cache").
 LINT_CACHE ?= $(CURDIR)/.out/golangci-lint-cache
 LINT_ENV = GOLANGCI_LINT_CACHE=$(LINT_CACHE)
+# LINT_SEED is the warm cache a checkout's own cache starts from when it has none yet: the main checkout's, which make lint-seed
+# refreshes from a checkout whose lint has just passed. The start is a clone (cp -c on APFS, a copy elsewhere), so a new worktree's
+# first lint analyses only the packages whose content the seed has not seen, where it used to analyse all of them (a cold run took
+# 9 min 12 s, a warm one 3.6 s; four builders' cold runs held the machine's one lint lock for up to 47 minutes on 2026-12-12). The
+# cache stays the checkout's own after the start, so W36-P8's answer holds. In the main checkout and in CI the seed is the cache
+# itself, and nothing is cloned.
+LINT_SEED ?= $(patsubst %/.git,%,$(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null))/.out/golangci-lint-cache
+LINT_SEED_STEP = if [ ! -d "$(LINT_CACHE)" ] && [ -d "$(LINT_SEED)" ] && [ "$(LINT_SEED)" != "$(LINT_CACHE)" ]; then \
+  echo "make: the lint's cache starts as a clone of $(LINT_SEED)"; mkdir -p "$(dir $(LINT_CACHE))" && \
+  { cp -cR "$(LINT_SEED)" "$(LINT_CACHE)" 2>/dev/null || { rm -rf "$(LINT_CACHE)"; cp -R "$(LINT_SEED)" "$(LINT_CACHE)"; }; }; fi
 LINT_FLAGS = --timeout $(LINT_TIMEOUT) --allow-serial-runners $(LINT_CONCURRENCY)
 LINT_WAIT = if pgrep -f '^([^ ]*/)?\.bin/golangci-lint-[^ ]* run( |$$)' >/dev/null 2>&1; then \
   echo "make: another golangci-lint runs on this machine; this one waits for the lock while that run holds it"; fi
 
 .PHONY: lint
-lint: $(LINT_BIN) ## golangci-lint (pinned, rebuilt when the pin or the Go toolchain changes; gosec among its linters; LINT_TIMEOUT, waits for another run) and go vet
+lint: $(LINT_BIN) ## golangci-lint (pinned, rebuilt when the pin or the Go toolchain changes; gosec among its linters; LINT_TIMEOUT, waits for another run; a new worktree's cache starts from LINT_SEED) and go vet
+	@$(LINT_SEED_STEP)
 	@$(LINT_WAIT)
 	$(LINT_ENV) $(LINT_BIN) run $(LINT_FLAGS) ./...
 	go vet $(PKGS)
+
+# The swap takes a lock directory, so two checkouts that refresh at once leave one seed and not one inside the other.
+.PHONY: lint-seed
+lint-seed: ## Make this checkout's lint cache the seed a new worktree's first lint starts from (LINT_SEED; run after a lint passed)
+	@if [ ! -d "$(LINT_CACHE)" ] || [ "$(LINT_SEED)" = "$(LINT_CACHE)" ]; then echo "lint-seed: nothing to do (no cache here, or this is the seed)"; exit 0; fi; \
+	  mkdir -p "$(dir $(LINT_SEED))"; \
+	  if ! mkdir "$(LINT_SEED).lock" 2>/dev/null; then echo "lint-seed: another checkout refreshes the seed"; exit 0; fi; \
+	  trap 'rm -rf "$(LINT_SEED).new"; rmdir "$(LINT_SEED).lock"' EXIT; \
+	  rm -rf "$(LINT_SEED).new" "$(LINT_SEED).old"; \
+	  { cp -cR "$(LINT_CACHE)" "$(LINT_SEED).new" 2>/dev/null || { rm -rf "$(LINT_SEED).new"; cp -R "$(LINT_CACHE)" "$(LINT_SEED).new"; }; } && \
+	  { [ ! -d "$(LINT_SEED)" ] || mv "$(LINT_SEED)" "$(LINT_SEED).old"; } && mv "$(LINT_SEED).new" "$(LINT_SEED)" && rm -rf "$(LINT_SEED).old" && \
+	  echo "lint-seed: $(LINT_SEED) is now a clone of $(LINT_CACHE)"
 
 .PHONY: cores
 cores: ## Print the cap of the cores a local gate runs with (LOCAL_CORES; LOCAL_CORES= lifts it): GOMAXPROCS, GOFLAGS and the lint's concurrency
@@ -389,6 +412,7 @@ cores: ## Print the cap of the cores a local gate runs with (LOCAL_CORES; LOCAL_
 
 .PHONY: fmt
 fmt: $(LINT_BIN) ## Format Go code with the formatters of .golangci.yml (gofumpt, goimports)
+	@$(LINT_SEED_STEP)
 	$(LINT_ENV) $(LINT_BIN) fmt ./...
 
 # gosec runs through golangci-lint, at the pinned golangci-lint version, with the gosec settings of
@@ -396,6 +420,7 @@ fmt: $(LINT_BIN) ## Format Go code with the formatters of .golangci.yml (gofumpt
 # gosec version, the one golangci-lint bundles, so the repository has no second copy to disagree.
 .PHONY: gosec
 gosec: $(LINT_BIN) ## gosec over the module through the pinned golangci-lint (CI: GoSec Security Scan; LINT_TIMEOUT, waits for another run)
+	@$(LINT_SEED_STEP)
 	@$(LINT_WAIT)
 	$(LINT_ENV) $(LINT_BIN) run $(LINT_FLAGS) --enable-only=gosec ./...
 

@@ -33,7 +33,8 @@ It also runs [check-pins.sh](../../tools/sbom-generator/check-pins.sh), which ke
 | `generate` | `go generate` over every package: the configuration schemas, sqlc, oapi-codegen, and the documentation's generated reference and typed page list ([manual.md](manual.md#the-generated-reference)); then `web-generate` when `web/node_modules` is installed |
 | `generate-check` | `generate`, then `git diff --exit-code`, a check for untracked generated files and, with `web/node_modules`, `web-i18n-check`: every file of [Generated files](#generated-files) against a fresh generation (about 10 s without the web's part, 31 s with it, most of it the translation extraction). Without `web/node_modules` it checks the Go side alone and prints a line that says so: a Go-only checkout needs no `npm ci`, and CI's job `web` checks the rest |
 | `web-generate`, `web-generate-check` | The web workspace's generators ([generate.mjs](../../web/scripts/generate.mjs), about 2 s, no network, no browser), after a check that `node_modules` holds their packages at the lock file's versions (else: run `make web-ci`); `web-generate-check` then diffs their files alone (CI: the job `web`) |
-| `lint` | pinned golangci-lint over `./...` with the build tags `integration`, `e2e`, `compat` and `chart`, so every test tier is linted (configuration in [.golangci.yml](../../.golangci.yml)), then `go vet`. Its one time limit is `LINT_TIMEOUT` (default 20 minutes; `.golangci.yml` sets none, and golangci-lint v2 has none by default): the CI job took 2.2 to 2.6 minutes, a development machine at a load of 70 more than ten, and 20 stays below the lint job's 25, so a hung run there ends with the linter's own message. It runs with `--allow-serial-runners`: a second golangci-lint on the machine (another worktree, `make gosec`) waits for the lock of the first instead of ending at once with "parallel golangci-lint is running", and make says so before it starts (`LINT_WAIT`, which looks for a process of the pinned binary under `.bin`, never a shell whose command names a run). A run started with `--allow-parallel-runners` takes no lock, so one beside it does not wait. Its cache is the checkout's own, `LINT_CACHE` ([below](#the-lints-cache)) |
+| `lint` | pinned golangci-lint over `./...` with the build tags `integration`, `e2e`, `compat` and `chart`, so every test tier is linted (configuration in [.golangci.yml](../../.golangci.yml)), then `go vet`. Its one time limit is `LINT_TIMEOUT` (default 20 minutes; `.golangci.yml` sets none, and golangci-lint v2 has none by default): the CI job took 2.2 to 2.6 minutes, a development machine at a load of 70 more than ten, and 20 stays below the lint job's 25, so a hung run there ends with the linter's own message. It runs with `--allow-serial-runners`: a second golangci-lint on the machine (another worktree, `make gosec`) waits for the lock of the first instead of ending at once with "parallel golangci-lint is running", and make says so before it starts (`LINT_WAIT`, which looks for a process of the pinned binary under `.bin`, never a shell whose command names a run). A run started with `--allow-parallel-runners` takes no lock, so one beside it does not wait. Its cache is the checkout's own, `LINT_CACHE`, which a new worktree starts as a clone of `LINT_SEED` ([below](#the-lints-cache)) |
+| `lint-seed` | makes the checkout's lint cache the seed a new worktree's first lint starts from (`LINT_SEED`, the main checkout's); the landing runs it after its lint passed ([below](#the-lints-cache)) |
 | `gosec` | the same golangci-lint with only gosec enabled, with the same limit and the same wait (CI: GoSec Security Scan) |
 | `vuln` | pinned govulncheck over `./...` |
 | `cyclo`, `cyclo-report` | pinned gocyclo: fails above `CYCLO_THRESHOLD`; the report lists the most complex functions, tests included |
@@ -122,10 +123,29 @@ belongs to the checkout removes the question whatever caused it, and goes with t
 (above).
 
 What it costs, measured on the development machine on 2026-11-27 at a load average of about 25 with a render run beside it: the
-first run of a checkout with an empty cache took 9 min 12 s of linting, the next 3.6 s; the cache held 62 MB. A new worktree pays
-the cold run once where it used to find the entries of a checkout of the same content. Not verified: whether a CI runner kept
-golangci-lint's default cache from one job to the next; the checkout's `.out/` is new in every job, so the lint job runs cold now
-(it took 2.2 to 2.6 minutes, above).
+first run of a checkout with an empty cache took 9 min 12 s of linting, the next 3.6 s; the cache held 62 MB. Not verified: whether
+a CI runner kept golangci-lint's default cache from one job to the next; the checkout's `.out/` is new in every job, so the lint job
+runs cold now (it took 2.2 to 2.6 minutes, above).
+
+A new worktree's cache therefore starts warm: when the checkout has no cache yet, `make lint`, `make gosec` and `make fmt` first
+clone `LINT_SEED` into `LINT_CACHE` (default: the main checkout's `.out/golangci-lint-cache`; `cp -c` on APFS, which copies no
+data, a copy elsewhere). After that start the cache is the checkout's own, as above. `make lint-seed` makes a checkout's cache the
+seed; the landing runs it after its lint passed, so the seed holds `main`'s content. In the main checkout and in CI the seed is the
+cache itself and nothing is cloned. Cold runs had made the machine's one lint lock a queue: on 2026-12-12 a new builder worktree's
+first lint held it for 47 minutes (38 CPU-minutes at a load of about 20) while three other runs waited.
+
+| Step, development machine, 2026-12-12, load about 15 to 20 | Time |
+|---|---|
+| `make lint-seed` (130,000 files, 513 MB) | 45 s |
+| a new worktree's first `make lint`: the clone | 39 s |
+| its linting from a seed of the same content: every analysis from the cache, the time is loading the packages at the new path | 38 s |
+| its linting from a seed one landing behind, whose landing changed `internal/formats` | 9 min 46 s, as cold |
+| a second run in the same checkout | 5 s |
+
+The seed helps as far as its content is `main`'s: a package's key is its module-relative files and the keys of everything it imports
+(`computePkgHash` of golangci-lint 2.15), so a change of a package that most of the module imports (`internal/formats`,
+`internal/formathost`) analyses most of it again, in any cache. Where the CPU goes in such a run: 2 h 58 min of analysis over 10
+minutes, the most in `goimports` (43 min), `gosec` (20), the IR and SSA builds (18), `revive` (11), `gofumpt` (6) and `unused` (6).
 
 Go commands exclude `web/` from `./...` through the `PKGS` variable: npm packages in
 `web/node_modules` can ship Go files, which `./...` would otherwise compile. Plain `go test ./...`
