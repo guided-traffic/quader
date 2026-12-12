@@ -4219,7 +4219,8 @@ Priority: **MVP** · Covers: quader-only
 - Private ranges ([RFC 1918](https://www.rfc-editor.org/rfc/rfc1918)), shared address space and
   unique-local IPv6 are permitted by default, unlike for webhooks
   ([R-OPS-042](operations-and-observability.md)): remote URLs are set by repository administrators,
-  and internal registries are the common case. A second layer is the cluster operator's egress policy: the Helm chart
+  and internal registries are the common case. A remote of a format without package names reaches them only with its
+  `privateAddresses`, which an administrator sets ([formats/generic.md](formats/generic.md) R-GENERIC-033). A second layer is the cluster operator's egress policy: the Helm chart
   renders ingress rules only ([ha-and-helm.md](ha-and-helm.md) R-HA-042, ADR-154;
   [H-516](../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)).
 - A refused connection answers 502 `egress_denied`, is logged as a security event and does not count

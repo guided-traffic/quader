@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,575 spec requirements:
-866 cover catalog features, 709 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,576 spec requirements:
+866 cover catalog features, 710 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>709 requirements</summary>
+<summary>710 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3364,6 +3364,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-DEB-036 | The upstream catalogue and the delivery rules of a Debian remote | P1 | [formats/debian.md](../spec/formats/debian.md) |
 | R-GENERIC-018 | An unlisted repository: a file opens by its address and nothing lists it | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-019 | Checksum files beside a file | P1 | [formats/generic.md](../spec/formats/generic.md) |
+| R-GENERIC-033 | Remote: private addresses only with an administrator's flag | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-032 | Test suites and their cost | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-016 | Limits for untrusted content | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |

@@ -1,13 +1,13 @@
 # Generic files F1 · the remote and the virtual class
 
 > **State (2026-12-12):** in work: GN-P1 and GN-P2 since 2026-12-12. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
-> and R-GENERIC-010 rewritten, R-GENERIC-020 to R-GENERIC-032, Q-GENERIC-20 to Q-GENERIC-35, H-3230 to H-3233) and the platform work F1
+> and R-GENERIC-010 rewritten, R-GENERIC-020 to R-GENERIC-033, Q-GENERIC-20 to Q-GENERIC-35 and Q-GENERIC-40 (the owner's answer), H-3230 to H-3233) and the platform work F1
 > needs on the owning pages: Q-ARCH-1172 and R-ARCH-005's table ([architecture.md](../../spec/architecture.md)); Q-REPO-543 to Q-REPO-546
 > and R-REPO-017, R-REPO-019, R-REPO-021, R-REPO-024, R-REPO-065 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md));
 > Q-STOR-719, H-3234 and R-STOR-007, R-STOR-012, R-STOR-017 ([storage.md](../../spec/storage.md)); R-CUR-001 and R-CUR-007
 > ([remote-curation.md](../../spec/remote-curation.md)); Q-UI-2009 to Q-UI-2012, R-UI-022 and R-UI-082
-> ([api-and-ui.md](../../spec/api-and-ui.md)); R-OPS-049's and R-SIG-026's rows; ADR-410 ([decisions.md](../../decisions.md)). Eight
-> packages, two in work. Two questions wait for the owner; neither blocks a package. A package that lands is deleted here in the same
+> ([api-and-ui.md](../../spec/api-and-ui.md)); R-OPS-049's and R-SIG-026's rows; ADR-410 ([decisions.md](../../decisions.md)). Nine
+> packages, two in work. One question waits for the owner; it blocks no package. A package that lands is deleted here in the same
 > commit.
 
 Written by the development agent on 2026-12-12 against `main` at `fe41e9ebc`, with LF-2's staged-fill bounds read on the branch `land-lf42`
@@ -74,15 +74,16 @@ flowchart TB
 | GN-P3 | The write through `/files/` to a virtual repository's deploy target, every format | R-REPO-021, R-STOR-007, R-GENERIC-028 | `internal/files/deploy.go`, `internal/api/rawfiles/handler.go` (`formatDeploy` for the target's format, `Location`) | unit (`internal/files`) +0.5 s; integration (`files`): an npm virtual's target takes a tarball through `/files/`, a few hundred bytes, +1 s | 1.5 | GN-P1 (the same `handler.go`) |
 | GN-P4 | Path rules of a remote without package names, `422` for what names a package, kit check 23's path variant; the test's `path` | R-CUR-001, Q-REPO-545, R-REPO-024, R-GENERIC-024, R-GENERIC-026's test | `internal/remotecuration/rules/`, `internal/formathost/delivery_file.go`, `internal/formats/formattest/checks_delivery.go`, `internal/api/v1/` (rules, requests, bulks, syncs, examination; the tests), `internal/proxy/upstream/probe.go`, `internal/repository/upstream.go`, `api/openapi.yaml` | unit (`rules`, `formattest`) +0.5 s; kit +0.1 s; integration (`repository`): the test with `path`, +1 s | 3 | GN-P1 (contract 23) |
 | GN-P5 | The merged folder of a `/files/` virtual repository | R-STOR-017, Q-STOR-719, R-GENERIC-029 | `internal/files/children.go`, `internal/api/rawfiles/index.go`, the items listing of `internal/api/v1/`, `api/openapi.yaml` (`resolvedFrom` of an entry) | unit (`internal/files`): the merge and the cursor over fakes, +0.5 s; its integration cases are GN-2's | 2 | GN-P2; GN-P4 (the same `openapi.yaml`) |
+| GN-P6 | A remote of a format without package names reaches the private ranges only with `privateAddresses`, set by a holder of `repositories:write-config` | R-GENERIC-033, Q-GENERIC-40, R-REPO-038's addition | `internal/outbound/` (`policy.go`, the check per client), the client a remote's fetch builds in `internal/proxy/`, `internal/repository/` (`RemoteSettings`, `delegated.go`), `api/openapi.yaml` (`remote.privateAddresses`) | unit (`internal/outbound`): addresses only, +0.2 s; unit (`internal/repository`): documents, +0.3 s | 1.5 | GN-P1 (the fact of a format without package names); `api/openapi.yaml` after GN-P4 |
 | GN-1 | The remote class: descriptor, `generic.get`, the remote handler, probes, `DownloadUnitFile`, `NoHeld`, no catalogue, the purger, checksum files of a remote, the type and the limit; the area `genericremote` | R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025 | `internal/formats/generic/` (`generic.go`, `routes.go`, `remote.go`, `checksum.go`), `internal/backup/fixup/generic.go`, `internal/formats/all/` (the rows), `test/integration/genericremote/` on `test/stubkit` | unit and kit +1.5 s; integration `genericremote` about 8 s, files of 64 bytes to 4 KiB | 4 | GN-P1; its path-rule case GN-P4 |
 | GN-2 | The virtual class: its handler, a checksum file from the serving member; the area `genericvirtual` with GN-P2's, GN-P3's and GN-P5's generic cases | R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030 | `internal/formats/generic/` (`virtual.go`), `test/integration/genericvirtual/` | integration `genericvirtual` about 8 s, the same data and one npm tarball of a few hundred bytes | 3 | GN-1, GN-P2, GN-P3, GN-P5 |
 | GN-3 | Screens, setup and guide per class, the manual | R-GENERIC-031, R-UI-022, R-UI-082, Q-UI-2009 to Q-UI-2012 | `web/src/app/features/repositories/` (`repository-create.*`, `upstream-settings.ts`, `member-picker.ts`, `repository-delivery.ts`, `content/repository-files.ts`, `repository-detail.ts`), `internal/formats/generic/` (`setup.go`, `guide/`), `docs/manual/formats/files.md`, the render selection | web unit a few s; renders about 8 tests (about 1.3 runner-minutes); one shot pair of about 90 KB; Go unit `TestR_GENERIC_031_TheClientSetupPerClass` +0.5 s | 4 | GN-1 (remote), GN-2 (virtual), GN-P4 (the test's `path`), GN-P5 (the listing) |
 
-F1: 22.5 builder-days [I]. At most four builders, and no two at once in the same file:
+F1: 24 builder-days [I], GN-P6 included. At most four builders, and no two at once in the same file:
 
 | Builder | Days 1 to 5 | Then |
 |---|---|---|
-| 1 | GN-P1 (to day 2.5), GN-P3 (to day 4) | GN-2 (day 6 to 8) |
+| 1 | GN-P1 (to day 2.5), GN-P3 (to day 4), GN-P6 (to day 5.5) | GN-2 (day 6 to 8) |
 | 2 | GN-P2 (to day 2.5); GN-P5 from day 3.5, after GN-P4's `openapi.yaml` | GN-P5 to day 5.5 |
 | 3 | GN-P4 (to day 3) | GN-3: the remote's screens from day 6, the virtual's after GN-2 (to day 10.5) |
 | 4 | GN-1 (to day 5; its integration area once GN-P1 lands on day 2.5) | — |
@@ -133,7 +134,8 @@ npm local and a generic remote (hard rule 11).
 
 ## Questions for the owner
 
-Neither blocks a package: F1 builds the recommended option of each, and the other is a small package of its own.
+It blocks no package: F1 builds the recommended option, and the other is a small change of GN-1. The owner answered the second, the
+private addresses of a generic remote, on 2026-12-12 with option (b) (Q-GENERIC-40, package GN-P6).
 
 **1. Is GitHub's release download a well-known upstream of the generic format?**
 
@@ -144,19 +146,3 @@ Neither blocks a package: F1 builds the recommended option of each, and the othe
 
 Recommended: (a), because the preset's most used path, `latest`, is the one the immutable cache serves wrong, and a preset of the
 installation gives the same click without putting that trap into every installation. Option (b) adds about 1 builder-day to GN-1.
-
-**2. May a generic remote reach private addresses for anyone who may create a remote?**
-
-Today every remote reaches the private ranges, and a project's Owner points a remote at an internal service and reads its answers
-(H-6). Another format's remote asks only its protocol's paths, and its format parses what comes back; a generic remote asks any path a
-reader names and keeps the raw answer (H-3230).
-
-| Option | For | Against |
-|---|---|---|
-| (a) As every remote: H-3230 stands, mitigated by `deny_cidrs` and the cluster's egress policy | Nothing to build; an internal file server is a project Owner's act | Every project's Owner reads every unauthenticated `GET` of the pod network |
-| (b) A generic remote reaches private addresses only with a flag that a holder of `repositories:write-config` sets, checked at connect time like the denied ranges (recommended) | The common case, a public file host, stays the Owner's plain path; an internal file server is one administrator's act | A per-repository egress scope, the first; about 1.5 builder-days (a package GN-P6 beside GN-P4) |
-| (c) Only a holder of `repositories:write-config` creates a generic remote | Simplest rule | A project Owner cannot create a remote of GitHub's releases |
-
-Recommended: (b), because it closes the raw read of internal services for every project Owner while leaving the public file host, the
-case F1 exists for, on the plain path; the flag is checked where the denied ranges are already checked, so a DNS answer that changes
-after the save cannot pass.

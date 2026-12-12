@@ -736,8 +736,8 @@ Status: **Not built** (packages GN-P4 for the test's file, GN-3 for the screens)
 - **No well-known upstream** in F1: `upstreamPresets` stays `[]` (R-REPO-062). No file host is the generic format's as npmjs is npm's;
   an installation's own file servers are its administrator's registry presets (R-REPO-076), which a generic remote offers like any
   format's. Whether GitHub's release downloads become a preset is the owner's question in the plan.
-- **The public-address rule** is R-REPO-038's, unchanged: private ranges are reachable, the denied ranges are not. A generic remote reads
-  any path below its URL, which widens what [H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks) describes
+- **The public-address rule** is R-REPO-038's, with one addition: a generic remote reaches the private ranges only with an administrator's
+  `privateAddresses` (R-GENERIC-033), because it reads any path below its URL
   ([H-3230](#h-3230--a-generic-remote-reads-every-path-of-the-host-it-names)).
 
 Acceptance criteria:
@@ -745,6 +745,40 @@ Acceptance criteria:
 - Integration (`repository`, GN-P4): `POST …/upstream-tests` with `format: generic`, a stub URL whose folder answers `404` and `path:
   "v1.2/tool.tar.gz"` answers the verdict `answered` and `probeUrl` ending in `/v1.2/tool.tar.gz`; the same
   `path` of an npm remote's test answers `422 not_applicable`.
+
+### R-GENERIC-033 · Remote: private addresses only with an administrator's flag
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package GN-P6).
+
+A remote of a format without package names (Q-REPO-545; today the generic format) reads any path a reader names and keeps the raw
+answer, so it reaches the private ranges only when an administrator allows it for that repository
+([Q-GENERIC-40](#q-generic-40--a-generic-remote-reaches-private-addresses-only-with-an-administrators-flag)).
+
+| `remote.…` | Meaning | Default |
+|---|---|---|
+| `privateAddresses` | The remote may connect to an address in the private ranges | `false` |
+
+- **The private ranges:** `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, the shared address space `100.64.0.0/10` and unique-local
+  `fc00::/7`, in their IPv4-mapped and NAT64 forms too. They are checked where R-REPO-038 checks the denied ranges: on every resolved
+  address in the dialer's `Control` hook, for the upstream, the extra hosts and every redirect target, so a DNS answer that changes after
+  the save cannot pass. `allow_cidrs` lifts a denied range, not this rule: the flag is the repository's.
+- **The refusal** is R-REPO-038's: 502 `egress_denied`, a security event, not counted toward the circuit.
+- **Who sets it:** a holder of `repositories:write-config`. A project's Owner without it (R-AUTHZ-026) creates, tests and writes with
+  `false` and keeps a stored `true` only while `url` and `extraHosts` stay, as Q-REPO-128 rules `outboundProxy.mode` and
+  `sourceNetwork`; otherwise 422 `outbound_path_restricted` at `/remote/privateAddresses`. The unsaved test (R-REPO-024) has the rules of
+  a create.
+- **A remote of another format** is unchanged: its format asks only its protocol's paths and parses the answer, and the private ranges
+  stay reachable as R-REPO-038 says.
+- **The screen:** the flag sits behind the advanced settings of a generic remote (R-GENERIC-031), read-only with the sentence who may set
+  it for a caller who may not.
+
+Acceptance criteria:
+
+- Unit (`internal/outbound`): with the flag off, `10.1.2.3`, `::ffff:192.168.1.1`, `64:ff9b::a64:1` and `fd12::1` are refused and
+  `93.184.216.34` is not; with the flag on, all of them pass, and `127.0.0.1` stays refused.
+- Unit (`internal/repository`): a restricted caller's create with `privateAddresses: true` answers 422 `outbound_path_restricted`; its
+  write that keeps a stored `true` and the url saves; the same write with another url answers 422.
 
 ## The virtual class
 
@@ -1599,6 +1633,23 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-GENERIC-023; [signatures.md](../signatures.md) R-SIG-026's table.
 
+### Q-GENERIC-40 · A generic remote reaches private addresses only with an administrator's flag
+
+Status: **Decided by the owner on 2026-12-12**: "Option b".
+
+Context: every remote reaches the private ranges (R-REPO-038), and a project's Owner who points one at an internal service reads its
+answers ([H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). Another format's remote asks only its
+protocol's paths and parses what comes back; a generic remote asks any path a reader names and keeps the raw answer (H-3230).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As every remote | H-3230 stands, mitigated by `deny_cidrs` and the cluster's egress policy | Nothing to build | Every project's Owner reads every unauthenticated `GET` of the pod network |
+| (b) Private addresses only with a flag a holder of `repositories:write-config` sets, checked at connect time (chosen) | `remote.privateAddresses`, R-GENERIC-033 | A public file host stays the Owner's plain path; an internal file server is one administrator's act | A per-repository egress rule; about 1.5 builder-days (GN-P6) |
+| (c) Only a holder of `repositories:write-config` creates a generic remote | One rule | Simplest | A project's Owner cannot create a remote of a public file host |
+
+**Choice:** (b). **Applied in the spec:** R-GENERIC-033, R-GENERIC-026, H-3230; [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-038.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1631,8 +1682,8 @@ answer. The denied ranges (loopback, link-local, the metadata addresses) stay re
 default (R-REPO-042), and the answer is served as an attachment. What makes it real: such a person, an internal service that answers a
 `GET` without authentication, and no egress policy of the cluster
 ([H-516](../../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)). The mitigations are H-6's: narrowed `deny_cidrs` and
-the cluster operator's egress policy. Whether a generic remote reaches private addresses only with an administrator's flag is the owner's question 2 in
-[generic-plan.md](../../projektplan/plans/generic-plan.md).
+the cluster operator's egress policy. GN-P6 closes it: a generic remote reaches the private ranges only with an administrator's
+`privateAddresses` (R-GENERIC-033, Q-GENERIC-40).
 
 ### H-3231 · A changed upstream file is served as first fetched
 

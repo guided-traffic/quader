@@ -29,9 +29,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), eight packages);
      GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) and GN-P2 (a virtual's members of every
-     format) **in work** since 2026-12-12; GN-P3, GN-P4 and GN-1 follow GN-P1. Two questions wait for the owner
-     ([generic-plan.md](plans/generic-plan.md#questions-for-the-owner): a GitHub preset, a generic remote's private addresses); neither
-     blocks a package.
+     format) **in work** since 2026-12-12; GN-P3, GN-P4, GN-P6 and GN-1 follow GN-P1. The owner chose on 2026-12-12 that a generic
+     remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6); one question waits for him
+     ([generic-plan.md](plans/generic-plan.md#questions-for-the-owner): a GitHub preset), and it blocks no package.
 
 ## 2 · Open work
 

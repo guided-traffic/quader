@@ -281,8 +281,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// R-OCI-043, R-AUTH-049, R-AUTH-050, R-UI-284 and R-MAL-045; all P2): 1534 + 28.
 		// 1575 since the generic format's remote and virtual class are specified (F1 of block B: R-GENERIC-020 to R-GENERIC-032,
 		// thirteen P1 requirements): 1562 + 13.
-		if len(m.Reqs) != 1575 || count[prioMVP] != 753 || count[prioP1] != 700 || count[prioP2] != 121 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1575 (753, 700, 121)",
+		// 1576 since a generic remote reaches private addresses only with an administrator's flag (R-GENERIC-033, the owner's
+		// answer Q-GENERIC-40, P1): 1575 + 1.
+		if len(m.Reqs) != 1576 || count[prioMVP] != 753 || count[prioP1] != 701 || count[prioP2] != 121 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1576 (753, 701, 121)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})
