@@ -2,7 +2,7 @@ The registry answers in the error format of the distribution specification: `{"e
 
 | Answer | Cause and remedy |
 |---|---|
-| `x509: certificate signed by unknown authority` | The client does not trust the certificate of the Quader host. Install the CA certificate for the host (see the section on pointing the client at the repository). |
+| `x509: certificate signed by unknown authority` | The client does not trust the certificate of the Quader host. Install the CA certificate for the host (see the section on signing the client in). |
 | `401` `UNAUTHORIZED` | No credential, an expired or revoked token, or a registry token that lacks the action. Log in again; a `401` with `error="insufficient_scope"` makes the client fetch a new token on its own. |
 | `403` `DENIED` | The token is valid and may not do this: no permission to deploy, to overwrite a moved tag or to delete, or the image name is owned by somebody else. |
 | `404` `NAME_UNKNOWN` | The project or repository does not exist, you may not see it, or the repository holds nothing of the image name. The answer is the same for all three on purpose. |

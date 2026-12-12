@@ -5132,6 +5132,8 @@ export const screens: readonly Screen[] = [
   // Install from chosen: the image repository distributed through dmz-berlin, its pull on the Bastion's host (Q-UI-1656).
   { id: 'setup-oci-bastion', path: `${P}/repositories/images/setup?client=docker&bastion=${seededBastion.name}`, kinds: all, de: true },
   { id: 'setup-oci-remote', path: `${O}/repositories/docker-hub-remote/setup`, kinds: all },
+  // Helm's sign-in to the host, its pull and install by oci:// and its push, and its own sections of the guide opened (R-OCI-042).
+  { id: 'setup-oci-helm', path: `${P}/repositories/images/setup?client=helm`, kinds: ['power'], walk: explained, de: true },
   // The clients of models (R-OCI-050): Model Runner's sign-in to the host, its pull and its push of a GGUF; kit's pull and unpack.
   { id: 'setup-oci-model-runner', path: `${P}/repositories/images/setup?client=docker-model`, kinds: ['power'], de: true },
   { id: 'setup-oci-kit', path: `${P}/repositories/images/setup?client=kit`, kinds: ['power'] },

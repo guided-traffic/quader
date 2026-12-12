@@ -1233,10 +1233,12 @@ Priority: **P1** · Covers: PKG-DOCKER-011, PKG-DOCKER-013, PKG-DOCKER-015, PKG-
   `.RequiresAuth`, and the API drops the empty snippet (R-API-030), so Set up client starts at Install, at the Bastion and at the main
   installation's Set up client with a Bastion chosen ([Q-OCI-277](#q-oci-277--a-bastions-set-up-of-a-public-image-repository-has-no-login)).
   A repository a reader needs a token for keeps the login that sends it.
-- The guide (R-UI-049) covers every class and both clients with the required topics (kit check 8): what each class is, login,
+- The guide (R-UI-049) covers every class and every client with the required topics (kit check 8): what each class is, login,
   pull, push and multi-platform push, the Kubernetes secret, the Docker Engine mirror of a bound host, Docker Hub rate limits
   and why a remote of Docker Hub should be authenticated, and troubleshooting (`x509` without the CA, `denied` for a moved tag
-  without `overwrite`).
+  without `overwrite`). Helm's sections speak of charts and Helm's commands alone: the login to the host and Helm's own credential
+  file, the CA by `--ca-file`, pull and install by `oci://` with `--version`, and the push whose reference names no chart
+  ("Pull a chart", "Push a chart"); the models' are R-OCI-050.
 
 Acceptance criteria:
 
@@ -1245,6 +1247,14 @@ Acceptance criteria:
 - With `bastion=<name>` the set-up of a public OCI repository has no configure snippet for `docker`, `podman` and `helm`, with and without a
   credential; a private repository's keeps the login with the token, and the main installation's own set-up of the public repository keeps
   the interactive login (`TestR_OCI_030_ABastionsSetUpOfAPublicRepositoryHasNoLogin`, unit, milliseconds).
+- The guide's sections for Docker, Podman and Helm, in every class, name that client's commands, and a section written for a client
+  names no command, path or flag of another (`TestR_OCI_030_TheGuideOfEachClientNamesItsCommandsAndNoOtherClients`, unit,
+  milliseconds).
+
+*Built on 2026-12-12:* Helm's own sections of the guide, `oci.helm.install` and `oci.helm.publish`
+([helm-install.md](../../../internal/formats/oci/guide/helm-install.md), [helm-publish.md](../../../internal/formats/oci/guide/helm-publish.md)),
+and Helm's branch of [configure.md](../../../internal/formats/oci/guide/configure.md); until then Helm read Podman's sign-in and the
+images' pull and push.
 
 *Built on 2026-11-27 (W40-P3):* the Bastion's case: `{{else if not .Bastion}}` of the configure templates of
 [setup.go](../../../internal/formats/oci/setup.go), `renderSnippets` of

@@ -24860,9 +24860,18 @@
         <target>Ein Image ziehen</target>
       </segment>
     </unit>
-    <unit id="guide.title.oci.models.install">
+    <unit id="guide.title.oci.helm.install">
       <notes>
         <note category="location">src/app/features/guides/guide-titles.ts:94</note>
+      </notes>
+      <segment>
+        <source>Pull a chart</source>
+        <target>Ein Chart ziehen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.oci.models.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:95</note>
       </notes>
       <segment>
         <source>Pull a model</source>
@@ -24871,16 +24880,25 @@
     </unit>
     <unit id="guide.title.oci.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:95</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:96</note>
       </notes>
       <segment>
         <source>Push an image</source>
         <target>Ein Image pushen</target>
       </segment>
     </unit>
+    <unit id="guide.title.oci.helm.publish">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:97</note>
+      </notes>
+      <segment>
+        <source>Push a chart</source>
+        <target>Ein Chart pushen</target>
+      </segment>
+    </unit>
     <unit id="guide.title.oci.models.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:96</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:98</note>
       </notes>
       <segment>
         <source>Push a model</source>
@@ -24889,7 +24907,7 @@
     </unit>
     <unit id="guide.title.oci.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:97</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:99</note>
       </notes>
       <segment>
         <source>Delete tags, images and layers</source>
@@ -24898,7 +24916,7 @@
     </unit>
     <unit id="guide.title.oci.endpoint">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:98</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:100</note>
       </notes>
       <segment>
         <source>On this endpoint</source>
@@ -24907,7 +24925,7 @@
     </unit>
     <unit id="guide.title.oci.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:99</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:101</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24916,7 +24934,7 @@
     </unit>
     <unit id="guide.title.terraform.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:101</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:103</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -24925,7 +24943,7 @@
     </unit>
     <unit id="guide.title.terraform.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:102</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:104</note>
       </notes>
       <segment>
         <source>Name the registry&apos;s host in an address</source>
@@ -24934,7 +24952,7 @@
     </unit>
     <unit id="guide.title.terraform.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:103</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:105</note>
       </notes>
       <segment>
         <source>Give Terraform a token</source>
@@ -24943,7 +24961,7 @@
     </unit>
     <unit id="guide.title.terraform.authenticate-tofu">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:104</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
       </notes>
       <segment>
         <source>Give OpenTofu a token</source>
@@ -24952,7 +24970,7 @@
     </unit>
     <unit id="guide.title.terraform.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:105</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
       </notes>
       <segment>
         <source>Install a module or a provider</source>
@@ -24961,7 +24979,7 @@
     </unit>
     <unit id="guide.title.terraform.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
       </notes>
       <segment>
         <source>Publish a module or a provider</source>
@@ -24970,7 +24988,7 @@
     </unit>
     <unit id="guide.title.terraform.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:109</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24979,7 +24997,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:110</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -24988,7 +25006,7 @@
     </unit>
     <unit id="guide.title.terraform.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:109</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:111</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -24997,7 +25015,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:110</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:112</note>
       </notes>
       <segment>
         <source>Point the clients at the mirror</source>
@@ -25006,7 +25024,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:111</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:113</note>
       </notes>
       <segment>
         <source>Give the client a token</source>
@@ -25015,7 +25033,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:112</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:114</note>
       </notes>
       <segment>
         <source>Install a provider</source>
@@ -25024,7 +25042,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:113</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:115</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -25033,7 +25051,7 @@
     </unit>
     <unit id="guide.title.huggingface.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:115</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:117</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -25042,7 +25060,7 @@
     </unit>
     <unit id="guide.title.huggingface.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:116</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:118</note>
       </notes>
       <segment>
         <source>Point the clients at Quader</source>
@@ -25051,7 +25069,7 @@
     </unit>
     <unit id="guide.title.huggingface.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:117</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:119</note>
       </notes>
       <segment>
         <source>Sign the clients in</source>
@@ -25060,7 +25078,7 @@
     </unit>
     <unit id="guide.title.huggingface.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:118</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:120</note>
       </notes>
       <segment>
         <source>Download a model</source>
@@ -25069,7 +25087,7 @@
     </unit>
     <unit id="guide.title.huggingface.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:119</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:121</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -25078,7 +25096,7 @@
     </unit>
     <unit id="guide.title.ollama.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:121</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:123</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -25087,7 +25105,7 @@
     </unit>
     <unit id="guide.title.ollama.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:122</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:124</note>
       </notes>
       <segment>
         <source>Name the registry&apos;s host in a model&apos;s name</source>
@@ -25096,7 +25114,7 @@
     </unit>
     <unit id="guide.title.ollama.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:123</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:125</note>
       </notes>
       <segment>
         <source>Register the Ollama server&apos;s key</source>
@@ -25105,7 +25123,7 @@
     </unit>
     <unit id="guide.title.ollama.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:124</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:126</note>
       </notes>
       <segment>
         <source>Pull a model</source>
@@ -25114,7 +25132,7 @@
     </unit>
     <unit id="guide.title.ollama.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:125</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:127</note>
       </notes>
       <segment>
         <source>Push a model</source>
@@ -25123,7 +25141,7 @@
     </unit>
     <unit id="guide.title.ollama.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:126</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:128</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>

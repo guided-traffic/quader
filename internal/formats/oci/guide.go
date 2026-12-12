@@ -12,32 +12,37 @@ import (
 var guideFiles embed.FS
 
 // Guide is the guide of the OCI format (R-OCI-030, api-and-ui.md R-UI-049): what a local, a remote and a virtual repository is, and how
-// the Docker CLI and Podman sign in, pull, push (a multi-platform image too), delete, how the four clients of models do (R-OCI-050),
-// and what the Kubernetes image pull secret is, what
+// the Docker CLI and Podman sign in, pull, push (a multi-platform image too), delete, how Helm signs in, pulls and pushes a chart
+// (R-OCI-042), how the four clients of models do (R-OCI-050), and what the Kubernetes image pull secret is, what
 // the Docker Engine mirror of a bound host changes, why a Docker Hub remote should be authenticated, and what each answer of the
-// registry means. Every statement describes quader as the requirements define it; guide_test.go pins the facts the text names to the code.
+// registry means. Every statement describes quader as the requirements define it; guide_test.go holds each client's sections to its
+// own commands.
 func (f *Format) Guide() []formats.GuideSection {
 	return supportedOnly(f.Descriptor(), guideSections())
 }
 
-// guideSections are all the sections, written for every class the format will have. The sections of signing in, pulling and pushing
-// are written once for the clients of images (Docker, Podman, Helm) and once for the clients of models, whose part "Models" says
-// which packaging each reads (R-OCI-050).
+// guideSections are all the sections, written for every class the format will have. Signing in is written once for the clients of
+// images and charts (Docker, Podman, Helm) and once for the clients of models, whose part "Models" says which packaging each reads
+// (R-OCI-050); pulling and pushing once for the clients of images, once for Helm, whose charts have no platforms and whose push names
+// no chart (R-OCI-042), and once for the clients of models.
 func guideSections() []formats.GuideSection {
 	local, remote, virtual := []formats.Class{formats.Local}, []formats.Class{formats.Remote}, []formats.Class{formats.Virtual}
 	writable := []formats.Class{formats.Local, formats.Virtual}
-	images, models := []string{ClientDocker, ClientPodman, ClientHelm}, ModelClients()
+	images, helm, models := []string{ClientDocker, ClientPodman}, []string{ClientHelm}, ModelClients()
+	signIn := []string{ClientDocker, ClientPodman, ClientHelm}
 	return []formats.GuideSection{
 		{ID: "oci.local.what", Topic: formats.GuideWhat, Title: "What a local repository is", Classes: local, Markdown: guideText("what-local")},
 		{ID: "oci.remote.what", Topic: formats.GuideWhat, Title: "What a remote repository is", Classes: remote, Markdown: guideText("what-remote")},
 		{ID: "oci.virtual.what", Topic: formats.GuideWhat, Title: "What a virtual repository is", Classes: virtual, Markdown: guideText("what-virtual")},
 		{ID: "oci.models", Topic: formats.GuideWhat, Title: "Models", Clients: models, Markdown: guideText("models")},
-		{ID: "oci.configure", Topic: formats.GuideConfigure, Title: "Sign the client in", Clients: images, Markdown: guideText("configure")},
+		{ID: "oci.configure", Topic: formats.GuideConfigure, Title: "Sign the client in", Clients: signIn, Markdown: guideText("configure")},
 		{ID: "oci.models.configure", Topic: formats.GuideConfigure, Title: "Sign the client in", Clients: models, Markdown: guideText("models-configure")},
 		{ID: "oci.authenticate", Topic: formats.GuideAuthenticate, Title: "Which credential the client sends", Markdown: guideText("authenticate")},
 		{ID: "oci.install", Topic: formats.GuideInstall, Title: "Pull an image", Clients: images, Markdown: guideText("install")},
+		{ID: "oci.helm.install", Topic: formats.GuideInstall, Title: "Pull a chart", Clients: helm, Markdown: guideText("helm-install")},
 		{ID: "oci.models.install", Topic: formats.GuideInstall, Title: "Pull a model", Clients: models, Markdown: guideText("models-install")},
 		{ID: "oci.publish", Topic: formats.GuidePublish, Title: "Push an image", Classes: writable, Clients: images, Markdown: guideText("publish")},
+		{ID: "oci.helm.publish", Topic: formats.GuidePublish, Title: "Push a chart", Classes: writable, Clients: helm, Markdown: guideText("helm-publish")},
 		{ID: "oci.models.publish", Topic: formats.GuidePublish, Title: "Push a model", Classes: writable, Clients: models, Markdown: guideText("models-publish")},
 		{ID: "oci.maintain", Topic: formats.GuideMaintain, Title: "Delete tags, images and layers", Classes: local, Markdown: guideText("maintain")},
 		{ID: "oci.endpoint", Topic: formats.GuideEndpoint, Title: "On this endpoint", Markdown: guideText("endpoint")},

@@ -1,4 +1,4 @@
-A local repository holds the images and other OCI content your teams push{{if .Repository}} to `{{.Repository}}`{{end}}. One repository serves Docker images and OCI artifacts alike: Quader stores every manifest exactly as it was pushed and answers a pull with the same bytes, so the digest your client prints is the digest it verifies later. The repository speaks the OCI distribution API, which is a superset of the Docker registry API, so the Docker CLI, Buildx, Podman and Kubernetes all use it the same way.
+A local repository holds the images and other OCI content your teams push{{if .Repository}} to `{{.Repository}}`{{end}}. One repository serves Docker images and OCI artifacts alike: Quader stores every manifest exactly as it was pushed and answers a pull with the same bytes, so the digest your client prints is the digest it verifies later. The repository speaks the OCI distribution API, which is a superset of the Docker registry API, so the Docker CLI, Buildx, Podman, Helm and Kubernetes all use it the same way.
 
 ### Names and references
 
