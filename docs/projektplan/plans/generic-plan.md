@@ -1,13 +1,13 @@
 # Generic files F1 · the remote and the virtual class
 
-> **State (2026-12-12):** in work since 2026-12-12: GN-2; GN-P2, GN-P1, GN-P5, GN-P3, GN-1, GN-P6, GN-P7 and GN-P4 landed on 2026-12-12; GN-P4b holds what GN-P4 could not do before GN-1 had landed. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
+> **State (2026-12-12):** in work since 2026-12-12: GN-P4b; GN-P2, GN-P1, GN-P5, GN-P3, GN-1, GN-P6, GN-P7, GN-P4 and GN-2 landed on 2026-12-12; GN-P4b holds what GN-P4 could not do before GN-1 had landed. Specified in this change: [formats/generic.md](../../spec/formats/generic.md) (R-GENERIC-009
 > and R-GENERIC-010 rewritten, R-GENERIC-020 to R-GENERIC-033, Q-GENERIC-20 to Q-GENERIC-35, Q-GENERIC-40 to Q-GENERIC-42 (the owner's answers), H-3230 to H-3233) and the platform work F1
 > needs on the owning pages: Q-ARCH-1172 and R-ARCH-005's table ([architecture.md](../../spec/architecture.md)); Q-REPO-543 to Q-REPO-546
 > and R-REPO-017, R-REPO-019, R-REPO-021, R-REPO-024, R-REPO-065 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md));
 > Q-STOR-719, H-3234 and R-STOR-007, R-STOR-012, R-STOR-017 ([storage.md](../../spec/storage.md)); R-CUR-001 and R-CUR-007
 > ([remote-curation.md](../../spec/remote-curation.md)); Q-UI-2009 to Q-UI-2012, R-UI-022 and R-UI-082
 > ([api-and-ui.md](../../spec/api-and-ui.md)); R-OPS-049's and R-SIG-026's rows; ADR-410 ([decisions.md](../../decisions.md)). Nine
-> packages, GN-P7 and GN-P4b, eight landed, one in work. The owner answered both questions on 2026-12-12. A package that lands is deleted here in the same
+> packages, GN-P7 and GN-P4b, nine landed, one in work. The owner answered both questions on 2026-12-12. A package that lands is deleted here in the same
 > commit.
 
 Written by the development agent on 2026-12-12 against `main` at `fe41e9ebc`, with LF-2's staged-fill bounds read on the branch `land-lf42`
@@ -70,8 +70,7 @@ flowchart TB
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
 | GN-P4b | What GN-P4 left for after GN-1 (GN-P4's report): kit check 23 leaves the exemption GN-1 gave it in `remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go), so the generic format's remote must pass its path variant; `delivery.examineOnRequest`, `examinedRetentionDays` and `mirror.include` answer `422 not_applicable` for a remote without package names, `examineOnRequest`'s default becoming the format's own (`validate_remote.go`); the area `genericremote` holds the path-rule case of R-GENERIC-024 and one case of the `422` for a package rule, a request and a download ahead on a real generic remote | R-CUR-001, R-GENERIC-024, R-GENERIC-009's table | `internal/formats/formattest/kit.go`, `internal/repository/validate_remote.go`, `internal/repository/validate_mirror.go`, `test/integration/genericremote/` | unit (`repository`) +0.1 s; kit +0.1 s; integration `genericremote` +1 s | 1 | — |
-| GN-2 | The virtual class: its handler, a checksum file from the serving member; the area `genericvirtual` with GN-P2's, GN-P3's and GN-P5's generic cases, the first with the warning a files virtual leaves out for an unprotected member (built by GN-P2, tested with no real format yet); a `HEAD` that starts the background download of a moving name not yet known asks the name first (GN-1's report: that download fails today with the "moved" error, a client's `GET` works); a folder asked without its trailing slash answers `301` to its listing when no member serves a file of that name but a member holds the folder (GN-P5's report: GN-P1's hand-over takes it as a file read); the item information through a virtual repository answers the serving member's item with `resolvedFrom`, for every format (R-STOR-016, GN-P5's report: it reads the virtual's own items today) | R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030, R-STOR-016's virtual part | `internal/formats/generic/` (`virtual.go`), `test/integration/genericvirtual/` | integration `genericvirtual` about 8 s, the same data and one npm tarball of a few hundred bytes; unit (`internal/files`) for the item information over fakes, +0.3 s | 4 | — |
-| GN-3 | Screens, setup and guide per class, the manual; the remote's `privateAddresses` in its advanced settings, read-only with a sentence for an Owner who may not set it (GN-P6's report) | R-GENERIC-031, R-UI-022, R-UI-082, Q-UI-2009 to Q-UI-2012 | `web/src/app/features/repositories/` (`repository-create.*`, `upstream-settings.ts`, `member-picker.ts`, `repository-delivery.ts`, `content/repository-files.ts`, `repository-detail.ts`), `internal/formats/generic/` (`setup.go`, `guide/`), `docs/manual/formats/files.md`, the render selection | web unit a few s; renders about 8 tests (about 1.3 runner-minutes); one shot pair of about 90 KB; Go unit `TestR_GENERIC_031_TheClientSetupPerClass` +0.5 s | 4 | GN-2 (virtual, the item information included), GN-P4b (the settings a remote without package names refuses) |
+| GN-3 | Screens, setup and guide per class, the manual of all three classes; the remote's `privateAddresses` in its advanced settings, read-only with a sentence for an Owner who may not set it (GN-P6's report); a generic virtual's member picker offers members of every format, where it offers the virtual's own format alone today (`virtual-members.ts`, `repository-create.ts`; GN-2's report); the guide's troubleshooting row of `405 no_deploy_target` (GN-2's report) | R-GENERIC-031, R-UI-022, R-UI-082, Q-UI-2009 to Q-UI-2012 | `web/src/app/features/repositories/` (`repository-create.*`, `upstream-settings.ts`, `member-picker.ts`, `repository-delivery.ts`, `content/repository-files.ts`, `repository-detail.ts`), `internal/formats/generic/` (`setup.go`, `guide/`), `docs/manual/formats/files.md`, the render selection | web unit a few s; renders about 8 tests (about 1.3 runner-minutes); one shot pair of about 90 KB; Go unit `TestR_GENERIC_031_TheClientSetupPerClass` +0.5 s | 4 | GN-P4b (the settings a remote without package names refuses) |
 
 F1: 29 builder-days [I], GN-P7 and GN-P4b included, GN-P6, the preset and the moving names included. At most four builders, and no two at once in the same file:
 
@@ -80,9 +79,9 @@ F1: 29 builder-days [I], GN-P7 and GN-P4b included, GN-P6, the preset and the mo
 | 1 | GN-P1, GN-P3 and GN-P7 (landed on 2026-12-12) | — |
 | 2 | GN-P2, GN-P5 and GN-P6 (landed on 2026-12-12) | — |
 | 3 | GN-P4 (landed on 2026-12-12); GN-P4b (1 day) | GN-3 after GN-P4b and GN-2 |
-| 4 | GN-1 (landed on 2026-12-12); GN-2 (to day 4) | — |
+| 4 | GN-1 and GN-2 (landed on 2026-12-12) | — |
 
-The longest chain left is GN-2 → GN-3, about 8 days; GN-P4b runs beside GN-2. GN-P1 to GN-P5 name no format: they hold a fixture format or an npm
+The longest chain left is GN-P4b → GN-3, about 5 days. GN-P1 to GN-P5 name no format: they hold a fixture format or an npm
 repository and run in no format's leg.
 
 ## The tests and what they cost in CI

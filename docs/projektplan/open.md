@@ -32,15 +32,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      its own), GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23), GN-P5 (a virtual's folder lists
      its members' folders merged), GN-P3 (a write through a virtual's `/files/` address is its deploy target's write), GN-1 (the
      remote class, the preset `github`, a name that moves), GN-P6 (private addresses only with an administrator's flag) and GN-P7
-     (every format answers `405 no_deploy_target` for a virtual without a target) and GN-P4 (a remote without package names is
-     narrowed by path sections, the upstream test tries one file). GN-2 (the virtual class) **in work** since 2026-12-12; GN-P4b
-     (what GN-P4 left for after GN-1) is next, GN-3 (screens) follows GN-2 and GN-P4b. The owner chose on 2026-12-12 that a generic remote
+     (every format answers `405 no_deploy_target` for a virtual without a target), GN-P4 (a remote without package names is
+     narrowed by path sections, the upstream test tries one file) and GN-2 (the virtual class over members of every format). GN-P4b
+     (what GN-P4 left for after GN-1) **in work** since 2026-12-12; GN-3 (screens) follows it. The owner chose on 2026-12-12 that a generic remote
      reaches private addresses only with an administrator's flag (Q-GENERIC-40), and that GitHub's release downloads are the
      format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
      and PEP 503, the leaves) landed on 2026-12-12; PY-P1 (artifacts named by their document) and PY-2 (the format and the local
      upload) **in work** since 2026-12-12, the others take the slots F1 frees.
      One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
+3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
+   lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
+   starts from the main checkout's cache, goimports runs as its own command, and the unit job starts its slowest packages first
+   (all landed on 2026-12-12). UT-1 (the heaviest unit tests made cheap, the top 15 of the unit job) **in work** since 2026-12-12.
 
 ## 2 · Open work
 
