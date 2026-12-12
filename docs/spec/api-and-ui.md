@@ -2788,7 +2788,7 @@ are shown, each with its own word.
 
 A **yanked** version is neither (PEP 592, [Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu);
 **built**: the state and the operation ([yank_api.go](../../internal/api/v1/yank_api.go)), the mark, the banner and the act
-([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)); no format yanks until PyPI's PY-3 of
+([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)); PyPI's versions are yanked since PY-3 of
 [pypi-plan.md](../projektplan/plans/pypi-plan.md)): it is found and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
 held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
 Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo's and RubyGems' when they come.
@@ -2862,7 +2862,7 @@ Acceptance criteria:
 - Unit (`internal/api/v1`, `TestR_API_085_TheFormatListSaysWhichFormatsYank`, milliseconds): `yanks` is the format's `Yanker`.
 - Web unit (`deprecation-mark.spec.ts`, `yank-dialog.spec.ts`, `package-version.spec.ts`,
   `package-list.spec.ts`): the marks, the dialogs, the banners, the acts and their refusal, the filter.
-- The renders `deprecation-*` and `yank-*` (`yank-*` with the format list and the version answered in the browser while no format yanks)
+- The renders `deprecation-*` and `yank-*` (`yank-*` with the format list and the version answered in the browser, since the seed holds no PyPI version)
   and `ui-states` of the dialogs and their refusal (light and dark, 390, 1,024 and 1,440 px, English and German).
 
 ### R-API-086 · A version's page lists the packages that depend on its package

@@ -7,7 +7,22 @@ package q
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const pyPIDeleteYank = `-- name: PyPIDeleteYank :execrows
+DELETE FROM pypi_yanks WHERE version_id = $1::bigint
+`
+
+// Unyanks a version.
+func (q *Queries) PyPIDeleteYank(ctx context.Context, versionID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, pyPIDeleteYank, versionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const pyPIFile = `-- name: PyPIFile :many
 
@@ -32,8 +47,9 @@ type PyPIFileRow struct {
 	State              string
 }
 
-// The statements of the PyPI data port (internal/formatdata/pypi; formats/pypi.md R-PYPI-009, R-PYPI-010): the row of a distribution
-// file an upload writes, the check of its name under the package's lock, its removal to the trash or to a tombstone and its restore. A
+// The statements of the PyPI data port (internal/formatdata/pypi; formats/pypi.md R-PYPI-006, R-PYPI-009, R-PYPI-010, R-PYPI-012): the
+// row of a distribution file an upload writes, the check of its name under the package's lock, its removal to the trash or to a
+// tombstone and its restore, the reads of the pages, and a version's yank (pypi_yanks, migration 00247). A
 // digest travels as bytea; the project is the normalized name and the version the canonical form, both built by the format.
 // The row of a file name, whatever its state: a deleted row is the name's tombstone.
 func (q *Queries) PyPIFile(ctx context.Context, arg PyPIFileParams) ([]PyPIFileRow, error) {
@@ -84,6 +100,93 @@ func (q *Queries) PyPILiveFiles(ctx context.Context, arg PyPILiveFilesParams) (i
 	return files, err
 }
 
+const pyPILiveFilesOfRepo = `-- name: PyPILiveFilesOfRepo :many
+SELECT project, filename
+FROM pypi_files
+WHERE repo_id = $1::bigint AND state = 'live'
+ORDER BY project, filename
+`
+
+type PyPILiveFilesOfRepoRow struct {
+	Project  string
+	Filename string
+}
+
+// Every live file of a repository by project, for the project list (R-PYPI-006): the list names a project with a file the caller may
+// read, so each file's path is decided.
+func (q *Queries) PyPILiveFilesOfRepo(ctx context.Context, repoID int64) ([]PyPILiveFilesOfRepoRow, error) {
+	rows, err := q.db.Query(ctx, pyPILiveFilesOfRepo, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PyPILiveFilesOfRepoRow{}
+	for rows.Next() {
+		var i PyPILiveFilesOfRepoRow
+		if err := rows.Scan(&i.Project, &i.Filename); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pyPIProjectFiles = `-- name: PyPIProjectFiles :many
+SELECT filename, version, kind, sha256, size, requires_python, core_metadata_sha256, uploaded_at
+FROM pypi_files
+WHERE repo_id = $1::bigint AND project = $2::text AND state = 'live'
+ORDER BY filename
+`
+
+type PyPIProjectFilesParams struct {
+	RepoID  int64
+	Project string
+}
+
+type PyPIProjectFilesRow struct {
+	Filename           string
+	Version            string
+	Kind               string
+	Sha256             []byte
+	Size               int64
+	RequiresPython     string
+	CoreMetadataSha256 []byte
+	UploadedAt         pgtype.Timestamptz
+}
+
+// The live files of a project with what its page lists of each (R-PYPI-006, R-PYPI-007).
+func (q *Queries) PyPIProjectFiles(ctx context.Context, arg PyPIProjectFilesParams) ([]PyPIProjectFilesRow, error) {
+	rows, err := q.db.Query(ctx, pyPIProjectFiles, arg.RepoID, arg.Project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PyPIProjectFilesRow{}
+	for rows.Next() {
+		var i PyPIProjectFilesRow
+		if err := rows.Scan(
+			&i.Filename,
+			&i.Version,
+			&i.Kind,
+			&i.Sha256,
+			&i.Size,
+			&i.RequiresPython,
+			&i.CoreMetadataSha256,
+			&i.UploadedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pyPIPutFile = `-- name: PyPIPutFile :exec
 INSERT INTO pypi_files (repo_id, project, filename, version, kind, sha256, size, requires_python, core_metadata_sha256)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
@@ -120,6 +223,22 @@ func (q *Queries) PyPIPutFile(ctx context.Context, arg PyPIPutFileParams) error 
 		arg.RequiresPython,
 		arg.CoreMetadataSha256,
 	)
+	return err
+}
+
+const pyPIPutYank = `-- name: PyPIPutYank :exec
+INSERT INTO pypi_yanks (version_id, reason) VALUES ($1::bigint, $2::text)
+ON CONFLICT (version_id) DO UPDATE SET reason = EXCLUDED.reason, yanked_at = now()
+`
+
+type PyPIPutYankParams struct {
+	VersionID int64
+	Reason    string
+}
+
+// Yanks a version or changes its reason.
+func (q *Queries) PyPIPutYank(ctx context.Context, arg PyPIPutYankParams) error {
+	_, err := q.db.Exec(ctx, pyPIPutYank, arg.VersionID, arg.Reason)
 	return err
 }
 
@@ -229,6 +348,61 @@ func (q *Queries) PyPIStoredVersions(ctx context.Context, arg PyPIStoredVersions
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pyPIYank = `-- name: PyPIYank :many
+SELECT reason FROM pypi_yanks WHERE version_id = $1::bigint
+`
+
+// The yank of a version, none when it is not yanked.
+func (q *Queries) PyPIYank(ctx context.Context, versionID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, pyPIYank, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var reason string
+		if err := rows.Scan(&reason); err != nil {
+			return nil, err
+		}
+		items = append(items, reason)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pyPIYanks = `-- name: PyPIYanks :many
+SELECT version_id, reason FROM pypi_yanks WHERE version_id = ANY($1::bigint[])
+`
+
+type PyPIYanksRow struct {
+	VersionID int64
+	Reason    string
+}
+
+// The yanks of versions by their rows, for the pages and the package screens.
+func (q *Queries) PyPIYanks(ctx context.Context, versionIds []int64) ([]PyPIYanksRow, error) {
+	rows, err := q.db.Query(ctx, pyPIYanks, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PyPIYanksRow{}
+	for rows.Next() {
+		var i PyPIYanksRow
+		if err := rows.Scan(&i.VersionID, &i.Reason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

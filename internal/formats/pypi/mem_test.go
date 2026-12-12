@@ -16,23 +16,30 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 )
 
-// twin is the in-memory twin of the data port: the rows of pypi_files by project and file name, and the published events.
+// twin is the in-memory twin of the data port: the rows of pypi_files by project and file name, the yanks by version row, and the
+// published and yank events.
 type twin struct {
 	mu        sync.Mutex
 	files     map[[2]string]rows.File
 	order     []string
 	published []rows.Published
+	yanks     map[int64]string
+	yankLog   []rows.YankChange
+	clock     time.Time
 }
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{files: map[[2]string]rows.File{}} }
+func newTwin() *twin {
+	return &twin{files: map[[2]string]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
+}
 
 func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, project, filename string) (rows.File, bool, error) {
 	t.mu.Lock()
@@ -45,6 +52,8 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	f.State = rows.StateLive
+	t.clock = t.clock.Add(time.Second)
+	f.UploadedAt = t.clock
 	t.files[[2]string{f.Project, f.Filename}] = f
 	t.order = append(t.order, f.Project+"\x00"+f.Version)
 	return nil
@@ -112,6 +121,62 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	defer t.mu.Unlock()
 	t.published = append(t.published, p)
 	return nil
+}
+
+func (t *twin) ProjectFiles(_ context.Context, _ int64, project string) ([]rows.File, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.File
+	for _, f := range t.files {
+		if f.Project == project && f.State == rows.StateLive {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.File) int { return strings.Compare(a.Filename, b.Filename) })
+	return out, nil
+}
+
+func (t *twin) LiveFilesOfRepo(_ context.Context, _ int64) ([]rows.LiveFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.LiveFile
+	for _, f := range t.files {
+		if f.State == rows.StateLive {
+			out = append(out, rows.LiveFile{Project: f.Project, Filename: f.Filename})
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.LiveFile) int {
+		return strings.Compare(a.Project+"\x00"+a.Filename, b.Project+"\x00"+b.Filename)
+	})
+	return out, nil
+}
+
+func (t *twin) Yanks(_ context.Context, ids []int64) (map[int64]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int64]string{}
+	for _, id := range ids {
+		if r, ok := t.yanks[id]; ok {
+			out[id] = r
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	held, ok := t.yanks[c.VersionID]
+	switch {
+	case c.Yanked && ok && held == c.Reason, !c.Yanked && !ok:
+		return false, nil
+	case c.Yanked:
+		t.yanks[c.VersionID] = c.Reason
+	default:
+		delete(t.yanks, c.VersionID)
+	}
+	t.yankLog = append(t.yankLog, c)
+	return true, nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

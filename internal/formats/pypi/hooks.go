@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -172,19 +174,24 @@ func sortedProjects(m map[string][]removedFile) []string {
 }
 
 // OnItemsRemoved runs in the transaction that removed files of a repository (R-PYPI-010, R-PYPI-012): the delete of a file, a version or
-// a project through the items API, the package API or /files/, a move out of the repository, the purge of the trash. A removed file's
-// row becomes the tombstone of its name (or goes to the trash with it), a wheel takes its core metadata with it, and a version that keeps
-// no file goes with its last one. The package's revision is raised so the pages stop naming the file.
+// a project through the items API or /files/, a move out of the repository, the purge of the trash. A removed file's row becomes the
+// tombstone of its name (or goes to the trash with it), a wheel takes its core metadata with it, and a version that keeps no file goes
+// with its last one. The package's revision is raised so the pages stop naming the file. A wheel's core metadata removed while its wheel
+// stays is refused: the page would announce a file that answers 404 (R-PYPI-008).
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
 	}
 	groups := filesOf(e.Items)
-	if len(groups) == 0 {
+	orphans := companionsOf(e.Items, groups)
+	if len(groups) == 0 && len(orphans) == 0 {
 		return nil
 	}
 	st, err := portOf(e.Data)
 	if err != nil {
+		return err
+	}
+	if err := keepsItsWheel(ctx, st, tx, e.Repo.ID, orphans); err != nil {
 		return err
 	}
 	state, permanent := rows.StateDeleted, e.Reason != "trash"
@@ -221,6 +228,38 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		return nil
 	}
 	return e.Cascade(ctx, companions...)
+}
+
+// companionsOf picks the wheels' core metadata among an event's items whose wheel is not among its files.
+func companionsOf(items []formats.RemovedItem, files map[string][]removedFile) []removedFile {
+	var out []removedFile
+	for _, it := range items {
+		d, ok := metadataOf(it.Item.Path)
+		if !ok {
+			continue
+		}
+		wheel := pathBase(strings.TrimSuffix(it.Item.Path, suffixMetadata))
+		if !slices.ContainsFunc(files[d.Project], func(r removedFile) bool { return r.filename == wheel }) {
+			out = append(out, removedFile{project: d.Project, filename: wheel, wheel: true})
+		}
+	}
+	return out
+}
+
+// keepsItsWheel refuses the removal of a wheel's core metadata whose wheel is still live; one whose wheel went before it (the cascade of
+// the wheel's removal) passes.
+func keepsItsWheel(ctx context.Context, st Store, tx formats.Tx, repoID int64, wheels []removedFile) error {
+	for _, w := range wheels {
+		row, found, err := st.File(ctx, tx, repoID, w.project, w.filename)
+		if err != nil {
+			return err
+		}
+		if found && row.State == rows.StateLive {
+			return errs.E(errs.Conflict, errs.CodeConflict, "The core metadata of "+w.filename+" goes with its wheel; delete the wheel, and it "+
+				"goes with it.")
+		}
+	}
+	return nil
 }
 
 // dropEmptyVersion removes the version of a removed file when it keeps no live file.

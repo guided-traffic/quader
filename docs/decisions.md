@@ -14999,10 +14999,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-25 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+27 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 25 questions</summary>
+<summary>Q-PYPI: 27 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15031,6 +15031,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-23](spec/formats/pypi.md#q-pypi-23--a-source-distributions-file-name-is-split-at-its-last-hyphen-or-after-the-projects-name-when-it-is-known) | A source distribution's file name is split at its last hyphen, or after the project's name when it is known | Decided by the development agent on 2026-12-12 | (a) Without the project the last hyphen, as the packaging project's `parse_sdist_filename`; for a project after its name, as pip | — |
 | [Q-PYPI-24](spec/formats/pypi.md#q-pypi-24--the-forms-digests-are-compared-with-the-spools-after-the-part-and-an-md5-is-read-in-hex-or-base64) | The form's digests are compared with the spool's after the part, and an MD5 is read in hex or base64 | Decided by the development agent on 2026-12-12 | (a) Spool the part, then compare the announced digests with the spool's before the archive is read; take an MD5 in either form, told apart by its length | — |
 | [Q-PYPI-25](spec/formats/pypi.md#q-pypi-25--the-screen-uploads-a-distribution-through-files) | The screen uploads a distribution through `/files/` | Decided by the development agent on 2026-12-12 | (a) The screen puts the file below `/files/`, which runs the format's deploy | — |
+| [Q-PYPI-27](spec/formats/pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A wheel's core metadata is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-12 | (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel | — |
+| [Q-PYPI-28](spec/formats/pypi.md#q-pypi-28--a-local-repositorys-files-are-private-immutable-its-pages-private-and-revalidated) | A local repository's files are `private, immutable`, its pages `private` and revalidated | Decided by the development agent on 2026-12-12 | (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. | — |
 
 </details>
 

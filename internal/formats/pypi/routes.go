@@ -209,12 +209,6 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 	return formats.Path{Path: dirSimple + "/" + name, Folder: true}, true
 }
 
-// handlePages answers the project list and a project's page: 501 until they are built (R-PYPI-006).
-func (f *Format) handlePages(context.Context, *formats.Request, http.ResponseWriter) error {
-	return errs.E(errs.NotImplemented, errs.CodeNotImplemented,
-		"The pages of the simple index are not served by this build of Quader yet; a file is read at packages/<project>/<file>.")
-}
-
 // handleRedirect answers 301 to the page of the normalized name, relative to the request's own path, as pypi.org does (R-PYPI-002):
 // `simple` to `simple/`, `simple/<name>` to `<project>/`, `simple/<Name>/` to `../<project>/`. The redirect names the project, so it is
 // decided as a read of its page: a caller who may not read the project learns nothing of its spelling.
@@ -244,7 +238,8 @@ func (f *Format) handleRedirect(ctx context.Context, rq *formats.Request, w http
 }
 
 // handleFile answers GET and HEAD of a stored distribution file or a wheel's core metadata from the item store, with the platform's
-// content headers, validators and ranges (R-PYPI-008). A name the repository does not hold is 404.
+// content headers, validators and ranges, and the Cache-Control of immutable content (R-PYPI-008). A name the repository does not hold is
+// 404.
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	project, file := rq.Params.Get(paramProject), rq.Params.Get(paramFile)
 	d, err := dist.ParseFor(file, project)
@@ -266,7 +261,7 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if !found || it.Folder {
 		return notFound(file)
 	}
-	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
+	return rq.Host.Items().Serve(ctx, rq, immutableWriter{w}, it, formats.ServeStored)
 }
 
 func notFound(file string) error {

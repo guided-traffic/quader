@@ -1,6 +1,8 @@
-// Package rows holds the values that cross the PyPI format's data port (formats/pypi.md R-PYPI-009, R-PYPI-010): the format
+// Package rows holds the values that cross the PyPI format's data port (formats/pypi.md R-PYPI-009, R-PYPI-010, R-PYPI-012): the format
 // (internal/formats/pypi) and its data port (internal/formatdata/pypi) both import it, and it imports nothing of either. It is a leaf.
 package rows
+
+import "time"
 
 // The kinds of a distribution file (the column pypi_files.kind).
 const (
@@ -32,6 +34,24 @@ type File struct {
 	CoreMetadata *[32]byte
 	// State is StateLive, StateTrashed or StateDeleted; a write records StateLive.
 	State string
+	// UploadedAt is when the file was stored, read for the pages (R-PYPI-007); a write sets it to the transaction's time.
+	UploadedAt time.Time
+}
+
+// LiveFile is a live file of a repository as the project list reads it: its project and its name.
+type LiveFile struct{ Project, Filename string }
+
+// YankChange is a change of a version's yank (R-PYPI-012): the version row, what the audit event names, and the yank to hold
+// afterwards, Yanked false to unyank.
+type YankChange struct {
+	VersionID int64
+	RepoKey   string
+	Project   string
+	Version   string
+	Yanked    bool
+	// Reason is the publisher's reason, "" for none.
+	Reason string
+	Actor  string
 }
 
 // Published is the event package.published of an upload that stored a file (R-PYPI-009): the file, the auto claim's outcome and the

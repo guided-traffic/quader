@@ -1,6 +1,6 @@
-// Package pypi is the data port of the PyPI format (Q-ARCH-193, formats/pypi.md R-PYPI-009, R-PYPI-010): the statements on pypi_files
-// (internal/meta/postgres/queries/pypi.sql, migration 00246) behind the Store interface that internal/formats/pypi declares, and the
-// event package.published of an upload. The format runs no SQL; this package holds it, and the composition root binds one value per
+// Package pypi is the data port of the PyPI format (Q-ARCH-193, formats/pypi.md R-PYPI-006, R-PYPI-009, R-PYPI-010, R-PYPI-012): the
+// statements on pypi_files and pypi_yanks (internal/meta/postgres/queries/pypi.sql, migrations 00246 and 00247) behind the Store interface
+// that internal/formats/pypi declares, and the events package.published of an upload and package.metadata_changed of a yank. The format runs no SQL; this package holds it, and the composition root binds one value per
 // replica. The values that cross it are those of internal/formats/pypi/rows, a leaf.
 package pypi
 
@@ -21,15 +21,18 @@ import (
 
 // The table is data (R-BAK-004): a restore brings back the rows of the stored files with their items, and with them the tombstones of
 // the deleted names, so that a name stays taken across a restore (R-PYPI-010).
+// A yank goes with its version row (R-PYPI-012).
 func init() {
 	tables.Register("pypi_files", tables.Data, tables.Options{})
+	tables.Register("pypi_yanks", tables.Data, tables.Options{})
 }
 
 // Options configure [New].
 type Options struct {
 	// DB reads outside a transaction.
 	DB meta.Runner
-	// Recorder records package.published in the transaction of an upload; nil records none.
+	// Recorder records package.published in the transaction of an upload and package.metadata_changed in that of a yank; nil records
+	// none.
 	Recorder audit.Recorder
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
@@ -191,6 +194,97 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		return err
 	}
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Project, in.Actor, raw))
+}
+
+// ProjectFiles implements the port.
+func (s *Store) ProjectFiles(ctx context.Context, repoID int64, project string) ([]rows.File, error) {
+	var out []rows.File
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.PyPIProjectFiles(ctx, q.PyPIProjectFilesParams{RepoID: repoID, Project: project})
+		if err != nil {
+			return err
+		}
+		out = make([]rows.File, len(rs))
+		for i, r := range rs {
+			out[i] = rows.File{
+				RepoID: repoID, Project: project, Filename: r.Filename, Version: r.Version, Kind: r.Kind, SHA256: digest(r.Sha256),
+				Size: r.Size, RequiresPython: r.RequiresPython, State: rows.StateLive, UploadedAt: r.UploadedAt.Time.UTC(),
+			}
+			if len(r.CoreMetadataSha256) == 32 {
+				d := digest(r.CoreMetadataSha256)
+				out[i].CoreMetadata = &d
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// LiveFilesOfRepo implements the port.
+func (s *Store) LiveFilesOfRepo(ctx context.Context, repoID int64) ([]rows.LiveFile, error) {
+	var out []rows.LiveFile
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.PyPILiveFilesOfRepo(ctx, repoID)
+		if err != nil {
+			return err
+		}
+		out = make([]rows.LiveFile, len(rs))
+		for i, r := range rs {
+			out[i] = rows.LiveFile{Project: r.Project, Filename: r.Filename}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// Yanks implements the port.
+func (s *Store) Yanks(ctx context.Context, versionIDs []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(versionIDs) == 0 {
+		return out, nil
+	}
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.PyPIYanks(ctx, versionIDs)
+		for _, r := range rs {
+			out[r.VersionID] = r.Reason
+		}
+		return err
+	})
+	return out, err
+}
+
+// SetYank implements the port: the row of the version's yank and package.metadata_changed with the change yank (with the reason where
+// there is one) or unyank, in tx, which holds the package's lock.
+func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	held, err := qs.PyPIYank(ctx, c.VersionID)
+	if err != nil {
+		return false, err
+	}
+	details := map[string]any{"package": c.Project, "version": c.Version, "change": audit.ChangeUnyank}
+	switch {
+	case c.Yanked && len(held) == 1 && held[0] == c.Reason, !c.Yanked && len(held) == 0:
+		return false, nil
+	case c.Yanked:
+		details["change"] = audit.ChangeYank
+		if c.Reason != "" {
+			details["reason"] = c.Reason
+		}
+		err = qs.PyPIPutYank(ctx, q.PyPIPutYankParams{VersionID: c.VersionID, Reason: c.Reason})
+	default:
+		_, err = qs.PyPIDeleteYank(ctx, c.VersionID)
+	}
+	if err != nil || s.o.Recorder == nil {
+		return true, err
+	}
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Project, c.Actor, raw))
 }
 
 func (s *Store) event(ctx context.Context, typ, repoKey, project, actorID string, details []byte) audit.Event {

@@ -2,8 +2,8 @@
 
 The format `pypi` ([formats/pypi.md](../spec/formats/pypi.md)) is registered with the class `local`: a repository takes Twine's upload at
 its URL and a deploy through `/files/`, stores the file at `packages/<project>/<file>` with a wheel's core metadata beside it, and serves
-both. The pages of the simple index answer `501` until they are built; the remote and the virtual class, the clients' setup and the
-screens come later. Three leaves read a name, a version and a file name one way for the format, its data port and the grading of
+both, and its simple index in HTML or JSON as `Accept` asks; a version is yanked through the management API. The remote and the virtual
+class, the clients' setup and the screens come later. Three leaves read a name, a version and a file name one way for the format, its data port and the grading of
 `Requires-Python` (R-ARCH-003).
 
 ```mermaid
@@ -13,6 +13,9 @@ flowchart LR
   R --> P["publish: deploy, ownership,<br/>pypi_files under the name"]
   P --> C["Commit: the file and,<br/>for a wheel, &lt;file&gt;.metadata"]
   C --> H["hooks.go OnCommit: version row,<br/>properties, pypi_files, event"]
+  G["GET simple/&lt;project&gt;/"] --> L["handlers_local.go: pypi_files,<br/>read decision per path, yanks"]
+  L --> I["index: one model,<br/>Negotiate(Accept) → HTML or JSON"]
+  Y["PUT …/packages/&lt;project&gt;/yank"] --> K["yank.go: Host.Write,<br/>pypi_yanks, event, revision"]
 ```
 
 ## Files
@@ -20,11 +23,15 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [format.go](../../internal/formats/pypi/format.go) | The descriptor (R-PYPI-001), the name rule over `names`, `Inspect` of a file reached by a layout path, the error shape |
-| [routes.go](../../internal/formats/pypi/routes.go) | The route table and its matchers (R-PYPI-002), the canonical paths `FilePath` and `MetadataPath`, `Classify`, `PackageDocumentPath` (`simple/<project>/`), the redirect of a page's spelling, the read of a file |
+| [routes.go](../../internal/formats/pypi/routes.go) | The route table and its matchers (R-PYPI-002), the canonical paths `FilePath` and `MetadataPath`, `Classify`, `PackageDocumentPath` (`simple/<project>/`), the redirect of a page's spelling, the read of a file `immutable` |
+| [handlers_local.go](../../internal/formats/pypi/handlers_local.go) | A local repository's `simple/` and `simple/<project>/`: the model from the rows, filtered by the read decision, the yanks; `ETag`, `Vary`, `304`, `406`; the files' `Cache-Control` (R-PYPI-006, R-PYPI-008, Q-PYPI-28) |
+| [index/](../../internal/formats/pypi/index/index.go) | The page model and its two renderings, PEP 503 HTML and PEP 691 JSON at api-version 1.1; `Negotiate` by q-value (R-PYPI-006, R-PYPI-007); golden pages in `testdata/` (leaf) |
+| [yank.go](../../internal/formats/pypi/yank.go) | `Yanker`: a version's yank and its reason in `pypi_yanks`, the event `package.metadata_changed` with `change` and `reason`, the revision (R-PYPI-012) |
+| [signatures.go](../../internal/formats/pypi/signatures.go), [bastion.go](../../internal/formats/pypi/bastion.go) | The declaration (no signature kept, every distribution attested, never a `.metadata`) and the Bastion's facts (R-PYPI-024) |
 | [upload.go](../../internal/formats/pypi/upload.go) | The multipart form within its bounds, the form's checks in the order of R-PYPI-009, `publish` (grants, ownership, once per file name, the shadowing check, the commit with the companion), `RawDeploy` and `ScreenPublish` (R-PYPI-011) |
-| [hooks.go](../../internal/formats/pypi/hooks.go) | `OnCommit`: the version keyed by `pep440.Canonical`, the claim of a first version, the properties, the row and the event; `OnItemsRemoved`: the row to its tombstone (or the trash), the version without a live file, the companion's cascade; `OnItemsRestored` |
-| [store.go](../../internal/formats/pypi/store.go) | `Store`, the data port, which [internal/formatdata/pypi](../../internal/formatdata/pypi/store.go) implements over [pypi.sql](../../internal/meta/postgres/queries/pypi.sql) and the table of migration 00246 |
-| [view.go](../../internal/formats/pypi/view.go) | The package screens' order (`pep440.CompareStrings`, `SortKey`), pre-releases, the stored versions of a local project |
+| [hooks.go](../../internal/formats/pypi/hooks.go) | `OnCommit`: the version keyed by `pep440.Canonical`, the claim of a first version, the properties, the row and the event; `OnItemsRemoved`: the row to its tombstone (or the trash), the version without a live file, the companion's cascade, the refusal of a companion removed without its wheel (Q-PYPI-27); `OnItemsRestored` |
+| [store.go](../../internal/formats/pypi/store.go) | `Store`, the data port, which [internal/formatdata/pypi](../../internal/formatdata/pypi/store.go) implements over [pypi.sql](../../internal/meta/postgres/queries/pypi.sql) and the tables of migrations 00246 and 00247 |
+| [view.go](../../internal/formats/pypi/view.go) | The package screens' order (`pep440.CompareStrings`, `SortKey`), pre-releases, the stored versions of a local project and their yanks |
 | [errors.go](../../internal/formats/pypi/errors.go), [text.go](../../internal/formats/pypi/text.go) | One line `<code>: <detail>` of text/plain with the Basic challenge on a `401` (Q-PYPI-19) |
 | [rows/rows.go](../../internal/formats/pypi/rows/rows.go) | The values that cross the data port: a file's row and its states, the event of an upload (leaf) |
 | [names/names.go](../../internal/formats/pypi/names/names.go) | A project name's rule and PEP 503's normalized name, `Foo.Bar` → `foo-bar` (R-PYPI-003, Q-PYPI-2) |
@@ -48,6 +55,10 @@ SHA-256 and size, `Requires-Python`, a wheel's core metadata digest, and the sta
 The upload checks the row before the commit and again under the package's lock in `OnCommit`, so two uploads of one name with different
 bytes cannot both pass. The table is data for a backup (`tables.Register`), and `upstream_repository_purge` deletes its rows.
 
+`pypi_yanks` holds one row per yanked version, keyed by the version row's id (`ON DELETE CASCADE`), with the reason (at most 512
+characters) and the time. An unyank deletes the row. The yank hangs on the version, not on a file, so a file trashed and restored keeps
+it; a version whose every file is trashed does not (H-3260). The table is data for a backup.
+
 ## A version's sort key
 
 `Precedence` writes one mark per phase; a lower mark sorts first, so the bytes order as packaging's comparison key does:
@@ -70,8 +81,9 @@ Measured on the development machine (`darwin/arm64`), package seconds of `go tes
 | Tier | Test | Data | Seconds |
 |---|---|---|---|
 | Unit, leaves | `pypi/names`, `pypi/pep440`, `pypi/dist`: the specifications' tables, the metadata reader over crafted archives (`TestR_PYPI_003_*` to `TestR_PYPI_005_*`) | strings; archives of a few hundred bytes built in the test | about 0.5 |
-| Unit and kit | `pypi`: `TestR_PYPI_001_Conformance` (the kit), `TestR_PYPI_002_*`, `TestR_PYPI_008_*` to `TestR_PYPI_011_*` over the in-memory host and a twin of the data port ([mem_test.go](../../internal/formats/pypi/mem_test.go)) | wheels and sdists of 300 to 600 bytes | about 0.45 |
-| Integration | [test/integration/pypilocal](../../test/integration/pypilocal/): the upload as Twine sends it, once per file name across a delete, one project per normalized name, the core metadata, the deploy through `/files/` | the same, five installations | 7 to 9 |
+| Unit | `pypi/index`: the negotiation table, the golden pages, a file's entry (`TestR_PYPI_006_*`, `TestR_PYPI_007_*`) | a model of three files; pages of a few hundred bytes | about 0.2 |
+| Unit and kit | `pypi`: `TestR_PYPI_001_Conformance` (the kit, with the yank's fixture), `TestR_PYPI_002_*`, `TestR_PYPI_006_*`, `TestR_PYPI_008_*` to `TestR_PYPI_012_*` over the in-memory host and a twin of the data port ([mem_test.go](../../internal/formats/pypi/mem_test.go)) | wheels and sdists of 300 to 600 bytes | about 0.5 |
+| Integration | [test/integration/pypilocal](../../test/integration/pypilocal/): the upload as Twine sends it, once per file name across a delete, one project per normalized name, the core metadata, the deploy through `/files/`; the pages, the yank and the deletes ([pages_test.go](../../test/integration/pypilocal/pages_test.go), one installation, about 5 s) | the same, six installations | about 14 |
 
 Agreement with the packaging project was measured once (formats/pypi.md Q-PYPI-23); it is no test. The format has no e2e leg until the
 set of its clients exists (R-PYPI-025); a change of its packages renders its screens and runs the reference client's leg.

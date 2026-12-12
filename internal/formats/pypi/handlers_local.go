@@ -1,0 +1,232 @@
+package pypi
+
+import (
+	"context"
+	"encoding/hex"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/pypi/index"
+	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+)
+
+// pageCacheControl is the Cache-Control of a page of a local repository (R-PYPI-006): the page is computed from the rows at each request,
+// so a client revalidates every time, which its ETag makes a 304; private, because the files a caller may read decide what it lists.
+const pageCacheControl = "private, max-age=0, must-revalidate"
+
+// fileCacheControl is the Cache-Control of a distribution file and of a wheel's core metadata (R-PYPI-008): a file name is published
+// once (R-PYPI-010), so its bytes never change and a client keeps them for a year. Private, as npm's tarball and Debian's package file are:
+// whether the anonymous principal may read the file is a decision of the repository's policies, which a shared cache cannot follow.
+const fileCacheControl = "private, max-age=31536000, immutable"
+
+// pathsChunk bounds the paths one listing decision is asked for.
+const pathsChunk = 4096
+
+// handlePages answers the project list `simple/` and a project's page `simple/<project>/` of a local repository in the form the request
+// accepts (R-PYPI-006, Q-PYPI-4), computed from the rows at each request: a page names only the files the caller may read, carries a
+// strong ETag of its bytes and Vary: Accept, and answers 304 to its ETag.
+func (f *Format) handlePages(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class != formats.Local {
+		return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The pages of a "+string(rq.Repo.Class)+" PyPI repository are not served by this build of Quader yet.")
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	var model interface{ Render(index.Form) []byte }
+	if rq.Route.Name == routeIndexGet {
+		model, err = projectList(ctx, rq, st)
+	} else {
+		model, err = projectPage(ctx, rq, st, rq.Params.Get(paramProject))
+	}
+	if err != nil {
+		return err
+	}
+	form, contentType, ok := index.Negotiate(rq.Header.Get("Accept"))
+	if !ok {
+		return notAcceptable(w, rq)
+	}
+	body := model.Render(form)
+	etag := index.ETag(body)
+	h := w.Header()
+	h.Set("Vary", "Accept")
+	h.Set("ETag", etag)
+	h.Set("Cache-Control", pageCacheControl)
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	h.Set("Content-Type", contentType)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method != http.MethodHead {
+		_, err = w.Write(body)
+	}
+	return err
+}
+
+// projectList is the model of `simple/`: every project of the repository with a live file the caller may read, by normalized name.
+func projectList(ctx context.Context, rq *formats.Request, st Store) (index.List, error) {
+	files, err := st.LiveFilesOfRepo(ctx, rq.RepoRef().ID)
+	if err != nil {
+		return index.List{}, err
+	}
+	out := index.List{Projects: []string{}}
+	for len(files) > 0 {
+		chunk := files[:min(len(files), pathsChunk)]
+		files = files[len(chunk):]
+		paths := make([]string, len(chunk))
+		for i, lf := range chunk {
+			paths[i] = FilePath(lf.Project, lf.Filename)
+		}
+		allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
+		if err != nil {
+			return index.List{}, err
+		}
+		for i, lf := range chunk {
+			if allowed[i] && (len(out.Projects) == 0 || out.Projects[len(out.Projects)-1] != lf.Project) {
+				out.Projects = append(out.Projects, lf.Project)
+			}
+		}
+	}
+	return out, nil
+}
+
+// projectPage is the model of `simple/<project>/`: the project's live files the caller may read, ordered by version and file name, each
+// with its version's yank, and the versions they belong to. The page is decided as a read of the project; a project without a file the
+// caller may read is missing.
+func projectPage(ctx context.Context, rq *formats.Request, st Store, project string) (index.Page, error) {
+	target := formats.Target{Package: project, Path: dirSimple + "/" + project, Actions: []formats.Action{formats.ActionRead}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return index.Page{}, err
+	}
+	repo := rq.RepoRef()
+	files, err := st.ProjectFiles(ctx, repo.ID, project)
+	if err != nil {
+		return index.Page{}, err
+	}
+	paths := make([]string, len(files))
+	for i, r := range files {
+		paths[i] = FilePath(project, r.Filename)
+	}
+	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
+	if err != nil {
+		return index.Page{}, err
+	}
+	files = keep(files, allowed)
+	if len(files) == 0 {
+		return index.Page{}, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no project "+project+".")
+	}
+	yanks, display, err := versionFacts(ctx, rq, st, project)
+	if err != nil {
+		return index.Page{}, err
+	}
+	slices.SortFunc(files, func(a, b rows.File) int {
+		if c := pep440.CompareStrings(a.Version, b.Version); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Filename, b.Filename)
+	})
+	p := index.Page{Name: project, Files: make([]index.File, len(files))}
+	for i, r := range files {
+		e := index.File{
+			Filename: r.Filename, URL: index.FileURL(project, r.Filename), SHA256: hex.EncodeToString(r.SHA256[:]), Size: r.Size,
+			UploadTime: r.UploadedAt, RequiresPython: r.RequiresPython,
+		}
+		if r.CoreMetadata != nil {
+			e.CoreMetadata = hex.EncodeToString(r.CoreMetadata[:])
+		}
+		e.YankReason, e.Yanked = yanks[r.Version]
+		p.Files[i] = e
+		v := display[r.Version]
+		if v == "" {
+			v = r.Version
+		}
+		if !slices.Contains(p.Versions, v) {
+			p.Versions = append(p.Versions, v)
+		}
+	}
+	return p, nil
+}
+
+// versionFacts reads, by canonical version, the yanks of a project's versions and the spelling each version is shown by.
+func versionFacts(ctx context.Context, rq *formats.Request, st Store, project string) (yanks, display map[string]string, err error) {
+	versions, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), project)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := make([]int64, len(versions))
+	display = make(map[string]string, len(versions))
+	for i, v := range versions {
+		ids[i] = int64(v.ID)
+		display[v.Version] = v.DisplayVersion
+	}
+	byID, err := st.Yanks(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	yanks = map[string]string{}
+	for _, v := range versions {
+		if reason, ok := byID[int64(v.ID)]; ok {
+			yanks[v.Version] = reason
+		}
+	}
+	return yanks, display, nil
+}
+
+func keep(files []rows.File, allowed []bool) []rows.File {
+	out := files[:0]
+	for i, f := range files {
+		if allowed[i] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// notAcceptable answers a page request that accepts neither form with 406 in the format's one line (Q-PYPI-19).
+func notAcceptable(w http.ResponseWriter, rq *formats.Request) error {
+	body := "not_acceptable: The pages of the index are " + index.MediaJSON + ", " + index.MediaHTML + " and text/html; the request's " +
+		"Accept names none of them."
+	h := w.Header()
+	h.Set("Vary", "Accept")
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusNotAcceptable)
+	if rq.Method != http.MethodHead {
+		_, _ = w.Write([]byte(body))
+	}
+	return nil
+}
+
+// ifNoneMatch reports whether an If-None-Match header names the ETag, by the weak comparison of RFC 9110 section 13.1.2, or is "*".
+func ifNoneMatch(header, etag string) bool {
+	for _, c := range strings.Split(header, ",") {
+		c = strings.TrimSpace(c)
+		if c == "*" || strings.TrimPrefix(c, "W/") == etag {
+			return true
+		}
+	}
+	return false
+}
+
+// immutableWriter sets the Cache-Control of a distribution file and of a wheel's core metadata on the status line of an answer that
+// carries or validates it (R-PYPI-008): the core's serving sets the revalidation header of a stored file, which a file under its
+// name outgrows.
+type immutableWriter struct{ http.ResponseWriter }
+
+func (w immutableWriter) WriteHeader(code int) {
+	switch code {
+	case http.StatusOK, http.StatusPartialContent, http.StatusNotModified:
+		w.Header().Set("Cache-Control", fileCacheControl)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

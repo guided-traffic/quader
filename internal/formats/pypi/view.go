@@ -8,7 +8,7 @@ import (
 )
 
 // View is the format's part of the package screens (R-PYPI-004): a version row is keyed by its canonical form and ordered by PEP 440.
-// What the screens show of a version beyond the generic rows is R-PYPI-021's, not built yet.
+// A version's yank is read with the summary (R-PYPI-012); what else the screens show of a version is R-PYPI-021's, not built yet.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -50,7 +50,28 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 	return nil, nil
 }
 
-// Describe has nothing beyond the generic rows until R-PYPI-021 is built.
-func (viewAdapter) Describe(context.Context, formats.DataPorts, []formats.ViewVersion, formats.ViewFields, func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
-	return map[formats.VersionID]formats.ViewData{}, nil
+// Describe gives a version its yank, whatever fields are asked, so every list and the details mark it (R-PYPI-012, R-API-085); the facts R-PYPI-021 reads of a version are not read yet.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+	out := map[formats.VersionID]formats.ViewData{}
+	if len(vs) == 0 {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(vs))
+	for i, v := range vs {
+		ids[i] = int64(v.ID)
+	}
+	yanks, err := st.Yanks(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range vs {
+		if reason, ok := yanks[int64(v.ID)]; ok {
+			out[v.ID] = formats.ViewData{Yanked: &formats.Yank{Reason: reason}}
+		}
+	}
+	return out, nil
 }

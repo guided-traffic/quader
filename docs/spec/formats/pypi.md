@@ -1,7 +1,7 @@
 # PyPI package indexes
 
 Status: specified on 2026-12-12 for block B's F2; the rules of names, versions and file names are built (PY-1), the format with the class
-local and its upload (PY-2), the rest not. Every requirement names the package of
+local and its upload (PY-2), a local repository's index, yank and signature declaration (PY-3), the rest not. Every requirement names the package of
 [pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
 were read in the code at `b476004d3` (2026-12-12).
 
@@ -69,12 +69,11 @@ Priority: **P1** · Covers: PKG-PYPI-001
 
 Status: **Partly built** (PY-2): [format.go](../../../internal/formats/pypi/format.go) registers the format with the class `local`
 alone and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`,
-`VersionFetch`, the Bastion's error shape and `DataPort` of the table below; it implements `ItemsRestorer`, `RawDeployer` and
-`ScreenPublisher`. Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: the classes `remote` and
+`VersionFetch`, the Bastion's facts and `DataPort` of the table below; it implements `ItemsRestorer`, `RawDeployer`,
+`ScreenPublisher` and `Yanker` (PY-3). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: the classes `remote` and
 `virtual` with `upstreamPresets`, `probePath`, the periods, `priorityMembers`, `checksumAlwaysVerified`, `VersionCanon` (which the
 catalogue's test admits only with the class remote, R-CUR-006), `DownloadUnit`, `Probes` and `Catalogue` (PY-4, PY-5); `clients` (PY-7);
-`NotifyAreas`; and of the optional interfaces `RemovalLocker`, `VulnerabilityAdapter`, `VersionLiner`, `DependencyRanges` and `Yanker`
-(PY-3, PY-6).
+`NotifyAreas`; and of the optional interfaces `RemovalLocker`, `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (PY-6).
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -117,12 +116,12 @@ Acceptance criteria:
 ### R-PYPI-002 · The repository URL, the index and the files
 Priority: **P1** · Covers: PKG-PYPI-002, PKG-PYPI-004
 
-Status: **Partly built** (PY-2): [routes.go](../../../internal/formats/pypi/routes.go) declares the routes of the table and the
-redirect `pypi.project.redirect` (Volatile); the upload, the redirects and the reads of a file and of a core metadata file from their items
-are built, with the platform's `Cache-Control` instead of `immutable` (R-PYPI-008); `simple/` and `simple/<project>/` answer `501
-not_implemented` until their pages are built (PY-3). Unit `TestR_PYPI_002_TheRoutesMatchTheirPaths`,
-`TestR_PYPI_002_ASpellingIsRedirectedToThePageOfTheProject`; integration `pypilocal` (`TestR_PYPI_009_TheUploadAPI`,
-`TestR_PYPI_003_OneProjectPerNormalizedName`).
+Status: **Built** for the class local (PY-2, PY-3): [routes.go](../../../internal/formats/pypi/routes.go) declares the routes of the
+table and the redirect `pypi.project.redirect` (Volatile); the upload, the redirects, the pages
+([handlers_local.go](../../../internal/formats/pypi/handlers_local.go)) and the reads of a file and of a core metadata file from their
+items. A remote's and a virtual's pages answer `501 not_implemented` until PY-4 and PY-5. Unit
+`TestR_PYPI_002_TheRoutesMatchTheirPaths`, `TestR_PYPI_002_ASpellingIsRedirectedToThePageOfTheProject`; integration `pypilocal`
+(`TestR_PYPI_009_TheUploadAPI`, `TestR_PYPI_003_OneProjectPerNormalizedName`, `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`).
 
 | Method | Below `<repo>` | Route | Kind | Classes | Answer |
 |---|---|---|---|---|---|
@@ -251,7 +250,10 @@ Acceptance criteria:
 ### R-PYPI-006 · The project list and the project pages, in HTML and in JSON
 Priority: **P1** · Covers: PKG-PYPI-011, PKG-PYPI-012, PKG-PYPI-013, PKG-PYPI-014, PKG-PYPI-028
 
-Status: **Not built** (package PY-3; a remote's pages PY-4, a virtual's PY-5).
+Status: **Partly built** (PY-3): a local repository's list and pages, from the model and the negotiation of
+[index/](../../../internal/formats/pypi/index/index.go) and [handlers_local.go](../../../internal/formats/pypi/handlers_local.go); unit
+`TestR_PYPI_006_TheFormFollowsAccept`, `TestR_PYPI_006_PagesMatchTheirGoldenForms`, `TestR_PYPI_006_ThePagesOfALocalRepository`;
+integration `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`. Not built: a remote's pages (PY-4), a virtual's (PY-5).
 
 ```mermaid
 flowchart LR
@@ -264,9 +266,11 @@ flowchart LR
 
 - **One model, two forms** (Q-PYPI-4). A page is built from one model in every class: a local repository's rows, a remote's stored
   upstream page parsed (whichever form the upstream sent), a virtual repository's merge. The answer's form follows `Accept` with its
-  q-values: `application/vnd.pypi.simple.v1+json`, `application/vnd.pypi.simple.latest+json` and their `+html` and `text/html`. No
-  `Accept`, or `*/*`, answers HTML. A request that accepts none of them answers `406`. Every answer carries `Vary: Accept`, a strong
-  `ETag` of its bytes, and answers `304` to its `If-None-Match`.
+  q-values: `application/vnd.pypi.simple.v1+json`, `application/vnd.pypi.simple.latest+json` and their `+html` and `text/html`. The
+  highest q-value wins and a tie goes to HTML, so no `Accept`, `*/*` and `application/*` answer HTML; a `latest` type is answered as
+  `v1`. A request that accepts none of them answers `406 not_acceptable`. Every answer carries `Vary: Accept`, a strong `ETag` of its
+  bytes, and answers `304` to its `If-None-Match`. A local repository's page carries `Cache-Control: private, max-age=0,
+  must-revalidate` (Q-PYPI-28): it is computed at each request, so a client revalidates, which its `ETag` makes a `304`.
 - **The project list** `simple/` names every project of the repository with at least one file the caller may read: `<a href="six/">six</a>`,
   in JSON `{"meta": {"api-version": "1.1"}, "projects": [{"name": "six"}]}`. A remote's list is what it stored, never its upstream's
   (Q-PYPI-14).
@@ -288,7 +292,9 @@ Acceptance criteria:
 ### R-PYPI-007 · A file's entry: hashes, size, Python, yank and core metadata
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Not built** (package PY-3).
+Status: **Partly built** (PY-3): every fact of a local repository's file, `File` of
+[index.go](../../../internal/formats/pypi/index/index.go); unit `TestR_PYPI_007_AFilesEntry`. Not built: a remote's entries, from its
+upstream's page (PY-4).
 
 | Fact | HTML (`<a>`) | JSON (`files[]`) | From |
 |---|---|---|---|
@@ -311,17 +317,18 @@ Acceptance criteria:
 ### R-PYPI-008 · A file, and a wheel's core metadata beside it
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Partly built** (PY-2): a local repository writes the companion beside a wheel and none for an sdist, serves both from their
-items, and a delete of the wheel takes the companion ([hooks.go](../../../internal/formats/pypi/hooks.go)); unit
-`TestR_PYPI_008_AWheelsCoreMetadataIsStoredBesideIt`, integration `TestR_PYPI_008_AWheelsCoreMetadataBesideIt`. Not built: the header
-`Cache-Control: public, max-age=31536000, immutable` (the platform's header is sent, PY-3); the trash and the restore of a wheel take the
-companion through `ItemsRestorer` and the cascade, which only the kit drives while the platform has no trash; a remote's companion
-(PY-4). The download count of a `.metadata` read is held by the unit test's check that the companion is linked to no version, not by an
-integration case.
+Status: **Partly built** (PY-2, PY-3): a local repository writes the companion beside a wheel and none for an sdist, serves both from
+their items `immutable`, a delete of the wheel takes the companion and a delete of the companion alone is refused
+([hooks.go](../../../internal/formats/pypi/hooks.go)); unit `TestR_PYPI_008_AWheelsCoreMetadataIsStoredBesideIt`,
+`TestR_PYPI_008_AFileIsServedImmutable`, `TestR_PYPI_008_TheCoreMetadataGoesOnlyWithItsWheel`; integration
+`TestR_PYPI_008_AWheelsCoreMetadataBesideIt`, `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`. The trash and the restore of a wheel take
+the companion through `ItemsRestorer` and the cascade, which only the kit's change case and the unit test drive while the platform has no
+trash. Not built: a remote's companion (PY-4). The download count of a `.metadata` read is held by the unit test's check that the
+companion is linked to no version, not by an integration case.
 
 - **A file** is served from its item (R-STOR-015): `Content-Type: application/octet-stream`, `Content-Length`, a strong `ETag`,
-  `Repr-Digest`, `Range`, conditional requests, `Cache-Control: public, max-age=31536000, immutable` (a file never changes, R-PYPI-010).
-  The malware gate decides it (R-MAL-013).
+  `Repr-Digest`, `Range`, conditional requests, `Cache-Control: private, max-age=31536000, immutable` (a file never changes, R-PYPI-010;
+  private, Q-PYPI-28). The malware gate decides it (R-MAL-013).
 - **A wheel's core metadata** (PEP 658) is the `METADATA` of its `.dist-info`, byte for byte, served at `<file>.metadata` with the same
   headers. A local repository writes it as an item beside the wheel when the wheel is stored (as NuGet's `.nuspec` is, `commitNuspec` of
   [hooks.go](../../../internal/formats/nuget/hooks.go) [V]); a remote fetches it from the upstream when the upstream announced it, checked
@@ -330,7 +337,8 @@ integration case.
 - **The companion is no fetch of the version**: it is an item of the project's folder that is not linked to the version, so `FetchAnyFile`
   counts only the wheels and sdists (R-API-079). It goes with its wheel: a delete, a trash and a restore of the wheel take it
   (`ItemsEvent.Cascade` and `ItemsRestorer`, [hooks.go](../../../internal/formats/hooks.go) [V]). A raw write of a `.metadata` path is
-  refused: only the format writes it.
+  refused: only the format writes it. A delete of the companion while its wheel stays answers `409 conflict`; a delete of the project's
+  folder takes both (Q-PYPI-27).
 
 Acceptance criteria:
 
@@ -427,7 +435,12 @@ Acceptance criteria:
 ### R-PYPI-012 · Deleting, and yanking a version
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-3). The platform's state, operation, mark and act are built (R-API-085).
+Status: **Built** (PY-3) over the platform's state and operation (PY-P2, R-API-085): `Yank` of
+[yank.go](../../../internal/formats/pypi/yank.go) keeps a version's yank in `pypi_yanks` (migration 00247), the pages and the version's
+details show it; the kit's `YankFixture`; unit `TestR_PYPI_012_AYankIsShownOnThePagesAndInTheView`; integration
+`TestR_PYPI_006_TheReadsTheDeleteAndTheYank` (the yank by a holder of `deploy`, `403` for a reader, the details' `yanked`, the unyank, the delete
+of a version's last file, which takes the version and its companion, and of the project's folder). The `409` on a remote is the platform's, held by its operation's test; no PyPI remote
+exists to show it on before PY-4. The mark, the banner and the act on the screens are the platform's (R-API-085, Q-UI-2016).
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
@@ -706,7 +719,9 @@ Acceptance criteria:
 ### R-PYPI-024 · Signatures, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-3).
+Status: **Built** (PY-3): the declaration of [signatures.go](../../../internal/formats/pypi/signatures.go) and the facts of
+[bastion.go](../../../internal/formats/pypi/bastion.go); the kit `TestR_PYPI_001_Conformance` runs checks 12, 19, 21 and 25 over them,
+and `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification` over the declaration's row.
 
 - **Signatures** (R-SIG-022): the declaration names no kind, with the reason "Quader reads no PEP 740 attestation yet; pip and uv check
   none" (H-3251), and `Attests` "every wheel and source distribution": Quader's receipt attestation of each (R-SIG-044's row, through the
@@ -732,7 +747,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, PEP 440, file names and metadata, the pages and the negotiation, the hint, the snippets, the extractors; the kit's checks | strings and archives of a few hundred bytes built in the test | about 3 |
-| Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 8 |
+| Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-006, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 15 (14.4 measured with PY-3) |
 | Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, two host names), files of 300 bytes | about 8 |
 | Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 |
 | e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019) | one image with pip, uv, Poetry and Twine; two wheels and an sdist of a few hundred bytes built in the image; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
@@ -752,7 +767,8 @@ Made in this change: Q-REPO-552, R-REPO-043's paragraph of artifacts named by th
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1178 ([architecture.md](../architecture.md)); Q-UI-2016, Q-UI-2017
 and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md)); ADR-416 ([decisions.md](../../decisions.md)); the
 page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows (PY-P1
-and PY-P2, made); R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-002's and R-SIG-044's rows and R-MAL-016's row (PY-3); R-REPO-065's probe row,
+and PY-P2, made); R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (PY-3, made; R-SIG-002's row
+was made with this page); R-REPO-065's probe row,
 R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list (PY-6).
 
 ## Deferred
@@ -1056,14 +1072,15 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 A multipart form carries `sha256_digest` and `md5_digest` as fields that Twine writes before `content` and uv and Poetry may write after
 it [I]; the spool computes SHA-256 and MD5 of every byte it takes ([hooks.go](../../../internal/formats/hooks.go) `Digests` [V]). Twine
-writes the MD5 as a hexadecimal string (`hexdigest`) [I, not read in Twine's source in this change]; the upload API's documentation
-names URL-safe base64.
+up to 6.1 writes the MD5 as a hexadecimal string (`hashlib.md5().hexdigest()` in `twine/package.py` of 6.1.0), and from 6.2 sends no
+`md5_digest` at all (commit `88821f2780`, "remove MD5 hashing entirely", 2025-08-11), only `sha256_digest` and `blake2_256_digest` in hex
+[V-doc, Twine's source read on 2026-12-12]; the upload API's documentation names URL-safe base64.
 
 | Option | For | Against |
 |---|---|---|
 | (a) Spool the part, then compare the announced digests with the spool's before the archive is read; take an MD5 in either form, told apart by its length (chosen) | Works whatever order the fields come in; nothing is read of a file whose digest is wrong; Twine's and the documented form both pass | A wrong file is spooled whole before it is refused, within the repository's bounds |
 | (b) `IngestOptions.Expect` while streaming | Refuses at the last byte as the ingestion does for every format | Needs the digests before the part, which a client that writes them after it does not send |
-| (c) The MD5 in base64 only | The documentation's form | Refuses Twine's form if Twine sends hex [I] |
+| (c) The MD5 in base64 only | The documentation's form | Refuses the form of Twine up to 6.1, which sends hex |
 
 **Choice:** (a). **Applied in the spec:** R-PYPI-009.
 
@@ -1080,6 +1097,37 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (b) The screen posts the multipart form of R-PYPI-009 with the SHA-256 the browser computed | The client's own route | A second upload path in the browser for the same checks |
 
 **Choice:** (a). **Applied in the spec:** R-PYPI-011.
+
+### Q-PYPI-27 · A wheel's core metadata is an ordinary item, and a delete of it alone is refused
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+A delete of a folder refuses the whole subtree with `409 generated_item` when it holds an item Quader generated
+([storage.md](../storage.md) R-STOR-018 [V]), so a companion marked generated made `packages/<project>/` undeletable (measured in
+`pypilocal` on 2026-12-12). NuGet's `.nuspec` is marked so ([handlers_publish.go](../../../internal/formats/nuget/handlers_publish.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel (chosen) | A project's folder is deleted in one request; the wheel's delete still takes it (R-PYPI-008); a raw write of it is still refused | The malware gate and the signing job see it as an item: it is scanned (as R-PYPI-023 asks) and enumerated, and attested by no one (R-SIG-044) |
+| (b) Generated, as NuGet's `.nuspec` | The platform's mark of what Quader wrote | A project can be deleted only file by file |
+| (c) The platform's folder delete skips generated items whose source goes with them | Right for NuGet too | A change of the storage contract for every format, outside F2's package |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-008.
+
+### Q-PYPI-28 · A local repository's files are `private, immutable`, its pages `private` and revalidated
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+R-PYPI-008 named `public` for a file. Whether an anonymous caller may read a file is decided by the repository's visibility and rules at
+each request; npm's tarball and Debian's package file are served `private` for the same reason ([V] their handlers).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Files and `.metadata` `private, max-age=31536000, immutable`; pages `private, max-age=0, must-revalidate` (chosen) | No shared cache serves a private repository's file to a caller Quader would refuse; a client keeps a file for a year and revalidates a page with a `304` of no body | A shared cache in front of a public repository fetches again |
+| (b) Files `public, …, immutable` | pypi.org's header [V-live] | A proxy between a private repository and its readers keeps a file for everyone |
+| (c) Pages fresh for a period | Fewer requests | A local page is current after every upload and yank only if it is revalidated |
+
+**Choice:** (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. **Applied in the spec:** R-PYPI-006, R-PYPI-008.
 
 ## What this does not cover
 
@@ -1109,3 +1157,20 @@ project name someone registered upstream. A manual claim of the name (R-REPO-023
 Component: the local and remote classes. Subject: the client that installs an sdist, whose build backend runs code from the archive.
 Live for every sdist once PY-2 lands. Quader scans the archive for malware (R-MAL-013) and serves it; what `setup.py` or a build backend
 does on the client is outside what any index checks. What makes it real: a malicious sdist that the scanner's signatures do not know.
+
+### H-3260 · A version whose every file was trashed comes back from the trash without its yank
+
+Component: the restore of a local repository (R-PYPI-012, `OnItemsRestored` of [hooks.go](../../../internal/formats/pypi/hooks.go)).
+Subject: a yanked version all of whose files were trashed. Dormant while the platform has no trash (R-STOR-022). The last file's trash
+trashes the version row, and the yank hangs on that row; a restore makes the files' rows live again, but the format's writer has no way to
+bring a trashed version back, so the page lists the restored files unyanked and without their version's facts. A restore of some of the
+files keeps the yank (`TestR_PYPI_012_AYankIsShownOnThePagesAndInTheView`). What makes it real: the trash being built without a restore of
+the version row.
+
+### H-3261 · The project list of a local repository reads every live file's row
+
+Component: `simple/` of a local repository (R-PYPI-006, `projectList` of
+[handlers_local.go](../../../internal/formats/pypi/handlers_local.go)). Subject: a repository of many files. Live since PY-3. Each request
+reads every live file's row and asks the read decision for their paths in chunks of 4,096, so its cost grows with the files, not the
+projects; a caller with `read` can ask it again and again. No installer reads the list (Q-PYPI-14). What makes it real: a repository of
+hundreds of thousands of files and a client that polls the list.

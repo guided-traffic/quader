@@ -337,9 +337,11 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		if err != nil {
 			return false, ioError(err)
 		}
+		// The companion is no generated item of the platform (storage.md Q-STOR-182): a delete of the wheel's version or project through
+		// the items API takes it with the subtree, which a generated item would refuse whole (Q-PYPI-27). Only the format writes it
+		// (OnCommit refuses any other write, RawDeploy any other name), and its removal without its wheel is refused (OnItemsRemoved).
 		c.Companions = []formats.Companion{{
-			Spooled: meta, Path: formats.Path{Path: MetadataPath(in.project(), in.filename)}, MediaType: mediaMetadata, Generated: true,
-			Payload: &companion{},
+			Spooled: meta, Path: formats.Path{Path: MetadataPath(in.project(), in.filename)}, MediaType: mediaMetadata, Payload: &companion{},
 		}}
 	}
 	done, err := rq.Host.Ingest().Commit(ctx, rq, in.sp, c)

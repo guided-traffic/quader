@@ -27,6 +27,16 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, project string, limit int) ([]string, error)
 	// RecordPublished records package.published of an upload in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// ProjectFiles lists the live files of a project with their upload time, by file name (R-PYPI-006).
+	ProjectFiles(ctx context.Context, repoID int64, project string) ([]rows.File, error)
+	// LiveFilesOfRepo lists every live file of a repository by project and file name (the project list, R-PYPI-006).
+	LiveFilesOfRepo(ctx context.Context, repoID int64) ([]rows.LiveFile, error)
+	// Yanks reads the yanks of versions by their rows: the reason of each yanked one, "" for none; a version that is not yanked is
+	// absent (R-PYPI-012).
+	Yanks(ctx context.Context, versionIDs []int64) (map[int64]string, error)
+	// SetYank yanks, changes the reason of or unyanks a version in tx and records package.metadata_changed with the change yank or
+	// unyank; changed is false, and nothing is recorded, when the version holds that yank already.
+	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

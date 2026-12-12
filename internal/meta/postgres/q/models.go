@@ -1774,6 +1774,12 @@ type PypiFile struct {
 	RemovedAt          pgtype.Timestamptz
 }
 
+type PypiYank struct {
+	VersionID int64
+	Reason    string
+	YankedAt  pgtype.Timestamptz
+}
+
 type RegistryPreset struct {
 	Singleton bool
 	Presets   json.RawMessage

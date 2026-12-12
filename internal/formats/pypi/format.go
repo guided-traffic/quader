@@ -8,8 +8,9 @@
 //	                GET  <repo>/packages/<project>/<file>[.metadata]                           ─▶ the stored file
 //
 // The leaves names, pep440 and dist read a project's name, a version and a distribution file as the packaging standards define them;
-// this package holds the routes, the upload and the storage hooks over the data port (store.go) that internal/formatdata/pypi
-// implements. The local class is built; the pages, the remote and the virtual class are not built yet.
+// this package holds the routes, the upload, the pages (handlers_local.go over the leaf index), the yank and the storage hooks over the
+// data port (store.go) that internal/formatdata/pypi implements. The local class is built; the remote and the virtual class are not built
+// yet.
 package pypi
 
 import (
@@ -59,8 +60,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PinsAndClaims:  true,
 			// A local project's name keeps remotes away from it: a write passes the ownership check with the project as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
-			// Twine, uv and Poetry print an index's error as text (Q-PYPI-19); a Bastion answers in the same shape.
-			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeText},
+			Bastion:          bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           projectNames{},
@@ -78,15 +78,6 @@ func (f *Format) Routes() []formats.Route { return f.routes }
 // Match resolves a method and the escaped repository-relative path to one route.
 func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Params, error) {
 	return formats.MatchRoutes(f.routes, method, escapedPath)
-}
-
-// Signatures declares that the format has none yet: PEP 740 attestations are neither kept nor served (H-3251), and a page names each
-// file by its SHA-256.
-func (f *Format) Signatures() formats.SignatureAdapter {
-	return formats.NoSignatures(
-		"Quader keeps no PEP 740 attestation of a distribution file (H-3251); a page names each file by its SHA-256.",
-		"A distribution file is the uploader's content as its name and metadata say; Quader attests none of it.",
-	)
 }
 
 // WriteError renders every error of the format's routes as one line "<code>: <detail>" of text/plain (Q-PYPI-19), with the Basic

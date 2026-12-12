@@ -1924,6 +1924,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | Terraform | the `SHA256SUMS` of a local repository's provider versions, signed with the repository's OpenPGP key at the publish ([formats/terraform.md](formats/terraform.md) R-TF-008); Terraform and OpenTofu check it at every install; none for a module | every module archive and every provider zip | the API and a download |
 | Hugging Face | none | none: a remote of models holds the Hub's files as the Hub's commits address them ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | — |
 | Ollama | none | none: Quader attests no model ([formats/ollama.md](formats/ollama.md) R-OLL-001) | — |
+| PyPI | none: no installer checks a registry's signature of a distribution; PEP 740's attestations are a publisher's ([formats/pypi.md](formats/pypi.md) H-3251) | every wheel and source distribution, under its project and canonical version; never a wheel's `.metadata` | the API and a download ([formats/pypi.md](formats/pypi.md) R-PYPI-024) |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
   R-REPO-075) get no attestation: they hold what the product fetches for its own tools, `clamd` checks the publisher's signature of each
@@ -3084,6 +3085,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Terraform | a module archive; a provider zip (the publisher's `SHA256SUMS` of its version below `publisher/`); the publisher's `SHA256SUMS` itself ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)) | — | the publisher's `SHA256SUMS.sig` | the manifest; Quader's `SHA256SUMS` and signature are generated and never asked |
 | Hugging Face | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 | Ollama | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
+| PyPI | — | — | — | every item: the format keeps no signature, and attests its distributions (R-SIG-044) |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag

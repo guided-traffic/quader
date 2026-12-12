@@ -1,5 +1,6 @@
--- The statements of the PyPI data port (internal/formatdata/pypi; formats/pypi.md R-PYPI-009, R-PYPI-010): the row of a distribution
--- file an upload writes, the check of its name under the package's lock, its removal to the trash or to a tombstone and its restore. A
+-- The statements of the PyPI data port (internal/formatdata/pypi; formats/pypi.md R-PYPI-006, R-PYPI-009, R-PYPI-010, R-PYPI-012): the
+-- row of a distribution file an upload writes, the check of its name under the package's lock, its removal to the trash or to a
+-- tombstone and its restore, the reads of the pages, and a version's yank (pypi_yanks, migration 00247). A
 -- digest travels as bytea; the project is the normalized name and the version the canonical form, both built by the format.
 
 -- name: PyPIFile :many
@@ -50,3 +51,35 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text 
 GROUP BY version
 ORDER BY max(uploaded_at) DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: PyPIProjectFiles :many
+-- The live files of a project with what its page lists of each (R-PYPI-006, R-PYPI-007).
+SELECT filename, version, kind, sha256, size, requires_python, core_metadata_sha256, uploaded_at
+FROM pypi_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text AND state = 'live'
+ORDER BY filename;
+
+-- name: PyPILiveFilesOfRepo :many
+-- Every live file of a repository by project, for the project list (R-PYPI-006): the list names a project with a file the caller may
+-- read, so each file's path is decided.
+SELECT project, filename
+FROM pypi_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND state = 'live'
+ORDER BY project, filename;
+
+-- name: PyPIYank :many
+-- The yank of a version, none when it is not yanked.
+SELECT reason FROM pypi_yanks WHERE version_id = sqlc.arg(version_id)::bigint;
+
+-- name: PyPIPutYank :exec
+-- Yanks a version or changes its reason.
+INSERT INTO pypi_yanks (version_id, reason) VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(reason)::text)
+ON CONFLICT (version_id) DO UPDATE SET reason = EXCLUDED.reason, yanked_at = now();
+
+-- name: PyPIDeleteYank :execrows
+-- Unyanks a version.
+DELETE FROM pypi_yanks WHERE version_id = sqlc.arg(version_id)::bigint;
+
+-- name: PyPIYanks :many
+-- The yanks of versions by their rows, for the pages and the package screens.
+SELECT version_id, reason FROM pypi_yanks WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[]);

@@ -15,8 +15,8 @@ const (
 )
 
 // conformance is the fixture of the kit over the local class (R-PYPI-001, R-PYPI-002): an upload goes through the upload route into the
-// in-memory twin of the data port; the pages of the simple index answer 501 until they are built (R-PYPI-006), and the checks of the remote and the virtual
-// class are skipped until those classes join (R-PYPI-013, R-PYPI-017).
+// in-memory twin of the data port, the pages of the simple index are computed from it (R-PYPI-006), and the yank of check 9 is the
+// format's (R-PYPI-012); the checks of the remote and the virtual class are skipped until those classes join (R-PYPI-013, R-PYPI-017).
 func conformance() formattest.Fixture {
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -42,7 +42,9 @@ func conformance() formattest.Fixture {
 	}
 	six := seed(wheel("six", "1.17.0"), sdist("six", "1.17.0"))
 	versions := []string{"1.1", "1.2rc1", "1.2", "2.1.dev1", "2.1"}
-	const pagesLater = "the pages of the simple index are R-PYPI-006's, not built yet; the route answers 501 until then"
+	trashed := seed(six, func(h *formattest.Host) error {
+		return h.Remove(context.Background(), nil, "trash", FilePath("six", sixWheel))
+	})
 	return formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -75,22 +77,27 @@ func conformance() formattest.Fixture {
 			{Name: "an sdist", Path: "packages/six/" + sixSdist, Seed: six},
 			{Name: "a wheel's core metadata", Path: "packages/six/" + sixWheel + ".metadata", Seed: six},
 			{Name: "a file the repository does not hold", Path: "packages/six/six-9.0.tar.gz", Seed: six, Status: http.StatusNotFound},
-			{Name: "the project list", Path: "simple/", Seed: six, Status: http.StatusNotImplemented},
-			{Name: "a project's page", Path: "simple/six/", Seed: six, Status: http.StatusNotImplemented},
+			{Name: "the project list", Path: "simple/", Seed: six},
+			{Name: "a project's page", Path: "simple/six/", Seed: six},
+			{Name: "a project the repository does not hold", Path: "simple/seven/", Seed: six, Status: http.StatusNotFound},
 			{Name: "a page without its slash", Path: "simple/six", Status: http.StatusMovedPermanently},
 			{Name: "a page of another spelling", Path: "simple/Six/", Status: http.StatusMovedPermanently},
 		},
-		NoContent: map[string]string{routeIndexGet: pagesLater, routeProjectGet: pagesLater},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first upload (OnCommit)", Package: "six", Do: do(wheel("six", "1.17.0"))},
 			{Name: "a second file of the version (OnCommit)", Package: "six", Seed: wheel("six", "1.17.0"), Do: do(sdist("six", "1.17.0"))},
 			{Name: "a second version (OnCommit)", Package: "six", Seed: six, Do: do(wheel("six", "1.18.0"))},
 			{Name: "the removal of one file of a version (OnItemsRemoved)", Package: "six", Seed: six, Do: remove(FilePath("six", sixWheel))},
 			{Name: "the removal of a version's files (OnItemsRemoved)", Package: "six", Seed: six, Do: remove(FilePath("six", sixWheel), FilePath("six", sixSdist))},
+			{
+				Name: "the restore of a trashed wheel (OnItemsRestored)", Package: "six", Seed: trashed,
+				Do: func(ctx context.Context, h *formattest.Host) error {
+					return h.Restore(ctx, nil, FilePath("six", sixWheel))
+				},
+			},
 		},
-		NoRevision: map[string]string{
-			"OnItemsRestored": "the restore from the trash does not exist yet (storage.md R-STOR-022); the hook brings a file's row back",
-		},
+		// The version check 9 yanks, changes the reason of and unyanks (R-PYPI-012, R-API-085).
+		Yank: &formattest.YankFixture{Package: "six", Version: "1.17.0", Absent: "9.9", Seed: six},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "six",
 			Prereleases:    []string{"1.2rc1", "2.1.dev1"},
