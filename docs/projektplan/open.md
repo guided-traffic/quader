@@ -21,11 +21,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
 2. **The follow-ups of L2 and L4, first** ([decisions.md](decisions.md#2026-12-12--the-follow-ups-of-l2-and-l4-first-then-block-b)),
-   four packages, **in work** since 2026-12-12:
-   - **LF-1 · Upload sessions:** a session reads a declared length at its start, so the bound of R-STOR-117 refuses before any part is
-     staged ([H-3206](../spec/formats/ollama.md#h-3206--a-tensor-pushs-declared-length-is-not-read-at-its-start)); the 413 of the bound
-     names the configuration key that raises it (R-OLL-010); the session codes `CodeOCI*` of `internal/errs/codes.go`, which every format
-     with sessions answers, renamed `CodeUpload*` (the builder of OL-1).
+   four packages, **in work** since 2026-12-12; LF-1 (upload sessions read a declared length at their start, the 413 names its key,
+   the session codes `CodeUpload*`) landed on 2026-12-12:
    - **LF-2 · Staged fills bounded per replica and caller**
      ([H-3171](../security/upload-sessions.md#h-3171--the-staged-bytes-of-fills-are-bounded-by-the-fetch-slots-and-the-remotes-limits-not-per-caller)):
      since a fill above one part is staged in the object store (R-STOR-118), 256 fetch slots per replica times each remote's limit bound it,
@@ -37,7 +34,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      that `ollama pull` stores a manifest's own bytes as a blob and lists it as a layer (the builders of OL-4, OL-5 and OL-6).
    - **LF-4 · Documentation:** the list of the format contract's optional interfaces in [architecture.md](../spec/architecture.md)
      recounted against `formats.go` and `remote.go` (it says twenty-two and names 25; the builder of OM-P2); the image guide's sections for
-     Helm checked for Podman's text (the builder of OM-4).
+     Helm checked for Podman's text (the builder of OM-4); the repository's limit named `storage.maxUploadSize`, not
+     `config.storage.maxUploadSize`, in files.md, file-transfer.md and the comments of `internal/files` (the builder of LF-1).
 3. **Block B after the follow-ups**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each
    format is a phase: its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
@@ -136,6 +134,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   VULN-GRYPE; the builder of VULN-GRYPE, 2026-12-12).
 - **The "no database" banner says the task imports "every six hours"** also when the database comes from a local repository the
   operator fills (the builder of VULN-GRYPE, 2026-12-12).
+- **Ollama's own refusals keep `CodeOllamaBlobUploadUnknown` and `CodeOllamaBlobUploadInvalid`** beside the shared session codes
+  `CodeUpload*` of LF-1: one set of codes for every format's session, folded in the next change of Ollama's push handler (the builder of
+  LF-1, 2026-12-12).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
