@@ -1822,8 +1822,8 @@ type RemoteAdapter interface {
 	ProbeContent(ctx context.Context, u discover.Upstream, p Probe) ([]discover.Item, error)
 }
 
-// Three optional interfaces of a RemoteAdapter, read off the adapter once, when the format registers (Q-ARCH-267,
-// Q-ARCH-268, Q-ARCH-284). A capability only some formats have is an optional interface and not a method with a default
+// The optional interfaces of a RemoteAdapter, read off the adapter once, when the format registers (Q-ARCH-267,
+// Q-ARCH-268, Q-ARCH-284; every one in the table under "Optional behaviour"). A capability only some formats have is an optional interface and not a method with a default
 // (Q-ARCH-254), so a format that does not need it changes nothing.
 
 // Discoverer: the format's upstream addressing follows a discovery document (R-NUGET-014). The engine resolves it
@@ -2950,21 +2950,65 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
-and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
-that assertion in `CapabilitiesOf` alone). Today there are twenty-two: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `RawDeployer` (`Capabilities.RawDeployer`, with `Deployed`, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself)), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
-`NoVersionLine`) and `CleanupProtector` (`Capabilities.CleanupProtector`, with `Protection` and its kinds `ProtectedDistTag` and
-`ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)), `DependencyRanges` (`Capabilities.DependencyRanges`, with `RangeVerdict` and its values `RangeHolds`, `RangeOutside` and `RangeUnknown`, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)), `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) and `ViewLatestNamer` (`Capabilities.ViewLatest`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)) on the format, `Discoverer`,
-`FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267) and `StagedFillInspector` (`RemoteCaps.FillStaged`,
-[ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
-[ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `RefusalReader` (`RemoteCaps.Refusal`,
-[ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
-[ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and
-`VulnerabilityAdapter` on the format (`Capabilities.Vulnerability`, R-VULN-009,
-[ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter)). `MirrorLister` also
-derives the catalog fact `Entry.Mirror`, as the vulnerability adapter derives `Entry.Ecosystem`
-([ADR-152](../decisions.md#adr-152--the-format-contract-gains-the-optional-mirror-lister)). A behaviour that every format
-answers, and whose default is a correct answer for a format without it, is a method with that default in `Base` or
-`RemoteBase` instead (`ExpectsType`, `BeforeArtifact`, `UpstreamQuery`). The rule for adding to the contract is in
+and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
+test allows that assertion in `CapabilitiesOf` alone). Today there are 42: 22 on the format and 20 on its remote adapter, the
+fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
+`Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
+tables and the three numbers to `CapabilitiesOf`.
+
+| On the format | Field of `Capabilities` | For | Source |
+|---|---|---|---|
+| `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
+| `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
+| `VulnerabilityAdapter` | `Vulnerability` | stored versions matched against advisories by name and version; `Entry.Ecosystem` | R-VULN-009, [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
+| `ImageScanned` | `ImageScanned` | stored content scanned for what it holds instead of matched by name; `Entry.ImageEcosystem` | R-VULN-033, [ADR-190](../decisions.md#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) |
+| `SourceSpeller` | `SourceSpeller` | the other spellings of an item a link's source is decided on (`nginx`, `library/nginx`) | Q-OCI-129 |
+| `NameSpeller` | `NameSpeller` | the canonical and the other spelling of a package name in a remote; `Entry.Spellings` | Q-OCI-279 |
+| `NameSpellingRewriter` | `NameSpellingRewriter` | a `NameSpeller`'s other spelling as rewrite rules a statement applies; `Entry.SpellingRewrite` | Q-API-489 |
+| `DocumentRewriter` | `DocumentRewriter` | `PackageDocumentPath` as rewrite rules; `Entry.DocumentRewrite` | Q-API-489 |
+| `ServeFactsKeyer` | `ServeFacts` | the rows the serve check decides on, read by the item lookup of a download with the item | R-ARCH-027, Q-ARCH-291 |
+| `ViewSizer` | `ViewSizer` | a version's size where it is not the sum of its files (an OCI tag) | R-API-080, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files) |
+| `ViewEmbedder` | `ViewEmbedder` | a file a package embeds for the screens, by its name `EmbeddedIcon` or `EmbeddedLicense` | R-NUGET-038, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens) |
+| `ScreenPublisher` | `ScreenPublisher` | the client's publish routes an upload on the screen sends a package to | R-ANS-061, R-NUGET-006, ADR-293 |
+| `RawDeployer` | `RawDeployer` | a `PUT` through `/files/` turned into the format's own publish, answered as `Deployed` | R-NPM-036, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
+| `ViewRanker` | `ViewRanker` | the ranks of what the package search finds | R-ANS-057, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
+| `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
+| `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
+| `AttestationReferrer` | `AttestationReferrer` | Quader's receipt attestation stored among an artifact's referrers on the format's own wire | R-SIG-054 |
+| `DeprecationFinder` | `Deprecations` | the stored versions that are deprecated, for the package list's filter | R-API-085, [ADR-286](../decisions.md#adr-286--deprecation-is-one-state-of-the-format-contract-set-through-one-management-operation-and-decided-by-the-format) |
+| `Deprecator` | `Deprecator` | a deprecation set and cleared in a local repository through the format's protocol | R-API-085, ADR-286 |
+| `VersionLiner` | `VersionLine` | a version's major, minor and line for the cleanup rules; a format without it answers `NoVersionLine` | R-STOR-038, [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules) |
+| `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`) | R-STOR-038, ADR-331 |
+| `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
+
+| On the remote adapter | Field of `RemoteCaps` | For | Source |
+|---|---|---|---|
+| `Discoverer` | `Discovery` | the upstream's addressing follows a discovery document (NuGet's service index) | R-NUGET-014, Q-ARCH-268 |
+| `FillInspector` | `Fill` | a fetched artifact inspected before it is stored | R-NUGET-015, Q-ARCH-267 |
+| `FillStreamer` (of a `FillInspector`) | `FillStreams` | the hooked artifacts that stream to the leading client while they arrive | Q-ARCH-267 |
+| `StagedFillInspector` (of a `FillInspector`) | `FillStaged` | the hooked artifacts whose hook reads size and digests alone, so a large fill is staged | R-STOR-118, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone) |
+| `MirrorLister` | `Mirror` | the upstream's packages discovered, so the remote can be a mirror; `Entry.Mirror` | R-REPO-050, [ADR-152](../decisions.md#adr-152--the-format-contract-gains-the-optional-mirror-lister) |
+| `FactsGate` | `Gate` | the decision on the rows the item lookup read for a cached artifact | R-ARCH-027, Q-ARCH-291 |
+| `DigestAddressed` | `Digests` | the paths whose address fixes their digest, so the announced digests bind | R-REPO-078, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| `SharedContent` | `Shared` | a stored path a missing artifact is linked to instead of fetched (a blob two image names share) | R-OCI-023, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again) |
+| `Authenticator` | `Auth` | the token handshake with the upstream: the format reads the challenge, the engine does the I/O | R-OCI-021, [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions) |
+| `StoodChallengeReader` (of an `Authenticator`) | `Stood` | a 401 that stood after the handshake read as a missing resource | Q-OCI-127 |
+| `TokenSigner` (of an `Authenticator`) | `Signs` | the token request signed with a key of the repository's own | R-OLL-011, [ADR-401](../decisions.md#adr-401--a-formats-handshake-may-sign-the-token-request-with-a-key-of-the-repositorys-own) |
+| `RefusalReader` | `Refusal` | an upstream's 401 or 403 read as missing or as the format's own refusal | R-REPO-078, [ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal) |
+| `CredentialExchanger` | `Exchange` | the stored credential exchanged at a single-sign-on realm for a short-lived token | R-ANS-019, [ADR-191](../decisions.md#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
+| `Revalidator` | `Revalidate` | an expired document revalidated by a request of the format's own (a `HEAD`) | R-OCI-022, ADR-161 |
+| `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
+| `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
+| `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
+| `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |
+| `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |
+| `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
+
+One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories
+name a package in a release (Debian), which the advisory decoder asserts
+([ADR-338](../decisions.md#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release)).
+A behaviour that every format answers, and whose default is a correct answer for a format without it, is a method with that default
+in `Base` or `RemoteBase` instead (`ExpectsType`, `BeforeArtifact`, `UpstreamQuery`). The rule for adding to the contract is in
 R-ARCH-025.
 
 Normative rules:
