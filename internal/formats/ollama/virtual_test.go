@@ -75,8 +75,8 @@ func (r *probingResolver) ShadowCheck(ctx context.Context, _ *formats.Request, n
 	r.asked = append(r.asked, u)
 	r.mu.Unlock()
 	if r.served[u] {
-		return formats.ShadowOutcome{Code: errs.CodeShadowsRemotePackage,
-			Refusal: errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "The name is served by a remote member.")}, nil
+		refusal := errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "The name is served by a remote member.")
+		return formats.ShadowOutcome{Code: errs.CodeShadowsRemotePackage, Refusal: refusal}, nil
 	}
 	return formats.ShadowOutcome{Proceed: true}, nil
 }
