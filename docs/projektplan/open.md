@@ -50,8 +50,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      PY-8 (a remote as a mirror of the projects its scope names or the upstream's list admits) and PY-5 (a virtual repository merges
      its members' pages by file name and takes uploads into its deploy target), PY-14 (a mirror and a download ahead store a wheel's
      announced core metadata, so an installer finds it offline) and PY-7 (the setup and guide of pip, uv and Poetry, a version's
-     files, the upload on the screen, the creation flows) landed on 2026-12-12; PY-9 (the e2e set) and PY-15 (a remote version's
-     README block only where its metadata is stored) **in work** since 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     files, the upload on the screen, the creation flows) and PY-9 (the e2e set: pip, uv, Poetry and Twine on the kind cluster, the leg `e2e (pypi)` and the nightly's
+     `format-pypi`) landed on 2026-12-12; PY-15 (a remote version's README block only where its metadata is stored) and PY-16 (the
+     setup's uv and Twine snippets as the clients behave, the spec's client facts) **in work** since 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
      specified on 2026-12-12 ([R-PYPI-026](../spec/formats/pypi.md) to R-PYPI-030, R-SIG-080 to R-SIG-084 of
      [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
@@ -187,6 +188,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The PyPI leg's and nightly set's minutes are borrowed** (9, from `format-ollama`; the step measured 79 to 83 s on the builder's kind
+  cluster, `make dev-up` 4 min 36 s): the first green `e2e (pypi)` and `format-pypi` on `main` replace them in `nightlyMinutes` and
+  test-cost.md §17 and §36 (the builder of PY-9, 2026-12-12).
 - **The Grype analyser reads a Debian package's `ar` archive through `github.com/blakesmith/ar`, which has two advisories without a fix**
   (GO-2026-6905, a panic on a negative member size; GO-2026-7043, a denial of service), reachable from `quader-grype analyse` and
   `detect` (govulncheck over `cmd/quader-grype`, the lander, 2026-12-12; CI's `govulncheck` covers only the main module, so it did not
