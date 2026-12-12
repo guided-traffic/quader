@@ -11,11 +11,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    ([decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)); L3 and block B wait for the owner's word.
    - **L2 · Ollama, planned on 2026-12-12** ([plans/ollama-plan.md](plans/ollama-plan.md), [formats/ollama.md](../spec/formats/ollama.md);
      no question for the owner): ten packages, 37 builder-days, aligned with L4 (one session bound of 150 GiB, R-STOR-117; a large fill
-     staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). **In work since 2026-12-12:** OL-1 (the format's
-     frame and push), OL-P1 → OL-P2 → OL-P3 (the bound `/v2/`, the Ollama key and its signed token request, the grants of registry
-     tokens) and OL-3 (the test upstream first, then the remote on OL-1's frame). Next, as slots free: OL-2, OL-5 and OL-7 after OL-1,
-     then OL-4 and OL-6 (the longest chain OL-1 → OL-3 → OL-4 → OL-6). OL-5 makes Ollama's facts the block's keys, with `plain` on the
-     four of the plain path and a label for every new key (the builder of OM-P4, 2026-12-12).
+     staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). OL-1 (the format's frame, a local repository
+     that takes Ollama's pushes) landed on 2026-12-12. **In work:** OL-P1 → OL-P2 → OL-P3 (the bound `/v2/`, the Ollama key and its
+     signed token request, the grants of registry tokens), OL-3 (its test upstream built, now the remote) and OL-7 (deletion and
+     restore). Next, as slots free: OL-2 after OL-P1 to OL-P3, OL-5 after OL-P2, then OL-4 and OL-6 (the longest chain OL-1 → OL-3 →
+     OL-4 → OL-6). OL-5 makes Ollama's facts the block's keys, with `plain` on the four of the plain path and a label for every new key
+     (the builder of OM-P4, 2026-12-12), and gives an Ollama repository's content screen its own words and its snippets their captions
+     (the builder of OL-1).
    - **L4 · OCI model artifacts, planned on 2026-12-12** ([plans/oci-models-plan.md](plans/oci-models-plan.md), the section "Model
      artifacts" of [formats/oci.md](../spec/formats/oci.md#model-artifacts); no question for the owner): OM-1 to OM-3 (a model is no
      image, its facts and files, its screens, with the facts block of OM-P3), OM-P4 (the model check through a tar layer), OM-P1, OM-P2
@@ -128,6 +130,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
+- **The upload sessions' error codes are named for OCI** (`CodeOCI*` of `internal/errs/codes.go`) though every format that takes
+  sessions answers them; Ollama maps them to its own. One rename to neutral `CodeUpload*` codes (the builder of OL-1, 2026-12-12).
 - **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
   (Grype)": the tool's name belongs in both (CLAUDE.md, a unit that runs a tool carries its name; seen in the render of the project
   upstream, 2026-12-12).
