@@ -1,0 +1,242 @@
+// Package chart is the `Chart.yaml` model of the Helm format (formats/helm.md R-HELM-005, Q-HELM-11): the text of a chart's `Chart.yaml`
+// (and of a v1 chart's `requirements.yaml`) read with Helm's field names, Helm's reading of YAML and Helm's validation, within the bounds
+// the spec names, so that a chart the format stores is one Helm's index lists and the index never differs from the archive.
+//
+//	Chart.yaml (≤ 128 KiB) ──┐
+//	                         ├─▶ decode (decode.go: YAML 1.1 scalars as Helm reads them) ─▶ validate ─▶ *Metadata
+//	requirements.yaml (≤ 64 KiB, a v1 chart's dependencies) ──┘
+//
+// Reading the files out of an archive is the shared reader of chart archives' (HELM-P2), not this package's. It is a leaf: it imports
+// the standard library, the YAML module and the format's names and version leaves only.
+package chart
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/guided-traffic/quader/internal/formats/helm/names"
+	"github.com/guided-traffic/quader/internal/formats/helm/version"
+)
+
+// The bounds of R-HELM-005: the two texts, and the lists of R-OCI-042. A chart beyond a bound is refused, never cut.
+const (
+	MaxChartYAML        = 128 << 10
+	MaxRequirementsYAML = 64 << 10
+	MaxKeywords         = 64
+	MaxSources          = 32
+	MaxMaintainers      = 64
+	MaxDependencies     = 128
+	MaxAnnotations      = 128
+)
+
+// The two chart API versions Helm's chart repositories carry. A `Chart.yaml` without one is v1, as Helm's loader reads it.
+const (
+	APIVersionV1 = "v1"
+	APIVersionV2 = "v2"
+)
+
+// ErrInvalid is the error every refused chart wraps; the *Error names the file and the field.
+var ErrInvalid = errors.New("invalid chart")
+
+// Error is a refused `Chart.yaml` or `requirements.yaml`: the file, the field (`version`, `dependencies[2].alias`, "" for the whole
+// text) and what is wrong, the detail of the `400` that names the field.
+type Error struct {
+	File   string
+	Field  string
+	Detail string
+}
+
+func (e *Error) Error() string {
+	if e.Field == "" {
+		return e.File + ": " + e.Detail
+	}
+	return e.File + ": " + e.Field + ": " + e.Detail
+}
+
+// Is makes every *Error an ErrInvalid.
+func (e *Error) Is(target error) bool { return target == ErrInvalid }
+
+// Metadata is what Helm reads of `Chart.yaml`, the fields of Helm's `chart.Metadata` but the deprecated `engine`. Strings are as Helm's
+// validation leaves them: white space made a space, characters that do not print removed.
+type Metadata struct {
+	APIVersion   string
+	Name         string
+	Version      string
+	AppVersion   string
+	Description  string
+	Type         string
+	KubeVersion  string
+	Home         string
+	Icon         string
+	Condition    string
+	Tags         string
+	Sources      []string
+	Keywords     []string
+	Maintainers  []Maintainer
+	Dependencies []Dependency
+	Annotations  map[string]string
+	Deprecated   bool
+}
+
+// Maintainer is one entry of `maintainers`.
+type Maintainer struct {
+	Name  string
+	Email string
+	URL   string
+}
+
+// Dependency is one entry of `dependencies` with the fields an index entry keeps; `enabled` and `import-values` are read as Helm reads
+// them and not kept.
+type Dependency struct {
+	Name       string
+	Version    string
+	Repository string
+	Condition  string
+	Tags       []string
+	Alias      string
+}
+
+// Parse reads the text of a `Chart.yaml`: Load without a `requirements.yaml`.
+func Parse(chartYAML []byte) (*Metadata, error) { return Load(chartYAML, nil) }
+
+// Load reads a `Chart.yaml` and, when given, a `requirements.yaml` over it, as Helm's loader does (its fields replace those of
+// `Chart.yaml` it names, for a v1 chart its dependencies), and validates the result as Helm's chart validation does, with the stricter
+// name rule and the bounds of R-HELM-005.
+func Load(chartYAML, requirementsYAML []byte) (*Metadata, error) {
+	m := &Metadata{}
+	if err := decodeFile(fileChart, chartYAML, MaxChartYAML, m); err != nil {
+		return nil, err
+	}
+	if m.APIVersion == "" {
+		m.APIVersion = APIVersionV1
+	}
+	if requirementsYAML != nil {
+		if err := decodeFile(fileRequirements, requirementsYAML, MaxRequirementsYAML, m); err != nil {
+			return nil, err
+		}
+	}
+	if err := m.validate(); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// ArchiveName is the file name `helm package` writes for a chart version: `<name>-<version>.tgz`, the version as written.
+func ArchiveName(name, version string) string { return name + "-" + version + ".tgz" }
+
+// CheckFileName reports whether an upload's file name is the archive name of its `Chart.yaml` (R-HELM-005); the error names the name it
+// should have.
+func (m *Metadata) CheckFileName(filename string) error {
+	if want := ArchiveName(m.Name, m.Version); filename != want {
+		return &Error{File: fileChart, Field: "name and version", Detail: fmt.Sprintf("the archive %q is named %q by its Chart.yaml", filename, want)}
+	}
+	return nil
+}
+
+const (
+	fileChart        = "Chart.yaml"
+	fileRequirements = "requirements.yaml"
+)
+
+// aliasName is the alias rule of Helm's `aliasNameFormat`.
+var aliasName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+func invalid(field, format string, args ...any) error {
+	return &Error{File: fileChart, Field: field, Detail: fmt.Sprintf(format, args...)}
+}
+
+// validate is Helm's `Metadata.Validate` with Helm 4's loader's check of the API version, the name rule of R-HELM-003 for Helm's weaker
+// one, the version's length of R-HELM-004, and the bounds; a duplicate dependency, which Helm's index loader lets pass, is refused as
+// Helm's chart loader refuses it.
+func (m *Metadata) validate() error {
+	m.sanitize()
+	if m.APIVersion != APIVersionV1 && m.APIVersion != APIVersionV2 {
+		return invalid("apiVersion", "%q is not a chart API version of a chart repository (v1 or v2)", m.APIVersion)
+	}
+	if m.Name == "" {
+		return invalid("name", "is required")
+	}
+	if err := names.Check(m.Name); err != nil {
+		return invalid("name", "%v", err)
+	}
+	if m.Version == "" {
+		return invalid("version", "is required")
+	}
+	if _, err := version.Parse(m.Version); err != nil {
+		return invalid("version", "%v", err)
+	}
+	switch m.Type {
+	case "", "application", "library":
+	default:
+		return invalid("type", "%q is not application or library", m.Type)
+	}
+	seen := make(map[string]bool, len(m.Dependencies))
+	for i, d := range m.Dependencies {
+		if d.Alias != "" && !aliasName.MatchString(d.Alias) {
+			return invalid(fmt.Sprintf("dependencies[%d].alias", i), "%q has characters other than letters, digits, '_' and '-'", d.Alias)
+		}
+		key := d.Name
+		if d.Alias != "" {
+			key = d.Alias
+		}
+		if seen[key] {
+			return invalid(fmt.Sprintf("dependencies[%d]", i), "more than one dependency with name or alias %q", key)
+		}
+		seen[key] = true
+	}
+	for _, b := range []struct {
+		field  string
+		n, max int
+	}{
+		{"keywords", len(m.Keywords), MaxKeywords},
+		{"sources", len(m.Sources), MaxSources},
+		{"maintainers", len(m.Maintainers), MaxMaintainers},
+		{"dependencies", len(m.Dependencies), MaxDependencies},
+		{"annotations", len(m.Annotations), MaxAnnotations},
+	} {
+		if b.n > b.max {
+			return invalid(b.field, "has %d entries, at most %d are taken", b.n, b.max)
+		}
+	}
+	return nil
+}
+
+// sanitize is Helm's `sanitizeString` over the fields Helm's validation applies it to.
+func (m *Metadata) sanitize() {
+	for _, s := range []*string{&m.Name, &m.Description, &m.Home, &m.Icon, &m.Condition, &m.Tags, &m.AppVersion, &m.KubeVersion} {
+		*s = sanitize(*s)
+	}
+	sanitizeAll(m.Sources)
+	sanitizeAll(m.Keywords)
+	for i := range m.Maintainers {
+		x := &m.Maintainers[i]
+		x.Name, x.Email, x.URL = sanitize(x.Name), sanitize(x.Email), sanitize(x.URL)
+	}
+	for i := range m.Dependencies {
+		d := &m.Dependencies[i]
+		d.Name, d.Version, d.Repository, d.Condition = sanitize(d.Name), sanitize(d.Version), sanitize(d.Repository), sanitize(d.Condition)
+		sanitizeAll(d.Tags)
+	}
+}
+
+func sanitizeAll(ss []string) {
+	for i := range ss {
+		ss[i] = sanitize(ss[i])
+	}
+}
+
+// sanitize makes white space a space and removes what does not print, as Helm's `sanitizeString`.
+func sanitize(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if unicode.IsPrint(r) {
+			return r
+		}
+		return -1
+	}, s)
+}

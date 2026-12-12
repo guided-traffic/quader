@@ -14133,10 +14133,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-25 questions on [spec/formats/helm.md](spec/formats/helm.md).
+26 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 25 questions</summary>
+<summary>Q-HELM: 26 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14165,6 +14165,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-23](spec/formats/helm.md#q-helm-23--the-images-a-chart-names-its-annotation-shown-as-text-linked-to-nothing-yet) | The images a chart names: its annotation, shown as text, linked to nothing yet | Decided by the development agent on 2026-12-12 | (a) `artifacthub.io/images` read at the upload, bounded, shown as text | — |
 | [Q-HELM-24](spec/formats/helm.md#q-helm-24--the-setup-snippets-read-the-token-from-standard-input) | The setup snippets read the token from standard input | Decided by the development agent on 2026-12-12 | (a) `helm repo add --password-stdin`; `curl --config -`; the plugin reads what `helm repo add` stored | — |
 | [Q-HELM-25](spec/formats/helm.md#q-helm-25--one-e2e-set-of-three-cases-on-the-runners-helm-and-the-pinned-plugin) | One e2e set of three cases, on the runner's Helm and the pinned plugin | Decided by the development agent on 2026-12-12 | (a) Three cases, one per client's difference: install through a virtual with `--verify`, `cm-push`, `dependency update` | — |
+| [Q-HELM-26](spec/formats/helm.md#q-helm-26--chartyaml-is-read-as-helm-reads-yaml) | `Chart.yaml` is read as Helm reads YAML | Decided by the development agent on 2026-12-12 | (a) Helm's reading reproduced over the YAML module's node tree: YAML 1.1's scalars, a number's text as Helm makes it, keys without regard to case, aliases and merge keys within a budget of 100,000 nodes | — |
 
 </details>
 

@@ -1,0 +1,79 @@
+apiVersion: v1
+entries:
+  "1.0":
+    - apiVersion: "v1"
+      created: "2026-12-12T14:48:06.064718Z"
+      dependencies:
+        - name: "mysql"
+          repository: "@stable"
+          version: "1.x"
+      digest: "abababababababababababababababababababababababababababababababab"
+      name: "1.0"
+      urls:
+        - "charts/1.0/1.0-v0.3.tgz"
+      version: "v0.3"
+  "ingress-gateway":
+    - apiVersion: "v2"
+      created: "2026-12-12T14:48:06.064718Z"
+      deprecated: true
+      digest: "abababababababababababababababababababababababababababababababab"
+      name: "ingress-gateway"
+      urls:
+        - "charts/ingress-gateway/ingress-gateway-1.5.0-rc.1.tgz"
+      version: "1.5.0-rc.1"
+    - annotations:
+        "artifacthub.io/images": "- name: gateway\n  image: registry.example.com/gateway:2.4.1\n"
+        ? "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+        : "a key longer than YAML's implicit key"
+        "quote": "say \"hi\" \\ bye"
+        "unicode": "naïve – \u2028 \ufeff \u007f \u0085 ✓ 😀"
+      apiVersion: "v2"
+      appVersion: "2.4.1"
+      created: "2026-12-12T15:48:06.064718Z"
+      dependencies:
+        - alias: "cache"
+          condition: "cache.enabled"
+          name: "redis"
+          repository: "https://charts.example.com/"
+          tags:
+            - "store"
+          version: "~18.1.0"
+        - name: "common"
+          repository: ""
+      description: "The ingress gateway of the payments team"
+      digest: "abababababababababababababababababababababababababababababababab"
+      home: "https://example.com/gateway"
+      icon: "https://example.com/icon.png"
+      keywords:
+        - "ingress"
+        - "gateway"
+      kubeVersion: ">=1.29.0-0"
+      maintainers:
+        - email: "payments@example.com"
+          name: "Payments"
+        - {}
+      name: "ingress-gateway"
+      sources:
+        - "https://git.example.com/gateway"
+      type: "application"
+      urls:
+        - "charts/ingress-gateway/ingress-gateway-1.4.0+build.7.tgz"
+      version: "1.4.0+build.7"
+    - apiVersion: "v2"
+      created: "2026-12-12T14:48:06.064718Z"
+      digest: "abababababababababababababababababababababababababababababababab"
+      name: "ingress-gateway"
+      urls:
+        - "charts/ingress-gateway/ingress-gateway-1.4.0+build.6.tgz"
+      version: "1.4.0+build.6"
+  "true":
+    - apiVersion: "v2"
+      created: "2026-12-12T14:48:06.064718Z"
+      digest: "abababababababababababababababababababababababababababababababab"
+      name: "true"
+      urls:
+        - "charts/true/true-1.0.0.tgz"
+      version: "1.0.0"
+generated: "2026-12-12T16:48:06.064718Z"
+serverInfo:
+  contextPath: "/api/helm/payments/helm-local"

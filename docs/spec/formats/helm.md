@@ -1,6 +1,7 @@
 # Helm chart repositories
 
-Status: specified on 2026-12-12 for block B's F3; nothing of it is built. Every requirement names the package of
+Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), the format
+is not registered yet. Every requirement names the package of
 [helm-plan.md](../../projektplan/plans/helm-plan.md) that builds it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
@@ -53,7 +54,8 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 | `helm repo add` and `helm repo update` ask `GET <repo>index.yaml` with no `Accept`, no `If-None-Match`, no `If-Modified-Since` and no `Accept-Encoding`: every update downloads the whole index | [V-live] | R-HELM-006, Q-HELM-5 |
 | A `401` without credentials makes `helm repo add` fail; with `--username` and `--password-stdin` Helm sends Basic credentials, to the repository's own host only, unless `--pass-credentials` is given | [V-live] | R-HELM-002, R-HELM-020 |
 | An archive URL in the index may be relative; Helm resolves it against the repository URL with a trailing slash; `+` stays literal in the path | [V-live] | Q-HELM-6 |
-| Helm reads an index in JSON or in YAML; YAML is read strictly: a field Helm does not know refuses the whole index; an entry that fails Helm's validation of a chart (name, SemVer version, `type`, maintainers, two dependencies with one name or alias) is skipped with a warning | [V-doc] `loadIndex` of `repo/index.go` | R-HELM-006, R-HELM-007 |
+| Helm reads an index in JSON or in YAML; YAML is read strictly: a field Helm does not know refuses the whole index; an entry that fails Helm's validation of a chart (name, SemVer version, `type`, maintainers) is skipped with a warning; two dependencies with one name or alias pass the index loader, which ignores that error, and fail Helm's chart loader | [V-doc] `loadIndex` and `ignoreSkippableChartValidationError` of `repo/index.go` | R-HELM-006, R-HELM-007 |
+| Helm reads `Chart.yaml` and an index through `sigs.k8s.io/yaml`: YAML 1.1 into generic values, then JSON into its structs. An unquoted number or boolean in a text field becomes its text as Go writes a 32-bit float or an integer (`version: 1.10` is `1.1`, `appVersion: 0755` is `493`, `yes` is `true`); a key matches its field without regard to case; anchors and merge keys are followed | [V-live] Helm 4.3.1's `chart.Metadata` decode over a test's text, HELM-1 | R-HELM-005, Q-HELM-26 |
 | Helm reads an index of at most 100 MiB (`MaxIndexGetSize`) and 100,000 versions (`MaxIndexEntries`) | [V-doc] | Q-HELM-14 |
 | `helm install`, `helm template` and `helm pull --verify` compare the archive with the entry's `digest` and keep archives in a cache keyed by it; a plain `helm pull` does not compare | [V-live], [V-doc] `chart_downloader.go` | R-HELM-007 |
 | `--verify` fetches `<archive URL>.prov` and checks it against the user's keyring | [V-doc] | R-HELM-008, R-HELM-023 |
@@ -149,7 +151,8 @@ Acceptance criteria:
 ### R-HELM-003 · Chart names
 Priority: **P1** · Covers: PKG-HELM-010
 
-Status: **Not built** (package HELM-1).
+Status: **Partly built** (HELM-1: `Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
+`TestR_HELM_003_*`; the refusals of an upload, `400` and `409`, the rest HELM-2/HELM-3).
 
 - A name is what `helm create` accepts: `^[a-zA-Z0-9._-]+$`, 1 to 250 characters, neither `.` nor `..` ([V-doc] `chartName` and
   `maxChartNameLength` of `chartutil/create.go`). It is a path segment as it stands.
@@ -165,12 +168,13 @@ Acceptance criteria:
 ### R-HELM-004 · Versions are SemVer as Helm reads them
 Priority: **P1** · Covers: PKG-HELM-010
 
-Status: **Not built** (package HELM-1).
+Status: **Partly built** (HELM-1: `Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
+[version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; the `409` of a second canonical form,
+the rest HELM-2/HELM-3).
 
 - **Read by Helm's library.** A version is what `semver.NewVersion` of [Masterminds/semver](https://github.com/Masterminds/semver) v3
   accepts, as Helm's validation and `helm repo index` read it: SemVer 2, a leading `v`, and a missing minor or patch (`v1.22.0-beta.0`,
-  `1.2`). The format imports the library directly (Q-HELM-4); `go.mod` names it as an indirect dependency at v3.2.0 [V], which becomes the
-  one direct requirement at the newest release.
+  `1.2`). The format imports the library directly (Q-HELM-4), the one version in `go.mod`, v3.5.0, its newest release [V].
 - **One version per canonical form**: the library's `String()`, without `v`, with minor and patch filled in, build metadata kept
   (`v1.2` is `1.2.0`; `1.2.3+a` and `1.2.3+b` are two versions). A second upload whose canonical form a version of the chart has answers
   `409` (R-HELM-010). The version is shown, named in the archive's file name and written in the index **as its `Chart.yaml` writes it**.
@@ -180,23 +184,28 @@ Status: **Not built** (package HELM-1).
 
 Acceptance criteria:
 
-- Unit (`helm/version`): the canonical form of `v1.2` and `1.2.3-rc.1+build.7`; `1.0.0.0` refused, as Helm's validation refuses it [I];
-  the order of a list with pre-releases and build metadata; 128 and 129 bytes.
+- Unit (`helm/version`): the canonical form of `v1.2` and `1.2.3-rc.1+build.7`; `1.0.0.0` refused, as Helm's validation refuses it;
+  the order of a list with pre-releases and build metadata; 128 and 129 bytes; the version `Select` takes as `IndexFile.Get` does.
 
 ### R-HELM-005 · A chart archive and what is read of it
 Priority: **P1** · Covers: PKG-HELM-009, PKG-HELM-010
 
-Status: **Not built** (packages HELM-P2, HELM-2).
+Status: **Partly built** (HELM-1: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
+[chart/](../../../internal/formats/helm/chart/chart.go); unit `TestR_HELM_005_*`; the archive's reader HELM-P2, the refusal of an upload
+and what is kept, the rest HELM-2/HELM-3).
 
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is read
   through the shared reader of chart archives (HELM-P2, `internal/formats/chartarchive`, moved from `internal/formats/oci/chart`
   [V]) with its bounds: at most 10,000 entries and 256 MiB declared; a link entry is never followed and one that points out of the
   archive refuses the read. The reader returns `Chart.yaml` (at most 128 KiB), `requirements.yaml` of an `apiVersion: v1` chart (at most
   64 KiB), the README and `values.yaml` (each cut at 64 KiB and marked, as R-OCI-042's), all at the chart's root.
-- **`Chart.yaml`** is read with Helm's field names and Helm's validation (Q-HELM-11): `apiVersion` `v1` or `v2`; `name` by R-HELM-003;
-  `version` by R-HELM-004; `type` empty, `application` or `library`; maintainers, and dependencies with no name or alias twice. A chart
-  that Helm's index would skip is refused with `400` naming the field. The lists stay within R-OCI-042's bounds (64 keywords, 32 sources,
-  64 maintainers, 128 dependencies, 128 annotations); a chart beyond them is refused, so that the index never differs from the archive.
+- **`Chart.yaml`** is read with Helm's field names, Helm's reading of YAML (Q-HELM-26) and Helm's validation (Q-HELM-11): `apiVersion`
+  `v1` or `v2`, none is `v1`; `name` by R-HELM-003; `version` by R-HELM-004; `type` empty, `application` or `library`; no null maintainer or
+  dependency, an alias of `[a-zA-Z0-9_-]`, and no name or alias twice; text with white space made a space and what does not print removed,
+  as Helm's validation leaves it. A v1 chart's `requirements.yaml` is read over it, as Helm's loader reads it. A chart that Helm's index
+  would skip or Helm's loader refuse is refused with `400` naming the field. The lists stay within R-OCI-042's bounds (64 keywords,
+  32 sources, 64 maintainers, 128 dependencies, 128 annotations); a chart beyond them is refused, so that the index never differs from
+  the archive.
 - **The file name agrees**: an upload that names a file (the form's file name, the path of a `/files/` write) names `<name>-<version>.tgz`
   of its `Chart.yaml`, the version as written; another name answers `400` with the name it should have. An upload without a file name
   takes the archive's.
@@ -215,7 +224,9 @@ Acceptance criteria:
 ### R-HELM-006 · The index of a local repository, computed from its rows
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-006, PKG-HELM-007, PKG-HELM-008
 
-Status: **Not built** (package HELM-3).
+Status: **Partly built** (HELM-1: the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
+[index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; the rendering from rows, the revision, the filter and the
+headers, the rest HELM-2/HELM-3).
 
 - **Computed, never stored** (Q-HELM-5): `index.yaml` is rendered from the live version rows of the repository at the request, as
   R-ARCH-012 asks of package metadata. After a publish or a delete has returned, the next request on any replica sees it. There is no
@@ -231,8 +242,9 @@ Status: **Not built** (package HELM-3).
   `generated`, the time of the revision; `serverInfo.contextPath`, the repository's path on the host the request came to (Q-HELM-8). An
   empty repository answers `entries: {}`, which `helm repo add` takes.
 - **Written by a streaming writer** (Q-HELM-7): block YAML of a fixed shape, field names plain, every string value and every chart name
-  as a JSON string literal (a YAML double-quoted scalar), charts sorted by name. No document tree is built: a large index costs its bytes,
-  not 16 times them.
+  as a JSON string literal (a YAML double-quoted scalar) with every character YAML does not print escaped, charts sorted by name; an
+  annotation key longer than YAML's implicit key (1,024 characters) is an explicit key. No document tree is built: a large index costs its
+  bytes, not 16 times them.
 - **Filtered by the caller**: an entry whose archive path the caller may not read (R-AUTHZ-005, hidden existence R-AUTHZ-016) is left out.
 - **Headers**: `Content-Type: application/yaml` (RFC 9512), `Cache-Control: private, max-age=0, must-revalidate`, a strong `ETag` of the
   rendition's key and `Last-Modified` the revision's time; a matching `If-None-Match` answers `304` (clients other than Helm send it [I]).
@@ -260,8 +272,9 @@ serverInfo:
 Acceptance criteria:
 
 - Unit (`helm/index`): the writer's output for a fixture of three charts equals its golden file and decodes with `KnownFields` into
-  Helm's field set (a copy of `IndexFile` and `ChartVersion` in the test); chart names `true`, `1.0` and `null` stay strings; 30,000
-  synthetic versions written in under 0.3 s.
+  Helm's field set (a copy of `IndexFile` and `ChartVersion` in the test); chart names `true`, `1.0` and `null` stay strings; an entry
+  written allocates nothing. 30,000 synthetic versions were measured once, not tested: 30 ms for 11.8 MB (0.47 s under the race detector),
+  and Helm 4.3.1's `repo.LoadIndexFile` read all of them [V-live].
 - Integration (`helmlocal`): an upload, then `index.yaml` on another replica of the test stack lists it; a delete, then it does not; a
   caller whose grant excludes `charts/secret/` sees no `secret`; `304` for a matching `If-None-Match`; an empty repository's index.
 
@@ -271,8 +284,8 @@ Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-008
 Status: **Not built** (package HELM-3).
 
 - An entry holds the fields of the archive's `Chart.yaml` that Helm's index knows (`apiVersion`, `name`, `version` as written,
-  `appVersion`, `description`, `type`, `kubeVersion`, `home`, `icon`, `sources`, `keywords`, `maintainers`, `dependencies` with `name`,
-  `version`, `repository`, `condition`, `tags`, `alias`, and `annotations`), and:
+  `appVersion`, `description`, `type`, `kubeVersion`, `home`, `icon`, `condition`, `tags`, `sources`, `keywords`, `maintainers`,
+  `dependencies` with `name`, `version`, `repository`, `condition`, `tags`, `alias`, and `annotations`), and:
   - `urls`: one relative URL, `charts/<name>/<archive>` (Q-HELM-6);
   - `digest`: the SHA-256 of the archive in hex, which Helm compares and keys its cache by;
   - `created`: the time of the upload, RFC 3339 in UTC;
@@ -794,7 +807,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) A writer of a fixed shape: field names plain, every string and every chart name a JSON string literal (chosen) | Costs its bytes; YAML a person reads; Helm's strict reader takes it; a name like `true` or `1.0` stays a string | A writer of its own, held by a golden file and a strict decode |
+| (a) A writer of a fixed shape: field names plain, every string and every chart name a JSON string literal (chosen) | Costs its bytes (30 ms for 30,000 versions [V-live]); YAML a person reads; Helm's strict reader takes it; a name like `true` or `1.0` stays a string | A writer of its own, held by a golden file and a strict decode |
 | (b) A document tree through the YAML library | Least code | 1.37 s and hundreds of MiB for 30,000 versions [V-live] |
 | (c) JSON | Cheap; Helm reads it [V-live] | A file named `index.yaml` a person opens and finds JSON |
 
@@ -1024,6 +1037,21 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (c) No plugin; the upload by `curl` | No download | The one third-party uploader goes unproven against Quader |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-024.
+
+### Q-HELM-26 · `Chart.yaml` is read as Helm reads YAML
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+Helm decodes through `sigs.k8s.io/yaml` (YAML 1.1, then JSON); the repository's YAML module reads YAML 1.2 into its own types. They
+differ where a chart is written loosely: `version: 1.10` is `1.1` to Helm, and `helm package` names the archive `<name>-1.1.tgz` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Helm's reading reproduced over the YAML module's node tree: YAML 1.1's scalars, a number's text as Helm makes it, keys without regard to case, aliases and merge keys within a budget of 100,000 nodes (chosen) | The name, the version and the file name agree with what `helm package` wrote and Helm's index shows; one YAML module path | A decode of its own, held by unit cases Helm's own decode gave [V-live] |
+| (b) The YAML module's own reading | No code | `version: 1.10` stays `1.10`: the file name check refuses the archive `helm package` wrote, and the index shows another version than Helm's |
+| (c) Import `sigs.k8s.io/yaml` | Helm's code | A second YAML module path beside the one the repository uses |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-005.
 
 ## What this does not cover
 
