@@ -1926,3 +1926,11 @@ unless marked [I].
 | Web unit | three tests of the model page and the version page with a card | milliseconds each [I] | the fake's model | nothing measurable |
 
 The card is a property of the format, tested once per tier; no e2e case and no other format's leg changes.
+
+## 30. What the Ollama test upstream adds (OL-3, 2026-12-12)
+
+The stub `test/ollamastub`. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/ollamastub` | seven tests: the challenge and the signed token request with its four refusals, the signature against `x/crypto/ssh`, manifests and a list as registry.ollama.ai serves them, blobs through the object store, the Hub's Ollama view, the CONNECT proxy, the control API | the package 0.34 to 0.39 s, 1.6 s with `-race` [V] | four generated models; GGUFs of 128 bytes, text layers of bytes | the job `unit tests`: under a second |
