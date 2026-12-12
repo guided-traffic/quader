@@ -15244,6 +15244,28 @@ format's remote through `/files/` stays the view of what it stored ([storage.md]
 [ADR-410](../decisions.md#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over).
 **Applied in the spec:** R-ARCH-005's table; [formats/generic.md](formats/generic.md) R-GENERIC-020, Q-GENERIC-20.
 
+### Q-ARCH-1178 · The format contract gains a yank and artifacts named by their document
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (packages PY-P1 and PY-P2 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)); each package adds its row to R-ARCH-008's table
+in the change that builds it, since `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the tables to
+`CapabilitiesOf` [V].
+
+Context: PyPI (block B's F2) needs two behaviours no format has: a version yanked through the management API
+([api-and-ui.md](api-and-ui.md) R-API-085, Q-UI-2016), and a remote artifact whose upstream address only its package's document names
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-043, Q-REPO-552). The contract is frozen at version 23
+(`ContractVersion` of [formats.go](../../internal/formats/formats.go)) [V]; an optional interface is how a behaviour of some formats
+enters it (R-ARCH-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each a rise of `ContractVersion` (24 and 25, in the order the packages land) (chosen) | A format without them changes nothing; the kit and the tables name them as every other; Cargo and RubyGems get the yank when they come | Two rows in the tables, two rises of the version |
+| (b) Yank as a variant of `Deprecator` | No new interface | A deprecation is chosen by a range and a yank is not; one operation would carry two meanings |
+| (c) Each behaviour inside the PyPI format | No contract change | The yank's operation and mark are the platform's (R-API-085), and the document-first fill is the engine's |
+
+**Choice:** (a). `internal/formats/testdata/contract.txt` changes with each package. **Applied in the spec:** R-ARCH-008 (the rows, with
+PY-P1 and PY-P2); [ADR-416](../decisions.md#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document).
+
 ## What this does not cover
 
 

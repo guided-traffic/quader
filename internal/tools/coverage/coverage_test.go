@@ -68,11 +68,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// to R-HF-017, block L's L1) lists the P2 entries PKG-HF-001 to PKG-HF-004, PKG-HF-006 to PKG-HF-009, PKG-HF-012, PKG-HF-013 and
 	// PKG-HF-018. formats/terraform.md (R-TF-001 to R-TF-022, the Terraform registry's specification of 2026-12-10) lists 15 P2
 	// entries of PKG-TF-*. The model check of malware-scanning.md (R-MAL-044) lists the Later entry PKG-HF-017. The clients of models of
-	// formats/oci.md (R-OCI-050, block L's L4) list the P1 entry PKG-OCI-017.
+	// formats/oci.md (R-OCI-050, block L's L4) list the P1 entry PKG-OCI-017. formats/pypi.md (R-PYPI-001 to R-PYPI-025, block B's
+	// F2) lists the 23 P1 entries of PKG-PYPI-* and the P2 entries PKG-PYPI-009, PKG-PYPI-010, PKG-PYPI-016 and PKG-PYPI-018.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
-		prioP1:    {514, 351},
-		prioP2:    {884, 86},
+		prioP1:    {514, 374},
+		prioP2:    {884, 90},
 		prioLater: {374, 3},
 		prioOut:   {72, 0},
 	}
@@ -94,11 +95,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 835 {
-			t.Errorf("listed entries: got %d, want 835", got)
+		if got := m.countSpecified(m.Features); got != 862 {
+			t.Errorf("listed entries: got %d, want 862", got)
 		}
-		if got := m.countOpen(m.Features); got != 1404 {
-			t.Errorf("not listed entries: got %d, want 1404", got)
+		if got := m.countOpen(m.Features); got != 1377 {
+			t.Errorf("not listed entries: got %d, want 1377", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -283,8 +284,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// thirteen P1 requirements): 1562 + 13.
 		// 1576 since a generic remote reaches private addresses only with an administrator's flag (R-GENERIC-033, the owner's
 		// answer Q-GENERIC-40, P1): 1575 + 1.
-		if len(m.Reqs) != 1576 || count[prioMVP] != 753 || count[prioP1] != 701 || count[prioP2] != 121 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1576 (753, 701, 121)",
+		// 1601 since PyPI's local, remote and virtual classes are specified (F2 of block B: R-PYPI-001 to R-PYPI-025, all P1):
+		// 1576 + 25.
+		if len(m.Reqs) != 1601 || count[prioMVP] != 753 || count[prioP1] != 726 || count[prioP2] != 121 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1601 (753, 726, 121)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

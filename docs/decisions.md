@@ -6653,6 +6653,35 @@ format without names answers nothing a person can choose from).
 [formats/generic.md](spec/formats/generic.md) R-GENERIC-020, R-GENERIC-023, Q-GENERIC-20; [remote-curation.md](spec/remote-curation.md)
 R-CUR-006, R-CUR-007.
 
+### ADR-416 · The format contract gains a yank and artifacts named by their package's document
+
+**Status:** Decided by the development agent on 2026-12-12 in specifying block B's F2
+([Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document)) — it stands
+until the owner objects. Not built (packages PY-P1 and PY-P2 of [pypi-plan.md](projektplan/plans/pypi-plan.md)).
+
+**Context.** PyPI yanks versions (PEP 592), which neither a deprecation nor NuGet's unlist expresses, and its upstream keeps files at
+hashed paths that only a project's page names, which no format's remote had: the engine asked a derived address when the URL map held no
+row.
+
+**Decision.**
+- **`Yanker`** (on the format, PY-P2): sets or clears a version's yank with a reason through the management operation of R-API-085; the
+  view reads it as `ViewData.Yanked`. A format without it answers the operation `409 not_applicable`.
+- **`DocumentNamedArtifacts`** (on the remote adapter, PY-P1): names the artifact paths whose upstream address only the package's
+  document gives. For such a path with no URL map row the engine fills `PackageDocumentPath` of its package first and reads the map again;
+  still none answers `404` without an upstream request (R-REPO-043).
+- Each package raises `ContractVersion` by one, adds its row to R-ARCH-008's table and changes `internal/formats/testdata/contract.txt` in
+  the same change.
+
+**Consequences.** A format without them changes nothing. PyPI's lock-file installs work on a remote whose pages were cleaned up; Cargo and
+RubyGems get the yank's operation, mark and act when they come.
+
+**Alternatives considered.** The yank as a variant of the deprecation (one operation with two meanings); the PyPI remote fetching its page
+itself inside `UpstreamRequest` (a second fetch path without the engine's flights, circuit and limits).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1178; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-043, Q-REPO-552; [api-and-ui.md](spec/api-and-ui.md) R-API-085, Q-UI-2016; [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012,
+R-PYPI-013.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -11953,10 +11982,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-327 questions on [spec/architecture.md](spec/architecture.md).
+328 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 327 questions</summary>
+<summary>Q-ARCH: 328 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12287,6 +12316,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1165](spec/architecture.md#q-arch-1165--the-kinds-grype-and-grype-db-of-the-role-scanner) | The kinds `grype` and `grype-db` of the role `scanner` | Decided by the development agent | (a) Two kinds of their own beside `trivy` and `trivy-db`, refused when they are not the tool's | — |
 | [Q-ARCH-1166](spec/architecture.md#q-arch-1166--the-scanners-reaper-spares-grypes-detectors) | The scanner's reaper spares Grype's detectors | Decided by the development agent | (a) The reaper spares the process groups of the detectors the scanner started | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 | [Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over) | A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over | Decided by the development agent on 2026-12-12 | (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
+| [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each a rise of `ContractVersion` (24 and 25, in the order the packages land) | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 
 </details>
 
@@ -14963,12 +14993,45 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
-### Q-REPO
+### Q-PYPI
 
-272 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+21 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-REPO: 272 questions</summary>
+<summary>Q-PYPI: 21 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-PYPI-1](spec/formats/pypi.md#q-pypi-1--a-format-of-its-own-at-apipypi-whose-repository-url-takes-the-uploads) | A format of its own at `/api/pypi/`, whose repository URL takes the uploads | Decided by the development agent on 2026-12-12 | (a) `/api/pypi/<p>/<r>/` is the upload URL, `simple/` below it the index | — |
+| [Q-PYPI-2](spec/formats/pypi.md#q-pypi-2--one-project-per-normalized-name-the-first-spelling-shown-other-spellings-redirected) | One project per normalized name, the first spelling shown, other spellings redirected | Decided by the development agent on 2026-12-12 | (a) PEP 503's normalization is the identity; the first file's `Name` is shown; a page asked by another spelling answers `301` | — |
+| [Q-PYPI-3](spec/formats/pypi.md#q-pypi-3--a-version-is-its-pep-440-normal-form-without-trailing-zeros-local-versions-are-accepted) | A version is its PEP 440 normal form without trailing zeros; local versions are accepted | Decided by the development agent on 2026-12-12 | (a) Normal form, `1.0` and `1.0.0` one version, local labels kept | — |
+| [Q-PYPI-4](spec/formats/pypi.md#q-pypi-4--one-model-rendered-as-html-or-json-by-accept-at-api-version-11) | One model rendered as HTML or JSON by `Accept`, at api-version 1.1 | Decided by the development agent on 2026-12-12 | (a) Both forms from one model; HTML without `Accept`; `406` for nothing acceptable; 1.1 | — |
+| [Q-PYPI-5](spec/formats/pypi.md#q-pypi-5--a-file-name-is-published-once-other-bytes-answer-409-for-everyone) | A file name is published once; other bytes answer `409` for everyone | Decided by the development agent on 2026-12-12 | (a) Same bytes `200`, other bytes `409` also for `overwrite`, a deleted name tombstoned | — |
+| [Q-PYPI-6](spec/formats/pypi.md#q-pypi-6--a-pages-file-urls-are-relative) | A page's file URLs are relative | Decided by the development agent on 2026-12-12 | (a) `../../packages/<project>/<file>#sha256=…` | — |
+| [Q-PYPI-7](spec/formats/pypi.md#q-pypi-7--the-metadata-is-read-from-the-file-and-its-agreement-with-the-name-is-always-checked) | The metadata is read from the file, and its agreement with the name is always checked | Decided by the development agent on 2026-12-12 | (a) Read from the wheel's or sdist's own metadata; name and version must agree, normalized; no switch | — |
+| [Q-PYPI-8](spec/formats/pypi.md#q-pypi-8--a-wheels-core-metadata-is-a-companion-item-an-sdist-gets-none) | A wheel's core metadata is a companion item; an sdist gets none | Decided by the development agent on 2026-12-12 | (a) An item beside the wheel, not linked to the version, removed and restored with it | — |
+| [Q-PYPI-9](spec/formats/pypi.md#q-pypi-9--a-version-is-yanked-as-a-whole-with-a-reason-through-the-platforms-operation) | A version is yanked as a whole, with a reason, through the platform's operation | Decided by the development agent on 2026-12-12 | (a) Per version, through one operation of every format that yanks | — |
+| [Q-PYPI-10](spec/formats/pypi.md#q-pypi-10--a-remotes-url-is-the-index-url) | A remote's URL is the index URL | Decided by the development agent on 2026-12-12 | (a) The URL pip's `index-url` would name | — |
+| [Q-PYPI-11](spec/formats/pypi.md#q-pypi-11--a-remote-asks-for-json-first-stores-what-came-and-serves-either) | A remote asks for JSON first, stores what came, and serves either | Decided by the development agent on 2026-12-12 | (a) One request with JSON preferred and HTML accepted; one stored page per project | — |
+| [Q-PYPI-12](spec/formats/pypi.md#q-pypi-12--a-page-is-fresh-for-600-seconds) | A page is fresh for 600 seconds | Decided by the development agent on 2026-12-12 | (a); the not-found period stays the platform's 1800 s. | — |
+| [Q-PYPI-13](spec/formats/pypi.md#q-pypi-13--a-remotes-file-and-metadata-are-immutable) | A remote's file and `.metadata` are immutable | Decided by the development agent on 2026-12-12 | (a) Fetched once, never revalidated | — |
+| [Q-PYPI-14](spec/formats/pypi.md#q-pypi-14--a-remotes-project-list-is-what-it-stored) | A remote's project list is what it stored | Decided by the development agent on 2026-12-12 | (a) The projects the remote stored | — |
+| [Q-PYPI-15](spec/formats/pypi.md#q-pypi-15--the-probe-is-a-head-of-a-file) | The probe is a `HEAD` of a file | Decided by the development agent on 2026-12-12 | (a) `HEAD` of a distribution file | — |
+| [Q-PYPI-16](spec/formats/pypi.md#q-pypi-16--the-catalogue-looks-up-a-project-there-is-no-search-and-no-levels) | The catalogue looks up a project; there is no search and no levels | Decided by the development agent on 2026-12-12 | (a) Lookup by exact name; `NoSearch`, `NoLevels` | — |
+| [Q-PYPI-17](spec/formats/pypi.md#q-pypi-17--a-mirror-lists-by-names-and-by-the-upstreams-list-never-by-a-feed) | A mirror lists by names and by the upstream's list, never by a feed | Decided by the development agent on 2026-12-12 | (a) `names` and `listing` | — |
+| [Q-PYPI-18](spec/formats/pypi.md#q-pypi-18--a-virtual-page-takes-each-file-name-from-the-first-member-that-has-it) | A virtual page takes each file name from the first member that has it | Decided by the development agent on 2026-12-12 | (a) The union by file name, first member wins | — |
+| [Q-PYPI-19](spec/formats/pypi.md#q-pypi-19--errors-are-one-line-of-text) | Errors are one line of text | Decided by the development agent on 2026-12-12 | (a) `text/plain`, `<code>: <detail>` | — |
+| [Q-PYPI-20](spec/formats/pypi.md#q-pypi-20--the-setup-snippets-keep-the-token-in-the-clients-credential-store) | The setup snippets keep the token in the client's credential store | Decided by the development agent on 2026-12-12 | (a) `.netrc`, uv's and Twine's variables, Poetry's `http-basic` | — |
+| [Q-PYPI-21](spec/formats/pypi.md#q-pypi-21--one-e2e-set-with-four-cases-one-per-clients-difference) | One e2e set with four cases, one per client's difference | Decided by the development agent on 2026-12-12 | (a) Four cases in one set and one image, each what one client does differently | — |
+
+</details>
+
+### Q-REPO
+
+273 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+
+<details>
+<summary>Q-REPO: 273 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15244,6 +15307,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-544](spec/repositories-and-proxy.md#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address) | A write through `/files/` to a virtual repository is its deploy target's write, answered with the target's address | Decided by the development agent on 2026-12-12 | (a), for a virtual repository of every format. | — |
 | [Q-REPO-545](spec/repositories-and-proxy.md#q-repo-545--a-remote-of-a-format-without-package-names-delivers-by-path-sections-and-has-no-catalogue) | A remote of a format without package names delivers by path sections and has no catalogue | Decided by the development agent on 2026-12-12 | (a) `section` rules on the path, the mode; nothing that names a package | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 | [Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url) | The upstream test of a format without package names can try one file below the URL | Decided by the development agent on 2026-12-12 | (a) An optional `path` of the test, a file below the URL | — |
+| [Q-REPO-552](spec/repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document) | An artifact whose upstream address only its package's document names is fetched after that document | Decided by the development agent on 2026-12-12 | (a) The format names such paths; with no map row the engine fills the package's document first, then reads the map | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 
 </details>
 
@@ -15941,10 +16005,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1000 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1002 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1000 questions</summary>
+<summary>Q-UI: 1002 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16948,6 +17012,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2010](spec/api-and-ui.md#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name) | The member picker of a generic virtual repository offers every format, marked by its icon and name | Decided by the development agent on 2026-12-12 | (a) The available list holds the project's local and remote repositories of every format and the well-known repositories of `upstream` that are not system repositories, each with its format's icon and display name beside the key, filtered by one search field | — |
 | [Q-UI-2011](spec/api-and-ui.md#q-ui-2011--the-files-view-of-a-generic-virtual-repository-names-each-entrys-member-under-its-name) | The files view of a generic virtual repository names each entry's member under its name | Decided by the development agent on 2026-12-12 | (a) A muted line under the name, "from generic-local", linking to the member's folder | — |
 | [Q-UI-2012](spec/api-and-ui.md#q-ui-2012--the-tab-upstream-of-a-remote-without-package-names-holds-the-delivery-mode-and-the-path-rules-alone) | The tab Upstream of a remote without package names holds the delivery mode and the path rules alone | Decided by the development agent on 2026-12-12 | (a) The mode and the rule list, whose add offers a path pattern alone with the pattern syntax's hint; no catalogue, no search, no requests panel, no download ahead | — |
+| [Q-UI-2016](spec/api-and-ui.md#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu) | A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu | Decided by the development agent on 2026-12-12 | (a) A third state `yanked` with a reason, one operation and one act beside the deprecation's, a mark **Yanked** | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
+| [Q-UI-2017](spec/api-and-ui.md#q-ui-2017--a-pypi-versions-files-are-a-table-of-what-each-runs-on-the-hash-in-a-rows-details) | A PyPI version's files are a table of what each runs on, the hash in a row's details | Decided by the development agent on 2026-12-12 | (a) **Files** on the version's page: kind, the Python and the platform in words from the tags, size, upload time, **Download**; the SHA-256 in the row's details | — |
 
 </details>
 

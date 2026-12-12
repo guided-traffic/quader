@@ -19,11 +19,11 @@ regenerated.
 |---|---|---|
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
-| P1 features covered by spec requirements | 68.3% (351 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 38.5% (835 of 2,167) | measured from `Covers:` lines |
+| P1 features covered by spec requirements | 72.8% (374 of 514) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 39.8% (862 of 2,167) | measured from `Covers:` lines |
 | Catalog features | 2,239 on 60 pages | measured from catalog headings |
-| Spec requirements | 1,576 on 29 pages (753 MVP, 701 P1, 121 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 710 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 1,601 on 30 pages (753 MVP, 726 P1, 121 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 716 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
@@ -52,11 +52,11 @@ see [Honesty notes](#honesty-notes).
 | Priority | Features | Specified | Open | Specified share | Covered by an MVP requirement |
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
-| **P1** | 514 | 351 | 163 | 68.3% | 70 |
-| **P2** | 884 | 86 | 798 | 9.7% | 13 |
+| **P1** | 514 | 374 | 140 | 72.8% | 70 |
+| **P2** | 884 | 90 | 794 | 10.2% | 13 |
 | **Later** | 374 | 3 | 371 | 0.8% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,239 | 835 | 1,404 | 37.3% | 478 |
+| **Total** | 2,239 | 862 | 1,377 | 38.5% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -97,7 +97,7 @@ Each page name links to that page's section of the checklist.
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 7 | 27 |
 
-Per-format pages (38 pages, 782 features, 220 specified):
+Per-format pages (38 pages, 782 features, 247 specified):
 
 <details>
 <summary>38 format pages</summary>
@@ -110,7 +110,7 @@ Per-format pages (38 pages, 782 features, 220 specified):
 | [OCI images and artifacts](checklist.md#oci-images-and-artifacts-pkg-oci) | 20 | 0 | 15 | 4 | 1 | 0 | 17 | 3 |
 | [Helm chart format](checklist.md#helm-chart-format-pkg-helm) | 25 | 0 | 18 | 6 | 1 | 0 | 0 | 25 |
 | [Maven package format](checklist.md#maven-package-format-pkg-maven) | 39 | 0 | 23 | 15 | 1 | 0 | 0 | 39 |
-| [PyPI package format](checklist.md#pypi-package-format-pkg-pypi) | 29 | 0 | 23 | 6 | 0 | 0 | 0 | 29 |
+| [PyPI package format](checklist.md#pypi-package-format-pkg-pypi) | 29 | 0 | 23 | 6 | 0 | 0 | 27 | 2 |
 | [Go modules format](checklist.md#go-modules-format-pkg-go) | 16 | 0 | 13 | 3 | 0 | 0 | 0 | 16 |
 | [Generic format](checklist.md#generic-format-pkg-generic) | 11 | 0 | 8 | 3 | 0 | 0 | 11 | 0 |
 | [Ansible collection format](checklist.md#ansible-collection-format-pkg-ansible) | 13 | 0 | 13 | 0 | 0 | 0 | 13 | 0 |

@@ -1,0 +1,1003 @@
+# PyPI package indexes
+
+Status: specified on 2026-12-12 for block B's F2 and not built. Every requirement names the package of
+[pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
+were read in the code at `b476004d3` (2026-12-12).
+
+This page specifies how Quader serves Python packages: the format `pypi` with the classes `local`, `remote` and `virtual`; the simple
+repository API in HTML and JSON that pip, uv and Poetry install from; the upload API that Twine, uv and Poetry publish with; how a
+remote reads pypi.org, whose index and files live on two hosts; how a virtual repository merges its members' project pages; what the
+scans read of a wheel and a source distribution; the screens, the setup and the tests. Mechanisms shared by all formats are owned by
+other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims and pins, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-018 to R-REPO-023) |
+| Remote request path, flights, caches, URL rewriting, presets, probes, the shadowing check, mirrors | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-043, R-REPO-048, R-REPO-050 to R-REPO-052, R-REPO-062, R-REPO-065) |
+| Ingestion, items, the trash can, quotas, `Range` and conditional requests | [storage.md](../storage.md) (R-STOR-003, R-STOR-015, R-STOR-022) |
+| Basic credentials with any user name, the 401 challenge | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002) |
+| Actions `deploy`, `overwrite`, `delete`, name and path patterns, the cache fill, virtual repositories, hidden existence | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-016, R-AUTHZ-017) |
+| Deprecated, unlisted and yanked versions; the fetch of a version; the dependencies of a version | [api-and-ui.md](../api-and-ui.md) (R-API-079, R-API-085, R-API-086) |
+| Format contract, kit, untrusted input, the route table | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+| Advisory matching, the runtimes' end of life | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-009, R-VULN-038, R-VULN-056) |
+| The malware gate, signatures and receipt attestations, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-022, R-SIG-044), [bastion.md](../bastion.md) |
+
+Covers: [features/formats/pypi.md](../../features/formats/pypi.md) (`PKG-PYPI-*`).
+
+External references, normative wherever this page does not say otherwise: the
+[simple repository API](https://packaging.python.org/en/latest/specifications/simple-repository-api/) (PEP 503, PEP 592, PEP 629,
+PEP 658, PEP 691, PEP 700, PEP 714; the current `api-version` is 1.4), [names](https://packaging.python.org/en/latest/specifications/name-normalization/)
+(PEP 503), [version specifiers](https://packaging.python.org/en/latest/specifications/version-specifiers/) (PEP 440),
+[core metadata](https://packaging.python.org/en/latest/specifications/core-metadata/), the
+[wheel](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) and
+[source distribution](https://packaging.python.org/en/latest/specifications/source-distribution-format/) formats, PyPI's
+[upload API](https://docs.pypi.org/api/upload/), [PEP 740](https://peps.python.org/pep-0740/) (index-hosted attestations).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/pypi/<p>/<r>/` *(example)*: the upload URL of Twine, uv and Poetry |
+| `<index>` | The index URL, `<repo>simple/`: pip's `index-url`, uv's `[[index]] url`, Poetry's source URL |
+| `<p>/<r>` | The project key and the repository key; `pypi-local`, `pypi-remote`, `pypi-all` are example keys of the three classes |
+| `<project>` | A project's normalized name (R-PYPI-003): `requests`, `zope-interface` |
+| `<file>` | A distribution's file name: `six-1.17.0-py2.py3-none-any.whl`, `six-1.17.0.tar.gz` |
+
+Tags: [V] read in this repository's code; [V-live] one request to pypi.org or files.pythonhosted.org on 2026-12-12; [V-doc] read in the
+references above on 2026-12-12; [I] inferred, proven by the test the requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| pip, uv and Poetry install from an index URL that ends in `simple/` and ask `<index><project>/` with the normalized name and a trailing slash; a repository may redirect another spelling | [V-doc] PEP 503 | R-PYPI-002, R-PYPI-003 |
+| pip and uv send an `Accept` that prefers `application/vnd.pypi.simple.v1+json` and accepts `text/html` with a lower q-value; Poetry reads the HTML page | [I] | R-PYPI-006, R-PYPI-019 |
+| A file's URL in a page may be relative; clients resolve it against the page's URL | [V-doc] PEP 503, PEP 691 | Q-PYPI-6 |
+| pip and uv read a wheel's core metadata from `<file URL>.metadata` when the page announces `data-core-metadata` or `core-metadata`, and verify its hash | [V-doc] PEP 658, PEP 714; [I] for the clients | R-PYPI-008 |
+| A yanked file is ignored unless it is the only match of an exact pin (`==`, `===`); pip and uv print the reason | [V-doc] PEP 592 | R-PYPI-012 |
+| Twine, uv and Poetry upload one file per request: `POST <repo>` as `multipart/form-data` with `:action=file_upload`, `protocol_version=1`, the core metadata as fields, at least one digest and the file in `content`; Twine follows no redirect | [V-doc] upload API; [I] for the clients | R-PYPI-009 |
+| Twine `--skip-existing` goes on after `409`; uv `publish --check-url` reads the index to skip a file it holds | [I] | R-PYPI-010 |
+| Every client sends Basic credentials; the user name `__token__` with a token is the convention of tokens | [V] the authentication stage takes Basic with any user name (`stage.go` of `internal/auth`, R-AUTH-001) | R-PYPI-020 |
+| pypi.org answers a project page with `cache-control: max-age=600, public`, `vary: Accept, Accept-Encoding`, an `ETag`; its files live on `files.pythonhosted.org` at `/packages/<2>/<2>/<60 hex>/<file>` with `cache-control: max-age=365000000, immutable`; an unknown project answers `404`; `simple/Six/` answers `301` to `simple/six/` | [V-live] | R-PYPI-013, Q-PYPI-12 |
+| pypi.org's project list `simple/` is 47,374,680 bytes of JSON and 49,819,388 of HTML uncompressed | [V-live] | Q-PYPI-14, R-PYPI-016 |
+
+## The format
+
+### R-PYPI-001 · The PyPI format and its descriptor
+Priority: **P1** · Covers: PKG-PYPI-001
+
+Status: **Not built** (package PY-2).
+
+The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
+descriptor; `GET /api/v1/formats` returns it:
+
+| Field | Value | Why |
+|---|---|---|
+| `name`, display name | `pypi`, `PyPI` | the index the ecosystem names |
+| `classes` | `["local","remote","virtual"]` | FULL.md F2 |
+| `protocolBasePath` | `/api/pypi/{project}/{key}/` | the repository URL takes the uploads, `simple/` below it is the index (Q-PYPI-1) |
+| `upstreamPresets` | `pypi`, the default: `https://pypi.org/simple/`, `extraHosts` `files.pythonhosted.org` without the credential | R-PYPI-014 |
+| `probePath` | `""`: the upstream URL itself, the project list | R-PYPI-014 |
+| `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `1800` | Q-PYPI-12 |
+| `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the normalized project name |
+| `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local project's name keeps remotes away from it (R-PYPI-017) |
+| `checksumAlwaysVerified`, `VerifyAnnouncedDigests` | `true` | a page's SHA-256 binds the file (R-PYPI-013) |
+| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | a description is metadata of the version, the clients read listings, no namespaces, digests are in the pages |
+| `clients` | `pip`, `uv`, `Poetry`, `Twine` | R-PYPI-019 |
+| `PropertyPrefix` | `pypi.` | `pypi.name`, `pypi.version`, `pypi.summary` on every file (R-PYPI-005) |
+| `VersionCanon` | PEP 440's normal form (R-PYPI-004) | delivery rules and the catalogue |
+| `VersionFetch` | `FetchAnyFile` | each wheel and the sdist is the whole version for its platform; the `.metadata` file is no fetch (R-PYPI-008) |
+| `DownloadUnit` | `DownloadUnitVersion` | the files of one version one caller fetches at once |
+| `Probes` | `pypi.file.get`, `HEAD` | Q-PYPI-15 |
+| `Catalogue` | `Lookup`; `NoSearch`, `NoLevels` with their reasons | Q-PYPI-16 |
+| Bastion facts | error shape `text`; no route read with a body | R-PYPI-024 |
+| `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote page replaced |
+
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `VulnerabilityAdapter`, `RawDeployer`,
+  `ScreenPublisher`, `VersionLiner`, `DependencyRanges` and the new `Yanker` (R-PYPI-012, [architecture.md](../architecture.md) Q-ARCH-1178); on its remote adapter `Catalogue`, `VersionProber`,
+  `MirrorLister`, `ProbeHinter` and the new `DocumentNamedArtifacts` (R-PYPI-013, [repositories-and-proxy.md](../repositories-and-proxy.md)
+  Q-REPO-552). It implements no `Deprecator`: PyPI has no deprecation.
+- `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/pypi`, `internal/formatdata/pypi` and the
+  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). What the platform gains for F2 names no format
+  (PY-P1 to PY-P3).
+
+Acceptance criteria:
+
+- Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchAnyFile`; the kit runs over the format
+  (`TestR_ARCH_010_Conformance`).
+
+### R-PYPI-002 · The repository URL, the index and the files
+Priority: **P1** · Covers: PKG-PYPI-002, PKG-PYPI-004
+
+Status: **Not built** (package PY-2 declares the routes, PY-3 serves the reads).
+
+| Method | Below `<repo>` | Route | Kind | Classes | Answer |
+|---|---|---|---|---|---|
+| `GET` | `simple/` | `pypi.index.get` | Metadata | all | the project list (R-PYPI-006) |
+| `GET` | `simple/<project>/` | `pypi.project.get` | Metadata | all | the project page (R-PYPI-006) |
+| `GET` | `packages/<project>/<file>` | `pypi.file.get` | Download | all | a wheel or a source distribution (R-PYPI-008) |
+| `GET` | `packages/<project>/<file>.metadata` | `pypi.metadata.get` | Download | all | a wheel's core metadata (R-PYPI-008) |
+| `POST` | `` (the repository URL, with or without its slash) | `pypi.upload` | Upload | local; a virtual's deploy target | R-PYPI-009 |
+
+- A `HEAD` reaches the `GET` route of its path. The repository URL answers a `POST` with and without its trailing slash and is never
+  redirected: `qname.ParseAddress` gives the same empty rest for both ([address.go](../../../internal/qname/address.go) [V]), and Twine
+  follows no redirect [I].
+- **Redirects of the index.** `simple/<name>` without its slash, and `simple/<name>/` whose name is not the normalized one, answer `301`
+  to `simple/<project>/`, built from the request's own path (relative `Location`), as pypi.org does [V-live]. `simple` without its slash
+  answers `301` to `simple/`.
+- **Reserved.** Every other path below `<repo>` answers `404`: `simple/` and `packages/` are the format's, and nothing else exists. The
+  JSON API of pypi.org (`pypi/<project>/json`) and the XML-RPC search are not served (Deferred).
+- Errors are one line `<code>: <detail>` of `text/plain` ([catalog.ShapeText](../../../internal/formats/catalog/bastion.go) [V]), which
+  pip, uv, Poetry and Twine print as they print an index's text (Q-PYPI-19). A `401` carries `WWW-Authenticate: Basic realm="quader"`
+  (R-AUTH-002).
+
+Acceptance criteria:
+
+- Unit (`pypi`, `TestR_PYPI_002_TheRoutesMatchTheirPaths`): each path of the table matches its route; `simple/Six/`, `simple/six` and
+  `simple` match the redirect; `pypi/six/json` matches none.
+- Integration (`pypilocal`): a `POST` to `<repo>` and to `<repo>` without the slash both store the file; `GET simple/Zope.Interface/`
+  answers `301` with `Location: ../zope-interface/`.
+
+### R-PYPI-003 · One project per normalized name
+Priority: **P1** · Covers: PKG-PYPI-003
+
+Status: **Not built** (package PY-1).
+
+- A project's name is valid when it matches PEP 508's `^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])$` without regard to case and has at most
+  214 characters; anything else is refused at an upload with `400 invalid_name`.
+- **One project per normalized name** (Q-PYPI-2): `re.sub(r"[-_.]+", "-", name).lower()`. `Foo.Bar`, `foo_bar` and `FOO--bar` are the
+  project `foo-bar`: one package row, one page, one claim, one delivery rule. The spelling of the first stored file's metadata `Name` is
+  kept as the display name and shown on the screens.
+- Patterns, claims, pin rules, delivery rules, path grants on `packages/<project>/` and the shadowing check all act on the normalized
+  name; a rule written with another spelling is normalized when it is stored.
+
+Acceptance criteria:
+
+- Unit (`pypi/names`, `TestR_PYPI_003_NamesNormalizeAsPEP503`): the table of PEP 503's examples, a name of 215 characters refused, a name
+  with a trailing `.` refused.
+- Integration (`pypilocal`): uploads of `Foo.Bar-1.0.tar.gz` and `foo_bar-1.1-py3-none-any.whl` make one project `foo-bar` with two
+  versions; its display name is `Foo.Bar`.
+
+### R-PYPI-004 · Versions are PEP 440's
+Priority: **P1** · Covers: PKG-PYPI-007
+
+Status: **Not built** (package PY-1).
+
+- A version is parsed by PEP 440: an optional epoch `N!`, release segments, a pre-release (`a`, `b`, `rc`), a post-release, a
+  development release and a local label `+…`. A string that does not parse is no version: `400 invalid_version` at an upload, `422
+  invalid_version` in a delivery rule (R-CUR-006).
+- **The canonical form** is PEP 440's normal form (`1.0RC1` is `1.0rc1`, `1.0-post2` is `1.0.post2`, `v1.0` is `1.0`). Two versions
+  that differ only in trailing zero release segments are one version (`1.0` and `1.0.0`, Q-PYPI-3): the version row is keyed by the
+  normal form without them, and shows the spelling of its first file. A file keeps its own name.
+- **Order** is PEP 440's: epoch, release, pre-release before release, post-release after it, development release first, local labels
+  after the public version. The stored sort key is built from it (`versionkey`, R-API-029). A pre-release is a version that carries
+  `a`, `b`, `rc` or `.dev`.
+- **Local versions** (`2.5.1+cu121`) are accepted in every class; PyTorch's indexes publish them [I]. Specifiers compare them as PEP 440
+  says (a local label is ignored unless the specifier names one).
+- **A version's line** for the cleanup rules (`VersionLiner`, R-STOR-038): major is the first release segment, minor the second, the line
+  `<epoch>!<major>` where the epoch is not 0.
+- The rules live in a leaf package `internal/formats/pypi/pep440` (parse, normal form, compare, sort key, specifier sets), which
+  `internal/vuln/runtimeeol` may import as it imports npm's and Ansible Galaxy's version rules ([runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go) [V]).
+
+Acceptance criteria:
+
+- Unit (`pypi/pep440`, `TestR_PYPI_004_…`, milliseconds): the version and specifier examples of the PEP 440 specification, each as the
+  specification orders and matches them; `1.0` and `1.0.0` one key; the specifier `>=3.9` holds for `3.13.1` and not for `3.8.20`;
+  `==2.5.*` holds for `2.5.1+cu121`.
+
+### R-PYPI-005 · Distribution files and what is read of them
+Priority: **P1** · Covers: PKG-PYPI-007, PKG-PYPI-009, PKG-PYPI-010
+
+Status: **Not built** (package PY-1 reads the names, PY-2 the contents).
+
+| Kind | Name | Metadata read from |
+|---|---|---|
+| Wheel | `{name}-{version}(-{build})?-{python}-{abi}-{platform}.whl`, the name escaped with `_` | the one `{name}-{version}.dist-info/METADATA` at the top of the zip |
+| Source distribution | `{name}-{version}.tar.gz` (PEP 625); `.zip` accepted | `{name}-{version}/PKG-INFO` at the top of the archive |
+
+- **Agreement is always checked** (Q-PYPI-7): the file name's name and version, the form's `name` and `version` (R-PYPI-009) and the
+  metadata's `Name` and `Version` must be one project (normalized) and one version (canonical); a file whose name follows neither
+  grammar, an egg, an `.exe`, an `.msi` or a `.tar.bz2` is refused with `400 invalid_filename`. There is no switch: an index whose names
+  disagree with its metadata gives pip a file it skips.
+- **What is read** of the metadata, within the bounds of R-ARCH-028 and a metadata file of at most 4 MiB: `Metadata-Version`, `Name`,
+  `Version`, `Summary`, `Requires-Python`, `Requires-Dist`, `Provides-Extra`, `License-Expression` (else `License`, else the
+  `License ::` classifiers), `Classifier`, `Keywords`, `Project-URL`, `Home-page`, `Author`, `Maintainer`, `Description` with
+  `Description-Content-Type`. The rest stays in the file. A wheel's three tags are read from its name.
+- The properties `pypi.name` (the display name), `pypi.version` and `pypi.summary` are set on the file, so the property search and the
+  package search find it (PKG-PYPI-021).
+- The reader is the format's, on `internal/formats/untrusted`: a zip or tar with an entry beyond its bound, a path outside the archive,
+  two `METADATA` files or a header line beyond 64 KiB is refused with `400 invalid_distribution`, nothing stored.
+
+Acceptance criteria:
+
+- Unit (`pypi/dist`, `TestR_PYPI_005_…`, milliseconds, fixtures of a few hundred bytes built in the test): every grammar's example; a
+  wheel whose name says `1.0` and whose metadata says `1.1` refused; the crafted archives of R-ARCH-028 refused; the fields read.
+
+## The simple index
+
+### R-PYPI-006 · The project list and the project pages, in HTML and in JSON
+Priority: **P1** · Covers: PKG-PYPI-011, PKG-PYPI-012, PKG-PYPI-013, PKG-PYPI-014, PKG-PYPI-028
+
+Status: **Not built** (package PY-3; a remote's pages PY-4, a virtual's PY-5).
+
+```mermaid
+flowchart LR
+  C["GET simple/six/<br/>Accept: …v1+json, text/html;q=0.01"] --> N{"negotiation"}
+  N -- "v1+json" --> J["JSON, api-version 1.1"]
+  N -- "v1+html or text/html" --> H["HTML, pypi:repository-version 1.1"]
+  N -- "nothing acceptable" --> E["406"]
+  M["the model: one entry per file<br/>local: rows · remote: the stored page · virtual: the merge"] --> J & H
+```
+
+- **One model, two forms** (Q-PYPI-4). A page is built from one model in every class: a local repository's rows, a remote's stored
+  upstream page parsed (whichever form the upstream sent), a virtual repository's merge. The answer's form follows `Accept` with its
+  q-values: `application/vnd.pypi.simple.v1+json`, `application/vnd.pypi.simple.latest+json` and their `+html` and `text/html`. No
+  `Accept`, or `*/*`, answers HTML. A request that accepts none of them answers `406`. Every answer carries `Vary: Accept`, a strong
+  `ETag` of its bytes, and answers `304` to its `If-None-Match`.
+- **The project list** `simple/` names every project of the repository with at least one file the caller may read: `<a href="six/">six</a>`,
+  in JSON `{"meta": {"api-version": "1.1"}, "projects": [{"name": "six"}]}`. A remote's list is what it stored, never its upstream's
+  (Q-PYPI-14).
+- **A project page** `simple/<project>/` lists the project's files the caller may read: in HTML one anchor per file; in JSON `name`,
+  `files`, `versions` (PEP 700) and `meta`. A project without a readable file answers `404`.
+- **URLs are relative** (Q-PYPI-6): a file's URL is `../../packages/<project>/<file>#sha256=<hex>`. A page is the same bytes through any
+  host, bound host, virtual repository or Bastion, and points to the address it was read through (R-REPO-043).
+- **A local index is computed at each request** from the format's rows and the package's revision, so it is current after every upload,
+  delete and yank, and needs no recalculation and no index job: PKG-PYPI-014's operation does not exist. The metadata reindex
+  (R-OPS-022) rebuilds the rows from the stored files.
+
+Acceptance criteria:
+
+- Unit (`pypi/index`, `TestR_PYPI_006_…`): the negotiation table (pip's and uv's `Accept` [I], Poetry's, none, `application/json` →
+  `406`); the HTML and JSON of a model of three files match golden pages of a few hundred bytes; the JSON validates against PEP 691's
+  keys.
+- Integration (`pypilocal`): after an upload the project page lists the file at once; a second `GET` with the `ETag` answers `304`.
+
+### R-PYPI-007 · A file's entry: hashes, size, Python, yank and core metadata
+Priority: **P1** · Covers: PKG-PYPI-028
+
+Status: **Not built** (package PY-3).
+
+| Fact | HTML (`<a>`) | JSON (`files[]`) | From |
+|---|---|---|---|
+| URL and SHA-256 | `href="…#sha256=<hex>"` | `url`, `hashes: {"sha256": "<hex>"}` | the item's digest; a remote's upstream page |
+| Size, upload time | — | `size`, `upload-time` (RFC 3339 with `Z`) | the item; a remote's page, else the fill time |
+| Requires-Python | `data-requires-python`, HTML-escaped (`&gt;=3.9`) | `requires-python` | the file's metadata |
+| Yanked | `data-yanked` (the reason, or empty) | `yanked`: the reason, or `true`, or `false` | the version's yank (R-PYPI-012); a remote's page |
+| Core metadata | `data-core-metadata="sha256=<hex>"` and `data-dist-info-metadata` with the same value | `core-metadata: {"sha256": "<hex>"}` | R-PYPI-008 |
+
+- The JSON form names the core metadata only as `core-metadata`: pip of about 22.3 fails on `dist-info-metadata` (PEP 714) [V-doc]. The
+  HTML form carries both attributes, as PEP 714 allows, for clients that know only the old one.
+- Signatures (`data-gpg-sig`), provenance (`data-provenance`, PEP 740) and project status (api 1.4) are not served; the `api-version`
+  is `1.1` (Q-PYPI-4, H-3251).
+
+Acceptance criteria:
+
+- Unit (`pypi/index`): an entry with every fact, one without core metadata, a yanked one without a reason, a `requires-python` with `<`
+  and `>` escaped.
+
+### R-PYPI-008 · A file, and a wheel's core metadata beside it
+Priority: **P1** · Covers: PKG-PYPI-028
+
+Status: **Not built** (package PY-2 stores the companion, PY-3 serves both).
+
+- **A file** is served from its item (R-STOR-015): `Content-Type: application/octet-stream`, `Content-Length`, a strong `ETag`,
+  `Repr-Digest`, `Range`, conditional requests, `Cache-Control: public, max-age=31536000, immutable` (a file never changes, R-PYPI-010).
+  The malware gate decides it (R-MAL-013).
+- **A wheel's core metadata** (PEP 658) is the `METADATA` of its `.dist-info`, byte for byte, served at `<file>.metadata` with the same
+  headers. A local repository writes it as an item beside the wheel when the wheel is stored (as NuGet's `.nuspec` is, `commitNuspec` of
+  [hooks.go](../../../internal/formats/nuget/hooks.go) [V]); a remote fetches it from the upstream when the upstream announced it, checked
+  against the announced SHA-256. A source distribution gets none: its `PKG-INFO` may declare fields `Dynamic`, and pypi.org announces
+  none for an sdist [V-live] (Q-PYPI-8).
+- **The companion is no fetch of the version**: it is an item of the project's folder that is not linked to the version, so `FetchAnyFile`
+  counts only the wheels and sdists (R-API-079). It goes with its wheel: a delete, a trash and a restore of the wheel take it
+  (`ItemsEvent.Cascade` and `ItemsRestorer`, [hooks.go](../../../internal/formats/hooks.go) [V]). A raw write of a `.metadata` path is
+  refused: only the format writes it.
+
+Acceptance criteria:
+
+- Integration (`pypilocal`): a wheel's `.metadata` answers the bytes of its `METADATA`, whose SHA-256 is the page's `core-metadata`; an
+  sdist's answers `404`; deleting the wheel removes both, restoring it from the trash brings both back; a download of the `.metadata`
+  leaves the version's **Downloads** unchanged.
+
+## The local class
+
+### R-PYPI-009 · Upload through PyPI's upload API
+Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-006, PKG-PYPI-029
+
+Status: **Not built** (package PY-2).
+
+```mermaid
+sequenceDiagram
+    participant T as Twine, uv or Poetry
+    participant Q as Quader (web/pypi-local)
+    T->>Q: POST <repo> multipart: :action, protocol_version, name, version, filetype, sha256_digest, …, content
+    Note over Q: Basic token, deploy on the project (R-AUTHZ-006)<br/>stream content once: digests, size, quota
+    Q->>Q: file name ↔ form ↔ METADATA (R-PYPI-005), announced digests (R-ARCH-014)
+    Q-->>T: 200 (stored; or the same bytes again)
+    T->>Q: POST the same file name, other bytes
+    Q-->>T: 409 pypi_file_exists
+```
+
+- **The request.** `POST <repo>`, `multipart/form-data`, Basic credentials with any user name and a token (R-AUTH-001); an anonymous
+  request answers `401` with the challenge. The fields Quader reads: `:action` must be `file_upload`, `protocol_version` `1`, `name`,
+  `version`, `filetype` (`bdist_wheel` or `sdist`), `pyversion`, `metadata_version`, `md5_digest`, `sha256_digest`,
+  `blake2_256_digest`, and `content` with the file's name as its `filename`. Every other field (the core metadata the client repeats,
+  `attestations`) is read past and not stored: the metadata is read from the file (Q-PYPI-7), and PEP 740 attestations are not kept
+  (H-3251).
+- **Digests** (Q-PYPI-5): `sha256_digest` (hex) and `md5_digest` (URL-safe base64 without padding) are checked against the bytes as
+  they are streamed (`IngestOptions.Expect`, [hooks.go](../../../internal/formats/hooks.go) [V]); a mismatch answers `400
+  digest_mismatch` and stores nothing. An upload that sends neither answers `400 digest_required`. `blake2_256_digest` is not checked.
+- **What is stored**: the file at `packages/<project>/<file>`, its companion (R-PYPI-008), the package and version rows, the file's row
+  (`pypi_files`: digest, size, Requires-Python, the core metadata's digest, the upload time) and the version's facts from its first
+  file (R-PYPI-021). The audit event is the platform's `package.published`.
+- **Answers**: `200` with the body `OK` for a stored file and for the same bytes again (R-PYPI-010); `400` with the code for what the
+  form or the file breaks; `403` without `deploy`; `409` for a file name taken (R-PYPI-010); `413` beyond the repository's limits; `422
+  shadows_remote_package` from the shadowing check (R-REPO-048). Each body is one line `<code>: <detail>`.
+- An upload to a remote answers `405`; to a virtual repository it goes to the deploy target (R-PYPI-018).
+
+Acceptance criteria:
+
+- Integration (`pypilocal`, the requests as Twine sends them, files of a few hundred bytes): a wheel and an sdist stored; a wrong
+  `sha256_digest` and a wrong `md5_digest` each `400`, nothing stored; a form without digests `400`; `:action=submit` `400`; an
+  anonymous request `401` with the challenge; a reader without `deploy` `403`.
+
+### R-PYPI-010 · A file name is published once
+Priority: **P1** · Covers: PKG-PYPI-006
+
+Status: **Not built** (package PY-2).
+
+- **The same bytes again answer `200`** and change nothing: a client's retry after a lost answer succeeds.
+- **Other bytes under a stored file name answer `409 pypi_file_exists`**, also for a holder of `overwrite` (Q-PYPI-5). Twine
+  `--skip-existing` reads the `409` and goes on [I]. A file's hash is in lock files (`uv.lock`, `poetry.lock`, pip's `--require-hashes`)
+  and in every page a client cached; a replaced file breaks every one of them.
+- **A deleted file name stays taken**: the delete leaves a tombstone of the name and its digest, as npm's unpublish does
+  ([npm.md](npm.md) R-NPM-008) and as pypi.org does. The same bytes are accepted again (a restore from the trash, or the same build
+  uploaded anew); other bytes answer `409`. A new version is the way to replace a broken file.
+- A second file of a version (another wheel, the sdist) is accepted at any time: a version is open for files, as on pypi.org.
+
+Acceptance criteria:
+
+- Integration (`pypilocal`): the same upload twice `200` twice, one item; other bytes `409` for a holder of `overwrite`; after a delete
+  other bytes `409` and the same bytes `200`.
+
+### R-PYPI-011 · A distribution deployed through the screen or through `/files/`
+Priority: **P1** · Covers: PKG-PYPI-008
+
+Status: **Not built** (package PY-2; the screen's upload PY-7).
+
+- **The screen** uploads through the format's own route (`ScreenPublisher`, R-ANS-061's mechanism): **Upload** on a local repository's
+  page takes a `.whl` or `.tar.gz` and sends it as the multipart upload of R-PYPI-009, with the SHA-256 the browser computed.
+- **A `PUT` through `/files/`** of a file whose name is a wheel's or an sdist's becomes the format's upload (`RawDeployer`, R-NPM-036's
+  mechanism): the form's fields are taken from the file's own name and metadata, the digest is Quader's, and the file is stored at its
+  canonical path whatever path the `PUT` named; the answer is `/files/`'s `201` with that path in `Location`. Any other name answers
+  `400 invalid_filename`.
+
+Acceptance criteria:
+
+- Integration (`pypilocal`): `PUT /files/<p>/pypi-local/anything/six-1.17.0-py2.py3-none-any.whl` stores
+  `packages/six/six-1.17.0-py2.py3-none-any.whl` and its version; the project page lists it.
+
+### R-PYPI-012 · Deleting, and yanking a version
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-3; the platform's state and act PY-P2 and PY-P3).
+
+- **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
+  package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
+- **Yank** (PEP 592, Q-PYPI-9): a version of a local repository is yanked with an optional reason of at most 512 characters, and
+  unyanked, through the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-UI-2016) by a holder of
+  `deploy` on the project. Every file of the version is then served with `data-yanked` and `yanked` (R-PYPI-007); the files stay
+  downloadable, and pip and uv install a yanked version only for an exact pin. The audit event is `package.metadata_changed` with the
+  change `yank` or `unyank`.
+- A remote shows its upstream's yank and a virtual its members': the operation answers `409 not_applicable` there.
+- A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one.
+
+Acceptance criteria:
+
+- Integration (`pypilocal`): a yank with a reason makes the page's entries carry it, an unyank removes it; on a remote `409`; a holder of
+  `read` alone `403`.
+
+## The remote class
+
+### R-PYPI-013 · A remote reads a simple index and serves its files from Quader
+Priority: **P1** · Covers: PKG-PYPI-017, PKG-PYPI-018
+
+Status: **Not built** (package PY-4; the document-first fill PY-P1).
+
+```mermaid
+sequenceDiagram
+    participant C as pip
+    participant Q as Quader (web/pypi-remote)
+    participant I as pypi.org/simple/
+    participant F as files.pythonhosted.org
+    C->>Q: GET simple/six/
+    Q->>I: GET six/ (Accept: v1+json, then html)
+    I-->>Q: 200 JSON (files with absolute URLs and sha256)
+    Note over Q: store the page; record packages/six/<file> → its URL (R-REPO-043)
+    Q-->>C: 200 Quader's page, URLs ../../packages/six/<file>#sha256=…
+    C->>Q: GET packages/six/six-1.17.0-py2.py3-none-any.whl
+    Q->>F: GET /packages/…/six-1.17.0-py2.py3-none-any.whl (no credential)
+    F-->>Q: 200, SHA-256 checked against the page's
+    Q-->>C: 200, stored as an item
+```
+
+- **The upstream URL is the index URL** (Q-PYPI-10): what pip's `index-url` would name: `https://pypi.org/simple/`, a private
+  index's URL whatever its last segment, PyTorch's `https://download.pytorch.org/whl/cu121/`. A project page is
+  `<url><project>/`. There is no index suffix and no scoped path: each is a URL of its own.
+- **Asking the upstream** (Q-PYPI-11): `Accept: application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2,
+  text/html;q=0.01`. The page is stored as it came (R-REPO-043), JSON or HTML, and served in the form the client asks (R-PYPI-006). An
+  answer of another type, or one that does not parse as a page, answers `502 upstream_error` and stores nothing. A major `api-version`
+  above 1 is refused alike; a higher minor version is read.
+- **The files are Quader's addresses** (R-REPO-043): each file's URL, resolved against the page's URL, is recorded for
+  `packages/<project>/<file>`; a URL on a host that is neither the upstream's nor in `extraHosts` answers `502 foreign_host_denied` when
+  the file is asked for. The preset carries `files.pythonhosted.org`, which receives no credential. A file whose name does not parse as
+  the project's wheel or sdist (R-PYPI-005: an egg, an `.exe`, another project's name) is left out of the page and counted, as pip skips
+  it.
+- **A file's address is the page's** (Q-REPO-552, PY-P1): pypi.org's file paths are hashes no rule derives. A request for a file whose
+  path the URL map holds no row for (a lock file's URL after the remote's pages were cleaned up) makes the engine fill the project's page
+  first and read the map again; still none answers `404` without a request to a derived address.
+- **Digests bind**: the page's `sha256` is the expected digest of the file, and the core metadata's of its `.metadata`; a mismatch
+  answers `502` and stores nothing (`checksumAlwaysVerified`). A page whose entry has no SHA-256 leaves its file unverified (H-3250).
+- **Periods**: a page is fresh for `cache.metadataTtlSeconds` (`600`, Q-PYPI-12) and revalidated with its `ETag` after it; an unknown
+  project is remembered `1800` s (`cache.notFoundTtlSeconds`). A file and its `.metadata` never change.
+- **Yank, Requires-Python, core metadata and upload time** come from the upstream page, as the page is fresh.
+- **What a remote stores** is a project row and version rows from the files it stored, so the screens, the scans and the cleanup rules
+  see a remote's versions as a local's (the fill's `OnFill`).
+- **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a file is read
+  by whoever the remote's members, visibility and grants allow ([CLAUDE.md](../../../CLAUDE.md), "A remote's restrictions end where the
+  data is stored").
+
+Acceptance criteria:
+
+- Integration (`pypiremote`, the counting stub `test/pypistub` serving a page in JSON and in HTML and two files of 300 bytes on a second
+  host name): a project page through the remote twice, one upstream request; a file once fetched and then served with no request; a file
+  on a host outside `extraHosts` `502`; a wrong SHA-256 `502`; an HTML-only upstream served as JSON to a client that asks for it; a file
+  asked first, before its page, served after one page request and one file request (PY-P1); an unknown project `404`, then none for 1800
+  s; an egg on the page left out.
+
+### R-PYPI-014 · Remote: the preset, the connection test, the probe and the catalogue
+Priority: **P1** · Covers: PKG-PYPI-017
+
+Status: **Not built** (package PY-4).
+
+- **The preset** `pypi` (R-REPO-062): display name **PyPI**, `https://pypi.org/simple/`, `extraHosts` `files.pythonhosted.org` without the
+  credential, the default; its well-known repository `upstream/pypi` exists from the release that brings the format (R-REPO-066).
+- **The connection test** asks the upstream URL itself (`probePath` `""`), the project list, and reads at most 64 KiB of it
+  (`maxProbeBody`, [probe.go](../../../internal/proxy/upstream/probe.go) [V]). The format's hint (`ProbeHinter`, ADR-329) says, for an
+  answer of `text/html` without a simple index's anchors or JSON without `projects`, a sentence that names the address: "This is not a
+  simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/)", the URL with `simple/` appended when it does not end so.
+  The verdict stays the status's.
+- **The probe** (R-REPO-065, Q-PYPI-15): `HEAD` of `pypi.file.get`, "a HEAD of a distribution file". The project page and the
+  `.metadata` are no probe: uv reads the core metadata of many candidate versions while it resolves [I], and each would start a download.
+- **The catalogue** (R-CUR-007, Q-PYPI-16): the lookup by exact name reads the project page; `NoSearch` "pypi.org offers no search API;
+  its XML-RPC search is disabled"; `NoLevels` "a project name has no levels". `VersionProbe` names a version's files.
+- **The download unit** is a version (`DownloadUnitVersion`): the wheel and the `.metadata` one caller fetches for one version are one
+  download in the drawer.
+
+Acceptance criteria:
+
+- Unit (`pypi`, `TestR_PYPI_014_TheHintNamesTheIndexURL`): `https://pypi.org/`'s HTML front page gives the hint and the URL; a project
+  list gives none.
+- Kit: checks 19 and 22 run over the probe and the catalogue.
+
+### R-PYPI-015 · Remote: delivery rules, the shadowing check and the account
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-4).
+
+- **Delivery rules** (R-CUR-001) act on the normalized project name and the canonical version: a project a rule does not deliver answers
+  `404` for its page, and a version it holds back is left out of the page with its files.
+- **The shadowing check** (R-REPO-048) reads `simple/<project>/` on a remote member (`PackageDocumentPath`): `200` serves the name,
+  `404` and `410` do not. pypi.org answers `404` for an unknown project [V-live].
+- **An account** (`authMode: basic`) is sent to the upstream's origin only; `files.pythonhosted.org` never receives it. A private index
+  whose files live on another host that needs the credential lists that host in `extraHosts` with the credential (R-REPO-024).
+
+Acceptance criteria:
+
+- Integration (`pypiremote`): a rule that holds back `1.1` leaves its two files out of the page; the stub's file host saw no
+  `Authorization`.
+
+### R-PYPI-016 · Remote: a mirror of named projects or of the upstream's list
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-8).
+
+- The format lists by two methods (R-REPO-051, `MirrorLister`): `names`, the projects the include patterns name literally, and `listing`,
+  the upstream's project list `<url>` read once per pass (at most 128 MiB; pypi.org's is 47 MB [V-live]). No `feed`: pypi.org's change
+  log is its deprecated XML-RPC API (Q-PYPI-17).
+- A pass's plan of a project is its page's files within the version bounds (R-REPO-052); a mirror of the preset's URL needs include
+  patterns with a literal part or `maxBytes` (Q-REPO-323).
+
+Acceptance criteria:
+
+- Integration (`pypiremote`): a pass with `include: ["six"]` stores the stub's two files of `six` and no other project's.
+
+## The virtual class
+
+### R-PYPI-017 · Virtual: the project list and the project pages merged
+Priority: **P1** · Covers: PKG-PYPI-019
+
+Status: **Not built** (package PY-5).
+
+- **Strategy `Merge`** (R-REPO-019): a project page is the union of the members' files, each file name taken from the first member that
+  has it in the resolution order (tier, position) (Q-PYPI-18). Its facts (hash, yank, Requires-Python, core metadata) are that member's.
+  The project list is the union of the members' names.
+- **Claims decide first**: a project a local member holds is claimed (R-REPO-023), so no remote member is consulted for it and a public
+  project of the same name cannot add a higher version to the page (dependency confusion). A project that no claim covers is merged over
+  every member (H-3252).
+- A member that cannot answer (an upstream failing, the circuit open) leaves its files out and the page says nothing of it; a member
+  whose page is stale is merged with what it stored (R-REPO-019).
+- Files are served from the member that has them; their URLs are the virtual repository's own (R-PYPI-006, relative).
+
+Acceptance criteria:
+
+- Integration (`pypivirtual`, a local and a remote on the stub): `six` in both merges to the local's files first and the remote's other
+  file names; a project `acme-tools` published to the local hides the stub's `acme-tools 99.0`; the merged list names the union.
+
+### R-PYPI-018 · Virtual: uploads go to the deploy target
+Priority: **P1** · Covers: PKG-PYPI-019
+
+Status: **Not built** (package PY-5).
+
+- The virtual repository's URL is an upload URL: a `POST` goes to its deploy target as an upload to that local repository, with the
+  target's checks, and answers `405` without a target (R-REPO-021). Twine, uv and Poetry need one URL to install and publish.
+- Name and path patterns of grants (R-AUTHZ-005) and hidden existence (R-AUTHZ-016, R-AUTHZ-017) act per member (R-AUTHZ-009): a file the caller may not read in
+  its member is not on the virtual page, and a project with no readable file answers `404` as an unknown one.
+
+Acceptance criteria:
+
+- Integration (`pypivirtual`): an upload to the virtual repository lands in its target and is on the merged page; without a target
+  `405`; a caller whose grant excludes `packages/acme-tools/` sees `404` for its page.
+
+## Clients and screens
+
+### R-PYPI-019 · pip, uv, Poetry and Twine
+Priority: **P1** · Covers: PKG-PYPI-022, PKG-PYPI-023, PKG-PYPI-024, PKG-PYPI-025
+
+Status: **Not built** (package PY-9 proves each difference on the kind cluster).
+
+What each client does on the wire that no other does, and the one e2e case that shows it (R-PYPI-025):
+
+| Client | Installs | Publishes | Its own difference |
+|---|---|---|---|
+| pip | the index URL; JSON by `Accept` | — | sends the credential `.netrc` holds for the index's host, and asks its keyring only after a `401` [I]; checks the `#sha256=` fragment with `--require-hashes` |
+| uv | the index URL; JSON, and `.metadata` before a wheel | `uv publish --publish-url <repo>`, token as `__token__` | `--check-url <index>` reads the index to skip a file it holds |
+| Poetry | a source of priority `primary`; HTML | `poetry publish -r <name>` | parses the HTML page; its own multipart form |
+| Twine | — | `twine upload --repository-url <repo>` | sends all three digests; `--skip-existing` reads the `409` |
+
+- setuptools and distutils produce the wheels and sdists; their `setup.py upload` and `register` are not supported, as pypi.org no longer
+  supports them [I]. Pipenv reads pip's index settings and is not a client of its own.
+
+Acceptance criteria: R-PYPI-025's e2e set.
+
+### R-PYPI-020 · Setup snippets and guide per client
+Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-026
+
+Status: **Not built** (package PY-7).
+
+The client setup (R-API-030) gives each client its snippets for the repository, with the token never on a command line (Q-PYPI-20):
+
+| Client | Install | Publish | The token |
+|---|---|---|---|
+| pip | `pip.conf`: `[global] index-url = <index>` | — | `~/.netrc`: `machine <host> login __token__ password <token>` |
+| uv | `pyproject.toml`: `[[tool.uv.index]] name = "quader"`, `url = "<index>"`, `publish-url = "<repo>"`, `default = true` | `uv publish --index quader` | `UV_INDEX_QUADER_USERNAME=__token__`, `UV_INDEX_QUADER_PASSWORD`; publishing `UV_PUBLISH_TOKEN` |
+| Poetry | `poetry source add --priority=primary quader <index>` | `poetry config repositories.quader <repo>`, `poetry publish -r quader` | `poetry config http-basic.quader __token__`, which asks for the token at a prompt |
+| Twine | — | `~/.pypirc`: `[quader] repository = <repo>`, `username = __token__`, `twine upload -r quader dist/*` | `TWINE_PASSWORD` in the environment |
+
+- The commands and variables are the clients' documented ones [I]; the e2e set (R-PYPI-025) runs each client's.
+- A remote's and a virtual's install snippets are the same with their own `<index>`; a remote has no publish snippet.
+- The guide (R-UI-049) explains the plain path once: the repository URL to publish, `simple/` below it to install.
+
+Acceptance criteria:
+
+- Unit (`pypi`, `TestR_PYPI_020_…`): every snippet for the three classes; no snippet holds the token on a command line.
+- Web unit and the renders `setup-pypi-*` (R-PYPI-021).
+
+### R-PYPI-021 · The screens of a PyPI repository
+Priority: **P1** · Covers: PKG-PYPI-016, PKG-PYPI-021
+
+Status: **Not built** (package PY-6 for the view, PY-7 for the screens).
+
+By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
+
+- **New PyPI repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with `https://pypi.org/simple/`
+  in the field and **PyPI** as the one-click choice, **Authentication** at None and **Test connection** beside the URL, the hint of
+  R-PYPI-014 under it. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery and notes stay in the details.
+- **The version's page** ([api-and-ui.md](../api-and-ui.md) Q-UI-2017) shows the summary, **Requires Python**, the license, the
+  dependencies (`Requires-Dist` with their extras and markers as written), the project links, the README from the description
+  (Markdown rendered, reStructuredText and plain text as text), and **Files**: one row per file, the kind (**Wheel** or **Source**), the
+  Python and platform it is for in words read from its tags (`py3`, `cp312` "CPython 3.12", `manylinux_2_17_x86_64` "Linux (glibc 2.17 or later) x86-64",
+  `macosx_11_0_arm64` "macOS 11 arm64", `win_amd64` "Windows x64", `any`), the size, the upload time and **Download**. The SHA-256
+  stands in a row's details with a copy action, never as a column (R-UI-283). A yanked version carries **Yanked** and its reason
+  (Q-UI-2016).
+- Package lists, the search and the suggestions find PyPI packages by display name, normalized name and summary (R-API-062).
+- Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215): a
+  version with many wheels grows the page.
+
+Acceptance criteria:
+
+- Web unit (`pypi-files.spec.ts`): tags to words for the table of PEP 425's common platforms; an unknown tag shown as written.
+- Renders `pypi-*` (both schemes, 390, 1,024 and 1,440 px): a version with six wheels and an sdist, a yanked version, the three creation
+  flows, the connection test's hint.
+
+### R-PYPI-022 · Build tools use the native clients
+Priority: **P1** · Covers: PKG-PYPI-027
+
+Status: **Not built** (package PY-7: the guide's paragraph).
+
+Quader ships no wrapper around pip, uv, Poetry, Pipenv or Twine. The hashes a build records are in the pages (R-PYPI-007) and in the
+clients' lock files, and a version's files and digests are read through the package API. Recording build metadata belongs to the
+build-metadata capability, which has no spec page yet (as [npm.md](npm.md) R-NPM-039).
+
+Acceptance criteria: none beyond R-PYPI-007's.
+
+## Scanning, signatures and the Bastion
+
+### R-PYPI-023 · Vulnerabilities, the Python runtime, dependencies and cleanup
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-6).
+
+- **Advisories** (R-VULN-009): `VulnerabilityAdapter` with the OSV ecosystem `PyPI`; an advisory's name is normalized as R-PYPI-003, its
+  version as R-PYPI-004, compared by PEP 440.
+- **The runtime** (R-VULN-056): a version declares Python by its `Requires-Python`, read into `package_runtimes` by the format's extractor
+  (the first file's, as the version's facts). `internal/vuln/runtimeeol` gains the product `python` (endoflife.date's `python`, release
+  lines `3.9`, `3.13`), judged by a PEP 440 specifier set with `pep440`. The format's row of
+  `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]) is
+  `"pypi": {runtimeeol.ProductPython}`. A version whose `Requires-Python` admits no supported Python line grades C at best.
+- **Dependencies** (R-API-086): `Requires-Dist` names with their specifier sets; `DependencyRanges` answers `RangeHolds` or `RangeOutside`
+  by PEP 440, `RangeUnknown` for a requirement with a URL; a marker or an extra does not change the verdict.
+- **Cleanup rules** read the version line of R-PYPI-004; no version is protected by the format.
+- **Malware**: every wheel, sdist and `.metadata` is scanned and gated as every stored file (R-MAL-013); ClamAV reads zip and tar.gz. The
+  format's answer when the gate holds a file back is `403` in the text shape, one line (R-MAL-016's row). Image scanning does not apply.
+
+Acceptance criteria:
+
+- Unit (`runtimeeol`, one case of the verdict test): `>=3.9` on the day 3.9 ended and 3.13 is supported is `supported`; `<3.9` is
+  `end_of_life`. Unit (`pypi`): the extractor reads `Requires-Python`; the adapter's names and versions.
+
+### R-PYPI-024 · Signatures, receipt attestations and the Bastion
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-3).
+
+- **Signatures** (R-SIG-022): the declaration names no kind, with the reason "Quader reads no PEP 740 attestation yet; pip and uv check
+  none" (H-3251), and `Attests` "every wheel and source distribution": Quader's receipt attestation of each (R-SIG-044's row, through the
+  API and a download), never of a `.metadata`.
+- **The Bastion** (bastion.md) serves a PyPI repository by its rules alone: the project list and pages are Metadata or Computed with an
+  `ETag` and `304`, kept apart by `Vary: Accept` (the Bastion keys learned `Vary` values, Q-BAS-86); files and `.metadata` are Downloads,
+  immutable, with `Content-Length` and a strong `ETag`; an upload is refused `403 read_only` in the text shape. No route is read with a
+  body.
+
+Acceptance criteria:
+
+- Kit: checks 12, 19, 21 and 25 over the format's facts.
+
+## Tests
+
+### R-PYPI-025 · Test suites and their cost
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (each package lands its own cases).
+
+By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
+
+| Tier | Cases | Data | Seconds [I] |
+|---|---|---|---|
+| Unit and kit | names, PEP 440, file names and metadata, the pages and the negotiation, the hint, the snippets, the extractors; the kit's checks | strings and archives of a few hundred bytes built in the test | about 3 |
+| Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 8 |
+| Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, two host names), files of 300 bytes | about 8 |
+| Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 |
+| e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019) | one image with pip, uv, Poetry and Twine; two wheels and an sdist of a few hundred bytes built in the image; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
+
+- **The e2e cases**, each one thing no cheaper tier shows (Q-PYPI-21): (1) Twine uploads a wheel and an sdist to the local repository
+  and again with `--skip-existing` after the bytes changed (its form with three digests, its reading of the `409`); (2) Poetry publishes
+  through the virtual repository's deploy target and installs from the virtual repository by its HTML page; (3) uv publishes with
+  `--check-url` to the local repository and installs through the virtual repository over the remote (JSON, `.metadata` before the
+  wheel); (4) pip installs with `--require-hashes` from a private remote with the credential in `.netrc`, and an anonymous pip gets the `401`
+  with the challenge.
+- The set is `pypi`; it runs on a push only when PyPI's own code changes, and in the nightly as `format-pypi`. It loads one client image
+  and no other format's.
+
+## Changes to other pages
+
+Made in this change: Q-REPO-552, R-REPO-043's paragraph of artifacts named by their document and the preset's row in R-REPO-062's table
+([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1178 ([architecture.md](../architecture.md)); Q-UI-2016, Q-UI-2017
+and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md)); ADR-416 ([decisions.md](../../decisions.md)); the
+page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows, one by
+PY-P1 and one by PY-P2, as `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the tables to the code;
+R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-002's and R-SIG-044's rows and R-MAL-016's row (PY-3); R-REPO-065's probe row,
+R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list (PY-6).
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-PYPI-015 | P2 | The JSON API `pypi/<project>/json`: no installer reads it; the package API serves a version's facts. Its paths answer `404`. |
+| PKG-PYPI-020 | P2 | `pip search`: pypi.org's XML-RPC search is disabled and pip's command fails against it; Quader's package search is the search. |
+
+## Security notes
+
+- **Dependency confusion.** A virtual repository over a local and a remote merges files by name; a claim of the local's project keeps every
+  remote away from it (R-PYPI-017, R-REPO-023), and the first publish of a name a remote serves is a `manage` holder's decision
+  (R-REPO-048). A project nobody claimed is merged (H-3252).
+- **A source distribution runs code at install.** pip and uv build an sdist with its build backend on the client; Quader stores and
+  scans it and builds nothing (H-3253).
+- **A file never changes** once published (R-PYPI-010): the hashes in lock files and pages stay true, and a deleted name cannot carry
+  other bytes later.
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-PYPI-1 · A format of its own at `/api/pypi/`, whose repository URL takes the uploads
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `/api/pypi/<p>/<r>/` is the upload URL, `simple/` below it the index (chosen) | pypi.org's own split (`upload.pypi.org/legacy/` and `pypi.org/simple/`) in one repository; the dispatcher's mount as for every format [V] | Two URLs to configure, as with pypi.org |
+| (b) The upload URL `<repo>legacy/` | pypi.org's path | A word nobody types; a client that posts to `<repo>` fails |
+| (c) The index at the repository URL itself | One URL | pip reads `<url><project>/`, so `simple/` would vanish from every snippet, and a project named `packages` collides with the files |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-001, R-PYPI-002.
+
+### Q-PYPI-2 · One project per normalized name, the first spelling shown, other spellings redirected
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) PEP 503's normalization is the identity; the first file's `Name` is shown; a page asked by another spelling answers `301` (chosen) | What pip, uv and pypi.org do [V-live]; one claim and one rule per project | A project's display spelling is fixed by its first file |
+| (b) `.` and `_` kept apart, as the catalog's described system does | — | Two projects that every installer sees as one: the later wins at random |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-002, R-PYPI-003.
+
+### Q-PYPI-3 · A version is its PEP 440 normal form without trailing zeros; local versions are accepted
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Normal form, `1.0` and `1.0.0` one version, local labels kept (chosen) | PEP 440 compares them equal, so a page that listed both would offer one version twice; PyTorch's wheels need local labels | A version's spelling is its first file's |
+| (b) Versions as written | Nothing to fold | `1.0` and `1.0.0` two rows that every resolver treats as one |
+| (c) Local versions refused | PEP 440 says a public index should not accept them | Quader is a private index; a mirror of PyTorch's index could not hold its files |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-004.
+
+### Q-PYPI-4 · One model rendered as HTML or JSON by `Accept`, at api-version 1.1
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both forms from one model; HTML without `Accept`; `406` for nothing acceptable; 1.1 (chosen) | Poetry reads HTML, pip and uv prefer JSON [I]; a remote's HTML-only upstream still answers JSON; 1.1 is what Quader fills (`size`, `upload-time`, `versions`) | Two renderers |
+| (b) HTML only | One renderer | uv and pip lose `size` and `upload-time`, which 1.1 added for their resolvers |
+| (c) Announce 1.4 | Newest | 1.2's tracks, 1.3's provenance and 1.4's status would be promises the pages do not keep |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-006, R-PYPI-007.
+
+### Q-PYPI-5 · A file name is published once; other bytes answer `409` for everyone
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Same bytes `200`, other bytes `409` also for `overwrite`, a deleted name tombstoned (chosen) | Lock files and cached pages hold the hash; pypi.org and npm (R-NPM-008) do the same; Twine's `--skip-existing` reads `409` | A broken file is replaced only by a new version |
+| (b) `overwrite` replaces a file | A quick fix | Every lock file that recorded the old hash fails to install; a resolver's cached page lies |
+| (c) `409` also for the same bytes | Strict | A retry after a lost answer fails |
+
+Digests: of the three the form may carry, Quader checks SHA-256 and MD5, which the ingestion computes [V]; BLAKE2b-256 would add a hasher
+for no client that sends it alone [I]. **Choice:** (a). **Applied in the spec:** R-PYPI-009, R-PYPI-010.
+
+### Q-PYPI-6 · A page's file URLs are relative
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `../../packages/<project>/<file>#sha256=…` (chosen) | PEP 503 and PEP 691 allow it; a page is the same bytes through every host, bound host, virtual and Bastion, so its `ETag` and a cache are shared; no base URL can leak into it | A client that does not resolve relative URLs fails; none of the four does [I], the e2e set proves it |
+| (b) Absolute URLs from the response base URL | What pypi.org sends | The page differs per host; R-REPO-043's rewriting at serve time for every class |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-006, R-PYPI-013.
+
+### Q-PYPI-7 · The metadata is read from the file, and its agreement with the name is always checked
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read from the wheel's or sdist's own metadata; name and version must agree, normalized; no switch (chosen) | The form is the client's copy; pip skips a file whose name disagrees, so a page would offer what no installer takes | A malformed legacy file is refused |
+| (b) The form's fields, as the upload API sends them | No archive read | The screens and the scans would show what the client claimed |
+| (c) The catalog's two instance switches, off by default, comparing literally | — | Off accepts files pip skips; on, literally, refuses standard wheels whose names use `_` |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-005, R-PYPI-009.
+
+### Q-PYPI-8 · A wheel's core metadata is a companion item; an sdist gets none
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An item beside the wheel, not linked to the version, removed and restored with it (chosen) | uv and pip resolve without downloading wheels; `FetchAnyFile` counts only the files; the item store serves it with every header | The format's hooks carry the cascade |
+| (b) No core metadata | Less | uv downloads every candidate wheel while it backtracks |
+| (c) Linked to the version | The version's delete takes it | Every metadata read would count as a download of the version |
+| (d) Also for an sdist | Complete | `PKG-INFO` may declare fields `Dynamic`; pypi.org serves none for an sdist [V-live] |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-008.
+
+### Q-PYPI-9 · A version is yanked as a whole, with a reason, through the platform's operation
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per version, through one operation of every format that yanks (chosen) | pypi.org yanks releases [V-doc]; the upload API has no yank, so a management operation is the only way; Cargo and RubyGems yank too, and get the same state | A file of a version cannot be yanked alone |
+| (b) Map it to NuGet's **Unlisted** | No new state | Unlisted hides from search and carries no reason; a yanked version is found and its reason printed |
+| (c) Map it to **Deprecated** | No new state | A deprecated version is chosen by ranges; a yanked one is not |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-012; [api-and-ui.md](../api-and-ui.md) R-API-085, Q-UI-2016.
+
+### Q-PYPI-10 · A remote's URL is the index URL
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The URL pip's `index-url` would name (chosen) | One field; an index whose last segment is not `simple`, and PyTorch's, are URLs like any; what a person copies from a project's install line | — |
+| (b) A registry URL and an index suffix (`simple`), as the catalog's system has | — | Two fields for one URL; PyTorch's index has no suffix |
+| (c) Scoped paths passed through from the client's URL | One remote for many indexes | The client names a path the upstream is asked for; R-REPO-043 forbids a client choosing what Quader fetches |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-013.
+
+### Q-PYPI-11 · A remote asks for JSON first, stores what came, and serves either
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One request with JSON preferred and HTML accepted; one stored page per project (chosen) | Every simple index answers one of them; one cache entry, one revalidation | The parse reads two forms |
+| (b) The client's `Accept` passed upstream, a cache entry per form | Bytes as the upstream sent them | Two fills and two revalidations per project |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-013.
+
+### Q-PYPI-12 · A page is fresh for 600 seconds
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 600 s, revalidated with its `ETag` (chosen) | pypi.org's own `max-age=600` [V-live]; a revalidation is a `304` of a few hundred bytes | Twelve requests an hour per project in use |
+| (b) 7200 s, the catalog's system's | Fewer requests | A release reaches a pip behind Quader two hours later than one in front of it |
+| (c) 1800 s, npm's | — | Neither the upstream's nor needed |
+
+**Choice:** (a); the not-found period stays the platform's 1800 s. **Applied in the spec:** R-PYPI-001, R-PYPI-013.
+
+### Q-PYPI-13 · A remote's file and `.metadata` are immutable
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Fetched once, never revalidated (chosen) | pypi.org marks them `immutable` [V-live]; the name and the page's SHA-256 fix the bytes | — |
+| (b) Revalidated like a page | — | Requests that can only answer the same |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-013.
+
+### Q-PYPI-14 · A remote's project list is what it stored
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The projects the remote stored (chosen) | No installer reads the list; the upstream's is 47 MB [V-live] | A person browsing the remote sees only what was fetched; the catalogue looks up the rest |
+| (b) The upstream's list passed through | Complete | 47 MB per period through a path no client needs |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-006.
+
+### Q-PYPI-15 · The probe is a `HEAD` of a file
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `HEAD` of a distribution file (chosen) | A client that checks a file it will fetch names exactly one version | — |
+| (b) Also a `GET` of the `.metadata` | Starts downloads early | uv reads the metadata of many versions it never installs [I]: a download of each |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-014.
+
+### Q-PYPI-16 · The catalogue looks up a project; there is no search and no levels
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Lookup by exact name; `NoSearch`, `NoLevels` (chosen) | The simple API has a page per name and nothing else; pypi.org's XML-RPC search is disabled | A person searches by exact name |
+| (b) Search over the upstream's project list | A prefix search | 47 MB read per index; the platform's index of a level (R-DEB-036) is for levels |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-014.
+
+### Q-PYPI-17 · A mirror lists by names and by the upstream's list, never by a feed
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `names` and `listing` (chosen) | Both are the simple API; a private index's list is small | A pass over pypi.org reads 47 MB of list |
+| (b) A feed from XML-RPC's `changelog_since_serial` | Incremental | An API pypi.org calls deprecated |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-016.
+
+### Q-PYPI-18 · A virtual page takes each file name from the first member that has it
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The union by file name, first member wins (chosen) | Files of one name are one file by R-PYPI-010's rule; a version split over members (the sdist local, the wheels upstream) is whole | Two members with different bytes under one name: the first's is served |
+| (b) The first member that has the project, whole | Simple | A local sdist hides the upstream's wheels of every version |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-017.
+
+### Q-PYPI-19 · Errors are one line of text
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `text/plain`, `<code>: <detail>` (chosen) | What the four clients print of an index's error [I]; the platform's text shape, NuGet's | — |
+| (b) Problem details | The management API's | Twine and pip print a JSON object |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-002.
+
+### Q-PYPI-20 · The setup snippets keep the token in the client's credential store
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `.netrc`, uv's and Twine's variables, Poetry's `http-basic` (chosen) | No token in `pip.conf`, `pyproject.toml` or a shell's history; each the client's documented way | One file or variable more |
+| (b) The token in the index URL (`https://__token__:<token>@…`) | One line | The token lands in configuration files, logs and `uv.lock` |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-020.
+
+### Q-PYPI-21 · One e2e set with four cases, one per client's difference
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Four cases in one set and one image, each what one client does differently (chosen) | The owner's "a format adds a constant"; the classes' behaviour is the integration areas' | A difference no case names is found later |
+| (b) Every client against every class (twelve runs) | Broad | Repeats the integration areas on the cluster, about three times the minutes |
+| (c) No e2e set | Cheapest | Nothing shows that Poetry parses Quader's HTML or Twine reads its `409` |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-025.
+
+## What this does not cover
+
+### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
+
+Component: the remote's fill (R-PYPI-013). Subject: a file of an upstream index that lists no hash, which PEP 503 allows in HTML and PEP
+691 as an empty `hashes`. Dormant until PY-4 lands. The file is stored as the upstream sent it and its digest is Quader's; a client that
+pins hashes catches a change later, one that does not installs it. pypi.org always sends SHA-256 [V-live]. What makes it real: a remote
+of a private index that omits hashes, and an attacker between Quader and that index, which TLS verification (R-REPO-039) already blocks.
+
+### H-3251 · PEP 740 attestations are neither kept nor served
+
+Component: the upload (R-PYPI-009) and the pages (R-PYPI-007). Subject: a publisher's provenance of a file. Dormant until PY-2 lands. A
+Twine upload's `attestations` field is read past, and a remote does not pass `data-provenance` on, so a client behind Quader sees no
+publisher attestation; Quader's receipt attestation (R-PYPI-024) says what Quader received, not who built it. What makes it real: a team
+that checks PyPI's provenance with a tool of its own. Whether F2 keeps them is the plan's open question.
+
+### H-3252 · A project no claim covers is merged from every member
+
+Component: the virtual merge (R-PYPI-017). Subject: an internal project in a local repository whose claim is missing, because it was
+deleted or `autoClaim` is off, while a public project of the same name exists upstream. Dormant until PY-5 lands. The merged page lists
+the public versions too, and pip installs the highest. What makes it real: a virtual repository over that local and a remote, and a
+project name someone registered upstream. A manual claim of the name (R-REPO-023) closes it.
+
+### H-3253 · Quader builds no source distribution and reads no build script
+
+Component: the local and remote classes. Subject: the client that installs an sdist, whose build backend runs code from the archive.
+Live for every sdist once PY-2 lands. Quader scans the archive for malware (R-MAL-013) and serves it; what `setup.py` or a build backend
+does on the client is outside what any index checks. What makes it real: a malicious sdist that the scanner's signatures do not know.

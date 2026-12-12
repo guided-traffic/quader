@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,576 spec requirements:
-866 cover catalog features, 710 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 862 specified, 1,377 open. 1,601 spec requirements:
+885 cover catalog features, 716 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -53,7 +53,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 17 | 3 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 0 | 25 |
 | [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 0 | 39 |
-| [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 0 | 29 |
+| [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
 | [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 0 | 16 |
 | [Generic format](#generic-format-pkg-generic) | `PKG-GENERIC` | 11 | – | 11 | 0 |
 | [Ansible collection format](#ansible-collection-format-pkg-ansible) | `PKG-ANSIBLE` | 13 | – | 13 | 0 |
@@ -2087,42 +2087,42 @@ Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by p
 
 ## PyPI package format (PKG-PYPI)
 
-Catalog page: [formats/pypi.md](../features/formats/pypi.md) · specified by priority: P1 0 of 23 · P2 0 of 6
+Catalog page: [formats/pypi.md](../features/formats/pypi.md) · specified by priority: P1 23 of 23 · P2 4 of 6
 
 <details>
-<summary>29 features: 0 specified, 29 open</summary>
+<summary>29 features: 27 specified, 2 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-PYPI-001 | PyPI repositories in all three repository classes | P1 | open | – |
-| PKG-PYPI-002 | Base URL, index URL and upload URL | P1 | open | – |
-| PKG-PYPI-003 | Names that differ only in dots and underscores | P1 | open | – |
-| PKG-PYPI-004 | Reserved paths inside a repository | P1 | open | – |
-| PKG-PYPI-005 | HTTP Basic credentials for Python clients | P1 | open | – |
-| PKG-PYPI-006 | Upload through the PyPI upload protocol | P1 | open | – |
-| PKG-PYPI-007 | Package properties from distribution metadata | P1 | open | – |
-| PKG-PYPI-008 | Deploy a distribution through the UI or generic upload | P1 | open | – |
-| PKG-PYPI-009 | Enforce agreement between file name and metadata | P2 | open | – |
-| PKG-PYPI-010 | Enforce standard distribution file names | P2 | open | – |
-| PKG-PYPI-011 | Simple index in HTML | P1 | open | – |
-| PKG-PYPI-012 | Simple index in JSON | P1 | open | – |
-| PKG-PYPI-013 | Metadata calculation for local repositories | P1 | open | – |
-| PKG-PYPI-014 | Recalculate PyPI metadata | P1 | open | – |
+| PKG-PYPI-001 | PyPI repositories in all three repository classes | P1 | specified | [R-PYPI-001](../spec/formats/pypi.md) |
+| PKG-PYPI-002 | Base URL, index URL and upload URL | P1 | specified | [R-PYPI-002](../spec/formats/pypi.md) |
+| PKG-PYPI-003 | Names that differ only in dots and underscores | P1 | specified | [R-PYPI-003](../spec/formats/pypi.md) |
+| PKG-PYPI-004 | Reserved paths inside a repository | P1 | specified | [R-PYPI-002](../spec/formats/pypi.md) |
+| PKG-PYPI-005 | HTTP Basic credentials for Python clients | P1 | specified | [R-PYPI-009](../spec/formats/pypi.md), [R-PYPI-020](../spec/formats/pypi.md) |
+| PKG-PYPI-006 | Upload through the PyPI upload protocol | P1 | specified | [R-PYPI-009](../spec/formats/pypi.md), [R-PYPI-010](../spec/formats/pypi.md) |
+| PKG-PYPI-007 | Package properties from distribution metadata | P1 | specified | [R-PYPI-004](../spec/formats/pypi.md), [R-PYPI-005](../spec/formats/pypi.md) |
+| PKG-PYPI-008 | Deploy a distribution through the UI or generic upload | P1 | specified | [R-PYPI-011](../spec/formats/pypi.md) |
+| PKG-PYPI-009 | Enforce agreement between file name and metadata | P2 | specified | [R-PYPI-005](../spec/formats/pypi.md) |
+| PKG-PYPI-010 | Enforce standard distribution file names | P2 | specified | [R-PYPI-005](../spec/formats/pypi.md) |
+| PKG-PYPI-011 | Simple index in HTML | P1 | specified | [R-PYPI-006](../spec/formats/pypi.md) |
+| PKG-PYPI-012 | Simple index in JSON | P1 | specified | [R-PYPI-006](../spec/formats/pypi.md) |
+| PKG-PYPI-013 | Metadata calculation for local repositories | P1 | specified | [R-PYPI-006](../spec/formats/pypi.md) |
+| PKG-PYPI-014 | Recalculate PyPI metadata | P1 | specified | [R-PYPI-006](../spec/formats/pypi.md) |
 | PKG-PYPI-015 | Project metadata in JSON | P2 | open | – |
-| PKG-PYPI-016 | PyPI details in the UI | P2 | open | – |
-| PKG-PYPI-017 | Proxying an upstream Python index | P1 | open | – |
-| PKG-PYPI-018 | Custom index suffix and scoped upstream paths | P2 | open | – |
-| PKG-PYPI-019 | Merged index across members | P1 | open | – |
+| PKG-PYPI-016 | PyPI details in the UI | P2 | specified | [R-PYPI-021](../spec/formats/pypi.md) |
+| PKG-PYPI-017 | Proxying an upstream Python index | P1 | specified | [R-PYPI-013](../spec/formats/pypi.md), [R-PYPI-014](../spec/formats/pypi.md) |
+| PKG-PYPI-018 | Custom index suffix and scoped upstream paths | P2 | specified | [R-PYPI-013](../spec/formats/pypi.md) |
+| PKG-PYPI-019 | Merged index across members | P1 | specified | [R-PYPI-017](../spec/formats/pypi.md), [R-PYPI-018](../spec/formats/pypi.md) |
 | PKG-PYPI-020 | `pip search` | P2 | open | – |
-| PKG-PYPI-021 | Property and package search | P1 | open | – |
-| PKG-PYPI-022 | pip | P1 | open | – |
-| PKG-PYPI-023 | Poetry | P1 | open | – |
-| PKG-PYPI-024 | Twine and setuptools | P1 | open | – |
-| PKG-PYPI-025 | uv | P1 | open | – |
-| PKG-PYPI-026 | Client setup instructions in the UI | P1 | open | – |
-| PKG-PYPI-027 | Build metadata through a companion CLI wrapper | P1 | open | – |
-| PKG-PYPI-028 | Simple repository API | P1 | open | – |
-| PKG-PYPI-029 | Upload API | P1 | open | – |
+| PKG-PYPI-021 | Property and package search | P1 | specified | [R-PYPI-021](../spec/formats/pypi.md) |
+| PKG-PYPI-022 | pip | P1 | specified | [R-PYPI-019](../spec/formats/pypi.md) |
+| PKG-PYPI-023 | Poetry | P1 | specified | [R-PYPI-019](../spec/formats/pypi.md) |
+| PKG-PYPI-024 | Twine and setuptools | P1 | specified | [R-PYPI-019](../spec/formats/pypi.md) |
+| PKG-PYPI-025 | uv | P1 | specified | [R-PYPI-019](../spec/formats/pypi.md) |
+| PKG-PYPI-026 | Client setup instructions in the UI | P1 | specified | [R-PYPI-020](../spec/formats/pypi.md) |
+| PKG-PYPI-027 | Build metadata through a companion CLI wrapper | P1 | specified | [R-PYPI-022](../spec/formats/pypi.md) |
+| PKG-PYPI-028 | Simple repository API | P1 | specified | [R-PYPI-006](../spec/formats/pypi.md), [R-PYPI-007](../spec/formats/pypi.md), [R-PYPI-008](../spec/formats/pypi.md) |
+| PKG-PYPI-029 | Upload API | P1 | specified | [R-PYPI-009](../spec/formats/pypi.md) |
 
 </details>
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>710 requirements</summary>
+<summary>716 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3428,6 +3428,12 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OLL-019 | Client setup: the snippets and the guide | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
 | R-OLL-020 | Deletion, and Ollama data in backups and restores | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
 | R-OLL-021 | Test suites and their cost | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
+| R-PYPI-012 | Deleting, and yanking a version | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
+| R-PYPI-015 | Remote: delivery rules, the shadowing check and the account | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
+| R-PYPI-016 | Remote: a mirror of named projects or of the upstream's list | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
+| R-PYPI-023 | Vulnerabilities, the Python runtime, dependencies and cleanup | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
+| R-PYPI-024 | Signatures, receipt attestations and the Bastion | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
+| R-PYPI-025 | Test suites and their cost | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
 | R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-022 | The README of a module | P2 | [formats/terraform.md](../spec/formats/terraform.md) |

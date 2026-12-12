@@ -2917,6 +2917,7 @@ Priority: **MVP** · Covers: RMT-004
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | none: the CDN a file is redirected to receives no credential ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | yes |
 | `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011) | yes |
 | `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014) | |
+| `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org`, no credential (the files of every project, [formats/pypi.md](formats/pypi.md) R-PYPI-014; not built, PY-4) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -4579,6 +4580,14 @@ Priority: **MVP** · Covers: quader-only
   never from the path of the upstream URL, and ignores and counts an entry that names another
   package. A document of package A can therefore neither create nor replace the mapping of an
   artifact of package B.
+- **An artifact whose address only its package's document names**
+  ([Q-REPO-552](#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document); not
+  built, package PY-P1 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)): a format whose upstream keeps files at paths no rule derives
+  from the package identity (PyPI's `files.pythonhosted.org/packages/<hash>/<file>`) says so for such a path
+  (`DocumentNamedArtifacts`, [architecture.md](architecture.md) R-ARCH-008). Its URL map row is then the only address: when the map holds
+  none, the engine fills the package's document (`PackageDocumentPath`) first, under the document's own period, negative cache and
+  flight, and reads the map again; still none answers `404` without an upstream request. The address the format derives from `url` is
+  never asked for such a path.
 - A recorded URL on a host that is neither the upstream origin nor in `extraHosts` MUST be refused
   with 502 `foreign_host_denied` without a request. A recorded URL that leaves an `https` upstream
   for `http` is refused with 502 `insecure_redirect`, as a redirect to `http` is (R-REPO-039,
@@ -12020,6 +12029,27 @@ GitHub's `releases/download/` commonly answer it with `403` or `404` [I, not che
 
 **Choice:** (a). **Applied in the spec:** R-REPO-024; [formats/generic.md](formats/generic.md) R-GENERIC-026; [api-and-ui.md](api-and-ui.md)
 Q-UI-2009.
+
+### Q-REPO-552 · An artifact whose upstream address only its package's document names is fetched after that document
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package PY-P1 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+
+Context: the engine asks the format for an artifact's upstream request and replaces its URL by the URL map's row when there is one
+(`buildRequest` of [fetch.go](../../internal/proxy/fetch.go), `upstreamURL` of [store.go](../../internal/proxy/store.go)) [V]. npm's and
+NuGet's file addresses follow from the name and version; pypi.org's do not: `files.pythonhosted.org/packages/<2>/<2>/<60 hex>/<file>`
+[V-live]. A client that asks a file before its project page (a `uv.lock` read on a fresh machine, after a cleanup removed the page) would
+make the engine ask a derived address that does not exist. The engine already fills a package's document first for an artifact of a
+package marked gone (`goneGate` of [engine.go](../../internal/proxy/engine.go)) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names such paths; with no map row the engine fills the package's document first, then reads the map (chosen) | The document's own period, negative cache and flight apply; one more request only when the map is empty; any format whose files live at hashed paths gets it | An optional interface on the remote adapter |
+| (b) The format's `UpstreamRequest` fetches the page itself | No engine change | A second fetch path beside the engine's, without its flights, circuit and limits |
+| (c) Nothing: such a request answers what the derived address answers | Simplest | A lock file's install fails until someone reads the project page through the remote |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-043; [architecture.md](architecture.md) R-ARCH-008, Q-ARCH-1178;
+[formats/pypi.md](formats/pypi.md) R-PYPI-013.
 
 ## What this does not cover
 

@@ -2785,6 +2785,23 @@ NuGet's **unlisted** is not a deprecation: an unlisted version is hidden from se
 one is found, restored and marked ([Q-NUGET-142](formats/nuget.md#q-nuget-142--unlisted-and-deprecated-are-two-states-with-two-marks)). Both
 are shown, each with its own word.
 
+A **yanked** version is neither (PEP 592; not built, packages PY-P2 and PY-P3 of [pypi-plan.md](../projektplan/plans/pypi-plan.md),
+[Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu)): it is found
+and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
+held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
+Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo's and RubyGems' when they come.
+
+- `yanked` (`{"reason": "…"}`, the reason possibly empty) is a member of a version's details and of every entry of the version list, read
+  with the summary of the format's view (`ViewData.Yanked`).
+- `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` with `{"version": "…", "reason": "…"}` yanks a
+  version or changes its reason and answers the state; `DELETE` of the same path with `?version=` unyanks it. The format decides as for a
+  deprecation: `deploy` on the package, its lock, a version the caller may not read answered `404`, the rows, the package's revision and
+  the audit event `package.metadata_changed` with the change `yank` or `unyank` in one transaction. A remote or virtual repository, and a
+  format that does not yank, answer `409 not_applicable`. A repeat changes nothing and records nothing.
+- The mark **Yanked** (a warning badge, the reason as its title) stands wherever **Deprecated** stands; the version's page says
+  **Yanked.** and the reason in its banner; the menu of the version's head offers **Yank version** with a small dialog for the reason, and
+  on a yanked version **Change reason** and **Undo yank**.
+
 **The API.**
 - `deprecation` (`PackageDeprecation`: `scope` `version` or `package`, `message`, `reasons`, `alternatePackage` with `name`, `range` and,
   on a version's details, `packageId` where the caller may read a version of it) is a member of a version's details, of every entry of the
@@ -38714,6 +38731,40 @@ built (package GN-3).
 
 **Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031; [remote-curation.md](remote-curation.md)
 R-CUR-001.
+
+### Q-UI-2016 · A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (packages PY-P2 and PY-P3 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+
+Context: PEP 592's yank tells installers to skip a version unless it is pinned exactly, with a reason they print. pypi.org yanks from its
+web interface; the upload API has no yank. R-API-085 has two states, deprecated (found, chosen by ranges, marked) and NuGet's unlisted
+(hidden from search, restored by its exact number, no reason).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A third state `yanked` with a reason, one operation and one act beside the deprecation's, a mark **Yanked** (chosen) | The installers' word, which pip and uv print [I]; "a decision at one format holds for every format": Cargo and RubyGems yank alike | One more badge, operation and dialog |
+| (b) PyPI's yank shown as **Unlisted** | No new state | No reason; an unlisted version is hidden from search, a yanked one is not |
+| (c) PyPI's yank as a deprecation | No new state | A deprecated version is chosen by a range, a yanked one is not: the mark would tell the reader the wrong thing |
+
+**Choice:** (a). **Applied in the spec:** R-API-085; [formats/pypi.md](formats/pypi.md) R-PYPI-012, R-PYPI-021; [architecture.md](architecture.md)
+Q-ARCH-1178.
+
+### Q-UI-2017 · A PyPI version's files are a table of what each runs on, the hash in a row's details
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package PY-7 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+
+Context: a PyPI version holds an sdist and up to dozens of wheels, each for a Python and a platform its tags name
+(`cp312-cp312-manylinux_2_17_x86_64`). A person asks "is there one for my machine", not which digest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Files** on the version's page: kind, the Python and the platform in words from the tags, size, upload time, **Download**; the SHA-256 in the row's details (chosen) | Answers the question a person has; R-UI-283 keeps the hash a detail; the tags stay readable in the details | A table of tag words to keep |
+| (b) The file names as the list | Nothing to translate | A name of 60 characters a person parses by eye |
+| (c) The generic files view of the repository | Exists | No grouping by version, no reading of tags |
+
+**Choice:** (a). **Applied in the spec:** [formats/pypi.md](formats/pypi.md) R-PYPI-021.
 
 ## What this does not cover
 
