@@ -3,9 +3,10 @@
 // Package ollamalocal tests what only the integration stack shows of the local class of the Ollama format (formats/ollama.md): Ollama's
 // request sequences on a host bound to the repository, sent by the client of them (test/ollamaclient): the token handshake it signs
 // with its server's key (R-OLL-006), the blob's Location whose grant authorizes the parts it reads without a credential (R-OLL-007), its
-// pushes through the bound host (R-OLL-008, R-OLL-009) and the session's bound (R-OLL-010); and the malware gate on a model's blobs
-// (R-OLL-017, R-MAL-045). The grammar, the reader, the hooks and the push sequences by path are the unit tests' and the kit's. Payloads of
-// bytes to kilobytes, and one blob just above one part of the smallest part size the configuration admits.
+// pushes through the bound host (R-OLL-008, R-OLL-009) and the session's bound (R-OLL-010); the malware gate on a model's blobs
+// (R-OLL-017, R-MAL-045); the deletion, the journal replay of a restore and the reinstate (R-OLL-020, replay_test.go). The grammar, the
+// reader, the hooks and the push sequences by path are the unit tests' and the kit's. Payloads of bytes to kilobytes, and one blob just
+// above one part of the smallest part size the configuration admits.
 package ollamalocal
 
 import (
@@ -35,16 +36,21 @@ const (
 	boundHost  = "ollama.quader.test"
 	publicHost = "models.quader.test"
 	endpoint   = "ollama"
+	// oci is a repository of another format, which the reinstate refuses (R-OLL-020).
+	oci = "docker-local"
 )
 
 // env is one installation with the two repositories in the public project team, alice who may read and deploy both and has
-// registered her Ollama server's key with her token. Beside the default endpoint the replica serves the endpoint "ollama".
+// registered her Ollama server's key with her token, and the administrator ops. Beside the default endpoint the replica serves the
+// endpoint "ollama".
 type env struct {
 	t   *testing.T
 	st  *testenv.Stack
 	rep *testenv.Replica
 
 	alice string
+	// admin is the token of ops, an instance administrator, who deletes through /files/.
+	admin string
 	// key is alice's Ollama server's key, registered through the API as keyID.
 	key   ssh.Signer
 	keyID string
@@ -58,10 +64,14 @@ func newEnv(t *testing.T, environ ...string) *env {
 	alice := st.User("alice")
 	st.RepositoryIn(project, private, "local", "ollama", "")
 	st.RepositoryIn(project, public, "local", "ollama", "")
+	st.RepositoryIn(project, oci, "local", "oci", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	st.Policy("ollama-writers", []string{"read", "deploy"}, []string{project + "/" + private, project + "/" + public}, alice)
 	e.alice = st.Token(alice, scope.Default())
+	ops := st.User("ops")
+	st.Bind("admin", ops)
+	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.rep = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "web", Endpoints: `{"` + endpoint + `":{"listen":"127.0.0.1:0",` +
 		`"base_url":"http://` + boundHost + `","hosts":["` + boundHost + `","` + publicHost + `"],"surface":["packages"],"exposure":"all",` +
 		`"auth":{"token_types":["pat","sat","olk"],"bound_tokens_only":false,"anonymous":true},` +

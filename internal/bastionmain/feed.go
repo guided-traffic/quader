@@ -60,6 +60,7 @@ func feedActions() []string {
 		audit.EventNPMUnpublish, audit.EventPackageDeleted,
 		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
 		audit.EventDebSigningKeyPromoted, audit.EventDebSigningKeyRetired, audit.EventAnsibleVersionDeleted,
+		audit.EventOllamaManifestDeleted,
 		audit.EventVulnFindingStatusChanged, audit.EventVulnFindingReopened,
 		audit.EventMalwareFound, audit.EventMalwareReleaseWithdrawn,
 		audit.EventSignatureReleaseWithdrawn, audit.EventSignatureAnchorRemoved, audit.EventSignatureAnchorUpdated,
@@ -239,6 +240,7 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventDebSigningKeyPromoted:    mapWithdrawal,
 		audit.EventDebSigningKeyRetired:     mapWithdrawal,
 		audit.EventAnsibleVersionDeleted:    mapWithdrawal,
+		audit.EventOllamaManifestDeleted:    mapWithdrawal,
 		audit.EventVulnFindingReopened:      mapBlock,
 		audit.EventVulnFindingStatusChanged: mapBlock,
 		audit.EventMalwareFound:             mapBlob,
@@ -444,7 +446,8 @@ func withdrawal(action string) bool {
 	switch action {
 	case audit.EventNPMUnpublish, audit.EventPackageDeleted, audit.EventSignatureReleaseWithdrawn,
 		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
-		audit.EventDebSigningKeyPromoted, audit.EventDebSigningKeyRetired, audit.EventAnsibleVersionDeleted:
+		audit.EventDebSigningKeyPromoted, audit.EventDebSigningKeyRetired, audit.EventAnsibleVersionDeleted,
+		audit.EventOllamaManifestDeleted:
 		return true
 	}
 	return false

@@ -226,6 +226,9 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if byDigest && ref != m.Digest {
 		return errDigestInvalid("The digest of the manifest is " + m.Digest + ", not the one in the request.")
 	}
+	if err := refuseWithheld(ctx, st, repo.ID, name, m); err != nil {
+		return err
+	}
 	if addr.Repo.Class == formats.Virtual {
 		if err := linkFromMembers(ctx, addr, rq, st, name, m); err != nil {
 			return err

@@ -56,3 +56,18 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// ManifestDeleted is the event ollama.manifest.deleted of a manifest whose row a removal dropped, with its journal entry (R-OLL-020): the
+// model or the list is gone from the name, so a restore that brings it back withholds it.
+type ManifestDeleted struct {
+	RepoID int64
+	// RepoKey is "<projectKey>/<repoKey>".
+	RepoKey string
+	Name    string
+	Digest  [32]byte
+	// Deleted is the number of items the cascade removed for the manifest besides its own item: its tags, and the blobs and children
+	// only it named.
+	Deleted int
+	// Actor is the principal id behind the removal, "" for a removal that no principal asked for (a retention run, a job).
+	Actor string
+}

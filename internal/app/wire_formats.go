@@ -344,11 +344,17 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
 	}
 	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
-	// A remote's own key is sealed with the stored-secret key ring (formats/ollama.md R-OLL-011).
-	ollama, err := ollamadata.New(ollamadata.Options{
+	// The Ollama port keeps the set of model names with a withheld mark as the OCI port does (R-OLL-020); a remote's own key is sealed
+	// with the stored-secret key ring (formats/ollama.md R-OLL-011).
+	ollamaOpts := ollamadata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-	})
+		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Caches: caches, Log: log.With("component", "ollama-withheld-names"),
+	}
+	if changes != nil {
+		ollamaOpts.Notifier = changes
+	}
+	ollama, err := ollamadata.New(ollamaOpts)
 	if err != nil {
 		return nil, fmt.Errorf("formats: ollama data port: %w", err)
 	}

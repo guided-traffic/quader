@@ -1375,6 +1375,7 @@ const ACTS: Readonly<Record<string, AuditGroup['act']>> = {
   'npm.publish': 'upload',
   'artifact.deleted': 'delete',
   'oci.manifest.deleted': 'delete',
+  'ollama.manifest.deleted': 'delete',
   'deb.package.deleted': 'delete',
   'npm.unpublish': 'delete',
   'package.deleted': 'delete',

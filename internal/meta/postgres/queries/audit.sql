@@ -211,13 +211,15 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
         OR (e.occurred_at, e.id) < (sqlc.arg(cursor_at)::text::timestamptz, sqlc.arg(cursor_id)::text::uuid))
    AND (e.action NOT IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
+                    'ansible.version.deleted', 'ollama.manifest.deleted', 'authz.write.allowed',
+                    'authz.read.allowed')
         OR (e.details ->> 'unit') IS NULL OR NOT EXISTS (
          SELECT 1
            FROM audit_event p
           WHERE p.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
+                    'ansible.version.deleted', 'ollama.manifest.deleted', 'authz.write.allowed',
+                    'authz.read.allowed')
             AND (p.details ->> 'unit') IS NOT NULL
             AND audit_row_key(p.action, p.repository, p.details, p.actor_type, p.actor_id, p.actor_name, p.token_id,
                             p.source_ip)
@@ -251,7 +253,8 @@ WITH RECURSIVE chain AS (
       JOIN audit_event e ON e.occurred_at = (s ->> 'at')::timestamptz AND e.id = (s ->> 'id')::uuid
      WHERE e.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
+                    'ansible.version.deleted', 'ollama.manifest.deleted', 'authz.write.allowed',
+                    'authz.read.allowed')
        AND (e.details ->> 'unit') IS NOT NULL
     UNION ALL
     SELECT c.ord, nx.occurred_at, nx.id, c.n + 1, c.k
@@ -261,7 +264,8 @@ WITH RECURSIVE chain AS (
             FROM audit_event m
            WHERE m.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
+                    'ansible.version.deleted', 'ollama.manifest.deleted', 'authz.write.allowed',
+                    'authz.read.allowed')
              AND (m.details ->> 'unit') IS NOT NULL
              AND audit_row_key(m.action, m.repository, m.details, m.actor_type, m.actor_id, m.actor_name, m.token_id,
                             m.source_ip) = c.k
@@ -304,14 +308,16 @@ SELECT COALESCE((
      WHERE e.occurred_at = sqlc.arg(at)::text::timestamptz AND e.id = sqlc.arg(id)::text::uuid
        AND e.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
+                    'ansible.version.deleted', 'ollama.manifest.deleted', 'authz.write.allowed',
+                    'authz.read.allowed')
        AND (e.details ->> 'unit') IS NOT NULL
        AND NOT EXISTS (
            SELECT 1
              FROM audit_event p
             WHERE p.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
+                    'ansible.version.deleted', 'ollama.manifest.deleted', 'authz.write.allowed',
+                    'authz.read.allowed')
               AND (p.details ->> 'unit') IS NOT NULL
               AND audit_row_key(p.action, p.repository, p.details, p.actor_type, p.actor_id, p.actor_name, p.token_id,
                             p.source_ip)

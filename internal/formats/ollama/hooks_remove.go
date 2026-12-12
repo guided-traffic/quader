@@ -93,6 +93,8 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //   - A removed blob item is refused while a manifest of the name names it; a child's blob takes the child's row and the blobs no other
 //     manifest names.
 //
+// Every manifest whose row goes is journaled as ollama.manifest.deleted, so that a restore withholds it (R-OLL-020, delete.go).
+//
 // The hook cascades through [formats.ItemsEvent.Cascade], which runs it again for what it removes. A manifest or a blob that another
 // removal of the same delete takes as well is no reference that refuses. An event with the reason "trash" keeps the rows and cascades
 // nothing, and the refusals apply to it.
@@ -273,7 +275,7 @@ func (c *cascader) blobRemoved(d [32]byte) error {
 	if err != nil || len(stored) > 0 {
 		return err
 	}
-	return c.dropRow(d)
+	return c.dropRow(d, len(c.paths))
 }
 
 // manifestRemoved takes the tags of a removed manifest and, unless a kept list names it as a child whose blob is stored, its row and what
@@ -282,6 +284,7 @@ func (c *cascader) manifestRemoved(d [32]byte) error {
 	if c.e.Reason == "trash" {
 		return nil // the rows stay while the item is in the trash, and so do the tags and the blobs
 	}
+	before := len(c.paths)
 	tags, err := c.st.TagsPointingAt(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
 	if err != nil {
 		return err
@@ -299,14 +302,15 @@ func (c *cascader) manifestRemoved(d [32]byte) error {
 			return err
 		}
 		if len(blob) > 0 {
-			return nil
+			return nil // the model stays stored as the list's child, and nothing is journaled
 		}
 	}
-	return c.dropRow(d)
+	return c.dropRow(d, before)
 }
 
-// dropRow removes a manifest's row and cascades to the blobs and the children it named that no kept manifest of the name names.
-func (c *cascader) dropRow(d [32]byte) error {
+// dropRow removes a manifest's row, cascades to the blobs and the children it named that no kept manifest of the name names, and
+// journals the manifest's deletion (R-OLL-020); before is the number of paths the cascade held before this manifest's removal.
+func (c *cascader) dropRow(d [32]byte, before int) error {
 	refs, err := c.st.References(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
 	if err != nil {
 		return err
@@ -326,7 +330,7 @@ func (c *cascader) dropRow(d [32]byte) error {
 			c.add(BlobPath(c.name, DigestText(r.Target)))
 		}
 	}
-	return nil
+	return c.recordDeleted(d, len(c.paths)-before)
 }
 
 func sortedDigests(m map[[32]byte]bool) [][32]byte {

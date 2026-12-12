@@ -68,11 +68,83 @@ ORDER BY path
 FOR SHARE;
 
 -- name: OllamaStoredTags :many
--- The tags a local repository serves of a name, newest push first.
+-- The tags a local repository serves of a name, newest push first: live versions whose manifest the replay did not withhold.
 SELECT pv.version::text AS tag
 FROM package_versions pv
 JOIN packages p ON p.id = pv.package_id
 JOIN items i ON i.id = pv.lead_item_id
 WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256)
 ORDER BY pv.id DESC
 LIMIT sqlc.arg(max_rows)::int;
+
+-- name: OllamaReplayRepository :many
+-- The local Ollama repository a journal entry names (R-OLL-020). An entry about any other repository (a forged one included) finds
+-- nothing and is "subject unknown".
+SELECT r.id, (p.key || '/' || r.key)::text AS ref
+FROM repositories r
+JOIN project p ON p.id = r.project_id
+WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'ollama' AND r.class = 'local';
+
+-- name: OllamaManifestStored :one
+-- Whether a manifest of the name is stored with exactly the digest: its row, and a live item at one of the paths (the manifest's own, or
+-- the blob a list's child is stored as) whose content is the digest. The replay withholds and the command reinstates only such a manifest.
+SELECT (EXISTS (
+  SELECT 1 FROM ollama_manifests m
+   WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)::bytea
+) AND EXISTS (
+  SELECT 1 FROM items
+   WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[])
+     AND kind = 'file' AND trashed_at IS NULL AND blob_sha256 = sqlc.arg(digest)::bytea
+))::boolean AS stored;
+
+-- name: OllamaPutTombstone :execrows
+-- The mark of a manifest the journal replay withheld; a mark that is there stays.
+INSERT INTO ollama_tombstones (repo_id, name, digest, withheld_at, deleted_by)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(digest)::bytea, sqlc.arg(withheld_at)::text::timestamptz,
+        NULLIF(sqlc.arg(deleted_by)::text, '')::uuid)
+ON CONFLICT (repo_id, name, digest) DO NOTHING;
+
+-- name: OllamaDeleteTombstone :execrows
+-- Reinstates a withheld manifest: removes the mark.
+DELETE FROM ollama_tombstones
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest)::bytea;
+
+-- name: OllamaWithheldAmong :many
+-- The digests among the given ones that a mark of the name withholds.
+SELECT digest
+FROM ollama_tombstones
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = ANY(sqlc.arg(digests)::bytea[])
+ORDER BY digest;
+
+-- name: OllamaWithheldNames :many
+-- The names that carry a mark: the set every replica keeps in memory.
+SELECT DISTINCT repo_id, name FROM ollama_tombstones ORDER BY repo_id, name;
+
+-- name: OllamaItemWithheld :one
+-- Whether the live item at the path holds a manifest that a mark of the name withholds: a manifest item or a tag item.
+SELECT EXISTS (
+  SELECT 1 FROM items i
+  JOIN ollama_tombstones t ON t.repo_id = i.repo_id AND t.name = sqlc.arg(name)::text AND t.digest = i.blob_sha256
+  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
+)::boolean AS withheld;
+
+-- name: OllamaBlobServed :one
+-- Whether a blob of the name is served: the name carries no mark, or a manifest of it that is not withheld names the blob (as a config, a
+-- layer or a list's child).
+SELECT (NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.name = sqlc.arg(name)::text)
+     OR EXISTS (
+        SELECT 1 FROM ollama_references r
+         WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.target = sqlc.arg(target)::bytea
+           AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))::boolean;
+
+-- name: OllamaWithheldVersions :many
+-- The live versions (tags) of the repositories (by "<project>/<repository>") that point at a manifest the replay withheld.
+SELECT pv.id
+FROM package_versions pv
+JOIN packages p ON p.id = pv.package_id
+JOIN repositories r ON r.id = p.repo_id
+JOIN project rp ON rp.id = r.project_id
+JOIN items i ON i.id = pv.lead_item_id
+JOIN ollama_tombstones t ON t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256
+WHERE pv.trashed_at IS NULL AND r.format = 'ollama' AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[]);

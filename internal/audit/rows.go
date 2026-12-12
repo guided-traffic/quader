@@ -66,7 +66,7 @@ var actActions = map[string][]string{
 	ActUpload:   {EventArtifactDeployed, EventPackagePublished, EventNPMPublish},
 	ActDelete: {
 		EventArtifactDeleted, EventOCIManifestDeleted, EventDebPackageDeleted, EventNPMUnpublish, EventPackageDeleted,
-		EventAnsibleVersionDeleted,
+		EventAnsibleVersionDeleted, EventOllamaManifestDeleted,
 	},
 	ActWrites: {"authz.write.allowed"},
 	ActReads:  {"authz.read.allowed"},

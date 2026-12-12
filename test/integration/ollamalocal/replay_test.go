@@ -1,0 +1,257 @@
+//go:build integration
+
+package ollamalocal
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
+	ollamafmt "github.com/guided-traffic/quader/internal/formats/ollama"
+	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/ollamaclient"
+)
+
+// captured records the events the data port writes outside a request.
+type captured struct{ got []audit.Event }
+
+func (c *captured) RecordTx(_ context.Context, _ meta.Tx, ev audit.Event) error {
+	c.got = append(c.got, ev)
+	return nil
+}
+func (c *captured) Record(context.Context, audit.Event) {}
+
+// port is the data port as the administrator's command opens it (admin_ollama.go), and the database the replayer writes in.
+type port struct {
+	db     *postgres.DB
+	store  *ollamadata.Store
+	events *captured
+}
+
+func (e *env) port() port {
+	e.t.Helper()
+	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	db, err := postgres.Open(context.Background(), loaded.Config.Database, "ollamalocal", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(db.Close)
+	p := port{db: db, events: &captured{}}
+	// The reinstate notifies the replica's change log, as the administrator's command does.
+	p.store, err = ollamadata.New(ollamadata.Options{DB: db, Recorder: p.events, Notifier: e.rep.App.Changes()})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return p
+}
+
+// replay applies one journal entry to the restored database the way the replayer does: in a transaction of its own, through the handler
+// the format registered, with the replica's change log as the notifier.
+func (e *env) replay(p port, raw string) journal.Result {
+	e.t.Helper()
+	h, ok := journal.HandlerFor(audit.EventOllamaManifestDeleted)
+	if !ok {
+		e.t.Fatal("no replay handler for ollama.manifest.deleted")
+	}
+	x := testenv.RandHex(16)
+	at := time.Now().Add(-time.Minute)
+	o := journal.Object{
+		V: journal.Version, ID: x[:8] + "-" + x[8:12] + "-4" + x[13:16] + "-8" + x[17:20] + "-" + x[20:], At: at.UTC(),
+		Event: audit.EventOllamaManifestDeleted, Entry: json.RawMessage(raw),
+	}
+	if _, err := o.Encode(); err != nil {
+		e.t.Fatalf("object: %v", err)
+	}
+	var res journal.Result
+	if err := p.db.InTx(context.Background(), func(tx meta.Tx) (err error) {
+		res, err = h.Apply(context.Background(), tx, journal.Env{Now: time.Now(), RestoredTo: at.Add(-time.Hour), Notifier: e.rep.App.Changes()}, o)
+		return err
+	}); err != nil {
+		e.t.Fatalf("replay: %v", err)
+	}
+	return res
+}
+
+// entries are the journal entries of ollama.manifest.deleted the outbox holds, in their order.
+func (e *env) entries() []string {
+	var out []string
+	n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'ollama.manifest.deleted'`)
+	for i := range n {
+		out = append(out, e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = 'ollama.manifest.deleted' ORDER BY id OFFSET $1 LIMIT 1`, i))
+	}
+	return out
+}
+
+// itemCount is the number of live items of the private repository at the path.
+func (e *env) itemCount(path string) int64 {
+	return e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
+		WHERE p.key = $1 AND r.key = $2 AND i.path = $3 AND i.trashed_at IS NULL`, project, private, path)
+}
+
+// files sends a request below /files/ of the private repository with the administrator's token.
+func (e *env) files(method, path string) int {
+	return e.st.Do(e.rep, method, fmt.Sprintf("/files/%s/%s/%s", project, private, path), e.admin, nil).Status
+}
+
+// code is the first error code of a registry answer, "" for none.
+func code(a ollamaclient.Answer) string {
+	var body struct {
+		Errors []struct{ Code string } `json:"errors"`
+	}
+	if json.Unmarshal(a.Body, &body) == nil && len(body.Errors) > 0 {
+		return body.Errors[0].Code
+	}
+	return ""
+}
+
+func kindOf(err error) errs.Kind {
+	var ee *errs.Error
+	if errors.As(err, &ee) {
+		return ee.Kind
+	}
+	return 0
+}
+
+func digestOf(m ollamaclient.Model) string { return ollamaclient.Sha(m.Manifest) }
+
+// TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand: the whole road of R-OLL-020. A model deleted through the
+// item store journals ollama.manifest.deleted; the restore brings the snapshot's model back; the replay of the entry withholds it and
+// deletes nothing: its tag and manifest answer MANIFEST_UNKNOWN, a blob only it names BLOB_UNKNOWN on /v2/ and /files/ and is not mounted
+// into another name, a blob a kept model shares stays, a push of it is 409 DENIED. The reinstate refuses a repository of another format,
+// a manifest without a mark and one whose withdrawal was confirmed by a delete, and puts the model back. Integration tier against the
+// stack, Ollama's client on the bound host, blobs of a few hundred bytes.
+func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand(t *testing.T) {
+	e := newEnv(t)
+	p := e.port()
+	ctx := context.Background()
+	bound, alice := on(boundHost), e.ollama(e.key)
+	// The two models of team/llama share their config and GGUF; the template is each one's own.
+	deleted := ollamaclient.NewModel("llama", 256, []byte("{{ .Prompt }} deleted"))
+	kept := ollamaclient.NewModel("llama", 256, []byte("{{ .Prompt }} kept"))
+	confirmed := ollamaclient.NewModel("other", 256, []byte("{{ .Prompt }} other"))
+	push := func(name, tag string, m ollamaclient.Model) {
+		t.Helper()
+		if a := alice.Push(bound, name, tag, m); a.Status != http.StatusCreated {
+			t.Fatalf("push %s:%s: %d %s", name, tag, a.Status, a.Body)
+		}
+	}
+	get := func(path string) ollamaclient.Answer { return alice.Call(http.MethodGet, bound+"/v2/"+path, nil, nil) }
+	push("team/llama", "1b", deleted)
+	push("team/llama", "2b", kept)
+	push("team/other", "1", confirmed)
+	template, shared := ollamaclient.Sha(deleted.Blobs[2].Data), ollamaclient.Sha(deleted.Blobs[1].Data)
+
+	if s := e.files(http.MethodDelete, "team/llama/_tags/1b"); s/100 != 2 {
+		t.Fatalf("DELETE of the tag: %d", s)
+	}
+	if s := e.files(http.MethodDelete, "team/other/_tags/1"); s/100 != 2 {
+		t.Fatalf("DELETE of the other tag: %d", s)
+	}
+	entries := e.entries()
+	if len(entries) != 2 || !strings.Contains(entries[0], digestOf(deleted)) || !strings.Contains(entries[1], digestOf(confirmed)) {
+		t.Fatalf("journal entries %v, want the two models'", entries)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'ollama.manifest.deleted' AND (details->>'unit') = 'team/llama'`); n != 1 {
+		t.Errorf("%d audit events of the deletion", n)
+	}
+	if e.itemCount("team/llama/_blobs/"+template) != 0 || get("team/llama/manifests/1b").Status != http.StatusNotFound {
+		t.Fatal("the delete left the model")
+	}
+
+	// The restore: the snapshot holds both models, their tags and their rows again.
+	push("team/llama", "1b", deleted)
+	push("team/other", "1", confirmed)
+	for i, d := range []ollamaclient.Model{deleted, confirmed} {
+		if res := e.replay(p, entries[i]); res.Outcome != journal.Applied || !strings.Contains(string(res.Detail), digestOf(d)) {
+			t.Fatalf("replay of %s: %q %s", digestOf(d), res.Outcome, res.Detail)
+		}
+	}
+
+	t.Run("the withheld model is served nowhere and deletes nothing", func(t *testing.T) {
+		for _, c := range []struct {
+			what, path string
+			want       int
+			code       string
+		}{
+			{"the tag", "team/llama/manifests/1b", http.StatusNotFound, "MANIFEST_UNKNOWN"},
+			{"the manifest by digest", "team/llama/manifests/" + digestOf(deleted), http.StatusNotFound, "MANIFEST_UNKNOWN"},
+			{"the template only it names", "team/llama/blobs/" + template, http.StatusNotFound, "BLOB_UNKNOWN"},
+			{"the GGUF the kept model shares", "team/llama/blobs/" + shared, http.StatusOK, ""},
+			{"the kept model's tag", "team/llama/manifests/2b", http.StatusOK, ""},
+		} {
+			if a := get(c.path); a.Status != c.want || code(a) != c.code {
+				t.Errorf("%s: %d %q, want %d %q", c.what, a.Status, code(a), c.want, c.code)
+			}
+		}
+		if s := e.files(http.MethodGet, "team/llama/_blobs/"+template); s != http.StatusNotFound {
+			t.Errorf("the template through /files/: %d", s)
+		}
+		if e.itemCount("team/llama/_tags/1b") != 1 || e.itemCount("team/llama/_blobs/"+template) != 1 {
+			t.Error("the replay removed an item")
+		}
+		if a := alice.Call(http.MethodPost, bound+"/v2/team/copy/blobs/uploads/?mount="+template+"&from=team/llama", nil, nil); a.Status != http.StatusAccepted ||
+			e.itemCount("team/copy/_blobs/"+template) != 0 {
+			t.Errorf("the mount of the withheld template: %d", a.Status)
+		}
+		if a := alice.Push(bound, "team/llama", "again", deleted); a.Status != http.StatusConflict || code(a) != "DENIED" {
+			t.Errorf("a push of the withheld model: %d %s", a.Status, a.Body)
+		}
+		if res := e.replay(p, entries[0]); res.Outcome != journal.AlreadyInEffect {
+			t.Errorf("a second replay: %q", res.Outcome)
+		}
+	})
+
+	in := func(repo, name string, m ollamaclient.Model) ollamadata.ReinstateInput {
+		d, _ := ollamafmt.ParseDigest(digestOf(m))
+		return ollamadata.ReinstateInput{Project: project, Repository: repo, Name: name, Digest: d, Actor: audit.Actor{Kind: "system", Name: "admin-command"}}
+	}
+	t.Run("the reinstate refuses what it cannot bring back", func(t *testing.T) {
+		if _, err := p.store.Reinstate(ctx, in(oci, "team/llama", deleted)); kindOf(err) != errs.Invalid {
+			t.Errorf("a repository of another format: %v", err)
+		}
+		if _, err := p.store.Reinstate(ctx, in(private, "team/llama", kept)); kindOf(err) != errs.NotFound {
+			t.Errorf("a manifest without a mark: %v", err)
+		}
+		if s := e.files(http.MethodDelete, "team/other/_manifests/"+digestOf(confirmed)); s/100 != 2 {
+			t.Fatalf("the confirming delete: %d", s)
+		}
+		if _, err := p.store.Reinstate(ctx, in(private, "team/other", confirmed)); kindOf(err) != errs.Conflict {
+			t.Errorf("a confirmed withdrawal: %v", err)
+		}
+	})
+	t.Run("the reinstate serves the same bytes again", func(t *testing.T) {
+		got, err := p.store.Reinstate(ctx, in(private, "team/llama", deleted))
+		if err != nil || got.Revision == 0 {
+			t.Fatalf("reinstate: %+v %v", got, err)
+		}
+		for _, path := range []string{"team/llama/manifests/1b", "team/llama/blobs/" + template} {
+			if a := get(path); a.Status != http.StatusOK {
+				t.Errorf("%s: %d %s", path, a.Status, a.Body)
+			}
+		}
+		var reinstated *audit.Event
+		for i := range p.events.got {
+			if p.events.got[i].Type == audit.EventOllamaReinstate {
+				reinstated = &p.events.got[i]
+			}
+		}
+		if reinstated == nil || reinstated.Journal != nil || !strings.Contains(string(reinstated.Details), digestOf(deleted)) {
+			t.Errorf("event %+v", reinstated)
+		}
+	})
+}

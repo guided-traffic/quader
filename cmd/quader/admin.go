@@ -27,6 +27,7 @@ commands:
   npm reinstate <projectKey>/<repoKey> <name>@<version>   put back a version a journal replay withheld (R-NPM-047)
   oci reinstate <projectKey>/<repoKey> <name>@<digest>   put back a manifest a journal replay withheld (R-OCI-033)
   deb reinstate <projectKey>/<repoKey> <path>   put back a package file a journal replay withheld (R-DEB-032)
+  ollama reinstate <projectKey>/<repoKey> <namespace>/<model>@<digest>   put back a model a journal replay withheld (R-OLL-020)
   import npm|nuget --from <source> --to <repository> [--package <name>]... [--state <file>]   copy the packages of an existing registry into a local repository (R-IMP-001)
   bastion create <name> [--description <text>]   register a Bastion (R-BAS-004)
   bastion disable <name> [--hard]               disable a Bastion soft or hard (R-BAS-133)
@@ -79,6 +80,8 @@ func adminCmd(args []string, s streams) error {
 		return ociAdminCmd(args[1:], s)
 	case "deb":
 		return debAdminCmd(args[1:], s)
+	case "ollama":
+		return ollamaAdminCmd(args[1:], s)
 	case "import":
 		return importCmd(args[1:], s)
 	}

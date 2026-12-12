@@ -188,6 +188,16 @@ func init() {
 	RegisterArea(Area{Name: AreaOCITombstones, Owner: "R-OCI-033", Class: ChangeArea, PayloadVersion: 1})
 }
 
+// AreaOllamaTombstones carries a write or a removal of a withheld mark of an Ollama manifest (formats/ollama.md R-OLL-020, Q-OLL-35): the
+// journal replay that withholds a manifest and the reinstate command. Every replica reads its set of model names with a mark again, which
+// decides whether a read of a manifest, a tag or a blob asks the rows. The payload is {"repository": <id>, "name": "<model name>"}. Its
+// cluster_epoch row is seeded by the migration that creates ollama_tombstones.
+const AreaOllamaTombstones = "ollama_tombstones"
+
+func init() {
+	RegisterArea(Area{Name: AreaOllamaTombstones, Owner: "R-OLL-020", Class: ChangeArea, PayloadVersion: 1})
+}
+
 // AreaStatusBadge carries a write of the job status-badges (R-API-087): it changed or deleted kept badges, and every api replica forgets
 // what its cache holds of them, so the next request of each address reads its row once. The payload is {}.
 const AreaStatusBadge = "status_badge"

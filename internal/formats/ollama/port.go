@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the tables ollama_manifests and ollama_references, implemented by
+// Store is the format's data port (Q-ARCH-193): the tables ollama_manifests, ollama_references and ollama_tombstones, implemented by
 // internal/formatdata/ollama and bound by the composition root. The hooks write through it in the item's transaction; the handlers and
 // the package view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
@@ -30,8 +30,25 @@ type Store interface {
 	RemoveManifest(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte) error
 	// RecordPublished records package.published of a push in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
-	// StoredTags lists at most limit tags a local repository serves of a name, newest push first.
+	// StoredTags lists at most limit tags a local repository serves of a name, newest push first; a tag of a withheld manifest is none.
 	StoredTags(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+
+	// Deletion and restore (R-OLL-020, Q-OLL-35, delete.go).
+
+	// RecordManifestDeleted writes ollama.manifest.deleted with its journal entry in tx.
+	RecordManifestDeleted(ctx context.Context, tx formats.Tx, in rows.ManifestDeleted) error
+	// NameWithheld answers from the replica's memory whether the name carries a withheld mark; known is false while the replica has not
+	// read its set of such names, and for a port that keeps none.
+	NameWithheld(repoID int64, name string) (withheld, known bool)
+	// ItemWithheld reports whether the live item at the path holds a manifest that a mark of the name withholds.
+	ItemWithheld(ctx context.Context, repoID int64, name, path string) (bool, error)
+	// BlobServed reports whether a blob of the name is served: the name carries no mark, or a manifest of it that is not withheld names
+	// the blob.
+	BlobServed(ctx context.Context, repoID int64, name string, blob [32]byte) (bool, error)
+	// WithheldAmong returns the digests among the given ones that a mark of the name withholds.
+	WithheldAmong(ctx context.Context, tx formats.Tx, repoID int64, name string, digests [][32]byte) ([][32]byte, error)
+	// WithheldVersions returns the ids of the live tags of the repositories (by "<project>/<key>") that name a withheld manifest.
+	WithheldVersions(ctx context.Context, repos []string) ([]int64, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

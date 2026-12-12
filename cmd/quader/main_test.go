@@ -287,6 +287,24 @@ func TestBackupCommands(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-OLL-020 admin ollama reinstate takes a repository and namespace/model@digest", func(t *testing.T) {
+		const digest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+		for _, args := range [][]string{
+			{"admin", "ollama"},
+			{"admin", "ollama", "reinstate", "web/ollama-local"},
+			{"admin", "ollama", "reinstate", "ollama-local", "team/llama@" + digest},
+			{"admin", "ollama", "reinstate", "web/ollama-local", "team/llama"},
+			{"admin", "ollama", "reinstate", "web/ollama-local", "team/llama@"},
+			{"admin", "ollama", "reinstate", "web/ollama-local", "team/llama@3b"},
+			{"admin", "ollama", "reinstate", "web/ollama-local", "llama@" + digest},
+			{"admin", "ollama", "reinstate", "web/a/b", "team/llama@" + digest},
+			{"admin", "ollama", "delete", "web/ollama-local", "team/llama@" + digest},
+		} {
+			if code, _, stderr := runCmd(t, env, args...); code != 2 {
+				t.Errorf("%v: code %d stderr %q", args, code, stderr)
+			}
+		}
+	})
 }
 
 func writeConfig(t *testing.T, content string) string {

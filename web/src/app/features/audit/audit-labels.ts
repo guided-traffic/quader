@@ -313,6 +313,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.oci.settings.changed:Retention of untagged images changed`;
     case 'oci.reinstate':
       return $localize`:@@audit.action.oci.reinstate:Withheld image manifest reinstated`;
+    case 'ollama.manifest.deleted':
+      return $localize`:@@audit.action.ollama.manifest.deleted:Ollama model manifest deleted`;
+    case 'ollama.reinstate':
+      return $localize`:@@audit.action.ollama.reinstate:Withheld Ollama model manifest reinstated`;
     case 'package.deleted':
       return $localize`:@@audit.action.package.deleted:Package version deleted`;
     case 'package.metadata_changed':

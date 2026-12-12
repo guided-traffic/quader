@@ -181,6 +181,7 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"package.deleted names the repository", FeedEvent{Action: audit.EventPackageDeleted, Repository: "web/nuget-local"}, []rawEntry{{kind: iface.FeedContent, repository: "web/nuget-local"}}},
 		{"a withdrawal without a repository yields no entry", FeedEvent{Action: audit.EventPackageDeleted}, nil},
 		{"oci.manifest.deleted names the repository", FeedEvent{Action: audit.EventOCIManifestDeleted, Repository: "web/docker-local"}, []rawEntry{{kind: iface.FeedContent, repository: "web/docker-local"}}},
+		{"ollama.manifest.deleted names the repository", FeedEvent{Action: audit.EventOllamaManifestDeleted, Repository: "ai/ollama-local"}, []rawEntry{{kind: iface.FeedContent, repository: "ai/ollama-local"}}},
 		{"deb.package.deleted names the repository", FeedEvent{Action: audit.EventDebPackageDeleted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
 		{"deb.coordinates.removed names the repository", FeedEvent{Action: audit.EventDebCoordinatesRemoved, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
 		{"deb.signing_key.promoted names the repository", FeedEvent{Action: audit.EventDebSigningKeyPromoted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
@@ -302,6 +303,7 @@ func TestR_BAS_015_EveryJournaledEventIsClassified(t *testing.T) {
 	for _, name := range []string{
 		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
 		audit.EventDebSigningKeyPromoted, audit.EventDebSigningKeyRetired, audit.EventAnsibleVersionDeleted,
+		audit.EventOllamaManifestDeleted,
 	} {
 		if !slices.Contains(FeedActions(), name) || !withdrawal(name) {
 			t.Errorf("%s is not read by the feed as a withdrawal of its repository", name)

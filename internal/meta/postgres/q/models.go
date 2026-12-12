@@ -1572,6 +1572,14 @@ type OllamaRemoteKey struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type OllamaTombstone struct {
+	RepoID     int64
+	Name       string
+	Digest     []byte
+	WithheldAt pgtype.Timestamptz
+	DeletedBy  pgtype.UUID
+}
+
 type Package struct {
 	ID           int64
 	RepoID       int64

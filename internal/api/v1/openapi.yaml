@@ -1273,9 +1273,10 @@ paths:
         the filter, except that the events of one act of one caller on one unit are one row: a download
         (`artifact.downloaded`), the data keys handed to a Bastion for it (`bastion.data_key.handed`), a push or a publish
         (`artifact.deployed`, `package.published`, `npm.publish`), a delete (`artifact.deleted`, `oci.manifest.deleted`,
-        `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ansible.version.deleted`) and the allowed writes of an
-        act (`authz.write.allowed`). A group is the events of one act that name one unit (`details.unit`: an image's name,
-        a version's `name@version`, a deleted package, a folder of files) and were written for one caller (its kind, its
+        `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ansible.version.deleted`,
+        `ollama.manifest.deleted`) and the allowed writes of an act (`authz.write.allowed`). A group is the events of one
+        act that name one unit (`details.unit`: an image's name, a version's `name@version`, a deleted package, a folder
+        of files) and were written for one caller (its kind, its
         principal, its name, its token and its address), each within a minute of the one before. Such a row carries its
         first event as `event` and the group in `group`: what the act was, its unit, its package and version, how many
         items it holds and the size of its files, its last item's time and its first ten items. The events themselves are

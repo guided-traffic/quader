@@ -158,6 +158,8 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'oci.manifest.deleted',
   'oci.reinstate',
   'oci.settings.changed',
+  'ollama.manifest.deleted',
+  'ollama.reinstate',
   'package.deleted',
   'package.metadata_changed',
   'package.published',

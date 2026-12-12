@@ -32,6 +32,9 @@ type twin struct {
 	refs      map[mkey][]rows.Reference
 	published []rows.Published
 	remote    remoteTwin
+	// deleted are the events ollama.manifest.deleted, tombstones the marks a replay wrote (R-OLL-020).
+	deleted    []rows.ManifestDeleted
+	tombstones map[mkey]bool
 }
 
 type mkey struct {
@@ -42,8 +45,76 @@ type mkey struct {
 var _ Store = (*twin)(nil)
 
 func newTwin() *twin {
-	return &twin{manifests: map[mkey]rows.Manifest{}, refs: map[mkey][]rows.Reference{}}
+	return &twin{manifests: map[mkey]rows.Manifest{}, refs: map[mkey][]rows.Reference{}, tombstones: map[mkey]bool{}}
 }
+
+func (t *twin) RecordManifestDeleted(_ context.Context, _ formats.Tx, in rows.ManifestDeleted) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.deleted = append(t.deleted, in)
+	return nil
+}
+
+// withhold writes the mark the journal replay writes.
+func (t *twin) withhold(name string, d [32]byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.tombstones[mkey{name, d}] = true
+}
+
+// NameWithheld answers known, as a replica that has read its set does.
+func (t *twin) NameWithheld(_ int64, name string) (withheld, known bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for k := range t.tombstones {
+		if k.name == name {
+			return true, true
+		}
+	}
+	return false, true
+}
+
+func (t *twin) ItemWithheld(ctx context.Context, _ int64, name, path string) (bool, error) {
+	it, ok, err := t.host.Items().Stat(ctx, t.host.Ref(), formats.Path{Path: path})
+	if err != nil || !ok || len(it.Digests.SHA256) != 32 {
+		return false, err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.tombstones[mkey{name, [32]byte(it.Digests.SHA256)}], nil
+}
+
+func (t *twin) BlobServed(_ context.Context, _ int64, name string, blob [32]byte) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	marked := false
+	for k := range t.tombstones {
+		marked = marked || k.name == name
+	}
+	if !marked {
+		return true, nil
+	}
+	for k, refs := range t.refs {
+		if k.name == name && !t.tombstones[k] && slices.ContainsFunc(refs, func(r rows.Reference) bool { return r.Target == blob }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (t *twin) WithheldAmong(_ context.Context, _ formats.Tx, _ int64, name string, ds [][32]byte) ([][32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out [][32]byte
+	for _, d := range ds {
+		if t.tombstones[mkey{name, d}] {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) WithheldVersions(context.Context, []string) ([]int64, error) { return nil, nil }
 
 func (t *twin) ExistingItems(ctx context.Context, _ formats.Tx, _ int64, paths []string) (map[string]int64, error) {
 	out := map[string]int64{}

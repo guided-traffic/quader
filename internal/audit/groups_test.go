@@ -3,6 +3,7 @@ package audit
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,10 +13,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// R-OPS-056: the statements of the rows (audit.sql) and the function and the index of migration 00196 name exactly the grouped
-// actions of GroupedEvents, and the act of audit_row_key joins the actions of a push and of a delete as actActions does. A list that differs
-// would leave an act's events out of the index the statements probe, or join actions the screen names apart. Unit tier, milliseconds,
-// reads two files of the repository.
+// R-OPS-056: the statements of the rows (audit.sql) and the function and the index of the newest migration that defines them name exactly
+// the grouped actions of GroupedEvents, and the act of audit_row_key joins the actions of a push and of a delete as actActions does. A list
+// that differs would leave an act's events out of the index the statements probe, or join actions the screen names apart. Unit tier,
+// milliseconds, reads the statements and the migrations of the repository.
 func TestR_OPS_056_TheStatementsNameTheGroupedActions(t *testing.T) {
 	want := slices.Sorted(slices.Values(GroupedEvents()))
 	list := regexp.MustCompile(`(?s)action (?:NOT )?IN \(([^)]*)\)`)
@@ -41,10 +42,7 @@ func TestR_OPS_056_TheStatementsNameTheGroupedActions(t *testing.T) {
 			t.Errorf("a statement of the rows names %v, GroupedEvents %v", got, want)
 		}
 	}
-	mig, err := os.ReadFile("../meta/postgres/migrations/00196_audit_reads_and_runs_rows.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
+	mig := newestRowKeyMigration(t)
 	idx := string(mig[strings.Index(string(mig), "CREATE INDEX audit_event_row_idx"):])
 	if m := list.FindStringSubmatch(idx); m == nil || !slices.Equal(names(m[1]), want) {
 		t.Errorf("the index audit_event_row_idx names %v, GroupedEvents %v", m, want)
@@ -59,6 +57,27 @@ func TestR_OPS_056_TheStatementsNameTheGroupedActions(t *testing.T) {
 			t.Errorf("audit_row_key's act %s is %v, actActions' %v", m[2], got, w)
 		}
 	}
+}
+
+// newestRowKeyMigration is the newest migration that creates audit_row_key, the one the installation runs with.
+func newestRowKeyMigration(t *testing.T) []byte {
+	t.Helper()
+	files, err := filepath.Glob("../meta/postgres/migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(files)
+	for _, f := range slices.Backward(files) {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "CREATE FUNCTION audit_row_key") {
+			return raw
+		}
+	}
+	t.Fatal("no migration creates audit_row_key")
+	return nil
 }
 
 // R-OPS-056: a row of several events names its act and its unit: a push of an image of tiny layers is one row of a push named by its

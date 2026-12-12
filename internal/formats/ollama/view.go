@@ -39,9 +39,22 @@ func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q format
 	return formats.Stored{Versions: tags}, err
 }
 
-// Withheld names none: a removed tag leaves the repository with its version row.
-func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]formats.VersionID, error) {
-	return nil, nil
+// Withheld returns the tags of the repositories that name a manifest the journal replay withheld (R-OLL-020): the screens list none of
+// them.
+func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos []string) ([]formats.VersionID, error) {
+	if len(repos) == 0 {
+		return nil, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.WithheldVersions(ctx, repos)
+	out := make([]formats.VersionID, len(ids))
+	for i, id := range ids {
+		out[i] = formats.VersionID(id)
+	}
+	return out, err
 }
 
 // Find has nothing to search beyond the name: a model has no description and no keywords.
