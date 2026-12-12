@@ -67,8 +67,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      provenance) landed on 2026-12-12; PY-18 (a stored signature document detected again once its file arrives, npm's attestations
      document with it) landed on 2026-12-12; PY-P6 (**Published from** in every format's signature details, a PyPI file's
      attestation badge, the guide) landed on 2026-12-12: F2 is built whole. PY-19 (npm's guide on what it serves of attestations, the
-     signature kinds' German words) landed on 2026-12-12. PY-20 (a local npm document names `dist.attestations` now that stage 2 is
-     built, Q-SIG-103 revisited; the signatures screen's German render; one term for PyPI's publish attestation) **in work** since 2026-12-12.
+     signature kinds' German words) landed on 2026-12-12. PY-20 landed on 2026-12-12: a local npm document names `dist.attestations`
+     for every version whose provenance the endpoint serves, and a verdict raises the package's revision in its transaction, so
+     `npm audit signatures` checks a local package's provenance (Q-SIG-103 revisited); one term "publish attestation" for PyPI's kind.
+     Next: PY-21 (H-3345: a block of a held provenance's signer raises its package's revision too; one `npm audit signatures` case in
+     npm's e2e set), after OC-6.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -96,7 +99,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      new manifest keeps the old one's layers moves with `deploy` (a second `cosign sign`), and its commit replaces only the content it
      was decided for (ADR-455). OC-3 (the kinds `build-cache` and `wasm`: a cache is no image and is not scanned) **in work** since
      2026-12-12, OC-5 with OC-P1 (Helm's case in the e2e set `oci`; Helm's chart readers into `chartarchive`) **in work** since
-     2026-12-12; then OC-4, OC-6, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     2026-12-12, OC-6 (OCI's exposure adapter, R-OCI-057) **in work** since 2026-12-12; then OC-4, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -281,7 +284,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the nightly set, on two thirds of the runner capacity while delta is lost): in run 49012529735 the integration shards b and c and two
   screen parts were stopped by their 45-minute limit, two parts failed (an npm publish of the seed, `web/e2e/renders/used-by.ts:62`,
   passed its 30 s; a click and a screenshot passed their 15 s), Quader took 3 minutes to start and the database answered with i/o
-  timeouts; run 49010042355 lost shard c and four screen parts the same way. Nothing points at the code: a run of `main` runs to its end
+  timeouts; run 49010042355 lost shard c and four screen parts the same way; run 49027831456 lost shard d to its limit at 45 minutes,
+  every package it had reported green (`ci` 265 s, `vulnsync` 185 s, `vulnfindings` 139 s). Nothing points at the code: a run of `main` runs to its end
   by decision, so the lander pushes landings together while the capacity is short. Once in one log PostgreSQL wrote "SSL error:
   decryption failed or bad record mac" and "unexpected EOF on client connection with an open transaction": not seen before; if it
   recurs outside such a load, it is looked into.
