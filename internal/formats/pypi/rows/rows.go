@@ -32,6 +32,8 @@ type File struct {
 	RequiresPython string
 	// CoreMetadata is the SHA-256 of a wheel's METADATA (R-PYPI-008); nil for a source distribution.
 	CoreMetadata *[32]byte
+	// Provenance is the SHA-256 of the provenance object stored beside the file (R-PYPI-027); nil for a file without attestations.
+	Provenance *[32]byte
 	// State is StateLive, StateTrashed or StateDeleted; a write records StateLive.
 	State string
 	// UploadedAt is when the file was stored, read for the pages (R-PYPI-007); a write sets it to the transaction's time.

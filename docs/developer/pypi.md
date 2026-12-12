@@ -2,7 +2,7 @@
 
 The format `pypi` ([formats/pypi.md](../spec/formats/pypi.md)) is registered with the classes `local`, `remote` and `virtual`: a local repository
 takes Twine's upload at its URL and a deploy through `/files/`, stores the file at `packages/<project>/<file>` with a wheel's core
-metadata beside it, and serves both, and its simple index in HTML or JSON as `Accept` asks; a version is yanked through the management
+metadata and an upload's checked PEP 740 attestations (`<file>.provenance`) beside it, and serves them, and its simple index in HTML or JSON as `Accept` asks; a version is yanked through the management
 API. A remote reads an upstream index's project pages (JSON first, PEP 691), serves them rewritten to its own addresses, and stores the
 files the pages name, from wherever the page says they live; in mode mirror it lists the upstream's projects and stores their files
 ahead (R-PYPI-016). A virtual repository merges its members' pages by file name and takes an upload into its deploy target. The
@@ -14,8 +14,8 @@ and the grading of
 flowchart LR
   T["POST &lt;repo&gt; (Twine)<br/>PUT /files/…/&lt;file&gt;"] --> U["upload.go: form, digests,<br/>name ↔ version ↔ filetype"]
   U --> R["dist.Read: METADATA or PKG-INFO<br/>untrusted readers"]
-  R --> P["publish: deploy, ownership,<br/>pypi_files under the name"]
-  P --> C["Commit: the file and,<br/>for a wheel, &lt;file&gt;.metadata"]
+  R --> P["publish: deploy, ownership,<br/>the attestations' check, pypi_files under the name"]
+  P --> C["Commit: the file and,<br/>for a wheel, &lt;file&gt;.metadata,<br/>if attested, &lt;file&gt;.provenance"]
   C --> H["hooks.go OnCommit: version row,<br/>properties, pypi_files, event"]
   G["GET simple/&lt;project&gt;/"] --> L["handlers_local.go: pypi_files,<br/>read decision per path, yanks"]
   L --> I["index: one model,<br/>Negotiate(Accept) → HTML or JSON"]
@@ -79,16 +79,17 @@ flowchart LR
 | [mirror.go](../../internal/formats/pypi/mirror.go) | `discover.Lister`: the methods, the listing over the project list, the exact names, the plan of a project's page (R-PYPI-016) |
 | [virtual.go](../../internal/formats/pypi/virtual.go) | The virtual adapter (R-PYPI-017): `virtualFacts` (the class, `priorityMembers`), `Strategy` (a page merges, a file is the first member's), `LocalDocument` (a local member's files with their yanks as a document with its revision), `Merge` (Q-PYPI-18; a remote member's page and held files, its delivery rules, a restricted member's cached versions, a member left out with what it holds) |
 | [handlers_virtual.go](../../internal/formats/pypi/handlers_virtual.go) | A virtual's `simple/` (the union of the members' own lists, less what claims and delivery rules keep away), `simple/<project>/` (the merged document, the caller's read per member, 404 when nothing is left), a file through the engine and the probe of a `HEAD` with the serving member's files of the version |
-| [routes.go](../../internal/formats/pypi/routes.go) | The route table and its matchers (R-PYPI-002), the canonical paths `FilePath` and `MetadataPath`, `Classify`, `PackageDocumentPath` (`simple/<project>/`), the redirect of a page's spelling, the read of a file `immutable` |
+| [routes.go](../../internal/formats/pypi/routes.go) | The route table and its matchers (R-PYPI-002), the canonical paths `FilePath`, `MetadataPath` and `ProvenancePath`, `companionOf`, `Classify`, `PackageDocumentPath` (`simple/<project>/`), the redirect of a page's spelling, the read of a file `immutable` |
 | [handlers_local.go](../../internal/formats/pypi/handlers_local.go) | A local repository's `simple/` and `simple/<project>/`: the model from the rows, filtered by the read decision, the yanks; `ETag`, `Vary`, `304`, `406`; the files' `Cache-Control` (R-PYPI-006, R-PYPI-008, Q-PYPI-28) |
 | [index/](../../internal/formats/pypi/index/index.go) | The page model and its two renderings, PEP 503 HTML and PEP 691 JSON at api-version 1.1; `Negotiate` by q-value (R-PYPI-006, R-PYPI-007); `Parse` of an upstream's page in either form into the model ([parse.go](../../internal/formats/pypi/index/parse.go), R-PYPI-013);
 `ParseList` of an upstream's project list, its JSON read one entry at a time ([list.go](../../internal/formats/pypi/index/list.go),
 R-PYPI-016); golden pages and pypi.org's two forms of six's page in `testdata/` (leaf) |
 | [yank.go](../../internal/formats/pypi/yank.go) | `Yanker`: a version's yank and its reason in `pypi_yanks`, the event `package.metadata_changed` with `change` and `reason`, the revision (R-PYPI-012) |
-| [signatures.go](../../internal/formats/pypi/signatures.go), [bastion.go](../../internal/formats/pypi/bastion.go) | The declaration (no signature kept, every distribution attested, never a `.metadata`) and the Bastion's facts (R-PYPI-024) |
-| [upload.go](../../internal/formats/pypi/upload.go) | The multipart form within its bounds, the form's checks in the order of R-PYPI-009, `publish` (grants, ownership, once per file name, the shadowing check, the commit with the companion), `RawDeploy` and `ScreenPublish` (R-PYPI-011) |
-| [hooks.go](../../internal/formats/pypi/hooks.go) | `OnCommit`: the version keyed by `pep440.Canonical`, the claim of a first version, the properties, the row and the event; `OnItemsRemoved`: the row to its tombstone (or the trash), the version without a live file, the companion's cascade, the refusal of a companion removed without its wheel (Q-PYPI-27); a remote's removal moves the rows alone; `OnItemsRestored` |
-| [store.go](../../internal/formats/pypi/store.go) | `Store`, the data port, which [internal/formatdata/pypi](../../internal/formatdata/pypi/store.go) implements over [pypi.sql](../../internal/meta/postgres/queries/pypi.sql) and the tables of migrations 00246 and 00247 |
+| [signatures.go](../../internal/formats/pypi/signatures.go), [bastion.go](../../internal/formats/pypi/bastion.go) | The declaration (two kinds of `pep740`, every distribution attested, never a companion), `Detect` (one candidate per attestation of a `.provenance`, located by its JSON pointer), `Gate` (R-PYPI-027) and the Bastion's facts (R-PYPI-024) |
+| [attestations.go](../../internal/formats/pypi/attestations.go) | The field `attestations` split into at most 8 objects, the call of `CheckAttestations`, the answer `Attestation <n>: <detail> (<reason>).`, the provenance object assembled byte for byte (R-PYPI-026, R-PYPI-027) |
+| [upload.go](../../internal/formats/pypi/upload.go) | The multipart form within its bounds (the field `attestations` up to 256 KiB), the form's checks in the order of R-PYPI-009, `publish` (grants, ownership, the attestations' check, once per file name, the shadowing check, the commit with the companions), `RawDeploy` and `ScreenPublish` (R-PYPI-011) |
+| [hooks.go](../../internal/formats/pypi/hooks.go) | `OnCommit`: the version keyed by `pep440.Canonical`, the claim of a first version, the properties, the row and the event; `OnItemsRemoved`: the row to its tombstone (or the trash), the version without a live file, the companions' cascade (`.metadata`, `.provenance`), the refusal of a companion removed without its file (Q-PYPI-27); a remote's removal moves the rows alone; `OnItemsRestored` |
+| [store.go](../../internal/formats/pypi/store.go) | `Store`, the data port, which [internal/formatdata/pypi](../../internal/formatdata/pypi/store.go) implements over [pypi.sql](../../internal/meta/postgres/queries/pypi.sql) and the tables of migrations 00246, 00247 and 00250 |
 | [view.go](../../internal/formats/pypi/view.go) | The package screens' order (`pep440.CompareStrings`, `SortKey`), pre-releases, the stored versions of a local project; `Describe` from a version's facts and its yank, the README from its core metadata, `ReadmeText` for any markup but Markdown (R-PYPI-021, R-PYPI-012, Q-PYPI-36) |
 | [facts.go](../../internal/formats/pypi/facts.go) | `attributesOf`: the facts of the version's first file, bounded, as `package_versions.attributes` keeps them |
 | [vulnerability.go](../../internal/formats/pypi/vulnerability.go), [dependencies.go](../../internal/formats/pypi/dependencies.go), [cleanup.go](../../internal/formats/pypi/cleanup.go) | The advisories' name and version (ecosystem `PyPI`), `RangeHolds` by PEP 440, `VersionLine` (R-PYPI-023, R-PYPI-004) |
@@ -108,7 +109,8 @@ R-PYPI-016); golden pages and pypi.org's two forms of six's page in `testdata/` 
 ## The table `pypi_files`
 
 One row per file name a local repository took or a remote cached, keyed by `(repo_id, project, filename)`: the canonical version, the kind, the file's
-SHA-256 and size, `Requires-Python`, a wheel's core metadata digest, and the state.
+SHA-256 and size, `Requires-Python`, a wheel's core metadata digest, the provenance's SHA-256 (`provenance_sha256`, migration 00250,
+NULL for a file uploaded without attestations), and the state.
 
 | State | Written by | The name |
 |---|---|---|
@@ -171,6 +173,8 @@ Measured on the development machine (`darwin/arm64`), package seconds of `go tes
 | Integration | [test/integration/pypivirtual](../../test/integration/pypivirtual/): an upload in Twine's form and through `/files/` via the virtual into its target, `405` without one, the merged page in both forms, a claimed project served from its claimant alone with no stub request, files and `.metadata` through their members, the list's union, a path pattern of a grant per member; against the counting stub | two projects, three local files and six of the stub of about 300 bytes, one installation | 4.4 |
 | Integration | [test/integration/pypiremote](../../test/integration/pypiremote/): the page once per period, a file once, the digest and the extra hosts, a file before its page, an HTML-only index, a remembered 404, the delivery rules and the account, a yank's `409`, the purger, a mirror's pass and its `.metadata` served with the stub stopped ([mirror_test.go](../../test/integration/pypiremote/mirror_test.go), 0.27 s and 0.05 s); against the counting stub [test/pypistub](../../test/pypistub/stub.go) | six projects of one to five files of about 300 bytes, one installation | about 4.6 |
 
+| Unit and kit | `pypi`: `TestR_PYPI_026_*`, `TestR_PYPI_027_*` ([attestations_test.go](../../internal/formats/pypi/attestations_test.go)) over the double `formattest.Attestations`; the kit's check 18 with `signatureCases` and `gateCases` | a wheel of a few hundred bytes, objects of a few hundred bytes and one field of 256 KiB | about 0.1 |
+| Integration | [test/integration/pypilocal](../../test/integration/pypilocal/attestations_test.go): `TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored`, three refusals and an attested upload against an installation anchor and a CI token of the OIDC double, the provenance served, its delete `409`, its cascade, the worker's `valid` | [testdata/](../../internal/formats/pypi/testdata/): a wheel of 564 bytes, a trusted root of 1.9 KB, three attestations of about 6.2 KB (21 KB in all), made once with `go run ./internal/tools/sigstorefixtures`; one installation | 4.9 |
 | Unit | [test/pypistub](../../test/pypistub/stub_test.go): `TestStubOfTheE2ESet`, the stub as the e2e set runs it (its configured hosts, URLs without `:443`, the control API behind its token, uncounted, the corpus's wheels with their `RECORD` hashes) | the corpus's two wheels of 1.2 KB | under 0.1 |
 | e2e | set `pypi` ([pypi_test.go](../../test/e2e/pypi_test.go), [e2e.md](e2e.md#the-pypi-tests)): `TestR_PYPI_019_PyPIClients`, `TestR_PYPI_019_FourClients` (Twine, Poetry, uv and pip, one case each) against a local, a remote of the stub in the cluster and a virtual repository | the stub's two wheels, six files of 311 bytes to 1.2 KB | 23.8 to 26.3; the step 79 |
 

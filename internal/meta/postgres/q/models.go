@@ -1792,6 +1792,7 @@ type PypiFile struct {
 	UploadedAt         pgtype.Timestamptz
 	State              string
 	RemovedAt          pgtype.Timestamptz
+	ProvenanceSha256   []byte
 }
 
 type PypiYank struct {

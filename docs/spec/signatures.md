@@ -157,7 +157,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Terraform | the publisher's OpenPGP signature of a provider version's `SHA256SUMS`, uploaded with the version and kept below `publisher/` of its folder; none for a module, whose protocol carries no signature and of which Terraform and OpenTofu record no hash. The `SHA256SUMS` a client gets is Quader's, signed with the repository's key, which Quader does not check ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)); a remote's upstream signature (role `registry`) joins with R-TF-016 | the uploaded `SHA256SUMS`, which names the SHA-256 of every zip | `publisher` | not served by the protocol; the API shows it with the version | [formats/terraform.md](formats/terraform.md) R-TF-006, R-TF-008 |
 | Hugging Face | none: the Hub publishes no signature of a model, and neither `huggingface_hub` nor llama.cpp checks one; a file is held to the digest its commit's listing names (formats/huggingface.md R-HF-007), which is no signature | — | none | — | [formats/huggingface.md](formats/huggingface.md) R-HF-001 |
 | Ollama | none: Ollama has no signature of a model and checks none; a manifest names its config and layers by their SHA-256, which Ollama checks of every blob it pulls, and which is no signature | — | none | — | [formats/ollama.md](formats/ollama.md) R-OLL-001 |
-| PyPI | none kept: a publisher's PEP 740 attestation of an upload is read past ([formats/pypi.md](formats/pypi.md) H-3251), and pip and uv check none; a page names each file by its SHA-256, which is no signature | — | none | — | [formats/pypi.md](formats/pypi.md) R-PYPI-024 |
+| PyPI | a publisher's PEP 740 attestations (Sigstore, scheme `pep740`): PyPI's publish attestation and SLSA provenance, uploaded in the field `attestations` and kept in the provenance object beside the file, each held to its bundle's publisher statement (R-SIG-080); pip and uv check none | the wheel or source distribution the statement names by its file name and SHA-256 | `publisher` (publish attestation), `provenance` (SLSA provenance) | `<file URL>.provenance` (`application/vnd.pypi.integrity.v1+json`) of a local repository | [formats/pypi.md](formats/pypi.md) R-PYPI-026, R-PYPI-027 |
 | Helm | a chart's provenance file `<archive>.prov`: an OpenPGP cleartext-signed message of the chart's `Chart.yaml` and the archive's SHA-256, as `helm package --sign` writes it | the chart archive whose SHA-256 the signed text names | `publisher` | `<archive URL>.prov` beside the archive, which `helm install --verify`, `helm pull --verify` and `helm verify` fetch and check against the user's keyring | [formats/helm.md](formats/helm.md) R-HELM-023 |
 
 - A scheme Quader does not read (Docker Content Trust, whose signatures live on a separate server; Red Hat's simple signing on a lookaside
@@ -1944,7 +1944,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | Terraform | the `SHA256SUMS` of a local repository's provider versions, signed with the repository's OpenPGP key at the publish ([formats/terraform.md](formats/terraform.md) R-TF-008); Terraform and OpenTofu check it at every install; none for a module | every module archive and every provider zip | the API and a download |
 | Hugging Face | none | none: a remote of models holds the Hub's files as the Hub's commits address them ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | — |
 | Ollama | none | none: Quader attests no model ([formats/ollama.md](formats/ollama.md) R-OLL-001) | — |
-| PyPI | none: no installer checks a registry's signature of a distribution; PEP 740's attestations are a publisher's ([formats/pypi.md](formats/pypi.md) H-3251) | every wheel and source distribution, under its project and canonical version; never a wheel's `.metadata` | the API and a download ([formats/pypi.md](formats/pypi.md) R-PYPI-024) |
+| PyPI | none: no installer checks a registry's signature of a distribution; PEP 740's attestations are a publisher's ([formats/pypi.md](formats/pypi.md) H-3251) | every wheel and source distribution, under its project and canonical version; never a wheel's `.metadata` or a file's `.provenance` | the API and a download ([formats/pypi.md](formats/pypi.md) R-PYPI-024) |
 | Helm | none: Helm checks a chart's provenance file against the user's keyring, never a repository's signature | every chart archive, under its chart and canonical version; never a provenance file | the API and a download ([formats/helm.md](formats/helm.md) R-HELM-023) |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
@@ -3106,7 +3106,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Terraform | a module archive; a provider zip (the publisher's `SHA256SUMS` of its version below `publisher/`); the publisher's `SHA256SUMS` itself ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)) | — | the publisher's `SHA256SUMS.sig` | the manifest; Quader's `SHA256SUMS` and signature are generated and never asked |
 | Hugging Face | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 | Ollama | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
-| PyPI | — | — | — | every item: the format keeps no signature, and attests its distributions (R-SIG-044) |
+| PyPI | a wheel; a source distribution | — | the provenance `<file>.provenance` | a wheel's `.metadata` |
 | Helm | a chart archive (its provenance file's signature passes it) | — | the provenance file `charts/<name>/<archive>.prov` | the index, which is computed and never stored |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
@@ -4106,7 +4106,8 @@ migration 00248, the row's key by [Q-SIG-457](#q-sig-457--the-publisher-statemen
 [sigstoretest](../../internal/signatures/scheme/sigstore/sigstoretest/sigstoretest.go), and
 [internal/tools/sigstorefixtures](../../internal/tools/sigstorefixtures/main.go) writes the fixtures integration areas commit with it.
 Unit `TestR_SIG_080_*`; integration `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` (area `signatures`). npm hands its
-statement through `SignaturePublishers` after `Detect` (R-SIG-084, ADR-445); PyPI's comes with PY-10.
+statement through `SignaturePublishers` after `Detect` (R-SIG-084, ADR-445); PyPI's detector hands the bundle's statement with each
+attestation of a provenance (PY-10, [formats/pypi.md](formats/pypi.md) R-PYPI-027).
 
 - **The statement** is what a format keeps, apart from the signature, about who publishes the subject: PyPI's bundle `publisher`
   ([formats/pypi.md](formats/pypi.md) R-PYPI-027, R-PYPI-029), npm's version `repository` (R-SIG-084). The detector hands it in the
@@ -4124,7 +4125,7 @@ statement through `SignaturePublishers` after `Detect` (R-SIG-084, ADR-445); PyP
 
   | Kind | Issuer (Fulcio 1.1 and 1.8) | The certificate names | Not compared |
   |---|---|---|---|
-  | `GitHub` (`repository`, `workflow`, `environment`) | `https://token.actions.githubusercontent.com`, or `claims.issuer` when the statement names one | Source Repository URI (1.12) `https://github.com/<repository>` (an Enterprise Server's host for its issuer); Build Config URI (1.18) `…/<repository>/.github/workflows/<workflow>@<ref>`, `<ref>` the certificate's own Source Repository Digest (1.13) or Ref (1.14); a Build Trigger (1.20) other than `pull_request_target` and `issue_comment` | `environment`, which no certificate carries |
+  | `GitHub` (`repository`, `workflow`, `environment`) | `https://token.actions.githubusercontent.com`, or `claims.issuer` when the statement names one; an Enterprise Cloud issuer `https://token.actions.githubusercontent.com/<slug>` names github.com's repositories | Source Repository URI (1.12) `https://github.com/<repository>` (an Enterprise Server's host for its issuer); Build Config URI (1.18) `…/<repository>/.github/workflows/<workflow>@<ref>`, `<ref>` the certificate's own Source Repository Digest (1.13) or Ref (1.14); a Build Trigger (1.20) other than `pull_request_target` and `issue_comment` | `environment`, which no certificate carries |
   | `GitLab` (`repository`, `workflow_filepath`, `environment`) | `https://gitlab.com`, or `claims.issuer` | Source Repository URI `https://gitlab.com/<repository>` (the issuer's host); Build Config URI `…/<repository>//<workflow_filepath>@<ref>`, `<ref>` as for GitHub | `environment` |
   | `Google` (`email`, `sub`) | `https://accounts.google.com` | the alternative name's e-mail equal to `email` | `sub` |
   | `CircleCI` (`project_id`, `pipeline_definition_id`, `vcs_origin`, `vcs_ref`) | `https://oidc.circleci.com` | Build Signer URI (1.9) `https://circleci.com/api/v2/projects/<project_id>/pipeline-definitions/<pipeline_definition_id>`; `vcs_origin` and `vcs_ref`, when set, as pypi-attestations compares them | — |
@@ -4153,7 +4154,8 @@ Status: **Built** (PY-P5): the port in [signatures.go](../../internal/formats/si
 [signature_gate.go](../../internal/formathost/signature_gate.go), the check in
 [internal/signatures/upload](../../internal/signatures/upload/upload.go) over `sigstore.CheckUpload`
 ([upload.go](../../internal/signatures/scheme/sigstore/upload.go)), the double `formattest.Attestations`. Unit `TestR_SIG_081_*`
-(`internal/signatures/upload`, `internal/formathost`). No format calls it yet (PY-10).
+(`internal/signatures/upload`, `internal/formathost`). PyPI's upload calls it (PY-10, [formats/pypi.md](formats/pypi.md) R-PYPI-026),
+integration `TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored` (area `pypilocal`).
 
 - **The port** (ADR-435, Q-SIG-452): a format whose protocol asks the index to verify an attestation before it accepts the upload (PEP 740)
   calls `SignatureVerdicts.CheckAttestations` of its host with the repository, the subject's file name and SHA-256 and the attestation
@@ -7521,13 +7523,15 @@ statements, and the verdict depends on which one (R-SIG-080).
 Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects.
 
 Context: `signatures.enabled: false` means no signature is detected, checked or shown (R-SIG-040), and the replica then has no store to read
-roots from. A PEP 740 upload still carries attestations: the publishing action of PyPA attaches them by default under trusted publishing
-[I]. Subject: every attested upload of an installation with signatures off.
+roots from. A PEP 740 upload still carries attestations where its uploader attaches them. PyPA's publishing action makes and uploads them
+by default under trusted publishing, but only to pypi.org and TestPyPI (its README, read on 2026-12-12 [V-doc]); an upload to Quader carries
+them when the job attaches them itself (`twine upload --attestations`). Subject: every attested upload of an installation with signatures
+off.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none (chosen) | R-SIG-081's port | The switch means what R-SIG-040 says; a CI job's default upload keeps working; nothing unchecked is served | The uploader is not told that the attestations were dropped |
-| (b) Every attested upload is refused | `400` | PEP 740's "MUST reject" read literally | Switching signatures off breaks every default trusted-publishing upload |
+| (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none (chosen) | R-SIG-081's port | The switch means what R-SIG-040 says; an attested upload keeps working; nothing unchecked is served | The uploader is not told that the attestations were dropped |
+| (b) Every attested upload is refused | `400` | PEP 740's "MUST reject" read literally | Switching signatures off breaks every attested upload |
 | (c) The attestations are kept unchecked | Stored as uploaded | Nothing lost | An index serves provenance it never checked, which a client takes as checked |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-081.

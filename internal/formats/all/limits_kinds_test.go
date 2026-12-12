@@ -145,14 +145,15 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"ollama.upload.patch":        formats.Upload,
 			"ollama.upload.put":          formats.Upload,
 		},
-		// A page lists the files a project holds now; a file and a wheel's core metadata never change under their name (R-PYPI-010); a
-		// spelling of a page is redirected without a read (formats/pypi.md R-PYPI-002).
+		// A page lists the files a project holds now; a file, a wheel's core metadata and a local file's provenance never change under
+		// their name (R-PYPI-010, R-PYPI-027); a spelling of a page is redirected without a read (formats/pypi.md R-PYPI-002).
 		"pypi": {
 			"pypi.index.get":        formats.Metadata,
 			"pypi.project.get":      formats.Metadata,
 			"pypi.project.redirect": formats.Volatile,
 			"pypi.file.get":         formats.Download,
 			"pypi.metadata.get":     formats.Download,
+			"pypi.provenance.get":   formats.Download,
 			"pypi.upload":           formats.Upload,
 		},
 		// The index lists the charts a repository holds now and is rendered from rows; an archive and its provenance file never change

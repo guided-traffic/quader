@@ -1,5 +1,5 @@
 // Package pypi is the data port of the PyPI format (Q-ARCH-193, formats/pypi.md R-PYPI-006, R-PYPI-009, R-PYPI-010, R-PYPI-012): the
-// statements on pypi_files and pypi_yanks (internal/meta/postgres/queries/pypi.sql, migrations 00246 and 00247) behind the Store interface
+// statements on pypi_files and pypi_yanks (internal/meta/postgres/queries/pypi.sql, migrations 00246, 00247 and 00250) behind the Store interface
 // that internal/formats/pypi declares, and the events package.published of an upload and package.metadata_changed of a yank. The format runs no SQL; this package holds it, and the composition root binds one value per
 // replica. The values that cross it are those of internal/formats/pypi/rows, a leaf.
 package pypi
@@ -93,10 +93,7 @@ func (s *Store) File(ctx context.Context, tx meta.Tx, repoID int64, project, fil
 			RepoID: repoID, Project: project, Filename: filename, Version: r.Version, Kind: r.Kind,
 			SHA256: digest(r.Sha256), Size: r.Size, RequiresPython: r.RequiresPython, State: r.State,
 		}
-		if len(r.CoreMetadataSha256) == 32 {
-			d := digest(r.CoreMetadataSha256)
-			out.CoreMetadata = &d
-		}
+		out.CoreMetadata, out.Provenance = optionalDigest(r.CoreMetadataSha256), optionalDigest(r.ProvenanceSha256)
 		found = true
 		return nil
 	})
@@ -111,6 +108,9 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 	}
 	if f.CoreMetadata != nil {
 		p.CoreMetadataSha256 = f.CoreMetadata[:]
+	}
+	if f.Provenance != nil {
+		p.ProvenanceSha256 = f.Provenance[:]
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.PyPIPutFile(ctx, p) })
 }
@@ -213,10 +213,7 @@ func (s *Store) ProjectFiles(ctx context.Context, repoID int64, project string) 
 				RepoID: repoID, Project: project, Filename: r.Filename, Version: r.Version, Kind: r.Kind, SHA256: digest(r.Sha256),
 				Size: r.Size, RequiresPython: r.RequiresPython, State: rows.StateLive, UploadedAt: r.UploadedAt.Time.UTC(),
 			}
-			if len(r.CoreMetadataSha256) == 32 {
-				d := digest(r.CoreMetadataSha256)
-				out[i].CoreMetadata = &d
-			}
+			out[i].CoreMetadata, out[i].Provenance = optionalDigest(r.CoreMetadataSha256), optionalDigest(r.ProvenanceSha256)
 		}
 		return nil
 	})
@@ -321,4 +318,13 @@ func digest(b []byte) [32]byte {
 	var d [32]byte
 	copy(d[:], b)
 	return d
+}
+
+// optionalDigest is a nullable digest column: nil for NULL.
+func optionalDigest(b []byte) *[32]byte {
+	if len(b) != 32 {
+		return nil
+	}
+	d := digest(b)
+	return &d
 }

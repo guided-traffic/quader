@@ -5,20 +5,22 @@
 
 -- name: PyPIFile :many
 -- The row of a file name, whatever its state: a deleted row is the name's tombstone.
-SELECT version, kind, sha256, size, requires_python, core_metadata_sha256, state
+SELECT version, kind, sha256, size, requires_python, core_metadata_sha256, provenance_sha256, state
 FROM pypi_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text AND filename = sqlc.arg(filename)::text;
 
 -- name: PyPIPutFile :exec
 -- Records a stored file. A row of the name that is deleted or in the trash holds the same digest (the format checked it under the
--- package's lock) and becomes live again with the new upload's facts.
-INSERT INTO pypi_files (repo_id, project, filename, version, kind, sha256, size, requires_python, core_metadata_sha256)
+-- package's lock) and becomes live again with the new upload's facts, its provenance included (R-PYPI-027).
+INSERT INTO pypi_files (repo_id, project, filename, version, kind, sha256, size, requires_python, core_metadata_sha256,
+                        provenance_sha256)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(project)::text, sqlc.arg(filename)::text, sqlc.arg(version)::text, sqlc.arg(kind)::text,
-        sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(requires_python)::text, sqlc.narg(core_metadata_sha256)::bytea)
+        sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(requires_python)::text, sqlc.narg(core_metadata_sha256)::bytea,
+        sqlc.narg(provenance_sha256)::bytea)
 ON CONFLICT (repo_id, project, filename) DO UPDATE
    SET version = EXCLUDED.version, kind = EXCLUDED.kind, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       requires_python = EXCLUDED.requires_python, core_metadata_sha256 = EXCLUDED.core_metadata_sha256, uploaded_at = now(),
-       state = 'live', removed_at = NULL;
+       requires_python = EXCLUDED.requires_python, core_metadata_sha256 = EXCLUDED.core_metadata_sha256,
+       provenance_sha256 = EXCLUDED.provenance_sha256, uploaded_at = now(), state = 'live', removed_at = NULL;
 
 -- name: PyPIRemoveFile :many
 -- Moves a file's row to the trash or to its tombstone and returns its version; a row that is a tombstone already stays one, and a
@@ -54,7 +56,7 @@ LIMIT sqlc.arg(max_rows)::bigint;
 
 -- name: PyPIProjectFiles :many
 -- The live files of a project with what its page lists of each (R-PYPI-006, R-PYPI-007).
-SELECT filename, version, kind, sha256, size, requires_python, core_metadata_sha256, uploaded_at
+SELECT filename, version, kind, sha256, size, requires_python, core_metadata_sha256, provenance_sha256, uploaded_at
 FROM pypi_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text AND state = 'live'
 ORDER BY filename;

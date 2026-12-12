@@ -23,8 +23,9 @@ type upload struct {
 	shadowSkipped bool
 }
 
-// companion is the payload of a wheel's core metadata, committed beside it (R-PYPI-008): an item of the project's folder that no version
-// links, so that a read of it is no fetch of the version (FetchAnyFile, Q-PYPI-8).
+// companion is the payload of a file's companion committed beside it, a wheel's core metadata (R-PYPI-008) or a file's provenance
+// (R-PYPI-027): an item of the project's folder that no version links, so that a read of it is no fetch of the version (FetchAnyFile,
+// Q-PYPI-8).
 type companion struct{}
 
 var _ formats.ItemsRestorer = (*Format)(nil)
@@ -32,7 +33,7 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // OnCommit runs in the transaction that wrote an item (R-PYPI-009, R-PYPI-010). The file of an upload takes the package row lock,
 // checks its name's row again under it (another upload may have taken the name meanwhile), joins the version of its canonical form or
 // creates it (claiming the project for its first version), sets the file's properties, records the file's row and package.published.
-// A wheel's core metadata is the file's companion and changes no row. A file a remote stored is recorded by commitFill (R-PYPI-013).
+// A wheel's core metadata and a file's provenance are the file's companions and change no row. A file a remote stored is recorded by commitFill (R-PYPI-013).
 // Anything else is refused: a distribution enters a local PyPI repository through its upload, the deploy through /files/ included
 // (R-PYPI-011), and a file that reached it any other way would be one no page lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -87,6 +88,10 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if in.file.Kind == dist.Wheel {
 		meta := sha256.Sum256(in.meta.Raw)
 		row.Kind, row.CoreMetadata = rows.KindWheel, &meta
+	}
+	if in.provenance != nil {
+		prov := sha256.Sum256(in.provenance)
+		row.Provenance = &prov
 	}
 	if err := st.PutFile(ctx, tx, row); err != nil {
 		return err
@@ -155,7 +160,7 @@ type removedFile struct {
 	version           formats.VersionID
 }
 
-// filesOf picks the distribution files of an event's items, by project; a wheel's core metadata and any other item are not files.
+// filesOf picks the distribution files of an event's items, by project; a file's companions and any other item are not files.
 func filesOf(items []formats.RemovedItem) map[string][]removedFile {
 	out := map[string][]removedFile{}
 	for _, it := range items {
@@ -182,16 +187,17 @@ func sortedProjects(m map[string][]removedFile) []string {
 // OnItemsRemoved runs in the transaction that removed files of a repository (R-PYPI-010, R-PYPI-012): the delete of a file, a version or
 // a project through the items API or /files/, a move out of the repository, the purge of the trash. A removed file's row becomes the
 // tombstone of its name (or goes to the trash with it), a wheel takes its core metadata with it, and a version that keeps no file goes
-// with its last one. The package's revision is raised so the pages stop naming the file. A wheel's core metadata removed while its wheel
-// stays is refused: the page would announce a file that answers 404 (R-PYPI-008). A remote's removal is its cache's (an eviction, a
-// delete of a cached file): the rows follow its files, and a wheel's core metadata, cached on its own, neither holds nor follows its wheel.
+// with its last one. The package's revision is raised so the pages stop naming the file. A file's companions go with it, and one removed
+// while its file stays is refused: the page would announce a core metadata or a provenance that answers 404 (R-PYPI-008, R-PYPI-027). A
+// remote's removal is its cache's (an eviction, a delete of a cached file): the rows follow its files, and a wheel's core metadata,
+// cached on its own, neither holds nor follows its wheel.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
 	local := e.Repo.Class == formats.Local
 	groups := filesOf(e.Items)
-	var orphans []removedFile
+	var orphans []orphan
 	if local {
 		orphans = companionsOf(e.Items, groups)
 	}
@@ -202,7 +208,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if err != nil {
 		return err
 	}
-	if err := keepsItsWheel(ctx, st, tx, e.Repo.ID, orphans); err != nil {
+	if err := keepsItsFile(ctx, st, tx, e.Repo.ID, orphans); err != nil {
 		return err
 	}
 	state, permanent := rows.StateDeleted, e.Reason != "trash"
@@ -220,9 +226,10 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			if err != nil {
 				return err
 			}
-			if r.wheel && permanent && local {
-				// A trash keeps the companion with the wheel until the trash's own cascade exists (formats.ItemsEvent.Cascade).
-				companions = append(companions, MetadataPath(r.project, r.filename))
+			if permanent && local {
+				// A trash keeps the companions with the file until the trash's own cascade exists (formats.ItemsEvent.Cascade); a path
+				// that holds nothing (an sdist's core metadata, a file without provenance) is skipped.
+				companions = append(companions, MetadataPath(r.project, r.filename), ProvenancePath(r.project, r.filename))
 			}
 			if !found {
 				continue
@@ -241,34 +248,44 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	return e.Cascade(ctx, companions...)
 }
 
-// companionsOf picks the wheels' core metadata among an event's items whose wheel is not among its files.
-func companionsOf(items []formats.RemovedItem, files map[string][]removedFile) []removedFile {
-	var out []removedFile
+// orphan is a companion among an event's items whose file is not among its files.
+type orphan struct {
+	removedFile
+	path string
+}
+
+// companionsOf picks the companions among an event's items whose file is not among its files.
+func companionsOf(items []formats.RemovedItem, files map[string][]removedFile) []orphan {
+	var out []orphan
 	for _, it := range items {
-		d, ok := metadataOf(it.Item.Path)
+		file, d, ok := companionOf(it.Item.Path)
 		if !ok {
 			continue
 		}
-		wheel := pathBase(strings.TrimSuffix(it.Item.Path, suffixMetadata))
-		if !slices.ContainsFunc(files[d.Project], func(r removedFile) bool { return r.filename == wheel }) {
-			out = append(out, removedFile{project: d.Project, filename: wheel, wheel: true})
+		name := pathBase(file)
+		if !slices.ContainsFunc(files[d.Project], func(r removedFile) bool { return r.filename == name }) {
+			out = append(out, orphan{removedFile: removedFile{project: d.Project, filename: name, wheel: d.Kind == dist.Wheel}, path: it.Item.Path})
 		}
 	}
 	return out
 }
 
-// keepsItsWheel refuses the removal of a wheel's core metadata whose wheel is still live; one whose wheel went before it (the cascade of
-// the wheel's removal) passes.
-func keepsItsWheel(ctx context.Context, st Store, tx formats.Tx, repoID int64, wheels []removedFile) error {
-	for _, w := range wheels {
-		row, found, err := st.File(ctx, tx, repoID, w.project, w.filename)
+// keepsItsFile refuses the removal of a companion whose file is still live; one whose file went before it (the cascade of the file's
+// removal) passes.
+func keepsItsFile(ctx context.Context, st Store, tx formats.Tx, repoID int64, orphans []orphan) error {
+	for _, o := range orphans {
+		row, found, err := st.File(ctx, tx, repoID, o.project, o.filename)
 		if err != nil {
 			return err
 		}
-		if found && row.State == rows.StateLive {
-			return errs.E(errs.Conflict, errs.CodeConflict, "The core metadata of "+w.filename+" goes with its wheel; delete the wheel, and it "+
-				"goes with it.")
+		if !found || row.State != rows.StateLive {
+			continue
 		}
+		what := "The core metadata of "
+		if strings.HasSuffix(o.path, suffixProvenance) {
+			what = "The provenance of "
+		}
+		return errs.E(errs.Conflict, errs.CodeConflict, what+o.filename+" goes with its file; delete the file, and it goes with it.")
 	}
 	return nil
 }

@@ -3,9 +3,10 @@
 // Package pypilocal tests what only the integration stack shows of the local class of the PyPI format (formats/pypi.md): the upload as
 // Twine sends it, through the authentication stage and the grants (R-PYPI-009), a file name published once across a delete (R-PYPI-010),
 // one project per normalized name with the first spelling kept (R-PYPI-003), a wheel's core metadata beside it (R-PYPI-008), the
-// deploy through /files/ (R-PYPI-011) and the redirect of a page's spelling (R-PYPI-002). The grammars, the archive reader, the form's
-// checks one by one and the hooks are the unit tests' and the kit's. Wheels and source distributions of 300 to 600 bytes are built in
-// the test.
+// deploy through /files/ (R-PYPI-011), the redirect of a page's spelling (R-PYPI-002) and an upload's PEP 740 attestations checked by
+// the platform against a CI job of the OIDC double and a virtual Sigstore (R-PYPI-026, R-PYPI-027). The grammars, the archive reader, the
+// form's checks one by one and the hooks are the unit tests' and the kit's. Wheels and source distributions of 300 to 600 bytes are built
+// in the test; the attested wheel and its attestations are committed (internal/formats/pypi/testdata).
 package pypilocal
 
 import (
@@ -50,7 +51,13 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "pypilocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	return newEnvWith(t)
+}
+
+// newEnvWith is newEnv with more settings of the replica's environment.
+func newEnvWith(t *testing.T, extra ...string) *env {
+	t.Helper()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "pypilocal", Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, extra...)})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "pypi", "")

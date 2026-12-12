@@ -51,6 +51,8 @@ func conformance() formattest.Fixture {
 			// The members of the merge cases, so that a virtual repository's page is read per member as in production (R-PYPI-018).
 			o := hostOptions()
 			o.Members = []repository.Repository{repoOf(vLocal), repoOf(vRemote), repoOf(vMirror)}
+			// The host's check of attestations passes every one of a GitHub job's upload (R-PYPI-026; attestations_test.go).
+			o.Verdicts = &formattest.Attestations{Publisher: []byte(ghPublisher)}
 			return o
 		},
 		Rejects: []string{
@@ -61,6 +63,7 @@ func conformance() formattest.Fixture {
 			{Path: FilePath("six", sixWheel), Want: formats.PathInfo{Kind: formats.Content, Package: "six", Version: "1.17"}},
 			{Path: FilePath("six", sixSdist), Want: formats.PathInfo{Kind: formats.Content, Package: "six", Version: "1.17"}},
 			{Path: MetadataPath("six", sixWheel), Want: formats.PathInfo{Kind: formats.Content, Package: "six", Version: "1.17"}},
+			{Path: ProvenancePath("six", sixSdist), Want: formats.PathInfo{Kind: formats.Content, Package: "six", Version: "1.17"}},
 			{Path: "packages/foo-bar/Foo.Bar-1.0.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "foo-bar", Version: "1"}},
 			{Path: "simple/six", Want: formats.PathInfo{Kind: formats.PathVolatile, Package: "six"}},
 			{Path: "simple", Want: formats.PathInfo{Kind: formats.PathVolatile}},
@@ -82,6 +85,8 @@ func conformance() formattest.Fixture {
 			{Name: "a wheel, HEAD", Method: http.MethodHead, Path: "packages/six/" + sixWheel, Seed: six},
 			{Name: "an sdist", Path: "packages/six/" + sixSdist, Seed: six},
 			{Name: "a wheel's core metadata", Path: "packages/six/" + sixWheel + ".metadata", Seed: six},
+			{Name: "a file's provenance", Path: "packages/six/" + sixWheel + ".provenance", Seed: attestedSix},
+			{Name: "a file without provenance", Path: "packages/six/" + sixSdist + ".provenance", Seed: six, Status: http.StatusNotFound},
 			{Name: "a file the repository does not hold", Path: "packages/six/six-9.0.tar.gz", Seed: six, Status: http.StatusNotFound},
 			{Name: "the project list", Path: "simple/", Seed: six},
 			{Name: "a project's page", Path: "simple/six/", Seed: six},
@@ -102,6 +107,9 @@ func conformance() formattest.Fixture {
 				},
 			},
 		},
+		// The attestations (R-PYPI-027, R-SIG-063): attestations_test.go.
+		Signatures: signatureCases(),
+		GateCases:  gateCases(),
 		// The version check 9 yanks, changes the reason of and unyanks (R-PYPI-012, R-API-085).
 		Yank: &formattest.YankFixture{Package: "six", Version: "1.17.0", Absent: "9.9", Seed: six},
 		// The names the setup snippets and the guide spell although they read like a credential (check 8, setup.go).

@@ -23,12 +23,15 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// The bounds of an upload's form (R-PYPI-009): the bytes before its first part, a field Quader reads, and every field besides the
-// content together (the core metadata a client repeats, its description and its attestations, which are read past).
+// The bounds of an upload's form (R-PYPI-009, R-PYPI-026): the bytes before its first part, a field Quader reads, the field of the
+// attestations and the number of attestation objects in it (Q-PYPI-46), and every field besides the content together (the core metadata
+// a client repeats and its description, which are read past).
 const (
-	maxPreamble   = 64 << 10
-	maxFieldBytes = 64 << 10
-	maxFormBytes  = 16 << 20
+	maxPreamble         = 64 << 10
+	maxFieldBytes       = 64 << 10
+	maxAttestationBytes = 256 << 10
+	maxAttestations     = 8
+	maxFormBytes        = 16 << 20
 )
 
 // The fields of the form Quader reads; every other one is read past (R-PYPI-009).
@@ -41,12 +44,16 @@ const (
 	fieldMD5      = "md5_digest"
 	fieldSHA256   = "sha256_digest"
 	fieldContent  = "content"
+	// fieldAttestations is PEP 740's: a JSON array of attestation objects (R-PYPI-026).
+	fieldAttestations = "attestations"
 )
 
 // The media types of the stored files.
 const (
 	mediaDistribution = "application/octet-stream"
 	mediaMetadata     = "text/plain; charset=utf-8"
+	// mediaProvenance is the type of a provenance object, as the integrity API of pypi.org answers it (R-PYPI-027).
+	mediaProvenance = "application/vnd.pypi.integrity.v1+json"
 )
 
 // form is what is read of an upload's multipart form.
@@ -54,6 +61,8 @@ type form struct {
 	fields   map[string]string
 	filename string
 	sp       formats.Spooled
+	// attestations is the field of PEP 740 as sent, nil when the form has none.
+	attestations []byte
 }
 
 func (f *form) get(name string) string { return f.fields[name] }
@@ -66,6 +75,10 @@ type incoming struct {
 	sp   formats.Spooled
 	// filename is the file's name as the client wrote it: a file keeps its own name (R-PYPI-004).
 	filename string
+	// attestations are the upload's attestation objects as sent (R-PYPI-026), none for an upload without; provenance is the provenance
+	// object written of them once the host checked them, nil when it checked nothing (signatures off, Q-SIG-459).
+	attestations [][]byte
+	provenance   []byte
 }
 
 func (in *incoming) project() string { return in.file.Project }
@@ -180,6 +193,19 @@ func (fm *form) readPart(ctx context.Context, rq *formats.Request, part *multipa
 		}
 		fm.sp, fm.filename = sp, part.FileName()
 		return nil
+	case fieldAttestations:
+		if fm.attestations != nil {
+			return malformed("The upload holds two fields attestations.")
+		}
+		b, err := io.ReadAll(io.LimitReader(part, maxAttestationBytes+1))
+		if err != nil {
+			return readError(ctx, err)
+		}
+		if len(b) > maxAttestationBytes {
+			return errs.E(errs.TooLarge, errs.CodeAttestationsTooLarge, "The field attestations is longer than 256 KiB.")
+		}
+		fm.attestations = b
+		return nil
 	case fieldAction, fieldProtocol, fieldName, fieldVersion, fieldFiletype, fieldMD5, fieldSHA256:
 		b, err := io.ReadAll(io.LimitReader(part, maxFieldBytes+1))
 		if err != nil {
@@ -237,7 +263,14 @@ func (f *Format) checkForm(ctx context.Context, fm *form) (*incoming, error) {
 	case t == "bdist_wheel" && file.Kind != dist.Wheel, t == "sdist" && file.Kind != dist.Sdist:
 		return nil, errs.E(errs.Invalid, errs.CodeInvalidFilename, "The form's filetype is "+t+", and "+quote(fm.filename)+" is no such file.")
 	}
-	return f.read(ctx, fm.sp, file, fm.filename)
+	in, err := f.read(ctx, fm.sp, file, fm.filename)
+	if err != nil {
+		return nil, err
+	}
+	if in.attestations, err = splitAttestations(fm.attestations); err != nil {
+		return nil, err
+	}
+	return in, nil
 }
 
 // checkDigests compares the digests the form announced with those of the spooled bytes (Q-PYPI-5): sha256_digest in hexadecimal,
@@ -302,11 +335,19 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		return false, err
 	}
 	wheel := in.file.Kind == dist.Wheel
+	// A companion is a file of its own, decided on its own path (as NuGet's .nuspec, Q-NUGET-121): the core metadata of a wheel and the
+	// provenance of attestations.
+	var companions []string
 	if wheel {
-		// The core metadata is a file of its own, decided on its own path (as NuGet's .nuspec, Q-NUGET-121).
-		meta := target
-		meta.Path = MetadataPath(in.project(), in.filename)
-		if err := rq.Host.Authorize(ctx, rq, meta); err != nil {
+		companions = append(companions, MetadataPath(in.project(), in.filename))
+	}
+	if len(in.attestations) > 0 {
+		companions = append(companions, ProvenancePath(in.project(), in.filename))
+	}
+	for _, p := range companions {
+		t := target
+		t.Path = p
+		if err := rq.Host.Authorize(ctx, rq, t); err != nil {
 			return false, err
 		}
 	}
@@ -316,6 +357,10 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		return false, err
 	}
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
+		return false, err
+	}
+	// The attestations are checked before the name's rule: the same bytes again with a failing attestation are refused too (Q-PYPI-45).
+	if err := checkAttestations(ctx, rq, in); err != nil {
 		return false, err
 	}
 	if same, err := nameTaken(ctx, st, nil, repo.ID, in); same || err != nil {
@@ -343,6 +388,18 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		c.Companions = []formats.Companion{{
 			Spooled: meta, Path: formats.Path{Path: MetadataPath(in.project(), in.filename)}, MediaType: mediaMetadata, Payload: &companion{},
 		}}
+	}
+	if in.provenance != nil {
+		// The provenance is a companion as the core metadata is (R-PYPI-027, Q-PYPI-42), of a wheel and an sdist alike.
+		prov, err := rq.Host.Ingest().Spool(ctx, rq, bytes.NewReader(in.provenance), formats.IngestOptions{
+			MediaType: mediaProvenance, Length: int64(len(in.provenance)),
+		})
+		if err != nil {
+			return false, ioError(err)
+		}
+		c.Companions = append(c.Companions, formats.Companion{
+			Spooled: prov, Path: formats.Path{Path: ProvenancePath(in.project(), in.filename)}, MediaType: mediaProvenance, Payload: &companion{},
+		})
 	}
 	done, err := rq.Host.Ingest().Commit(ctx, rq, in.sp, c)
 	if err != nil {

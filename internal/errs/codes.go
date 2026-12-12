@@ -1040,7 +1040,7 @@ const (
 	CodeOllamaReferenced = "ollama_referenced"
 )
 
-// Codes of the PyPI format (formats/pypi.md R-PYPI-005, R-PYPI-009, R-PYPI-010). The upload answers each as one line of text,
+// Codes of the PyPI format (formats/pypi.md R-PYPI-005, R-PYPI-009, R-PYPI-010, R-PYPI-026). The upload answers each as one line of text,
 // "<code>: <detail>" (Q-PYPI-19), which Twine, uv and Poetry print.
 const (
 	// CodeInvalidFilename: invalid_filename (Invalid), a file name that is neither a wheel's nor a source distribution's, or that
@@ -1054,6 +1054,11 @@ const (
 	CodeDigestRequired = "digest_required"
 	// CodePyPIFileExists: pypi_file_exists (Conflict), a file name stored, or deleted, with other bytes (R-PYPI-010).
 	CodePyPIFileExists = "pypi_file_exists"
+	// CodeAttestationInvalid: attestation_invalid (Invalid), an upload's PEP 740 attestation that is no attestation object or does not
+	// verify against the uploaded file, the uploading CI job or the trust roots of the repository's scope (R-PYPI-026).
+	CodeAttestationInvalid = "attestation_invalid"
+	// CodeAttestationsTooLarge: attestations_too_large (TooLarge), an upload's field attestations longer than 256 KiB (R-PYPI-026).
+	CodeAttestationsTooLarge = "attestations_too_large"
 )
 
 // Codes of the Helm format (formats/helm.md R-HELM-005, R-HELM-010, Q-HELM-3). The upload answers each as ChartMuseum's
@@ -1570,6 +1575,8 @@ var registry = []CodeInfo{
 	{CodeDigestMismatch, Invalid, "Digest mismatch", "A digest the upload announced (sha256_digest or md5_digest) is not the digest of the bytes received. Nothing was stored; upload the file again."},
 	{CodeDigestRequired, Invalid, "Digest required", "The upload announces neither sha256_digest nor md5_digest, so the bytes cannot be checked against what the client built. Send sha256_digest, the hexadecimal SHA-256 of the file, with it."},
 	{CodePyPIFileExists, Conflict, "PyPI file exists", "A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it."},
+	{CodeAttestationInvalid, Invalid, "Attestation invalid", "An attestation of the upload is not a PEP 740 attestation object, names another file or digest, was not made by the CI job that uploads, or does not verify against the Sigstore trust roots of the repository's scope; attestations are taken only from the upload of a GitHub or GitLab CI job. The detail names the attestation and what failed. Nothing was stored."},
+	{CodeAttestationsTooLarge, TooLarge, "Attestations too large", "The upload's field attestations is longer than 256 KiB. An upload carries at most 8 attestations of together 256 KiB. Nothing was stored."},
 	{CodeInvalidChart, Invalid, "Invalid chart", "The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than <name>-<version>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored."},
 	{CodeHelmVersionExists, Conflict, "Helm chart version exists", "The chart version is published, is in the trash, or was published with other bytes and deleted. A published chart version is never replaced, since clients and Chart.lock files hold its digest: publish a new version."},
 	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},

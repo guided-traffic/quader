@@ -84,7 +84,7 @@ func (q *Queries) PyPIDeleteYank(ctx context.Context, versionID int64) (int64, e
 
 const pyPIFile = `-- name: PyPIFile :many
 
-SELECT version, kind, sha256, size, requires_python, core_metadata_sha256, state
+SELECT version, kind, sha256, size, requires_python, core_metadata_sha256, provenance_sha256, state
 FROM pypi_files
 WHERE repo_id = $1::bigint AND project = $2::text AND filename = $3::text
 `
@@ -102,6 +102,7 @@ type PyPIFileRow struct {
 	Size               int64
 	RequiresPython     string
 	CoreMetadataSha256 []byte
+	ProvenanceSha256   []byte
 	State              string
 }
 
@@ -126,6 +127,7 @@ func (q *Queries) PyPIFile(ctx context.Context, arg PyPIFileParams) ([]PyPIFileR
 			&i.Size,
 			&i.RequiresPython,
 			&i.CoreMetadataSha256,
+			&i.ProvenanceSha256,
 			&i.State,
 		); err != nil {
 			return nil, err
@@ -193,7 +195,7 @@ func (q *Queries) PyPILiveFilesOfRepo(ctx context.Context, repoID int64) ([]PyPI
 }
 
 const pyPIProjectFiles = `-- name: PyPIProjectFiles :many
-SELECT filename, version, kind, sha256, size, requires_python, core_metadata_sha256, uploaded_at
+SELECT filename, version, kind, sha256, size, requires_python, core_metadata_sha256, provenance_sha256, uploaded_at
 FROM pypi_files
 WHERE repo_id = $1::bigint AND project = $2::text AND state = 'live'
 ORDER BY filename
@@ -212,6 +214,7 @@ type PyPIProjectFilesRow struct {
 	Size               int64
 	RequiresPython     string
 	CoreMetadataSha256 []byte
+	ProvenanceSha256   []byte
 	UploadedAt         pgtype.Timestamptz
 }
 
@@ -233,6 +236,7 @@ func (q *Queries) PyPIProjectFiles(ctx context.Context, arg PyPIProjectFilesPara
 			&i.Size,
 			&i.RequiresPython,
 			&i.CoreMetadataSha256,
+			&i.ProvenanceSha256,
 			&i.UploadedAt,
 		); err != nil {
 			return nil, err
@@ -246,13 +250,15 @@ func (q *Queries) PyPIProjectFiles(ctx context.Context, arg PyPIProjectFilesPara
 }
 
 const pyPIPutFile = `-- name: PyPIPutFile :exec
-INSERT INTO pypi_files (repo_id, project, filename, version, kind, sha256, size, requires_python, core_metadata_sha256)
+INSERT INTO pypi_files (repo_id, project, filename, version, kind, sha256, size, requires_python, core_metadata_sha256,
+                        provenance_sha256)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
-        $6::bytea, $7::bigint, $8::text, $9::bytea)
+        $6::bytea, $7::bigint, $8::text, $9::bytea,
+        $10::bytea)
 ON CONFLICT (repo_id, project, filename) DO UPDATE
    SET version = EXCLUDED.version, kind = EXCLUDED.kind, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       requires_python = EXCLUDED.requires_python, core_metadata_sha256 = EXCLUDED.core_metadata_sha256, uploaded_at = now(),
-       state = 'live', removed_at = NULL
+       requires_python = EXCLUDED.requires_python, core_metadata_sha256 = EXCLUDED.core_metadata_sha256,
+       provenance_sha256 = EXCLUDED.provenance_sha256, uploaded_at = now(), state = 'live', removed_at = NULL
 `
 
 type PyPIPutFileParams struct {
@@ -265,10 +271,11 @@ type PyPIPutFileParams struct {
 	Size               int64
 	RequiresPython     string
 	CoreMetadataSha256 []byte
+	ProvenanceSha256   []byte
 }
 
 // Records a stored file. A row of the name that is deleted or in the trash holds the same digest (the format checked it under the
-// package's lock) and becomes live again with the new upload's facts.
+// package's lock) and becomes live again with the new upload's facts, its provenance included (R-PYPI-027).
 func (q *Queries) PyPIPutFile(ctx context.Context, arg PyPIPutFileParams) error {
 	_, err := q.db.Exec(ctx, pyPIPutFile,
 		arg.RepoID,
@@ -280,6 +287,7 @@ func (q *Queries) PyPIPutFile(ctx context.Context, arg PyPIPutFileParams) error 
 		arg.Size,
 		arg.RequiresPython,
 		arg.CoreMetadataSha256,
+		arg.ProvenanceSha256,
 	)
 	return err
 }

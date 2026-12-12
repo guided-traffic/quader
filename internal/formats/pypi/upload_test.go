@@ -104,6 +104,8 @@ func TestR_PYPI_002_TheRoutesMatchTheirPaths(t *testing.T) {
 		{http.MethodGet, "packages/torch/torch-2.5.1%2Bcu121-cp312-cp312-linux_x86_64.whl", routeFileGet},
 		{http.MethodGet, "packages/six/six-1.17.0.tar.gz", routeFileGet},
 		{http.MethodGet, "packages/six/six-1.17.0-py2.py3-none-any.whl.metadata", routeMetadataGet},
+		{http.MethodGet, "packages/six/six-1.17.0-py2.py3-none-any.whl.provenance", routeProvenanceGet},
+		{http.MethodHead, "packages/six/six-1.17.0.tar.gz.provenance", routeProvenanceGet},
 		{http.MethodPost, "", routeUpload},
 		{http.MethodPost, "/", routeUpload},
 	} {
@@ -112,7 +114,10 @@ func TestR_PYPI_002_TheRoutesMatchTheirPaths(t *testing.T) {
 			t.Errorf("%s %s: %v %v, want %s", c.method, c.path, r, err, c.route)
 		}
 	}
-	for _, p := range []string{"pypi/six/json", "packages/six/six-1.17.0.tar.gz.metadata", "packages/six/seven-1.0.tar.gz", "simple/-six/", "files/x"} {
+	for _, p := range []string{
+		"pypi/six/json", "packages/six/six-1.17.0.tar.gz.metadata", "packages/six/seven-1.0.tar.gz", "simple/-six/", "files/x",
+		"packages/six/six-1.17.0.provenance", "packages/six/six-1.17.0.tar.gz.metadata.provenance",
+	} {
 		if r, _, err := f.Match(http.MethodGet, p); err == nil {
 			t.Errorf("GET %s matches %s", p, r.Name)
 		}

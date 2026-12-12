@@ -19,6 +19,7 @@ const (
 	routeProjectRedirect = "pypi.project.redirect"
 	routeFileGet         = "pypi.file.get"
 	routeMetadataGet     = "pypi.metadata.get"
+	routeProvenanceGet   = "pypi.provenance.get"
 	routeUpload          = "pypi.upload"
 )
 
@@ -28,11 +29,12 @@ const (
 	paramFile    = "file"
 )
 
-// The directories of the layout, and the suffix of a wheel's core metadata (PEP 658).
+// The directories of the layout, and the suffixes of a wheel's core metadata (PEP 658) and of a file's provenance (PEP 740).
 const (
-	dirSimple      = "simple"
-	dirPackages    = "packages"
-	suffixMetadata = ".metadata"
+	dirSimple        = "simple"
+	dirPackages      = "packages"
+	suffixMetadata   = ".metadata"
+	suffixProvenance = ".provenance"
 )
 
 // FilePath is the canonical path of a distribution file: `packages/<project>/<file>`, the project normalized (R-PYPI-002).
@@ -40,6 +42,9 @@ func FilePath(project, file string) string { return dirPackages + "/" + project 
 
 // MetadataPath is the canonical path of a wheel's core metadata beside it (R-PYPI-008).
 func MetadataPath(project, file string) string { return FilePath(project, file) + suffixMetadata }
+
+// ProvenancePath is the canonical path of a file's provenance beside it (R-PYPI-027).
+func ProvenancePath(project, file string) string { return FilePath(project, file) + suffixProvenance }
 
 // ProjectPath is the path of a project's page, `simple/<project>/`.
 func ProjectPath(project string) string { return dirSimple + "/" + project + "/" }
@@ -66,10 +71,12 @@ func (f *Format) buildRoutes() []formats.Route {
 			[]string{"simple/six/", "simple/zope-interface/"}, f.handlePages),
 		route(routeProjectRedirect, http.MethodGet, "/simple/{name}", formats.Volatile, read, matchRedirect,
 			[]string{"simple", "simple/six", "simple/Zope.Interface/", "simple/zope_interface"}, f.handleRedirect),
-		route(routeFileGet, http.MethodGet, "/packages/{project}/{file}", formats.Download, read, matchFile(false),
+		route(routeFileGet, http.MethodGet, "/packages/{project}/{file}", formats.Download, read, matchFile(""),
 			[]string{"packages/six/six-1.17.0-py2.py3-none-any.whl", "packages/six/six-1.17.0.tar.gz", "packages/foo-bar/Foo.Bar-1.0.zip"}, f.handleFile),
-		route(routeMetadataGet, http.MethodGet, "/packages/{project}/{file}.metadata", formats.Download, read, matchFile(true),
+		route(routeMetadataGet, http.MethodGet, "/packages/{project}/{file}.metadata", formats.Download, read, matchFile(suffixMetadata),
 			[]string{"packages/six/six-1.17.0-py2.py3-none-any.whl.metadata"}, f.handleFile),
+		route(routeProvenanceGet, http.MethodGet, "/packages/{project}/{file}.provenance", formats.Download, read, matchFile(suffixProvenance),
+			[]string{"packages/six/six-1.17.0-py2.py3-none-any.whl.provenance", "packages/six/six-1.17.0.tar.gz.provenance"}, f.handleFile),
 		route(routeUpload, http.MethodPost, "/", formats.Upload, deploy, matchUpload, []string{""}, f.handleUpload),
 	}
 }
@@ -111,9 +118,10 @@ func matchRedirect(escaped string) (formats.Params, bool) {
 	return formats.Params{paramProject: names.Normalize(name)}, true
 }
 
-// matchFile matches `packages/<project>/<file>` of a normalized project name and a file name that is a distribution of it, or with
-// metadata `packages/<project>/<wheel>.metadata`. The file name is decoded: a client may escape the "+" of a local version.
-func matchFile(metadata bool) func(string) (formats.Params, bool) {
+// matchFile matches `packages/<project>/<file>` of a normalized project name and a file name that is a distribution of it, or with a
+// companion's suffix `packages/<project>/<wheel>.metadata` and `packages/<project>/<file>.provenance`. The file name is decoded: a client
+// may escape the "+" of a local version.
+func matchFile(suffix string) func(string) (formats.Params, bool) {
 	return func(escaped string) (formats.Params, bool) {
 		rest, ok := strings.CutPrefix(strings.TrimPrefix(escaped, "/"), dirPackages+"/")
 		if !ok {
@@ -127,13 +135,13 @@ func matchFile(metadata bool) func(string) (formats.Params, bool) {
 		if err != nil || strings.Contains(file, "/") {
 			return nil, false
 		}
-		if metadata {
-			if file, ok = strings.CutSuffix(file, suffixMetadata); !ok {
+		if suffix != "" {
+			if file, ok = strings.CutSuffix(file, suffix); !ok {
 				return nil, false
 			}
 		}
 		d, err := dist.ParseFor(file, project)
-		if err != nil || (metadata && d.Kind != dist.Wheel) {
+		if err != nil || (suffix == suffixMetadata && d.Kind != dist.Wheel) {
 			return nil, false
 		}
 		return formats.Params{paramProject: project, paramFile: file}, true
@@ -146,7 +154,7 @@ func matchUpload(escaped string) (formats.Params, bool) {
 }
 
 // fileOf reads a canonical path of the layout: a distribution file `packages/<project>/<file>`; ok is false for anything else, a
-// wheel's metadata included.
+// wheel's metadata and a provenance included.
 func fileOf(p string) (dist.File, bool) {
 	rest, ok := strings.CutPrefix(p, dirPackages+"/")
 	if !ok {
@@ -170,8 +178,29 @@ func metadataOf(p string) (dist.File, bool) {
 	return d, ok && d.Kind == dist.Wheel
 }
 
-// Classify says how a canonical path behaves (R-PYPI-002): a distribution file and a wheel's core metadata are content of their project
-// and version, which never changes (R-PYPI-010); the project list `simple/` and a project's page `simple/<project>/` are metadata, of
+// provenanceOf reads the canonical path of a file's provenance and returns the file it belongs to.
+func provenanceOf(p string) (dist.File, bool) {
+	file, ok := strings.CutSuffix(p, suffixProvenance)
+	if !ok {
+		return dist.File{}, false
+	}
+	return fileOf(file)
+}
+
+// companionOf reads the canonical path of a file's companion, a wheel's core metadata or a file's provenance, and returns the path of
+// the file it belongs to.
+func companionOf(p string) (file string, d dist.File, ok bool) {
+	if d, ok := metadataOf(p); ok {
+		return strings.TrimSuffix(p, suffixMetadata), d, true
+	}
+	if d, ok := provenanceOf(p); ok {
+		return strings.TrimSuffix(p, suffixProvenance), d, true
+	}
+	return "", dist.File{}, false
+}
+
+// Classify says how a canonical path behaves (R-PYPI-002): a distribution file and its companions (a wheel's core metadata, a file's
+// provenance) are content of their project and version, which never changes (R-PYPI-010); the project list `simple/` and a project's page `simple/<project>/` are metadata, of
 // the project for a page; what is redirected to a page (`simple`, `simple/<name>`, `simple/<Name>/`) is volatile, of the project it
 // names. A page and its redirect share the path and differ in the trailing slash, which the canonical path keeps as Folder. Any other
 // path below `packages/<project>/`, and that folder itself, lies inside the project, so that a path pattern of grants that names some
@@ -180,7 +209,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if d, ok := fileOf(p.Path); ok {
 		return formats.PathInfo{Kind: formats.Content, Package: d.Project, Version: d.Version.Canonical()}
 	}
-	if d, ok := metadataOf(p.Path); ok {
+	if _, d, ok := companionOf(p.Path); ok {
 		return formats.PathInfo{Kind: formats.Content, Package: d.Project, Version: d.Version.Canonical()}
 	}
 	if rest, ok := strings.CutPrefix(p.Path, dirPackages+"/"); ok {
@@ -237,9 +266,10 @@ func (f *Format) handleRedirect(ctx context.Context, rq *formats.Request, w http
 	return nil
 }
 
-// handleFile answers GET and HEAD of a stored distribution file or a wheel's core metadata from the item store, with the platform's
-// content headers, validators and ranges, and the Cache-Control of immutable content (R-PYPI-008). A name the repository does not hold is
-// 404. A remote's file goes through the remote engine (handleRemoteFile, R-PYPI-013), a virtual's through its members (virtualFile).
+// handleFile answers GET and HEAD of a stored distribution file, a wheel's core metadata or a file's provenance from the item store,
+// with the platform's content headers, validators and ranges, and the Cache-Control of immutable content (R-PYPI-008, R-PYPI-027). A
+// name the repository does not hold is 404. A remote's file goes through the remote engine (handleRemoteFile, R-PYPI-013), a virtual's
+// through its members (virtualFile); a provenance is a local repository's alone until a remote fetches its upstream's (R-PYPI-029).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	project, file := rq.Params.Get(paramProject), rq.Params.Get(paramFile)
 	d, err := dist.ParseFor(file, project)
@@ -247,8 +277,14 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 		return notFound(file)
 	}
 	path := FilePath(project, file)
-	if rq.Route.Name == routeMetadataGet {
+	switch rq.Route.Name {
+	case routeMetadataGet:
 		path = MetadataPath(project, file)
+	case routeProvenanceGet:
+		if rq.Repo.Class != formats.Local {
+			return notFound(file + suffixProvenance)
+		}
+		path = ProvenancePath(project, file)
 	}
 	switch rq.Repo.Class {
 	case formats.Remote:

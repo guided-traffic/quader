@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>119 codes</summary>
+<summary>120 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -15,6 +15,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `algorithms_not_offered` | **Algorithms not offered.** The issuer's id\_token\_signing\_alg\_values\_supported does not intersect allowed\_algorithms. |
 | `ansible_invalid_request` | **Invalid Ansible Galaxy request.** The publish request is malformed: a part is missing or repeated, or the body is not multipart/form-data. |
 | `ansible_sha256_mismatch` | **Collection digest mismatch.** The sha256 part of the publish is not the SHA-256 of the archive that was sent. Nothing was stored. |
+| `attestation_invalid` | **Attestation invalid.** An attestation of the upload is not a PEP 740 attestation object, names another file or digest, was not made by the CI job that uploads, or does not verify against the Sigstore trust roots of the repository's scope; attestations are taken only from the upload of a GitHub or GitLab CI job. The detail names the attestation and what failed. Nothing was stored. |
 | `bastion_interface_mismatch` | **Bastion interface mismatch.** The request names another version of the Bastion interface than this installation speaks, or none; the member interfaceVersion is this installation's. Upgrade the Bastion or the installation so that they speak the same version. |
 | `bastion_not_allowed` | **Bastion not allowed.** The Bastion named in the repository's member bastions does not allow the repository's project; an administrator allows the project for that Bastion first. |
 | `batch_too_large` | **Batch too large.** A batch operation names more repositories than repositories.batch\_limit. |
@@ -370,10 +371,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 413 Request Entity Too Large
 
 <details>
-<summary>5 codes</summary>
+<summary>6 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `attestations_too_large` | **Attestations too large.** The upload's field attestations is longer than 256 KiB. An upload carries at most 8 attestations of together 256 KiB. Nothing was stored. |
 | `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names). |
 | `oci_size_invalid` | **OCI content too large.** The manifest exceeds a size limit of the registry. |
 | `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit. |
