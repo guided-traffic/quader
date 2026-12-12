@@ -56,6 +56,9 @@ func (q question) where() string { return fmt.Sprintf("docs/%s:%d", q.Page, q.Li
 // blockEnd returns the index of the first line among the visible ones that is a heading of level 1 to 3, or len(lines).
 func blockEnd(lines []string, visible []int) int {
 	for _, idx := range visible {
+		if !strings.HasPrefix(strings.TrimLeft(lines[idx], " "), "#") {
+			continue // no heading: atxHeading needs a hash after at most three spaces
+		}
 		if m := atxHeading.FindStringSubmatch(lines[idx]); m != nil && len(m[1]) <= 3 {
 			return idx
 		}
@@ -434,6 +437,9 @@ func rebaseTarget(target, page string) string {
 func adrCell(q question, adrs map[string]*adrEntry) string {
 	nums := map[int]bool{}
 	for _, l := range append([]string{q.Heading}, q.Body...) {
+		if !strings.Contains(l, "ADR-") {
+			continue // adrName matches nothing in it, and the bodies hold the whole specification
+		}
 		for _, m := range adrName.FindAllStringSubmatch(l, -1) {
 			n, _ := strconv.Atoi(m[1])
 			nums[n] = true

@@ -122,7 +122,10 @@ func visibleLines(lines []string, inFence func(idx int, line string)) ([]int, in
 	var fenceChar byte
 	fenceLen, fenceAt := 0, 0
 	for idx, line := range lines {
-		m := fenceLine.FindStringSubmatch(line)
+		var m []string
+		if strings.Contains(line, "```") || strings.Contains(line, "~~~") { // what fenceLine needs; most lines have neither
+			m = fenceLine.FindStringSubmatch(line)
+		}
 		if fenceChar == 0 {
 			if m != nil && (m[1][0] != '`' || !strings.Contains(m[2], "`")) {
 				fenceChar, fenceLen, fenceAt = m[1][0], len(m[1]), idx+1
@@ -283,6 +286,9 @@ func checkQuestionsAndGaps(docs string, c *corpus) error {
 			c.Errors = append(c.Errors, scratch.Errors...)
 		}
 		for vi, idx := range visible {
+			if !strings.HasPrefix(lines[idx], "### ") {
+				continue // neither heading: both start with it
+			}
 			var id string
 			if m := qHeading.FindStringSubmatch(lines[idx]); m != nil {
 				id = m[1]
