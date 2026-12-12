@@ -2907,6 +2907,7 @@ Priority: **MVP** · Covers: RMT-004
 | `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | none | |
 | `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | none | |
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | none | |
+| `generic` | `github` | GitHub releases | `https://github.com/` | none (a release asset redirects to `release-assets.githubusercontent.com`, followed without the credential; [formats/generic.md](formats/generic.md) Q-GENERIC-41) | yes |
 | `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com`, no credential | yes |
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | none: the CDN a file is redirected to receives no credential ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | yes |
 | `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011) | yes |

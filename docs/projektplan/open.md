@@ -27,11 +27,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 2. **Block B**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format is a phase:
    its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
-   - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), eight packages);
+   - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages);
      GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) and GN-P2 (a virtual's members of every
      format) **in work** since 2026-12-12; GN-P3, GN-P4, GN-P6 and GN-1 follow GN-P1. The owner chose on 2026-12-12 that a generic
-     remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6); one question waits for him
-     ([generic-plan.md](plans/generic-plan.md#questions-for-the-owner): a GitHub preset), and it blocks no package.
+     remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
+     are the format's preset `github` (Q-GENERIC-41, in GN-1).
 
 ## 2 · Open work
 

@@ -59,7 +59,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001
 | `classes` | `["local"]`; `["local","remote","virtual"]` once R-GENERIC-009 and R-GENERIC-010 ship | Classes the implementation accepts |
 | `layout` | `generic` | The flat layout (R-GENERIC-003) |
 | `protocolBasePath` | `/files/{project}/{key}/` | The format has no protocol of its own; the raw file URL is the protocol |
-| `upstreamPresets` | `[]` | A generic remote repository names its upstream explicitly (R-GENERIC-026, Q-GENERIC-27, R-REPO-062) |
+| `upstreamPresets` | `github`, the default | GitHub's release downloads, the owner's choice (R-GENERIC-026, Q-GENERIC-41, R-REPO-062) |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `null`, `1800` | The format has no metadata documents, so no metadata period; only the not-found period (used by the P1 remote class) has a default |
 | `patternSubject` | `path` | Include and exclude patterns are path patterns (R-GENERIC-007) |
 | `priorityMembers`, `pinsAndClaims`, `caps` | `false` | No package names, so nothing for these mechanisms to act on |
@@ -733,9 +733,11 @@ Status: **Not built** (packages GN-P4 for the test's file, GN-3 for the screens)
 - **The account**: `authMode` `none`, `basic` or `bearer`, sent to the URL's origin and to `extraHosts` with `sendCredentials`
   (R-REPO-033, R-REPO-039). A redirect to another host (a CDN, an object store) is followed without the credential; the format restricts
   no redirect target beyond the egress rules (R-REPO-038).
-- **No well-known upstream** in F1: `upstreamPresets` stays `[]` (R-REPO-062). No file host is the generic format's as npmjs is npm's;
-  an installation's own file servers are its administrator's registry presets (R-REPO-076), which a generic remote offers like any
-  format's. Whether GitHub's release downloads become a preset is the owner's question in the plan.
+- **One well-known upstream:** GitHub's release downloads, the preset `github` (`https://github.com/`, the format's default; R-REPO-062's
+  row), by the owner's choice (Q-GENERIC-41). Its well-known repository `upstream/github` is created switched off (R-REPO-066). A
+  release asset's download redirects to `release-assets.githubusercontent.com`, which the remote follows without the credential, so the
+  preset stores no extra host; a private repository's assets need `authMode` `bearer` with a GitHub token, sent to `github.com` alone.
+  An installation's own file servers stay its administrator's registry presets (R-REPO-076).
 - **The public-address rule** is R-REPO-038's, with one addition: a generic remote reaches the private ranges only with an administrator's
   `privateAddresses` (R-GENERIC-033), because it reads any path below its URL
   ([H-3230](#h-3230--a-generic-remote-reads-every-path-of-the-host-it-names)).
@@ -914,7 +916,7 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
 | Screen | Plain path | Details on demand |
 |---|---|---|
-| **New generic repository**, class Remote | the key, **Upstream URL** (empty and required: the format has no preset; the installation's registry presets as buttons where an administrator set some, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
+| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
 | **New generic repository**, class Virtual | the key, **Members**: repositories of every format of the project and of `upstream`, each with its format's icon and name, in an order the person sets ([api-and-ui.md](../api-and-ui.md) Q-UI-2010); **Deploy target** among the local members, "none: read-only" by default | **Advanced settings**: notes, paths, access details |
 | The remote's tab **Upstream** | the delivery mode and the path rules (`section` only, a path pattern), no catalogue, no search, no requests panel ([api-and-ui.md](../api-and-ui.md) Q-UI-2012) | — |
 | The virtual's files view | the merged folder (R-GENERIC-029); each row names its member as a muted line under the name ([api-and-ui.md](../api-and-ui.md) Q-UI-2011); a file's page names its member and shows its properties read-only (Q-STOR-626) | the resolution explanation of a path |
@@ -1543,8 +1545,8 @@ spec:** R-GENERIC-023; [repositories-and-proxy.md](../repositories-and-proxy.md)
 
 ### Q-GENERIC-27 · No well-known upstream in F1
 
-Status: **Decided by the development agent** on 2026-12-12 for F1; whether GitHub's release downloads become a preset is the owner's
-question in [generic-plan.md](../../projektplan/plans/generic-plan.md).
+Status: **Superseded** by the owner's [Q-GENERIC-41](#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)
+on 2026-12-12: the format has the preset `github`.
 
 | Option | For | Against |
 |---|---|---|
@@ -1650,6 +1652,21 @@ protocol's paths and parses what comes back; a generic remote asks any path a re
 **Choice:** (b). **Applied in the spec:** R-GENERIC-033, R-GENERIC-026, H-3230; [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-038.
 
+### Q-GENERIC-41 · GitHub's release downloads are the generic format's well-known upstream
+
+Status: **Decided by the owner on 2026-12-12**: "Option b".
+
+Context: CLAUDE.md wants a format's well-known public upstreams offered as one-click choices; no file host is the generic format's as
+npmjs is npm's, and GitHub's release downloads are the most common source of tool binaries.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) No preset | An administrator adds `https://github.com/` as an installation's preset (R-REPO-076) | Nothing in every installation | Each installation does it once |
+| (b) The preset `github` (chosen) | `https://github.com/`, the format's default; a well-known repository `upstream/github`, switched off (R-REPO-066) | One click for the most common source of tool binaries | `releases/latest/download/<file>` moves behind one path, and the remote keeps the first answer (H-3231); about 1 builder-day in GN-1 |
+
+**Choice:** (b), superseding Q-GENERIC-27. **Applied in the spec:** R-GENERIC-001's descriptor, R-GENERIC-026, R-GENERIC-031's creation
+flow, H-3231; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062's row.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1688,7 +1705,9 @@ the cluster operator's egress policy. GN-P6 closes it: a generic remote reaches 
 ### H-3231 · A changed upstream file is served as first fetched
 
 Component: the generic remote's cache (R-GENERIC-021, Q-GENERIC-23). Subject: a client of a path whose content the upstream changes
-(`releases/latest/download/tool`, a nightly build at a fixed name). Dormant until GN-1 lands. The remote stores the first answer and never
+(`releases/latest/download/tool`, a nightly build at a fixed name). Dormant until GN-1 lands; then the most used path of the preset
+`github` is such a path: `releases/latest/download/<file>` answers `302` to `releases/download/<tag>/<file>` of the newest release
+[V-live, 2026-12-12]. The remote stores the first answer and never
 asks again; the client gets the old file until someone with `delete` deletes the cached copy. What makes it real: a remote whose clients
 fetch such paths. A path of a fixed version is not affected.
 

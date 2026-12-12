@@ -13722,10 +13722,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-36 questions on [spec/formats/generic.md](spec/formats/generic.md).
+37 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 36 questions</summary>
+<summary>Q-GENERIC: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13755,7 +13755,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-24](spec/formats/generic.md#q-generic-24--a-fetched-file-keeps-the-upstreams-type) | A fetched file keeps the upstream's type | Decided by the development agent on 2026-12-12 | (a) The upstream's type, the platform's blocked list | — |
 | [Q-GENERIC-25](spec/formats/generic.md#q-generic-25--no-format-default-for-the-artifact-limit) | No format default for the artifact limit | Decided by the development agent on 2026-12-12 | (a) The system's `proxy.max_artifact_bytes`, 10 GiB | — |
 | [Q-GENERIC-26](spec/formats/generic.md#q-generic-26--a-head-of-a-file-is-the-probe-and-one-download-is-one-file) | A `HEAD` of a file is the probe, and one download is one file | Decided by the development agent on 2026-12-12 | — | — |
-| [Q-GENERIC-27](spec/formats/generic.md#q-generic-27--no-well-known-upstream-in-f1) | No well-known upstream in F1 | Decided by the development agent on 2026-12-12 for F1 | (a) None (chosen for F1) | — |
+| [Q-GENERIC-27](spec/formats/generic.md#q-generic-27--no-well-known-upstream-in-f1) | No well-known upstream in F1 | Superseded by the owner's [Q-GENERIC-41](spec/formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream) on 2026-12-12 | (a) None (chosen for F1) | — |
 | [Q-GENERIC-28](spec/formats/generic.md#q-generic-28--a-remotes-checksum-file-is-the-upstreams-when-it-has-one) | A remote's checksum file is the upstream's when it has one | Decided by the development agent on 2026-12-12 | (a) The upstream's file first, else Quader's digest of the stored file | — |
 | [Q-GENERIC-29](spec/formats/generic.md#q-generic-29--a-member-of-another-format-gives-its-stored-files-only) | A member of another format gives its stored files only | Decided by the development agent on 2026-12-12 | (a) Stored files; the upstream only of a remote whose protocol is `/files/` | — |
 | [Q-GENERIC-30](spec/formats/generic.md#q-generic-30--a-write-through-the-virtual-is-the-deploy-targets-write) | A write through the virtual is the deploy target's write | Decided by the development agent on 2026-12-12 | — | — |
@@ -13765,6 +13765,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-34](spec/formats/generic.md#q-generic-34--the-remote-and-the-virtual-class-add-no-e2e-leg) | The remote and the virtual class add no e2e leg | Decided by the development agent on 2026-12-12, by the owner's rule "Tests stay runnable" (2026-11-20) | — | — |
 | [Q-GENERIC-35](spec/formats/generic.md#q-generic-35--a-remote-fetches-no-signature-beside-a-file-by-itself) | A remote fetches no signature beside a file by itself | Decided by the development agent on 2026-12-12 | (a) None in the background | — |
 | [Q-GENERIC-40](spec/formats/generic.md#q-generic-40--a-generic-remote-reaches-private-addresses-only-with-an-administrators-flag) | A generic remote reaches private addresses only with an administrator's flag | Decided by the owner on 2026-12-12 | (b) Private addresses only with a flag a holder of `repositories:write-config` sets, checked at connect time | — |
+| [Q-GENERIC-41](spec/formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream) | GitHub's release downloads are the generic format's well-known upstream | Decided by the owner on 2026-12-12 | (b), superseding Q-GENERIC-27. | — |
 
 </details>
 
@@ -16942,7 +16943,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2002](spec/api-and-ui.md#q-ui-2002--set-up-client-lists-the-model-clients-after-the-image-clients) | Set up client lists the model clients after the image clients | Decided by the development agent on 2026-12-11 | (a) Docker, Podman, Helm, then Docker Model Runner, modctl, KitOps and ORAS in the client choice the dialog has | — |
 | [Q-UI-2003](spec/api-and-ui.md#q-ui-2003--an-ollama-key-is-added-in-a-form-of-the-page-not-a-dialog) | An Ollama key is added in a form of the page, not a dialog | Decided by the development agent on 2026-12-12 | (a) **Add Ollama key** opens the form of the personal tokens in a card above the list, its mode `ollama` | — |
 | [Q-UI-2004](spec/api-and-ui.md#q-ui-2004--the-entry-ollama-keys-is-shown-by-the-repositories-the-user-reads) | The entry Ollama keys is shown by the repositories the user reads | Decided by the development agent on 2026-12-12 | (a) Shown while the user reads an Ollama repository or holds a key in any state, from the lists the API answers | — |
-| [Q-UI-2009](spec/api-and-ui.md#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file) | A generic remote's form is the URL, the account and the test; a folder's refusal offers to try a file | Decided by the development agent on 2026-12-12 | (a) R-UI-082's group as for every format without presets; when the test's verdict is `upstream_error` with `403` or `404` for a format without package names, the result offers **Try a file**: a path field (`v1.2/tool.tar.gz` as its placeholder) and a button that runs the test with `path` | — |
+| [Q-UI-2009](spec/api-and-ui.md#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file) | A generic remote's form is the URL, the account and the test; a folder's refusal offers to try a file | Decided by the development agent on 2026-12-12 | (a); since the owner's [Q-GENERIC-41](spec/formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream) the group is R-UI-082's of a format with a preset: the URL field starts with `https://github.com/`, GitHub releases is a one-click choice. | — |
 | [Q-UI-2010](spec/api-and-ui.md#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name) | The member picker of a generic virtual repository offers every format, marked by its icon and name | Decided by the development agent on 2026-12-12 | (a) The available list holds the project's local and remote repositories of every format and the well-known repositories of `upstream` that are not system repositories, each with its format's icon and display name beside the key, filtered by one search field | — |
 | [Q-UI-2011](spec/api-and-ui.md#q-ui-2011--the-files-view-of-a-generic-virtual-repository-names-each-entrys-member-under-its-name) | The files view of a generic virtual repository names each entry's member under its name | Decided by the development agent on 2026-12-12 | (a) A muted line under the name, "from generic-local", linking to the member's folder | — |
 | [Q-UI-2012](spec/api-and-ui.md#q-ui-2012--the-tab-upstream-of-a-remote-without-package-names-holds-the-delivery-mode-and-the-path-rules-alone) | The tab Upstream of a remote without package names holds the delivery mode and the path rules alone | Decided by the development agent on 2026-12-12 | (a) The mode and the rule list, whose add offers a path pattern alone with the pattern syntax's hint; no catalogue, no search, no requests panel, no download ahead | — |

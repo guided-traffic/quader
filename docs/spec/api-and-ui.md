@@ -38671,7 +38671,9 @@ built (package GN-3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
 | (a) R-UI-082's group as for every format without presets; when the test's verdict is `upstream_error` with `403` or `404` for a format without package names, the result offers **Try a file**: a path field (`v1.2/tool.tar.gz` as its placeholder) and a button that runs the test with `path` (chosen) | The plain path stays the URL and the test; the file is asked only when the folder said no | One more step for a server that answers folders with an error |
 | (b) A field **File to test** always beside the URL | Visible at once | A field in the plain path that most remotes do not need |
 
-**Choice:** (a). **Applied in the spec:** R-UI-082; [formats/generic.md](formats/generic.md) R-GENERIC-031;
+**Choice:** (a); since the owner's [Q-GENERIC-41](formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)
+the group is R-UI-082's of a format with a preset: the URL field starts with `https://github.com/`, GitHub releases is a one-click choice.
+**Applied in the spec:** R-UI-082; [formats/generic.md](formats/generic.md) R-GENERIC-031;
 [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-546.
 
 ### Q-UI-2010 · The member picker of a generic virtual repository offers every format, marked by its icon and name
