@@ -1,0 +1,52 @@
+# Ollama
+
+Push and pull models with Ollama, cache the Ollama library and Hugging Face's GGUF models, and see a model's facts, template and licence.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the models you push, each tag a model or a model list | by a host your operator binds to the repository: `ollama pull <host>/<namespace>/<model>:<tag>` |
+| Remote | the models of `registry.ollama.ai` or of Hugging Face's Ollama view, fetched when a client first asks | the same, by the remote's bound host |
+
+A model is a package, each tag of it a version.
+
+## Configure the client
+
+Ollama reads a registry only at the root of a host, the one a model's name starts with. A repository therefore answers Ollama on a host the installation binds to it (`endpoints.<name>.hostRoots` of the installation's values). **Set up client** names that host, or says that none is bound yet and shows no command.
+
+![Set up client of an Ollama repository bound to a host: the server's key, the pull and the push](../shots/setup-ollama.light.png)
+
+Ollama sends no token: it signs each request with the key of the Ollama server. Register that server's public key once under **User settings › Ollama keys**; a private repository and every push need it, a public repository needs none to pull. The key is the server process's, not the key of the person who types `ollama`:
+
+| Ollama runs as | The public key |
+|---|---|
+| the Linux service | `/usr/share/ollama/.ollama/id_ed25519.pub` |
+| the macOS app | `~/.ollama/id_ed25519.pub` |
+| Windows | `C:\Users\<username>\.ollama\id_ed25519.pub` |
+| the container image | `/root/.ollama/id_ed25519.pub` |
+
+**Add Ollama key** takes the line of that file; its comment becomes the description unless you write your own. Only `ssh-ed25519` keys are taken. A key acts with your rights, expires as a personal access token does and is revoked on the same page.
+
+```sh
+# example: the host ollama.nordwind-logistik.de
+ollama pull ollama.nordwind-logistik.de/team/llama3.2:3b
+ollama cp llama3.2:3b ollama.nordwind-logistik.de/team/llama3.2:3b
+ollama push ollama.nordwind-logistik.de/team/llama3.2:3b
+```
+
+When the bound host resolves to a private address, Ollama reads a model's files from it only through a proxy: **Set up client** then shows how the server gets `HTTPS_PROXY`.
+
+## A remote's own key
+
+A remote signs its requests to the upstream with a key of its own, as Ollama does. Its **Details** tab shows the public key with a copy button and says where to add it: at `https://ollama.com/settings/keys` for the library, under **User settings › Ollama keys** at another Quader. Hugging Face takes no such key.
+
+## A model's page
+
+A tag's page opens on the tab **Model** (**Models** for a model list): the parameters, the quantisation, the format and the architecture, then the template, the system prompt, the parameters as a table and the licence. A text longer than 256 KiB is cut and links its download. A model list shows its children by runner and format.
+
+| Tab | What it shows |
+|---|---|
+| **Model** | the facts and the texts of the model's layers |
+| **Details** | the capabilities, the context length, the families, the minimum Ollama version; the manifest's digest with a copy button; each layer's media type and size, its digest behind a button |
+| **Files** | the manifest and each layer by its role, with its size |
+
+Both read only what the repository stored, never the upstream.

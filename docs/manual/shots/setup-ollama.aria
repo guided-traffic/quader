@@ -1,0 +1,49 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/models-ollama":
+  - /url: /ui/projects/platform/repositories/models-ollama
+- text: Ollama Local
+- textbox "Client address": ollama.nordwind-logistik.de
+- button "Copy client address"
+- paragraph:
+  - text: "Ollama sends no token: it signs with the Ollama server's key, which you register once under"
+  - link "User settings, Ollama keys":
+    - /url: /ui/user-settings/ollama-keys
+  - text: .
+- region "Configure":
+  - heading "Configure" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "# A private repository and every push need the Ollama server's key: add # the line this prints under User settings, Ollama keys, once per server. $ cat /usr/share/ollama/.ollama/id_ed25519.pub # Linux service $ cat ~/.ollama/id_ed25519.pub # macOS # Windows: C:\\Users\\<username>\\.ollama\\id_ed25519.pub"
+- region "Install":
+  - heading "Install" [level=2]
+  - paragraph:
+    - text: Pulls the model by its name on this repository's host; without a tag, Ollama pulls
+    - code: latest
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ ollama pull ollama.nordwind-logistik.de/team/llama3.2:3b
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Names a model of the Ollama server on this repository's host, then pushes it. Replace the marked names.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ ollama cp llama3.2:3b ollama.nordwind-logistik.de/team/llama3.2:3b $ ollama push ollama.nordwind-logistik.de/team/llama3.2:3b
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What this repository is" [level=3]:
+    - button "What this repository is"
+  - heading "Name the registry's host in a model's name" [level=3]:
+    - button "Name the registry's host in a model's name"
+  - heading "Register the Ollama server's key" [level=3]:
+    - button "Register the Ollama server's key"
+  - heading "Pull a model" [level=3]:
+    - button "Pull a model"
+  - heading "Push a model" [level=3]:
+    - button "Push a model"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

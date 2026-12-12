@@ -113,6 +113,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-terraform', screen: 'setup-terraform-bound', kind: 'power', state: 'terraform', region: 'main quader-client-setup' },
   // A Hugging Face remote's upstream as it is created: the Hub, the optional token and the largest file in Upstream details (R-HF-014),
   // which sits below the further hosts and the cache periods, so the picture is taller than the default.
+  { id: 'setup-ollama', screen: 'setup-ollama-local', kind: 'power', state: 'bound', region: 'main quader-client-setup' },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
   // Its one more: the key rotation of a Terraform repository with a next key that has three versions left to sign. The seed generates
   // the primary key per run, so its fingerprint and key ID are masked.

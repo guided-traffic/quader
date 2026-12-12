@@ -145,6 +145,7 @@ export interface DocPages {
     | 'create-a-repository'
     | 'limits'
     | 'the-model-card';
+  'formats/ollama': 'a-models-page' | 'a-remotes-own-key' | 'configure-the-client';
   'formats/files':
     | 'browse'
     | 'publish-a-file-only-its-address-opens'
