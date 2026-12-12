@@ -14207,10 +14207,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-26 questions on [spec/formats/helm.md](spec/formats/helm.md).
+28 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 26 questions</summary>
+<summary>Q-HELM: 28 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14240,6 +14240,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-24](spec/formats/helm.md#q-helm-24--the-setup-snippets-read-the-token-from-standard-input) | The setup snippets read the token from standard input | Decided by the development agent on 2026-12-12 | (a) `helm repo add --password-stdin`; `curl --config -`; the plugin reads what `helm repo add` stored | — |
 | [Q-HELM-25](spec/formats/helm.md#q-helm-25--one-e2e-set-of-three-cases-on-the-runners-helm-and-the-pinned-plugin) | One e2e set of three cases, on the runner's Helm and the pinned plugin | Decided by the development agent on 2026-12-12 | (a) Three cases, one per client's difference: install through a virtual with `--verify`, `cm-push`, `dependency update` | — |
 | [Q-HELM-26](spec/formats/helm.md#q-helm-26--chartyaml-is-read-as-helm-reads-yaml) | `Chart.yaml` is read as Helm reads YAML | Decided by the development agent on 2026-12-12 | (a) Helm's reading reproduced over the YAML module's node tree: YAML 1.1's scalars, a number's text as Helm makes it, keys without regard to case, aliases and merge keys within a budget of 100,000 nodes | — |
+| [Q-HELM-29](spec/formats/helm.md#q-helm-29--a-removal-needs-no-removallocker) | A removal needs no `RemovalLocker` | Decided by the development agent on 2026-12-12 | (a) No `RemovalLocker`; the order of the hooks' locks and the read after the lock | — |
+| [Q-HELM-30](spec/formats/helm.md#q-helm-30--the-indexs-etag-is-its-keys-for-a-full-reader-and-the-keys-with-the-bodys-for-any-other) | The index's ETag is its key's for a full reader, and the key's with the body's for any other | Decided by the development agent on 2026-12-12 | (a) A full reader gets the cached rendition and an ETag of its key alone, so a `304` costs the revision's query; any other caller renders on every request with the ETag of the key and the body's digest | — |
 
 </details>
 

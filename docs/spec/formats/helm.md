@@ -1,7 +1,7 @@
 # Helm chart repositories
 
 Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), and the
-format with the class local and its upload (HELM-2), which serves a chart's archive but not yet the index. Every requirement names the package of
+format with the class local, its upload (HELM-2), its index, provenance files and removal (HELM-3). Every requirement names the package of
 [helm-plan.md](../../projektplan/plans/helm-plan.md) that builds it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
@@ -75,8 +75,9 @@ Status: **Partly built** (HELM-2: [format.go](../../../internal/formats/helm/for
 `local` and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `noPackageDocument`, `pinsAndClaims`,
 `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion's error shape and `DataPort`; `ItemsRestorer`, `RawDeployer` and
 `ScreenPublisher`; `helm` among `FormatName` and `LocalFormatName` of the API; unit `TestR_API_079_…`'s row and the kit
-`TestR_HELM_001_Conformance`; the classes remote and virtual with their rows HELM-4 to HELM-6, `clients` HELM-8, `RemovalLocker`,
-`Deprecator`, `VersionLiner` and `DependencyRanges` HELM-3 and HELM-7).
+`TestR_HELM_001_Conformance`; HELM-3: the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
+the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them; the rest
+HELM-4 to HELM-8: the classes remote and virtual with their rows, `clients`, `Deprecator`, `VersionLiner` and `DependencyRanges`).
 
 The format `helm` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `pypi`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -105,9 +106,9 @@ descriptor; `GET /api/v1/formats` returns it:
 | Bastion facts | error shape `npm` (`{"error": "<detail>"}`); no route read with a body | R-HELM-023 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's index replaced |
 
-- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `Deprecator`,
-  `VersionLiner` and `DependencyRanges`; on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`, `ProbeHinter`, `NameServer`
-  and `DocumentNamedArtifacts` in the form HELM-P1 gives it ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570). It
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Deprecator`, `VersionLiner` and
+  `DependencyRanges`, and no `RemovalLocker` (Q-HELM-29); on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`,
+  `ProbeHinter`, `NameServer` and `DocumentNamedArtifacts` in the form HELM-P1 gives it ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570). It
   implements no `VulnerabilityAdapter` (R-HELM-022) and no `Yanker`: Helm has no yank.
 - **Two flavors of Helm charts, two formats.** A chart pushed with `helm push` to an `oci://` address is an OCI artifact of the format
   `oci`, shown as a chart (R-OCI-042); a chart in a chart repository (`index.yaml`) is this format's. A user of the first runs
@@ -130,8 +131,8 @@ Priority: **P1** · Covers: PKG-HELM-003
 
 Status: **Partly built** (HELM-2: [routes.go](../../../internal/formats/helm/routes.go) declares the six routes; the upload, an archive of
 a local repository (R-HELM-008), the error shape with the Basic challenge, `404` and `405`; integration
-`TestR_HELM_009_TheChartRepositoryAPI`; `index.yaml`, a provenance file, `api/prov` and the removal answer `501` in the error shape until
-HELM-3).
+`TestR_HELM_009_TheChartRepositoryAPI`; HELM-3: `index.yaml`, a provenance file, `api/prov` and the removal of a local repository; the
+rest HELM-4 to HELM-6: the routes of the remote and the virtual class).
 
 The routes below `/api/helm/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -178,10 +179,10 @@ Acceptance criteria:
 ### R-HELM-004 · Versions are SemVer as Helm reads them
 Priority: **P1** · Covers: PKG-HELM-010
 
-Status: **Partly built** (HELM-1: `Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
+Status: **Built** (HELM-1: `Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
 [version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; HELM-2: `SortKey`, the version row keyed by
 the canonical form and the `409` of a second spelling, unit `TestR_HELM_004_TheSortKeyOrdersAsCompare` and
-`TestR_HELM_010_AVersionIsPublishedOnce`; the index's order HELM-3).
+`TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: the index's order, unit `TestR_HELM_006_TheIndexOfALocalRepository`).
 
 - **Read by Helm's library.** A version is what `semver.NewVersion` of [Masterminds/semver](https://github.com/Masterminds/semver) v3
   accepts, as Helm's validation and `helm repo index` read it: SemVer 2, a leading `v`, and a missing minor or patch (`v1.22.0-beta.0`,
@@ -240,10 +241,12 @@ Acceptance criteria:
 ### R-HELM-006 · The index of a local repository, computed from its rows
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-006, PKG-HELM-007, PKG-HELM-008
 
-Status: **Partly built** (HELM-1: the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
+Status: **Built** (HELM-1: the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
 [index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; HELM-2: the repository's revision
-`helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); the
-rendering from rows, the filter and the headers HELM-3).
+`helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); HELM-3:
+the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsAllowed` in batches of
+whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/handlers_local.go)); unit `TestR_HELM_006_*`, integration
+`TestR_HELM_006_TheIndexOfALocalRepository`).
 
 - **Computed, never stored** (Q-HELM-5): `index.yaml` is rendered from the live version rows of the repository at the request, as
   R-ARCH-012 asks of package metadata. After a publish or a delete has returned, the next request on any replica sees it. There is no
@@ -251,8 +254,9 @@ rendering from rows, the filter and the headers HELM-3).
 - **The repository's revision**: every commit, removal and restore that changes the repository's versions raises a revision the format
   keeps per repository in the same transaction (`helm_index_revisions.revision`, which a restore raises as every revision column). The
   rendering is kept in the rendition cache (R-ARCH-012, `RenditionKey` of [host.go](../../../internal/formats/host.go) [V]) under the
-  revision, the endpoint, the base URL and the caller's compiled read of the repository's paths (most callers read all); a request reads
-  the revision with one indexed query, so no replica serves an index older than the last commit. Commits to one repository wait on that
+  revision, the endpoint, the base URL and the repository's settings for a caller who reads the whole repository; a caller whose read
+  depends on the chart gets a rendering of its own on every request (Q-HELM-30, H-3321). A request reads the revision with one indexed
+  query, so no replica serves an index older than the last commit. Commits to one repository wait on that
   row in turn (H-3307). A rendering above an eighth of
   `cache.rendition_bytes` is not kept and is rendered again (H-3303).
 - **What it holds**: `apiVersion: v1`; `entries` with one list per chart, its versions in the order of R-HELM-004, each entry as R-HELM-007;
@@ -264,7 +268,8 @@ rendering from rows, the filter and the headers HELM-3).
   bytes, not 16 times them.
 - **Filtered by the caller**: an entry whose archive path the caller may not read (R-AUTHZ-005, hidden existence R-AUTHZ-016) is left out.
 - **Headers**: `Content-Type: application/yaml` (RFC 9512), `Cache-Control: private, max-age=0, must-revalidate`, a strong `ETag` of the
-  rendition's key and `Last-Modified` the revision's time; a matching `If-None-Match` answers `304` (clients other than Helm send it [I]).
+  rendition's key (with the body's digest for a caller whose read depends on the chart, Q-HELM-30) and `Last-Modified` the revision's
+  time; a matching `If-None-Match` answers `304` (clients other than Helm send it [I]).
 
 ```yaml
 apiVersion: v1
@@ -298,7 +303,8 @@ Acceptance criteria:
 ### R-HELM-007 · An entry: digest, created, deprecated, dependencies, kubeVersion
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-008
 
-Status: **Not built** (package HELM-3).
+Status: **Built** (HELM-3: `entryOf` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go) from the stored facts;
+`deprecated` is the chart's own until the platform's deprecation, R-HELM-012's HELM-7 part, sets it too).
 
 - An entry holds the fields of the archive's `Chart.yaml` that Helm's index knows (`apiVersion`, `name`, `version` as written,
   `appVersion`, `description`, `type`, `kubeVersion`, `home`, `icon`, `condition`, `tags`, `sources`, `keywords`, `maintainers`,
@@ -315,9 +321,10 @@ Acceptance criteria: R-HELM-006's unit and integration cases; the e2e set instal
 ### R-HELM-008 · An archive and its provenance file
 Priority: **P1** · Covers: PKG-HELM-003
 
-Status: **Partly built** (HELM-2: an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
+Status: **Built** (HELM-2: an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
 cases and integration `TestR_HELM_009_TheChartRepositoryAPI`, built ahead of HELM-3 because the kit's checks 21 and 25 judge a read the
-format serves; the provenance file HELM-3).
+format serves; HELM-3: the provenance file, `handleProv`, unit `TestR_HELM_023_AProvenanceFile`, integration
+`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`).
 
 - An archive is served with `Content-Type: application/gzip`, `Content-Length`, a strong `ETag` and `Cache-Control: private,
   max-age=31536000, immutable`; `Range` and conditional requests as every stored file (R-STOR-015).
@@ -334,9 +341,10 @@ Acceptance criteria:
 ### R-HELM-009 · Upload through the chart repository API
 Priority: **P1** · Covers: PKG-HELM-004
 
-Status: **Partly built** (HELM-2: `POST api/charts` with the form and the raw body, the checks and the answers of
+Status: **Built** (HELM-2: `POST api/charts` with the form and the raw body, the checks and the answers of
 [upload.go](../../../internal/formats/helm/upload.go); unit `TestR_HELM_009_*`, integration `TestR_HELM_009_TheChartRepositoryAPI`; the
-field `prov` and `POST api/prov`, which answer `501` until then, HELM-3 with R-HELM-023).
+HELM-3: the field `prov` and `POST api/prov` ([upload_prov.go](../../../internal/formats/helm/upload_prov.go)), unit
+`TestR_HELM_023_AProvenanceFile`).
 
 Helm has no command that uploads to a chart repository: `helm push` speaks only OCI. CI pipelines upload with the push plugin `helm
 cm-push` or with `curl`, both against ChartMuseum's API, which Quader serves for this (Q-HELM-9):
@@ -359,9 +367,10 @@ Acceptance criteria:
 ### R-HELM-010 · A version is published once
 Priority: **P1** · Covers: PKG-HELM-009
 
-Status: **Partly built** (HELM-2: a version once, in the trash and after a delete by its tombstone in `helm_versions`, checked before the
+Status: **Built** (HELM-2: a version once, in the trash and after a delete by its tombstone in `helm_versions`, checked before the
 commit and again in `OnCommit` behind the repository's revision row ([hooks.go](../../../internal/formats/helm/hooks.go)); unit and
-integration `TestR_HELM_010_AVersionIsPublishedOnce`; a provenance file once HELM-3).
+integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a provenance file once, `409 helm_provenance_exists`, unit
+`TestR_HELM_023_AProvenanceFile`).
 
 - A chart version (its canonical form, R-HELM-004) is published once (Q-HELM-10). A second upload answers `409` `{"error": "<name>
   <version> is published; a published chart version is never replaced"}`, with or without `?force`, for every caller, the holder of
@@ -381,8 +390,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-004
 
 Status: **Partly built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
-`TestR_HELM_011_ADeployThroughFilesIsTheUpload`, integration `TestR_HELM_010_AVersionIsPublishedOnce`; a `PUT` of a `.prov` HELM-3, the
-screen's upload HELM-8).
+`TestR_HELM_011_ADeployThroughFilesIsTheUpload`, integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a `PUT` of a `.prov`, unit
+`TestR_HELM_023_AProvenanceFile`; the rest HELM-8: the screen's upload).
 
 - `PUT /files/<p>/<r>/charts/<name>/<archive>` (`RawDeployer`, R-STOR-007) runs the checks of R-HELM-009; a `PUT` of `<archive>.prov`
   beside a held archive runs R-HELM-023's. A `PUT` to any other path answers `400` with the path the archive belongs at.
@@ -395,7 +404,9 @@ Acceptance criteria:
 ### R-HELM-012 · Deleting and deprecating a version
 Priority: **P1** · Covers: PKG-HELM-005
 
-Status: **Not built** (packages HELM-3, HELM-7).
+Status: **Partly built** (HELM-3: `DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
+permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_TheIndexOfALocalRepository` and
+`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; the rest HELM-7: deprecation).
 
 - `DELETE <repo>api/charts/<name>/<version>` (ChartMuseum's) and the platform's delete of the version or its folder remove the archive and
   its `.prov` together (`ItemsEvent.Cascade`); a delete of the `.prov` alone removes only it. The caller needs `delete` (R-AUTHZ-006). The
@@ -647,7 +658,7 @@ Acceptance criteria:
 ### R-HELM-022 · Advisories, the Kubernetes runtime, dependencies, images, cleanup and malware
 Priority: **P1** · Covers: PKG-HELM-025
 
-Status: **Not built** (package HELM-7).
+Status: **Partly built** (HELM-3: the malware row of R-MAL-016; the rest HELM-7).
 
 - **Advisories**: none. OSV names no ecosystem of Helm charts [I], and a chart's vulnerabilities are its images'. A version's grade is N/A,
   with the runtime beside it, as an OCI chart's (R-OCI-042).
@@ -676,7 +687,12 @@ Acceptance criteria:
 ### R-HELM-023 · Provenance, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package HELM-3).
+Status: **Built** (HELM-3: [provenance/](../../../internal/formats/helm/provenance/provenance.go),
+[signatures.go](../../../internal/formats/helm/signatures.go), [bastion.go](../../../internal/formats/helm/bastion.go); unit
+`TestR_HELM_023_*`, the kit, integration `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` with the fixture of
+[testdata/](../../../test/integration/helmlocal/testdata/gen.go): an archive of 211 bytes and its `.prov` of 556 bytes). A provenance file
+taken alone (`api/prov`, `PUT …/<archive>.prov`) is joined to its version in `OnCommit`; one in the trash stays beside its archive until
+the trash's own cascade exists (H-3320).
 
 - **A provenance file** is an OpenPGP cleartext-signed message: the chart's `Chart.yaml`, then `files:` with `<archive>: sha256:<hex>`
   ([V-live] a file `helm package --sign` wrote with an Ed25519 key, which `helm verify` accepted). On upload Quader reads the text within
@@ -693,7 +709,7 @@ Status: **Not built** (package HELM-3).
 Acceptance criteria:
 
 - Kit: checks 12, 18, 19, 21 and 25 over the format's facts and declaration. Integration (`helmlocal`): a `.prov` of the committed
-  fixture (559 bytes, for an archive of 307 bytes) is stored and verified with the fixture's public key; one naming another digest `400`.
+  fixture (556 bytes, for an archive of 211 bytes) is stored and verified with the fixture's public key; one naming another digest `400`.
 
 ## Tests
 
@@ -1078,6 +1094,37 @@ differ where a chart is written loosely: `version: 1.10` is `1.1` to Helm, and `
 
 **Choice:** (a). **Applied in the spec:** R-HELM-005.
 
+### Q-HELM-29 · A removal needs no `RemovalLocker`
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+The plan listed `RemovalLocker` for HELM-3. Every hook of the format takes the package row first and the repository's revision row last;
+a removal deletes item rows and then takes the package row in `OnItemsRemoved`. An upload of an archive or a `.prov` inserts a new item
+row, which no removal waits on, and then takes the package row, so no two transactions wait on each other in a circle; a `.prov` whose
+version a removal took meanwhile reads the version's row after the lock and is refused.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No `RemovalLocker`; the order of the hooks' locks and the read after the lock (chosen) | Nothing to build; the order holds for every road a removal takes | A future writer that locks an existing item row before the package row would need it |
+| (b) `LockRemoval` takes the package row before the item rows | The order OCI uses | A lock and a query per removal that protect nothing today |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-001.
+
+### Q-HELM-30 · The index's ETag is its key's for a full reader, and the key's with the body's for any other
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+R-HELM-006 keyed the rendering by the caller's compiled read. The read scope says whether a caller reads the whole repository
+(`ReadAll`) but gives no fingerprint of a narrower read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A full reader gets the cached rendition and an ETag of its key alone, so a `304` costs the revision's query; any other caller renders on every request with the ETag of the key and the body's digest (chosen) | Most callers read all and pay one query for a `304`; a narrower caller's validator moves only with what it sees | A narrower caller renders every time (H-3321) |
+| (b) A fingerprint of the compiled read in the key | A narrower caller is cached too | The read scope has no fingerprint; one built here could disagree with the decision point |
+| (c) The body's digest for every caller | One path | Every `304` renders the whole index |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-006.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1102,8 +1149,8 @@ chart name someone published upstream. A manual claim of the name (R-REPO-023) c
 
 ### H-3303 · A large local index is rendered whole after every change, on every replica
 
-Component: the local index (R-HELM-006). Subject: a repository of many versions. Dormant until HELM-3 lands. Each commit changes the
-revision, and the first request after it on each replica, per endpoint and compiled read, renders every version; an index above an eighth
+Component: the local index (R-HELM-006). Subject: a repository of many versions. Live since HELM-3. Each commit changes the
+revision, and the first request after it on each replica, per endpoint, renders every version; an index above an eighth
 of `cache.rendition_bytes` (32 MiB of the default 256 MiB) is rendered for every request. What makes it real: a repository of tens of
 thousands of versions with frequent uploads.
 
@@ -1128,6 +1175,20 @@ manifest it would create. What makes it real: a malicious chart that the scanner
 
 ### H-3307 · Commits to one Helm repository wait on its index revision
 
-Component: the local class (R-HELM-006, Q-HELM-5). Subject: concurrent uploads and deletes in one repository. Dormant until HELM-3 lands.
+Component: the local class (R-HELM-006, Q-HELM-5). Subject: concurrent uploads and deletes in one repository. Live since HELM-2.
 Each commit raises the repository's revision in its transaction, so commits to one repository serialize on that row until each commits.
 What makes it real: many pipelines publishing to one repository at the same second; an upload's transaction lasts milliseconds [I].
+
+### H-3320 · A chart archive in the trash leaves its provenance file served
+
+Component: the local class (R-HELM-012). Subject: an archive moved to the trash on its own, through the items API or `/files/`. Live
+since HELM-3. The cascade of `ItemsEvent` removes permanently, so `OnItemsRemoved` takes the `.prov` only on a permanent removal, as PyPI
+keeps a wheel's metadata; the trashed version leaves the index, and its `.prov` is still served to a reader of its path. What makes it
+real: a caller who reads the `.prov` of a version in the trash, which holds a signed text and the archive's digest and no chart. The
+trash's own cascade (R-STOR-022) closes it.
+
+### H-3321 · A reader whose grant depends on the chart renders the whole index on every request
+
+Component: the local index (R-HELM-006, Q-HELM-30). Subject: a caller with path or package patterns. Live since HELM-3. Such a caller's
+index is not kept in the rendition cache, so each request, a `304` included, reads every live row and decides each archive's path. What
+makes it real: CI jobs with narrow grants polling a repository of many versions.
