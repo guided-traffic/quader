@@ -13,3 +13,4 @@ record of what was built is in the git history of the former `promt.md` and in t
 | [full-c-audit.md](full-c-audit.md) | FULL.md block C against `main` of 2026-12-06: the global features kept for later |
 | [generic-plan.md](generic-plan.md) | FULL.md F1, the generic format's remote and virtual class: specified, nine packages: GN-P2 landed, GN-P1 in work; no owner question open |
 | [pypi-plan.md](pypi-plan.md) | FULL.md F2, PyPI in the three classes: specified, twelve packages, building; PEP 740 attestations kept and verified (the owner, 2026-12-12), their packages to be specified |
+| [helm-plan.md](helm-plan.md) | FULL.md F3, Helm chart repositories in the three classes: specified, eleven packages, none in work; no owner question (the index's bound is the development agent's choice, Q-HELM-14) |

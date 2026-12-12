@@ -1974,8 +1974,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-OCI-018
 
 The owner's decision of 2026-11-25 ([Q-OCI-275](#q-oci-275--a-helm-chart-in-an-oci-repository-shows-its-facts-its-readme-and-its-values-read-only)):
-a Helm chart an OCI repository holds is shown as a chart, read-only, with Helm's commands. There is no Helm repository format (no
-`index.yaml`), and a chart is stored, served and removed as every OCI artifact is.
+a Helm chart an OCI repository holds is shown as a chart, read-only, with Helm's commands. A chart is stored, served and removed as every
+OCI artifact is; the index-based flavor (`index.yaml`, `helm repo add`) is the format `helm` ([helm.md](helm.md) R-HELM-001, not built),
+whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI-2030).
 
 - **What a chart is.** A manifest whose config is of the media type `application/vnd.cncf.helm.config.v1+json` and whose layer is the
   chart's package (`application/vnd.cncf.helm.chart.content.v1.tar+gzip`), as `helm push` writes it. Its kind is `helm-chart`, the word

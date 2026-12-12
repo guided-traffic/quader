@@ -15343,6 +15343,26 @@ enters it, and an addition keeps the version (R-ARCH-025, as Q-ARCH-1176's `Redi
 **Choice:** (a). Neither changes the meaning of a method of the contract, so `ContractVersion` stays 23 (R-ARCH-025);
 `internal/formats/testdata/contract.txt` changes with each package. **Applied in the spec:** R-ARCH-008 (the rows, with PY-P1 and PY-P2); [ADR-416](../decisions.md#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document).
 
+### Q-ARCH-1195 · The reader of a chart archive is one leaf that the OCI and Helm formats import
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package HELM-P2 of [helm-plan.md](../projektplan/plans/helm-plan.md)).
+
+Context: the format `oci` reads a chart archive's README and `values.yaml` through `internal/formats/oci/chart` (R-OCI-042, the bounded
+tar walk over `internal/formats/untrusted`) [V]. The format `helm` reads the same archives and their `Chart.yaml`
+([formats/helm.md](formats/helm.md) R-HELM-005). A format imports only `formatAllowed()` and its own subpackages, never a sibling's
+([imports.go](../../internal/archtest/imports.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it (chosen) | One reader of one untrusted archive form, its bounds and its link rule in one place; a fix reaches both | A leaf in the formats' allowed list that only two formats use |
+| (b) A copy in the Helm format | No move | Two walks of the same archive that drift apart, each a parser of untrusted input |
+| (c) An exception that lets `oci` import `helm`'s reader | No new leaf | The first import between two formats; removing one format would break the other |
+
+**Choice:** (a). The leaf knows no format: it reads a gzip-compressed tar with one top directory and names no route, row or descriptor.
+**Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-001, R-HELM-005; [formats/oci.md](formats/oci.md) R-OCI-042 (the
+package's new path, with HELM-P2).
+
 ## What this does not cover
 
 

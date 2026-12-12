@@ -48,11 +48,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      Python's end of life; the default sync of osv.dev now also fetches `PyPI/all.zip`, 38.7 MB on 2026-12-12 against npm's 224 MB)
      and PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
      landed on 2026-12-12; PY-5 (the virtual) and PY-7 (the screens and the setup) **in work** since 2026-12-12; PY-8 (the mirror)
-     takes the next free slot after the attestations' planner. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     takes the next free slot. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
-     their requirements and packages are specified by a planner in the next free slot, on the platform's signatures (rules.md §5).
-   - **F3 · Helm charts (index-based repositories):** the spec page and the plan **in work** since 2026-12-12 (a planner), so that
-     its builders can start when F2's slots free.
+     their requirements and packages, on the platform's signatures (rules.md §5), **in work** since 2026-12-12 (a planner).
+   - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
+     packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
+     ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
+     F2 frees, HELM-P2 and HELM-1 first (they depend on nothing).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound

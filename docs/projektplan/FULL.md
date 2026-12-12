@@ -158,7 +158,7 @@ this block (owner, 2026-11-28). The other orders follow the
 - ⚪ E2E tests: install and publish with pip, Twine, Poetry and uv through local, remote and virtual repositories
 
 ### F3 · Helm charts (index-based repositories)
-- ⚪ Spec page `formats/helm.md`
+- 🟢 Spec page `formats/helm.md` (specified on 2026-12-12, [helm-plan.md](plans/helm-plan.md))
 - ⚪ Local, remote, virtual; merged `index.yaml`
 - ⚪ Integration tests
 - ⚪ E2E tests: `helm repo add`, `helm push`, `helm install` through local, remote and virtual repositories

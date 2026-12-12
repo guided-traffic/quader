@@ -2930,6 +2930,10 @@ Priority: **MVP** · Covers: RMT-004
 | `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011) | yes |
 | `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014) | |
 | `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org`, no credential (the files of every project, [formats/pypi.md](formats/pypi.md) R-PYPI-014) | yes |
+| `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com`, no credential (the archives are release assets, [formats/helm.md](formats/helm.md) R-HELM-014; not built, HELM-5) | yes |
+| `helm` | `jetstack` | Jetstack (cert-manager) | `https://charts.jetstack.io/` | none | |
+| `helm` | `argo` | Argo | `https://argoproj.github.io/argo-helm/` | none | |
+| `helm` | `grafana` | Grafana | `https://grafana.github.io/helm-charts/` | `github.com`, no credential | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -4591,17 +4595,23 @@ Priority: **MVP** · Covers: quader-only
   the path from the package identity the document was fetched for (name or ID, version, file name),
   never from the path of the upstream URL, and ignores and counts an entry that names another
   package. A document of package A can therefore neither create nor replace the mapping of an
-  artifact of package B.
-- **An artifact whose address only its package's document names**
-  ([Q-REPO-552](#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document)): a
+  artifact of package B. A repository's one document that names the artifacts of every package (a Helm chart repository's
+  `index.yaml`) records the rows of the paths it names as their naming document, and no other (Q-REPO-570).
+- **An artifact whose address only a document names**
+  ([Q-REPO-552](#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document),
+  [Q-REPO-570](#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document)): a
   format whose upstream keeps files at paths no rule derives from the package identity (PyPI's
-  `files.pythonhosted.org/packages/<hash>/<file>`) says so for such a path (`DocumentNamedArtifacts`, [architecture.md](architecture.md)
-  R-ARCH-008). Its URL map row is then the only address: when the map holds none, the engine fills the package's document
-  (`PackageDocumentPath`) first, under the document's own period, negative cache and flight, and reads the map again; still none answers
-  `404` without an upstream request. The address the format derives from `url` is never asked for such a path.
-  Built (package PY-P1): `documentFirst` of [engine.go](../../internal/proxy/engine.go), before a client's fetch, a lost item's
-  refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go) refuses such a path without a row before
-  the format derives a request.
+  `files.pythonhosted.org/packages/<hash>/<file>`, a Helm index's archives on github.com) says so for such a path and names the document
+  that records its address (`DocumentNamedArtifacts`, [architecture.md](architecture.md) R-ARCH-008): its package's document (PyPI's
+  project page) or the repository's one document (Helm's `index.yaml`). Its URL map row is then the only address: when the map holds none,
+  the engine fills that document first, under the document's own period, negative cache and flight, and reads the map again; still none
+  answers `404` without an upstream request. The address the format derives from `url` is never asked for such a path, so its row is
+  kept even where it equals that address.
+  Built (package PY-P1) for a package's document: `documentFirst` of [engine.go](../../internal/proxy/engine.go), before a client's
+  fetch, a lost item's refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go) refuses such a path
+  without a row before the format derives a request. Not built (package HELM-P1 of [helm-plan.md](../projektplan/plans/helm-plan.md)):
+  the document the format names in place of `PackageDocumentPath`, the rows of a repository's document, and the row kept where it equals
+  the derived address (`recordMappings` of [metadata.go](../../internal/proxy/metadata.go) deletes such a row today [V]).
 - A recorded URL on a host that is neither the upstream origin nor in `extraHosts` MUST be refused
   with 502 `foreign_host_denied` without a request. A recorded URL that leaves an `https` upstream
   for `http` is refused with 502 `insecure_redirect`, as a redirect to `http` is (R-REPO-039,
@@ -12125,6 +12135,28 @@ package marked gone (`goneGate` of [engine.go](../../internal/proxy/engine.go)) 
 
 **Choice:** (a). **Applied in the spec:** R-REPO-043; [architecture.md](architecture.md) R-ARCH-008, Q-ARCH-1178;
 [formats/pypi.md](formats/pypi.md) R-PYPI-013.
+
+### Q-REPO-570 · The document that names an artifact may be the repository's one document
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package HELM-P1 of [helm-plan.md](../projektplan/plans/helm-plan.md)).
+
+Context: Q-REPO-552's rule fills a package's document (`PackageDocumentPath`) before an artifact the URL map does not name
+(`documentFirst` of [engine.go](../../internal/proxy/engine.go) [V]), and `recordMappings` of
+[metadata.go](../../internal/proxy/metadata.go) [V] keeps a row only for a path of the package the document was fetched for, and deletes
+a row equal to the address the format derives. A Helm chart repository has one `index.yaml` for every chart; its archives live wherever
+each entry says, on github.com's release assets for two of the four presets [V-live]. Its format answers no package document
+(`PackageDocumentPath` false, as Debian's), so the engine finds no document to fill and a row of the index belongs to no package.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `DocumentNamedArtifacts` names the document for a path (`NamingDocument(path) (doc, ok)` in place of `NamedByDocument(path) bool`); the engine fills that document first; a document records the rows of the paths it names; a row is kept where it equals the derived address (chosen) | One rule for a package's document and a repository's; PyPI's adapter returns its project page and changes nothing else; the foreign-host check, the flight and the negative cache stay the engine's | A change of a built optional interface and of `recordMappings` |
+| (b) The format answers `index.yaml` as every name's package document | No engine change | The shadowing check and the patterns read the package document (R-REPO-048, `inPackage`): every name would seem served |
+| (c) The format keeps the addresses in a table of its own and builds the request from it | No engine change | A second address book without R-REPO-043's checks; an archive asked before its index still has no address |
+
+**Choice:** (a). The contract keeps its version: the interface is optional and only PyPI implements it (R-ARCH-025). **Applied in the
+spec:** R-REPO-043; [architecture.md](architecture.md) R-ARCH-008 (the row, with HELM-P1); [formats/helm.md](formats/helm.md) R-HELM-013,
+Q-HELM-15.
 
 ## What this does not cover
 

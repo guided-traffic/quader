@@ -128,6 +128,6 @@ version of six wheels and an sdist, a yanked version and the three creation flow
 
 None open. The owner answered the one question of this plan on 2026-12-12: PEP 740 attestations are kept, verified against the
 publisher's identity and served, option (c) ([Q-PYPI-38](../../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)).
-Their requirements and packages (PY-10 on) are written by a planner in the next free slot, on the platform's signatures
+Their requirements and packages (PY-10 on) are being written by a planner (since 2026-12-12), on the platform's signatures
 ([signatures.md](../../spec/signatures.md) R-SIG-009, R-SIG-028's provenance of npm, R-SIG-037's trust anchors) as rules.md §5 asks;
 H-3251 stays open until they land.

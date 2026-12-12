@@ -11983,10 +11983,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-329 questions on [spec/architecture.md](spec/architecture.md).
+330 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 329 questions</summary>
+<summary>Q-ARCH: 330 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12319,6 +12319,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over) | A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over | Decided by the development agent on 2026-12-12 | (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 | [Q-ARCH-1176](spec/architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) | A format may keep a redirect within the upstream's origin as a document | Decided by the development agent on 2026-12-12 | (a) An optional interface names the variant; the engine follows redirects within the origin alone for it and takes a foreign redirect as the answer | — |
 | [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each an addition that keeps `ContractVersion` | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
+| [Q-ARCH-1195](spec/architecture.md#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import) | The reader of a chart archive is one leaf that the OCI and Helm formats import | Decided by the development agent on 2026-12-12 | (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it | — |
 
 </details>
 
@@ -14098,6 +14099,43 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
+### Q-HELM
+
+25 questions on [spec/formats/helm.md](spec/formats/helm.md).
+
+<details>
+<summary>Q-HELM: 25 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-HELM-1](spec/formats/helm.md#q-helm-1--a-format-of-its-own-at-apihelm-beside-the-oci-format) | A format of its own at `/api/helm/`, beside the OCI format | Decided by the development agent on 2026-12-12 | (a) The format `helm` at `/api/helm/<p>/<r>/`, the index at `index.yaml` below it; the OCI flavor stays the format `oci`'s, unchanged | — |
+| [Q-HELM-2](spec/formats/helm.md#q-helm-2--an-archive-lives-at-charts) | An archive lives at `charts/<name>/<archive>` | Decided by the development agent on 2026-12-12 | (a) `charts/<name>/<name>-<version>.tgz` and `.prov` beside | — |
+| [Q-HELM-3](spec/formats/helm.md#q-helm-3--a-name-is-case-sensitive-and-a-name-that-differs-only-by-case-is-refused) | A name is case-sensitive, and a name that differs only by case is refused | Decided by the development agent on 2026-12-12 | (a) The name as written is the identity; a second name equal but for case answers `409` | — |
+| [Q-HELM-4](spec/formats/helm.md#q-helm-4--versions-are-read-by-helms-library-one-version-per-canonical-form-build-metadata-kept) | Versions are read by Helm's library; one version per canonical form, build metadata kept | Decided by the development agent on 2026-12-12 | (a) Masterminds/semver v3 as Helm uses it; `v1.2.3` and `1.2.3` one version; `1.2.3+a` and `1.2.3+b` two; shown as written | — |
+| [Q-HELM-5](spec/formats/helm.md#q-helm-5--a-local-index-is-computed-from-the-rows-and-kept-per-revision) | A local index is computed from the rows and kept per revision | Decided by the development agent on 2026-12-12 | (a) Rendered at the request from rows, kept in the rendition cache under a revision the format raises in every commit's transaction | — |
+| [Q-HELM-6](spec/formats/helm.md#q-helm-6--every-archive-url-in-quaders-indexes-is-relative) | Every archive URL in Quader's indexes is relative | Decided by the development agent on 2026-12-12 | (a) `charts/<name>/<archive>`, relative to the index | — |
+| [Q-HELM-7](spec/formats/helm.md#q-helm-7--the-index-is-written-by-a-streaming-writer-of-block-yaml-with-json-quoted-strings) | The index is written by a streaming writer of block YAML with JSON-quoted strings | Decided by the development agent on 2026-12-12 | (a) A writer of a fixed shape: field names plain, every string and every chart name a JSON string literal | — |
+| [Q-HELM-8](spec/formats/helm.md#q-helm-8--the-index-names-the-repositorys-path-in-serverinfocontextpath) | The index names the repository's path in `serverInfo.contextPath` | Decided by the development agent on 2026-12-12 | (a) `contextPath` is the repository's path on the request's host | — |
+| [Q-HELM-9](spec/formats/helm.md#q-helm-9--uploads-through-chartmuseums-api-and-through-files) | Uploads through ChartMuseum's API and through `/files/` | Decided by the development agent on 2026-12-12 | (a) `POST api/charts` and `api/prov` (multipart or raw), and `PUT` through `/files/` with the same checks | — |
+| [Q-HELM-10](spec/formats/helm.md#q-helm-10--a-version-is-published-once-force-refused-a-tombstone-after-delete) | A version is published once; `?force` refused; a tombstone after delete | Decided by the development agent on 2026-12-12 | (a) Once, for everyone; `?force` answers `409`; a deleted version comes back with its own bytes only | — |
+| [Q-HELM-11](spec/formats/helm.md#q-helm-11--chartyaml-is-read-with-helms-validation-and-its-name-and-version-agree-with-the-file) | `Chart.yaml` is read with Helm's validation, and its name and version agree with the file | Decided by the development agent on 2026-12-12 | (a) Always: Helm's validation, the bounds, the file name; refused with `400` | — |
+| [Q-HELM-12](spec/formats/helm.md#q-helm-12--a-provenance-file-is-kept-beside-its-archive-and-is-a-publisher-signature-of-it) | A provenance file is kept beside its archive and is a publisher signature of it | Decided by the development agent on 2026-12-12 | (a) Stored at `<archive>.prov`, its named SHA-256 checked against the archive, declared to the platform as an OpenPGP publisher signature whose subject is the archive | — |
+| [Q-HELM-13](spec/formats/helm.md#q-helm-13--a-remotes-url-is-the-chart-repository-url-and-its-index-is-parsed-once-into-rows) | A remote's URL is the chart repository URL, and its index is parsed once into rows | Decided by the development agent on 2026-12-12 | (a) The URL `helm repo add` takes; the index parsed at its fill into one row per entry; every answer rendered from rows | — |
+| [Q-HELM-14](spec/formats/helm.md#q-helm-14--a-remote-reads-an-index-of-at-most-32-mib-its-parse-charged-to-the-memory-guard) | A remote reads an index of at most 32 MiB, its parse charged to the memory guard | Decided by the development agent on 2026-12-12 | (a) 32 MiB and 100,000 versions; the parse's work memory (20 times the bytes) charged before it starts | — |
+| [Q-HELM-15](spec/formats/helm.md#q-helm-15--a-remotes-archives-are-named-by-the-index-through-the-url-map) | A remote's archives are named by the index, through the URL map | Decided by the development agent on 2026-12-12 | (a) Every entry's archive URL and `.prov` URL are URL map rows; the engine fills `index.yaml` first for a path without one (chosen, HELM-P1) | — |
+| [Q-HELM-16](spec/formats/helm.md#q-helm-16--an-upstream-index-is-fresh-for-600-seconds) | An upstream index is fresh for 600 seconds | Decided by the development agent on 2026-12-12 | (a) 600 s, an unknown archive 1800 s | — |
+| [Q-HELM-17](spec/formats/helm.md#q-helm-17--the-presets-prometheus-community-jetstack-argo-and-grafana) | The presets: Prometheus Community, Jetstack, Argo and Grafana | Decided by the development agent on 2026-12-12 | (a). ingress-nginx's and Traefik's repositories were not read and are typed until a planner probes them, as Q-REPO-321 leaves what it did not verify. | — |
+| [Q-HELM-18](spec/formats/helm.md#q-helm-18--the-connection-test-reads-indexyaml-the-probe-is-a-head-of-an-archive) | The connection test reads `index.yaml`; the probe is a `HEAD` of an archive | Decided by the development agent on 2026-12-12 | (a) `probePath` `index.yaml`, 64 KiB read, a hint for a site; the probe a `HEAD` of an archive | — |
+| [Q-HELM-19](spec/formats/helm.md#q-helm-19--the-catalogue-looks-up-and-searches-the-stored-index) | The catalogue looks up and searches the stored index | Decided by the development agent on 2026-12-12 | (a) `Lookup` and `Search` over the rows of the remote's index | — |
+| [Q-HELM-20](spec/formats/helm.md#q-helm-20--the-shadowing-check-reads-the-rows-of-the-remotes-index) | The shadowing check reads the rows of the remote's index | Decided by the development agent on 2026-12-12 | (a) `NameServer` over the index rows, as Debian's | — |
+| [Q-HELM-21](spec/formats/helm.md#q-helm-21--a-virtual-index-takes-each-version-from-the-first-member-that-has-it) | A virtual index takes each version from the first member that has it | Decided by the development agent on 2026-12-12 | (a) Union of charts; per canonical version the first member's entry; claims first | — |
+| [Q-HELM-22](spec/formats/helm.md#q-helm-22--errors-are-error-) | Errors are `{"error": "<detail>"}` | Decided by the development agent on 2026-12-12 | (a) The shape `npm` of the catalog | — |
+| [Q-HELM-23](spec/formats/helm.md#q-helm-23--the-images-a-chart-names-its-annotation-shown-as-text-linked-to-nothing-yet) | The images a chart names: its annotation, shown as text, linked to nothing yet | Decided by the development agent on 2026-12-12 | (a) `artifacthub.io/images` read at the upload, bounded, shown as text | — |
+| [Q-HELM-24](spec/formats/helm.md#q-helm-24--the-setup-snippets-read-the-token-from-standard-input) | The setup snippets read the token from standard input | Decided by the development agent on 2026-12-12 | (a) `helm repo add --password-stdin`; `curl --config -`; the plugin reads what `helm repo add` stored | — |
+| [Q-HELM-25](spec/formats/helm.md#q-helm-25--one-e2e-set-of-three-cases-on-the-runners-helm-and-the-pinned-plugin) | One e2e set of three cases, on the runner's Helm and the pinned plugin | Decided by the development agent on 2026-12-12 | (a) Three cases, one per client's difference: install through a virtual with `--verify`, `cm-push`, `dependency update` | — |
+
+</details>
+
 ### Q-HF
 
 33 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
@@ -15039,10 +15077,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-274 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+275 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 274 questions</summary>
+<summary>Q-REPO: 275 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15320,6 +15358,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url) | The upstream test of a format without package names can try one file below the URL | Decided by the development agent on 2026-12-12 | (a) An optional `path` of the test, a file below the URL | — |
 | [Q-REPO-549](spec/repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405) | Every format's write to a virtual repository without a deploy target answers 405 | Decided by the development agent on 2026-12-12 | (a) Every format answers 405 `no_deploy_target` | — |
 | [Q-REPO-552](spec/repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document) | An artifact whose upstream address only its package's document names is fetched after that document | Decided by the development agent on 2026-12-12 | (a) The format names such paths; with no map row the engine fills the package's document first, then reads the map | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
+| [Q-REPO-570](spec/repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document) | The document that names an artifact may be the repository's one document | Decided by the development agent on 2026-12-12 | (a) `DocumentNamedArtifacts` names the document for a path (`NamingDocument(path) (doc, ok)` in place of `NamedByDocument(path) bool`); the engine fills that document first; a document records the rows of the paths it names; a row is kept where it equals the derived address | — |
 
 </details>
 
@@ -16017,10 +16056,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1008 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1010 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1008 questions</summary>
+<summary>Q-UI: 1010 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17032,6 +17071,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2019](spec/api-and-ui.md#q-ui-2019--the-versions-page-offers-the-yank-where-the-format-list-says-the-format-yanks) | The version's page offers the yank where the format list says the format yanks | Decided by the development agent on 2026-12-12 | (a) A member `yanks` of the format list, `Yanker` of the format | — |
 | [Q-UI-2020](spec/api-and-ui.md#q-ui-2020--the-member-pickers-lists-grow-the-page-and-its-buttons-stick-beside-them) | The member picker's lists grow the page, and its buttons stick beside them | Decided by the development agent on 2026-12-12 (GN-4) | (a) Every list grows the page; beside each other, the buttons stick at the top of the view while the lists scroll past; under 40 rem of the picker's width the lists stand one under the other with the buttons in a row between them | — |
 | [Q-UI-2021](spec/api-and-ui.md#q-ui-2021--the-tab-downloads-of-a-remote-without-package-names-holds-the-queue-alone) | The tab Downloads of a remote without package names holds the queue alone | Decided by the development agent on 2026-12-12 (GN-4) | (a) The tab with the queue alone: its sentence names the background fetches and the failed ones, the column **File**, the filters by state and failure class, **Retry**; no syncs, no bulks, neither read | — |
+| [Q-UI-2030](spec/api-and-ui.md#q-ui-2030--a-helm-charts-version-page-shows-the-same-chart-blocks-whichever-format-stores-it) | A Helm chart's version page shows the same chart blocks, whichever format stores it | Decided by the development agent on 2026-12-12 | (a) The Helm format's view data carries the chart's facts and files in the shape the OCI chart's blocks read; the page shows the same blocks, plus **Images** and **Provenance** | — |
+| [Q-UI-2031](spec/api-and-ui.md#q-ui-2031--new-helm-repository-points-to-the-oci-repository-for-charts-at-an-oci-address) | New Helm repository points to the OCI repository for charts at an `oci://` address | Decided by the development agent on 2026-12-12 | (a) **New Helm repository** creates the chart repository, with one line under the title: "For charts at an oci:// address, create an OCI repository", a link to **New OCI repository** | — |
 
 </details>
 

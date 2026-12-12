@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 862 specified, 1,377 open. 1,601 spec requirements:
-885 cover catalog features, 716 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 879 specified, 1,360 open. 1,625 spec requirements:
+907 cover catalog features, 718 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -51,7 +51,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [NuGet](#nuget-pkg-nuget) | `PKG-NUGET` | 56 | 35 of 35 | 42 | 14 |
 | [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 33 | 19 |
 | [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 17 | 3 |
-| [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 0 | 25 |
+| [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
 | [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 0 | 39 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
 | [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 0 | 16 |
@@ -1999,38 +1999,38 @@ Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by prior
 
 ## Helm chart format (PKG-HELM)
 
-Catalog page: [formats/helm.md](../features/formats/helm.md) · specified by priority: P1 0 of 18 · P2 0 of 6 · Later 0 of 1
+Catalog page: [formats/helm.md](../features/formats/helm.md) · specified by priority: P1 13 of 18 · P2 3 of 6 · Later 1 of 1
 
 <details>
-<summary>25 features: 0 specified, 25 open</summary>
+<summary>25 features: 17 specified, 8 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-HELM-001 | Two flavors of Helm repositories | P1 | open | – |
-| PKG-HELM-002 | Supported Helm client versions | P1 | open | – |
-| PKG-HELM-003 | Chart repository protocol | P1 | open | – |
-| PKG-HELM-004 | Deploying charts to an index-based repository | P1 | open | – |
-| PKG-HELM-005 | Automatic index calculation for local repositories | P1 | open | – |
-| PKG-HELM-006 | Recalculate the chart index | P1 | open | – |
-| PKG-HELM-007 | Partial re-indexing | P2 | open | – |
-| PKG-HELM-008 | Relative chart URLs in the index | P1 | open | – |
-| PKG-HELM-009 | Prevent duplicate chart paths | P1 | open | – |
-| PKG-HELM-010 | Enforce chart name, version and SemVer | P1 | open | – |
-| PKG-HELM-011 | Proxying an index-based chart repository | P1 | open | – |
-| PKG-HELM-012 | Charts base URL | P1 | open | – |
+| PKG-HELM-001 | Two flavors of Helm repositories | P1 | specified | [R-HELM-001](../spec/formats/helm.md) |
+| PKG-HELM-002 | Supported Helm client versions | P1 | specified | [R-HELM-019](../spec/formats/helm.md) |
+| PKG-HELM-003 | Chart repository protocol | P1 | specified | [R-HELM-002](../spec/formats/helm.md), [R-HELM-008](../spec/formats/helm.md) |
+| PKG-HELM-004 | Deploying charts to an index-based repository | P1 | specified | [R-HELM-009](../spec/formats/helm.md), [R-HELM-011](../spec/formats/helm.md) |
+| PKG-HELM-005 | Automatic index calculation for local repositories | P1 | specified | [R-HELM-006](../spec/formats/helm.md), [R-HELM-007](../spec/formats/helm.md), [R-HELM-012](../spec/formats/helm.md) |
+| PKG-HELM-006 | Recalculate the chart index | P1 | specified | [R-HELM-006](../spec/formats/helm.md) |
+| PKG-HELM-007 | Partial re-indexing | P2 | specified | [R-HELM-006](../spec/formats/helm.md) |
+| PKG-HELM-008 | Relative chart URLs in the index | P1 | specified | [R-HELM-006](../spec/formats/helm.md), [R-HELM-007](../spec/formats/helm.md) |
+| PKG-HELM-009 | Prevent duplicate chart paths | P1 | specified | [R-HELM-005](../spec/formats/helm.md), [R-HELM-010](../spec/formats/helm.md) |
+| PKG-HELM-010 | Enforce chart name, version and SemVer | P1 | specified | [R-HELM-003](../spec/formats/helm.md), [R-HELM-004](../spec/formats/helm.md), [R-HELM-005](../spec/formats/helm.md) |
+| PKG-HELM-011 | Proxying an index-based chart repository | P1 | specified | [R-HELM-013](../spec/formats/helm.md), [R-HELM-014](../spec/formats/helm.md), [R-HELM-015](../spec/formats/helm.md), [R-HELM-016](../spec/formats/helm.md) |
+| PKG-HELM-012 | Charts base URL | P1 | specified | [R-HELM-013](../spec/formats/helm.md) |
 | PKG-HELM-013 | External dependency rewrite | P2 | open | – |
-| PKG-HELM-014 | Merged index in virtual repositories | P1 | open | – |
+| PKG-HELM-014 | Merged index in virtual repositories | P1 | specified | [R-HELM-017](../spec/formats/helm.md), [R-HELM-018](../spec/formats/helm.md) |
 | PKG-HELM-015 | Member selection by namespace in virtual repositories | P2 | open | – |
-| PKG-HELM-016 | Chart information views | P2 | open | – |
+| PKG-HELM-016 | Chart information views | P2 | specified | [R-HELM-021](../spec/formats/helm.md) |
 | PKG-HELM-017 | Helm-via-OCI repositories | P1 | open | – |
 | PKG-HELM-018 | Pushing and pulling charts over OCI | P1 | open | – |
 | PKG-HELM-019 | Helm-via-OCI repository settings | P1 | open | – |
 | PKG-HELM-020 | Container access method applies to chart registries | P1 | open | – |
 | PKG-HELM-021 | Generic content and list handling in Helm-via-OCI repositories | P2 | open | – |
 | PKG-HELM-022 | Promoting charts stored as OCI | P1 | open | – |
-| PKG-HELM-023 | Build metadata for charts through a companion CLI | P2 | open | – |
-| PKG-HELM-024 | Client setup instructions | P1 | open | – |
-| PKG-HELM-025 | Chart scanning | Later | open | – |
+| PKG-HELM-023 | Build metadata for charts through a companion CLI | P2 | specified | [R-HELM-019](../spec/formats/helm.md) |
+| PKG-HELM-024 | Client setup instructions | P1 | specified | [R-HELM-020](../spec/formats/helm.md) |
+| PKG-HELM-025 | Chart scanning | Later | specified | [R-HELM-022](../spec/formats/helm.md) |
 
 </details>
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>716 requirements</summary>
+<summary>718 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3366,6 +3366,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-GENERIC-019 | Checksum files beside a file | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-033 | Remote: private addresses only with an administrator's flag | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-032 | Test suites and their cost | P1 | [formats/generic.md](../spec/formats/generic.md) |
+| R-HELM-023 | Provenance, receipt attestations and the Bastion | P1 | [formats/helm.md](../spec/formats/helm.md) |
+| R-HELM-024 | Test suites and their cost | P1 | [formats/helm.md](../spec/formats/helm.md) |
 | R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-016 | Limits for untrusted content | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-017 | Test suites | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |

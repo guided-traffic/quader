@@ -38896,6 +38896,40 @@ the file's path (R-CUR-011).
 **Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031;
 [remote-curation.md](remote-curation.md) R-CUR-018.
 
+### Q-UI-2030 · A Helm chart's version page shows the same chart blocks, whichever format stores it
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package HELM-8 of [helm-plan.md](../projektplan/plans/helm-plan.md)).
+
+Context: an OCI repository's chart shows the blocks **Chart**, **Maintainers**, the dependencies, the README and **Values**
+([formats/oci.md](formats/oci.md) R-OCI-042; `chartOf` of `web/src/app/views/packages/image-facts.ts`, `package-version-view.html`) [V].
+A chart in a Helm repository has the same `Chart.yaml`, README and values ([formats/helm.md](formats/helm.md) R-HELM-005).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Helm format's view data carries the chart's facts and files in the shape the OCI chart's blocks read; the page shows the same blocks, plus **Images** and **Provenance** (chosen) | A person sees a chart as a chart, whichever flavor; one set of blocks to render and test | The view data of two formats held to one shape by a web unit test |
+| (b) A page of its own for the Helm format | Free to differ | Two pages for one thing; the README and values blocks built twice |
+| (c) The generic version page with the files list | Exists | No facts, no README, no values: the plain user sees an archive name |
+
+**Choice:** (a). **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-021.
+
+### Q-UI-2031 · New Helm repository points to the OCI repository for charts at an `oci://` address
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package HELM-8).
+
+Context: Helm's charts come in two flavors that two formats serve ([formats/helm.md](formats/helm.md) R-HELM-001): a chart repository
+(`helm repo add`) is a Helm repository, a chart pushed with `helm push` is an OCI repository's. A person who asks for "a Helm repository"
+may mean either.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **New Helm repository** creates the chart repository, with one line under the title: "For charts at an oci:// address, create an OCI repository", a link to **New OCI repository** (chosen) | The title names the thing (CLAUDE.md); one sentence answers the question before a wrong repository exists | A line on a form |
+| (b) A choice of flavor as the first step of **New Helm repository** | Both in one place | A step in the plain path, and an OCI repository created from a Helm form |
+| (c) Nothing | Simplest | A user who pushes with `helm push` creates a repository that cannot take it |
+
+**Choice:** (a). **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-014, R-HELM-021.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
