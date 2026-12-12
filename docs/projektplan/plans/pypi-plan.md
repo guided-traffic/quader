@@ -1,6 +1,6 @@
 # PyPI F2 · the local, remote and virtual class
 
-> **State (2026-12-12):** in work since 2026-12-12: PY-P7, PY-10; PY-1, PY-P1, PY-2, PY-P2, PY-P3, PY-3, PY-6, PY-4, PY-8, PY-5, PY-14, PY-7, PY-9, PY-16, PY-15 and PY-P5 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
+> **State (2026-12-12):** in work since 2026-12-12: PY-10; PY-1, PY-P1, PY-2, PY-P2, PY-P3, PY-3, PY-6, PY-4, PY-8, PY-5, PY-14, PY-7, PY-9, PY-16, PY-15, PY-P5 and PY-P7 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
 > R-PYPI-025, Q-PYPI-1 to Q-PYPI-21, H-3250 to H-3253) and the platform work F2 needs on the owning pages: Q-REPO-552 and R-REPO-043, the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1178
 > ([architecture.md](../../spec/architecture.md)); Q-UI-2016, Q-UI-2017 and R-API-085 ([api-and-ui.md](../../spec/api-and-ui.md));
@@ -82,6 +82,7 @@ flowchart TB
 | PY-11 | The pages: `data-provenance` and `provenance`, absolute through `Host.Links`, `api-version` 1.3 in every class | R-PYPI-028, R-PYPI-007's line | `internal/formats/pypi/index/`, `handlers_local.go`, the goldens of the virtual's tests | unit `pypi/index`, goldens of a few hundred bytes, about 0.1 s; integration within PY-10's case | 0.5 | PY-10, PY-5 (its goldens carry the version) |
 | PY-12 | The remote: the map's provenance rows, the page's provenance at Quader's address, the fetch through the engine and `SignatureFetcher`, `Detect` over a stored provenance; R-SIG-026's row | R-PYPI-029 (remote) | `internal/formats/pypi/remote.go`, `handlers_remote.go`, `signatures_fetch.go` (new), `test/pypistub/stub.go`, `test/integration/pypiremote/provenance_test.go`, `docs/spec/signatures.md` (one row) | unit about 0.2 s; integration `pypiremote`, sampleproject's wheel and provenance (about 14 KB), about 2 s | 1.5 | PY-11 |
 | PY-13 | The virtual: a member's provenance at the virtual's address, served from that member | R-PYPI-029 (virtual) | `internal/formats/pypi/virtual.go`, `test/integration/pypivirtual/` | integration `pypivirtual`, about 1 s | 0.5 | PY-12, PY-5 |
+| PY-17 | From PY-P7's report (H-3318): a remote's npm provenance held to the package's repository: `repository` stored on `npm_remote_versions` when a package document fills (one migration, the next free number once PY-10's `00250` landed), `Publishers` reads it there; the gap H-3318 closed | R-SIG-084 (remote) | `internal/formats/npm/` (remote fill, `signatures.go`), `internal/formatdata/npm/`, a migration, `test/integration/npm/` | unit `npm`, milliseconds; integration `npm`, a remote's provenance held, about 1 s | 0.5 | PY-P7, PY-10 (the migration's number) |
 
 F2: 18.5 builder-days [I], and the attestations 10.5 more [I]. At most four builders, and no two at once in the same file:
 
@@ -100,7 +101,7 @@ The attestations, counted from the day they start, with PY-5 and PY-7 landed bef
 | Builder | Days 1 to 4 | Days 5 to 9 |
 |---|---|---|
 | 1 | PY-P4 (landed on 2026-12-12), then PY-P5 (landed on 2026-12-12) | PY-10 (in work since 2026-12-12), then PY-11 |
-| 2 | PY-P7 (in work since 2026-12-12) | — |
+| 2 | PY-P7 (landed on 2026-12-12), then PY-17 after PY-10 | — |
 | 3 | — | PY-12 (days 7 to 8), PY-13 (day 9) |
 | 4 | — | PY-P6 (day 7, after PY-10 and PY-7) |
 
