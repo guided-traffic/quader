@@ -129,7 +129,7 @@ describe('The details of the signatures (R-SIG-035)', () => {
     });
     const root = await report(repositoryReport({ signatures: [attestation] }), 'pypi');
     const entry = root.querySelector('[data-testid="signature-entry"]')!;
-    expect(text(entry.querySelector('.sig-kind')!)).toContain('Publisher attestation · PEP 740');
+    expect(text(entry.querySelector('.sig-kind')!)).toContain('Publish attestation · PEP 740');
     expect(text(entry.querySelector('.sig-sentence')!)).toBe('Signed by the workflow its publisher names. A trust anchor knows the signer.');
     const from = entry.querySelector('[data-testid="signature-published-from"]')!;
     expect(text(from.previousElementSibling!)).toBe('Published from');

@@ -71,7 +71,7 @@ describe('What the details say of a publisher statement (R-SIG-083)', () => {
   });
 
   it('R-SIG-083 the kind names PyPI\'s publish attestation and an SLSA provenance', () => {
-    expect(entryKind({ role: 'publisher', scheme: 'pep740' })).toBe('Publisher attestation · PEP 740');
+    expect(entryKind({ role: 'publisher', scheme: 'pep740' })).toBe('Publish attestation · PEP 740');
     expect(entryKind({ role: 'provenance', scheme: 'pep740', predicateType: 'https://slsa.dev/provenance/v1' })).toBe('Provenance attestation · SLSA');
     expect(entryKind({ role: 'provenance', scheme: 'sigstore-bundle', predicateType: 'https://slsa.dev/provenance/v1' })).toBe('Provenance attestation · SLSA');
     expect(entryKind({ role: 'provenance', scheme: 'sigstore-bundle' })).toBe('Provenance attestation');

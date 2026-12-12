@@ -5323,7 +5323,13 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   // The signatures at a version, an image and a file (R-SIG-035, R-SIG-024, R-SIG-010): what a plain user meets; the same for every kind.
-  { id: 'package-version-signatures', path: `${ver(P, manyVersionsPackage, signedVersions.public)}?tab=signatures`, kinds: ['plain'], walk: signatureVersions },
+  {
+    id: 'package-version-signatures',
+    path: `${ver(P, manyVersionsPackage, signedVersions.public)}?tab=signatures`,
+    kinds: ['plain'],
+    walk: signatureVersions,
+    de: true,
+  },
   { id: 'package-version-signatures-files', path: `${ver(P, manyVersionsPackage, signedVersions.public)}?tab=files`, kinds: ['plain'], tables: 'quader-data-table.version-files' },
   // The widest signature state in the files' table, **Signed** with "signer not trusted" after it (a blocked signer), beside the malware
   // scan's state and the download: the table keeps its form at 1,024 px (Q-UI-969, Q-UI-1002), and in German at 390 px the words

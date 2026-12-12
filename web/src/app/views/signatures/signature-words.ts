@@ -193,8 +193,9 @@ export function entryKind(
     case 'publisher': {
       const scheme = schemeWords(e);
       if (e.scheme === 'nuget-cms') return $localize`:@@sig.kind.author:Author signature · ${scheme}:scheme:`;
-      // PyPI's publish attestation (R-SIG-083): an attestation of the publisher, not a signature of the file alone.
-      if (e.scheme === 'pep740') return $localize`:@@sig.kind.publish-attestation:Publisher attestation · ${scheme}:scheme:`;
+      // PyPI's publish attestation (R-SIG-083), by PEP 740's word, as the kind the format declares: an attestation of the publish, not
+      // a signature of the file alone.
+      if (e.scheme === 'pep740') return $localize`:@@sig.kind.publish-attestation:Publish attestation · ${scheme}:scheme:`;
       return $localize`:@@sig.kind.publisher:Publisher signature · ${scheme}:scheme:`;
     }
     case 'provenance':
