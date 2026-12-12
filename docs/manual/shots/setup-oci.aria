@@ -11,6 +11,10 @@
   - option "Docker CLI (with Buildx)" [selected]
   - option "Podman"
   - option "Helm"
+  - option "Docker Model Runner (docker model)"
+  - option "modctl"
+  - option "KitOps (kit)"
+  - option "ORAS"
 - text: Install from
 - button "About Install from"
 - combobox "Install from":
