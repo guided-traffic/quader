@@ -513,6 +513,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	node test/e2e/ansibleclients/check-pins.mjs "$(E2E_ANSIBLECLIENTS_CORE217_IMAGE)" "$(E2E_ANSIBLECLIENTS_CORE217_VERSION)" "$(E2E_ANSIBLECLIENTS_CORE221_IMAGE)" "$(E2E_ANSIBLECLIENTS_CORE221_VERSION)" || fail=1; \
 	node test/e2e/terraformclients/check-pins.mjs || fail=1; \
 	node test/e2e/huggingfaceclients/check-pins.mjs || fail=1; \
+	node test/e2e/ollamaclients/check-pins.mjs || fail=1; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
 	echo "versions ok: go $$(go env GOVERSION), node $(NODE_VERSION), sqlc, oapi-codegen match their pins"
 
@@ -858,7 +859,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1080,6 +1081,18 @@ hf-stub-image: ## Build the counting Hugging Face Hub test upstream image (HF_ST
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< HF-3 hf-stub
 
+# >>> OL-6 ollama-stub
+# The counting Ollama test upstream and its CONNECT proxy (test/ollamastub, formats/ollama.md R-OLL-021). Edit only between the markers.
+OLLAMA_STUB_IMAGE ?= quader-e2e-ollamastub:$(DEV_TAG)
+.PHONY: ollama-stub-image
+ollama-stub-image: ## Build the counting Ollama test upstream image with its CONNECT proxy (OLLAMA_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/ollamastub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/ollamastub/ollamastub-linux-$(IMAGE_ARCH) ./test/ollamastub/cmd/ollamastub
+	$(FETCH) "the build of $(OLLAMA_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/ollamastub/Containerfile -t $(OLLAMA_STUB_IMAGE) .out/ollamastub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< OL-6 ollama-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1152,6 +1165,14 @@ terraform-clients-image: ## Build the three Terraform client images (Terraform 1
 huggingface-clients-image: ## Build the two Hugging Face client images (hf with hf_xet on its pinned Python image, llama.cpp's llama-cli of its pinned image, with the forwarder) into the local Docker; HUGGINGFACE_CLIENTS_IMAGE_PREFIX, default quader-e2e-huggingfaceclients-
 	test/e2e/huggingfaceclients/build.sh $(or $(HUGGINGFACE_CLIENTS_IMAGE_PREFIX),quader-e2e-huggingfaceclients-)
 # <<< HF-5 huggingface-clients-image
+
+# >>> OL-6 ollama-clients-image
+# The Ollama client image of the e2e set `ollama` (formats/ollama.md R-OLL-021, Q-OLL-16: `bin/ollama` of the pinned release on the pinned
+# Debian 13 slim image, test/e2e/ollamaclients, docs/developer/e2e.md#the-ollama-client). Edit only between the markers.
+.PHONY: ollama-clients-image
+ollama-clients-image: ## Build the Ollama client image (bin/ollama of the pinned release on Debian 13 slim) into the local Docker; OLLAMA_CLIENTS_IMAGE_PREFIX, default quader-e2e-ollamaclients-
+	test/e2e/ollamaclients/build.sh $(or $(OLLAMA_CLIENTS_IMAGE_PREFIX),quader-e2e-ollamaclients-)
+# <<< OL-6 ollama-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

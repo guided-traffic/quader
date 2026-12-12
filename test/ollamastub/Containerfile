@@ -1,0 +1,10 @@
+# The image of the counting Ollama test upstream and its CONNECT proxy (test/ollamastub/cmd/ollamastub): a static binary on the release
+# image's base, with its generated models compiled in. It is not the release image and is never pushed; `make ollama-stub-image` builds
+# it. The registry serves TLS only: a certificate (or -self-signed) must be given at start; the proxy listens on plain TCP.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY ollamastub-linux-${TARGETARCH} /ollamastub
+USER 65532:65532
+EXPOSE 8443 3128
+ENTRYPOINT ["/ollamastub"]

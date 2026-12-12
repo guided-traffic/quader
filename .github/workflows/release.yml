@@ -1528,6 +1528,7 @@ jobs:
       ansible: ${{ steps.decide.outputs.ansible }}
       terraform: ${{ steps.decide.outputs.terraform }}
       huggingface: ${{ steps.decide.outputs.huggingface }}
+      ollama: ${{ steps.decide.outputs.ollama }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
       screens: ${{ steps.decide.outputs.screens }}
@@ -1549,7 +1550,7 @@ jobs:
 
       # The rows of the job client-images (Q-ARCH-638): each set of clients images on each runner kind whose legs run. npm and NuGet
       # on the GitHub-hosted runners always, for e2e-ci, which runs on every push (and e2e-nuget, e2e-bastion and e2e-vuln there);
-      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform and Hugging Face there for their own legs. A leg runs unless its output says
+      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face and Ollama there for their own legs. A leg runs unless its output says
       # false, and so does its row; without a decision (a failed step) every row runs.
       - name: The clients images the legs need
         id: images
@@ -1561,6 +1562,7 @@ jobs:
           ANSIBLE: ${{ steps.decide.outputs.ansible }}
           TERRAFORM: ${{ steps.decide.outputs.terraform }}
           HUGGINGFACE: ${{ steps.decide.outputs.huggingface }}
+          OLLAMA: ${{ steps.decide.outputs.ollama }}
         run: |
           set -euo pipefail
           rows='{"images":"npm","runner":"ubuntu-24.04"},{"images":"nuget","runner":"ubuntu-24.04"}'
@@ -1570,6 +1572,7 @@ jobs:
           [ "$ANSIBLE" = false ] || rows="$rows"',{"images":"ansible","runner":"self-hosted"}'
           [ "$TERRAFORM" = false ] || rows="$rows"',{"images":"terraform","runner":"self-hosted"}'
           [ "$HUGGINGFACE" = false ] || rows="$rows"',{"images":"huggingface","runner":"self-hosted"}'
+          [ "$OLLAMA" = false ] || rows="$rows"',{"images":"ollama","runner":"self-hosted"}'
           echo "rows=[$rows]" >> "$GITHUB_OUTPUT"
           echo "clients images of this run: [$rows]"
 
@@ -2030,6 +2033,32 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< HF-5 e2e-huggingface
+
+  # >>> OL-6 e2e-ollama
+  # The Ollama acceptance suite (formats/ollama.md R-OLL-021) on a kind cluster: `ollama serve` of the pinned release in a client pod of the
+  # namespace quader-e2e-ollama, behind the CONNECT proxy of the counting Ollama test upstream (Q-OLL-15), against the default profile and
+  # three repositories on their bound hosts (docs/developer/e2e.md#the-ollama-tests). The leg ollama runs every TestR_OLL_021_... when the push
+  # changed Ollama's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-ollama of performance.yml). The job
+  # does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8123 is the first free one of both workflows.
+  e2e-ollama:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, e2e-scope]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.ollama == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: ollama
+            port: "8123"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: ollama
+      clients: ollama
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< OL-6 e2e-ollama
 
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
   # the real npm and .NET clients of the client pods against the issuer double (test/oidcstub), in the scatter profile
@@ -2808,7 +2837,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15

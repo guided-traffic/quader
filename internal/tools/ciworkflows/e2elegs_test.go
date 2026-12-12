@@ -18,7 +18,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -219,6 +219,8 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"a format's e2e test", map[string]string{"test/e2e/deb_local_test.go": "package e2e\n"}, []string{"deb"}},
 		{"a format's unit test", map[string]string{"internal/formats/oci/a_test.go": "package oci\n"}, nil},
 		{"an integration test of a format", map[string]string{"test/integration/ociremote/x_test.go": "package ociremote\n"}, nil},
+		{"the client of Ollama's request sequences, which only the integration tier imports", map[string]string{"test/ollamaclient/client.go": "package ollamaclient\n"}, nil},
+		{"the Ollama key's reader", map[string]string{"internal/auth/ollamakey/ollamakey.go": "package ollamakey\n"}, []string{"ollama"}},
 		{"a format's file in a shared package", map[string]string{"internal/config/nuget.go": "package config\n"}, []string{"nuget"}},
 		{"the forwarder of every client image", map[string]string{"test/e2e/clients/fwd/main.go": "package main\n"}, []string{"npm"}},
 		{"npm's client image", map[string]string{"test/e2e/clients/Dockerfile": "FROM scratch\n"}, []string{"npm"}},
@@ -664,11 +666,10 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; ollama's protocol is tested at the unit and kit tier until the set of its client exists
-// (formats/ollama.md R-OLL-021).
+// database, which no client fetches.
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "ollama": true}
+	without := map[string]bool{"generic": true, "clamav": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

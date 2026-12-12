@@ -1522,21 +1522,27 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Source |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
 Its leg and its nightly set are format-terraform's push leg, the leg of the same shape (7.1 to 8.7 minutes on `main` on 2026-12-11 [V]);
 locally the leg took 3.8 to 4.7 minutes. Its screens come with HF-4.
+
+The Ollama column (OL-6, 2026-12-12) is not in the mean either: its unit and kit seconds are measured on the development machine
+(`darwin/arm64`) [V], its integration seconds are the three areas' (`ollamaremote` 9 to 10 s, section 30; `ollamavirtual` 4 s, section 32;
+`ollamalocal` about 9 s, [ollama.md](ollama.md#tests)). Its leg and its nightly set are `e2e (huggingface)`'s, the leg of the same shape
+(7.2 to 8.6 minutes in five runs on `main` on 2026-12-11 and 12 [V]); locally the set's step took 34 to 38 s after a `make dev-up` of
+about 3.5 minutes ([section 33](#33-what-the-ollama-formats-e2e-leg-adds-ol-6-2026-12-12)). Its screens come with OL-5.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -1975,3 +1981,23 @@ sessions' runs, load average about 25) [V] unless marked [I].
 | Integration, `ollamavirtual` (shard d) | one test of five cases: a push through the virtual repository lands in the deploy target and is pulled back; the GGUF's `Location` on its host, read in parts; a model of the remote's upstream pulled; the shadowing check refuses a writer and admits a manager, the blobs linked from the remote; no deploy target refuses a push | the test 3.1 s, the package 4.1 s with its stack's start (120 s at load 72) | a model of 1 KiB, one of 256 B, the stub's model of 128 B and text layers of bytes | shard d gains about 4 s |
 
 The area is the format's own: with 25 formats it stays one area of about 4 s, and no other format's leg or set gains anything [I].
+
+## 33. What the Ollama format's e2e leg adds (OL-6, 2026-12-12)
+
+The format's leg, its client image, the Ollama test upstream and its CONNECT proxy in the cluster and the nightly's `format-ollama`.
+Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, at a load average of about 20 on
+20 cores, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats`, its paths, two push cases (the key's reader starts the leg; `test/ollamaclient`, which only the integration tier imports, starts none), `TestClientImagesASetWithoutTheForwarderDoesNotReadIt`, its minutes in the lanes | the new test 0.23 s; the package 22 to 25 s as before [V] | none | the job `unit tests`: under a second |
+| e2e, set `ollama` | `TestR_OLL_021_OllamaClient`, `TestR_OLL_021_PullPushPull` (a pull through the remote, `cp` and a push to the local repository, a pull through the virtual repository) | go test 5.7 and 5.3 s in two runs; the driver, the stub's image and start and the pod 18 to 19 s; the step 34 to 38 s [V] | one model of about 2 KB (a GGUF of 128 bytes, four text layers, a config, the manifest), pulled twice, pushed once | no other leg: `e2e (ollama)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the client image, the step | locally about 4 minutes (`make dev-up` about 3.5 minutes, the step 34 to 38 s) [V]; in CI about 9 min [I: `e2e (huggingface)`, 7.2 to 8.6 min on `main`] | the client image of 144 MB, never pushed | a push that changes the format: about 9 runner minutes [I] |
+| Client image | `quader-e2e-ollamaclients-ollama`: `bin/ollama` of the release's archive, checked against its SHA-256 pin | 67 s cold, 62 s of it the fetch stage (1.7 GB downloaded in about 40 s), 2 s warm [V]; in CI only when the key of the set `ollama` changes (a pin, the Dockerfile, the scripts it mounts; not the npm clients' forwarder, which the image does not carry) [I: 1 to 2 min, the download of 1.68 GB for `linux/amd64`] | 1.7 GB downloaded on a cache miss, 144 MB kept | the job `clients images`, row `ollama`: a lookup of about a minute on a hit (the `huggingface` row 0.75 to 1.1 min [V]), only on a run whose leg runs |
+| Test upstream image | `quader-e2e-ollamastub` with the proxy's `-proxy-to` | 2 to 6 s [V], built by `e2e.sh` in the leg | the stub's corpus, generated in code | `e2e (ollama)` only |
+| Nightly, `format-ollama` | the same leg in lane 2 after `format-huggingface` | 9 min [I] in `nightlyMinutes` | as above | lane 2: 150 to 159 minutes, still below lane 1's 260 |
+
+With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image; what the remote,
+the push and the virtual repository do between the client and the upstream is tested once, in process, in the format's three integration
+areas (sections 30 and 32). The image's cache miss costs a download of 1.7 GB, which is why its key leaves out the forwarder every other
+set's image carries.

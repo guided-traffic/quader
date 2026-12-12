@@ -54,7 +54,7 @@
 # Q-ARCH-431: the kind legs on the large class run in three lanes, so at most three large legs of this run are active at once
 # (one per worker node of the class: three nodes of 16 CPUs, a kind leg about 12 cores). Lane 1: e2e-npm (npm-ha, then ha-suite, ha-faults and ha-pooler; Q-HA-250),
 # then e2e-nuget (nuget-ha, drain-load-b, -c, -e, cold-crash). Lane 2: e2e (drain-roles, then failover), then npm-ha-soak, then e2e-edge, then e2e-drain-pooler,
-# then the formats' sets format-terraform and format-huggingface. Lane 3: e2e-vuln (its large leg vuln-pooler, the
+# then the formats' sets format-terraform, format-huggingface and format-ollama. Lane 3: e2e-vuln (its large leg vuln-pooler, the
 # GitHub-hosted legs are not in the lanes), then e2e-backup, e2e-oci, then the formats' sets format-oci, format-deb, format-ansible and
 # format-npm (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
 # every lane job are in nightlyMinutes of internal/tools/ciworkflows/lanes_test.go; format-nuget is GitHub-hosted and outside the
@@ -225,6 +225,7 @@ jobs:
           - {images: ansible, runner: self-hosted}
           - {images: terraform, runner: self-hosted}
           - {images: huggingface, runner: self-hosted}
+          - {images: ollama, runner: self-hosted}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -640,7 +641,7 @@ jobs:
   # needs the last job of each lane, which needs the rest of its lane (Q-ARCH-545); the GitHub-hosted legs share no node with it.
   latency:
     name: Latency
-    needs: [e2e-nuget, format-huggingface, format-npm]
+    needs: [e2e-nuget, format-ollama, format-npm]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',latency,')) }}
     runs-on: large
     timeout-minutes: 45
@@ -1930,6 +1931,30 @@ jobs:
       format: huggingface
       clients: huggingface
       nightly-job: format-huggingface
+      sets: ${{ inputs.sets }}
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+  # The Ollama set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (150 minutes,
+  # against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-huggingface, whatever its result. Its minutes in nightlyMinutes are
+  # format-huggingface's, the leg of the same shape, until a nightly writes its own.
+  format-ollama:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, format-huggingface]
+    if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',format-ollama,') || contains(format(',{0},', inputs.sets), ',ollama,')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: ollama
+            port: "8123"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: ollama
+      clients: ollama
+      nightly-job: format-ollama
       sets: ${{ inputs.sets }}
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}

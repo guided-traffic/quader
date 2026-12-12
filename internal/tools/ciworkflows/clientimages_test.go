@@ -214,6 +214,28 @@ func TestClientImagesTheKeyChangesWithTheInputsOnly(t *testing.T) {
 	differs("a new file of the build context", key(t, root))
 }
 
+// A set whose images carry no forwarder (Ollama's: its server reaches Quader through the test upstream's proxy) does not take the
+// forwarder into its key, so a change of the forwarder does not rebuild an image whose cache miss downloads the release's 1.7 GB.
+func TestClientImagesASetWithoutTheForwarderDoesNotReadIt(t *testing.T) {
+	t.Parallel()
+	root := clientTree(t)
+	write(t, filepath.Join(root, "test", "e2e", "ollamaclients", "Dockerfile"), "FROM scratch\n")
+	ollamaKey := func(fwd string) string {
+		t.Helper()
+		r := runClientImages(t, root, []string{"STUB_FWD=" + fwd}, "key", "ollama")
+		if r.status != 0 || !strings.HasPrefix(strings.TrimSpace(r.stdout), "e2e-clients-ollama-linux-") {
+			t.Fatalf("key ollama: status %d, %q:\n%s", r.status, r.stdout, r.stderr)
+		}
+		if strings.Contains(r.stderr, "client-images: forwarder ") {
+			t.Errorf("the key of the set ollama reads the forwarder:\n%s", r.stderr)
+		}
+		return strings.TrimSpace(r.stdout)
+	}
+	if ollamaKey("forwarder-1") != ollamaKey("forwarder-2") {
+		t.Error("another forwarder binary changed the key of the set ollama")
+	}
+}
+
 // The key does not depend on the commit or on where the checkout lies (Q-ARCH-595). Four pushes in a row of 2026-11-23 missed the
 // cache, and the legs of one nightly missed each other's entries: go build stamped the commit, its time and the main module's
 // pseudo-version into the forwarder, whose hash is an input of the key. Here the script runs with the real go, not the stub, in a

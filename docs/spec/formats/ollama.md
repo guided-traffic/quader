@@ -765,19 +765,27 @@ Acceptance criteria:
 ### R-OLL-021 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages OL-1 to OL-7).
+Status: **Built in part**: the unit, kit and integration tiers of OL-1 to OL-4; the e2e set `ollama` with the real `ollama serve`
+(OL-6): [ollama_test.go](../../../test/e2e/ollama_test.go), the image of [test/e2e/ollamaclients](../../../test/e2e/ollamaclients), the
+stub and its proxy in the cluster from [deploy/dev/ollamastub.yaml](../../../deploy/dev/ollamastub.yaml), the leg `e2e (ollama)` and the
+nightly's `format-ollama` ([e2e.md](../../developer/e2e.md#the-ollama-tests)). The renders are OL-5's.
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
 | Unit (`internal/formats/ollama`, `internal/formatdata/ollama`) | grammar, routes, the reader, hooks, the push sequences on the kit's memory host, probes, the setup data | recorded manifests of a few KB; blobs of bytes | 10 package seconds |
 | Kit | `formattest.Run` with the format's fixtures (checks 11, 18, 19, 22, 24) | fixtures | 0.1 |
 | Integration (`test/integration/ollamalocal`, `ollamaremote`, `ollamavirtual`, one shard) | R-OLL-006 to R-OLL-017 and R-OLL-020 against the stack and `test/ollamastub` in process | blobs of bytes to 8 KiB; declared sizes for the bounds | 35 |
-| e2e (`e2e (ollama)`) | `ollama pull` through a remote with `HTTPS_PROXY`, `ollama cp` and `ollama push` to a local repository with the pod's key registered, `ollama pull` of the pushed model through a virtual repository (Q-OLL-15) | a model of a 128-byte GGUF and three text layers | the set about 30 s; the leg about 10 minutes in CI and in the nightly |
+| e2e (`e2e (ollama)`) | `ollama pull` through a remote with `HTTPS_PROXY`, `ollama cp` and `ollama push` to a local repository with the pod's key registered, `ollama pull` of the pushed model through a virtual repository (Q-OLL-15) | a model of a 128-byte GGUF, four text layers and a config, about 2 KB with its manifest | the set 5.3 to 5.7 s and its step 34 to 38 s [V, locally]; the leg about 9 minutes in CI and in the nightly |
 | Renders | the creation forms, the model's version page, the setup, the user's Ollama keys | one model with a list | 16 tests |
 
 Every behaviour is tested once at the cheapest tier: the protocol sequences that no stock client sends in CI (the tensor push, a list,
 the parts after a revocation) are recorded sequences in the integration tier; the e2e set is the one place the real client meets the
 handshake, the grant and the public-address rule.
+
+What the set showed of Ollama 0.40.22 [V-e2e]: the server keeps a pulled manifest's bytes as a blob of their digest, names that blob in
+the manifest it writes for the model, and pushes those bytes unchanged, so a pushed model's tag is the pulled manifest; a push of six
+blobs signs twelve token requests, one of the scope `pull` and one of `push` per blob; and the first push of a name to a local member of a
+virtual repository over a remote sends the shadowing check's probe of the name's `latest` upstream (R-REPO-048).
 
 ## Test plan
 
@@ -1010,7 +1018,8 @@ Context: the cluster's Quader resolves to a private address, so Ollama reads a G
 | (b) As (a), with `--insecure` instead of a proxy | As (a) | No proxy | `--insecure` makes the registry `http://`, a path no installation uses |
 | (c) As (a), and `ollama run` of a real small model | Proves loading | 271 MB for `smollm2:135m`, CPU minutes; the digest check already proves the bytes |
 
-**Choice:** (a). **Applied in the spec:** R-OLL-021.
+**Choice:** (a). **Applied in the spec:** R-OLL-021. Built (OL-6): the proxy is the test upstream's, which opens every tunnel at the
+cluster's edge; the set took 5.3 to 5.7 s, not the 30 s estimated.
 
 ### Q-OLL-16 · The client image carries the release's `ollama` binary alone
 
@@ -1023,6 +1032,11 @@ Status: **Decided by the development agent** on 2026-12-11 — selected from the
 | (c) The `ollama/ollama` image | Nothing to build | GPU libraries of gigabytes in a leg that runs no model |
 
 **Choice:** (a); the builder measures (b) and takes it if its cache miss is cheaper. **Applied in the spec:** R-OLL-021.
+
+Measured on 2026-12-12 on the development machine (`linux/arm64`, a load average of 20 on 20 cores) [V]: (a) 67 s on a cold build
+cache, 62 s of it the fetch stage (the download of 1.7 GB about 40 s), 2 s warm, an image of 144 MB; (b) about 70 s of build steps (the
+Go build 50 s) plus the pull of the Go image, and a binary that names itself 0.0.0 unless the release's linker flags are repeated. A cache
+miss of (b) is not cheaper, so (a) stays.
 
 ### Q-OLL-17 · A tag is no ranked version: a model's tags are listed by their push
 

@@ -164,7 +164,8 @@ replay marks each such manifest the snapshot brought back:
 | `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`, `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest` | unit ([probe_test.go](../../internal/formats/ollama/probe_test.go), [virtual_test.go](../../internal/formats/ollama/virtual_test.go)) | recorded manifests of `test/ollamastub` |
 | `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, one of 256 B, the stub's model of 128 B |
 | `TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand` | integration `ollamalocal`, the same client, the replay handler and the data port in process | three models of 256 B GGUFs, two sharing config and GGUF |
+| `TestR_OLL_021_OllamaClient`, `TestR_OLL_021_PullPushPull` | e2e, set `ollama` ([ollama_test.go](../../test/e2e/ollama_test.go)): the real `ollama serve` of the pinned release behind the test upstream's CONNECT proxy, a remote, a local and a virtual repository on bound hosts ([e2e.md](e2e.md#the-ollama-tests)) | the stub's `library/smollm2:135m`: a GGUF of 128 B, four text layers and a config |
 
 The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 7.5 s (shard A); its tests
 of the bound host share one installation ([shared_test.go](../../test/integration/ollamalocal/shared_test.go)), each with names of its own.
-The e2e set comes with OL-6.
+The e2e set takes about 5 s (the whole step with the stub and the pod 34 to 38 s), its leg `e2e (ollama)` about 9 minutes in CI.

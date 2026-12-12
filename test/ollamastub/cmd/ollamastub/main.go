@@ -1,10 +1,11 @@
 // Command ollamastub runs the counting Ollama test upstream (package ollamastub) and its CONNECT proxy as a process or container:
 //
-//	ollamastub [serve] -listen :8443 -tls-cert f -tls-key f [-proxy-listen :3128] [-control-token-file f] [-hub-host h] [-r2-host h] …
+//	ollamastub [serve] -listen :8443 -tls-cert f -tls-key f [-proxy-listen :3128 [-proxy-to host:port]] [-control-token-file f] [-r2-host h] …
 //	ollamastub serve -self-signed ollama.localhost,r2.localhost,auth.localhost,hub.localhost,hfco.localhost,cdn.localhost,localhost,127.0.0.1 -ca-out ca.crt
 //
 // The registry answers over TLS only; it is every host name but the five others, and the certificate carries them all. The proxy listens
-// on plain TCP and answers CONNECT only.
+// on plain TCP and answers CONNECT only; -proxy-to dials every tunnel at one address instead of its target, as the e2e set's proxy reaches
+// the cluster's edge for host names the cluster's DNS does not know (deploy/dev/ollamastub.yaml).
 package main
 
 import (
@@ -14,11 +15,13 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/guided-traffic/quader/test/ollamastub"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -39,6 +42,7 @@ func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	listen := fs.String("listen", ":8443", "address to listen on (TLS)")
 	proxyListen := fs.String("proxy-listen", "", "address of the CONNECT proxy (plain TCP); empty: no proxy")
+	proxyTo := fs.String("proxy-to", "", "host:port the proxy dials for every CONNECT instead of its target; empty: the target")
 	certFile := fs.String("tls-cert", "", "PEM certificate file")
 	keyFile := fs.String("tls-key", "", "PEM key file")
 	selfSigned := fs.String("self-signed", "", "comma-separated host names and addresses: make a throwaway CA and certificate instead of -tls-cert")
@@ -55,6 +59,12 @@ func serve(args []string) error {
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	cfg.Logger = logger
+	if to := *proxyTo; to != "" {
+		cfg.ProxyDial = func(network, _ string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 10 * time.Second}
+			return d.Dial(network, to)
+		}
+	}
 	var err error
 	if cfg.ControlToken, err = readToken(*controlFile); err != nil {
 		return err

@@ -294,7 +294,8 @@ its tags as the label `quader.go-tags`; `deploy/dev/up.sh` builds the checkout's
 when its label lacks the tag, and refuses any other image without it. `TestR_MAL_033_TheReleaseBuildsTrustOnlyClamAVsKeys` keeps the tag
 out of build.yml, make build, the default of make image and the image Trivy scans.
 - **The clients images** of every set that starts client pods (the sets with `NPM_CLIENTS=1`, `NUGET_CLIENTS=1`, `OCI_CLIENTS=1`,
-  `APT_CLIENTS=1`, `ANSIBLE_CLIENTS=1`, `TERRAFORM_CLIENTS=1` or `HUGGINGFACE_CLIENTS=1` in [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh))
+  `APT_CLIENTS=1`, `ANSIBLE_CLIENTS=1`, `TERRAFORM_CLIENTS=1`, `HUGGINGFACE_CLIENTS=1` or `OLLAMA_CLIENTS=1` in
+  [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh))
   are built at most once per run, by the job
   `client-images` of the workflow (one row per set of images and runner kind), and loaded by every leg that needs them
   ([Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it)):
@@ -4749,6 +4750,90 @@ make e2e SET=huggingface               # every TestHuggingFace...
 `QUADER_E2E_HUGGINGFACE_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up
 huggingface` of `e2e.sh`). CI runs `huggingface` as the job `e2e (huggingface)` of Test and Release on every change that touches the
 format, and as `format-huggingface` in lane 2 of the nightly; it does not hold Semantic Release back.
+
+## The Ollama tests
+
+The Ollama format ([R-OLL-021](../spec/formats/ollama.md#r-oll-021--test-suites-and-their-cost),
+[Q-OLL-15](../spec/formats/ollama.md#q-oll-15--the-e2e-set-ollama-pull-ollama-cp-and-ollama-push-through-a-proxy-no-ollama-run)) has a set
+of its own, `ollama`, with the real `ollama serve` of the pinned release in a client pod. Ollama reads a registry only at the root of the
+host a model's name starts with, so each of the set's repositories is bound to a host of its own on 443: the dev values bind
+`ollama-remote.quader.localhost`, `ollama-local.quader.localhost` and `ollama-virtual.quader.localhost`, names of the default endpoint, to
+`e2e/ollama-remote`, `e2e/ollama-local` and `e2e/ollama-virtual` (the virtual one over the other two, the local one its deploy target).
+
+The remote's upstream is the counting Ollama test upstream [test/ollamastub](../../test/ollamastub), which `deploy/dev/e2e.sh` (marker
+`OL-6 ollama`, switch `QUADER_E2E_OLLAMASTUB=1` of the set) builds (`make ollama-stub-image`), loads into kind and starts from
+[deploy/dev/ollamastub.yaml](../../deploy/dev/ollamastub.yaml): the registry on `ollamastub.<ns>.svc` and the object store its blobs
+redirect to on `ollamastub-r2.<ns>.svc`, both on 443 with one certificate of the dev CA, and its CONNECT proxy on
+`ollamastub-proxy.<ns>.svc:3128`.
+
+Ollama reads a blob only from a public address unless its `HTTPS_PROXY` applies to the host
+([H-3110](../spec/formats/ollama.md#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull)), and the cluster's Quader is
+private. The pod's server therefore runs with `HTTPS_PROXY` at the stub's proxy, which opens every tunnel at the in-cluster edge
+(`-proxy-to`) whatever host the `CONNECT` names; the edge reads the bound host from the client's SNI. No name of `*.quader.localhost`
+resolves in the cluster and none needs to. The proxy counts each tunnel with its target, so a step proves which bound host the client
+reached, and that it reached no other.
+
+```mermaid
+flowchart LR
+  O["ollama serve<br/>(pod quader-e2e-ollama-ollama)"] -- "CONNECT ollama-*.quader.localhost:443" --> P["ollamastub-proxy:3128"]
+  P -- "every tunnel" --> E["edge (SNI)"]
+  E --> Q["Quader: e2e/ollama-remote, -local, -virtual"]
+  Q -- "remote: manifest, token, blobs" --> S["ollamastub, ollamastub-r2"]
+```
+
+### The Ollama client
+
+| Pin | Client | Image base |
+|---|---|---|
+| `E2E_OLLAMACLIENTS_VERSION` and its two `_SHA256_LINUX_*` | `ollama` 0.40.22 (the newest release on 2026-12-12) | `E2E_OLLAMACLIENTS_BASE_IMAGE` (Debian 13 slim by digest) |
+
+`make versions-check` runs [check-pins.mjs](../../test/e2e/ollamaclients/check-pins.mjs) (the forms of the pins, the build arguments
+without a default), and `TestR_OLL_021_OllamaClient` compares `ollama --version` with the pin.
+
+| Part | What it is |
+|---|---|
+| image | `make ollama-clients-image` runs [test/e2e/ollamaclients/build.sh](../../test/e2e/ollamaclients/build.sh): the [Dockerfile](../../test/e2e/ollamaclients/Dockerfile) downloads the release's `ollama-linux-<arch>.tar.zst` from GitHub once, checks it against its SHA-256 pin and keeps `bin/ollama` alone, as `quader-e2e-ollamaclients-ollama:dev` ([Q-OLL-16](../spec/formats/ollama.md#q-oll-16--the-client-image-carries-the-releases-ollama-binary-alone)). A test image, never pushed; nothing is downloaded when a test runs. 67 s cold on the development machine (`linux/arm64`), 62 s of it the download of 1.7 GB, 2 s warm; 144 MB |
+| what the image adds | the binary, a user of its own (UID 10001) and the entrypoint, which refuses to start without `SSL_CERT_FILE` and `HTTPS_PROXY` and runs `ollama serve`; the server makes its key `~/.ollama/id_ed25519` at its first start. No forwarder: the proxy is the reach |
+| trust | the pod's environment sets `SSL_CERT_FILE` to the mounted dev CA, which the server's Go TLS reads. Nothing is baked into the image |
+| pod | [deploy/dev/ollama-clients.yaml](../../deploy/dev/ollama-clients.yaml), rendered by `e2e.sh` (marker `OL-6 ollama`, `named_clients_up ollama`): the pod `quader-e2e-ollama-ollama` in the namespace `quader-e2e-ollama` (Pod Security `restricted`), on the control-plane node, no ServiceAccount token, no credential; `OLLAMA_NO_CLOUD=1`. The dev CA is the ConfigMap `quader-e2e-ollama-ca` |
+| tests | [ollama_test.go](../../test/e2e/ollama_test.go): `olTry` and `olMust` (a script through `kubectl exec`), `olStore` (every file below the server's models directory), `newOLEnv` (the repositories, alice's policy, the server's key registered as alice's Ollama key) |
+
+### The Ollama tests
+
+| Test | What it proves |
+|---|---|
+| `TestR_OLL_021_OllamaClient` | the pod runs the release its pin names, and the server has made its key |
+| `TestR_OLL_021_PullPushPull`, `R-OLL-007 R-OLL-012 …` | `ollama pull ollama-remote.quader.localhost/library/smollm2:135m` keeps the upstream's manifest byte for byte (Ollama stores it as a blob of its digest and names it in the manifest it writes for the model) and the config and every layer with the upstream's bytes; every tunnel went to the remote's bound host; the remote fetched the manifest from the registry and the blobs from the object store; the remote repository holds the manifest by its digest and each blob |
+| `…`, `R-OLL-006 R-OLL-008 R-OLL-009 …` | `ollama cp` to `ollama-local.quader.localhost/team/smollm2:135m` and `ollama push`: the handshake is signed with the server's key, which is alice's, so the tag item is created by `user:alice`; Ollama pushes the manifest it pulled unchanged (the tag item's SHA-256 is the upstream's manifest's), and the local repository holds each blob with its size and SHA-256; the one request upstream is the shadowing check's probe of `team/smollm2:latest`, answered 404 (R-REPO-048) |
+| `…`, `R-OLL-015 …` | after `ollama rm` of both models, whose store is then empty, `ollama pull ollama-virtual.quader.localhost/team/smollm2:135m` keeps the pushed manifest and the same blobs; every tunnel went to the virtual repository's host, and the upstream received nothing: the name is the local member's alone, so the virtual repository served it from there |
+
+Measured locally on `linux/arm64` on 2026-12-12 (`make e2e SET=ollama` on a fresh `make dev-up` of the worktree's own cluster, which
+took about 3.5 minutes, at a load average of 20 on 20 cores): the go test of the set 5.7 and 5.3 s in two runs: `TestR_OLL_021_OllamaClient`
+0.2 s, `TestR_OLL_021_PullPushPull` 5.0 and 4.7 s (the repositories, alice's token and key and the replicas' read 2.3 to 2.5 s; the pull through
+the remote 0.8 to 0.9 s, `cp` and the push 1.0 s, `rm` and the pull through the virtual repository 0.6 s). The driver, the stub's
+image and start and the pod before the tests 18 to 19 s; the whole step 34 to 38 s.
+Data: the stub's `library/smollm2:135m`, a GGUF of 128 bytes, four text layers of 38 to 183 bytes, a config of 560 bytes and the
+manifest of 1,115 bytes, about 2 KB in all, pulled twice and pushed once.
+
+What the remote, the push and the virtual repository do between the client and the upstream (the refusals, a list, a tensor model, the
+session bound, the parts after a revocation) is tested once, in process, at the integration tier
+([test/integration/ollamaremote](../../test/integration/ollamaremote), [ollamalocal](../../test/integration/ollamalocal),
+[ollamavirtual](../../test/integration/ollamavirtual)); the set shows only what the real client does: the handshake it signs, the parts it
+reads with the grant, the public-address rule its proxy passes, the manifest it writes back on a push.
+
+### Running the Ollama client
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=ollama-clients       # build the client image, start the pod, run TestR_OLL_021_OllamaClient (the pod stays up)
+make e2e SET=ollama-clients-down  # remove the pod and its namespace
+make ollama-clients-image         # only build the image into the local Docker
+make e2e SET=ollama               # the stub, the pod and every TestR_OLL_021_...
+```
+
+`QUADER_E2E_OLLAMA_CLIENTS_TARGET` (the proxy, `ollamastub-proxy.<ns>.svc.cluster.local:3128` by default) and
+`QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods. CI runs `ollama` as the job `e2e (ollama)` of Test and Release on
+every change that touches the format, and as `format-ollama` in lane 2 of the nightly; it does not hold Semantic Release back.
 
 ## The signed links' cases
 

@@ -6,7 +6,7 @@
 #   client-images.sh load <set> <tar> [<note>]   loads the images from <tar>; without a loadable tar fails with a sentence that names
 #                                                the images and, from <note> (the builder's <tar>.failure), the fetch that failed
 #
-# <set> is npm, nuget, oci, apt, ansible, terraform or huggingface: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
+# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface or ollama: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
 # into kind. In CI the composite .github/actions/client-images runs `key`, then in the job `clients images` of the run (one
 # matrix row per set and runner kind, Q-ARCH-638) a lookup of the cache and on a miss `build` and the save, and in every leg the
 # restore and `load`. No workflow step builds a clients image another way, and no leg builds one (tests of
@@ -42,7 +42,7 @@
 # Writes built=true (`build`) and key=... (`key`) to GITHUB_OUTPUT when that is set.
 set -euo pipefail
 
-usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface)" >&2; exit 2; }
+usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama)" >&2; exit 2; }
 [ "$#" -ge 2 ] || usage
 command="$1" set_name="$2"
 
@@ -59,7 +59,9 @@ case "$(uname -m)" in
   *) arch="$(uname -m)" ;;
 esac
 
-# The images of each set (the names deploy/dev/e2e.sh loads), its build context and the pins its build.sh reads.
+# The images of each set (the names deploy/dev/e2e.sh loads), its build context and the pins its build.sh reads; forwarder=no for a
+# set whose images carry no forwarder, so that a change of the forwarder does not rebuild them.
+forwarder=yes
 case "$set_name" in
   npm)
     dir=test/e2e/clients
@@ -108,6 +110,14 @@ case "$set_name" in
     pins=(E2E_HUGGINGFACECLIENTS_HF_IMAGE E2E_HUGGINGFACECLIENTS_HF_VERSION E2E_HUGGINGFACECLIENTS_LLAMACPP_IMAGE)
     scripts=(.github/scripts/fetch.sh)
     build() { "$repo_root/test/e2e/huggingfaceclients/build.sh" quader-e2e-huggingfaceclients-; } ;;
+  ollama)
+    dir=test/e2e/ollamaclients
+    images=("quader-e2e-ollamaclients-ollama:$tag")
+    pins=(E2E_OLLAMACLIENTS_BASE_IMAGE E2E_OLLAMACLIENTS_VERSION E2E_OLLAMACLIENTS_SHA256_LINUX_AMD64 E2E_OLLAMACLIENTS_SHA256_LINUX_ARM64)
+    scripts=(.github/scripts/apt-install.sh .github/scripts/fetch.sh)
+    # the server reaches Quader through the test upstream's proxy, not through a forwarder of its own
+    forwarder=no
+    build() { "$repo_root/test/e2e/ollamaclients/build.sh" quader-e2e-ollamaclients-; } ;;
   *) usage ;;
 esac
 
@@ -133,6 +143,7 @@ inputs() {
   for f in ${scripts[@]+"${scripts[@]}"}; do
     echo "file $f $(sha < "$repo_root/$f")"
   done
+  [ "$forwarder" = yes ] || return 0
   local tmp
   tmp="$(mktemp -d)"
   # The binary build.sh copies into the image, built as build.sh builds it but without the VCS stamp, which is metadata and not

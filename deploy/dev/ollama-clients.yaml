@@ -1,0 +1,74 @@
+# The client pod of the Ollama e2e set (formats/ollama.md R-OLL-021, Q-OLL-15, docs/developer/e2e.md#the-ollama-client): `ollama serve` of
+# the pinned release, the process that pulls and pushes, trusting the dev CA through SSL_CERT_FILE. It reaches the bound hosts of the set's
+# repositories (ollama-remote, ollama-local and ollama-virtual .quader.localhost, values-dev.yaml) only through the CONNECT proxy of the
+# test upstream that HTTPS_PROXY names, which dials the in-cluster edge: those names resolve nowhere in the cluster, and the proxy is what
+# lets Ollama read a blob from a host at a private address (H-3110). Its key, ~/.ollama/id_ed25519, is made at the server's first start;
+# the tests register its public half as an Ollama key of alice.
+#
+# The pod runs without privileges in a namespace of its own (deploy/dev/e2e.sh starts and deletes the format's client pods by their
+# namespace). No ServiceAccount token is mounted, and the pod carries no credential but the key of its server.
+#
+# deploy/dev/e2e.sh (marker OL-6 ollama) applies this file after replacing the variables below with sed; render() does not know them.
+# Nothing applies it but the e2e set that uses the client.
+#
+#   ${POD}         pod name: quader-e2e-ollama-ollama
+#   ${IMAGE}       the image built by test/e2e/ollamaclients/build.sh (quader-e2e-ollamaclients-ollama:<DEV_TAG>)
+#   ${TARGET}      host:port of the CONNECT proxy (QUADER_E2E_OLLAMA_CLIENTS_TARGET, default the Service ollamastub-proxy of the namespace
+#                  quader, port 3128)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-ollama
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-ollama
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-ollama-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The client runs on the control-plane node like the other client pods: a drain of a worker node never evicts it, and one copy of the
+  # image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: ollama
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      env:
+        # Go's crypto/x509 reads the file instead of the system's roots on Linux
+        - { name: SSL_CERT_FILE, value: /etc/quader-ca/ca.crt }
+        # every request of the server to an https:// host goes through the proxy; the CLI's to the server (http://127.0.0.1) does not
+        - { name: HTTPS_PROXY, value: "http://${TARGET}" }
+        # no cloud models and no web search: nothing of the server reaches ollama.com
+        - { name: OLLAMA_NO_CLOUD, value: "1" }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      # the server answers the CLI
+      readinessProbe:
+        exec: { command: ["ollama", "list"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-ollama-ca } }

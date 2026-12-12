@@ -119,6 +119,13 @@
 #   e2e.sh huggingface-clients  the smoke test of the Hugging Face client pods (every image runs the release its pin names, the CA is trusted,
 #                       the edge answers); builds the two images and starts the pods, which stay up
 #   e2e.sh huggingface-clients-down  removes the Hugging Face client pods and their namespace
+#   e2e.sh ollama       the Ollama acceptance tests (every TestR_OLL_021_...): the counting Ollama test upstream with its CONNECT proxy and one
+#                       client pod (`ollama serve` of the pinned release in the namespace quader-e2e-ollama, HTTPS_PROXY to the proxy); the
+#                       default profile; ollama pull through a remote, ollama cp and push to a local repository with the server's key registered,
+#                       ollama pull of the pushed model through a virtual repository, each on the repository's bound host; CI: job e2e-ollama
+#   e2e.sh ollama-clients  the smoke test of the Ollama client pod (it runs the release its pin names); builds the image and starts the pod,
+#                       which stays up
+#   e2e.sh ollama-clients-down  removes the Ollama client pod and its namespace
 #   e2e.sh backup       the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -143,9 +150,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM and HUGGINGFACE; QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM and HUGGINGFACE, and for OLLAMA the CONNECT proxy its
+# server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM and HF.
+# DEB, ANSIBLE, TERRAFORM, HF and OLLAMA.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -305,6 +313,15 @@ case "$set_name" in
   huggingface-clients-down) HUGGINGFACE_CLIENTS=down ;;
   huggingface) run='^TestHuggingFace'; HUGGINGFACE_CLIENTS=1; export QUADER_E2E_HFSTUB=1 ;;
   # <<< HF-5 huggingface
+  # >>> OL-6 ollama
+  # The Ollama acceptance tests (formats/ollama.md R-OLL-021, docs/developer/e2e.md#the-ollama-tests): the counting Ollama test upstream with its
+  # CONNECT proxy, one client pod (`ollama serve` in the namespace quader-e2e-ollama), the default profile, the repositories e2e/ollama-remote,
+  # e2e/ollama-local and e2e/ollama-virtual on their bound hosts (values-dev.yaml endpoints.default.hostRoots). CI runs `ollama` as the job
+  # e2e-ollama.
+  ollama-clients) run='^TestR_OLL_021_OllamaClient$'; OLLAMA_CLIENTS=1 ;;
+  ollama-clients-down) OLLAMA_CLIENTS=down ;;
+  ollama) run='^TestR_OLL_021_'; OLLAMA_CLIENTS=1; export QUADER_E2E_OLLAMASTUB=1 ;;
+  # <<< OL-6 ollama
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -860,7 +877,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -897,7 +914,7 @@ named_clients_up() {
   # the first apply of the file creates the namespace (with the pod, which waits for the ConfigMap); the ConfigMap follows at once
   named_clients_pod "$client" "$first" "$target" | k apply -f - >/dev/null
   kubectl --context "$CTX" -n "$ns" create configmap "quader-e2e-$client-ca" --from-file=ca.crt="$CA_FILE" >/dev/null
-  log "starting $count $title client pods forwarding localhost:$EDGE_PORT to $target"
+  log "starting $count $title client pod(s), target $target"
   for name in "$@"; do
     [ "$name" = "$first" ] || named_clients_pod "$client" "$name" "$target" | k apply -f - >/dev/null
   done
@@ -1012,6 +1029,32 @@ if [ "${HUGGINGFACE_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_HUGGINGFACE_CLIENTS_POD_PREFIX="quader-e2e-huggingface-" QUADER_E2E_HUGGINGFACE_CLIENTS_NAMESPACE="quader-e2e-huggingface"
 fi
 # <<< HF-5 huggingface
+
+# >>> OL-6 ollama
+# ── the counting Ollama test upstream and its CONNECT proxy ─────────────────
+# QUADER_E2E_OLLAMASTUB=1 builds the image of test/ollamastub (make ollama-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/ollamastub.yaml: Service ollamastub.<ns>.svc (the registry) and Service ollamastub-r2.<ns>.svc (the object store its blobs redirect
+# to) on 443, and Service ollamastub-proxy.<ns>.svc:3128 (the CONNECT proxy, which dials the in-cluster edge for every tunnel), in front of one pod,
+# TLS from the dev CA, control token in Secret quader-ollamastub. The tests read QUADER_E2E_OLLAMASTUB_HOST (the upstream URL of a remote
+# repository is https://$QUADER_E2E_OLLAMASTUB_HOST/). quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files
+# (values-dev.yaml). Nothing here runs without the switch.
+if [ "${QUADER_E2E_OLLAMASTUB:-0}" = "1" ]; then
+  stub_up ollamastub "Ollama test upstream"
+  export QUADER_E2E_OLLAMASTUB_HOST="ollamastub.$NS.svc"
+fi
+
+# ── the Ollama client pod ────────────────────────────────────────────────────
+# The client pod of the Ollama acceptance tests (formats/ollama.md R-OLL-021, docs/developer/e2e.md#the-ollama-client): `ollama serve` of the
+# pinned release in the namespace quader-e2e-ollama (deploy/dev/ollama-clients.yaml), whose requests to the bound hosts go through the CONNECT
+# proxy that QUADER_E2E_OLLAMA_CLIENTS_TARGET names (default the test upstream's, above); the dev CA is mounted from a ConfigMap, never baked
+# into the image. The tests run the CLI through `kubectl -n quader-e2e-ollama exec <pod> -- ollama ...`.
+if [ "${OLLAMA_CLIENTS:-}" = down ]; then named_clients_down ollama; log "Ollama client pod removed"; exit 0; fi
+if [ "${OLLAMA_CLIENTS:-}" = 1 ]; then
+  export QUADER_E2E_OLLAMA_CLIENTS_TARGET="${QUADER_E2E_OLLAMA_CLIENTS_TARGET:-ollamastub-proxy.$NS.svc.cluster.local:3128}"
+  named_clients_up ollama Ollama ollama
+  export QUADER_E2E_OLLAMA_CLIENTS_POD_PREFIX="quader-e2e-ollama-" QUADER_E2E_OLLAMA_CLIENTS_NAMESPACE="quader-e2e-ollama"
+fi
+# <<< OL-6 ollama
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

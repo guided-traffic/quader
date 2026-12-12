@@ -71,12 +71,14 @@ spool:
 config:
   server:
     base_url: https://localhost:8080          # the edge's certificate names localhost; up.sh follows QUADER_DEV_HTTP_PORT
-    # The second to fourth names of the default endpoint, which endpoints.default.hostRoots binds to the Terraform e2e set's repositories
-    # (formats/terraform.md R-TF-002, Q-TF-3, Q-TF-37): a module address needs a host with a dot, which `localhost` has not, and its token
-    # variable TF_TOKEN_<host> no port, so the base URLs are on 443. Only the Terraform client pods reach them there (hostAliases and a
-    # forwarder on 443, deploy/dev/terraform-clients.yaml); the edge's port on the machine is not 443. The profiles bastion and oci
-    # replace this list (lib.sh release_values) and repeat it.
-    additional_base_urls: ["https://tf-registry.quader.localhost", "https://tf-limits.quader.localhost", "https://tf-remote.quader.localhost"]
+    # The further names of the default endpoint, which endpoints.default.hostRoots binds to the repositories of the Terraform e2e set
+    # (formats/terraform.md R-TF-002, Q-TF-3, Q-TF-37) and of the Ollama e2e set (formats/ollama.md R-OLL-021): a module address and an
+    # Ollama model name need a host with a dot, which `localhost` has not, and TF_TOKEN_<host> no port, so the base URLs are on 443. Only
+    # the client pods reach them there (the Terraform pods through hostAliases and a forwarder on 443, deploy/dev/terraform-clients.yaml;
+    # the Ollama server through the CONNECT proxy of its test upstream, deploy/dev/ollamastub.yaml); the edge's port on the machine is
+    # not 443. The profiles bastion and oci replace this list (lib.sh release_values) and repeat it.
+    additional_base_urls: ["https://tf-registry.quader.localhost", "https://tf-limits.quader.localhost", "https://tf-remote.quader.localhost",
+      "https://ollama-remote.quader.localhost", "https://ollama-local.quader.localhost", "https://ollama-virtual.quader.localhost"]
     trusted_proxies: ["10.244.0.0/24"]    # the pod range of the control-plane node, where HAProxy Ingress is pinned (haproxy-values.yaml); up.sh checks it against the node's podCIDR
     replica_header: always                 # X-Quader-Replica on every response: the scatter profile (E0.11) counts replicas per request, also anonymous ones
   log:
@@ -239,11 +241,14 @@ trustedCA:
 ingress:
   enabled: true
   className: haproxy
-  # the base URL's host, the bound hosts of the Terraform e2e set and the second name of the profile oci (additional_base_urls, lib.sh)
-  hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost, oci-models.quader.localhost]
+  # the base URL's host, the bound hosts of the Terraform and Ollama e2e sets and the second name of the profile oci (additional_base_urls,
+  # lib.sh)
+  hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost, ollama-remote.quader.localhost,
+    ollama-local.quader.localhost, ollama-virtual.quader.localhost, oci-models.quader.localhost]
   tls:
     - secretName: quader-edge-tls
-      hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost, oci-models.quader.localhost]
+      hosts: [localhost, tf-registry.quader.localhost, tf-limits.quader.localhost, tf-remote.quader.localhost, ollama-remote.quader.localhost,
+        ollama-local.quader.localhost, ollama-virtual.quader.localhost, oci-models.quader.localhost]
   backendTLS:
     controller: haproxy
     verify: true
@@ -263,13 +268,18 @@ endpoints:
   # that repository, so `terraform init` reads `tf-registry.quader.localhost/<namespace>/<name>/<system>` from it. Its third name is bound to
   # the repository of the set's case of the download limits, e2e/terraform-limits, whose rule refuses the clients' downloads and so stays
   # off the set's other cases (usage-and-limits.md R-LIM-039, Q-TF-37). Its fourth name is bound to the remote repository of the set's
-  # case of the remote modules, e2e/terraform-remote, whose upstream is the counting Terraform test upstream (R-TF-017). Its hosts are the
-  # base URL's and the additional base URLs' (the chart's default with a further endpoint).
+  # case of the remote modules, e2e/terraform-remote, whose upstream is the counting Terraform test upstream (R-TF-017). Its fifth to
+  # seventh names are bound to the three repositories of the Ollama e2e set (formats/ollama.md R-OLL-021): the remote of the counting
+  # Ollama test upstream, the local repository the set pushes to and the virtual repository over both; each answers /v2/ as that
+  # repository's root (R-EP-022). Its hosts are the base URL's and the additional base URLs' (the chart's default with a further endpoint).
   default:
     hostRoots:
       tf-registry.quader.localhost: e2e/terraform
       tf-limits.quader.localhost: e2e/terraform-limits
       tf-remote.quader.localhost: e2e/terraform-remote
+      ollama-remote.quader.localhost: e2e/ollama-remote
+      ollama-local.quader.localhost: e2e/ollama-local
+      ollama-virtual.quader.localhost: e2e/ollama-virtual
   customers:
     port: 8443
     baseUrl: https://packages.quader.localhost:8080
