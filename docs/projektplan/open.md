@@ -22,20 +22,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
 2. **The follow-ups of L2 and L4, first** ([decisions.md](decisions.md#2026-12-12--the-follow-ups-of-l2-and-l4-first-then-block-b)),
    four packages, **in work** since 2026-12-12; LF-1 (upload sessions read a declared length at their start, the 413 names its key,
-   the session codes `CodeUpload*`) landed on 2026-12-12:
-   - **LF-2 · Staged fills bounded per replica and caller**
-     ([H-3171](../security/upload-sessions.md#h-3171--the-staged-bytes-of-fills-are-bounded-by-the-fetch-slots-and-the-remotes-limits-not-per-caller)):
-     since a fill above one part is staged in the object store (R-STOR-118), 256 fetch slots per replica times each remote's limit bound it,
-     nothing per caller (the builder of OM-P2).
+   the session codes `CodeUpload*`), LF-2 (a replica bounds the fills it stages, in total and per caller,
+   `proxy.staged_fills.*`, H-3171 closed) and LF-4 (the optional interfaces in two tables a test holds to `CapabilitiesOf`, Helm's own
+   sections of the image guide, the key `storage.maxUploadSize`) landed on 2026-12-12:
    - **LF-3 · Ollama:** the shadowing check probes the tag a push names, not `latest`
      ([H-3214](../spec/formats/ollama.md#h-3214--the-shadowing-check-does-not-see-a-remotes-model-without-latest)); a remote's tags on the
      package screens, a view beside `oci_remote_tags`
      ([H-3210](../spec/formats/ollama.md#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)); the client facts table names
      that `ollama pull` stores a manifest's own bytes as a blob and lists it as a layer (the builders of OL-4, OL-5 and OL-6).
-   - **LF-4 · Documentation:** the list of the format contract's optional interfaces in [architecture.md](../spec/architecture.md)
-     recounted against `formats.go` and `remote.go` (it says twenty-two and names 25; the builder of OM-P2); the image guide's sections for
-     Helm checked for Podman's text (the builder of OM-4); the repository's limit named `storage.maxUploadSize`, not
-     `config.storage.maxUploadSize`, in files.md, file-transfer.md and the comments of `internal/files` (the builder of LF-1).
 3. **Block B after the follow-ups**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each
    format is a phase: its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
@@ -137,6 +131,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Ollama's own refusals keep `CodeOllamaBlobUploadUnknown` and `CodeOllamaBlobUploadInvalid`** beside the shared session codes
   `CodeUpload*` of LF-1: one set of codes for every format's session, folded in the next change of Ollama's push handler (the builder of
   LF-1, 2026-12-12).
+- **Inline code in a guide's prose breaks inside a token at 390 px** (`--version` as `-` / `-version`): the style of inline code in the
+  guides, not one guide's (the builder of LF-4, 2026-12-12).
+- **The engine's table of the remote's optional interfaces in [proxy.md](../developer/proxy.md)** lists fewer than the tables of
+  [architecture.md](../spec/architecture.md) R-ARCH-008: read once against them, so it says which the engine does not consult (the
+  builder of LF-4, 2026-12-12).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
