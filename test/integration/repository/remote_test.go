@@ -40,13 +40,13 @@ func remoteTestCatalog() *catalog.Registry {
 	r := catalog.NewRegistry()
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "npmlike", Classes: []catalog.Class{catalog.Local, catalog.Remote}, Layout: "npmlike", ProtocolBasePath: "/api/npmlike/{project}/{key}/",
-		PatternSubject: catalog.SubjectPath,
+		PatternSubject: catalog.SubjectPath, PackageNames: true,
 		UpstreamPresets: []catalog.UpstreamPreset{{
 			ID: "public", DisplayName: "Public", URL: "https://registry.example.org/", Default: true,
 			ExtraHosts: []catalog.PresetHost{{Pattern: "*.cdn.example.org"}},
 		}},
 		DefaultMetadataTTLSeconds: &ttl, DefaultNotFoundTTLSeconds: &neg, ProbePath: "-/ping",
-	}})
+	}, Names: pkgNames{}})
 	// A format without package names, served at /files/, whose test may try a file below the URL (Q-REPO-546), and the npm format,
 	// whose test may not.
 	r.Register(catalog.Entry{Facts: catalog.Facts{
@@ -218,7 +218,7 @@ func TestRemoteSettings(t *testing.T) {
 			`"mode":"pullThrough","mirror":{"paused":false,"intervalSeconds":3600,"fullPassIntervalSeconds":604800,"discovery":"auto",` +
 			`"concurrency":4,"maxVersionsPerPackage":0,"includePrereleases":true,"maxBytes":null,"include":[]},"downloadOnProbe":true,` +
 			`"delivery":{"mode":"allExceptBlocked","examineOnRequest":true,"examinedRetentionDays":30},` +
-			`"syncs":{"intervalSeconds":3600,"paused":false,"maxBytes":null},"privateAddresses":false}`
+			`"syncs":{"intervalSeconds":3600,"paused":false,"maxBytes":null},"privateAddresses":null}`
 		if string(got.Document.Remote) != want {
 			t.Fatalf("remote =\n%s\nwant\n%s", got.Document.Remote, want)
 		}

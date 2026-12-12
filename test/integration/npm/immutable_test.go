@@ -4,7 +4,6 @@ package npm
 
 import (
 	"testing"
-	"time"
 )
 
 // TestR_NPM_008_AVersionIsNeverAcceptedAgainWithOtherBytes: a second publish with
@@ -60,7 +59,7 @@ func TestR_NPM_008_AVersionIsNeverAcceptedAgainWithOtherBytes(t *testing.T) {
 func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 	e := newEnv(t)
 	a := e.replica("web-a")
-	b := e.replica("web-b", "QUADER_NPM_PUBLISH_RETRY_WINDOW=2s")
+	b := e.replica("web-b", "QUADER_NPM_PUBLISH_RETRY_WINDOW=1m")
 	p := pkg{Name: "@acme/ui", Version: "1.0.3", Sigstore: []byte(`{"bundle":1}`)}
 	first := e.mustPublish(a, "npm-local", e.tokA, p)
 	if first.Header.Get("npm-notice") != "" {
@@ -111,7 +110,11 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 after the retry window it is 409", func(t *testing.T) {
-		time.Sleep(2200 * time.Millisecond) // the window of web-b is 2 s, on PostgreSQL's clock
+		// The window of web-b is a minute on PostgreSQL's clock; the version is made two minutes old instead of waiting, so a slow
+		// machine cannot push the retries above out of the window (a 2 s window failed the retry at a load of 20, 2026-12-12).
+		e.st.Exec(`UPDATE npm_versions nv SET published_at = nv.published_at - interval '2 minutes'
+			FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+			WHERE nv.version_id = pv.id AND r.key = 'npm-local' AND p.name = '@acme/ui' AND pv.version = '1.0.3'`)
 		ans := e.publish(b, "npm-local", e.tokA, p)
 		if ans.Status != 409 || code(t, ans) != "npm_version_exists" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
