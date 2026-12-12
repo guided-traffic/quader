@@ -1,8 +1,10 @@
 # Generic format
 
 Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018, and the checksum files of R-GENERIC-019; the format registers the class
-`local` alone, [generic.go](../../../internal/formats/generic/generic.go)). Not built: the remote class (R-GENERIC-009) and the virtual
-class (R-GENERIC-010); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
+`local` alone, [generic.go](../../../internal/formats/generic/generic.go)). Specified on 2026-12-12 for block B's F1 and not built: the
+remote class (R-GENERIC-009, R-GENERIC-020 to R-GENERIC-026), the virtual class (R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030), their
+screens (R-GENERIC-031) and tests (R-GENERIC-032), in the packages GN-P1 to GN-P5 and GN-1 to GN-3 of
+[generic-plan.md](../../projektplan/plans/generic-plan.md); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
 second layout and until then has only the value `generic`; R-GENERIC-013, which needs the remote class; and the search by pattern and
 property, the copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
@@ -57,7 +59,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001
 | `classes` | `["local"]`; `["local","remote","virtual"]` once R-GENERIC-009 and R-GENERIC-010 ship | Classes the implementation accepts |
 | `layout` | `generic` | The flat layout (R-GENERIC-003) |
 | `protocolBasePath` | `/files/{project}/{key}/` | The format has no protocol of its own; the raw file URL is the protocol |
-| `upstreamPresets` | `[]` | A generic remote repository names its upstream explicitly (R-GENERIC-009, R-REPO-062) |
+| `upstreamPresets` | `[]` | A generic remote repository names its upstream explicitly (R-GENERIC-026, Q-GENERIC-27, R-REPO-062) |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `null`, `1800` | The format has no metadata documents, so no metadata period; only the not-found period (used by the P1 remote class) has a default |
 | `patternSubject` | `path` | Include and exclude patterns are path patterns (R-GENERIC-007) |
 | `priorityMembers`, `pinsAndClaims`, `caps` | `false` | No package names, so nothing for these mechanisms to act on |
@@ -173,7 +175,7 @@ curl -fsS -H "Authorization: Bearer $QUADER_TOKEN" -T installer-2.4.1.msi \
   alone.
 - A `PUT` to a remote generic repository answers 405 with a reason naming the class; to a virtual
   one it follows the default deployment target or answers 405 `no_deploy_target` (R-ARCH-014,
-  R-GENERIC-010, P1).
+  R-GENERIC-028, P1).
 - Out of this page's MVP (specified elsewhere, P1): deploy by checksum ([storage.md](../storage.md)
   R-STOR-008), properties as matrix parameters or headers (R-STOR-009), multi-request upload
   sessions (R-STOR-011), and the extraction of an uploaded archive (the catalog entry ART-005 is
@@ -211,7 +213,7 @@ address, `Repr-Digest`, a single byte range, `If-Range`, conditional requests) a
   Q-ANS-91 is not needed); the entry download, when it is specified, decides its own rule.
 - The client's parallel multi-part download relies on `Range` on every generic download path, which
   R-STOR-012 guarantees on every replica; it holds for files served from a remote repository's cache
-  as well (R-GENERIC-009).
+  as well, and a `Range` of a file whose fill is in flight waits for the whole file (R-GENERIC-022).
 - A repository that requires authentication challenges an anonymous request (R-REPO-004); a path
   outside the include and exclude patterns answers `404` as if it did not exist (R-GENERIC-007).
 
@@ -500,65 +502,429 @@ Acceptance criteria:
   (`TestR_STOR_010_ChecksumFiles` in `test/integration/files`).
 
 
-## Non-conformant content and other formats
+## The remote class
 
-### R-GENERIC-009 · Remote generic repository for any HTTP source
+The remote and the virtual class are specified for block B's F1 and not built: the packages and their order are those of
+[generic-plan.md](../../projektplan/plans/generic-plan.md). Each requirement below names its package. Facts marked [V] were read in the
+code at `fe41e9ebc` (2026-12-12).
+
+### R-GENERIC-009 · A generic remote repository proxies the files of any HTTP source
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-A generic remote repository proxies and caches files from any HTTP(S) location, such as a vendor
-download site or a mirror. A request for `/files/<projectKey>/<repoKey>/<path>` is forwarded to
-`<upstream URL>/<path>` on a cache miss; the response is stored as an item and served. All common
-remote settings and rules of [repositories-and-proxy.md](../repositories-and-proxy.md) apply
-(R-REPO-024 to R-REPO-047); the generic format adds:
+Status: **Not built** (packages GN-P1 and GN-1).
 
-| Member (`remote.…`) | Meaning | Default (proposed) |
-|---|---|---|
-| `listRemoteContent` | Let the items API browse the upstream's content, including items not cached yet | `false` |
-| `propagateQueryParameters` | Pass the query parameters of the client request on to the upstream | `false` |
+A generic remote repository fetches a file from an HTTP(S) folder the first time a client asks for it, stores it as an item of the
+remote and serves it from then on. Its client is any HTTP client: curl, wget, PowerShell, a build tool.
 
-- Every file is `artifact` content: a cached file is never refreshed, and there are no metadata
-  periods (`metadataTtlSeconds` does not apply and answers 422 `not_applicable`). The negative
-  cache (R-REPO-028) applies.
-- Search and query-based operations see only items already cached. A client that needs an uncached
-  file requests it by URL first.
-- The source-absence detection of chained remotes (R-REPO-029 "gone packages") does not apply:
-  the format has no package document (`PackageDocumentPath` reports `ok = false`).
-- `Range` works on cached files exactly as on local ones (R-GENERIC-005); a fill streams to its own
-  client under the rules of R-REPO-041.
-- A `HEAD` of a file names that file without fetching it: when the remote class is built it is the format's probe, which starts the
-  background download of the file ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065). Until then the format has no
-  class remote and declares no probe; the contract's table pins that (`TestR_REPO_065_EveryFormatDeclaresItsProbes`).
+```mermaid
+sequenceDiagram
+    participant C as curl
+    participant Q as Quader (web/generic-remote)
+    participant U as https://dl.example.com/releases/
+    C->>Q: GET /files/web/generic-remote/v1.2/tool.tar.gz
+    Note over Q: no item: R-REPO-025 (rules, negative cache, populate check, one fetch per file)
+    Q->>U: GET /releases/v1.2/tool.tar.gz
+    U-->>Q: 200 (a redirect is followed, R-REPO-039)
+    Q-->>C: 200, the bytes as they arrive; stored as the item v1.2/tool.tar.gz
+    C->>Q: GET /files/web/generic-remote/v1.2/tool.tar.gz
+    Q-->>C: 200 from the item, no upstream request
+```
+
+- **The address upstream** ([Q-GENERIC-21](#q-generic-21--the-upstream-url-is-a-folder-and-no-query-goes-upstream)). `remote.url` names
+  a folder. The file's canonical path (R-GENERIC-003) is appended to the URL's path segment by segment, each segment escaped again
+  (`upstreamurl.Path` of [upstreamurl.go](../../../internal/upstreamurl/upstreamurl.go) [V]): `https://dl.example.com/releases` and
+  `https://dl.example.com/releases/` both ask `https://dl.example.com/releases/v1.2/tool.tar.gz`. A client's query is never sent upstream,
+  and `remote.url` holds none (Q-REPO-195).
+- **The settings** are R-REPO-024's; the format adds none:
+
+  | Member of `remote` (R-REPO-024) | For a generic remote |
+  |---|---|
+  | `url`, `extraHosts`, `authMode`, `username`, `password`, the timeouts, `sourceNetwork`, `cacheFillAction`, `availability`, `limits`, `integrity`, `delivery.mode`, `downloadOnProbe`, `cache.unusedRetentionHours` | as R-REPO-024 says |
+  | `cache.notFoundTtlSeconds` | `1800` (`DefaultNotFoundTTLSeconds`, [generic.go](../../../internal/formats/generic/generic.go) [V]) |
+  | `cache.metadataTtlSeconds`, `cache.metadataRefreshTimeoutSeconds`, `cache.maxStaleSeconds` | no file is metadata: the format declares no metadata period (`DefaultMetadataTTLSeconds` nil), the stored value is `0` and no form shows a field |
+  | `mode: mirror`, `mirror` | `422 not_applicable` at `/remote/mode`: the format declares no `mirror`, since no listing of an arbitrary HTTP server exists to mirror ([Q-GENERIC-22](#q-generic-22--no-listing-of-the-upstream-and-no-mirror)) |
+  | `delivery.examineOnRequest`, `delivery.examinedRetentionDays`, `syncs`, `mirror.include` | `422 not_applicable`: they act on package names, which the format has none of ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545) |
+
+- **A write**: `PUT` answers `405`, as on every remote (R-GENERIC-004). A `DELETE` by a holder of `delete` removes the cached file for
+  good, and the next request fetches it again (storage.md R-STOR-018).
+- **A folder** of the remote lists what it has stored (R-STOR-017): its cache, never the upstream's folder. A search finds only stored
+  files ([Q-GENERIC-22](#q-generic-22--no-listing-of-the-upstream-and-no-mirror)).
+- `PackageDocumentPath` stays `ok = false`: the format has no package document, so the source-absence detection of chained remotes
+  (R-REPO-029) does not apply.
+- **Who reads a stored file** is Quader's alone: what the upstream allows decides only what the remote may fetch with the account it is
+  configured with. A file once stored is read by whoever the remote's members, visibility and grants let read it (the owner, 2026-12-10,
+  [CLAUDE.md](../../../CLAUDE.md) "A remote's restrictions end where the data is stored").
 
 Acceptance criteria:
 
-- With a stub upstream serving `/tools/x.zip`, a first `GET …/files/web/generic-remote/tools/x.zip`
-  causes one upstream request and the second causes none.
-- `PUT` to `generic-remote` answers 405.
+- Integration (area `genericremote`, GN-1): with the counting stub serving `releases/v1.2/tool.tar.gz` (64 bytes), a first
+  `GET …/files/web/generic-remote/v1.2/tool.tar.gz` answers the bytes after one upstream request, a second answers them after none; the stub
+  saw the path `/releases/v1.2/tool.tar.gz` without the client's `?x=1`; a path with an escaped segment (`a%20b/c.bin`) reaches the stub
+  as `/releases/a%20b/c.bin`; `PUT` answers `405`.
+- Unit (`internal/repository`): `mode: mirror` and `syncs` on a generic remote answer `422 not_applicable` at their pointers.
 
-### R-GENERIC-010 · Generic virtual repository
+### R-GENERIC-020 · A remote and a virtual generic repository are served at `/files/` by the format's route
+Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
+
+Status: **Not built** (package GN-P1 for the platform's handover, GN-1 and GN-2 for the format's route).
+
+The generic format's protocol is `/files/` (R-GENERIC-001). A local generic repository stays the files service's
+([Q-GENERIC-7](#q-generic-7--the-generic-format-implements-the-contract-without-routes)); a remote or virtual one needs the remote engine
+and the virtual resolver, which serve a format's routes. So the format declares one route for those two classes, and the raw handler
+hands it the request ([Q-GENERIC-20](#q-generic-20--a-remote-or-virtual-repository-is-served-at-files-by-the-formats-route), the
+platform's rule [architecture.md](../architecture.md) Q-ARCH-1172).
+
+```mermaid
+flowchart LR
+  R["GET or HEAD<br/>/files/p/k/path"] --> F{"file of a remote or virtual<br/>repository of a format<br/>whose protocol is /files/?"}
+  F -- yes --> D["format dispatcher:<br/>route generic.get<br/>(resolve, decide, gates)"]
+  D --> E["remote engine (R-REPO-025)<br/>or virtual tiers (R-REPO-019)"]
+  F -- "no: a local repository,<br/>a folder, another format" --> S["files service<br/>(as today)"]
+```
+
+- **The route.** `generic.get`: `GET` of `{path...}`, kind `Download`, action `read`, classes `remote` and `virtual`; `HEAD` reaches it as
+  for every route. Its handler serves a remote's file through `Remote().Artifact` and a virtual's through the resolver's artifact tiers,
+  with the headers of a stored file of R-GENERIC-005 (attachment, `nosniff`, the sandbox, `ETag`, `Repr-Digest`, `Range`, conditional
+  requests). Errors are problem details, the shape of `/files/` (`catalog.ShapeProblem`).
+- **What is handed over.** A `GET` or `HEAD` of a file (not a folder, not the root) of a remote or virtual repository of the format, after
+  the clean path and before the files service runs. A folder, a `PUT`, a `DELETE`, the UI's content routes and every request on a local
+  repository stay the files service's. `/api/generic/` answers nothing: the dispatcher mounts no prefix for a format whose protocol is
+  `/files/`.
+- **Another format's remote** through `/files/` stays the raw view of its cache that answers from what is stored (storage.md R-STOR-012):
+  only a format whose protocol is `/files/` fills through `/files/`.
+- **A Bastion** sees the request as today: the raw handler marks it `files.get` of the family `/files/` before it hands it over, so the
+  class is `artifact` and the Bastion's family table is unchanged ([bastion.md](../bastion.md) R-BAS-013); the dispatcher does not mark it
+  again and tells the marking its allowed decision as it does for a format's route. A write to `/files/` stays refused by the observer.
+
+Acceptance criteria:
+
+- Unit (`internal/api/dispatch`, GN-P1, a fixture format whose protocol is `/files/`): a `GET` of a file of its remote reaches the
+  format's route; a folder of the remote and every request on its local repository do not; `GET /api/<fixture>/…` answers `404`.
+- Kit (`formattest.Run` over generic): the route checks run over `generic.get` for the classes remote and virtual.
+
+### R-GENERIC-021 · Remote: every fetched file is immutable, and a missing one is remembered
+Priority: **P1** · Covers: PKG-GENERIC-006
+
+Status: **Not built** (package GN-1).
+
+- **Every file is an artifact** ([Q-GENERIC-23](#q-generic-23--every-fetched-file-is-immutable)): `Classify` gives `Content` for a file,
+  as it does today; the engine never revalidates a stored file and asks the upstream nothing for it again. A file the upstream changed at
+  the same path is reached by deleting the cached file (`DELETE` through `/files/`, the items API, or **Delete** on the file's page;
+  storage.md R-STOR-018), since an invalidation never touches an artifact (R-REPO-045); the next request fetches it again. A path that an upstream serves with changing content (`latest/…`) is the gap
+  [H-3231](#h-3231--a-changed-upstream-file-is-served-as-first-fetched).
+- **The negative cache** (R-REPO-028): an upstream `404` or `410` is remembered for `cache.notFoundTtlSeconds` (1800 s); a request within
+  it answers `404` without an upstream request.
+- **The type** ([Q-GENERIC-24](#q-generic-24--a-fetched-file-keeps-the-upstreams-type)): the item stores the `Content-Type` the upstream
+  sent ([artifact.go](../../../internal/proxy/artifact.go) records it [V]); no type is guessed from the name, unlike a deploy
+  (R-GENERIC-017). A type of `proxy.blocked_content_types` (`text/html`, `application/xhtml+xml` by default) is refused with `502
+  upstream_content_type_blocked` unless `integrity.allowedContentTypes` lists it (R-REPO-042): an error page in place of a file is stored as
+  nothing. Every file is served as R-GENERIC-005 serves one: an attachment, `nosniff`, the sandbox (R-ARCH-007).
+
+Acceptance criteria:
+
+- Integration (`genericremote`): after the stub changes the bytes of a stored path, a `GET` answers the first bytes and the stub saw one
+  request; after a `DELETE` of the cached file, the new bytes after a second. A stub `404` followed by a second `GET` within the period:
+  one upstream request. A stub `200 text/html` answers `502 upstream_content_type_blocked` and stores nothing; with `text/html` in
+  `integrity.allowedContentTypes` it is stored and served with `Content-Disposition: attachment`. A `200 application/x-tar` is stored and
+  served as `application/x-tar`.
+
+### R-GENERIC-022 · Remote: large files, `Range` and many clients
+Priority: **P1** · Covers: PKG-GENERIC-006
+
+Status: **Not built** (package GN-1; the format adds no code of its own here, only the declarations below).
+
+Everything here is the platform's, and the generic remote inherits it unchanged:
+
+| Need | The platform's rule | For a generic remote |
+|---|---|---|
+| Many clients of one missing file | One fetch per file across replicas; the other requests wait for it and stream from it (R-REPO-026, R-ARCH-033) | the same; `TestCollapse` of [collapse_test.go](../../../test/integration/proxy/collapse_test.go) shows it for the engine [V]: 100 misses over two replicas, one upstream `GET` |
+| A file's size | the remote's `limits.maxArtifactBytes`, else `proxy.max_artifact_bytes` (10 GiB) (R-REPO-040) | no format default ([Q-GENERIC-25](#q-generic-25--no-format-default-for-the-artifact-limit)); a larger file needs the field raised |
+| A file above one part | staged in the object store, not the spool (storage.md R-STOR-118); the replica's staged bytes and a caller's share bounded (`proxy.staged_fills.*`, Q-STOR-716 of LF-2, branch `land-lf42` at `b891c86b5`, not on `main` at `fe41e9ebc` [V]) | the same: the format has no fill hook that reads the body, so every fill above one part is staged |
+| A client's `Range` | on a stored file as on a local one (R-GENERIC-005); on a file whose fill is in flight it waits for the whole file ([H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the same; `curl -C -` of a file another client is filling waits |
+| A slow client | the fill's leader streams to its client; the others read the stored file (R-REPO-041, R-REPO-078) | the same |
+
+Acceptance criteria:
+
+- Integration (`genericremote`, about 1 s): 20 concurrent `GET` of one missing 4 KiB file against a stub that holds its answer 300 ms
+  answer the same bytes, and the stub counts one request. The engine's own test (`TestCollapse`) holds the two replicas; this case holds
+  the format's route to the engine and adds no size: "large" is the platform's R-STOR-117 and R-STOR-118 with a declared size, never a
+  large body.
+
+### R-GENERIC-023 · Remote: the probe, one download, and what the contract asks of a remote
+Priority: **P1** · Covers: PKG-GENERIC-006
+
+Status: **Not built** (package GN-1).
+
+| Contract (R-ARCH-008) | Generic |
+|---|---|
+| `Descriptor.Probes` (R-REPO-065) | `HEAD` of a file (`generic.get`): it names one file without fetching it ([Q-GENERIC-26](#q-generic-26--a-head-of-a-file-is-the-probe-and-one-download-is-one-file)). The background download stores the file; its queue row (R-CUR-011) has the file's path as `name` and `""` as `version`. A `GET` is no probe: it fetches |
+| `RemoteAdapter.ProbeContent` | `formats.ProbeFiles`: the file itself |
+| `Descriptor.DownloadUnit` (R-OPS-049) | `DownloadUnitFile`: every file a client fetches is one download |
+| Upstream catalogue (R-CUR-007), version canon (R-CUR-006) | none: the format has no package names ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545); the tab **Upstream** has no catalogue, no search and no download ahead |
+| Kit check 22 (catalogue), 23 (delivery), 24 (held) | 22 skipped with the reason "no package names"; 23 in its path variant (R-GENERIC-024); 24's `NoHeld`: "no document lists versions" |
+| `fixup.RegisterPurger` (R-BAK-008) | `generic-remote`: deletes the cached items of every generic remote through the storage delete path; the format has no table of its own (`TestR_BAK_008_TheFormatsRegisterTheirPurgers`) |
+| `Route.ClientDigest` (R-STOR-071) | none: curl checks no digest |
+| Signatures fetched in the background (signatures.md R-SIG-026) | none ([Q-GENERIC-35](#q-generic-35--a-remote-fetches-no-signature-beside-a-file-by-itself)); a signature file beside a file is fetched when a client asks for it, and detected then (R-SIG-032) |
+
+Acceptance criteria:
+
+- Unit (`internal/formats/all`): generic's rows in `TestR_REPO_065_EveryFormatDeclaresItsProbes`,
+  `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo`, `TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs`
+  (`DownloadUnitFile`), `TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue` and `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`
+  (the reason), `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` (none).
+- Integration (`genericremote`): a `HEAD` of a missing file answers the upstream's length and queues one row of origin `probe` whose run
+  stores the file; a second `HEAD` queues none.
+
+### R-GENERIC-024 · Remote: delivery rules decide by path
+Priority: **P1** · Covers: PKG-GENERIC-006
+
+Status: **Not built** (package GN-P4, the platform's rule for every format without package names).
+
+A remote has no include and exclude patterns: its delivery rules say what it delivers (remote-curation.md R-CUR-002). The generic format
+has no package names, so its rules are `section` rules whose pattern matches the file's path, folded by the path rule of R-AUTHZ-005 the
+format's `PatternSubject: path` names ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545).
+
+| Rules of `generic-remote` (mode) | `v1.2/tool.tar.gz` | `v1.2/tool.tar.gz.sha256` | `nightly/tool.tar.gz` |
+|---|---|---|---|
+| none (`allExceptBlocked`) | delivered | delivered | delivered |
+| `section nightly/** block` (`allExceptBlocked`) | delivered | delivered | refused |
+| `section v*/** allow` (`onlyAllowed`) | delivered | delivered | refused |
+
+- A refused path answers `403 not_allowed_in_repository` (R-CUR-004) without an upstream request, at the miss and at the serve point
+  (R-CUR-003); the rules bind every caller.
+- A `package` or `version` rule, a range, a request for an allow, an examination, a bulk or a sync answer `422 not_applicable`: each
+  names a package.
+
+Acceptance criteria:
+
+- Kit check 23, path variant (GN-P4): with `section blocked/** block`, `blocked/x.bin` answers the refusal with `Cache-Control: no-store`
+  and the in-memory upstream records no request; in mode `onlyAllowed` with `ok/** allow`, `ok/x.bin` is served and `other/x.bin` refused.
+- Integration (`genericremote`): the table's third row against the counting stub; the refused path leaves the stub's count at 0.
+
+### R-GENERIC-025 · Remote: checksum files are the upstream's, else Quader's
+Priority: **P1** · Covers: PKG-GENERIC-006
+
+Status: **Not built** (package GN-1).
+
+A client fetches `<file>.sha256` (`.sha512`, `.sha1`, `.md5`) beside a file (R-GENERIC-019, storage.md R-STOR-010). Through a remote
+([Q-GENERIC-28](#q-generic-28--a-remotes-checksum-file-is-the-upstreams-when-it-has-one)):
+
+1. A stored item at the checksum file's own path is served as itself (R-STOR-010).
+2. Else the path is fetched from the upstream as a file of its own, stored and served: the publisher's statement, in the publisher's
+   form (`<hex>` or `<hex>  <name>`), which a script written for the upstream parses.
+3. Else, where the upstream answered `404` and the file itself is stored, Quader answers the file's digest from its blob row, as
+   R-STOR-010 answers it for a local file. Where the file is not stored either, `404`.
+
+Acceptance criteria:
+
+- Integration (`genericremote`): the stub serves `t.bin` and `t.bin.sha256` with `<hex>  t.bin`: the remote answers the stub's bytes.
+  The stub serves `u.bin` and no checksum file: after `u.bin` is fetched, `u.bin.sha256` answers Quader's hex, and before, `404`.
+
+### R-GENERIC-026 · Remote: the connection test, the account and the upstreams offered
+Priority: **P1** · Covers: PKG-GENERIC-006
+
+Status: **Not built** (packages GN-P4 for the test's file, GN-3 for the screens).
+
+- **The test** (R-REPO-024's `upstream-test` and `upstream-tests`) asks the URL itself: the format declares no probe resource, and no
+  `hint`, since any folder is a valid address. Many file servers answer `403` or `404` to a folder; so the test of a format without
+  package names takes an optional `path`, a file below the URL that the probe asks in its place
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-546). Its verdict is R-REPO-024's, now about a file the person
+  named.
+- **The account**: `authMode` `none`, `basic` or `bearer`, sent to the URL's origin and to `extraHosts` with `sendCredentials`
+  (R-REPO-033, R-REPO-039). A redirect to another host (a CDN, an object store) is followed without the credential; the format restricts
+  no redirect target beyond the egress rules (R-REPO-038).
+- **No well-known upstream** in F1: `upstreamPresets` stays `[]` (R-REPO-062). No file host is the generic format's as npmjs is npm's;
+  an installation's own file servers are its administrator's registry presets (R-REPO-076), which a generic remote offers like any
+  format's. Whether GitHub's release downloads become a preset is the owner's question in the plan.
+- **The public-address rule** is R-REPO-038's, unchanged: private ranges are reachable, the denied ranges are not. A generic remote reads
+  any path below its URL, which widens what [H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks) describes
+  ([H-3230](#h-3230--a-generic-remote-reads-every-path-of-the-host-it-names)).
+
+Acceptance criteria:
+
+- Integration (`repository`, GN-P4): `POST …/upstream-tests` with `format: generic`, a stub URL whose folder answers `404` and `path:
+  "v1.2/tool.tar.gz"` answers the verdict `answered` and `probeUrl` ending in `/v1.2/tool.tar.gz`; the same
+  `path` of an npm remote's test answers `422 not_applicable`.
+
+## The virtual class
+
+### R-GENERIC-010 · A generic virtual repository resolves a path over members of any format
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-A generic virtual repository puts several member repositories behind one URL
-([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-017 to R-REPO-021).
+Status: **Not built** (packages GN-P2 and GN-2).
 
-- Unlike every other format, its members may be of any format: the same-format rule of
-  R-REPO-017 does not apply to a generic virtual repository, and the member validation
-  (`invalid_member`) accepts local and remote repositories of every format. This is the one
-  exception to the format check of virtual membership; the project rule stays: members are repositories of the
-  virtual repository's own project, named by bare key (R-REPO-017).
-- It keeps no metadata of its own. A request is resolved by walking the effective member list in
-  order and serving the first hit (R-REPO-019); no format-specific merging, URL rewriting or
-  metadata cache (R-REPO-020) is applied, because the paths of foreign members are served as the
-  stored files they are.
-- Deploys go to the default deployment target (R-REPO-021): a local repository that is a member.
-  Without one, a `PUT` answers 405 `no_deploy_target`.
+A generic virtual repository puts local and remote repositories of every format behind one address
+([Q-GENERIC-5](#q-generic-5--a-generic-virtual-repository-accepts-members-of-every-format); the platform's rule
+[repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543). A file is the first hit of R-REPO-019's artifact tiers:
+
+```mermaid
+flowchart TB
+  G["GET /files/web/generic-all/tools/x.zip"] --> M["members the caller may read,<br/>each decided by its own format"]
+  M --> A["(a) local members' stored files"]
+  A -- miss --> B["(b) remote members' stored files,<br/>no upstream"]
+  B -- miss --> C["(c) upstreams, only of remote members<br/>whose format's protocol is /files/"]
+  C -- miss --> N["404"]
+```
+
+- **Members** are local and remote repositories of the virtual repository's project and of `upstream`, of any format; a virtual member
+  stays refused until R-REPO-018, and a system repository is never a member. A Debian remote without `deb.upstreamKeys` is refused only
+  as the member of a Debian virtual repository, which signs what it merges (R-DEB-020, R-DEB-025); a generic virtual signs nothing.
+- **No merge, no rewrite, no metadata cache**: a member's path is served as the stored file it is. `virtual.mergedMetadataTtlSeconds` acts
+  on nothing; `virtual.pinning` answers `422 not_applicable` and no claim decides a path
+  ([Q-GENERIC-33](#q-generic-33--no-pin-rule-and-no-claim-acts-in-a-generic-virtual-repository)).
+- **The answer** carries `Quader-Resolved-From: <member>` (R-REPO-019); the resolution explanation (`…/resolution?path=`) lists each
+  member's decision as its own format makes it.
+- A `HEAD` of a file is a probe of the member that serves it (R-REPO-065, Q-REPO-367).
 
 Acceptance criteria:
 
-- A virtual `generic-all` of project `web` with members `generic-local` and the npm repository `npm-local` of the same project serves
-  `…/files/web/generic-all/<path>` for a file in either member, `generic-local` first.
-- `PUT …/files/web/generic-all/x.bin` without a default deployment target answers 405
-  `no_deploy_target`.
+- Integration (area `genericvirtual`, GN-2): `generic-all` of `web` with the members `generic-local` (generic), `npm-local` and
+  `generic-remote` (generic, counting stub): a file of `generic-local` and the tarball path of `npm-local` are served with their member in
+  `Quader-Resolved-From`; a path only the stub has is fetched once through `generic-remote`; with the members reversed, a path in
+  `generic-local` and in the stub is still served from `generic-local` (tier a) and the stub sees no request.
+
+### R-GENERIC-027 · Virtual: a member of another format gives its stored files, under its own checks
+Priority: **P1** · Covers: PKG-GENERIC-008
+
+Status: **Not built** (package GN-P2, the platform's tiers; GN-2).
+
+What a member of another format contributes is what `/files/` serves of it directly
+([Q-GENERIC-29](#q-generic-29--a-member-of-another-format-gives-its-stored-files-only)):
+
+| Member | Contributes | Does not contribute |
+|---|---|---|
+| local, any format | its items: an npm tarball, a `.nupkg`, a `.deb`, the files of an index a job built into it | what its format computes per request (npm's package document, an OCI tag list): no item holds it |
+| remote, a format whose protocol is `/files/` (generic) | its stored files, and tier (c): its upstream | — |
+| remote, another format | its stored files (tier b) | its upstream: the virtual never fills another format's remote, since only that format's protocol knows what a path means upstream |
+
+- **Each member is decided as its own format decides a read of the path addressed to it** (the platform's rule, Q-REPO-543): the path is
+  classified by the member's format (an npm tarball path names its package and version), and with that descriptor the caller's `read`
+  on the member (a grant's path or name pattern), the member's patterns, global claims at a remote, its delivery rules, its
+  `ServeCheck` (a withheld or tombstoned version), the malware and vulnerability gates and the signature gate apply. A file a grant or a
+  rule keeps from the caller at the member stays kept through the virtual: the walk skips the member as R-REPO-019 step 4 says.
+- `hideExistence` of a member (authorization.md R-AUTHZ-017) holds: a member the caller may not read is skipped silently, never named.
+
+Acceptance criteria:
+
+- Integration (`genericvirtual`): a caller whose grant on `npm-local` reads `@acme/*` only gets `404` for the tarball path of `left-pad`
+  through `generic-all`, and the explanation counts `npm-local` among the unreadable members; a version of `npm-local` that is tombstoned
+  answers `404` through `generic-all`; a path only the stub of an npm remote member could serve answers `404` and that stub sees no
+  request.
+
+### R-GENERIC-028 · Virtual: a write goes to the deploy target
+Priority: **P1** · Covers: PKG-GENERIC-008
+
+Status: **Not built** (package GN-P3, the platform's: `files.Deploy` answers `405` for every repository that is not local [V]).
+
+R-REPO-021 and storage.md R-STOR-007 already say it, for every format ([Q-GENERIC-30](#q-generic-30--a-write-through-the-virtual-is-the-deploy-targets-write)):
+
+- `PUT /files/<p>/<virtual>/<path>` is executed as if addressed to `virtual.deployTarget`: the target's patterns, format, ownership and
+  permissions decide (authorization.md R-AUTHZ-009 rule 5, which the decision point already applies [V]). A target of another format
+  handles the file as its `/files/` deploy does (an npm target hands it to npm's publish of a file, R-NPM-036).
+- The answer is the target's: `201` or `200`, and `Location` names the file in the target. `If-None-Match: *`, matrix properties and a
+  checksum file's upload (R-STOR-010) act on the target.
+- Without a target: `405 no_deploy_target`. A `DELETE` stays `405` (R-REPO-021).
+
+Acceptance criteria:
+
+- Integration (`genericvirtual`): `curl -T x.bin …/files/web/generic-all/up/x.bin` with the target `generic-local` answers `201` with
+  `Location: …/files/web/generic-local/up/x.bin`, and a `GET` through `generic-all` serves it from `generic-local`; a caller with `deploy` on
+  `generic-all` and not on `generic-local` gets `403`; `up/x.bin.sha256` with a wrong digest answers `409 checksum_mismatch`; without a target
+  `405 no_deploy_target`.
+
+### R-GENERIC-029 · Virtual: a folder lists its members' folders merged
+Priority: **P1** · Covers: PKG-GENERIC-008
+
+Status: **Not built** (package GN-P5, the platform's listing of storage.md R-STOR-017).
+
+A folder of a generic virtual repository (`GET …/files/<p>/<virtual>/<folder>/`, the JSON and the HTML index, the files view) lists
+the union of the same folder of each member the caller may read ([Q-GENERIC-31](#q-generic-31--a-folder-of-the-virtual-lists-its-members-folders-merged),
+storage.md Q-STOR-719):
+
+- A name stands once, from the member that would serve it: local members before remote members' stored files, each tier in member
+  order; each entry carries `resolvedFrom`. A folder in two members is one folder.
+- Only stored files: no upstream is listed. Checksum files are not listed (R-STOR-010). A member's unlisted setting holds
+  (R-GENERIC-018): an unlisted member's entries are left out.
+- Pages are in the byte order of the path, as R-STOR-017's listing is; the cursor is the last path, and each page asks every readable
+  member for the paths after it. `recursive=true` merges the members' subtrees alike.
+
+Acceptance criteria:
+
+- Integration (`genericvirtual`): with `a/x` and `a/y` in `generic-local` and `a/y`, `a/z` cached in `generic-remote`, `GET …/generic-all/a/`
+  lists `x` and `y` from `generic-local` and `z` from `generic-remote`; with a page size of 2 the second page holds `z`; a caller without
+  `read` on `generic-remote` sees `x` and `y`.
+
+### R-GENERIC-030 · Virtual: a checksum file comes from the member that serves its file
+Priority: **P1** · Covers: PKG-GENERIC-008
+
+Status: **Not built** (package GN-2).
+
+A checksum file through a virtual repository is answered by the member that serves the file it belongs to, never by the first member
+that has a file of the checksum's name ([Q-GENERIC-32](#q-generic-32--a-checksum-file-through-the-virtual-comes-from-the-member-that-serves-its-file)):
+the virtual resolves `<file>`, then that member answers `<file>.sha256` as R-GENERIC-019 (local) or R-GENERIC-025 (remote) says. A
+checksum file whose file no member serves answers `404`.
+
+Acceptance criteria:
+
+- Integration (`genericvirtual`): `t.bin` in `generic-local`, `t.bin` and `t.bin.sha256` at the stub of `generic-remote` listed after it:
+  `t.bin.sha256` through `generic-all` answers the digest of `generic-local`'s `t.bin`, and the stub sees no request for it.
+
+## Screens and setup of the remote and the virtual class
+
+### R-GENERIC-031 · The creation flows, the details, the setup and the guide of each class
+Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
+
+Status: **Not built** (package GN-3).
+
+By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
+
+| Screen | Plain path | Details on demand |
+|---|---|---|
+| **New generic repository**, class Remote | the key, **Upstream URL** (empty and required: the format has no preset; the installation's registry presets as buttons where an administrator set some, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
+| **New generic repository**, class Virtual | the key, **Members**: repositories of every format of the project and of `upstream`, each with its format's icon and name, in an order the person sets ([api-and-ui.md](../api-and-ui.md) Q-UI-2010); **Deploy target** among the local members, "none: read-only" by default | **Advanced settings**: notes, paths, access details |
+| The remote's tab **Upstream** | the delivery mode and the path rules (`section` only, a path pattern), no catalogue, no search, no requests panel ([api-and-ui.md](../api-and-ui.md) Q-UI-2012) | — |
+| The virtual's files view | the merged folder (R-GENERIC-029); each row names its member as a muted line under the name ([api-and-ui.md](../api-and-ui.md) Q-UI-2011); a file's page names its member and shows its properties read-only (Q-STOR-626) | the resolution explanation of a path |
+
+- Titles name the thing: "New generic repository", "Generic remote repository". A digest stands in a file's details with a copy action,
+  never in a column or a title (R-UI-283). A view that the server changes reads it again by itself (R-UI-213); one scrollbar per page
+  (R-UI-215); every load shows the spinner (R-UI-217).
+- **Setup and guide.** The snippets of R-GENERIC-016 and R-GENERIC-017 serve every class; per class:
+  - remote: Install with curl, wget and PowerShell; no Publish (a remote takes no write); the guide's sections say that the first fetch
+    reaches the upstream, that a changed upstream file is fetched again after its cached copy is deleted, and the codes `403
+    not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`;
+  - virtual: Install, and Publish only with a deploy target and for a caller with `deploy` on it; the guide says which member answered
+    (`Quader-Resolved-From`) and that a member of another format gives its stored files only.
+- Rendered before landing (hard rule 11): both schemes, wide and narrow, a remote with a stored folder of three files, a virtual over a
+  generic local, an npm local and a generic remote.
+
+Acceptance criteria:
+
+- Web unit (GN-3): the remote form sends `remote: {url}` alone when nothing else was touched; **Try a file** sends `path`; the virtual
+  form's member picker lists an npm and a generic repository; the remote's tab Upstream offers `section` alone.
+- `GET …/client-setup?client=curl` of a remote has no publish snippet; of a virtual without a target none either
+  (`TestR_GENERIC_031_TheClientSetupPerClass`).
+
+### R-GENERIC-032 · Test suites and their cost
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (each package lands its own cases).
+
+By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
+
+| Tier | Cases | Data | Seconds [I] |
+|---|---|---|---|
+| Unit and kit | the route and the handover (GN-P1), the member rules (GN-P2), the path rules and kit check 23's path variant (GN-P4), the listing's merge (GN-P5), the format's declarations and its rows in the contract tables (GN-1) | requests and rows, no bodies | about 4 |
+| Integration `genericremote` | R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025 | files of 64 bytes to 4 KiB from the counting stub of `test/stubkit` | about 8 |
+| Integration `genericvirtual` | R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030 | the same | about 8 |
+| e2e | none ([Q-GENERIC-34](#q-generic-34--the-remote-and-the-virtual-class-add-no-e2e-leg)) | — | 0 |
+
+- "Large files to many clients with a single upstream request" is a behaviour: one upstream request for many concurrent requests. The
+  engine's test shows it (`TestCollapse`); the generic remote shows its route reaches that engine with 20 requests of a 4 KiB file. Size
+  is the platform's (R-STOR-117, R-STOR-118 with declared sizes) and no generic test repeats it.
+- No e2e leg: curl on the kind cluster sends the same `GET` and `PUT` that an in-process request sends, and the e2e sets e03 and e16
+  already drive curl against `/files/` [V]. What a format adds to the nightly is 0 minutes.
+
+## Non-conformant content and other formats
 
 ### R-GENERIC-011 · Non-conformant content and cross-format copy and move
 Priority: **P1** · Covers: PKG-GENERIC-002, PKG-GENERIC-011
@@ -604,11 +970,10 @@ Acceptance criteria:
 ### R-GENERIC-013 · SHA-256 lookup for uncached items
 Priority: **P2** · Covers: PKG-GENERIC-007
 
-A generic remote repository with `remote.upstreamSha256` set retrieves the SHA-256 of an item from
-the upstream when the item is not cached and a client asks for its checksum, and serves it. When the
-file is downloaded and cached, the repository computes and stores its own digest and serves that
-from then on. How the upstream checksum is located (a companion `.sha256` file or a response
-header) is part of the setting and is specified when the requirement is scheduled.
+A client asks a generic remote repository for an item's SHA-256 before the item is cached. A companion file (`<file>.sha256` at the
+upstream) is answered by R-GENERIC-025, without a setting: the remote fetches it as a file. What stays for this requirement is a digest the
+upstream states only in a response header of the file (`Repr-Digest`, `X-Checksum-Sha256`), read by a `HEAD` without fetching the file;
+it is specified when the requirement is scheduled.
 
 ### R-GENERIC-014 · HTTP build cache on a generic repository
 Priority: **P2** · Covers: PKG-GENERIC-009
@@ -726,9 +1091,10 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** the virtual generic repository serves files only, so no format merging is involved.
 The development agent would revisit this if mixed members made the effective member list
-hard to explain in the UI.
+hard to explain in the UI. On 2026-12-12 the rule became the platform's, for every format whose protocol is `/files/`, with each member
+decided by its own format ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543, Q-GENERIC-29).
 
-**Applied in the spec:** R-GENERIC-010.
+**Applied in the spec:** R-GENERIC-010, R-GENERIC-027.
 
 ### Q-GENERIC-6 · A replacement answers 201, and a folder without its slash is redirected
 
@@ -766,7 +1132,12 @@ serves for every repository of every format (R-STOR-007, R-EP-014). A prefix `/a
 dispatcher's checks (key shape, class, route match) from running over a path grammar that has no routes. The development agent would revisit this when
 R-GENERIC-009 gives the generic format a remote class with its own routes.
 
-**Applied in the spec:** R-ARCH-005 table, R-GENERIC-001.
+**Revised on 2026-12-12** by [Q-GENERIC-20](#q-generic-20--a-remote-or-virtual-repository-is-served-at-files-by-the-formats-route): the
+format declares one route, `generic.get`, for its remote and virtual classes, which the raw handler hands a file's `GET` and `HEAD` of such a
+repository; a local repository keeps none, `/files/` stays the raw view of every other repository, and no `/api/generic/` prefix exists.
+The conformance test runs the route checks over that route.
+
+**Applied in the spec:** R-ARCH-005 table, R-GENERIC-001, R-GENERIC-020.
 
 ### Q-GENERIC-8 · curl is the one client of the generic format
 
@@ -1051,6 +1422,183 @@ Quader never fills. No other snippet of any format passes a name Quader fills to
 (6.0.0's `ResolveFilePath`, `MoveItem` and `RenameItem`), its issues and its documentation. **Applied in the spec:** R-GENERIC-017
 (H-2192 closed); [decisions.md](../../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) ADR-150 (the contract's amendment: an addition, `ContractVersion` stays 18).
 
+### Q-GENERIC-20 · A remote or virtual repository is served at `/files/` by the format's route
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+Context: `/files/` never contacts an upstream and finds no member's file through a virtual repository: `files.Stat` reads the addressed
+repository's own items [V]. The remote engine (R-REPO-025) and the virtual resolver (R-REPO-019) serve a format's routes through the
+dispatcher. A generic client knows one address, `/files/<p>/<k>/<path>`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format declares `generic.get` for remote and virtual; the raw handler hands a file's `GET` and `HEAD` of such a repository to the dispatcher (chosen) | One address; the engine, the tiers, the gates, the probes, `Quader-Resolved-From` and the explanation are the ones every format uses; `/files/` stays the raw view of every other repository; the precedent is the hand-over of a `PUT` to npm (`formatDeploy`, R-NPM-036) | A second entry into the dispatcher beside its prefix (Q-ARCH-1172) |
+| (b) Routes under `/api/generic/<p>/<k>/` | The dispatcher's ordinary mount | Two addresses for one repository; a generic client's snippets name `/files/` for local and `/api/generic/` for the others |
+| (c) The files service fills and resolves by itself | No dispatcher | A second remote path and a second virtual walk beside formathost's, each with its own gates and probes: the behaviour diverges |
+
+**Choice:** (a). It revises [Q-GENERIC-7](#q-generic-7--the-generic-format-implements-the-contract-without-routes) for the remote and the
+virtual class; a local repository keeps no route. **Applied in the spec:** R-GENERIC-020; [architecture.md](../architecture.md)
+R-ARCH-005, Q-ARCH-1172; [storage.md](../storage.md) R-STOR-012; [ADR-410](../../decisions.md#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over).
+
+### Q-GENERIC-21 · The upstream URL is a folder, and no query goes upstream
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The path joined below the URL, no query ever (chosen) | One stored item per path, as the cache keys it; `upstreamurl.Path` does it for every format [V] | An upstream that needs a query (a signed URL) is not reachable; it is no file source |
+| (b) `propagateQueryParameters`: the client's query sent upstream | Signed download links | The item is keyed by path: the first caller's query fills the path for every later caller, a cache poisoning by any reader who may fill |
+| (c) The query part of the key | Correct caching | Unbounded keys per path; a generic client sends no query |
+
+**Choice:** (a); the member `propagateQueryParameters` does not exist. **Applied in the spec:** R-GENERIC-009.
+
+### Q-GENERIC-22 · No listing of the upstream, and no mirror
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A remote lists what it stored; no mirror (chosen) | True for every upstream | A person browses only what was fetched |
+| (b) `listRemoteContent`: parse the upstream's directory page | Browse before fetch | No protocol: an HTML index of nginx, Apache or an object store each looks different, many servers answer none |
+
+**Choice:** (a); the member `listRemoteContent` does not exist, and the format declares no `mirror`. **Applied in the spec:** R-GENERIC-009.
+
+### Q-GENERIC-23 · Every fetched file is immutable
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every file an artifact, never revalidated (chosen) | The engine's artifact path: streamed, staged above one part, one fetch per file; release files do not change | A changing path (`latest/…`) stays as first fetched ([H-3231](#h-3231--a-changed-upstream-file-is-served-as-first-fetched)) |
+| (b) Revalidate after a period with a conditional `GET` | Follows a changing path | The engine's revalidated path is the metadata path, which holds a document in memory: unfit for a file of gigabytes |
+| (c) A pattern setting of paths that change | Both | A setting nobody but an expert sets, and a second engine path for it |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-021.
+
+### Q-GENERIC-24 · A fetched file keeps the upstream's type
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream's type, the platform's blocked list (chosen) | What the publisher said; an error page refused (R-REPO-042); served as an attachment with the sandbox whatever the type | A server that labels everything `application/octet-stream` gives that |
+| (b) The deploy's guess by name (R-GENERIC-017) | Same type as a local file of the name | Overrides the publisher; the guess exists for clients that send no type |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-021.
+
+### Q-GENERIC-25 · No format default for the artifact limit
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The system's `proxy.max_artifact_bytes`, 10 GiB (chosen) | Tools, archives and installers fit; a remote for images of disks raises its field | A larger file answers `502 upstream_item_too_large` until the field is raised |
+| (b) A format default of 150 GiB, as Hugging Face and Ollama | Any file | A generic remote reads any path of any host: a high default lets one request fill 150 GiB |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-022.
+
+### Q-GENERIC-26 · A `HEAD` of a file is the probe, and one download is one file
+
+Status: **Decided by the development agent** on 2026-12-12 — by the owner's rule of R-REPO-065 ("a request that names exactly one version or
+file without fetching its content starts the background download … in every format").
+
+The probe of a file is its `HEAD`; its content is the file (`formats.ProbeFiles`); one download is one file (`DownloadUnitFile`). The
+queue row of a probe (R-CUR-011) names the file by its path in `name`, with `version` `""`, as an OCI blob is named. **Applied in the
+spec:** R-GENERIC-023; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065's table;
+[operations-and-observability.md](../operations-and-observability.md) R-OPS-049's table.
+
+### Q-GENERIC-27 · No well-known upstream in F1
+
+Status: **Decided by the development agent** on 2026-12-12 for F1; whether GitHub's release downloads become a preset is the owner's
+question in [generic-plan.md](../../projektplan/plans/generic-plan.md).
+
+| Option | For | Against |
+|---|---|---|
+| (a) None (chosen for F1) | No file host is the format's as npmjs is npm's; an installation's own file servers are its registry presets (R-REPO-076) | A team types `https://github.com/` itself |
+| (b) GitHub (`https://github.com/`, release downloads) | The most common source of tool binaries | A well-known repository in every installation (R-REPO-066); `releases/latest/download/…` changes behind one path and stays as first fetched (H-3231) |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-001, R-GENERIC-026.
+
+### Q-GENERIC-28 · A remote's checksum file is the upstream's when it has one
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream's file first, else Quader's digest of the stored file (chosen) | The publisher's statement in its own form, which a script written for the upstream parses; works where the upstream has none | Two sources by case |
+| (b) Always Quader's digest (Q-STOR-640) | One source | `<hex>` only: a script that reads `<hex>  <name>` fails; a checksum request before the file would fetch the whole file |
+| (c) Always the upstream's | The publisher's | `404` for every upstream without checksum files |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-025.
+
+### Q-GENERIC-29 · A member of another format gives its stored files only
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Stored files; the upstream only of a remote whose protocol is `/files/` (chosen) | What `/files/` serves of the member directly; a path of an npm remote means nothing to its upstream as a file path | An npm file not yet cached is not found through the generic virtual |
+| (b) Fill another format's remote by its format's route | More hits | The generic path is no route of that format; a virtual of that format is the client's address for it |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-010, R-GENERIC-027; Q-REPO-543.
+
+### Q-GENERIC-30 · A write through the virtual is the deploy target's write
+
+Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and R-STOR-007 decide it; the code answers `405` for every
+repository that is not local (`Deploy` of [deploy.go](../../../internal/files/deploy.go) [V]).
+
+The target may be a local repository of any format among the members, and the write is its `/files/` write in full. **Applied in the spec:**
+R-GENERIC-028; Q-REPO-544.
+
+### Q-GENERIC-31 · A folder of the virtual lists its members' folders merged
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+Context: storage.md R-STOR-017 says "virtual repositories list the merged view defined in repositories-and-proxy.md", which defines none;
+`Children` lists the addressed repository's own items [V], so a virtual repository's folder is empty today.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The union of the members' folders, each name from the member that serves it (chosen) | The repository's screen reads "It lists what they resolve to"; one look shows what the address serves | One query per member and page |
+| (b) Empty, with links to the members | Nothing to build | A person cannot see what the address serves |
+
+**Choice:** (a), for a virtual repository of a format whose protocol is `/files/`. **Applied in the spec:** R-GENERIC-029; Q-STOR-719.
+
+### Q-GENERIC-32 · A checksum file through the virtual comes from the member that serves its file
+
+Status: **Decided by the development agent** on 2026-12-12: resolving `<file>.sha256` by itself could take it from a remote member while a
+local member serves `<file>`, a digest of another file. **Applied in the spec:** R-GENERIC-030.
+
+### Q-GENERIC-33 · No pin rule and no claim acts in a generic virtual repository
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `virtual.pinning` `422 not_applicable`; no claim decides a path (chosen) | A pin rule and a claim name packages (R-REPO-023); a generic request names none; a rule accepted and not enforced misleads (R-REPO-024's principle) | A team cannot route `tools/**` to one member; member order does it |
+| (b) Pin rules on paths | Routing by path | A second meaning of a pin rule, for one format |
+
+**Choice:** (a). A member's global claims still hold at that member (Q-REPO-543). **Applied in the spec:** R-GENERIC-010.
+
+### Q-GENERIC-34 · The remote and the virtual class add no e2e leg
+
+Status: **Decided by the development agent** on 2026-12-12, by the owner's rule "Tests stay runnable" (2026-11-20).
+
+FULL.md's F1 asked for e2e tests of large files to many clients with one upstream request, and of an upload through a virtual repository.
+Both are behaviours the integration tier shows in process (R-GENERIC-032); curl on the kind cluster sends the same requests, and the sets
+e03 and e16 drive curl against `/files/` already. **Applied in the spec:** R-GENERIC-032.
+
+### Q-GENERIC-35 · A remote fetches no signature beside a file by itself
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) None in the background (chosen) | A sibling is a file a client fetches; most file servers publish none | A file's badge says "no signature" until a client fetched its sibling |
+| (b) `HEAD` of the six sibling names after each fill | The badge without a client's act | Six upstream requests per file at an arbitrary host, nearly all `404` |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-023; [signatures.md](../signatures.md) R-SIG-026's table.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1072,3 +1620,40 @@ macOS against a local Quader (an upload with a token, a download and its check w
 wget 1.21.2, 1.21.4 and 1.25.0 on Linux under sh, bash, dash and zsh against an echo server; that run found Q-GENERIC-13's failure. No
 test runs PowerShell (`Invoke-WebRequest -InFile`, the form type of a `PUT`), and wget's run is not repeated. No e2e leg is added for
 them (CLAUDE.md, "a format adds a constant").
+
+### H-3230 · A generic remote reads every path of the host it names
+
+Component: the generic remote (R-GENERIC-009, R-GENERIC-026). Subject: the HTTP services of the networks Quader's pods reach. Dormant
+until GN-1 lands. A holder of `repositories:write-config` or the Owner of any project already points a remote at an internal service and
+reads its successful answers through the cache ([H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks));
+another format's remote asks only its protocol's paths, a generic remote asks every path below its URL that a reader names, and keeps the
+answer. The denied ranges (loopback, link-local, the metadata addresses) stay refused (R-REPO-038), a `text/html` answer is refused by
+default (R-REPO-042), and the answer is served as an attachment. What makes it real: such a person, an internal service that answers a
+`GET` without authentication, and no egress policy of the cluster
+([H-516](../../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods)). The mitigations are H-6's: narrowed `deny_cidrs` and
+the cluster operator's egress policy. Whether a generic remote reaches private addresses only with an administrator's flag is the owner's question 2 in
+[generic-plan.md](../../projektplan/plans/generic-plan.md).
+
+### H-3231 · A changed upstream file is served as first fetched
+
+Component: the generic remote's cache (R-GENERIC-021, Q-GENERIC-23). Subject: a client of a path whose content the upstream changes
+(`releases/latest/download/tool`, a nightly build at a fixed name). Dormant until GN-1 lands. The remote stores the first answer and never
+asks again; the client gets the old file until someone with `delete` deletes the cached copy. What makes it real: a remote whose clients
+fetch such paths. A path of a fixed version is not affected.
+
+### H-3232 · A generic virtual repository serves a member's file that the member's own virtual repository would keep away
+
+Component: the generic virtual's tiers (R-GENERIC-027, Q-GENERIC-33). Subject: a file cached by a remote of another format under a
+package name that a `members` claim or a pin rule of that format's virtual repository routes to another member (R-REPO-023), for
+instance a public `@acme/util` an npm remote cached before `@acme/*` was claimed. Dormant until GN-2 lands. A claim and a pin rule are
+the configuration of a virtual repository of their format, so they do not act in a generic one; a `global` claim acts at the remote itself
+and holds. What makes it real: a generic virtual repository over a remote of a format with claims, and a client that fetches the
+package's file by its path from the generic address.
+
+### H-3233 · A generic remote's file shows no signature until a client fetched the file beside it
+
+Component: the signatures of the generic format (R-GENERIC-023, Q-GENERIC-35, [signatures.md](../signatures.md) R-SIG-032). Subject:
+the badge of a fetched file, and the signature gate of a remote that requires a verified signature. Dormant until GN-1 lands. Quader
+detects `<file>.sig`, `.asc` or `.sigstore.json` when it stores it, and stores it only when a client asks for it; until then the file
+counts as unsigned, and a remote with the gate on refuses it. What makes it real: a generic remote with the signature gate, whose clients
+fetch the file before its signature.

@@ -969,7 +969,7 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
 | Pattern | Handler |
 |---|---|
 | `/api/v1/` | Management API ([api-and-ui.md](api-and-ui.md)) |
-| `/api/<id>/{projectKey}/{repoKey}/{rest...}` (and the bare `/api/<id>/{projectKey}/{repoKey}`), registered once per format ID whose `Routes()` is not empty | Format dispatcher (R-ARCH-008; `internal/api/dispatch`). generic has no routes, its protocol is `/files/`, so it registers no prefix (Q-GENERIC-7). Every other path below `/api/<id>/`, one segment such as `/api/npm/web` included, answers the `404` problem in the format's shape |
+| `/api/<id>/{projectKey}/{repoKey}/{rest...}` (and the bare `/api/<id>/{projectKey}/{repoKey}`), registered once per format ID whose `Routes()` is not empty and whose protocol is not `/files/` | Format dispatcher (R-ARCH-008; `internal/api/dispatch`). A format whose `protocolBasePath` is `/files/{project}/{key}/` (generic) registers no prefix: its routes serve its remote and virtual classes at `/files/`, handed over by the raw handler (Q-ARCH-1172; not built, package GN-P1 of [generic-plan.md](../projektplan/plans/generic-plan.md)). Every other path below `/api/<id>/`, one segment such as `/api/npm/web` included, answers the `404` problem in the format's shape |
 | `/files/{projectKey}/{repoKey}/{path...}` | Raw file access ([storage.md](storage.md)); `/files/<projectKey>` alone answers the `404` problem |
 | `/auth/` | Browser login flow ([identity-and-authentication.md](identity-and-authentication.md)) |
 | `/ui/` | Embedded UI (R-ARCH-004) |
@@ -15212,6 +15212,29 @@ Context: Q-ARCH-530's reaper ends every other process of the scanner's container
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-036. **Built:** [scanner/reaper.go](../../internal/vuln/scanner/reaper.go),
 `TestR_VULN_057_TheReaperSparesGrypesDetectors`.
+
+### Q-ARCH-1172 · A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-P1 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+Context: the generic format's protocol is `/files/` (formats/generic.md R-GENERIC-001), which the files service serves for every
+repository from what is stored. A remote and a virtual repository of such a format need the remote engine (R-REPO-025) and the virtual
+resolver (R-REPO-019), which serve a format's routes through the dispatcher. The raw handler already hands a `PUT` to a format that
+publishes the file itself (`formatDeploy` of [handler.go](../../internal/api/rawfiles/handler.go), `ServeDeploy` of
+[files.go](../../internal/api/dispatch/files.go)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route (chosen) | `Dispatcher.ServeFiles`; the predicate is the catalog's `protocolBasePath`, no fact of its own; no `/api/<id>/` prefix for the format | One address per repository; the dispatcher's resolve, decide, Bastion marking and gates and formathost's engine and tiers, as for every format | A second entry into the dispatcher |
+| (b) A prefix `/api/<id>/` for those classes | The ordinary mount | Two addresses for one repository's files |
+| (c) The files service runs the engine and the tiers itself | No hand-over | A second remote path and a second virtual walk, each with its own gates and probes |
+
+**Choice:** (a). A folder, a write, the UI's content routes and every request on a local repository stay the files service's; another
+format's remote through `/files/` stays the view of what it stored ([storage.md](storage.md) R-STOR-012). The raw handler marks the request
+`files.get` for a Bastion before it hands it over, so the Bastion's family table does not change. The contract change is
+[ADR-410](../decisions.md#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over).
+**Applied in the spec:** R-ARCH-005's table; [formats/generic.md](formats/generic.md) R-GENERIC-020, Q-GENERIC-20.
 
 ## What this does not cover
 

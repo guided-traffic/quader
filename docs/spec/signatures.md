@@ -1188,7 +1188,7 @@ signatures along.
   | OCI | a top-level manifest (one a tag names, or one a client pulled by digest that no stored index lists) was stored by a fill or a pass | `GET referrers/<digest>`; `HEAD` of `sha256-<hex>.sig` and `sha256-<hex>.att`; `HEAD` of `sha256-<hex>` only when the referrers API answered 404; then `GET` of each signature or attestation manifest found (at most `signatures.remote.max_manifests_per_subject`, default 4, signature types first) and of its layers up to `max_object_size`; never an SBOM's layers |
   | npm | a version's tarball was stored and the version names `dist.attestations` | one `GET` of the upstream's attestations for the version; the keys document once per metadata period |
   | NuGet, Debian, Ansible | — | none: the signature comes with what is fetched anyway (the package, the release, the version document) |
-  | generic | — | none (the generic format has no remote class) |
+  | generic | — | none: a signature beside a file is a file a client fetches, detected when it is stored ([formats/generic.md](formats/generic.md) Q-GENERIC-35, H-3233) |
 
 - **Refresh:** a top-level manifest's signatures are asked for again when a client's revalidation of its tag finds the tag unchanged and the
   last fetch is older than `signatures.remote.refresh_after` (default 24 h), so a signature added upstream after the image was cached

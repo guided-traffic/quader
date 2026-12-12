@@ -1121,7 +1121,7 @@ Priority: **MVP** · Covers: REPO-033
 
 | Member (`virtual.…`) | Meaning | Default (proposed) | Constraint |
 |---|---|---|---|
-| `members` | Ordered member keys: bare keys of the virtual repository's project, and `upstream/<key>` for a repository of the project `upstream` (R-REPO-071) | `[]` (warning `no_members`) | ≤ `repositories.max_virtual_members`; same format; no duplicates |
+| `members` | Ordered member keys: bare keys of the virtual repository's project, and `upstream/<key>` for a repository of the project `upstream` (R-REPO-071) | `[]` (warning `no_members`) | ≤ `repositories.max_virtual_members`; same format (any format for a format whose protocol is `/files/`, Q-REPO-543); no duplicates |
 | `deployTarget` | R-REPO-021 | `null` | local repository in the effective member list |
 | `mergedMetadataTtlSeconds` | R-REPO-020 | `7200` | 0–86400 |
 | `pinning` | R-REPO-023 | `{"rules": []}` | R-REPO-023 |
@@ -1139,7 +1139,11 @@ Priority: **MVP** · Covers: REPO-033
   package fetched by two repositories once (INV-4). A member of `upstream` that is not switched on is accepted with the warning
   `member_inactive` and is a placeholder until it is (R-REPO-072). A repository of the own project and `upstream/<the same key>` are
   not both members ([Q-REPO-401](#q-repo-401--a-key-of-the-own-project-and-the-same-key-in-upstream-are-not-both-members)).
-- Members MUST be of the virtual repository's format. In the MVP they are local or remote
+- Members MUST be of the virtual repository's format, except in a virtual repository of a format whose `protocolBasePath` is
+  `/files/{project}/{key}/` (generic), which takes local and remote members of every format, each decided by its own format
+  ([Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own);
+  not built, package GN-P2 of [generic-plan.md](../projektplan/plans/generic-plan.md)). The Debian check of a remote member's upstream
+  keys applies to the members of a Debian virtual repository alone. In the MVP they are local or remote
   repositories; virtual members arrive with R-REPO-018 and are refused with 422 `validation_failed` with `invalid_member` in `errors[]`
   until then.
 - Members and their order can change without touching client configuration; a change takes effect
@@ -1278,6 +1282,11 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    answer of a member, a gate's pending answer and a refusal written later included, ends the walk with that answer
    ([formats/oci.md](formats/oci.md) Q-OCI-245, the one rule of every format).
 
+- **A member of another format** (a virtual repository of a format whose protocol is `/files/`,
+  [Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own)):
+  steps 2 to 4 and the tiers decide the member with the descriptor its own format gives the path, and with its own format's checks
+  (`ServeCheck`, the gates, a remote's delivery rules and global claims); tier (c) asks only the upstreams of remote members whose format's
+  protocol is `/files/`. The virtual repository's own pin rules and claims do not exist for such a format. Not built (GN-P2).
 - Artifact responses MUST carry `Quader-Resolved-From: <member key>`, a member of the project `upstream` as `upstream/<key>`;
   the member is one the caller can read, so the header discloses nothing new. On an endpoint with exposure rules the header is
   never sent, because members are not exposed there ([endpoints.md](endpoints.md) R-EP-018).
@@ -1420,6 +1429,10 @@ Priority: **MVP** · Covers: REPO-038
   dist-tag changes or NuGet delete, unlist and relist are routed to the target as the format pages
   define.
 - A raw `DELETE /files/<projectKey>/<virtual>/<path>` answers 405 ([storage.md](storage.md)).
+- Not built through `/files/`: `Deploy` of [deploy.go](../../internal/files/deploy.go) answers 405 for every repository that is not
+  local [V, 2026-12-12]; package GN-P3 of [generic-plan.md](../projektplan/plans/generic-plan.md) builds the write as this requirement
+  says, for every format
+  ([Q-REPO-544](#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)).
 - An update that removes the target from the members without changing the target answers 422
   `invalid_deploy_target`.
 
@@ -2719,8 +2732,8 @@ API, besides R-REPO-009 to R-REPO-013:
 
 | Method and path | Purpose | Response | Permission |
 |---|---|---|---|
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | Probe the saved upstream configuration | 200 with the result below | `repositories:write-config`, or the role `owner` in the project (R-AUTHZ-026) |
-| `POST /api/v1/projects/{projectKey}/upstream-tests` | Probe an unsaved `remote` section (body: `format` and `remote`); secret values in the body are used once and not stored | 200 with the result below | `repositories:write-config`, or the role `owner` in the project |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | Probe the saved upstream configuration (body: optional `path` for a format without package names) | 200 with the result below | `repositories:write-config`, or the role `owner` in the project (R-AUTHZ-026) |
+| `POST /api/v1/projects/{projectKey}/upstream-tests` | Probe an unsaved `remote` section (body: `format` and `remote`, and `path` for a format without package names); secret values in the body are used once and not stored | 200 with the result below | `repositories:write-config`, or the role `owner` in the project |
 
 ```json
 {
@@ -2799,6 +2812,11 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   Debian, the generic format and ClamAV give none: a Debian archive root answers a directory listing like any other directory, and
   `remote.url` may name a flat directory anywhere, so neither the answer nor the address tells a mistyped root; the other two have no
   API root.
+- **A file to try** ([Q-REPO-546](#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)):
+  a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
+  many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024
+  bytes); the probe asks `upstreamurl.Path(url, path)` in place of the URL, and the verdict is the same table's. `path` for another
+  format answers `422 not_applicable` at `/path`. Not built (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
 - `error` is `null` or `{"code", "message"}` with one of `dns_error`, `connection_refused`,
   `connect_timeout` (no connection within `connectTimeoutMs`), `timeout` (any other: the TLS handshake, the response
   headers), `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
@@ -4783,7 +4801,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Debian | `HEAD` of a package file in the pool or of a flat repository; through a virtual repository also by the member path of its index | the package file ([Q-DEB-122](formats/debian.md#q-deb-122--a-head-of-a-package-file-is-the-one-probe-of-apt)) | APT reads the indexes of whole components and fetches the files itself; a HEAD of a package file is the only request that names one |
 | Hugging Face | `GET` and `HEAD` of the model info, of the default branch or of a revision; `HEAD` of a file | the files of the resolved commit that `huggingface.downloadFiles` names; of a `HEAD` of a file the file ([formats/huggingface.md](formats/huggingface.md) R-HF-012, Q-HF-12) | the tree and paths-info, which a client reads to choose among the files |
 | Ollama | `GET` and `HEAD` of the manifest of a tag | the manifest's config and layers; of a list every child and its config and layers ([formats/ollama.md](formats/ollama.md) R-OLL-016) | A pull by digest fetches its own content |
-| generic | none: no class remote | — | — |
+| generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26; not built, GN-1) | the file | A `GET` fetches the file itself |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):
@@ -11915,6 +11933,82 @@ A module that the upstream does serve is probed like any other name (R-TF-020).
 
 **Choice:** (a). **Applied in the spec:** R-REPO-048. Code: `Engine.Probe` of [probe.go](../../internal/proxy/probe.go); tested through
 the first publishes of the integration area `terraformvirtual`.
+
+### Q-REPO-543 · A virtual repository of a format whose protocol is `/files/` takes members of every format, each decided by its own
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-P2 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+Context: [formats/generic.md](formats/generic.md) Q-GENERIC-5 lets a generic virtual repository list members of every format.
+`checkMember` of [members.go](../../internal/repository/members.go) refuses another format [V]; the tiers of
+[virtual.go](../../internal/formathost/virtual.go) ask the virtual repository's format whether a member's stored file is servable
+(`servable`, `ServeCheck`) [V]; a properties read through a virtual repository already classifies the path by each member's format
+(`servingMember` of [properties.go](../../internal/files/properties.go)) [V].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The rule follows the protocol: a virtual repository of a format whose `protocolBasePath` is `/files/{project}/{key}/` takes members of every format, and each member is decided with its own format's descriptor and checks (chosen) | One catalog fact, no new one; a member's read, patterns, `ServeCheck`, gates, delivery rules and global claims hold through the virtual repository as at the member | A path that names a version of an npm package is checked as npm checks it, not as a generic path | The tiers carry a format per member |
+| (b) A fact of its own (`anyFormatMembers`) | Explicit | Decouples the two | Two facts that are true for the same format and false for every other |
+| (c) The virtual repository's format decides every member | No change to the tiers | — | A version an npm member withholds, a grant on a package name, a delivery rule on a name would not hold through the generic address |
+
+**Choice:** (a). The virtual repository's own pin rules and claims do not exist for such a format (Q-GENERIC-33); tier (c) asks only the
+upstreams of remote members whose format's protocol is `/files/` (Q-GENERIC-29); the Debian check of a member's upstream keys
+(R-DEB-020, R-DEB-025) applies to a Debian virtual repository alone, since only it signs what it merges. **Applied in the spec:** R-REPO-017,
+R-REPO-019; [formats/generic.md](formats/generic.md) R-GENERIC-010, R-GENERIC-027.
+
+### Q-REPO-544 · A write through `/files/` to a virtual repository is its deploy target's write, answered with the target's address
+
+Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and [storage.md](storage.md) R-STOR-007 require the write;
+the choices here are how it answers. Not built (package GN-P3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target's `/files/` write in full (its format's hand-over, its checksum files, `If-None-Match: *`, matrix properties); `Location` names the file in the target (chosen) | The client learns where the file lives; a later `GET` through the virtual address finds it in the target, a local member | — |
+| (b) `Location` names the virtual address | One address for the client | The item lives in the target; a `DELETE` of that address answers `405` |
+
+**Choice:** (a), for a virtual repository of every format. The decision point already decides the write on the target (R-AUTHZ-009
+rule 5) [V]. **Applied in the spec:** R-REPO-021; [formats/generic.md](formats/generic.md) R-GENERIC-028.
+
+### Q-REPO-545 · A remote of a format without package names delivers by path sections and has no catalogue
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (packages GN-P1, the contract, and GN-P4, the rules, of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+Context: a remote has no include and exclude patterns; its delivery rules say what it delivers (remote-curation.md R-CUR-002). The rules,
+the catalogue (R-CUR-007), the version canon (R-CUR-006), requests, examinations, bulks and syncs name packages and versions;
+`undeliveredFile` of [delivery_file.go](../../internal/formathost/delivery_file.go) decides nothing for a path of no package [V], and
+`checkCatalogue` of [catalogue.go](../../internal/formats/catalogue.go) refuses a remote format without a lookup by name and a canon [V].
+The generic format (`PatternSubject: path`) has no package names.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `section` rules on the path, the mode; nothing that names a package (chosen) | A rule's pattern is matched on the canonical path, folded by the path rule; `package` and `version` rules, ranges, requests, examinations, bulks, syncs and the catalogue answer `422 not_applicable`; no catalogue, no canon in the contract | A remote can be narrowed to `v*/**` as every remote can be narrowed; one rule set, one gate | The tab **Upstream** of such a remote holds the rules alone |
+| (b) Include and exclude patterns back for such a remote | Known from local repositories | — | A second mechanism beside the rules, which R-CUR-002 removed |
+| (c) No narrowing; the URL is the bound | Nothing to build | — | A remote of `https://github.com/` fetches every path of GitHub for any reader who may fill |
+
+**Choice:** (a). The queue holds the rows of probes and of a client's failed fetches (R-CUR-011), named by the file's path with version
+`""`. Kit check 22 is skipped with the reason, and check 23 runs its path variant. **Applied in the spec:** [remote-curation.md](remote-curation.md)
+R-CUR-001, R-CUR-006, R-CUR-007; [formats/generic.md](formats/generic.md) R-GENERIC-009, R-GENERIC-023, R-GENERIC-024;
+[ADR-410](../decisions.md#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over).
+
+### Q-REPO-546 · The upstream test of a format without package names can try one file below the URL
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+Context: the probe asks the format's probe path below the URL, or the URL itself (`probeURL` of
+[probe.go](../../internal/proxy/upstream/probe.go)) [V]. A generic URL is a folder; nginx without `autoindex`, an object store's prefix and
+GitHub's `releases/download/` commonly answer it with `403` or `404` [I, not checked live], which the verdict table calls
+`upstream_error`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional `path` of the test, a file below the URL (chosen) | The verdict speaks of a file the person expects; nothing is stored | One member of the test's body |
+| (b) A verdict of its own for a folder's `403` and `404` | No input | `403` is also a refused credential; the test could not tell them apart |
+| (c) Nothing | — | A correct remote is tested red |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-024; [formats/generic.md](formats/generic.md) R-GENERIC-026; [api-and-ui.md](api-and-ui.md)
+Q-UI-2009.
 
 ## What this does not cover
 

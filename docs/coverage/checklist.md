@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,562 spec requirements:
-854 cover catalog features, 708 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 835 specified, 1,404 open. 1,575 spec requirements:
+866 cover catalog features, 709 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2165,9 +2165,9 @@ Catalog page: [formats/generic.md](../features/formats/generic.md) · specified 
 | PKG-GENERIC-003 | Free-form paths and the repository layout reference | P1 | specified | [R-GENERIC-012](../spec/formats/generic.md) |
 | PKG-GENERIC-004 | Deploy any file | P1 | specified | [R-GENERIC-004](../spec/formats/generic.md), [R-GENERIC-007](../spec/formats/generic.md) |
 | PKG-GENERIC-005 | Download any file | P1 | specified | [R-GENERIC-003](../spec/formats/generic.md), [R-GENERIC-005](../spec/formats/generic.md), [R-GENERIC-017](../spec/formats/generic.md) |
-| PKG-GENERIC-006 | Generic remote repository for any HTTP source | P1 | specified | [R-GENERIC-009](../spec/formats/generic.md) |
+| PKG-GENERIC-006 | Generic remote repository for any HTTP source | P1 | specified | [R-GENERIC-009](../spec/formats/generic.md), [R-GENERIC-020](../spec/formats/generic.md), [R-GENERIC-021](../spec/formats/generic.md), [R-GENERIC-022](../spec/formats/generic.md), [R-GENERIC-023](../spec/formats/generic.md), [R-GENERIC-024](../spec/formats/generic.md), [R-GENERIC-025](../spec/formats/generic.md), [R-GENERIC-026](../spec/formats/generic.md), [R-GENERIC-031](../spec/formats/generic.md) |
 | PKG-GENERIC-007 | SHA-256 lookup for uncached items | P2 | specified | [R-GENERIC-013](../spec/formats/generic.md) |
-| PKG-GENERIC-008 | Generic virtual repository | P1 | specified | [R-GENERIC-010](../spec/formats/generic.md) |
+| PKG-GENERIC-008 | Generic virtual repository | P1 | specified | [R-GENERIC-020](../spec/formats/generic.md), [R-GENERIC-010](../spec/formats/generic.md), [R-GENERIC-027](../spec/formats/generic.md), [R-GENERIC-028](../spec/formats/generic.md), [R-GENERIC-029](../spec/formats/generic.md), [R-GENERIC-030](../spec/formats/generic.md), [R-GENERIC-031](../spec/formats/generic.md) |
 | PKG-GENERIC-009 | HTTP build cache on a generic repository | P2 | specified | [R-GENERIC-014](../spec/formats/generic.md) |
 | PKG-GENERIC-010 | Bulk file operations on generic content | P2 | specified | [R-GENERIC-015](../spec/formats/generic.md) |
 | PKG-GENERIC-011 | Generic repository as cross-format copy and move target | P1 | specified | [R-GENERIC-011](../spec/formats/generic.md) |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>708 requirements</summary>
+<summary>709 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3364,6 +3364,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-DEB-036 | The upstream catalogue and the delivery rules of a Debian remote | P1 | [formats/debian.md](../spec/formats/debian.md) |
 | R-GENERIC-018 | An unlisted repository: a file opens by its address and nothing lists it | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-019 | Checksum files beside a file | P1 | [formats/generic.md](../spec/formats/generic.md) |
+| R-GENERIC-032 | Test suites and their cost | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-016 | Limits for untrusted content | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-017 | Test suites | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |

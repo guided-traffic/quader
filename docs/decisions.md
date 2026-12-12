@@ -6619,6 +6619,40 @@ names (Q-OPS-161, Q-UI-107). Until then this entry gave every listener area to `
 [R-HA-062](spec/ha-and-helm.md#r-ha-062--further-splits-of-a-role-into-several-deployments), [R-STOR-046](spec/storage.md#r-stor-046--storage-work-per-role-and-across-replicas), [R-UI-038](spec/api-and-ui.md#r-ui-038--system-status); decided: [Q-ARCH-5](spec/architecture.md#q-arch-5--job-queue-implementation), [Q-OPS-12](spec/operations-and-observability.md#q-ops-12--what-readiness-means-on-a-worker-replica), [Q-OPS-13](spec/operations-and-observability.md#q-ops-13--how-a-series-names-its-role-and-pool),
 [Q-STOR-12](spec/storage.md#q-stor-12--counters-that-several-replicas-update-usage-quotas-and-download-statistics), [Q-UI-7](spec/api-and-ui.md#q-ui-7--roles-drain-readiness-and-valkey-on-the-system-status-screen).
 
+### ADR-410 · A format whose protocol is `/files/` serves its remote and virtual class through routes the raw handler hands over
+
+**Status:** Decided by the development agent on 2026-12-12 in specifying block B's F1
+([Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over))
+— it stands until the owner objects. Not built (package GN-P1 of [generic-plan.md](projektplan/plans/generic-plan.md)). It changes the
+frozen format contract and raises `ContractVersion` to 23.
+
+**Context.** The generic format's protocol is `/files/`, served by the files service from what is stored; it had no routes (Q-GENERIC-7).
+Its remote and virtual classes need the remote engine and the virtual resolver, which serve a format's routes. The contract also made the
+upstream catalogue's lookup by exact name and a version canon mandatory for every format with the class remote (`checkCatalogue` of
+[catalogue.go](../internal/formats/catalogue.go)), which a format without package names cannot declare.
+
+**Decision.**
+- A format whose `protocolBasePath` is `/files/{project}/{key}/` may declare routes whose classes are `remote` and `virtual`. The
+  dispatcher mounts no `/api/<id>/` prefix for it; `Dispatcher.ServeFiles` serves a route of it for a request the raw handler hands over:
+  a file's `GET` or `HEAD` of a remote or virtual repository of the format, after the raw handler's clean path and Bastion marking.
+- A format without package names (`PatternSubject: path`) that has the class remote declares no catalogue and no version canon:
+  `checkCatalogue` refuses a catalogue or a canon for it, and its remote adapter implements no `formats.Catalogue`
+  ([repositories-and-proxy.md](spec/repositories-and-proxy.md) Q-REPO-545).
+- `internal/formats/testdata/contract.txt` changes in the same change; a fixture format whose protocol is `/files/` holds the dispatcher's
+  side.
+
+**Consequences.** A generic remote and virtual repository answer at the one address their clients know, through the engine and the tiers
+every format uses. The files service keeps local repositories, folders, writes and every other format's raw view. Every format declares
+the new literal; no other format's code changes.
+
+**Alternatives considered.** A prefix `/api/generic/` (two addresses for one repository's files); the files service running the engine and
+the tiers itself (a second remote path and virtual walk with their own gates); a catalogue whose lookup takes a path (a lookup by name of a
+format without names answers nothing a person can choose from).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-005, R-ARCH-008, Q-ARCH-1172;
+[formats/generic.md](spec/formats/generic.md) R-GENERIC-020, R-GENERIC-023, Q-GENERIC-20; [remote-curation.md](spec/remote-curation.md)
+R-CUR-006, R-CUR-007.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -11919,10 +11953,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-326 questions on [spec/architecture.md](spec/architecture.md).
+327 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 326 questions</summary>
+<summary>Q-ARCH: 327 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12252,6 +12286,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1129](spec/architecture.md#q-arch-1129--the-terraform-provider-builds-its-own-http-client) | The Terraform provider builds its own HTTP client | Decided by the development agent on 2026-12-10 | (a) The provider builds its client from the standard library; the grep and `CheckOutbound` leave its tree out | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-ARCH-1165](spec/architecture.md#q-arch-1165--the-kinds-grype-and-grype-db-of-the-role-scanner) | The kinds `grype` and `grype-db` of the role `scanner` | Decided by the development agent | (a) Two kinds of their own beside `trivy` and `trivy-db`, refused when they are not the tool's | — |
 | [Q-ARCH-1166](spec/architecture.md#q-arch-1166--the-scanners-reaper-spares-grypes-detectors) | The scanner's reaper spares Grype's detectors | Decided by the development agent | (a) The reaper spares the process groups of the detectors the scanner started | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
+| [Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over) | A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over | Decided by the development agent on 2026-12-12 | (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 
 </details>
 
@@ -13687,10 +13722,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-19 questions on [spec/formats/generic.md](spec/formats/generic.md).
+35 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 19 questions</summary>
+<summary>Q-GENERIC: 35 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13700,7 +13735,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-4](spec/formats/generic.md#q-generic-4--paths-outside-the-include-and-exclude-patterns-answer-404-on-read) | Paths outside the include and exclude patterns answer 404 on read | Decided by the development agent | (a) 404 on `GET`, `HEAD`, `DELETE` of a path outside the patterns; 403 `not_admitted` on a deploy | — |
 | [Q-GENERIC-5](spec/formats/generic.md#q-generic-5--a-generic-virtual-repository-accepts-members-of-every-format) | A generic virtual repository accepts members of every format | Decided by the development agent | (a) Any format | — |
 | [Q-GENERIC-6](spec/formats/generic.md#q-generic-6--a-replacement-answers-201-and-a-folder-without-its-slash-is-redirected) | A replacement answers 201, and a folder without its slash is redirected | Decided by the development agent | (b) 201 when the bytes are new for the path, 200 when nothing changed | — |
-| [Q-GENERIC-7](spec/formats/generic.md#q-generic-7--the-generic-format-implements-the-contract-without-routes) | The generic format implements the contract without routes | Decided by the development agent | (a) No prefix for a format without routes | — |
+| [Q-GENERIC-7](spec/formats/generic.md#q-generic-7--the-generic-format-implements-the-contract-without-routes) | The generic format implements the contract without routes | Decided by the development agent | (a) No prefix for a format without routes | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 | [Q-GENERIC-8](spec/formats/generic.md#q-generic-8--curl-is-the-one-client-of-the-generic-format) | curl is the one client of the generic format | Superseded by [Q-GENERIC-10](spec/formats/generic.md#q-generic-10--curl-wget-and-powershell-are-the-clients-of-a-file-each-keeping-the-token-off-the-command-line) on 2026-11-26 | (a) curl only | — |
 | [Q-GENERIC-9](spec/formats/generic.md#q-generic-9--curl-receives-the-token-as-configuration-on-standard-input) | curl receives the token as configuration on standard input | Decided by the development agent | (b) A shell function that hands curl the header as configuration on standard input (`--config -` with a here-document) | — |
 | [Q-GENERIC-10](spec/formats/generic.md#q-generic-10--curl-wget-and-powershell-are-the-clients-of-a-file-each-keeping-the-token-off-the-command-line) | curl, wget and PowerShell are the clients of a file, each keeping the token off the command line | Decided by the development agent on 2026-11-26 | (a) curl, wget and PowerShell, each with a configure snippet that keeps the token off every command line: curl's and wget's shell function hand the client the header as configuration on standard input, PowerShell keeps it in a variable of the session | — |
@@ -13713,6 +13748,22 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-17](spec/formats/generic.md#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request) | A level reader's path that is no file is a refused request | Decided by the development agent on 2026-12-01 | (a) A level reader's `404` of a path that is no file counts as refused | [ADR-323](#adr-323--an-unlisted-generic-repository-lists-nothing-to-whoever-reads-it-only-by-its-level) |
 | [Q-GENERIC-18](spec/formats/generic.md#q-generic-18--the-repository-stays-visible-at-the-main-installation-and-a-bastions-catalogue-leaves-it-out) | The repository stays visible at the main installation, and a Bastion's catalogue leaves it out | Decided by the development agent on 2026-12-01 | (a) Its name and description stay readable by the level; the catalogue leaves it out | — |
 | [Q-GENERIC-19](spec/formats/generic.md#q-generic-19--powershell-saves-a-name-with-a-bracket-under-another-name-and-renames-it) | PowerShell saves a name with a bracket under another name and renames it | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) For a name with `[` or `]`: download to `quader.download`, then `Remove-Item -LiteralPath` and `Rename-Item -LiteralPath … -NewName`, only if the download succeeded; any other name keeps the one line | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
+| [Q-GENERIC-20](spec/formats/generic.md#q-generic-20--a-remote-or-virtual-repository-is-served-at-files-by-the-formats-route) | A remote or virtual repository is served at `/files/` by the format's route | Decided by the development agent on 2026-12-12 | (a) The format declares `generic.get` for remote and virtual; the raw handler hands a file's `GET` and `HEAD` of such a repository to the dispatcher | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
+| [Q-GENERIC-21](spec/formats/generic.md#q-generic-21--the-upstream-url-is-a-folder-and-no-query-goes-upstream) | The upstream URL is a folder, and no query goes upstream | Decided by the development agent on 2026-12-12 | (a); the member `propagateQueryParameters` does not exist. | — |
+| [Q-GENERIC-22](spec/formats/generic.md#q-generic-22--no-listing-of-the-upstream-and-no-mirror) | No listing of the upstream, and no mirror | Decided by the development agent on 2026-12-12 | (a); the member `listRemoteContent` does not exist, and the format declares no `mirror`. | — |
+| [Q-GENERIC-23](spec/formats/generic.md#q-generic-23--every-fetched-file-is-immutable) | Every fetched file is immutable | Decided by the development agent on 2026-12-12 | (a) Every file an artifact, never revalidated | — |
+| [Q-GENERIC-24](spec/formats/generic.md#q-generic-24--a-fetched-file-keeps-the-upstreams-type) | A fetched file keeps the upstream's type | Decided by the development agent on 2026-12-12 | (a) The upstream's type, the platform's blocked list | — |
+| [Q-GENERIC-25](spec/formats/generic.md#q-generic-25--no-format-default-for-the-artifact-limit) | No format default for the artifact limit | Decided by the development agent on 2026-12-12 | (a) The system's `proxy.max_artifact_bytes`, 10 GiB | — |
+| [Q-GENERIC-26](spec/formats/generic.md#q-generic-26--a-head-of-a-file-is-the-probe-and-one-download-is-one-file) | A `HEAD` of a file is the probe, and one download is one file | Decided by the development agent on 2026-12-12 | — | — |
+| [Q-GENERIC-27](spec/formats/generic.md#q-generic-27--no-well-known-upstream-in-f1) | No well-known upstream in F1 | Decided by the development agent on 2026-12-12 for F1 | (a) None (chosen for F1) | — |
+| [Q-GENERIC-28](spec/formats/generic.md#q-generic-28--a-remotes-checksum-file-is-the-upstreams-when-it-has-one) | A remote's checksum file is the upstream's when it has one | Decided by the development agent on 2026-12-12 | (a) The upstream's file first, else Quader's digest of the stored file | — |
+| [Q-GENERIC-29](spec/formats/generic.md#q-generic-29--a-member-of-another-format-gives-its-stored-files-only) | A member of another format gives its stored files only | Decided by the development agent on 2026-12-12 | (a) Stored files; the upstream only of a remote whose protocol is `/files/` | — |
+| [Q-GENERIC-30](spec/formats/generic.md#q-generic-30--a-write-through-the-virtual-is-the-deploy-targets-write) | A write through the virtual is the deploy target's write | Decided by the development agent on 2026-12-12 | — | — |
+| [Q-GENERIC-31](spec/formats/generic.md#q-generic-31--a-folder-of-the-virtual-lists-its-members-folders-merged) | A folder of the virtual lists its members' folders merged | Decided by the development agent on 2026-12-12 | (a), for a virtual repository of a format whose protocol is `/files/`. | — |
+| [Q-GENERIC-32](spec/formats/generic.md#q-generic-32--a-checksum-file-through-the-virtual-comes-from-the-member-that-serves-its-file) | A checksum file through the virtual comes from the member that serves its file | Decided by the development agent on 2026-12-12 | — | — |
+| [Q-GENERIC-33](spec/formats/generic.md#q-generic-33--no-pin-rule-and-no-claim-acts-in-a-generic-virtual-repository) | No pin rule and no claim acts in a generic virtual repository | Decided by the development agent on 2026-12-12 | (a) `virtual.pinning` `422 not_applicable`; no claim decides a path | — |
+| [Q-GENERIC-34](spec/formats/generic.md#q-generic-34--the-remote-and-the-virtual-class-add-no-e2e-leg) | The remote and the virtual class add no e2e leg | Decided by the development agent on 2026-12-12, by the owner's rule "Tests stay runnable" (2026-11-20) | — | — |
+| [Q-GENERIC-35](spec/formats/generic.md#q-generic-35--a-remote-fetches-no-signature-beside-a-file-by-itself) | A remote fetches no signature beside a file by itself | Decided by the development agent on 2026-12-12 | (a) None in the background | — |
 
 </details>
 
@@ -14910,10 +14961,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-268 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+272 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 268 questions</summary>
+<summary>Q-REPO: 272 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15185,6 +15236,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-530](spec/repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first) | The delete of a repository whose claims decided names asks first | Decided by the development agent under Q-REPO-6's line | (a) The delete asks as the removal of its claims would, in the transaction that detaches and marks it; the checks count the claims of a repository being deleted as gone | — |
 | [Q-REPO-533](spec/repositories-and-proxy.md#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request) | The read of a repository names the host its endpoint binds to it, computed per request | Decided by the development agent | (a) A read-only member `boundHost` of the document and of the consumer view, the host the endpoint of the request binds | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
 | [Q-REPO-538](spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served) | A path without an upstream address is not served | Decided by the development agent | (a) "Not found" from the adapter before any request is "not served" | — |
+| [Q-REPO-543](spec/repositories-and-proxy.md#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own) | A virtual repository of a format whose protocol is `/files/` takes members of every format, each decided by its own | Decided by the development agent on 2026-12-12 | (a) The rule follows the protocol: a virtual repository of a format whose `protocolBasePath` is `/files/{project}/{key}/` takes members of every format, and each member is decided with its own format's descriptor and checks | — |
+| [Q-REPO-544](spec/repositories-and-proxy.md#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address) | A write through `/files/` to a virtual repository is its deploy target's write, answered with the target's address | Decided by the development agent on 2026-12-12 | (a), for a virtual repository of every format. | — |
+| [Q-REPO-545](spec/repositories-and-proxy.md#q-repo-545--a-remote-of-a-format-without-package-names-delivers-by-path-sections-and-has-no-catalogue) | A remote of a format without package names delivers by path sections and has no catalogue | Decided by the development agent on 2026-12-12 | (a) `section` rules on the path, the mode; nothing that names a package | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
+| [Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url) | The upstream test of a format without package names can try one file below the URL | Decided by the development agent on 2026-12-12 | (a) An optional `path` of the test, a file below the URL | — |
 
 </details>
 
@@ -15453,10 +15508,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-302 questions on [spec/storage.md](spec/storage.md).
+303 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 302 questions</summary>
+<summary>Q-STOR: 303 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15762,6 +15817,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-712](spec/storage.md#q-stor-712--a-sessions-start-reads-a-declared-length-and-the-session-keeps-it) | A session's start reads a declared length, and the session keeps it | Decided by the development agent on 2026-12-12 | (c) Check it at the start and keep it as the session's bound | [ADR-407](#adr-407--an-upload-sessions-start-takes-the-length-the-client-declared) |
 | [Q-STOR-713](spec/storage.md#q-stor-713--the-refusals-of-an-upload-session-carry-codes-of-the-platform-not-of-the-oci-format) | The refusals of an upload session carry codes of the platform, not of the OCI format | Decided by the development agent on 2026-12-12 | (c) Codes of the platform | — |
 | [Q-STOR-716](spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | A replica's staged fills are bounded by their bytes, in total and per caller | Decided by the development agent on 2026-12-12 | (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory | — |
+| [Q-STOR-719](spec/storage.md#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged) | A folder of a virtual repository of a format whose protocol is `/files/` lists its members' folders merged | Decided by the development agent on 2026-12-12 | (a) The merged view for a virtual repository of a format whose protocol is `/files/` | — |
 
 </details>
 
@@ -15881,10 +15937,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-996 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1000 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 996 questions</summary>
+<summary>Q-UI: 1000 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16884,6 +16940,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2002](spec/api-and-ui.md#q-ui-2002--set-up-client-lists-the-model-clients-after-the-image-clients) | Set up client lists the model clients after the image clients | Decided by the development agent on 2026-12-11 | (a) Docker, Podman, Helm, then Docker Model Runner, modctl, KitOps and ORAS in the client choice the dialog has | — |
 | [Q-UI-2003](spec/api-and-ui.md#q-ui-2003--an-ollama-key-is-added-in-a-form-of-the-page-not-a-dialog) | An Ollama key is added in a form of the page, not a dialog | Decided by the development agent on 2026-12-12 | (a) **Add Ollama key** opens the form of the personal tokens in a card above the list, its mode `ollama` | — |
 | [Q-UI-2004](spec/api-and-ui.md#q-ui-2004--the-entry-ollama-keys-is-shown-by-the-repositories-the-user-reads) | The entry Ollama keys is shown by the repositories the user reads | Decided by the development agent on 2026-12-12 | (a) Shown while the user reads an Ollama repository or holds a key in any state, from the lists the API answers | — |
+| [Q-UI-2009](spec/api-and-ui.md#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file) | A generic remote's form is the URL, the account and the test; a folder's refusal offers to try a file | Decided by the development agent on 2026-12-12 | (a) R-UI-082's group as for every format without presets; when the test's verdict is `upstream_error` with `403` or `404` for a format without package names, the result offers **Try a file**: a path field (`v1.2/tool.tar.gz` as its placeholder) and a button that runs the test with `path` | — |
+| [Q-UI-2010](spec/api-and-ui.md#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name) | The member picker of a generic virtual repository offers every format, marked by its icon and name | Decided by the development agent on 2026-12-12 | (a) The available list holds the project's local and remote repositories of every format and the well-known repositories of `upstream` that are not system repositories, each with its format's icon and display name beside the key, filtered by one search field | — |
+| [Q-UI-2011](spec/api-and-ui.md#q-ui-2011--the-files-view-of-a-generic-virtual-repository-names-each-entrys-member-under-its-name) | The files view of a generic virtual repository names each entry's member under its name | Decided by the development agent on 2026-12-12 | (a) A muted line under the name, "from generic-local", linking to the member's folder | — |
+| [Q-UI-2012](spec/api-and-ui.md#q-ui-2012--the-tab-upstream-of-a-remote-without-package-names-holds-the-delivery-mode-and-the-path-rules-alone) | The tab Upstream of a remote without package names holds the delivery mode and the path rules alone | Decided by the development agent on 2026-12-12 | (a) The mode and the rule list, whose add offers a path pattern alone with the pattern syntax's hint; no catalogue, no search, no requests panel, no download ahead | — |
 
 </details>
 

@@ -5788,7 +5788,10 @@ Priority: **MVP** · Covers: UI-032
 
 - The editor is the section **Members** of the settings page (R-UI-087); its picker is also the group **Members** of the creation
   form (R-UI-081).
-- Two lists: available (repositories of the virtual repository's own project and the same format, excluding the
+- Two lists: available (repositories of the virtual repository's own project and the same format (of every format for a format whose
+  protocol is `/files/`, each marked by its format's icon and name,
+  [Q-UI-2010](#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name); not built,
+  GN-3), excluding the
   repository itself and anything that would create a cycle, then, in a group **Upstream registries**, the well-known repositories of
   the format that are not retired, each with its state where it is not `active` (R-UI-189); a virtual repository lists no repository
   of any other project, [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared),
@@ -7901,6 +7904,10 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   ([Q-UI-907](#q-ui-907--the-registries-of-this-installation-are-a-group-of-their-own-after-the-well-known-ones-in-the-creation-form)).
   A format without well-known presets shows this group alone; its URL field still starts empty and is required, and the hint under it
   reads "Choose a registry of this installation or enter the address of another."
+- **A format without package names** (generic): when the test's verdict is `upstream_error` with `403` or `404`, the result offers **Try
+  a file**, a path field and a button that runs the test on that file below the URL
+  ([Q-UI-2009](#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file); not built,
+  package GN-3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
 - The URL field starts with the default preset's URL. **Authentication** (None, Username and password, Bearer token), **Username**
   and **Password or token** follow (write-only, Q-UI-123). Under the password one muted line names where the credential goes: the
   URL's host and every further host that receives it ("The credential is sent to registry.gitlab.com and gitlab.com.").
@@ -38653,6 +38660,58 @@ Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected f
 | (b) A field of the installation's formats in use | Exactly Q-UI-1981's wording | A new API answer that tells every user what the installation holds |
 
 **Choice:** (a). **Applied in the spec:** R-UI-284, the reading of [Q-UI-1981](#q-ui-1981--ollama-keys-are-an-entry-of-the-user-settings-shown-where-ollama-is-used).
+
+### Q-UI-2009 · A generic remote's form is the URL, the account and the test; a folder's refusal offers to try a file
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) R-UI-082's group as for every format without presets; when the test's verdict is `upstream_error` with `403` or `404` for a format without package names, the result offers **Try a file**: a path field (`v1.2/tool.tar.gz` as its placeholder) and a button that runs the test with `path` (chosen) | The plain path stays the URL and the test; the file is asked only when the folder said no | One more step for a server that answers folders with an error |
+| (b) A field **File to test** always beside the URL | Visible at once | A field in the plain path that most remotes do not need |
+
+**Choice:** (a). **Applied in the spec:** R-UI-082; [formats/generic.md](formats/generic.md) R-GENERIC-031;
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-546.
+
+### Q-UI-2010 · The member picker of a generic virtual repository offers every format, marked by its icon and name
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-3).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The available list holds the project's local and remote repositories of every format and the well-known repositories of `upstream` that are not system repositories, each with its format's icon and display name beside the key, filtered by one search field (chosen) | A person sees what kind of thing they add; one list, one order | A long list in a project with many repositories; the search shortens it |
+| (b) A format filter first, then the repositories | Short lists | A step before every add |
+
+**Choice:** (a). **Applied in the spec:** R-UI-022; [formats/generic.md](formats/generic.md) R-GENERIC-031;
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-543.
+
+### Q-UI-2011 · The files view of a generic virtual repository names each entry's member under its name
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-3).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A muted line under the name, "from generic-local", linking to the member's folder (chosen) | The name stays the row's label; the member is where a person looks next; no column for a value that repeats | A second line per row |
+| (b) A column **From** | Sortable | A column that is mostly one value, taking width on a narrow screen |
+
+**Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-029, R-GENERIC-031; [storage.md](storage.md)
+Q-STOR-719.
+
+### Q-UI-2012 · The tab Upstream of a remote without package names holds the delivery mode and the path rules alone
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-3).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The mode and the rule list, whose add offers a path pattern alone with the pattern syntax's hint; no catalogue, no search, no requests panel, no download ahead (chosen) | What the API answers for such a remote ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-545); no control that would answer `422` | A rule cannot be added from a file's row |
+| (b) The rule's add also from a stored file's row on the content tab | A path rule from what was fetched | A second place to add rules, for one format |
+
+**Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031; [remote-curation.md](remote-curation.md)
+R-CUR-001.
 
 ## What this does not cover
 

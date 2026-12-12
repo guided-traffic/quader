@@ -279,8 +279,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// R-VULN-059, R-UI-287; two P1 and nine P2 requirements of FULL.md L4): 1523 + 11.
 		// 1562 since Ollama models are specified (L2 of block L: R-OLL-001 to R-OLL-021, and on the owning pages R-EP-022, R-EP-023,
 		// R-OCI-043, R-AUTH-049, R-AUTH-050, R-UI-284 and R-MAL-045; all P2): 1534 + 28.
-		if len(m.Reqs) != 1562 || count[prioMVP] != 753 || count[prioP1] != 687 || count[prioP2] != 121 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1562 (753, 687, 121)",
+		// 1575 since the generic format's remote and virtual class are specified (F1 of block B: R-GENERIC-020 to R-GENERIC-032,
+		// thirteen P1 requirements): 1562 + 13.
+		if len(m.Reqs) != 1575 || count[prioMVP] != 753 || count[prioP1] != 700 || count[prioP2] != 121 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1575 (753, 700, 121)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

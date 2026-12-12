@@ -143,6 +143,12 @@ Priority: **P1** · Covers: SEC-007
   [Q-CUR-220](#q-cur-220--a-range-is-one-optional-pair-of-bounds-of-a-packages-allow)). To allow a subset of a blocked section, allow its packages.
 - The mode and the rules bind **every caller**, administrators included, on the package protocols and on `/files/`, as the patterns
   did (R-REPO-005): they say what the repository delivers, not who may read it.
+- **A format without package names** (`PatternSubject: path`, the generic format): the subject of every decision is the file's canonical
+  path. Its rules are `section` rules whose pattern is a path pattern of R-AUTHZ-005, matched on the path, and the mode; a `package` or
+  `version` rule, a range, a request, an examination, a bulk and a sync answer `422 not_applicable`, since each names a package. Not built
+  (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md);
+  [repositories-and-proxy.md](repositories-and-proxy.md#q-repo-545--a-remote-of-a-format-without-package-names-delivers-by-path-sections-and-has-no-catalogue)
+  Q-REPO-545).
 
 Acceptance criteria:
 
@@ -423,6 +429,10 @@ Priority: **P1** · Covers: ART-044
   floor), that declares a call and a reason for it or neither, or that has no version canon; and, from the catalogue's package on, one
   whose remote adapter does not implement `formats.Catalogue` (Q-CUR-109). The contract version rises to 11 and every format moves in the
   same change (R-ARCH-010, Q-CUR-12).
+- **A format without package names** (`PatternSubject: path`) declares no catalogue and no version canon, and `Register` refuses one that
+  declares either: a lookup by exact name has nothing to look up. Its remote's tab **Upstream** holds the delivery mode and the path rules
+  alone. Contract version 23 (ADR-410, Q-REPO-545); not built (package GN-P1 of
+  [generic-plan.md](../projektplan/plans/generic-plan.md)).
 - **The capabilities** (`discover.CatalogueCaps`, read per repository because one format's upstreams differ: npm's public registry has a
   replication host, NuGet a search resource or none, OCI a registry with or without its operator's API):
 

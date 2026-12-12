@@ -1001,7 +1001,10 @@ Acceptance criteria:
 Priority: **MVP** · Covers: ART-002
 
 `PUT /files/{projectKey}/{repoKey}/{path}` deploys one file into a local repository, or into the default
-deployment target of a virtual repository ([repositories-and-proxy.md](repositories-and-proxy.md)).
+deployment target of a virtual repository ([repositories-and-proxy.md](repositories-and-proxy.md)). The latter is not built: `Deploy` of
+[deploy.go](../../internal/files/deploy.go) answers `405` for every repository that is not local [V, 2026-12-12]; package GN-P3 of
+[generic-plan.md](../projektplan/plans/generic-plan.md) builds it
+([Q-REPO-544](repositories-and-proxy.md#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)).
 
 | | |
 |---|---|
@@ -1515,7 +1518,11 @@ of R-STOR-055.
   replica (the read whose statement moves `checked_at` asks, every other read of the interval does not); an object
   that is back, unchanged in size, sets `content_status = 'ok'` and the read serves it, and one that is still gone
   starts the interval again. A lost object therefore costs the store one request per blob and 30 s, not one per read.
-  `/files/` never contacts an upstream: an item of a remote repository answers the `503` there. `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
+  `/files/` never contacts an upstream: an item of a remote repository answers the `503` there. The exception is a remote of a format
+  whose protocol is `/files/` (generic): its file's `GET` and `HEAD` are the format's route, which fills
+  ([architecture.md](architecture.md) Q-ARCH-1172; not built, package GN-P1 of
+  [generic-plan.md](../projektplan/plans/generic-plan.md)). Through `/files/`, a virtual repository of another format finds its own items
+  only ([H-3234](#h-3234--a-files-read-of-a-virtual-repository-of-another-format-finds-only-its-own-items)). `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
 - A `GET` on a folder returns the directory index (R-STOR-017).
 - `?stats=false` suppresses the download statistics update (R-STOR-015).
 
@@ -2432,8 +2439,12 @@ Priority: **P1** · Covers: ART-028, ART-042
   session cookie authenticated the request, [architecture.md](architecture.md) R-ARCH-007). The core's writer
   wrapper of R-STOR-012 selects this header set for a folder `GET` before the handler runs, so the
   handler cannot weaken it either.
-- Virtual repositories list the merged view defined in
-  [repositories-and-proxy.md](repositories-and-proxy.md).
+- A virtual repository of a format whose protocol is `/files/` (generic) lists the merged view of its members
+  ([Q-STOR-719](#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged);
+  not built, package GN-P5 of [generic-plan.md](../projektplan/plans/generic-plan.md)): the union of the same folder of each member the
+  caller may read, a name once from the member that would serve it (local members' items, then remote members' stored items, each in
+  member order), each entry with `resolvedFrom`; pages in the byte order of the path, the cursor the last path. A virtual repository of another format lists
+  the items it holds itself, which only a job-built index makes (R-ARCH-012 item 2).
 
 Permission: `read` on the folder; entries the caller cannot read are omitted.
 
@@ -13142,6 +13153,24 @@ for good; four callers at their share fill a replica
 
 **Applied in the spec:** R-STOR-118; [upload-sessions.md](../security/upload-sessions.md#a-remotes-fill).
 
+### Q-STOR-719 · A folder of a virtual repository of a format whose protocol is `/files/` lists its members' folders merged
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
+built (package GN-P5 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+
+Context: R-STOR-017 promised "the merged view defined in repositories-and-proxy.md", which that page never defined; `Children` of
+[children.go](../../internal/files/children.go) lists the addressed repository's own items [V], so a virtual repository's folder is empty
+unless a job built an index into it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The merged view for a virtual repository of a format whose protocol is `/files/` (chosen) | The union of the members' folders, each name from the member that serves it, `resolvedFrom` per entry, the members' grants, patterns and unlisted settings applied | What the address serves is what the folder shows; a file listed is a file served | One query per readable member and page (at most `repositories.max_virtual_members`, 100) |
+| (b) The merged view for every virtual repository | One rule | — | Through `/files/` a virtual repository of another format serves none of its members' files (H-3234): it would list files it does not serve |
+| (c) No listing; the members are links | Nothing to build | — | A generic virtual address shows nothing of what it serves |
+
+**Choice:** (a). The cursor is the last path; each page asks every readable member for the paths after it, at most the page's size each,
+and merges; `recursive=true` merges the subtrees alike. **Applied in the spec:** R-STOR-017; [formats/generic.md](formats/generic.md) R-GENERIC-029, Q-GENERIC-31.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -13316,3 +13345,13 @@ and the hook sees no content. A file in git (not LFS) is checked by its git blob
 no content at hand, and its fill is refused with 502. The Hub's documentation puts a file above 10 MB into LFS (not checked against the Hub
 here), so only a part size between 5 MiB and 10 MiB makes it real. Closed when the staged fill computes the git blob digest in its one
 pass, or the hook tells a file in git from an LFS file before the fetch.
+
+### H-3234 · A `/files/` read of a virtual repository of another format finds only its own items
+
+Component: `Stat` of [download.go](../../internal/files/download.go) for a virtual repository (R-STOR-012). Subject: a person or a script
+that reads a file of an npm, NuGet, OCI or other virtual repository by its raw address. Live. R-STOR-012 says a `GET` on `/files/`
+resolves the item through the virtual repository; `Stat` looks up the addressed repository's own items, which a virtual repository holds
+only for a job-built index, so the read answers `404` for a file its members hold. A properties read resolves the members
+(`servingMember`, Q-STOR-626), a file read does not. The format's own address serves the file. The generic virtual repository is served by
+its format's route (Q-ARCH-1172) and is not affected. What makes it real: a client that uses `/files/` of a virtual repository of a
+package format in place of the format's address.
