@@ -163,8 +163,10 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   once by hand against the live run and armed only on exit 0 (jq joins with `,`; two silent monitors, 2026-11-30).
 - **What gates a release:** only the minimal jobs of `Test and Release` ([releasing.md](../developer/releasing.md#until-the-first-stable-release)).
   A red `integration`, `e2e` or layout leg holds nothing back and is still worked on until its cause is fixed. The long legs run in
-  `HA and Performance (nightly)`; a red one is a finding. While the open items are finished the nightlies are not attended (the
-  owner, 2026-12-10: "Ignoriere bitte die Nightlies.").
+  `HA and Performance (nightly)`; a red one is a finding. Nothing waits for a nightly, and what it shows red is fixed (the owner,
+  2026-12-12: "Wir warten nie auf den nightly. Wir fixen nur die Fehler die er offenbart."). Nor does a landing wait for a whole
+  non-gating leg run locally: the gate renders the screens a change touches, and the layout legs after the push show the rest (a
+  full local render set held a push for an hour on 2026-12-12).
 - **Pipeline windows** (the owner, 2026-11-18: "You may push, but the result is of no interest in that time."): pipeline results are
   attended between 17:00 and 20:00 and between 22:00 and 08:00 local time. In the rest of the day the development agent runs the
   local gates, pushes what has landed without waiting, and keeps the UI development profile up with the newest state for him to

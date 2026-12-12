@@ -122,7 +122,8 @@ His further words of the same day, each applied on the page it decides:
 ## 2026-12-10 · The nightlies are not attended
 
 The owner: "Du musst bitte weiter an den offenen Punkten arbeiten. Wir müssen diese Abschließen. Ignoriere bitte die Nightlies."
-The nightlies are neither waited for nor worked on while the open items are finished; step 1 of
+The nightlies are not waited for; since 2026-12-12 what one shows red is fixed ("Wir warten nie auf den nightly. Wir fixen nur die
+Fehler die er offenbart.", [rules.md](rules.md#4--push-ci-release)). Step 1 of
 the format readiness plan and its gate's G1 counted the pushes alone
 ([rules.md](rules.md#4--push-ci-release)). His answers of the same day on the Helm charts and on H-1052 (a) stand in
 [Q-HA-11](../spec/ha-and-helm.md#q-ha-11--publishing-location-of-images-and-chart) and in
