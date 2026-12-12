@@ -326,14 +326,15 @@ first (Test and Release 48979027687) they slowed each other and the job took as 
 its CPU time, user and system, its subprocesses included: a test that waits costs little, and a test made parallel saves
 nothing unless it does less work. The slowest packages in that mode on a workstation after the changes below (2026-12-12,
 `GOMAXPROCS=8`, a warm build cache, other builders' load; the whole run 256 to 336 s and 1,195 to 1,266 CPU seconds, against 449 to
-537 s and 2,368 to 2,444 before the last row's change), in CPU seconds:
+537 s and 2,368 to 2,444 before the exec.sh row's change), in CPU seconds; an arrow is the package before and after the last three rows of the
+table below:
 
 | Package | CPU s |
 |---|---|
-| `internal/archtest` | 110 |
-| `internal/api/v1` | 106 |
+| `internal/archtest` | 110 → 101 |
 | `internal/tools/ciworkflows` (half of it system time: the git and shell it starts) | 96 |
-| `internal/formats/formattest/testformat` | 80 |
+| `internal/api/v1` | 106 → 74 |
+| `internal/formats/formattest/testformat` | 80 → 56 |
 | `internal/authz` | 47 |
 | `internal/tools/coverage` | 39 |
 
@@ -353,6 +354,9 @@ test (or package) in that mode, before and after, three alternating runs each:
 | A scan of the source tree runs its expression only on the files or lines that hold its literal | [locks_scan_test.go](../../internal/cluster/locks_scan_test.go), [areas_scan_test.go](../../internal/cluster/areas_scan_test.go), [outbound_test.go](../../internal/outbound/outbound_test.go) (`TestNoOtherClients`) | 29 → 2, 21 → 1 |
 | A gzip bomb is one compressed block repeated (`crafted.GzipZeros`), not 300 MiB compressed | [mirror_bound_test.go](../../internal/formats/nuget/mirror_bound_test.go) | 20 → 1 |
 | A test binary writes the coverage blocks of the packages it links, not every block of the module (`go test -exec` [exec.sh](../../test/coverage/exec.sh)); the merged profile holds the same blocks, and which of them ran differs between two runs no more than between two runs of either kind | `make test` | 2,407 → 1,220 (the whole run) |
+| A test that reads the embedded document as YAML decodes it from one parse per test binary, and a test that only reads the server's document takes the shared one | `decodeEmbedded`, `testDocument` of [v1_test.go](../../internal/api/v1/v1_test.go) and the package's tests | 106 → 74 (package) |
+| An input of millions of entries that several checks of the kit read is generated once per test binary; each reader of a generated stream reads the bytes the first one generated | `zipEntries`, `tarGzEntries` of [kit.go](../../internal/formats/formattest/kit.go), `TarGzEntries` of [crafted.go](../../internal/formats/formattest/crafted/crafted.go) | 80 → 56 (`testformat`) |
+| A typed load keeps the dependencies' syntax trees (without function bodies) for the next load of the same test binary, in one file set | `LoadTyped` of [state.go](../../internal/archtest/state.go) | 110 → 101 (package) |
 
 Why `internal/api/v1` cost ten minutes in the unit job of Test and Release 44926599027 (2026-11-21, 585 s, from its
 `go test -json` report): its 236 tests ran one after the other, and 47 of them, each 2 s or more, took 517 of the 582 s.
@@ -373,6 +377,7 @@ What a test in `internal/api/v1` uses, so a new one costs milliseconds and not s
 | A server with its chain | `newSetup(t, opts, authn)`: it takes the shared document | a router and `New` of its own, unless the test needs a different document |
 | A response validator | `newValidator(t)`: a validator of the test's own (what it saw, `Uncovered`, is the test's) on a spec parsed once per test binary; `apitest.New(t, EmbeddedYAML())` shares the process's one parse as well ([Q-ARCH-580](../spec/architecture.md#q-arch-580--a-test-process-parses-the-api-document-for-its-response-validators-once)) | `apitest.Parse(EmbeddedYAML())` of its own |
 | The document as kin-openapi reads it | `specDocument(t)` | `apitest.LoadDocument(EmbeddedYAML())` |
+| The embedded document as YAML, into a value of the test's own | `decodeEmbedded(t, &v)`: decodes from one parse per test binary | `yaml.Unmarshal(EmbeddedYAML(), &v)` |
 | A changed document (a load that must fail, an operation removed from the table) | `LoadDocument` or `apitest.LoadDocument` of the changed bytes: it pays a parse, so one per case that needs it | changing the shared document, which every later test reads |
 
 The helpers live in [v1_test.go](../../internal/api/v1/v1_test.go) and [apitest.Spec](../../internal/api/v1/apitest/apitest.go);
@@ -394,6 +399,34 @@ the end, but the heavy ones ran at once and slowed each other; the tests' window
 
 The order was put back. What shortens the job is less work in its tests (the list of the slowest tests is in the
 [test-unit artifact](releasing.md#coverage) of a run).
+
+### A render walk's waits
+
+`settle` of the renders waits until no call of the app's API is open, at most 15 s a wait
+([web-ui.md](web-ui.md#renders-of-every-screen)). A walk that holds a call open to picture a busy state holds it with `holdCalls` of
+[routes.ts](../../web/e2e/renders/routes.ts), which `settle` leaves out; held by a promise of the walk's own, every wait of the
+state runs out its 15 s. A walk that routes a read the screen polls (a job's progress) keeps the route until the run ends it: a poll
+after an unroute reaches the server, which answers 404 for an invented job and fails the screen (`registryCacheWalk`, CI run
+49022972770). Three alternating runs on the development machine (`renders.sh --grep`, instance 7, other builders' load), seconds of
+the screen as one test:
+
+| Screen | Before | After | Pictures and checks |
+|---|---|---|---|
+| `admin-upstream-busy` as admin (`upstreamSwitchBusy` held its `PUT` with a promise) | 93.7, 94.0, 94.4 | 5.9, 5.9, 5.9 | the same findings; three of the four pictures the same bytes, light at 1,440 px 13 pixels of the spinner's stones apart by at most 24 of 255 levels |
+
+No other screen runs out a wait any more. The slowest of a run on the same machine (2026-12-12, one run each, `UI_RENDERS_DEBUG=1`)
+spend their time in the number of waits, each at least the 400 ms of quiet `settle` asks for: a wait per state, per scheme and per
+round of growing the window to the page's length.
+
+| Screen | s | Waits (their s) | Rounds of growing | Checks, pictures (s) | Walk and measuring (s) |
+|---|---:|---|---:|---|---:|
+| `repository-npm-remote-upstream` as admin | 89 | 105 (45.5) | 62 | 1.7, 6.0 | 35 |
+| `repository-npm-remote-downloads` as power | 65 | 86 (37.4) | 58 | 0.8, 3.9 | 22 |
+| `admin-settings-storage-links` as admin | 61 | 75 (33.4) | 48 | 0.9, 5.2 | 21 |
+| `admin-settings-storage` as admin | 60 | 63 (27.9) | 36 | 1.5, 5.9 | 24 |
+| `admin-settings-signatures` as admin | 59 | 72 (31.7) | 30 | 1.4, 5.3 | 20 |
+| `repository-npm-upstream-readme` as power | 54 | 75 (33.0) | 48 | 0.7, 3.6 | 16 |
+| `package-version-signatures` as plain | 48 | 63 (27.7) | 42 | 0.4, 2.4 | 17 |
 
 ### Architecture test
 

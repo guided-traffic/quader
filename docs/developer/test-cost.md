@@ -2225,3 +2225,37 @@ loaded into another format's leg; the only shared thing the leg adds to the temp
 the index, the remote and the virtual repository do between helm and the upstream is tested once, in process, in the format's three
 integration areas.
 
+## 39. The backup area's time (2026-12-12)
+
+`backup` took 628 s of shard c in run 48988237580 (section 37). Run alone on the development machine (instance 2, other builders' load
+of 37 to 46), `test/integration/run.sh -json ./test/integration/backup/` took 14.5 min, 813.5 s in 123 tests [V]. Its time is work more
+than waiting: most tests start a stack, seed and export a source and restore it into a fresh destination, about 3 s a restore, of
+which the 252 schema steps take about 1.5 s [V, a scratch test timing the phases].
+
+| Test | s [V] | Where the time goes |
+|---|---:|---|
+| `TestR_BAK_021_KillNine` | 89.6 | a source of 300 blobs and 250,000 extra audit events (their seed 4.3 s, their load 1.85 s a restore), a reference restore and three killed restores, each resumed |
+| `TestR_BAK_021_Resumption` | 80.0 | eleven points of interruption, each a restore of its own, interrupted and resumed (6 to 11 s each) |
+| `TestR_BAK_029_ConsistencyUnderLoad` | 45.6 | 300 seed uploads one after the other (about 19 s), the backup with a copy concurrency of 1 so that the load runs during it, the restore |
+| `TestR_BAK_025_RestoreOntoAnExistingBlobStore` | 40.5 | its two restores wait in the writer check on the store's clock, which counts in seconds (13.7 and 22.9 s) |
+| `TestR_BAK_013_TheCommandExitCodes` | 26.6 | the first test to run the binary: the package's build of `cmd/quader`, which `TestR_NPM_047_AdminNPMReinstateCommand` did a second time (about 11 s of its 13.1) |
+| `TestR_BAK_026_TargetSSE` | 12.6 | the stack's store answers a write with SSE-S3 with 500, and the target tries five times with backoff (5.5 s alone) |
+
+What changed, each test run with `-run` through `run.sh`, three alternating runs before and after, seconds of the test [V]:
+
+| Test | Change | Before | After |
+|---|---|---|---|
+| `TestR_BAK_021_KillNine` | 60,000 extra audit events: the COPY of the load stays in `pg_stat_activity` about 0.4 s, forty polls of the kill during step 4; step 2 copies at the default concurrency (it is killed before the copy) | 45.7, 49.4, 68.2 | 32.7, 47.6, 34.6 |
+| `TestR_BAK_029_ConsistencyUnderLoad` | the 300 seed uploads eight at a time (`uploadAll`) | 53.4, 26.1, 27.5 | 38.8, 16.8, 22.3 |
+| `TestR_NPM_047_AdminNPMReinstateCommand`, run after `TestR_BAK_013_TheCommandExitCodes` as in the package | the package's one build of the binary (`quaderBinary`) | 13.9, 13.7, 27.4 | 2.9, 17.9, 2.4 |
+
+The medians are 15, 5 and 11 s less, about 31 s of shard c [I]; the load of the machine moves single runs by more than that. Each
+change is held by a mutation that fails [V]: the kill of step 4 three seconds after the COPY was seen ("no rows" of
+`restore_in_progress`), the kill of step 2 after every schema step ("all 252 steps applied before the kill"), every seed upload to
+one path (the unique live path, reported by `uploadAll`), and the npm command's output line changed in `cmd/quader` (the shared
+binary is built from the tree under test).
+
+Left as they are [J]: `Resumption` needs a restore per point of interruption; the waits of `RestoreOntoAnExistingBlobStore` and the
+retries of `TargetSSE` are the product's (a retry setting of the backup target would be a product change);
+`TestR_BAK_029_IncrementalAndRetention` waits 1.1 s twice for the next second of a backup ID, which a run here already outlasts, so
+no mutation could hold a shorter wait. Data: none added; the KillNine source is 190,000 rows smaller.
