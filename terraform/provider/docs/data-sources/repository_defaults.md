@@ -262,8 +262,8 @@ Read-Only:
 
 Read-Only:
 
-- `examine_on_request` (Boolean) A new request entry starts a download for examination (R-CUR-015).
-- `examined_retention_days` (Number) What was fetched for examination and is still not delivered is removed after these days (R-CUR-016).
+- `examine_on_request` (Boolean) A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format without package names (generic), which has no request to examine and answers `true` with 422 `not_applicable`.
+- `examined_retention_days` (Number) What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without package names (generic) answers another value with 422 `not_applicable`.
 - `mode` (String) Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
 
 
@@ -304,7 +304,7 @@ Read-Only:
 - `concurrency` (Number) Ceiling of the pass's concurrent background fetches, held below the background share of the fetch budget (R-REPO-054, R-REPO-055).
 - `discovery` (String) How the pass discovers names (R-REPO-051); `auto` tries feed, listing and names in that order.
 - `full_pass_interval_seconds` (Number) Age of the last full pass after which the next pass is full; `0` only when an incremental pass cannot run; otherwise at least 86400 (R-REPO-051).
-- `include` (List of String) The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is everything the delivery rules deliver. A pass stores what the scope and the rules both admit.
+- `include` (List of String) The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names (generic) answers a pattern with 422 `not_applicable`.
 - `include_prereleases` (Boolean) Whether the pass stores prerelease versions (R-REPO-051).
 - `interval_seconds` (Number) From the start of one pass to the start of the next (R-REPO-053).
 - `max_bytes` (Number) Byte bound of the repository's stored content beyond which the pass adds nothing; `null` no bound of its own (R-REPO-052). A mirror of the format's well-known upstream needs it or a scope (`include`) whose patterns each have a literal prefix (`422 mirror_unbounded`).

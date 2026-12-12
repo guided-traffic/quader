@@ -688,16 +688,17 @@ func (r *run) skipProblem(c Check, reason string) string {
 	return r.declarationContradicts(c, reason)
 }
 
-// remoteJudged reports whether the check judges the format's remote adapter, so that the format cannot skip it. Three of them hold
+// remoteJudged reports whether the check judges the format's remote adapter, so that the format cannot skip it. Two of them hold
 // a package's versions to what the remote does, and a format without package names has no package and no version:
 //
 //   - check 22: such a format declares no catalogue (Q-REPO-545, ADR-410), so the check has nothing to hold its adapter to;
-//   - check 23: its rules name a package and its versions (R-CUR-003); the rules of a path are another check's;
 //   - check 28: its subject is a version's plan, which a download ahead and a mirror pass store (R-CUR-011, R-REPO-051) and which
 //     the declared VersionProbe answers. Such a format has neither: its probe is a HEAD of one file that names the file and no
 //     version (R-GENERIC-023), and the hand-off of that probe is the format's own test and its integration case, not this check's.
+//
+// Check 23 judges every remote: a format without package names runs its path variant (deliveryPaths, R-GENERIC-024).
 func (r *run) remoteJudged(c Check) bool {
-	if !r.d.PackageNames && (c == CheckCatalogue || c == CheckDelivery || c == CheckVersionPlan) {
+	if !r.d.PackageNames && (c == CheckCatalogue || c == CheckVersionPlan) {
 		return false
 	}
 	return c.judgesRemote() && r.f.Remote() != nil

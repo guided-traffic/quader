@@ -12014,7 +12014,7 @@ flowchart LR
 ### Q-REPO-545 · A remote of a format without package names delivers by path sections and has no catalogue
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built:
-the rules (GN-P4, R-CUR-001) and the contract's part, no catalogue and no canon (GN-P1, `checkCatalogue` of
+the rules (GN-P4, GN-P4b, R-CUR-001) and the contract's part, no catalogue and no canon (GN-P1, `checkCatalogue` of
 [catalogue.go](../../internal/formats/catalogue.go)).
 
 Context: a remote has no include and exclude patterns; its delivery rules say what it delivers (remote-curation.md R-CUR-002). The rules,

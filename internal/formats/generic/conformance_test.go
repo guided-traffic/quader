@@ -89,7 +89,6 @@ func conformance(t testing.TB) formattest.Fixture {
 			formattest.CheckView:          "no package screens: the format has no view adapter, its files are listed by the generic layer",
 			formattest.CheckWriteRefusals: "no package names: a file of /files/ has no owner and shadows no package (R-AUTHZ-018, R-REPO-048)",
 			formattest.CheckCatalogue:     "no package names: no upstream catalogue (Q-REPO-545)",
-			formattest.CheckDelivery:      "no package names: the rules of check 23 name a package and its versions, and a generic remote has neither",
 			formattest.CheckVersionPlan:   "no package names: no version to plan; the HEAD probe names one file (R-GENERIC-023), held by the format's own tests",
 		},
 	}

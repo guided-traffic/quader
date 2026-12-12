@@ -1,15 +1,15 @@
 //go:build integration
 
 // Package genericremote tests the remote class of the generic format against the integration stack and a counting stub upstream
-// (formats/generic.md R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025): a file fetched once and served from the store, the
-// address upstream without the client's query, an immutable file and a remembered 404, the type kept and an error page refused, a
-// redirect within the upstream's origin kept as a name that moves, one fetch for many clients, the probe of a HEAD and the checksum
-// files. The names, the route and the probe's hand-over are the unit tests' and the kit's (internal/formats/generic). The stub runs in
-// the test process on TLS as files.localhost and assets.localhost; the replica reaches both through app.Options.DialOverride, and the
-// egress rules admit the loopback address the stub listens on, as an operator would.
+// (formats/generic.md R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025, remote-curation.md R-CUR-001): a file fetched once and served from
+// the store, the address upstream without the client's query, an immutable file and a remembered 404, the type kept and an error page
+// refused, a redirect within the upstream's origin kept as a name that moves, one fetch for many clients, the probe of a HEAD, the
+// delivery rules of a path, what names a package refused, and the checksum files. The names, the route and the probe's hand-over are
+// the unit tests' and the kit's (internal/formats/generic). The stub runs in the test process on TLS as files.localhost and
+// assets.localhost; the replica reaches both through app.Options.DialOverride, and the egress rules admit the loopback address the stub
+// listens on, as an operator would.
 //
-// What these tests do not prove, and who does: that curl, wget and PowerShell download through a remote, which is the e2e set generic;
-// and the delivery rules of a path (R-GENERIC-024), the case of the platform's rule for a format without package names.
+// What these tests do not prove, and who does: that curl, wget and PowerShell download through a remote, which is the e2e set generic.
 package genericremote
 
 import (

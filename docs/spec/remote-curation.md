@@ -151,8 +151,11 @@ Priority: **P1** · Covers: SEC-007
   `CompileSection` of [delivery.go](../../internal/repository/delivery.go), the `422` of the store (`NamesNoPackage` of
   [store.go](../../internal/remotecuration/rules/store/store.go)) and of the API (`namesNoPackage` of
   [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)), the decision in `undeliveredFile` of
-  [delivery_file.go](../../internal/formathost/delivery_file.go). The check of `delivery-rules/check` takes the path as `name` and no
-  `version`.
+  [delivery_file.go](../../internal/formathost/delivery_file.go), the `422` of `delivery.examineOnRequest`,
+  `delivery.examinedRetentionDays` and `mirror.include` other than their defaults ([validate_mirror.go](../../internal/repository/validate_mirror.go));
+  integration `TestR_GENERIC_024_ASectionRuleDecidesAPathOfAGenericRemote` and
+  `TestR_CUR_001_WhatNamesAPackageIsNotApplicableOnAGenericRemote` (area `genericremote`). The check of `delivery-rules/check` takes the
+  path as `name` and no `version`.
 
   ```mermaid
   flowchart LR
@@ -169,6 +172,9 @@ Acceptance criteria:
   name, two sections with different effects, a version rule beside a package rule of the other effect, an empty rule set in both
   modes, the package's decision with only a version rule, a name the format's rule folds (NuGet `Newtonsoft.Json` and
   `newtonsoft.json`), and a version given in a non-canonical form (NuGet `1.0` against a rule on `1.0.0`).
+- Integration (`genericremote`, files of 64 bytes): on a generic remote a `section` rule serves one path and refuses another without an
+  upstream request (formats/generic.md R-GENERIC-024); a `package` rule, a request for an allow and a download ahead answer
+  `422 not_applicable`.
 
 ### R-CUR-002 · The include and exclude patterns of a remote repository are rules
 Priority: **P1** · Covers: quader-only

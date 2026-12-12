@@ -2002,16 +2002,16 @@ the push and the virtual repository do between the client and the upstream is te
 areas (sections 30 and 32). The image's cache miss costs a download of 1.7 GB, which is why its key leaves out the forwarder every other
 set's image carries.
 
-## 34. What the generic remote adds (GN-1, 2026-12-12)
+## 34. What the generic remote adds (GN-1, GN-P4b, 2026-12-12)
 
-The remote class of the generic format, its name that moves and its integration area. Measured once on the development machine
+The remote class of the generic format, its name that moves, its rules by path and its integration area. Measured once on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit and kit, `internal/formats/generic` | the route, the preset, the names a redirect gives (the chain, the question, the stored name), the probe, Quader's checksum text; the kit's route and remote checks on the remote (checks 22, 23 and 28 skipped: no package names) | the package 0.49 to 0.82 s, the kit's two runs 0.25 s, every other test under 0.01 s [V] | files of a few dozen bytes | the job `unit tests`: about 0.4 s |
-| Unit, `internal/outbound`, `internal/repository`, `internal/formats/formattest` | the redirect rule of a name's question; a sync refused for a remote without package names; the kit's skips of a format served at `/files/` | 0.01 s, under 0.01 s, under 0.01 s [V] | none | none measurable |
-| Integration, `genericremote` (shard c) | seven tests: a file fetched once without the query, an escaped segment, `PUT` refused; an immutable file, a remembered 404, an error page refused and allowed, the type kept; a name that moves within the period and without it; 20 clients of one file, one fetch; a `HEAD` downloads in the background; the upstream's checksum file and Quader's; the purger | the package 11.4 s with the purger (8.6 to 8.8 s in two runs without it); each test 1.0 to 2.8 s, its stack's start included; one run beside three other lint runs and a race run took 45.9 s [V] | a stub in process on two hosts; files of 64 bytes to 4 KiB | shard c: about 12 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+| Unit and kit, `internal/formats/generic` | the route, the preset, the names a redirect gives (the chain, the question, the stored name), the probe, Quader's checksum text; the kit's route and remote checks on the remote (checks 22 and 28 skipped: no package names; check 23's path variant runs, GN-P4b) | the package 0.49 to 0.82 s, the kit's two runs 0.25 s (0.13 s with check 23 in a later run), every other test under 0.01 s [V] | files of a few dozen bytes | the job `unit tests`: about 0.4 s |
+| Unit, `internal/outbound`, `internal/repository`, `internal/formats/formattest` | the redirect rule of a name's question; a sync, an examination's two settings and a mirror's scope refused for a remote without package names (GN-P4b), its default `examineOnRequest: false`; the kit's skips of a format served at `/files/` | 0.01 s, under 0.01 s, under 0.01 s [V] | none | none measurable |
+| Integration, `genericremote` (shard c) | nine tests: a file fetched once without the query, an escaped segment, `PUT` refused; an immutable file, a remembered 404, an error page refused and allowed, the type kept; a name that moves within the period and without it; 20 clients of one file, one fetch; a `HEAD` downloads in the background; the upstream's checksum file and Quader's; the purger; a section rule on two remotes, one path served and one refused unasked, and the `422` of a package rule, a request and a download ahead (GN-P4b) | the package 11.4 s with the purger (8.6 to 8.8 s in two runs without it), 10.4 s with GN-P4b's two in a later run; each test 0.9 to 2.8 s, its stack's start included, GN-P4b's 1.0 s and 0.5 s; the process's first test pays about 1.1 s more; one run beside three other lint runs and a race run took 45.9 s [V] | a stub in process on two hosts; files of 64 bytes to 4 KiB | shard c: about 12 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
 
 The area is the format's own and runs in shard c beside the other remotes' areas: with 25 formats it stays one area of about 12 s, and no
 other format's leg or set gains anything [I].

@@ -124,7 +124,7 @@ The closed section **Delivery** holds the mode and the examination; the rules, r
 | Setting | Default | What it does |
 |---|---|---|
 | **Delivery mode** | **Everything except what is blocked** | **Only what is allowed** delivers nothing without an allow rule |
-| **Fetch for examination when someone asks** | on | A request downloads at once, charged to the asker, so it is scanned before anyone decides |
+| **Fetch for examination when someone asks** | on; generic: off | A request downloads at once, charged to the asker, and is scanned before anyone decides |
 | **Remove what was examined and not allowed after this many days** | 30 | 1 to 365 |
 
 A rule binds administrators too. A refused client gets `403 not_allowed_in_repository` with a link to the tab; a virtual repository goes

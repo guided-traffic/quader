@@ -23757,7 +23757,8 @@ export interface components {
             maxBytes?: number | null;
             /**
              * @description The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
-             *     everything the delivery rules deliver. A pass stores what the scope and the rules both admit.
+             *     everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names
+             *     (generic) answers a pattern with 422 `not_applicable`.
              * @default []
              */
             include: string[];
@@ -23775,12 +23776,13 @@ export interface components {
              */
             mode: "allExceptBlocked" | "onlyAllowed";
             /**
-             * @description A new request entry starts a download for examination (R-CUR-015).
-             * @default true
+             * @description A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format
+             *     without package names (generic), which has no request to examine and answers `true` with 422 `not_applicable`.
              */
-            examineOnRequest: boolean;
+            examineOnRequest?: boolean;
             /**
-             * @description What was fetched for examination and is still not delivered is removed after these days (R-CUR-016).
+             * @description What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without
+             *     package names (generic) answers another value with 422 `not_applicable`.
              * @default 30
              */
             examinedRetentionDays: number;

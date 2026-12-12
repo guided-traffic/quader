@@ -1565,10 +1565,12 @@ type DebSettingsCompression string
 // R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
 // `…/delivery-rules`.
 type DeliverySettings struct {
-	// ExamineOnRequest A new request entry starts a download for examination (R-CUR-015).
+	// ExamineOnRequest A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format
+	// without package names (generic), which has no request to examine and answers `true` with 422 `not_applicable`.
 	ExamineOnRequest *bool `json:"examineOnRequest,omitempty"`
 
-	// ExaminedRetentionDays What was fetched for examination and is still not delivered is removed after these days (R-CUR-016).
+	// ExaminedRetentionDays What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without
+	// package names (generic) answers another value with 422 `not_applicable`.
 	ExaminedRetentionDays *int `json:"examinedRetentionDays,omitempty"`
 
 	// Mode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
@@ -1931,7 +1933,8 @@ type MirrorSettings struct {
 	FullPassIntervalSeconds *int `json:"fullPassIntervalSeconds,omitempty"`
 
 	// Include The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
-	// everything the delivery rules deliver. A pass stores what the scope and the rules both admit.
+	// everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names
+	// (generic) answers a pattern with 422 `not_applicable`.
 	Include *[]string `json:"include,omitempty"`
 
 	// IncludePrereleases Whether the pass stores prerelease versions (R-REPO-051).

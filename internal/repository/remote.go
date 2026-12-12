@@ -150,7 +150,8 @@ const (
 	maxExaminedRetentionDays     = 365
 )
 
-// DefaultDeliverySettings are the defaults of remote.delivery.
+// DefaultDeliverySettings are the defaults of remote.delivery of a format with package names; one without them does not examine on a
+// request (deliveryDefaults).
 func DefaultDeliverySettings() DeliverySettings {
 	return DeliverySettings{Mode: string(rc.AllExceptBlocked), ExamineOnRequest: true, ExaminedRetentionDays: DefaultExaminedRetentionDays}
 }

@@ -66,7 +66,11 @@ func (r *remoteResolver) mirror(s *RemoteSettings, in remoteInput) {
 // mirrorInclude validates remote.mirror.include (remote-curation.md R-CUR-017): at most 100 name patterns of the format's pattern
 // rules, each folded by the format's name rule as a name it is matched against, so the stored scope is canonical.
 func (r *remoteResolver) mirrorInclude(in []string) []string {
-	if in == nil {
+	if len(in) == 0 {
+		return []string{}
+	}
+	if !r.info.PackageNames {
+		r.notApplicable("/remote/mirror/include", "the "+string(r.info.ID)+" format has no package names, so a mirror's scope has no name to hold")
 		return []string{}
 	}
 	validatePatterns(r.v, r.info.PatternSubject, "/remote/mirror/include", in)
@@ -88,14 +92,34 @@ func (r *remoteResolver) delivery(s *RemoteSettings, in remoteInput) {
 	if in.Delivery != nil {
 		d = *in.Delivery
 	}
-	def := DefaultDeliverySettings()
+	def := deliveryDefaults(r.info)
 	s.Delivery = DeliverySettings{
 		Mode:                  stringOr(d.Mode, def.Mode),
 		ExamineOnRequest:      boolOr(d.ExamineOnRequest, def.ExamineOnRequest),
 		ExaminedRetentionDays: intOr(d.ExaminedRetentionDays, def.ExaminedRetentionDays),
 	}
 	r.oneOf("/remote/delivery/mode", s.Delivery.Mode, string(rc.AllExceptBlocked), string(rc.OnlyAllowed))
+	// An examination fetches a requested package's version (R-CUR-015, R-CUR-016): a format without package names has no request to
+	// examine (Q-REPO-545). Its defaults stay accepted, so a document read back is written back unchanged.
+	if !r.info.PackageNames {
+		why := "the " + string(r.info.ID) + " format has no package names, so no request names a version to examine"
+		if s.Delivery.ExamineOnRequest != def.ExamineOnRequest {
+			r.notApplicable("/remote/delivery/examineOnRequest", why)
+		}
+		if s.Delivery.ExaminedRetentionDays != def.ExaminedRetentionDays {
+			r.notApplicable("/remote/delivery/examinedRetentionDays", why)
+		}
+		return
+	}
 	r.rng("/remote/delivery/examinedRetentionDays", s.Delivery.ExaminedRetentionDays, 1, maxExaminedRetentionDays)
+}
+
+// deliveryDefaults are the defaults of remote.delivery for the format: a format without package names examines nothing on a request,
+// since it has none (Q-REPO-545).
+func deliveryDefaults(e catalog.Entry) DeliverySettings {
+	d := DefaultDeliverySettings()
+	d.ExamineOnRequest = e.PackageNames
+	return d
 }
 
 // syncs resolves remote.syncs (remote-curation.md R-CUR-020, R-CUR-027): the interval of five minutes to 30 days, the pause, and the

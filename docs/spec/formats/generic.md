@@ -1,11 +1,12 @@
 # Generic format
 
 Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018, and the checksum files of R-GENERIC-019); the
-remote class is built (GN-1: R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; the format
-registers the classes `local`, `remote` and `virtual`, [generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (GN-2:
-R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)). Specified on 2026-12-12 for
-block B's F1 and partly built: the remote's delivery rules by path and its connection test of a file (R-GENERIC-024, R-GENERIC-026) and
-the private addresses (R-GENERIC-033); not built: the screens (R-GENERIC-031) and tests (R-GENERIC-032), in the packages GN-P4b and GN-3 of
+remote class is built (GN-1: R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; GN-P4b: its
+delivery rules by path, R-GENERIC-024; the format registers the classes `local`, `remote` and `virtual`,
+[generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (GN-2: R-GENERIC-010, R-GENERIC-027 to
+R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)). Specified on 2026-12-12 for block B's F1 and partly built: the
+remote's connection test of a file (R-GENERIC-026) and the private addresses (R-GENERIC-033); not built: the screens (R-GENERIC-031) and
+tests (R-GENERIC-032), in the package GN-3 of
 [generic-plan.md](../../projektplan/plans/generic-plan.md); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
 second layout and until then has only the value `generic`; R-GENERIC-013, which needs the remote class; and the search by pattern and
@@ -515,11 +516,13 @@ code at `fe41e9ebc` (2026-12-12).
 Priority: **P1** · Covers: PKG-GENERIC-006
 
 Status: **Built** (GN-1): [remote.go](../../../internal/formats/generic/remote.go), [routes.go](../../../internal/formats/generic/routes.go),
-the refusal of a sync's settings in `syncs` of [validate_mirror.go](../../../internal/repository/validate_mirror.go); integration
+the refusals of the table's last row in `syncs`, `delivery` and `mirrorInclude` of
+[validate_mirror.go](../../../internal/repository/validate_mirror.go) (GN-1, GN-P4b); integration
 `TestR_GENERIC_009_AFileIsFetchedOnceAndServedFromTheStore` (area `genericremote`), unit
-`TestR_GENERIC_009_AMirrorAndASyncOfARemoteWithoutPackageNamesAreNotApplicable`. A sync's settings are refused where they differ from
-the defaults, so a document read back is written back unchanged; `delivery.examineOnRequest`, `delivery.examinedRetentionDays` and
-`mirror.include` are R-GENERIC-024's (GN-P4).
+`TestR_GENERIC_009_AMirrorAndASyncOfARemoteWithoutPackageNamesAreNotApplicable` and
+`TestR_GENERIC_009_AnExaminationAndAMirrorScopeOfARemoteWithoutPackageNamesAreNotApplicable`. A setting of that row is refused where it
+differs from the format's default, so a document read back is written back unchanged: `examineOnRequest` defaults to `false` for a
+format without package names (`deliveryDefaults`), `true` for every other.
 
 A generic remote repository fetches a file from an HTTP(S) folder the first time a client asks for it, stores it as an item of the
 remote and serves it from then on. Its client is any HTTP client: curl, wget, PowerShell, a build tool.
@@ -552,7 +555,7 @@ sequenceDiagram
   | `cache.metadataTtlSeconds` | `3600`: how long a redirect within the upstream's origin is kept as the name of a file (R-GENERIC-021, [Q-GENERIC-42](#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves)); the format declares it as its metadata period |
   | `cache.metadataRefreshTimeoutSeconds`, `cache.maxStaleSeconds` | as R-REPO-027 says, for that redirect |
   | `mode: mirror`, `mirror` | `422 not_applicable` at `/remote/mode`: the format declares no `mirror`, since no listing of an arbitrary HTTP server exists to mirror ([Q-GENERIC-22](#q-generic-22--no-listing-of-the-upstream-and-no-mirror)) |
-  | `delivery.examineOnRequest`, `delivery.examinedRetentionDays`, `syncs`, `mirror.include` | `422 not_applicable`: they act on package names, which the format has none of ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545) |
+  | `delivery.examineOnRequest`, `delivery.examinedRetentionDays`, `syncs`, `mirror.include` | `422 not_applicable` at the member's pointer for a value other than the default (`examineOnRequest` `false`, `mirror.include` `[]`, the others R-REPO-024's): they act on package names, which the format has none of ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545) |
 
 - **A write**: `PUT` answers `405`, as on every remote (R-GENERIC-004). A `DELETE` by a holder of `delete` removes the cached file for
   good, and the next request fetches it again (storage.md R-STOR-018).
@@ -570,7 +573,9 @@ Acceptance criteria:
   `GET …/files/web/generic-remote/v1.2/tool.tar.gz` answers the bytes after one upstream request, a second answers them after none; the stub
   saw the path `/releases/v1.2/tool.tar.gz` without the client's `?x=1`; a path with an escaped segment (`a%20b/c.bin`) reaches the stub
   as `/releases/a%20b/c.bin`; `PUT` answers `405`.
-- Unit (`internal/repository`): `mode: mirror` and `syncs` on a generic remote answer `422 not_applicable` at their pointers.
+- Unit (`internal/repository`): `mode: mirror`, `syncs`, `delivery.examineOnRequest: true`, `delivery.examinedRetentionDays: 7` and
+  `mirror.include: ["releases/**"]` on a generic remote answer `422 not_applicable` at their pointers; a create with the URL alone stores
+  `examineOnRequest: false`, and that section written back is accepted.
 
 ### R-GENERIC-020 · A remote and a virtual generic repository are served at `/files/` by the format's route
 Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
@@ -701,7 +706,7 @@ first, so that the probe names the file a download stores.
 | `RemoteAdapter.ProbeContent` | `formats.ProbeFiles`: the file itself |
 | `Descriptor.DownloadUnit` (R-OPS-049) | `DownloadUnitFile`: every file a client fetches is one download |
 | Upstream catalogue (R-CUR-007), version canon (R-CUR-006) | none: the format has no package names ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545); the tab **Upstream** has no catalogue, no search and no download ahead |
-| Kit check 22 (catalogue), 23 (delivery), 24 (held), 28 (version plan) | 22 and 28 skipped with the reason "no package names": 28 holds a version's plan, and the probe names one file (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go)); 23 skipped the same way until its path variant (R-GENERIC-024); 24 with `NoLists`: "no document lists versions" |
+| Kit check 22 (catalogue), 23 (delivery), 24 (held), 28 (version plan) | 22 and 28 skipped with the reason "no package names": 28 holds a version's plan, and the probe names one file (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go)); 23 runs its path variant and may not be skipped (R-GENERIC-024); 24 with `NoLists`: "no document lists versions" |
 | `fixup.RegisterPurger` (R-BAK-008) | `generic-remote`: deletes the cached items of every generic remote through the storage delete path; the format has no table of its own (`TestR_BAK_008_TheFormatsRegisterTheirPurgers`) |
 | `Route.ClientDigest` (R-STOR-071) | none: curl checks no digest |
 | Signatures fetched in the background (signatures.md R-SIG-026) | none ([Q-GENERIC-35](#q-generic-35--a-remote-fetches-no-signature-beside-a-file-by-itself)); a signature file beside a file is fetched when a client asks for it, and detected then (R-SIG-032) |
@@ -718,10 +723,11 @@ Acceptance criteria:
 ### R-GENERIC-024 · Remote: delivery rules decide by path
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Partly built**: the platform's rule for every format without package names (GN-P4): the path decision of
+Status: **Built** (GN-P4, GN-P4b): the platform's rule for every format without package names: the path decision of
 [remote-curation.md](../remote-curation.md) R-CUR-001, the `422` for what names a package, and kit check 23's path variant (`deliveryPaths`
-of [checks_delivery.go](../../../internal/formats/formattest/checks_delivery.go), run on `testformat.Files`). Not built: the integration
-case against a generic remote (GN-1).
+of [checks_delivery.go](../../../internal/formats/formattest/checks_delivery.go)), which the generic format's remote passes and may not
+skip (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go), `TestR_ARCH_010_Conformance`); integration
+`TestR_GENERIC_024_ASectionRuleDecidesAPathOfAGenericRemote` (area `genericremote`).
 
 A remote has no include and exclude patterns: its delivery rules say what it delivers (remote-curation.md R-CUR-002). The generic format
 has no package names, so its rules are `section` rules whose pattern matches the file's path, folded by the path rule of R-AUTHZ-005 the
@@ -742,7 +748,9 @@ Acceptance criteria:
 
 - Kit check 23, path variant (GN-P4): with `section blocked/** block`, `blocked/x.bin` answers the refusal with `Cache-Control: no-store`
   and the in-memory upstream records no request; in mode `onlyAllowed` with `ok/** allow`, `ok/x.bin` is served and `other/x.bin` refused.
-- Integration (`genericremote`): the table's third row against the counting stub; the refused path leaves the stub's count at 0.
+- Integration (`genericremote`): the table's second and third row against the counting stub, `v1.2/tool.tar.gz` and
+  `nightly/tool.tar.gz` of 64 bytes; the refused path answers the refusal with `Cache-Control: no-store` and leaves the stub's count at 0.
+- Integration (`genericremote`, R-CUR-001): a `package` rule, a request for an allow and a download ahead answer `422 not_applicable`.
 
 ### R-GENERIC-025 · Remote: checksum files are the upstream's, else Quader's
 Priority: **P1** · Covers: PKG-GENERIC-006
