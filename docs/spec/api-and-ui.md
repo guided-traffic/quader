@@ -8858,7 +8858,9 @@ owner's reference screen's; its look is Quader's own.
   **Last download** (R-API-065, R-API-079; "Never" for a version no client downloaded, with a help text and a title, Q-API-342), under
   it the version's downloads ("410 downloads", [R-UI-222](#r-ui-222--every-table-of-versions-says-each-versions-downloads-and-an-images-digest)), and **Repositories** only when the versions differ in the
   repositories that hold them ([Q-UI-457](#q-ui-457--the-column-repositories-appears-only-when-the-versions-are-held-by-different-repositories);
-  never while the views name no repository, [Q-UI-1632](#q-ui-1632--the-views-learn-whether-they-may-name-a-repository-from-one-token)).
+  never while the views name no repository, [Q-UI-1632](#q-ui-1632--the-views-learn-whether-they-may-name-a-repository-from-one-token)),
+  a repository of another project as `project/key`, which may break after the project; with it the cells keep 8 px each side
+  ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)).
   An image's digest stands under its tags (R-UI-222). At the row's end the button of the format's client verb, **Pull** or **Install**,
   as the terminal sign with the verb as its tooltip, whose panel reads the row's version when it opens ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command),
   [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)).
@@ -38935,6 +38937,36 @@ may mean either.
 
 **Choice:** (a). **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-014, R-HELM-021.
 
+### Q-UI-2057 · A table of versions with the column Repositories keeps 8 px each side
+
+Status: **Decided by the development agent** on 2026-12-12 (VT-1) — selected from the options below; it stands until the owner objects.
+Built: `with-holders` of [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html) and
+[_list-screens.scss](../../web/src/styles/_list-screens.scss); web unit `R-UI-110 the column Repositories appears only where …` of
+[package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts); the render `package-pypi-versions` in German.
+
+Context: at 1,024 px beside the side bar a table of versions has 697 px. Where the versions' holders differ it shows a sixth column,
+**Repositories** (Q-UI-457), and stacked ([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)). Measured on the German
+PyPI table of the render seed (a yanked version, the column **Security**), each column at its least:
+
+| Column | Least width | Set by |
+|---|---|---|
+| Version | 141 px | the mark **Zurückgezogen** |
+| Security | 150 px | "Schwachstellen-" with the grade's sign |
+| Published | 146 px | the header **Veröffentlicht** and its arrow |
+| Last download | 150 px | **Download**, its arrow and its help sign |
+| Repositories | 120 px | "frontend/pypi-" of `web-frontend/pypi-docs-cache` |
+| The row's command | 48 px | the button and 12 px each side |
+| **Together** | **755 px** | |
+
+| Option | For | Against |
+|---|---|---|
+| (a) With the column: cells of 8 px each side, the command without a gap before it, as a list of packages; a repository of another project may break after its project (chosen) | Every column the owner named stays; 695 px of the 697 | 16 px between texts instead of 24, only in such a table; 2 px to spare: a wider version cell (a long pre-release, two marks) still stacks in German |
+| (b) **Published** gives way below 64 rem where the column is shown, as it does beside **Committed** | Room to spare | A time the owner named hidden at 1,024 px, also in English, where the six fit |
+| (c) The repositories as a muted line under the version where the table has no room for the column, as the size | Fits with room in every language | The column the owner's list keeps (Q-UI-450) gone where it is needed most: the versions only a remote holds |
+
+**Choice:** (a). **Rationale:** the space between the columns gives, not a fact; H-2173 took the first 8 px the same way. A break after a
+project's name is a path's break: the key itself keeps its words whole. **Applied in the spec:** R-UI-110, H-2173.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -39058,8 +39090,11 @@ counts, every malware state, downloads, a deprecation, that badge) at the column
 
 Before, with the wrapping headers alone, npm and NuGet needed 988 and 1,009 px in English and 1,063 and 1,100 in German. The renders hold every version list from 1,024 px (`tables` of the
 version lists in `screens.ts`, the Bastion's in `bastion-gui.ts`), and `package-nuget-widest-row` holds the German NuGet table with that
-badge, long grades and the malware states. What remains: a German table keeps 32 px; a sixth column (**Repositories** where the versions'
-holders differ, Q-UI-457) stacks it at 1,024 px, as a list of more columns than its room holds does.
+badge, long grades and the malware states. What remains: a German table keeps 32 px. With a sixth column (**Repositories** where the
+versions' holders differ, Q-UI-457) the cells keep 8 px each side ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)):
+the German PyPI table needs 695 px of the 697. With the column forced into the render seed's other tables of versions (VT-1, not
+committed), npm's and OCI's keep their columns in both languages, NuGet's in English; a wider version cell still stacks the German table:
+NuGet's "Ungültige Signatur" mark, npm's `0.5.0-next.20261118.1`, and in both languages the widest row of `package-nuget-widest-row`.
 
 *Extended on 2026-12-05* by the owner's "Paketliste bei 1024 px: Option e"
 ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): every list of packages keeps the same 12 px each side

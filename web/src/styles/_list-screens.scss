@@ -393,6 +393,16 @@ td.class-cell .material-icons {
   padding-inline: var(--quader-space-3);
 }
 
+// With the column Repositories (the versions' holders differ, Q-UI-457) the table keeps 8 px each side, and the row's command no gap
+// of its own before it, as a list of packages (Q-UI-2057): in German a PyPI project's six columns needed 755 px of the 697 at 1,024 px.
+.quader-data-table.versions-table.with-holders:not(.stacked) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr > :is(th, td):not([data-pair='joined']) {
+  padding-inline: var(--quader-space-2);
+
+  &.actions {
+    padding-inline: 0 var(--quader-space-2);
+  }
+}
+
 // A list of packages keeps the same 12 px (H-2173's exception, extended by the owner's "Paketliste bei 1024 px: Option e" of
 // 2026-12-05): a project's and the Bastion's list, the search's packages, a name's page, a repository's images and packages. With the
 // format after the name and the time under the version, the German list of a project needed 551 px of the 697 at 1,024 px. Only the

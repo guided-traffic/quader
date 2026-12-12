@@ -16132,10 +16132,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1010 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1011 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1010 questions</summary>
+<summary>Q-UI: 1011 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17149,6 +17149,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2021](spec/api-and-ui.md#q-ui-2021--the-tab-downloads-of-a-remote-without-package-names-holds-the-queue-alone) | The tab Downloads of a remote without package names holds the queue alone | Decided by the development agent on 2026-12-12 (GN-4) | (a) The tab with the queue alone: its sentence names the background fetches and the failed ones, the column **File**, the filters by state and failure class, **Retry**; no syncs, no bulks, neither read | — |
 | [Q-UI-2030](spec/api-and-ui.md#q-ui-2030--a-helm-charts-version-page-shows-the-same-chart-blocks-whichever-format-stores-it) | A Helm chart's version page shows the same chart blocks, whichever format stores it | Decided by the development agent on 2026-12-12 | (a) The Helm format's view data carries the chart's facts and files in the shape the OCI chart's blocks read; the page shows the same blocks, plus **Images** and **Provenance** | — |
 | [Q-UI-2031](spec/api-and-ui.md#q-ui-2031--new-helm-repository-points-to-the-oci-repository-for-charts-at-an-oci-address) | New Helm repository points to the OCI repository for charts at an `oci://` address | Decided by the development agent on 2026-12-12 | (a) **New Helm repository** creates the chart repository, with one line under the title: "For charts at an oci:// address, create an OCI repository", a link to **New OCI repository** | — |
+| [Q-UI-2057](spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) | A table of versions with the column Repositories keeps 8 px each side | Decided by the development agent on 2026-12-12 (VT-1) | (a) With the column: cells of 8 px each side, the command without a gap before it, as a list of packages; a repository of another project may break after its project | — |
 
 </details>
 

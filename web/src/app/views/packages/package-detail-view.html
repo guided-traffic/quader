@@ -74,6 +74,7 @@
     }
     <quader-data-table
       class="versions-table"
+      [class.with-holders]="showRepositories()"
       [caption]="caption()"
       [columns]="columns()"
       [sort]="sortState()"
@@ -197,8 +198,14 @@
           }
           @if (showRepositories()) {
             <td class="wrap" translate="no">
+              <!-- A repository of another project is named project/key and may break after its project, as a path breaks after a
+                   slash: whole, "web-frontend/pypi-" was the column's least width (Q-UI-2057). -->
               @for (r of v.repositories; track r; let last = $last) {
-                <a [routerLink]="repositoryLink(r)">{{ repositoryText(r) }}</a>{{ last ? '' : ', ' }}
+                @let label = repositoryText(r);
+                @let slash = label.indexOf('/');
+                <a [routerLink]="repositoryLink(r)"
+                  >@if (slash >= 0) {{{ label.slice(0, slash + 1) }}<wbr />{{ label.slice(slash + 1) }}} @else {{{ label }}}</a
+                >{{ last ? '' : ', ' }}
               }
             </td>
           }

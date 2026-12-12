@@ -230,14 +230,25 @@ describe('The package page: its versions (R-UI-110)', () => {
   it('R-UI-110 the column Repositories appears only where the versions are held by different repositories', async () => {
     const same = await open();
     expect(headers(same)).not.toContain('Repositories');
+    expect(same.root.querySelector('quader-data-table.versions-table')!.classList).not.toContain('with-holders');
     const differ = await open({}, (fake) => {
       const v = fake.versionList.find((x) => x.version === '1.3.0')!;
-      v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false }];
+      v.repositories = [
+        { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false },
+        { key: 'ops/npm-cache', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false },
+      ];
     });
     expect(headers(differ)).toContain('Repositories');
+    // The table with the column keeps 8 px each side (Q-UI-2057).
+    expect(differ.root.querySelector('quader-data-table.versions-table')!.classList).toContain('with-holders');
     const cell = rows(differ).find((tr) => text(tr.querySelector('th a')!) === '1.3.0')!.querySelector('td.wrap')!;
-    expect(text(cell)).toBe('npm-remote');
-    expect(cell.querySelector('a')?.getAttribute('href')).toBe('/projects/web/repositories/npm-remote');
+    expect(text(cell)).toBe('npm-remote, ops/npm-cache');
+    const [own, other] = [...cell.querySelectorAll('a')];
+    expect(own!.getAttribute('href')).toBe('/projects/web/repositories/npm-remote');
+    expect(own!.querySelector('wbr')).toBeNull();
+    // A repository of another project may break after its project, never inside its key's words (Q-UI-2057).
+    expect(other!.getAttribute('href')).toBe('/projects/ops/repositories/npm-cache');
+    expect([...other!.childNodes].filter((n) => n.nodeType !== Node.COMMENT_NODE).map((n) => n.textContent || n.nodeName)).toEqual(['ops/', 'WBR', 'npm-cache']);
   });
 
   it('R-UI-110 R-UI-008 the README of the latest version follows the table; a package without one asks for none', async () => {
