@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ollamaclient"
 )
@@ -53,11 +55,18 @@ func (e *env) port() port {
 	e.t.Cleanup(db.Close)
 	p := port{db: db, events: &captured{}}
 	// The reinstate notifies the replica's change log, as the administrator's command does.
-	p.store, err = ollamadata.New(ollamadata.Options{DB: db, Recorder: p.events, Notifier: e.rep.App.Changes()})
+	p.store, err = ollamadata.New(ollamadata.Options{DB: db, Recorder: p.events, Notifier: e.rep.App.Changes(), Blobs: noBytes{}})
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	return p
+}
+
+// noBytes opens every blob as empty: the tests ask StoredFile whether it reads a file, not what the file holds.
+type noBytes struct{}
+
+func (noBytes) Open(context.Context, [32]byte, int64) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("")), nil
 }
 
 // replay applies one journal entry to the restored database the way the replayer does: in a transaction of its own, through the handler
@@ -133,9 +142,10 @@ func digestOf(m ollamaclient.Model) string { return ollamaclient.Sha(m.Manifest)
 // TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand: the whole road of R-OLL-020. A model deleted through the
 // item store journals ollama.manifest.deleted; the restore brings the snapshot's model back; the replay of the entry withholds it and
 // deletes nothing: its tag and manifest answer MANIFEST_UNKNOWN, a blob only it names BLOB_UNKNOWN on /v2/ and /files/ and is not mounted
-// into another name, a blob a kept model shares stays, a push of it is 409 DENIED. The reinstate refuses a repository of another format,
-// a manifest without a mark and one whose withdrawal was confirmed by a delete, and puts the model back. Integration tier on the area's
-// shared installation, bob's Ollama client on the bound host, models of names of its own (replay/...), blobs of a few hundred bytes.
+// into another name, a blob a kept model shares stays, a push of it is 409 DENIED; its tag has no page and the page's read of the files
+// (R-OLL-018) refuses what the serve check refuses. The reinstate refuses a repository of another format, a manifest without a mark and
+// one whose withdrawal was confirmed by a delete, and puts the model back. Integration tier on the area's shared installation, bob's
+// Ollama client on the bound host, models of names of its own (replay/...), blobs of a few hundred bytes.
 func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand(t *testing.T) {
 	e := newEnv(t)
 	p := e.port()
@@ -214,6 +224,38 @@ func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheComman
 		}
 		if res := e.replay(p, entries[0]); res.Outcome != journal.AlreadyInEffect {
 			t.Errorf("a second replay: %q", res.Outcome)
+		}
+	})
+
+	t.Run("R-OLL-018 the withheld model has no page and its files are not read for one", func(t *testing.T) {
+		page := func(tag string) testenv.Answer {
+			return e.st.Do(e.rep, http.MethodGet, "/api/v1/packages/"+view.ID("ollama", "replay/llama")+"/versions/"+tag, e.admin, nil)
+		}
+		if a := page("1b"); a.Status != http.StatusNotFound {
+			t.Errorf("the withheld tag's page: %d %s", a.Status, a.Body)
+		}
+		if a := page("2b"); a.Status != http.StatusOK || !strings.Contains(string(a.Body), "kept") || strings.Contains(string(a.Body), "deleted") {
+			t.Errorf("the kept tag's page: %d %s", a.Status, a.Body)
+		}
+		version := func(tag string) int64 {
+			return e.st.Number(`SELECT pv.id FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+				WHERE r.key = $1 AND p.name = 'replay/llama' AND pv.version = $2 AND pv.trashed_at IS NULL`, private, tag)
+		}
+		withheld, kept := version("1b"), version("2b")
+		for _, c := range []struct {
+			what    string
+			version int64
+			path    string
+			want    bool
+		}{
+			{"the withheld tag", withheld, "replay/llama/_tags/1b", false},
+			{"the template only the withheld model names", kept, "replay/llama/_blobs/" + template, false},
+			{"the GGUF the kept model shares", kept, "replay/llama/_blobs/" + shared, true},
+			{"the kept tag", kept, "replay/llama/_tags/2b", true},
+		} {
+			if _, _, found, err := p.store.StoredFile(ctx, c.version, c.path, 1<<10); err != nil || found != c.want {
+				t.Errorf("StoredFile of %s: found %v, %v; want %v", c.what, found, err, c.want)
+			}
 		}
 	})
 

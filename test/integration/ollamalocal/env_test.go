@@ -3,10 +3,11 @@
 // Package ollamalocal tests what only the integration stack shows of the local class of the Ollama format (formats/ollama.md): Ollama's
 // request sequences on a host bound to the repository, sent by the client of them (test/ollamaclient): the token handshake it signs
 // with its server's key (R-OLL-006), the blob's Location whose grant authorizes the parts it reads without a credential (R-OLL-007), its
-// pushes through the bound host (R-OLL-008, R-OLL-009) and the session's bound (R-OLL-010); the malware gate on a model's blobs
-// (R-OLL-017, R-MAL-045); the deletion, the journal replay of a restore and the reinstate (R-OLL-020, replay_test.go). The grammar, the
-// reader, the hooks and the push sequences by path are the unit tests' and the kit's. Payloads of bytes to kilobytes, and one blob just
-// above one part of the smallest part size the configuration admits.
+// pushes through the bound host (R-OLL-008, R-OLL-009) and the session's bound (R-OLL-010); what the package view reads of a model and
+// its size through PostgreSQL (R-OLL-018, view_test.go); the malware gate on a model's blobs (R-OLL-017, R-MAL-045); the deletion, the
+// journal replay of a restore and the reinstate (R-OLL-020, replay_test.go). The grammar, the reader, the hooks and the push sequences by
+// path are the unit tests' and the kit's. Payloads of bytes to kilobytes, and one blob just above one part of the smallest part size the
+// configuration admits.
 //
 // The tests of the bound host share one installation (shared_test.go), started by the first of them and stopped after the last; each
 // keeps its own user, key and model names. The malware gate runs on a stack of its own, with the scanner beside it.

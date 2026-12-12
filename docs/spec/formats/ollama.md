@@ -637,7 +637,8 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts), the words of
 [content-shape.ts](../../../web/src/app/views/repositories/content-shape.ts); unit `TestR_OLL_018_AModelsPageReadsItsConfigAndTextLayers`,
 `TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren`; integration, the subtest R-OLL-018 of
-`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([view_test.go](../../../test/integration/ollamalocal/view_test.go)); web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
+`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([view_test.go](../../../test/integration/ollamalocal/view_test.go)) and of
+`TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand` (a withheld tag); web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
 `package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags are not listed on the package screens yet
 ([H-3210](#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)).
 

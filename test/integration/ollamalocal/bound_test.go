@@ -72,6 +72,10 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OLL-018 a model's page reads its config and template from its files, and a model's and a list's size are the model's", func(t *testing.T) {
+		e.modelPage(t, alice, bound, "team/llama", "3b", "multi", m)
+	})
+
 	t.Run("R-OLL-006 a private model challenges, an unknown key is refused with its fingerprint, a public model needs no key", func(t *testing.T) {
 		stranger := ollamaclient.ServerKey(t, "a server nobody registered")
 		o := e.ollama(stranger)

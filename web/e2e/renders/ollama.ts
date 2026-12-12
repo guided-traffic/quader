@@ -263,20 +263,24 @@ function bound(body: Schema<'ClientSetup'>): Schema<'ClientSetup'> {
   };
 }
 
-/** The setup page of the local repository: as the profile answers it, bound to no host; then as a bound host answers it. */
+/**
+ * The setup page of the local repository: as the profile answers it, bound to no host, then with its guide opened; then as a bound host
+ * answers it. The guide is the server's text of the profile's repository, which no host is bound to, so it is opened before the setup is
+ * amended to a bound host: the page then says the same of the host in both places.
+ */
 export async function* ollamaSetup(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-setup-snippet pre', { hasText: 'hostRoots' }).first()).toBeVisible();
   yield '';
+  const folded = 'main quader-guide-view quader-disclosure button[aria-expanded="false"]';
+  await page.$$eval(folded, (buttons) => buttons.forEach((b) => (b as HTMLButtonElement).click()));
+  await expect(page.locator(folded)).toHaveCount(0);
+  yield 'guide';
   const url = '**/api/v1/projects/*/repositories/*/client-setup*';
   await page.route(url, (route) => (route.request().method() === 'GET' ? amend<'ClientSetup'>(route, bound) : route.fallback()));
   await page.route(repositoryRead, (route) => (route.request().method() === 'GET' ? amend<'Repository'>(route, { boundHost: ollamaBoundHost }) : route.fallback()));
   await page.reload();
   await expect(page.locator('main quader-setup-snippet pre', { hasText: `ollama pull ${ollamaBoundHost}` }).first()).toBeVisible();
   yield 'bound';
-  const folded = 'main quader-guide-view quader-disclosure button[aria-expanded="false"]';
-  await page.$$eval(folded, (buttons) => buttons.forEach((b) => (b as HTMLButtonElement).click()));
-  await expect(page.locator(folded)).toHaveCount(0);
-  yield 'guide';
   await page.unroute(url);
   await page.unroute(repositoryRead);
 }
