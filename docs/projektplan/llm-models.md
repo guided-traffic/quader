@@ -17,7 +17,7 @@ Live requests were anonymous and read-only, and went to public endpoints only (h
 - When the research was done, Ollama, GGUF and OCI model artifacts appeared nowhere in the plan or the catalogue.
 - The Ollama part was read again for L2 on 2026-12-11, Ollama at `7a22a0ed` (after v0.40.22), with a handful of live reads of
   registry.ollama.ai and hf.co. Where it differed, sections 0, 3.1, 6.2 and 8 are corrected in place, each correction marked
-  "(L2, 2026-12-11)"; the design is [formats/ollama.md](../spec/formats/ollama.md), the work [plans/ollama-plan.md](plans/ollama-plan.md).
+  "(L2, 2026-12-11)"; the design is [formats/ollama.md](../spec/formats/ollama.md), the work FULL.md L2, built on 2026-12-12.
 
 **Labels used throughout.**
 

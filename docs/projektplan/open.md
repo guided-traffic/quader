@@ -7,15 +7,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 1 · Next, in this order
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
-   2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 on 2026-12-12 (FULL.md L4 🟢). L2 (Ollama) and L4 (OCI model artifacts) are in this session's scope
-   ([decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)); L3 and block B wait for the owner's word.
-   - **L2 · Ollama, planned on 2026-12-12** ([plans/ollama-plan.md](plans/ollama-plan.md), [formats/ollama.md](../spec/formats/ollama.md);
-     no question for the owner): ten packages, 37 builder-days, aligned with L4 (one session bound of 150 GiB, R-STOR-117; a large fill
-     staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). OL-1 (the format's frame, a local repository
-     that takes Ollama's pushes), OL-P1 to OL-P3 (the bound `/v2/`, the Ollama key and its signed token request, the grants of
-     registry tokens), OL-3 (the remote of registry.ollama.ai and Hugging Face's Ollama view), OL-2 (pushes and pulls through the
-     bound host), OL-4 (the virtual class), OL-7 (deletion and restore) and OL-5 (the screens, setup, guide and the user's Ollama keys)
-     landed on 2026-12-12. **In work:** OL-6 (the e2e set, the client image and the leg), the last package of L2.
+   2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 and Ollama L2 on 2026-12-12 (FULL.md L4 🟢, L2 🟢; L2 and L4 were this
+   session's scope, [decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)). L3 waits for the owner's
+   word.
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
@@ -26,18 +20,30 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      TF-DOC (a module's README), HF-7 (a model's card) and TF-PDOC (a provider's documentation published with it) landed on
      2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
-   After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
-   from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
+2. **The follow-ups of L2 and L4, first** ([decisions.md](decisions.md#2026-12-12--the-follow-ups-of-l2-and-l4-first-then-block-b)),
+   four packages, **in work** since 2026-12-12:
+   - **LF-1 · Upload sessions:** a session reads a declared length at its start, so the bound of R-STOR-117 refuses before any part is
+     staged ([H-3206](../spec/formats/ollama.md#h-3206--a-tensor-pushs-declared-length-is-not-read-at-its-start)); the 413 of the bound
+     names the configuration key that raises it (R-OLL-010); the session codes `CodeOCI*` of `internal/errs/codes.go`, which every format
+     with sessions answers, renamed `CodeUpload*` (the builder of OL-1).
+   - **LF-2 · Staged fills bounded per replica and caller**
+     ([H-3171](../security/upload-sessions.md#h-3171--the-staged-bytes-of-fills-are-bounded-by-the-fetch-slots-and-the-remotes-limits-not-per-caller)):
+     since a fill above one part is staged in the object store (R-STOR-118), 256 fetch slots per replica times each remote's limit bound it,
+     nothing per caller (the builder of OM-P2).
+   - **LF-3 · Ollama:** the shadowing check probes the tag a push names, not `latest`
+     ([H-3214](../spec/formats/ollama.md#h-3214--the-shadowing-check-does-not-see-a-remotes-model-without-latest)); a remote's tags on the
+     package screens, a view beside `oci_remote_tags`
+     ([H-3210](../spec/formats/ollama.md#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)); the client facts table names
+     that `ollama pull` stores a manifest's own bytes as a blob and lists it as a layer (the builders of OL-4, OL-5 and OL-6).
+   - **LF-4 · Documentation:** the list of the format contract's optional interfaces in [architecture.md](../spec/architecture.md)
+     recounted against `formats.go` and `remote.go` (it says twenty-two and names 25; the builder of OM-P2); the image guide's sections for
+     Helm checked for Podman's text (the builder of OM-4).
+3. **Block B after the follow-ups**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each
+   format is a phase: its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
+   `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## 2 · Open work
 
-- **A replica's staged fills are bounded only by its fetch slots**
-  ([H-3171](../security/upload-sessions.md#h-3171--the-staged-bytes-of-fills-are-bounded-by-the-fetch-slots-and-the-remotes-limits-not-per-caller)):
-  since a fill above one part is staged in the object store (R-STOR-118), the spool no longer bounds it; 256 slots per replica times
-  each remote's limit do. A cap on concurrent large fills, per replica or per caller (the builder of OM-P2, 2026-12-12).
-- **The list of the format contract's optional interfaces in [architecture.md](../spec/architecture.md) is behind the code**: it says
-  twenty-two and names 25, while `Capabilities` and `RemoteCaps` hold more (`ImageScanned`, the spellers, `Deprecations`, `Signatures`,
-  `Catalogue`, `VersionProbe` among them). One recount against `formats.go` and `remote.go` (the builder of OM-P2, 2026-12-12).
 - **A two-platform provider version shows one platform's properties as the version's** (`terraform.os`, `arch` and `h1` of
   darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840) put them there; per-platform keys
   belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5, 2026-12-11).
@@ -123,23 +129,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
-- **The image guide's sections for Helm read Podman's text** (the builder of OM-4, 2026-12-12; not checked here).
-- **A tensor push's declared length is not read at its start**
-  ([H-3206](../spec/formats/ollama.md#h-3206--a-tensor-pushs-declared-length-is-not-read-at-its-start)): an upload session takes no
-  declared length when it starts, so the bound of R-STOR-117 refuses the first `PATCH` that crosses it and the parts below are sent and
-  staged first. A declared length on `UploadSessions.Start`, a platform package (the builder of OL-2, 2026-12-12).
-- **The 413 of a session's bound names the bound but not the configuration key that raises it**, which R-OLL-010 asks for: one line
-  in the platform's message (the builder of OL-2, 2026-12-12).
-- **The shadowing check of an Ollama remote asks for the tag `latest`**
-  ([H-3214](../spec/formats/ollama.md#h-3214--the-shadowing-check-does-not-see-a-remotes-model-without-latest)): the upstreams
-  list no tags, so a model without `latest` is not seen and a writer of the virtual repository's deploy target may shadow it. A probe
-  of the tag the push names (the builder of OL-4, 2026-12-12).
-- **An Ollama remote's tags are not listed on the package screens**
-  ([H-3210](../spec/formats/ollama.md#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)): a remote's tag is no package
-  version, so a model fetched through a remote has no page. A view of the remote's tags beside `oci_remote_tags`, a package of its own
-  (the builder of OL-5, 2026-12-12).
-- **The upload sessions' error codes are named for OCI** (`CodeOCI*` of `internal/errs/codes.go`) though every format that takes
-  sessions answers them; Ollama maps them to its own. One rename to neutral `CodeUpload*` codes (the builder of OL-1, 2026-12-12).
 - **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
   (Grype)": the tool's name belongs in both (CLAUDE.md, a unit that runs a tool carries its name; seen in the render of the project
   upstream, 2026-12-12).
@@ -158,6 +147,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
   did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
   passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.
+- **The Ollama nightly set's minutes are derived** (9, from `e2e (huggingface)`'s 7.2 to 8.6 min on main; the set measured 5 s, the
+  whole step 34 to 38 s on kind): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17 (the builder of OL-6, 2026-12-12).
 - **The Hugging Face nightly set's minutes are derived** (about 9 from Terraform's leg of the same shape; the push leg measured 7 min 47 s
   in CI on 2026-12-11, its client images 1 min 52 s): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17.
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture

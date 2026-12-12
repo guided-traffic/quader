@@ -11,4 +11,3 @@ record of what was built is in the git history of the former `promt.md` and in t
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |
 | [decisions-54-plus.md](decisions-54-plus.md) | The screen of positions #54 to #131: eight parked features |
 | [full-c-audit.md](full-c-audit.md) | FULL.md block C against `main` of 2026-12-06: the global features kept for later |
-| [ollama-plan.md](ollama-plan.md) | FULL.md L2, Ollama models as a format of its own: specified, ten packages not started, on L4's OM-P1 to OM-P3 |

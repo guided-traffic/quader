@@ -1,12 +1,8 @@
 # Ollama model registries
 
-Status: L2 in work (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L2; the
-build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Package OL-1 built the format's frame with the class `local` on
-2026-12-12, tested at the unit and kit tier; package OL-3 the class `remote` with its presets, its key, its catalogue and its probes, tested
-at the unit and kit tier and in the integration area `ollamaremote`; OL-2 the bound host with its handshake, the blob's `Location` and
-the integration area `ollamalocal`; OL-4 the class `virtual` and the integration area `ollamavirtual`; OL-7 the deletion and
-restore; the screens and the real client's tests follow.
-Each requirement names the package that builds it.
+Status: built on 2026-12-12 (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row
+L2): local, remote and virtual repositories on a bound host, the Ollama key, deletion and restore, the screens and setup, and the real
+client's e2e set. Each requirement names the package that built it.
 
 This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
 client reaches a repository through a host bound to it; the token handshake that Ollama signs with its ed25519 key; how a blob is
@@ -790,7 +786,7 @@ virtual repository over a remote sends the shadowing check's probe of the name's
 ## Test plan
 
 The tiers, data and cost are R-OLL-021's; the plan states each package's share and what it adds to every leg
-([ollama-plan.md](../../projektplan/plans/ollama-plan.md#what-it-costs-in-ci)).
+([test-cost.md](../../developer/test-cost.md) §17 and §30 to §33).
 
 ## Changes to other pages
 

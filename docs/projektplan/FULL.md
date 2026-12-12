@@ -84,8 +84,8 @@ In the order of reach per unit of work:
   commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
   the renders of the format. Ollama's view of the Hub is an Ollama remote's preset (L2, Q-HF-59); local and virtual repositories,
   datasets and Xet are L3.
-- 🟡 **L2 · Ollama, a format of its own on the platform's registry services** ([formats/ollama.md](../spec/formats/ollama.md), plan
-  [ollama-plan.md](plans/ollama-plan.md), specified 2026-12-11, not built): local, remote and virtual repositories; the remote's presets
+- 🟢 **L2 · Ollama, a format of its own on the platform's registry services** ([formats/ollama.md](../spec/formats/ollama.md),
+  specified 2026-12-11, built 2026-12-12): local, remote and virtual repositories; the remote's presets
   `registry.ollama.ai` and Hugging Face's GGUF view (hf.co builds an Ollama `/v2/` from GGUF repositories on the fly, and Quader passes it
   through). It stands on the blob store, upload sessions, the remote engine, the token service and grants, which are the platform's; it
   reads its manifests itself, as a format imports no sibling's code (ADR-380). Not a mode of the OCI format, because five things differ,

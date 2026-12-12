@@ -5,6 +5,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-12 · The follow-ups of L2 and L4 first, then block B
+
+Shown, when L2 and L4 were built, the three ways on: (1) block B, generic remote and virtual and then PyPI, (2) L3, Hugging Face local
+and virtual, (3) first the follow-ups the builders of L2 and L4 left (H-3214, H-3171, H-3206, H-3210, the upload codes named for OCI),
+the owner: "Die Nacharbeiten müssen zuerst erledigt werden (Option 3), danach machen wir mit Option 1 weiter." The follow-ups LF-1 to
+LF-4 are built first; then block B in its order, F1 (generic remote and virtual) and F2 (PyPI), each after its spec page and plan. L3
+waits for his word.
+
 ## 2026-12-11 · Ollama and OCI model artifacts in this session
 
 The owner, at the start of the evening's run (VULN-GRYPE, HF-SORT): "Ollama models & Model artifacts on OCI sind diesmal mit im Scope
