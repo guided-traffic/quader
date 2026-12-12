@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // The accounts of the registries of the built-in project upstream in the chart (R-HA-073, repositories-and-proxy.md R-REPO-077,

@@ -172,7 +172,7 @@ func tree(t *testing.T, dir string) map[string]string {
 func TestGuessName(t *testing.T) {
 	for in, want := range map[string]string{
 		"github.com/jackc/pgx/v5": "pgx",
-		"gopkg.in/yaml.v3":        "yaml",
+		"go.yaml.in/yaml/v3":      "yaml",
 		"net/http":                "http",
 		"github.com/a/go-thing":   "go",
 	} {

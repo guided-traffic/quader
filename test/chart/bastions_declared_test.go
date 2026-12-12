@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // The Bastion registrations declared in the values (docs/spec/bastion.md R-BAS-127): bastions.declared renders
