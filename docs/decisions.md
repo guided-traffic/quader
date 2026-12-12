@@ -12089,10 +12089,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-330 questions on [spec/architecture.md](spec/architecture.md).
+331 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 330 questions</summary>
+<summary>Q-ARCH: 331 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12426,6 +12426,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1176](spec/architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) | A format may keep a redirect within the upstream's origin as a document | Decided by the development agent on 2026-12-12 | (a) An optional interface names the variant; the engine follows redirects within the origin alone for it and takes a foreign redirect as the answer | — |
 | [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each an addition that keeps `ContractVersion` | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 | [Q-ARCH-1195](spec/architecture.md#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import) | The reader of a chart archive is one leaf that the OCI and Helm formats import | Decided by the development agent on 2026-12-12 | (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it | — |
+| [Q-ARCH-1198](spec/architecture.md#q-arch-1198--the-bastions-integration-areas-run-in-shard-d) | The Bastion's integration areas run in shard d | Decided by the development agent | (a) The Bastion's areas (`bastion*`) to d | — |
 
 </details>
 

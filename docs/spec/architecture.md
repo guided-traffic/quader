@@ -13689,7 +13689,8 @@ areas of its suffix split by the first letter of the format's ID, `a` to `m` sta
 from c, g from d), in the Makefile a `foreach` over the letters; the platform areas stay where they are, and b is cut by option (a)'s
 names. `TestAFormatsIntegrationAreasCarryTheSuffixes` holds that an area named after a format carries a suffix (npm's, NuGet's and
 OCI's single areas and `debkeys` are older than the rule). In Test and Release 48280380299 (2026-12-09, after the kit move's first
-packages and the harness fix of step 2) a took 25.1, b 28.4 and d 23.2 minutes of their 45.
+packages and the harness fix of step 2) a took 25.1, b 28.4 and d 23.2 minutes of their 45. **Revised** on 2026-12-12 by [Q-ARCH-1198](#q-arch-1198--the-bastions-integration-areas-run-in-shard-d): the
+Bastion's areas run in d.
 
 **Applied:** [Makefile](../../Makefile) (`INTEGRATION_SHARD_A` to `INTEGRATION_SHARD_D`); [release.yml](../../.github/workflows/release.yml)
 (the matrix of the job `integration`, the reports the coverage evidence requires);
@@ -15405,6 +15406,30 @@ tar walk over `internal/formats/untrusted`) [V]. The format `helm` reads the sam
 **Choice:** (a). The leaf knows no format: it reads a gzip-compressed tar with one top directory and names no route, row or descriptor.
 **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-001, R-HELM-005; [formats/oci.md](formats/oci.md) R-OCI-042 (the
 package's new path, with HELM-P2).
+
+### Q-ARCH-1198 · The Bastion's integration areas run in shard d
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: shard c of [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)
+was stopped by its limit of 45 minutes in Test and Release 49001166612 and 49010042355 (2026-12-12, four runs of main at once on two
+thirds of the runners) and ran 34 to 42 minutes green before. In the green run 48988237580 the packages took 1389, 1726, 1948 and
+1263 s (a, b, c, d; [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580)); of c's,
+`backup` took 628 s and the six Bastion areas 465 s. c is heavy by its platform areas, not by the formats' remote areas, which the
+second cut of Q-ARCH-565's revision would move.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The Bastion's areas (`bastion*`) to d (chosen) | c's names lose `bastion%`, d's gain it | c falls by about 7.7 minutes, d rises by as much; no runner minute more | d then carries the most packages (25) |
+| (b) The second cut of Q-ARCH-565: the remote areas of `n` to `z` to a fifth shard f | The rule written for the formats' growth | Room for the remote areas of the next formats | c falls by about 2.5 minutes; a shard's fixed part, about 3.5 runner minutes, on every push |
+| (c) `backup` to d | One area | c falls by 10.5 minutes | d rises to about 31.5 minutes of packages, more than any shard now |
+| (d) The limit raised | No move | — | Hides the growth the mark is there to show, as Q-ARCH-565 (c) says |
+
+**Choice:** (a). From that run's package times the packages take about 23, 29, 25 and 29 minutes (a, b, c, d), the jobs about 8 to 10
+minutes more each, every shard below the mark of 43.5 when the runners are not crowded. Q-ARCH-565's second cut still applies when a,
+c or d passes 43.5 minutes green.
+
+**Applied:** [Makefile](../../Makefile) (`INTEGRATION_SHARD_C`, `INTEGRATION_SHARD_D`).
 
 ## What this does not cover
 

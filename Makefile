@@ -634,12 +634,12 @@ lander-gate: ## The lander's gate on this checkout: every check once, a log each
 # package without anyone editing it (Q-ARCH-544, Q-ARCH-565). A format's areas are <format>local, <format>remote and
 # <format>virtual (as Ansible's, Debian's and OCI's), and the suffix decides first: every area that ends in local goes to a, in
 # remote to c, in virtual to d (the platform area virtual among them), so a new format spreads over three shards instead of filling
-# one. The other areas by name: a takes coordination, mirror, proxy and the single packages of npm and NuGet; c the area api, the
-# stores and their recovery (backup*, restore*, storage*, postgres, blob, valkey) and the Bastion's areas (bastion*); d the security
-# checks (ci, the exchange of CI tokens, and vuln*, malware*, sign*); b every other area, every new platform area among them. From
-# the package times of Test and Release 44948103795 (docs/developer/test-cost.md, section 8) the jobs take about 32, 31, 33 and 31
-# minutes of their 45 (a, b, c, d; c runs the OCI conformance suite as well); with three shards they took 38, 43 and 42 (a, b, c),
-# and b, which every new area joined, stood six seconds under the 43.5 minutes at which a shard is cut. internal/tools/ciworkflows
+# one. The other areas by name: a takes coordination, mirror, proxy and the single packages of npm and NuGet; c the area api and the
+# stores and their recovery (backup*, restore*, storage*, postgres, blob, valkey); d the security checks (ci, the exchange of CI
+# tokens, and vuln*, malware*, sign*) and the Bastion's areas (bastion*, Q-ARCH-1198); b every other area, every new platform area
+# among them. From the package times of Test and Release 48988237580 (docs/developer/test-cost.md, section 37) the packages take
+# about 23, 29, 25 and 29 minutes (a, b, c, d; c runs the OCI conformance suite as well), the jobs about 8 to 10 minutes more;
+# with the Bastion's areas in c, c ran 41 green and was stopped by its limit of 45 under the load of four runs at once. internal/tools/ciworkflows
 # checks that every package runs in exactly one shard of the workflow's matrix. Unset runs all.
 # The list is read when a recipe needs it, once (the eval replaces the variable by its value): a `make` of any other target runs
 # no `go list`, which in a job without the module cache downloaded every module of the graph (the gating jobs image,
@@ -651,9 +651,9 @@ INTEGRATION_PLATFORM = $(filter-out $(addprefix $(INTEGRATION_DIR),%local %remot
 INTEGRATION_SHARD_A = $(filter $(INTEGRATION_DIR)%local,$(INTEGRATION_ALL)) \
   $(filter $(addprefix $(INTEGRATION_DIR),coordination mirror npm nuget proxy),$(INTEGRATION_PLATFORM))
 INTEGRATION_SHARD_C = $(filter $(INTEGRATION_DIR)%remote,$(INTEGRATION_ALL)) \
-  $(filter-out $(INTEGRATION_SHARD_A),$(filter $(addprefix $(INTEGRATION_DIR),api backup% restore% storage% postgres blob valkey bastion%),$(INTEGRATION_PLATFORM)))
+  $(filter-out $(INTEGRATION_SHARD_A),$(filter $(addprefix $(INTEGRATION_DIR),api backup% restore% storage% postgres blob valkey),$(INTEGRATION_PLATFORM)))
 INTEGRATION_SHARD_D = $(filter $(INTEGRATION_DIR)%virtual,$(INTEGRATION_ALL)) \
-  $(filter-out $(INTEGRATION_SHARD_A) $(INTEGRATION_SHARD_C),$(filter $(addprefix $(INTEGRATION_DIR),ci vuln% malware% sign%),$(INTEGRATION_PLATFORM)))
+  $(filter-out $(INTEGRATION_SHARD_A) $(INTEGRATION_SHARD_C),$(filter $(addprefix $(INTEGRATION_DIR),ci vuln% malware% sign% bastion%),$(INTEGRATION_PLATFORM)))
 INTEGRATION_SHARD_B = $(filter-out $(INTEGRATION_SHARD_A) $(INTEGRATION_SHARD_C) $(INTEGRATION_SHARD_D),$(INTEGRATION_ALL))
 # The time one integration package may take. The default of 10 minutes is the sum of the area `backup` alone: about 235 tests that run one
 # after the other in one process (8 minutes on an idle host, none of them longer than 45 s and none waiting on a fixed sleep a load could

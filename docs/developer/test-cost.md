@@ -2063,3 +2063,112 @@ sessions' runs) [V] unless marked [I].
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image: the four clients
 share one image and one pod, so a fifth Python client adds a case and no image. What the upload, the pages, the remote and the virtual
 repository do between a client and the upstream is tested once, in process, in the format's three integration areas.
+## 37. The integration shards on 2026-12-12 (run 48988237580)
+
+Read once on 2026-12-12 for [Q-ARCH-1198](../spec/architecture.md#q-arch-1198--the-bastions-integration-areas-run-in-shard-d), from the
+package lines (`ok <package> <s>`) of the four shard jobs of Test and Release 48988237580, the last run of main with all four green [V].
+In the two runs after it shard c was stopped by its limit of 45 minutes, with four runs of main sharing two thirds of the runners.
+
+| shard | packages | packages' seconds | job (min) | with the Bastion's areas in d: packages | packages' seconds |
+|---|---:|---:|---:|---:|---:|
+| a | 11 | 1389 | 30 | 11 | 1389 |
+| b | 33 | 1726 | 39 | 33 | 1726 |
+| c | 21 | 1948 | 41 | 15 | 1484 |
+| d | 19 | 1263 | 29 | 25 | 1726 |
+
+The jobs ran 8 to 10 minutes longer than their packages (the stack, the test binaries' build, c's OCI conformance suite); section 8's
+model of 210 s and 3.7 s per package now gives 3 to 4.5 minutes less than the jobs took. c's heaviest packages: `backup` 628 s,
+`bastion` 231, `postgres` 183, `valkey` 135, `ociremote` 126, `blob` 107, `bastionreg` 102, `bastioniface` 95, `api` 86, `debremote` 76.
+
+<details>
+<summary>Every package of run 48988237580, by its shard then and now</summary>
+
+| area (test/integration/...) | shard then | s | shard now |
+|---|---|---:|---|
+| proxy | a | 361.9 | a |
+| npm | a | 240.6 | a |
+| coordination | a | 221.2 | a |
+| mirror | a | 187.5 | a |
+| deblocal | a | 131.6 | a |
+| nuget | a | 124.0 | a |
+| ansiblelocal | a | 48.0 | a |
+| ocilocal | a | 33.8 | a |
+| terraformlocal | a | 20.7 | a |
+| pypilocal | a | 10.4 | a |
+| ollamalocal | a | 9.8 | a |
+| login | b | 200.9 | b |
+| authz | b | 145.9 | b |
+| limits | b | 131.3 | b |
+| identity | b | 127.7 | b |
+| projects | b | 107.8 | b |
+| server | b | 91.6 | b |
+| files | b | 90.1 | b |
+| audit | b | 89.2 | b |
+| packages | b | 79.6 | b |
+| transfer | b | 65.9 | b |
+| tfprovider | b | 51.4 | b |
+| oci | b | 48.3 | b |
+| overload | b | 47.9 | b |
+| repository | b | 47.2 | b |
+| querybudget | b | 39.0 | b |
+| smoke | b | 34.3 | b |
+| uiassets | b | 32.0 | b |
+| uploads | b | 32.0 | b |
+| search | b | 29.5 | b |
+| upstream | b | 27.6 | b |
+| roles | b | 25.7 | b |
+| tls | b | 24.1 | b |
+| endpoints | b | 21.2 | b |
+| registry | b | 21.0 | b |
+| itempublish | b | 19.4 | b |
+| debkeys | b | 18.7 | b |
+| testenv | b | 15.0 | b |
+| importer | b | 14.4 | b |
+| cleanup | b | 14.2 | b |
+| quota | b | 11.4 | b |
+| apikey | b | 11.4 | b |
+| mirrorapi | b | 10.1 | b |
+| conventions | b | 0.8 | b |
+| backup | c | 627.5 | c |
+| bastion | c | 230.8 | d |
+| postgres | c | 183.1 | c |
+| valkey | c | 135.3 | c |
+| ociremote | c | 125.9 | c |
+| blob | c | 107.1 | c |
+| bastionreg | c | 101.6 | d |
+| bastioniface | c | 94.6 | d |
+| api | c | 86.3 | c |
+| debremote | c | 76.4 | c |
+| ansibleremote | c | 41.7 | c |
+| bastioncache | c | 23.7 | d |
+| huggingfaceremote | c | 22.0 | c |
+| restoreversions | c | 20.9 | c |
+| oci | c | 16.3 | c |
+| genericremote | c | 14.2 | c |
+| terraformremote | c | 11.8 | c |
+| ollamaremote | c | 11.6 | c |
+| bastionshared | c | 6.6 | d |
+| bastionsetup | c | 6.2 | d |
+| storageverify | c | 4.2 | c |
+| ci | d | 204.2 | d |
+| vulnapi | d | 169.9 | d |
+| vulnsync | d | 169.0 | d |
+| vulnfindings | d | 131.8 | d |
+| debvirtual | d | 129.3 | d |
+| vulnimage | d | 113.8 | d |
+| malware | d | 79.2 | d |
+| vulnblock | d | 61.7 | d |
+| vulnrestore | d | 33.0 | d |
+| signatures | d | 30.8 | d |
+| vulnaudit | d | 28.6 | d |
+| signing | d | 27.5 | d |
+| virtual | d | 21.1 | d |
+| ocivirtual | d | 19.2 | d |
+| ansiblevirtual | d | 13.8 | d |
+| vulnflow | d | 9.8 | d |
+| terraformvirtual | d | 9.6 | d |
+| ollamavirtual | d | 5.6 | d |
+| genericvirtual | d | 5.1 | d |
+
+</details>
+
