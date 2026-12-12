@@ -62,7 +62,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      its repository's scope, the statement written from the CI job's token) landed on 2026-12-12; PY-P7 (npm's provenance held to its
      `repository`, for a local repository; a remote's is PY-17) landed on 2026-12-12; PY-10 (PyPI's local class takes and checks
      attestations, kept as the file's provenance) landed on 2026-12-12; PY-11 (the pages name the provenance, `api-version` 1.3)
-     **in work** since 2026-12-12.
+     landed on 2026-12-12; PY-12 (a remote's provenance) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
