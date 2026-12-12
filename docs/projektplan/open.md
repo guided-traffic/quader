@@ -28,8 +28,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages);
-     GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) and GN-P2 (a virtual's members of every
-     format) **in work** since 2026-12-12; GN-P3, GN-P4, GN-P6 and GN-1 follow GN-P1. The owner chose on 2026-12-12 that a generic
+     GN-P2 (a virtual repository of the files protocol takes members of every format, each decided by its own) landed on
+     2026-12-12; GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) **in work** since 2026-12-12;
+     GN-P3, GN-P4, GN-P6 and GN-1 follow GN-P1. The owner chose on 2026-12-12 that a generic
      remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
      are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
 
@@ -135,6 +136,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The engine's table of the remote's optional interfaces in [proxy.md](../developer/proxy.md)** lists fewer than the tables of
   [architecture.md](../spec/architecture.md) R-ARCH-008: read once against them, so it says which the engine does not consult (the
   builder of LF-4, 2026-12-12).
+- **The auto-claim queries count a virtual repository of the files protocol as a shared virtual** (`ListOtherClaims`'s
+  `shares_virtual`/`in_virtual`, `AutoClaimState`'s `is_member`, `MembershipsOfMember`): an auto claim is skipped where it need not be,
+  nothing is exposed; filter them by the virtual's format, with a case in the integration area `virtual` (the builder of GN-P2,
+  2026-12-12).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
