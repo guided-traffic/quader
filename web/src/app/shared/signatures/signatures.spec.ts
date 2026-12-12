@@ -1,3 +1,5 @@
+import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { Component, signal } from '@angular/core';
 import { SignatureBadgeState, SignatureEntry } from '../../api/signatures-api';
 import { RepositoriesApi } from '../../api/repositories-api';
@@ -6,7 +8,17 @@ import { issuedNpmEntry, issuedReceiptEntry, repositoryReport, sigstoreEntry } f
 import { expectAccessible, renderScreen, text } from '../../testing/screen';
 import { SignatureBadge } from '../../views/signatures/signature-badge';
 import { SignatureReport, SignatureReportView } from '../../views/signatures/signature-report';
-import { certificateWords, entryBadgeState, knownKindsSentence, originWords, schemeWords, signatureBadge, signatureStateWord } from '../../views/signatures/signature-words';
+import {
+  attestationType,
+  certificateWords,
+  entryBadgeState,
+  entryKind,
+  knownKindsSentence,
+  originWords,
+  schemeWords,
+  signatureBadge,
+  signatureStateWord,
+} from '../../views/signatures/signature-words';
 
 @Component({
   selector: 'quader-badge-host',
@@ -337,5 +349,27 @@ describe('The words of the signatures (R-SIG-009, R-SIG-010, R-SIG-035)', () => 
     );
     expect(originWords({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' })).toBe('Fetched from https://registry.npmjs.org/');
     expect(knownKindsSentence([])).toBe('This format has no signatures.');
+  });
+
+  it('R-SIG-009 the German sentence of a PyPI file names its kinds in German, none in English', () => {
+    const kinds = ['publish attestation', 'provenance attestation'];
+    expect(knownKindsSentence(kinds)).toBe('Signatures this format knows: publish attestation, provenance attestation.');
+    const unit = /<unit id="(sig\.kinds\.known|sig\.kind-name\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+    const ph = (t: string): string => t.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
+    loadTranslations(Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, ph(m[2]!)])));
+    try {
+      const sentence = knownKindsSentence(kinds);
+      expect(sentence).toBe('Signaturen, die dieses Format kennt: Veröffentlichungs-Attestierung, Provenienz-Attestierung.');
+      for (const k of kinds) expect(sentence).not.toContain(k);
+    } finally {
+      clearTranslations();
+    }
+  });
+
+  it('R-SIG-024 an attestation without a predicate or media type is named by its scheme in words, not by its identifier', () => {
+    const att = (over: Partial<SignatureEntry>): SignatureEntry => sigstoreEntry({ role: 'attestation', ...over });
+    expect(attestationType(att({ type: 'https://spdx.dev/Document' }))).toBe('https://spdx.dev/Document');
+    expect(attestationType(att({ type: 'sigstore-bundle', scheme: 'sigstore-bundle' }))).toBe('Sigstore, keyless');
+    expect(entryKind(att({ type: 'unknown', scheme: 'unknown', schemeName: undefined }))).toBe('an unknown scheme');
   });
 });

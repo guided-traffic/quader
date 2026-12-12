@@ -15529,10 +15529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-242 questions on [spec/signatures.md](spec/signatures.md).
+243 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 242 questions</summary>
+<summary>Q-SIG: 243 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15777,6 +15777,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-459](spec/signatures.md#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked) | With signatures switched off, an upload's attestations are not checked | Decided by the development agent on 2026-12-12 | (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-460](spec/signatures.md#q-sig-460--a-signature-document-stored-before-its-file-is-detected-again-by-the-run-its-fill-queues) | A signature document stored before its file is detected again by the run its fill queues | Decided by the development agent on 2026-12-12 | (a) The run detects again a document it reads and did not store | — |
 | [Q-SIG-463](spec/signatures.md#q-sig-463--the-sentence-of-a-statements-verdict-names-what-the-statement-names) | The sentence of a statement's verdict names what the statement names | Decided by the development agent on 2026-12-12 | (a) A held sentence per what the kind names (workflow, account, a workflow of the repository), then whether an anchor knows the signer; `publisher_unknown` says the publisher is not compared, also as the artifact's state | — |
+| [Q-SIG-464](spec/signatures.md#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name) | A kind's name is worded by the screen, keyed by the descriptor's English name | Decided by the development agent on 2026-12-12 | (a), as the guide's headings are worded (R-UI-049). | — |
 | [Q-SIG-470](spec/signatures.md#q-sig-470--an-oci-charts-provenance-layer-is-a-publishers-signature-of-its-manifest) | An OCI chart's provenance layer is a publisher's signature of its manifest | Decided by the development agent on 2026-12-12 | (a) An OpenPGP signature, role `publisher`, subject the chart's manifest, valid only when its signed digest is the manifest's chart layer | — |
 
 </details>

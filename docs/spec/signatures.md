@@ -512,7 +512,8 @@ four visible states, and the icon stands for what proves the publisher's origin.
   4. one `invalid`: **Invalid signature**;
   5. otherwise no icon, and the details say which: **Not checked yet** (`pending`, `failed`), **Scheme not supported** (`unsupported`,
      `malformed`), or **No signature** with the schemes the format knows ("Signatures this format knows: Notation, cosign.") or "This
-     format has no signatures."
+     format has no signatures.", each kind in the reader's language
+     ([Q-SIG-464](#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name)).
 - An invalid signature beside a better one does not change the badge; it is listed in the details with its reason, records its event and
   stands on the page Signatures under Security audit (R-SIG-038): it alarms and blocks nothing.
 - **Debian.** A package carries no badge; its details say "apt checks the signature of this repository's index, not of the package" and
@@ -7646,6 +7647,20 @@ blames the scheme Quader reads.
 | (c) A held signature keeps "The signature matches the content." | R-SIG-035 unchanged | Nothing new | The screen would not say that the publisher was checked, which is what the statement adds |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-083.
+
+### Q-SIG-464 · A kind's name is worded by the screen, keyed by the descriptor's English name
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-19); it stands until the owner objects.
+
+Context: the sentence of R-SIG-009 listed the kinds by the names of the formats' declarations, which are English: a German page of a PyPI
+remote read "Signaturen, die dieses Format kennt: publish attestation, provenance attestation."
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The screen words each kind of role `publisher` or `provenance` by its English name, one unit per name (`kindNames` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts)), held to every registered format's kinds and the German file by `TestR_SIG_009_EveryKindTheSentenceNamesHasItsWords` (chosen) | No API change | The API and the format contract stay; a kind a format adds fails the test | The table is keyed by English text, so renaming a kind touches both sides |
+| (b) A stable ID per kind in the declaration and the API, worded by ID | `FormatSignatureKind.id` | Keyed by an identifier | A contract and API change for words only the screen shows |
+
+**Choice:** (a), as the guide's headings are worded (R-UI-049). **Applied in the spec:** R-SIG-009.
 
 ### Q-SIG-470 · An OCI chart's provenance layer is a publisher's signature of its manifest
 

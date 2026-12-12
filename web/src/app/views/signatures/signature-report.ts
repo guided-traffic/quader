@@ -17,6 +17,7 @@ import { publishedFrom, unknownPublisherState } from './publisher-words';
 import { SignatureBadge } from './signature-badge';
 import {
   anchorScopeWords,
+  attestationType,
   certificateWords,
   debianIndexSentence,
   entryBadgeState,
@@ -166,6 +167,7 @@ export class SignatureReport {
   protected readonly kindsSentence = computed(() => knownKindsSentence(valueOf(this.formats) ?? null));
 
   protected readonly kind = entryKind;
+  protected readonly attestationType = attestationType;
   protected readonly publishedFrom = publishedFrom;
   protected readonly externalRel = EXTERNAL_REL;
   protected readonly entrySentence = entrySentence;

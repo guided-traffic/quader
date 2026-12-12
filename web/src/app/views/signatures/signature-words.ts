@@ -121,8 +121,34 @@ export function noPublisherSignature(): { readonly word: string; readonly senten
 export function knownKindsSentence(kinds: readonly string[] | null): string {
   if (kinds === null) return '';
   if (kinds.length === 0) return $localize`:@@sig.kinds.none:This format has no signatures.`;
-  const list = kinds.join(', ');
+  const list = kinds.map(kindName).join(', ');
   return $localize`:@@sig.kinds.known:Signatures this format knows: ${list}:kinds:.`;
+}
+
+/**
+ * The words of each kind a format declares that counts for the badge (R-SIG-009), keyed by the descriptor's English name (the format's
+ * `signatures.go`): the sentence above lists them, so each has a unit in both languages. A kind of role publisher or provenance that a
+ * registered format adds fails `TestR_SIG_009_EveryKindTheSentenceNamesHasItsWords` (internal/formats/all), which reads this table: one
+ * entry per line, `'<name>': $localize\`:@@sig.kind-name.<id>:<name>\``. A function, so that a test that loads the German reads it.
+ */
+function kindNames(): Readonly<Record<string, string>> {
+  return {
+    'author signature': $localize`:@@sig.kind-name.author-signature:author signature`,
+    'cosign signature': $localize`:@@sig.kind-name.cosign-signature:cosign signature`,
+    'Notation': $localize`:@@sig.kind-name.notation:Notation`,
+    'provenance attestation': $localize`:@@sig.kind-name.provenance-attestation:provenance attestation`,
+    'provenance file': $localize`:@@sig.kind-name.provenance-file:provenance file`,
+    'publish attestation': $localize`:@@sig.kind-name.publish-attestation:publish attestation`,
+    'publisher SHA256SUMS signature': $localize`:@@sig.kind-name.publisher-sha256sums-signature:publisher SHA256SUMS signature`,
+    'signature file': $localize`:@@sig.kind-name.signature-file:signature file`,
+    'Sigstore bundle': $localize`:@@sig.kind-name.sigstore-bundle:Sigstore bundle`,
+    'uploaded signature': $localize`:@@sig.kind-name.uploaded-signature:uploaded signature`,
+  };
+}
+
+/** A kind's name in the reader's language; a name the table does not know (a test format's) stays the server's. */
+export function kindName(name: string): string {
+  return kindNames()[name] ?? name;
 }
 
 /** Debian signs the index, not the package (R-SIG-030): the sentence of a package's details. */
@@ -183,8 +209,16 @@ export function entryKind(
         : $localize`:@@sig.kind.registry:Origin confirmed by registry`;
     default:
       if (e.issuedBy) return $localize`:@@sig.kind.receipt:Receipt attestation by this installation`;
-      return e.type ?? schemeWords(e);
+      return attestationType(e);
   }
+}
+
+/**
+ * What an attestation is named by (R-SIG-024): its predicate type or its media type, as the server's `type` carries it. Where it has
+ * neither, the server's `type` is the scheme's identifier ("sigstore-bundle", "unknown"), which the screen says in words.
+ */
+export function attestationType(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oidcIssuer' | 'schemeName'> & { readonly type?: string }): string {
+  return e.type && e.type !== e.scheme ? e.type : schemeWords(e);
 }
 
 /** Quader's receipt attestation (R-SIG-051): an attestation this installation issued with its signing identity. */

@@ -460,7 +460,7 @@
     <quader-data-table class="sig-attestations" [caption]="attestationCaption" [columns]="attestationColumns" [empty]="false">
       @for (a of otherAttestations(); track a.id) {
         <tr>
-          <th scope="row" class="wrap-name" translate="no">{{ a.type }}</th>
+          <th scope="row" class="wrap-name" translate="no">{{ attestationType(a) }}</th>
           <td translate="no">
             @if (a.platform; as p) {
               {{ p }}
