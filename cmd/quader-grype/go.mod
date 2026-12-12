@@ -6,6 +6,7 @@ require (
 	github.com/anchore/clio v0.1.2
 	github.com/anchore/grype v0.122.1
 	github.com/anchore/syft v1.57.2
+	github.com/blakesmith/ar v0.0.0-20190502131153-809d4375e1fb
 	golang.org/x/sys v0.50.0
 )
 
@@ -80,7 +81,6 @@ require (
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
 	github.com/bitnami/go-version v0.0.0-20250505154626-452e8c5ee607 // indirect
-	github.com/blakesmith/ar v0.0.0-20190502131153-809d4375e1fb // indirect
 	github.com/bmatcuk/doublestar/v2 v2.0.4 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect

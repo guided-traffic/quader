@@ -95,7 +95,7 @@ which bounds the install in time ([OS packages in the jobs](#os-packages-in-the-
 | versions | `make versions-check` | go, node (`web/.nvmrc`), sqlc, oapi-codegen, golangci-lint, oasdiff (when built), promtool (when fetched), kind, kubectl, helm, k6 and docker buildx against their pins. The job installs the pinned helm, kubectl and kind first, so the runner's copies are not the ones checked; buildx comes from [install-buildx](../../.github/actions/install-buildx/action.yml), whose probe keeps the runner's file only when its SHA-256 is the pin, so the buildx checked is the one the CLI resolves |
 | Code Linting | `make lint` | golangci-lint (pinned; its binary comes from [go-tool](../../.github/actions/go-tool/action.yml), cached by version and Go version) with the linters of [.golangci.yml](../../.golangci.yml), then `go vet` |
 | GoSec Security Scan | `make gosec` | golangci-lint with only gosec enabled, the settings and the accepted findings of [.golangci.yml](../../.golangci.yml) |
-| Vulnerability Check | `make vuln` | govulncheck (pinned) over the module |
+| Vulnerability Check | `make vuln` | govulncheck (pinned) over the module, and over `cmd/quader-grype` less the advisories without a fix it accepts ([below](#accepted-advisories-of-govulncheck)); the second module's `go.sum` comes from the module cache too (`go-modules` with `module: cmd/quader-grype`) |
 | Cyclomatic Complexity | `make cyclo` | gocyclo (pinned), fails above `CYCLO_THRESHOLD`; the job summary lists the 20 most complex functions with `make -s cyclo-report` |
 | generate | `make generate-check`, then `make nuget-reference-check` | `go generate`, then `git diff --exit-code` and a check for generated files that are not committed (no Node.js here: the web's generated files and the translation files are the job `web`'s, [generated files](build-and-test.md#generated-files)); then the NuGet reference solution of [perf/nuget](../../perf/README.md), regenerated from the counting upstream's package set and compared with the committed files (`go run ./test/nugetstub/cmd/nugetstub reference -check`, [Q-ARCH-279](../spec/architecture.md#q-arch-279--how-are-the-nuget-sdk-pins-and-the-reference-solution-kept-in-step)) |
 | nuget vectors | `make nuget-vectors-check` | regenerates the golden vectors of the NuGet version, range and ID rules with NuGet.Versioning in the pinned .NET SDK image (`NUGETVECTORS_SDK_IMAGE`, `NUGET_VERSIONING_VERSION`) and compares them with the committed file; needs Docker |
@@ -358,6 +358,27 @@ server in the analyser built upstream with Go 1.27.3, at `usr/local/bin/trivy`, 
 analyser as a command for one scan and never as a server, and the finding stays with the pinned analyser
 ([image-scanning.md](../security/image-scanning.md#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day)).
 
+### Accepted advisories of govulncheck
+
+`make vuln` checks two modules: the main one, where govulncheck's own exit decides and nothing is accepted, and `cmd/quader-grype`
+(Syft and Grype, R-VULN-057), whose dependencies Quader does not write. There govulncheck writes JSON and
+[govulnaccept](../../internal/tools/govulnaccept/main.go) decides, by
+[govulncheck-accepted.yaml](../../cmd/quader-grype/govulncheck-accepted.yaml):
+
+| govulncheck finds | Listed | The gate |
+|---|---|---|
+| an advisory called, with a fix | no | fails: take the fixed version |
+| an advisory called, without a fix | no | fails: fix it in Quader's code, or describe the gap and list it |
+| an advisory called, without a fix | yes | passes, and names the gap |
+| a listed advisory that has a fix now | yes | fails: take it and remove the entry |
+| a listed advisory no longer called | yes | fails: remove the entry |
+
+An entry names one advisory, the `H-<n>` of the security page that describes it (the heading must exist) and why it is accepted; an
+output without govulncheck's configuration message is refused, so an empty file does not pass. Today: GO-2026-6905 and GO-2026-7043 of
+`github.com/blakesmith/ar` ([H-3314](../security/vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-two-advisories-that-have-no-fix)).
+Measured on the development machine: the second run adds about 48 s with the modules present; the job first restores or downloads the
+module's own `go.sum` (about 290 modules, 440 MiB of archives).
+
 ### The images the chart runs
 
 The chart runs two images Quader does not build: the analyser of the image scanning (`TRIVY_IMAGE`, whose binary the scanner pods
@@ -521,7 +542,7 @@ inputs determine, from where, and what caches it; the development agent read it 
 
 | What | Jobs | Host | Determined by | Before 2026-11-19 | Now |
 |---|---|---|---|---|---|
-| Go modules of `go.sum` | every job that builds Go: the static checks, unit, generate, chart, web, ui-layout, integration, s3-conformance, the coverage jobs, the fuzz legs, every kind leg, latency and vuln-perf (the jobs without it are named with their reason in `goModulesExempt` of [caches_test.go](../../internal/tools/ciworkflows/caches_test.go)) | proxy.golang.org (run 44511234820: 74 to 85 files per job, 13 to 34 s) | `go.sum` | setup-go's cache: a hit, but holding what the first job to finish needed (24 MB on the self-hosted runners) | [go-modules](../../.github/actions/go-modules/action.yml): the complete download cache, nothing fetched after a hit ([Q-ARCH-523](../spec/architecture.md#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)) |
+| Go modules of `go.sum` | every job that builds Go: the static checks, unit, generate, chart, web, ui-layout, integration, s3-conformance, the coverage jobs, the fuzz legs, every kind leg, latency and vuln-perf (the jobs without it are named with their reason in `goModulesExempt` of [caches_test.go](../../internal/tools/ciworkflows/caches_test.go)); govulncheck restores the `go.sum` of `cmd/quader-grype` as well, under a key of its own | proxy.golang.org (run 44511234820: 74 to 85 files per job, 13 to 34 s) | `go.sum` | setup-go's cache: a hit, but holding what the first job to finish needed (24 MB on the self-hosted runners) | [go-modules](../../.github/actions/go-modules/action.yml): the complete download cache, nothing fetched after a hit ([Q-ARCH-523](../spec/architecture.md#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)) |
 | Go build cache | the same | – | the code | in setup-go's entry, partly | not cached (Q-ARCH-523) |
 | golangci-lint, govulncheck, gocyclo | lint, gosec, govulncheck, cyclomatic-complexity (all gating) | proxy.golang.org, inside the make target | pin and Go version | `lint` only | [go-tool](../../.github/actions/go-tool/action.yml) ([Q-ARCH-525](../spec/architecture.md#q-arch-525--the-go-tools-built-with-go-install-come-from-the-cache-keyed-by-their-pin-and-the-go-version)) |
 | kind, actionlint | versions, every kind leg, the platform matrix; workflows | proxy.golang.org | pin and Go version | none | go-tool |

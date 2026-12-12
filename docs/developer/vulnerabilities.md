@@ -1095,6 +1095,8 @@ Tests: [grype_test.go](../../internal/vuln/imagescan/grype_test.go) reads the an
 fixture image; [grypedb_test.go](../../internal/vuln/sync/grypedb_test.go) the listing and the fetch against a test server;
 [real_test.go](../../internal/vuln/imagescan/real_test.go) the pinned `quader-grype` and the pinned Trivy each analyse the Alpine image the
 test builds and detect its two vulnerabilities (`make test-analysers`, a few seconds; the container scan job runs it);
+[analyse_test.go](../../cmd/quader-grype/analyse_test.go) that an image holding a `.deb` crafted against `github.com/blakesmith/ar` is
+analysed as without it ([H-3314](../security/vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-two-advisories-that-have-no-fix), the same target);
 [TestR_VULN_057_AGrypeScannersDatabaseIsInUseByTheSourceGrype](../../test/integration/coordination/scanner_grype_test.go) the scanner row's
 database against the source `grype`; the chart's `TestR_VULN_057_OneScannerToolPerInstallationGrypeByDefault`; the end-to-end set `vuln`
 with the chart's default.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/anchore/syft/syft"
 	"github.com/anchore/syft/syft/format/cyclonedxjson"
+	"github.com/anchore/syft/syft/sbom"
 )
 
 // analyseCommand writes Syft's CycloneDX analysis of the OCI image layout the scanner built from the checked blobs (R-VULN-036). Java
@@ -16,17 +17,9 @@ func analyseCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
-	// The one source is the layout on the disk: no registry, no daemon, so nothing is pulled from anywhere.
-	src, err := syft.GetSource(ctx, f["layout"], syft.DefaultGetSourceConfig().WithSources("oci-dir"))
+	s, err := analyse(context.Background(), f["layout"])
 	if err != nil {
-		return fmt.Errorf("the image layout: %w", err)
-	}
-	defer func() { _ = src.Close() }()
-	cfg := syft.DefaultCreateSBOMConfig()
-	s, err := syft.CreateSBOM(ctx, src, cfg)
-	if err != nil {
-		return fmt.Errorf("the analysis: %w", err)
+		return err
 	}
 	enc, err := cyclonedxjson.NewFormatEncoderWithConfig(cyclonedxjson.DefaultEncoderConfig())
 	if err != nil {
@@ -41,4 +34,20 @@ func analyseCommand(args []string) error {
 		return fmt.Errorf("the analysis's document: %w", err)
 	}
 	return out.Close()
+}
+
+// analyse is Syft's analysis of the layout with Syft's defaults for an image: the catalogers of installed packages, so a Debian
+// package archive (.deb) the image merely holds is not read (H-3314).
+func analyse(ctx context.Context, layout string) (*sbom.SBOM, error) {
+	// The one source is the layout on the disk: no registry, no daemon, so nothing is pulled from anywhere.
+	src, err := syft.GetSource(ctx, layout, syft.DefaultGetSourceConfig().WithSources("oci-dir"))
+	if err != nil {
+		return nil, fmt.Errorf("the image layout: %w", err)
+	}
+	defer func() { _ = src.Close() }()
+	s, err := syft.CreateSBOM(ctx, src, syft.DefaultCreateSBOMConfig())
+	if err != nil {
+		return nil, fmt.Errorf("the analysis: %w", err)
+	}
+	return s, nil
 }

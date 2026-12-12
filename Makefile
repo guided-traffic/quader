@@ -445,9 +445,14 @@ gosec: $(LINT_BIN) ## gosec over the module through the pinned golangci-lint (CI
 	@$(LINT_WAIT)
 	$(LINT_ENV) $(LINT_BIN) run $(LINT_FLAGS) --enable-only=gosec ./...
 
+# The second run checks the module of the Grype analyser: govulncheck's JSON output exits 0 whatever it finds, and govulnaccept fails on
+# what govulncheck would fail on, less the advisories without a fix that cmd/quader-grype/govulncheck-accepted.yaml accepts.
 .PHONY: vuln
-vuln: $(GOVULNCHECK_BIN) ## govulncheck (pinned) over the module (CI: govulncheck)
+vuln: $(GOVULNCHECK_BIN) ## govulncheck (pinned) over the module, and over cmd/quader-grype less its accepted advisories (CI: govulncheck)
 	GOFLAGS="-buildvcs=false" $(GOVULNCHECK_BIN) ./...
+	@mkdir -p .out
+	GOFLAGS="-buildvcs=false" $(GOVULNCHECK_BIN) -C cmd/quader-grype -format json ./... > .out/govulncheck-quader-grype.json
+	go run ./internal/tools/govulnaccept -module cmd/quader-grype -findings .out/govulncheck-quader-grype.json
 
 .PHONY: cyclo
 cyclo: $(GOCYCLO_BIN) ## gocyclo (pinned): fails on any function above CYCLO_THRESHOLD (CI: cyclomatic-complexity)
@@ -834,9 +839,11 @@ trivy-dir: ## Print the directory of make trivy's binary, relative to the reposi
 # The command lines of both pinned analysers on the Alpine fixture image (R-VULN-041, R-VULN-057; internal/vuln/imagescan/real_test.go):
 # quader-grype built from its module against the fixture archive of Grype's database, and make trivy's binary against Trivy's fixture
 # database. The unit tier skips both tests without their binaries; this target names them, so a skip cannot pass for a run. Linux only,
-# as make trivy is (CI: container-scan, which takes the pinned Trivy out anyway).
+# as make trivy is (CI: container-scan, which takes the pinned Trivy out anyway). The unit tests of cmd/quader-grype, a module of its own
+# that the unit tier's ./cmd/... does not reach, run here too (H-3314).
 .PHONY: test-analysers
-test-analysers: $(TRIVY_BIN) ## The pinned quader-grype and Trivy analyse and detect the Alpine fixture image (Linux; CI: container-scan)
+test-analysers: $(TRIVY_BIN) ## The unit tests of cmd/quader-grype; the pinned quader-grype and Trivy analyse and detect the Alpine fixture image (Linux; CI: container-scan)
+	go test -C cmd/quader-grype -count=1 ./...
 	go build -C cmd/quader-grype -trimpath -o $(abspath .bin/quader-grype) .
 	QUADER_TEST_GRYPE_BIN=$(abspath .bin/quader-grype) QUADER_TEST_TRIVY_BIN=$(abspath $(TRIVY_BIN)) \
 	  go test -count=1 -v -run 'TestR_VULN_057_ThePinnedGrype|TestR_VULN_041_ThePinnedTrivy' ./internal/vuln/imagescan/

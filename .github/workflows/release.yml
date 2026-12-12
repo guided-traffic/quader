@@ -264,6 +264,13 @@ jobs:
         timeout-minutes: 10
         uses: ./.github/actions/go-modules
 
+      # make vuln checks the module of the Grype analyser too, which has a go.sum of its own.
+      - name: Download the Go modules of the Grype analyser's module
+        timeout-minutes: 10
+        uses: ./.github/actions/go-modules
+        with:
+          module: cmd/quader-grype
+
       - name: Install build tools
         timeout-minutes: 9
         uses: ./.github/actions/build-tools

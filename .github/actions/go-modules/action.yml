@@ -4,9 +4,15 @@
 # bounded in time, which fetches nothing after a hit and everything after a miss; and a job that missed saves the complete
 # cache at once. Every job that missed after a change of go.sum downloads the whole graph, so whichever saves first saves all
 # of it (the cache of actions/setup-go, which this replaces, held what the first job to finish happened to need: F-156).
-# Run right after actions/setup-go with `cache: false`.
+# Run right after actions/setup-go with `cache: false`. With `module`, the same for another module of the repository
+# (cmd/quader-grype), under a key of its own go.sum; the root module's key does not change.
 name: Go modules of go.sum
 description: Restore the Go module download cache keyed by go.sum, download what is missing within a bound, save it after a miss
+inputs:
+  module:
+    description: The directory of the module whose go.sum is downloaded, relative to the workspace
+    required: false
+    default: '.'
 runs:
   using: composite
   steps:
@@ -23,10 +29,11 @@ runs:
         SEGMENT_DOWNLOAD_TIMEOUT_MINS: '3'
       with:
         path: ${{ steps.dir.outputs.dir }}
-        key: go-modules-${{ hashFiles('go.sum') }}
+        key: ${{ inputs.module == '.' && 'go-modules' || format('go-modules-{0}', inputs.module) }}-${{ hashFiles(inputs.module == '.' && 'go.sum' || format('{0}/go.sum', inputs.module)) }}
 
     - name: Download the modules of go.sum
       shell: bash
+      working-directory: ${{ inputs.module }}
       run: '"$GITHUB_ACTION_PATH/../../scripts/go-mod-download.sh"'
 
     - name: Save the module cache
@@ -34,4 +41,4 @@ runs:
       uses: actions/cache/save@v6
       with:
         path: ${{ steps.dir.outputs.dir }}
-        key: go-modules-${{ hashFiles('go.sum') }}
+        key: ${{ inputs.module == '.' && 'go-modules' || format('go-modules-{0}', inputs.module) }}-${{ hashFiles(inputs.module == '.' && 'go.sum' || format('{0}/go.sum', inputs.module)) }}

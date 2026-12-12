@@ -1,0 +1,17 @@
+# Advisories of govulncheck over this module (make vuln, the job "Vulnerability Check") that are called and have no fix, accepted while
+# they have none. internal/tools/govulnaccept reads this file: it fails on a called advisory that is not listed, on a listed one that
+# names a fixed version (take it and remove the entry) and on a listed one govulncheck no longer finds called. Every entry names the gap
+# of the security page that says what it means for Quader; an advisory with a fix is fixed, never listed.
+# docs/developer/releasing.md#accepted-advisories-of-govulncheck
+accepted:
+  # github.com/blakesmith/ar, the ar reader of Syft's deb archive cataloger. Syft selects that cataloger for a directory or a file and
+  # never for an image, so `analyse` does not reach it and `detect` reads only a stored analysis; govulncheck's traces go through Syft's
+  # task list and the io.Reader interface. TestR_VULN_036_ACraftedDebianArchiveInAnImageIsNotReadByTheAnalysis fails when that changes.
+  - id: GO-2026-6905
+    gap: H-3314
+    page: docs/security/vulnerability-scanning.md
+    statement: A panic on a negative member size in Reader.Read; no fix exists, and no analysis of an image reads a .deb archive.
+  - id: GO-2026-7043
+    gap: H-3314
+    page: docs/security/vulnerability-scanning.md
+    statement: A loop on a negative member size in Reader.Next over a seekable reader; no fix exists, and no analysis of an image reads a .deb archive.
