@@ -100,7 +100,8 @@ INTEGRATION_ENV := $(abspath $(dir $(abspath $(shell git rev-parse --git-common-
 COVERAGE_DIR := .out/coverage
 # With -coverpkg=./... go test writes every block once per test binary (the unit tier: once per binary that links its package,
 # test/coverage/exec.sh); covermerge leaves one line per block (the unit profile: 0.6 GB to 18 MB in 1 s,
-# docs/developer/releasing.md#coverage). It runs where the profile is made, also after a failed run.
+# docs/developer/releasing.md#coverage), and with -pods it adds the blocks the integration binaries wrote in binary form. It runs where
+# the profile is made, also after a failed run.
 COVERMERGE  := go run ./internal/tools/covermerge
 
 # Cyclomatic complexity: no function of the module's own code above CYCLO_THRESHOLD. Tests and
@@ -680,7 +681,9 @@ $(error SHARD must be a, b, c, d, a part i/n of make ui-renders, or unset, not $
 endif
 
 # The coverage profile of the line is named by the Valkey line it ran against (and the shard), so the
-# profiles of the matrix merge into one report; covermerge leaves one line per block in it. -p 1 serialises the
+# profiles of the matrix merge into one report; covermerge leaves one line per block in it. Each test binary writes its coverage
+# data into one directory in Go's binary form and no text profile (test/coverage/exec.sh -pods), which covermerge -pods turns into
+# the profile's blocks once; go test's own profile holds the packages without tests. -p 1 serialises the
 # build too, so the test binaries are compiled in parallel first and the run takes them from the build cache.
 .PHONY: test-integration
 test-integration: ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration-<line>[-<shard>].out
@@ -689,9 +692,11 @@ test-integration: ## Integration tests against the running stack (make integrati
 	go test -c -o .out/integration-bin/ -tags integration -covermode=atomic -coverpkg=./... $(INTEGRATION_PKGS) >/dev/null
 	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
 	  profile=$(COVERAGE_DIR)/integration-$${QUADER_TEST_VALKEY_LINE:-9.1}$(if $(SHARD),-$(SHARD)).out; \
+	  pods=$(CURDIR)/$(COVERAGE_DIR)/pods-integration$(if $(SHARD),-$(SHARD)); rm -rf $$pods; mkdir -p $$pods; \
 	  go test -count=1 -p 1 -timeout $(INTEGRATION_TIMEOUT) -tags integration -covermode=atomic -coverpkg=./... \
-	    -coverprofile=$$profile -json $(INTEGRATION_PKGS) | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG); \
-	  status=$$?; if [ -s $$profile ]; then $(COVERMERGE) -o $$profile $$profile || exit 1; fi; exit $$status
+	    -exec "$(CURDIR)/test/coverage/exec.sh -pods $$pods" -coverprofile=$$profile -json $(INTEGRATION_PKGS) \
+	    | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG); \
+	  status=$$?; if [ -s $$profile ]; then $(COVERMERGE) -o $$profile -pods $$pods $$profile || exit 1; fi; rm -rf $$pods; exit $$status
 
 # The acceptance tests of the Terraform provider with OpenTofu instead of Terraform (R-TFP-001): the area tfprovider runs in shard b
 # with the pinned Terraform, and the nightly runs it once more with the pinned OpenTofu.

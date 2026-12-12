@@ -5,6 +5,10 @@
 // across the profiles of a run.
 //
 //	go run ./internal/tools/covermerge -o .out/coverage/unit.out .out/coverage/unit.out
+//	go run ./internal/tools/covermerge -o <profile> -pods <dir> <profile>
+//
+// -pods reads a directory of coverage data in Go's binary form, which the integration tier's binaries write through
+// test/coverage/exec.sh -pods instead of a text profile each, as one more input (`go tool covdata textfmt`).
 //
 // A block's count is the largest count any input recorded, its statements the same in every input; the output is sorted. The
 // inputs must share one mode line. The output may be one of the inputs: it is written beside it and renamed over it at the end.
@@ -14,11 +18,13 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -26,15 +32,46 @@ import (
 
 func main() {
 	out := flag.String("o", "", "the merged profile to write")
+	pods := flag.String("pods", "", "a directory of coverage data in Go's binary form (test/coverage/exec.sh -pods), merged as one more profile")
 	flag.Parse()
-	if *out == "" || flag.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: covermerge -o <merged profile> <profile>...")
+	if *out == "" || flag.NArg() == 0 && *pods == "" {
+		fmt.Fprintln(os.Stderr, "usage: covermerge -o <merged profile> [-pods <directory>] <profile>...")
 		os.Exit(2)
 	}
-	if err := mergeFiles(*out, flag.Args()); err != nil {
+	if err := mergeWithPods(*out, *pods, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "covermerge:", err)
 		os.Exit(1)
 	}
+}
+
+// mergeWithPods merges the profiles ins and, when pods is set, the coverage data in that directory into out. A directory without
+// a meta-data file (no binary ran) adds nothing.
+func mergeWithPods(out, pods string, ins []string) error {
+	if pods == "" {
+		return mergeFiles(out, ins)
+	}
+	metas, err := filepath.Glob(filepath.Join(pods, "covmeta.*"))
+	if err != nil {
+		return err
+	}
+	if len(metas) == 0 {
+		if len(ins) == 0 {
+			return fmt.Errorf("%s holds no coverage data and no profile is given", pods)
+		}
+		return mergeFiles(out, ins)
+	}
+	text, err := os.CreateTemp(filepath.Dir(out), filepath.Base(out)+".pods-*")
+	if err != nil {
+		return err
+	}
+	_ = text.Close()
+	defer os.Remove(text.Name())
+	cmd := exec.CommandContext(context.Background(), "go", "tool", "covdata", "textfmt", "-i="+pods, "-o="+text.Name()) //nolint:gosec // G204: fixed program, paths of this run
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("go tool covdata textfmt -i=%s: %w", pods, err)
+	}
+	return mergeFiles(out, append(slices.Clone(ins), text.Name()))
 }
 
 // block is a block's statements and its largest count.

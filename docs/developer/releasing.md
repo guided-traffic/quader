@@ -626,13 +626,23 @@ The unit tier and each integration shard write a profile to `.out/coverage` with
 `-covermode=atomic -coverpkg=./...`, so each counts for every package it reaches. With `-coverpkg` every test binary writes every
 block of the module and `go test` concatenates them; the unit tier runs its binaries through
 [exec.sh](../../test/coverage/exec.sh), so that each writes the blocks of the packages it links, and the target merges its profile
-where it is made with [covermerge](../../internal/tools/covermerge/main.go): one line per block, the largest count.
+where it is made with [covermerge](../../internal/tools/covermerge/main.go): one line per block, the largest count. An integration
+binary links most of the module, so the integration tier runs its binaries through `exec.sh -pods <dir>`: each writes its coverage
+data in Go's binary form into that directory and no text, and `covermerge -pods <dir>` turns the directory into blocks once
+(`go tool covdata textfmt`) and merges them with `go test`'s own profile, which then holds only the packages without tests.
+[`pods_test.go`](../../internal/tools/covermerge/pods_test.go) holds that both ways give the same blocks and covered statements, in
+about 3 s of `make test`.
 
 | Unit profile, measured | Before the merge | Merged | Merge |
 |---|---|---|---|
 | 2026-12-09, every block per binary | 4.6 GB (186,872 blocks, each about 295 times) | 16 MB | 5 s |
 | 2026-12-12, every block per binary | 5.9 GB (213,420 blocks) | 18 MB | 6 s |
 | 2026-12-12, through exec.sh | 0.6 GB | 18 MB, the same blocks | 1 s |
+
+| Integration shard c, 16 binaries without tests, 3 runs each | Binaries' wall | Their CPU | Before the merge | Merged |
+|---|---|---|---|---|
+| 2026-12-12, text profile per binary | 44.2 / 50.8 / 58.6 s | 27.4 / 28.7 / 20.4 s | 239 MB | 186,346 blocks, 2,252 covered |
+| 2026-12-12, `exec.sh -pods` | 26.8 / 28.0 / 29.5 s | 8.3 / 9.4 / 8.6 s | 28 MB in 31 files | the same blocks; `covdata` 1.9–2.6 s |
 
 Unmerged, the artifact of 403 MB took 70 s to upload and the coverage job's download of all profiles ran over the job's 15 minutes
 (run 48298165128); merged, the job is about two minutes: its setup of about 70 s, then seconds of download and report (derived,
