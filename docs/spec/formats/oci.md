@@ -334,7 +334,7 @@ The coordinate of every request is the repository, the image name as the package
 | Start, continue, finish, query or cancel a blob upload | name | `deploy` | `push` |
 | Mount a blob from another name | target name; source repository and name | `deploy` on the target, `read` on the source | `push` on the target, `pull` on the source |
 | Push a manifest by digest, or under a tag that does not exist or already points at the same digest | name, tag | `deploy`; for the first version of the name in the repository also the shadowing check (R-REPO-048) | `push` |
-| Push a manifest under a tag that points at another digest | name, tag | `deploy` and `overwrite` | `push` |
+| Push a manifest under a tag that points at another digest | name, tag | `deploy` and `overwrite`; an attachment tag whose new manifest extends the old, `deploy` (R-OCI-055) | `push` |
 | `DELETE` a tag, a manifest or a blob | name | `delete` | `delete` |
 
 - Writes pass the ownership check of R-AUTHZ-018 with the image name as the package, as npm and NuGet do; the repository's
@@ -2258,7 +2258,7 @@ passes once on its dispatch.
 
 ## F4's rest and F5
 
-Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1); the rest is the packages of
+Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1), R-OCI-055 (OC-2); the rest is the packages of
 [oci-plan.md](../../projektplan/plans/oci-plan.md). What FULL.md's F4 and F5
 still name, read on 2026-12-12 from each client's sources [V-live] and against the code [V]:
 
@@ -2268,7 +2268,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | Stored, its entries held as blobs (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go)); kind "other" (OC-3) | R-OCI-053 |
 | ORAS v1.4.0 | The empty config, `artifactType`, `subject` | Answered, proven by fixtures (R-OCI-013, R-OCI-050) | none |
 | Cosign v3, referrers (its default) | Sigstore bundles as referrers | Read (signatures.md R-SIG-023 to R-SIG-027); e2e `cosign sign` and `verify-attestation` | none |
-| Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag [I] | The move needs `overwrite` (`commitTag`), so a signer that holds `deploy` alone fails | R-OCI-055 |
+| Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag (R-OCI-055) | A move that keeps every layer needs `deploy` only (built) | R-OCI-055 |
 | `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind "other" with `oras` | R-OCI-054 |
 | `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind "other" | R-OCI-054 |
 | Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
@@ -2343,17 +2343,45 @@ Bastion. Web unit (`clients.spec.ts`): the kind offers `wkg` and `oras`.
 ### R-OCI-055 · An attachment tag that only grows moves with deploy
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package OC-2).
+Status: **Built** (OC-2): `moveDecision` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go),
+`Extends` of [manifest/extends.go](../../../internal/formats/oci/manifest/extends.go), `MayReplace` of the commit
+([host.go](../../../internal/formats/host.go), [items/commit.go](../../../internal/items/commit.go)).
 
 - A push that moves an attachment tag (`sha256-<hex>`, `sha256-<hex>.sig`, `.att`, `.sbom`; [signatures.md](../signatures.md) R-SIG-024) to a
-  manifest that keeps every layer (an image manifest) or every entry (an index) of the manifest it named needs `deploy` only
+  manifest that **extends** the one it named needs `deploy` only
   ([Q-OCI-314](#q-oci-314--an-attachment-tag-that-keeps-everything-it-held-moves-with-deploy)). Any other move needs `overwrite`, as for every
   tag (R-OCI-006). The audit event is `artifact.deployed` with `overwritten` set and the decision `deploy`.
-- Why: Cosign's tag scheme, and a client that keeps the referrers tag `sha256-<hex>`, add a signature by appending to the document the tag
-  names; refusing the second signer `deploy` would make every signer an overwriter. What was attached stays attached.
+- **Extends:** the same media type, `artifactType` and `subject`, and the old layers (an image manifest) or entries (an index) are the new
+  one's first ones, in order, each descriptor equal in every field, its annotations included (a cosign signature is the annotation of its
+  layer). The config and the manifest's own annotations may change.
+- **Decided for what was read** ([Q-OCI-328](#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for)): the commit may
+  replace only the content the tag held when it was decided (`MayReplace`); a concurrent move makes it refuse, and the tag is read and decided
+  again.
+- Why: Cosign's tag scheme adds a signature by appending to the document the tag names [V-live 2026-12-12, cosign v3.1.6 (`252f10a`)
+  `pkg/oci/mutate/mutate.go` `dedupeAndReplace`, which calls `AppendSignatures` of `pkg/oci/mutate/signatures.go` (go-containerregistry's
+  `mutate.Append` over the stored manifest, its layers kept) unless the signature is there already or a replace was asked (`cosign attest
+  --replace`, which rewrites and needs `overwrite`); `WriteSignatures` of `pkg/oci/remote/write.go` puts the whole manifest under the tag].
+  The referrers tag's index grows the same way. Refusing the second signer `deploy` would make every signer an overwriter.
 
-Acceptance criteria: unit (`internal/formats/oci`, milliseconds, a fake host): a `.sig` tag moved to a manifest with one more layer is
-decided `deploy`; one with a layer fewer, or a layer replaced, `deploy` and `overwrite`; the same for a referrers tag's index.
+```mermaid
+flowchart LR
+  P["PUT …/manifests/sha256-‹hex›.sig"] --> M{"tag moves?"}
+  M -- no --> D["deploy"]
+  M -- yes --> A{"attachment tag and<br/>Extends(old, new)?"}
+  A -- yes --> DR["deploy; commit replaces only the old content"]
+  A -- no --> O["deploy and overwrite"]
+```
+
+Acceptance criteria:
+
+- Unit (`internal/formats/oci` and its `manifest` package, milliseconds, manifests built by the test):
+  `TestR_OCI_055_AnAttachmentTagThatOnlyGrowsMovesWithDeploy`: a `.sig` tag moved to a manifest with one more layer is decided `deploy`; a
+  layer fewer, a signature replaced under the same digest, the layers reordered, or an index in its place need `overwrite`; the referrers tag's
+  index the same; a tag of no attachment form still needs `overwrite`. `TestR_OCI_055_AGrowingMoveIsDecidedAgainWhenTheTagMovedMeanwhile`: a
+  push decided against the content it read is refused when another push moved the tag meanwhile. `TestR_OCI_055_ExtendsKeepsEveryLayerOrEntryInOrder`.
+- Integration (area `oci`, `TestProtocol/R-OCI-055_…`, about a second, bytes): a person with `deploy` and without `overwrite` pushes a second
+  signature to an existing `.sig` tag (201) and cannot drop the first (403 `DENIED`). The item store's `MayReplace` against PostgreSQL is a
+  step of `TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction` (area `files`).
 
 ### R-OCI-056 · A layer is foreign by its media type, and its URLs are never fetched
 Priority: **P2** · Covers: PKG-DOCKER-036
@@ -2538,7 +2566,7 @@ Acceptance criteria:
 | PKG-DOCKER-045 (Kaniko, OpenShift) | P2 | Further producers, no registry behaviour of their own. |
 | PKG-OCI-006 (extra tags in the query) | P2 | `PUT …/manifests/<digest>?tag=…`; answered 400 `UNSUPPORTED` until then. |
 | A build cache's kind, WebAssembly, attachment tags, exposure rules, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built (a cache's index form and foreign layers are); tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
-| Cosign beyond referrers | — | *Built:* Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), a policy that refuses stage 3; a second signature by the tag scheme is R-OCI-055. |
+| Cosign beyond referrers | — | *Built:* Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), a policy that refuses stage 3; a second signature by the tag scheme moves the `.sig` tag with `deploy` (R-OCI-055). |
 | OCI through the Bastion | — | *Superseded on 2026-11-22:* a Bastion serves the registry root and its token flow ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054, MVP; built). |
 
 ## Security notes
@@ -5587,8 +5615,9 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 | (b) Every move of an attachment tag needs `deploy` only | Simple | A `deploy` holder could replace a signature |
 | (c) Unchanged: `overwrite` | Nothing to build | Every CI signer must be granted `overwrite` on images too |
 
-**Choice:** (a). **Rationale:** append-only is what Cosign's tag scheme does; the right that guards removal stays where it is.
-**Applied in the spec:** R-OCI-055.
+**Choice:** (a). **Rationale:** append-only is what Cosign's tag scheme does; the right that guards removal stays where it is. "Kept" is
+every descriptor equal in every field, in order, as a prefix: a cosign signature lives in its layer's annotation, so a digest compared alone
+would let a `deploy` holder replace it. **Applied in the spec:** R-OCI-055.
 
 ### Q-OCI-315 · Foreign by media type only, and no URL is ever fetched
 
@@ -5706,6 +5735,22 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 | (b) The image without referrers | Smaller | A promoted image is unsigned in the target |
 
 **Choice:** (a). **Applied in the spec:** R-OCI-059.
+
+### Q-OCI-328 · A growing move's commit replaces only the content it was decided for
+
+Status: **Decided by the development agent on 2026-12-12** in building package OC-2 — selected from the options below; it stands until the
+owner objects. An addition to the frozen format contract (`formats.Commit.MayReplace`, R-ARCH-025): `ContractVersion` stays 24.
+
+Q-OCI-314 is decided on what the tag holds when it is read, outside the commit's transaction; `MayOverwrite` would let the commit replace
+whatever another push put there meanwhile.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The commit names the one content it may replace (`Commit.MayReplace`, `items.CommitSpec.MayReplace`); other content is refused as without `MayOverwrite`, and the tag is decided again (chosen) | Exact: the item store compares under the row lock it already holds | A field of the frozen contract |
+| (b) The hook refuses when the name's revision moved since the read | No contract change | Any concurrent push to the name refuses the move, three times at most, then 403 |
+| (c) `MayOverwrite` set for the growing move | Nothing to build | A `deploy` holder who races another push replaces content it never read |
+
+**Choice:** (a), recorded as [ADR-455](../../decisions.md#adr-455--a-commit-names-the-one-content-it-may-replace). **Applied in the spec:** R-OCI-055.
 
 ## What this does not cover
 

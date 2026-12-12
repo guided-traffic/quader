@@ -4,6 +4,7 @@ package files
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strings"
@@ -317,6 +318,14 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 		ev := f.hooks.events()
 		if last := ev[len(ev)-1]; !last.Replaced || last.Item.Path != "pkg/rep.txt" {
 			t.Errorf("event = %+v", last)
+		}
+		// MayReplace lets a commit without MayOverwrite replace only the content it names (formats/oci.md R-OCI-055).
+		other, held := sha256.Sum256([]byte("second")), sha256.Sum256([]byte("second!"))
+		if _, err := f.commit(t, "pkg/rep.txt", "third", func(s *items.CommitSpec) { s.MayOverwrite, s.MayReplace = false, other[:] }); !errors.Is(err, items.ErrOverwriteDenied) {
+			t.Fatalf("a replace of content the path does not hold: %v", err)
+		}
+		if res, err := f.commit(t, "pkg/rep.txt", "third", func(s *items.CommitSpec) { s.MayOverwrite, s.MayReplace = false, held[:] }); err != nil || !res.Overwritten {
+			t.Fatalf("a replace of the content the path holds: %+v, %v", res, err)
 		}
 	})
 

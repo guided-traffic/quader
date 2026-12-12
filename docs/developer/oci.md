@@ -211,8 +211,14 @@ A blob is `application/octet-stream` and is found only under the name that holds
 3. `Spool` (4 MiB), `manifest.Parse` under its charge to the memory guard (`parseCharged`: 25 times the body, at most 32 MiB, Q-ARCH-1080; a member's manifest the link step parses is charged the same), the digest against the URL, the withheld mark (`409 DENIED`), `checkReferences` (each required target stored under the name at the size its descriptor declares), all outside a transaction;
 4. the shadowing check while the name has no live version;
 5. the commit: by digest the manifest item is the lead; by tag `commitTag` reads the tag, authorizes `deploy` (and `overwrite` when the tag
-   points at another digest), then either links the tag to a stored manifest or commits the tag item (lead) with the manifest item (companion).
+   points at another digest, `moveDecision`), then either links the tag to a stored manifest or commits the tag item (lead) with the manifest item (companion).
    A concurrent push of the same tag makes the item store refuse the overwrite the decision did not cover; the tag is read and decided again (at most three rounds).
+
+   | The tag | Needs | The commit may replace |
+   |---|---|---|
+   | new, or holds the pushed digest | `deploy` | nothing |
+   | an attachment tag whose new manifest `manifest.Extends` the stored one (R-OCI-055) | `deploy` | only the content read (`Commit.MayReplace`) |
+   | moved otherwise | `deploy` and `overwrite` | any content (`MayOverwrite`) |
 
 **The hook** ([hooks.go](../../internal/formats/oci/hooks.go)). `OnCommit` runs in the commit transaction. The tag item's hook locks the
 package row (`EnsureLocked`), claims the name, creates the version of a new tag (a version whose tag item is gone is replaced; a moved tag keeps
@@ -912,6 +918,7 @@ the job are [signatures.md](signatures.md)'s.
 |---|---|
 | A new tag, and the first manifest of a name pushed by its digest, write `package.published` with the guards of the name's first version (`audit.PublishGuards`) and, when it shadows a remote member's name, `repository.remote_package_shadowed` (R-REPO-048, Q-REPO-431) | [hooks.go](../../internal/formats/oci/hooks.go) `recordPublished`, [published.go](../../internal/formatdata/oci/published.go) |
 | An attachment tag (`sha256-<hex>`, `.sig`, `.att`, `.sbom`) is no version and no version of a mirror's plan | [hooks.go](../../internal/formats/oci/hooks.go) `commitTagItem`, [mirror_tags.go](../../internal/formats/oci/mirror_tags.go) `selectTags` |
+| An attachment tag moves with `deploy` when the new manifest keeps every layer or entry, each equal in every field, in order (cosign's second signature, R-OCI-055) | [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go) `moveDecision`, [manifest/extends.go](../../internal/formats/oci/manifest/extends.go) `Extends` |
 | A remote lists no attachment tag, also once a client fetched it or in a mirror, and the upstream catalogue offers none (Q-OCI-268): the view `oci_remote_tags` and the statements that restate its rules check the grammar per entry | migration [00122](../../internal/meta/postgres/migrations/00122_oci_attachment_tags_unlisted.sql), [package_view.sql](../../internal/meta/postgres/queries/package_view.sql), [upstream_catalogue.sql](../../internal/meta/postgres/queries/upstream_catalogue.sql), [catalogue.go](../../internal/formats/oci/catalogue.go) `Package`, `hubTags`, `quayTags` |
 | The removal of a local manifest takes its attachment tags and the manifests they point at unless another tag or a kept manifest names them (R-SIG-025); `Store.TagTargets` reads a tag's manifest from the items or a remote's tag document | [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) `attachmentsOf`, `heldElsewhere`; [store_signatures.go](../../internal/formatdata/oci/store_signatures.go) |
 | The removal of a remote's manifest item takes the alias items of its referrers and of its attachment tags' manifests (Q-SIG-101) | [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) `cachedAttachments` |

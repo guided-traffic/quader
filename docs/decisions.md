@@ -6809,6 +6809,28 @@ served); an address table of the Helm format's own (a second address book withou
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-043, Q-REPO-570; [architecture.md](spec/architecture.md)
 R-ARCH-008.
 
+### ADR-455 · A commit names the one content it may replace
+
+**Status:** Decided by the development agent on 2026-12-12, building package OC-2
+([Q-OCI-328](spec/formats/oci.md#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for)). An addition to the
+frozen contract: `ContractVersion` stays 24.
+
+**Context.** A push that moves an attachment tag to a manifest that extends the old one needs only `deploy` (R-OCI-055). The format
+decides that on what the tag holds when it reads it, outside the commit's transaction; with `MayOverwrite` the commit would replace
+whatever another push put there meanwhile, so a `deploy` holder who races that push would replace content never read.
+
+**Decision.** `formats.Commit.MayReplace` (and `items.CommitSpec.MayReplace`) names the digest of the one content the commit may replace.
+The item store compares it under the row lock it already takes; other content is refused as without `MayOverwrite`, and the format
+decides the tag again.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. A format that grants a narrower right for a move it has
+read uses the same field instead of `MayOverwrite`.
+
+**Alternatives considered.** Refusing when the name's revision moved since the read (any concurrent push to the name refuses the move);
+`MayOverwrite` for the growing move (the race above).
+
+**Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-055, Q-OCI-328; [architecture.md](spec/architecture.md) R-ARCH-025.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -14834,10 +14856,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-158 questions on [spec/formats/oci.md](spec/formats/oci.md).
+159 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 158 questions</summary>
+<summary>Q-OCI: 159 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14999,6 +15021,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-321](spec/formats/oci.md#q-oci-321--a-charts-tags-keep-the-formats-tag-order) | A chart's tags keep the format's tag order | Decided by the development agent on 2026-12-12 | (a) One tag order for every OCI tag | — |
 | [Q-OCI-322](spec/formats/oci.md#q-oci-322--helms-case-runs-in-the-set-oci-with-the-runners-helm-through-a-virtual-repository) | Helm's case runs in the set oci with the runner's helm, through a virtual repository | Decided by the development agent on 2026-12-12 | (a) One case in the set `oci`, helm as every leg installs it [V, `e2e-leg.yml`], through `web/docker` | — |
 | [Q-OCI-323](spec/formats/oci.md#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags) | A copied tag takes its manifests, blobs, referrers and attachment tags | Decided by the development agent on 2026-12-12 | (a) The whole closure: children, blobs, referrers and attachment tags of each copied digest | — |
+| [Q-OCI-328](spec/formats/oci.md#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for) | A growing move's commit replaces only the content it was decided for | Decided by the development agent on 2026-12-12 in building package OC-2 | (a), recorded as [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace). | [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace) |
 
 </details>
 

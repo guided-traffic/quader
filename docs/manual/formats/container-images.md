@@ -33,6 +33,7 @@ The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`)
 | Pull, list tags, read referrers | read |
 | Push a new tag, a layer, by digest | deploy |
 | Point an existing tag at another image | deploy and overwrite |
+| Add a signature to an existing `.sig`, `.att` or referrers tag (cosign signs a second time) | deploy |
 | Delete a tag, manifest or layer | delete |
 
 The first push of an image name makes you its owner: after that only owners, holders of manage and administrators push to it, move its tags or delete it.

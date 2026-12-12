@@ -138,7 +138,7 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 	copy(d.SHA512[:], src.SHA512)
 	res, err := i.h.o.Items.CommitLinked(ctx, items.CommitSpec{
 		Repo: *rq.Repo, Path: c.Path, MediaType: c.MediaType,
-		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite,
+		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite, MayReplace: c.MayReplace,
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Payload: &commitPayload{req: rq, inspection: c.Inspection, payload: c.Payload},
 		Extra: func(ctx context.Context, tx meta.Tx, _ items.Ref) error {
@@ -393,7 +393,7 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	}
 	res, err := i.h.o.Items.Commit(ctx, items.CommitSpec{
 		Repo: *rq.Repo, Path: c.Path, Spooled: s.s, MediaType: c.MediaType, Declared: s.expect, Companions: companions,
-		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite,
+		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite, MayReplace: c.MayReplace,
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Payload: &commitPayload{req: rq, inspection: c.Inspection, payload: c.Payload},
 		Extra: func(ctx context.Context, tx meta.Tx, ref items.Ref) error {

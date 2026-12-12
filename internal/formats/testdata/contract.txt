@@ -92,6 +92,7 @@ formats.Commit: field Companions []Companion
 formats.Commit: field CreateOnly bool
 formats.Commit: field Inspection *Inspection
 formats.Commit: field MayOverwrite bool
+formats.Commit: field MayReplace []byte
 formats.Commit: field MediaType string
 formats.Commit: field Path Path
 formats.Commit: field Payload any

@@ -272,6 +272,8 @@ lead, such as a package's generated manifest; npm's provenance bundle is one, Nu
 hook of a companion finds its version through the rows the lead's hook wrote a moment before) and its own audit row; a failure of any of them leaves none of the files, the blob rows
 of the written objects included (they are queued for the collector). A companion goes with a lead that changed: when the lead is identical to the content at its path, `Committed.Identical`
 is true, nothing is written, the companions included, and `Committed.Companions` is empty. The companions take the lead's `CreateOnly` and `MayOverwrite`: the format decided the write as a whole.
+`Commit.MayReplace`, without `MayOverwrite`, names the one content the lead may replace (the SHA-256 the format read and decided for, OCI's
+growing attachment tag, Q-OCI-328); companions do not take it.
 
 A route that removes the files of a version calls `PackageWriter.DeleteItems(repo, paths...)` from inside `Host.Write`: the host's writer hands the paths to
 `items.Store.RemoveIn` in the same transaction, which tells `OnItemsRemoved` there, so the route's checks and the format's side rows commit with the removal (npm: [npm.md](npm.md), Q-NPM-27).
@@ -657,7 +659,7 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - a transaction (`Write`, `Ingest().Commit`, `Remove`, `Restore`, `Seed`) is undone as a whole when its function or a `Before` hook fails: rows and notifications vanish;
   a commit sends the notifications and runs the `After` hooks;
 - `Claim` on a writer bound to no request (`Seed`) answers an internal error; `SetProperties` refuses a key outside the descriptor's `PropertyPrefix`;
-- `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused;
+- `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused, unless it is the content `MayReplace` names;
 - `Fill` commits a file as the engine's fill does, with the origin `fill` and the fill inspection, and runs `OnCommit`; the same content at the
   path is an identical commit that runs no hook (check 28);
 - `FillUpstream(ctx, path)` runs the format's `PrepareFill` and `OnFill` on the document the host's fake upstream holds at the path,

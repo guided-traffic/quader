@@ -324,7 +324,7 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 			Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p},
 		})
 	} else {
-		err = f.commitTag(ctx, rq, st, sp, p)
+		err = f.commitTag(ctx, rq, st, sp, p, data)
 	}
 	if err != nil {
 		return err
@@ -343,11 +343,10 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 // maxTagAttempts bounds the rounds of a push by tag that a concurrent push of the same tag disturbs.
 const maxTagAttempts = 3
 
-// commitTag commits the tag item of a push by tag. The tag is decided from what it points at when the commit begins: a new tag, or
-// one that points at the same digest, needs deploy; one that points at another digest also needs overwrite (R-OCI-006). A concurrent
-// push of the same tag can make the decision stale between the read and the commit; the item store then refuses the overwrite the
-// decision did not cover, and the tag is read and decided again.
-func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, sp formats.Spooled, p *pushed) error {
+// commitTag commits the tag item of a push by tag; data is the pushed manifest. The tag is decided from what it points at when the
+// commit begins (moveDecision). A concurrent push of the same tag can make the decision stale between the read and the commit; the item
+// store then refuses the overwrite the decision did not cover, and the tag is read and decided again.
+func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, sp formats.Spooled, p *pushed, data []byte) error {
 	repo, m := rq.RepoRef(), p.m
 	tagPath, mPath := TagPath(p.name, p.tag), ManifestPath(p.name, m.Digest)
 	// The manifest is stored when its item is live and its row is recorded: the tag is then linked to it, without a second copy.
@@ -368,8 +367,12 @@ func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, s
 			return err
 		}
 		moving := found && !bytes.Equal(cur.Digests.SHA256, m.Sum[:])
+		overwrite, replaces, err := f.moveDecision(ctx, rq, p, data, cur, moving)
+		if err != nil {
+			return err
+		}
 		actions := []formats.Action{formats.ActionDeploy}
-		if moving {
+		if overwrite {
 			actions = append(actions, formats.ActionOverwrite)
 		}
 		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: p.name, Version: p.tag, Path: tagPath, Actions: actions}); err != nil {
@@ -384,7 +387,7 @@ func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, s
 			_, err := rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: formats.Path{Path: mPath}, MediaType: m.MediaType, Payload: &manifestCommit{p}})
 			return err
 		}
-		c := formats.Commit{Path: formats.Path{Path: tagPath}, MediaType: m.MediaType, MayOverwrite: moving, Payload: &tagCommit{p}}
+		c := formats.Commit{Path: formats.Path{Path: tagPath}, MediaType: m.MediaType, MayOverwrite: overwrite, MayReplace: replaces, Payload: &tagCommit{p}}
 		if linkable {
 			p.linked = true
 			_, err = rq.Host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: rq.Repo.Name, Path: mPath}, c)
@@ -407,13 +410,59 @@ func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, s
 		if err == nil {
 			return nil
 		}
-		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden && e.Code == errs.CodeForbidden && !moving {
+		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden && e.Code == errs.CodeForbidden && !overwrite {
 			last = err
 			continue
 		}
 		return err
 	}
 	return last
+}
+
+// moveDecision decides what a push by tag needs beyond deploy for the tag item cur it found (R-OCI-006, R-OCI-055): nothing for a new
+// tag or one that holds the pushed digest; for a moved attachment tag whose pushed manifest extends the one the tag names
+// (manifest.Extends: every layer or entry kept, in order, as a prefix) nothing either, and the commit may replace only that content
+// (replaces), so a concurrent move to other content is refused and decided again; overwrite for every other move.
+func (f *Format) moveDecision(ctx context.Context, rq *formats.Request, p *pushed, data []byte, cur formats.Item, moving bool) (overwrite bool, replaces []byte, err error) {
+	if !moving {
+		return false, nil, nil
+	}
+	if !IsAttachmentTag(p.tag) || cur.MediaType != p.m.MediaType {
+		return true, nil, nil
+	}
+	prev, err := readItem(ctx, rq, cur)
+	if err != nil {
+		return false, nil, err
+	}
+	if prev == nil {
+		return true, nil, nil
+	}
+	release, err := workmem.Charge(ctx, manifestParseCost(len(prev))+manifestParseCost(len(data)))
+	if err != nil {
+		return false, nil, err
+	}
+	defer release()
+	if !manifest.Extends(prev, cur.MediaType, data, p.m.MediaType, f.parseLimits()) {
+		return true, nil, nil
+	}
+	return false, cur.Digests.SHA256, nil
+}
+
+// readItem reads a stored manifest's bytes, at most the manifest limit; nil when the item is larger.
+func readItem(ctx context.Context, rq *formats.Request, it formats.Item) ([]byte, error) {
+	if it.Size > MaxManifestBytes {
+		return nil, nil
+	}
+	r, err := rq.Host.Items().Open(ctx, it)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	b, err := untrusted.ReadAll(r, MaxManifestBytes+1)
+	if untrusted.IsTooLarge(err) {
+		return nil, nil
+	}
+	return b, err
 }
 
 // checkReferences is R-OCI-013 step 4: everything the manifest names must be stored under the name at the size its descriptor

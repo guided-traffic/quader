@@ -839,7 +839,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 				out = formats.Committed{Item: old.ref, Identical: true}
 				return nil
 			}
-			if c.CreateOnly || !c.MayOverwrite {
+			if c.CreateOnly || (!c.MayOverwrite && (c.MayReplace == nil || !bytes.Equal(old.digests.SHA256, c.MayReplace))) {
 				h.mu.Unlock()
 				return errs.E(errs.Forbidden, errs.CodeForbidden, "The action overwrite is not permitted on "+c.Path.Path+".")
 			}

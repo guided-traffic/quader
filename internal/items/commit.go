@@ -96,6 +96,11 @@ type CommitSpec struct {
 	// (a concurrent upload took it meanwhile) the commit returns
 	// [ErrOverwriteDenied] and writes nothing.
 	MayOverwrite bool
+	// MayReplace, when MayOverwrite is false, is the SHA-256 of the one content
+	// the commit may replace: the committer decided the move of that content
+	// alone, so other content at the path (a concurrent write took it) returns
+	// [ErrOverwriteDenied] as without MayOverwrite. Companions do not take it.
+	MayReplace []byte
 	// Actor, Source and Endpoint are what the audit event records.
 	Actor    audit.Actor
 	Source   audit.Source
@@ -320,7 +325,7 @@ func (spec CommitSpec) files() []CommitSpec {
 	for _, c := range spec.Companions {
 		f := lead
 		f.Path, f.Spooled, f.MediaType, f.Declared, f.Payload = c.Path, c.Spooled, c.MediaType, c.Declared, c.Payload
-		f.Extra, f.BeginCommit, f.generated, f.Properties = nil, nil, c.Generated, nil
+		f.Extra, f.BeginCommit, f.generated, f.Properties, f.MayReplace = nil, nil, c.Generated, nil, nil
 		out = append(out, f)
 	}
 	return out
@@ -421,7 +426,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 			}
 			return readCommitted(ctx, qs, repo, path, out)
 		default:
-			if !spec.MayOverwrite {
+			if !spec.MayOverwrite && (spec.MayReplace == nil || !bytes.Equal(rows[0].BlobSha256, spec.MayReplace)) {
 				return &OverwriteDeniedError{Path: path}
 			}
 			if err := replaceFile(ctx, qs, rows[0].ID, p); err != nil {

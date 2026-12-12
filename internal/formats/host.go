@@ -201,7 +201,13 @@ type Commit struct {
 	// MayOverwrite says that Authorize(Overwrite) passed before the commit
 	// (R-ARCH-014 step 5, Q-STOR-144).
 	MayOverwrite bool
-	Inspection   *Inspection
+	// MayReplace is the SHA-256 of the one content at the path that the commit
+	// may replace without MayOverwrite: the format decided the move of that
+	// content alone (an OCI attachment tag that only grows, formats/oci.md
+	// R-OCI-055). Other content found at the path is refused as without
+	// MayOverwrite. Companions do not take it.
+	MayReplace []byte
+	Inspection *Inspection
 	// Payload reaches OnCommit as CommitEvent.Payload.
 	Payload any
 	// Companions are the other files of the same request: they commit in the

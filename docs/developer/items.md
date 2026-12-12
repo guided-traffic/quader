@@ -26,7 +26,8 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 - **A fill is not an upload.** `OriginFill` stores `upstream_url`, tells the hook it is a fill, and writes no `artifact.deployed`
   (Q-STOR-146). `OriginUpload` writes it.
 - **The overwrite question is settled outside.** `CommitSpec.MayOverwrite` is decided by the committer before the call, never by
-  a decision inside the transaction (Q-STOR-144, R-ARCH-019). A fill sets it.
+  a decision inside the transaction (Q-STOR-144, R-ARCH-019). A fill sets it. `CommitSpec.MayReplace` instead names the one content a
+  committer decided to replace: other content at the path is `ErrOverwriteDenied` (Q-OCI-328); companions do not take it.
 - **State between requests is the write-only statistics buffer.** Everything else asks PostgreSQL ([R-ARCH-032](../spec/architecture.md)).
 
 ## Files
@@ -70,6 +71,7 @@ type CommitSpec struct {
 	Origin    Origin               // OriginUpload | OriginFill
 	UpstreamURL string             // OriginFill; user info is removed
 	CreateOnly, MayOverwrite bool
+	MayReplace []byte              // without MayOverwrite: the SHA-256 of the one content that may be replaced
 	Actor audit.Actor; Source audit.Source; Endpoint string
 	Payload any                    // handed to Hooks.OnCommit unchanged
 	Extra func(ctx context.Context, tx meta.Tx, it Ref) error // in the transaction, after the row, before the hook

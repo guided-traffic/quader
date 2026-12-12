@@ -5,7 +5,7 @@ commits together, and what a pull of a manifest or a blob reads and serves. The 
 [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go) (`handleManifestPut`, `commitTag`, `checkReferences`,
 `shadowCheck`, `handleManifestGet`), [handlers_blob.go](../../internal/formats/oci/handlers_blob.go) (`handleBlobGet`), the commit hook
 [hooks.go](../../internal/formats/oci/hooks.go) (`OnCommit`) and the parser [manifest](../../internal/formats/oci/manifest); the
-requirements are R-OCI-006, R-OCI-009, R-OCI-010, R-OCI-013, R-OCI-014, R-OCI-020, R-OCI-053 and R-OCI-056 of [formats/oci.md](../spec/formats/oci.md). The
+requirements are R-OCI-006, R-OCI-009, R-OCI-010, R-OCI-013, R-OCI-014, R-OCI-020, R-OCI-053, R-OCI-055 and R-OCI-056 of [formats/oci.md](../spec/formats/oci.md). The
 registry token that carries the grant is [oci-registry.md](oci-registry.md), the blob uploads and the mount are
 [oci-uploads.md](oci-uploads.md), the removal of what a push stored is [oci-content.md](oci-content.md), and what a remote or a virtual
 repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virtual.md).
@@ -20,6 +20,10 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   another digest also needs `overwrite`, decided from what the tag points at when the commit begins (`commitTag`). A concurrent push
   that moves the tag between the read and the commit makes the item store refuse the overwrite the decision did not cover, and the tag
   is read and decided again, at most three times.
+- An attachment tag (`sha256-<hex>`, `.sig`, `.att`, `.sbom`) whose new manifest keeps every layer or entry of the old one, each equal in every
+  field and in order, moves with `deploy` alone (R-OCI-055, `moveDecision`): nothing it held is lost, and a signature, which lives in its
+  layer's annotation, cannot be swapped under the same digest. The commit may replace only the content that was read (`MayReplace`), so a
+  move decided against content another push has replaced meanwhile is refused and decided again.
 - A registry token is a ceiling only: each request is decided again by the decision point, which audits the write decisions
   (`authz.write.allowed` with `deploy` or `overwrite`, R-OCI-034).
 - A pull by digest names no tag, so a rule that narrows by version does not see it; the format has no exposure adapter, so an endpoint
@@ -88,6 +92,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   read (`TestAuthorizationIsDecidedPerNameAndTagBeforeTheBodyIsRead`), the ownership pre-check before the body, `overwrite` for a moved
   tag, the refusals of R-OCI-013 and the crafted inputs of R-OCI-020, a withheld digest, a push that fails in the transaction and leaves
   nothing, concurrent pushes of one tag, and a manifest or tag that reaches the repository another way.
+- [attachment_move_test.go](../../internal/formats/oci/attachment_move_test.go) and [manifest/extends_test.go](../../internal/formats/oci/manifest/extends_test.go):
+  the growing attachment tag with `deploy`, every other move with `overwrite`, and the move decided again after a concurrent one (`TestR_OCI_055_…`).
 - [manifest](../../internal/formats/oci/manifest): the parser's refusals and bounds (`TestParseRefusals`, `TestR_OCI_020_CraftedBounds`),
   an index entry by its media type and foreign by media type only (`TestR_OCI_053_…`, `TestR_OCI_056_…`).
 - [test/integration/oci](../../test/integration/oci): an unstored layer or index entry with `urls` refused, and no request to a URL a
@@ -116,6 +122,7 @@ sources ([oci-remote.md](oci-remote.md), [oci-virtual.md](oci-virtual.md)).
 Stage: step 6 of a push (`checkReferences` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)). Subject: the
 digests and sizes stored under an image name, for a principal that may push to it but not pull it (a write-only drop box). Live. The refusal
 names the first reference the name does not hold, and a reference whose size differs names the size it is stored with; a manifest of
-guessed digests tells such a principal which are stored and how large each is. It is the registry's form of
+guessed digests tells such a principal which are stored and how large each is; a growing move of an attachment tag (R-OCI-055) answering
+201 tells it that its guessed layers were what the tag held. It is the registry's form of
 [H-209](file-transfer.md#h-209--a-holder-of-deploy-without-read-learns-whether-a-file-exists), harmless wherever `deploy` comes with
 `read`. What makes it real: a repository whose depositors must not confirm what others deposited.

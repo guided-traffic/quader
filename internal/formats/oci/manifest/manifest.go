@@ -348,22 +348,28 @@ func quote(s string) string {
 // bound that is crossed is errs.TooLarge with the code SIZE_INVALID, anything else that is wrong is errs.Invalid with the code
 // MANIFEST_INVALID.
 func Parse(data []byte, contentType string, lim untrusted.Limits) (*Manifest, error) {
+	m, _, err := parseTree(data, contentType, lim)
+	return m, err
+}
+
+// parseTree is [Parse], and also returns the tree it read the manifest from.
+func parseTree(data []byte, contentType string, lim untrusted.Limits) (*Manifest, node, error) {
 	if int64(len(data)) > lim.Bound() {
-		return nil, tooLarge(fmt.Sprintf("the manifest is larger than %d bytes", lim.Bound()))
+		return nil, node{}, tooLarge(fmt.Sprintf("the manifest is larger than %d bytes", lim.Bound()))
 	}
 	if err := untrusted.CheckJSON(data, lim); err != nil {
 		if untrusted.IsTooLarge(err) {
 			var e *errs.Error
 			if errors.As(err, &e) {
-				return nil, tooLarge(e.Detail)
+				return nil, node{}, tooLarge(e.Detail)
 			}
-			return nil, tooLarge("the manifest exceeds a limit of the registry")
+			return nil, node{}, tooLarge("the manifest exceeds a limit of the registry")
 		}
-		return nil, invalidf("the manifest is not valid JSON")
+		return nil, node{}, invalidf("the manifest is not valid JSON")
 	}
 	mt, err := MediaTypeOf(contentType)
 	if err != nil {
-		return nil, err
+		return nil, node{}, err
 	}
 	depth, values := lim.JSONDepth, lim.JSONMembers
 	if depth <= 0 {
@@ -374,10 +380,10 @@ func Parse(data []byte, contentType string, lim untrusted.Limits) (*Manifest, er
 	}
 	root, err := readTree(data, depth, values)
 	if err != nil {
-		return nil, err
+		return nil, node{}, err
 	}
 	if root.kind != kindObject {
-		return nil, invalidf("the manifest is not a JSON object")
+		return nil, node{}, invalidf("the manifest is not a JSON object")
 	}
 	m := &Manifest{MediaType: mt, Sum: sha256.Sum256(data), Size: int64(len(data))}
 	m.Digest = "sha256:" + hex.EncodeToString(m.Sum[:])
@@ -391,9 +397,9 @@ func Parse(data []byte, contentType string, lim untrusted.Limits) (*Manifest, er
 		err = p.index(root, m)
 	}
 	if err != nil {
-		return nil, err
+		return nil, node{}, err
 	}
-	return m, nil
+	return m, root, nil
 }
 
 // MediaTypeOf reduces a Content-Type to the media type of a manifest the registry accepts, before the body is read: the parameters
