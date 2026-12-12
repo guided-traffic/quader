@@ -2,6 +2,7 @@ package oci
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 	"text/template"
@@ -50,10 +51,11 @@ func TestTheSnippetsNameTheImagePrefixAndNoCredential(t *testing.T) {
 			bySection[tpl.Client] = map[string]int{}
 		}
 		bySection[tpl.Client][tpl.Section]++
+		// Helm and the clients of models sign in to the host alone (R-OCI-042, R-OCI-050); Model Runner's mirror names a bound host.
+		hostOnly := tpl.Section == "configure" && (tpl.Client == ClientHelm || slices.Contains(ModelClients(), tpl.Client))
 		for _, auth := range []bool{true, false} {
 			out := renderSetup(t, tpl, setupData(auth))
-			// Helm signs in to the host alone (R-OCI-042).
-			if !strings.Contains(out, prefix) && (tpl.ID != "docker.kubernetes.configure" || auth) && tpl.ID != "helm.shell.configure" {
+			if !strings.Contains(out, prefix) && (tpl.ID != "docker.kubernetes.configure" || auth) && !hostOnly {
 				t.Errorf("%s: no image prefix in\n%s", tpl.ID, out)
 			}
 			if strings.Contains(out, "/v2") || strings.Contains(out, "https://") || strings.Contains(out, "<no value>") || strings.Contains(out, "{{") {
@@ -63,7 +65,7 @@ func TestTheSnippetsNameTheImagePrefixAndNoCredential(t *testing.T) {
 			if spells && (!auth || tpl.Section == "install") {
 				t.Errorf("%s (auth %v) spells the credential:\n%s", tpl.ID, auth, out)
 			}
-			if tpl.Section == "configure" && spells != auth {
+			if tpl.Section == "configure" && tpl.ID != "docker-model.mirror.configure" && spells != auth {
 				t.Errorf("%s (auth %v): the credential is %v:\n%s", tpl.ID, auth, spells, out)
 			}
 			for _, other := range []string{formats.SetupTokenRefWin, formats.SetupTokenRefPS} {
@@ -161,7 +163,7 @@ func TestR_OCI_042_HelmSignsInToTheHostAndPullsByAnOCIReference(t *testing.T) {
 // Mechanism of R-OCI-030, not a proof of its criteria: its criterion needs the e2e run of every rendered snippet.
 func TestTheInstallSnippetPlacesTheImageAndItsTag(t *testing.T) {
 	for _, tpl := range New().SetupTemplates() {
-		if tpl.Section != "install" || tpl.Client == ClientHelm {
+		if tpl.Section != "install" || (tpl.Client != ClientDocker && tpl.Client != ClientPodman) {
 			continue
 		}
 		if tpl.VersionSpec != ":"+formats.SetupVersionRef || !strings.Contains(tpl.Template, formats.SetupPackageRef) {

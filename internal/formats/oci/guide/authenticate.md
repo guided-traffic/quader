@@ -1,4 +1,4 @@
-{{if .Anonymous}}You are reading this guide without signing in. A repository that is open to anonymous readers needs no credential to pull from, and `{{if eq .Client "docker"}}docker{{else}}podman{{end}} pull` works without a login there. Pushing, moving a tag and deleting always need a token: sign in to Quader to see how to create one.
+{{if .Anonymous}}You are reading this guide without signing in. A repository that is open to anonymous readers needs no credential to pull from, and `{{if eq .Client "docker-model"}}docker model{{else}}{{.Client}}{{end}} pull` works without a login there. Pushing, moving a tag and deleting always need a token: sign in to Quader to see how to create one.
 {{else}}Your client signs in with a Quader token, never with your password.
 
 - A **personal access token** is yours: create it under Profile, Personal tokens. Limit it to the repositories and actions it needs and give it an expiry: pulling needs read, pushing also deploy, moving a tag also overwrite, deleting delete.

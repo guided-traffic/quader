@@ -40,7 +40,8 @@ export const POSITIONS: ConnectedPosition[] = [
  * then free room and, at the row's end, **Set up client**, which opens the client setup of the repository with the chosen client
  * (`?client=`); under the row the chosen client's command as a read-only field with the joined copy button (`<quader-client-command>`).
  * A format with one client (APT, ansible-galaxy, curl) shows no strip of one tab: the client's name is the row's label. An OCI
- * artifact's `kind` picks its kind's clients (`clientsOfKind`, R-OCI-042: a Helm chart Helm alone, an image Docker and Podman), and an
+ * artifact's `kind` picks its kind's clients (`clientsOfKind`, R-OCI-042: a Helm chart Helm alone, an image Docker and Podman; R-OCI-050:
+ * a model the clients of its `packaging`), and an
  * image's `digest` adds the pull by digest as the second line of each tab (R-OCI-041). A client with several forms of installing the
  * package (NuGet's, R-NUGET-037) has a select **Form** above its command in its tab (Q-UI-1360), so the row keeps one tab per client. Where the
  * version is held by more than one repository a client can use (the version's page), a select **Repository** stands above the row, and
@@ -524,6 +525,8 @@ export class ClientCommandMenu {
    * package's (a .NET tool's and a template's are the .NET CLI's, and each client's forms are those of the kind, R-NUGET-037).
    */
   readonly kind = input<string | null>(null);
+  /** A model's packaging (`modelPackaging`: docker, modelpack, kitops): its commands are the clients that read it (formats/oci.md R-OCI-050). */
+  readonly packaging = input<string | null>(null);
 
   /** The answer of `resolve`, kept while the same function is given; null while none is asked or it has not answered. */
   protected readonly resolved = linkedSignal<(() => Promise<VersionCommandFacts>) | null, VersionCommandFacts | null>({
@@ -541,6 +544,7 @@ export class ClientCommandMenu {
   /** The name the clients install the version by: a role's `role/<id>` where `resolve` says so, the given name otherwise. */
   protected readonly commandName = computed(() => this.resolved()?.name ?? this.name());
   protected readonly commandKind = computed(() => (this.resolve() ? (this.resolved()?.kind ?? null) : this.kind()));
+  protected readonly commandPackaging = computed(() => (this.resolve() ? (this.resolved()?.packaging ?? null) : this.packaging()));
   protected readonly commandDigest = computed(() => (this.resolve() ? (this.resolved()?.digest ?? null) : this.digest()));
   /** The repository the panel starts at and the ones it offers: the resolved menu's, or the given ones. */
   private readonly startRepository = computed(() => {
@@ -555,7 +559,7 @@ export class ClientCommandMenu {
   protected readonly repositoriesShown = inject(REPOSITORIES_SHOWN);
   protected readonly clamavNote = clamavInstallNote();
 
-  protected readonly clients = computed<readonly ClientChoice[]>(() => clientsOfKind(this.format(), this.commandKind()));
+  protected readonly clients = computed<readonly ClientChoice[]>(() => clientsOfKind(this.format(), this.commandKind(), this.commandPackaging()));
   /** The chosen tab, kept while the button stands (Q-UI-1240): the panel opens again on the client last chosen. */
   protected readonly chosenTab = signal(0);
   protected readonly chosenClient = computed(() => this.clients()[this.chosenTab()] ?? this.clients()[0] ?? null);

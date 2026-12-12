@@ -795,6 +795,9 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 			if kind, ok := d.Metadata["kind"].(string); ok {
 				pkgs[i].Kind = kind
 			}
+			if p, ok := d.Metadata["modelPackaging"].(string); ok {
+				pkgs[i].ModelPackaging = p
+			}
 			// A model's latest commit is named by its refs in the lists, never by its hash (R-UI-283).
 			if raw, ok := d.Metadata["refs"]; ok {
 				pkgs[i].LatestRefs = append([]Ref{}, refsOf(raw)...)
@@ -1518,8 +1521,9 @@ func sizeOf(n Size) (*int64, bool) {
 }
 
 // fillFromMetadata sets the deprecation and the unlisted mark of the listed versions from the format's summary (R-API-085), and their
-// digest, state, kind, refs and declared size from the format's metadata (the members `digest`, `state`, `kind`, `refs` and
-// `declaredSizeBytes` of Describe's details, R-UI-052, R-UI-194, R-OCI-041, formats/huggingface.md R-HF-014): the adapter is asked once
+// digest, state, kind (with a model's packaging), refs and declared size from the format's metadata (the members `digest`, `state`,
+// `kind`, `modelPackaging`, `refs` and `declaredSizeBytes` of Describe's details, R-UI-052, R-UI-194, R-OCI-041, R-OCI-050,
+// formats/huggingface.md R-HF-014): the adapter is asked once
 // for the page, after the cut; a version absent from the answer, or a format whose metadata has no such member, has none. The details
 // are read only for a caller that asks for them (the With members of VersionFilter); the summary always.
 func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, format string, groupOf map[string]versionGroup, page []VersionSummary, f VersionFilter) error {
@@ -1550,6 +1554,9 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		}
 		if kind, ok := md["kind"].(string); ok && f.WithKind {
 			page[i].Kind = kind
+		}
+		if p, ok := md["modelPackaging"].(string); ok && f.WithKind {
+			page[i].ModelPackaging = p
 		}
 		if f.WithRefs {
 			page[i].Refs = refsOf(md["refs"])

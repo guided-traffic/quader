@@ -17,9 +17,10 @@ export interface ClientChoice {
  * The clients per format (R-UI-016, R-UI-009). The server owns the snippets and rejects a client
  * it does not know; this table only decides what the pickers offer. A format without an entry has
  * no setup screen yet and is not offered. NuGet offers the .NET CLI, nuget.exe
- * and Visual Studio (R-UI-018, Q-UI-93). OCI offers the Docker CLI and Podman (R-OCI-030), and Helm for the Helm charts it holds
- * (R-OCI-042; a chart's commands offer Helm alone, an image's never: `clientsOfKind`); a Kubernetes cluster signs in with the image pull
- * secret of the Docker CLI's configure section. Debian offers APT: apt and apt-get read
+ * and Visual Studio (R-UI-018, Q-UI-93). OCI offers the Docker CLI and Podman (R-OCI-030), Helm for the Helm charts it holds
+ * (R-OCI-042; a chart's commands offer Helm alone, an image's never: `clientsOfKind`), and the four clients of models, Model Runner,
+ * modctl, kit and ORAS (R-OCI-050; a model's commands offer the clients of its packaging); a Kubernetes cluster signs in with the image
+ * pull secret of the Docker CLI's configure section. Debian offers APT: apt and apt-get read
  * one source format, so they are one client (R-DEB-029). Ansible Galaxy offers ansible-galaxy (R-ANS-025). A generic repository
  * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017). Terraform
  * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
@@ -47,6 +48,10 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'docker', label: $localize`:@@setup.client.docker:Docker CLI (with Buildx)`, tab: 'Docker' },
     { id: 'podman', label: 'Podman', tab: 'Podman' },
     { id: 'helm', label: 'Helm', tab: 'Helm' },
+    { id: 'docker-model', label: 'Docker Model Runner (docker model)', tab: 'Model Runner' },
+    { id: 'modctl', label: 'modctl', tab: 'modctl' },
+    { id: 'kit', label: 'KitOps (kit)', tab: 'kit' },
+    { id: 'oras', label: 'ORAS', tab: 'ORAS' },
   ],
   deb: [{ id: 'apt', label: 'APT (apt, apt-get)', tab: 'APT' }],
   ansible: [{ id: 'ansible-galaxy', label: 'Ansible Galaxy (ansible-galaxy)', tab: 'ansible-galaxy' }],
@@ -75,10 +80,12 @@ export function clientLabel(format: string, id: string, served: string): string 
 }
 
 /**
- * The clients of one artifact of a format (formats/oci.md R-OCI-042, Q-UI-1250): an OCI Helm chart is pulled and installed by Helm
- * alone, and an image (or an artifact whose kind is not known) by every client but Helm. Every other format's clients are its own.
+ * The clients of one artifact of a format (formats/oci.md R-OCI-042, R-OCI-050, Q-UI-1250, Q-OCI-303): an OCI Helm chart is pulled and
+ * installed by Helm alone; a model by the clients that read its packaging (`modelPackaging`): a Docker model by Model Runner, a ModelPack by
+ * Model Runner and modctl, a ModelKit by kit; another artifact (ORAS's file, a signature, an SBOM, an attestation) by ORAS; an image, or an
+ * artifact whose kind is not known, by the Docker CLI and Podman. Every other format's clients are its own.
  */
-export function clientsOfKind(format: string, kind: string | null): readonly ClientChoice[] {
+export function clientsOfKind(format: string, kind: string | null, packaging: string | null = null): readonly ClientChoice[] {
   const all = clientsOf(format);
   if (format === 'nuget') {
     // A .NET tool and a template package are installed by the .NET CLI alone, an MSBuild project SDK is named in a project file or a
@@ -88,7 +95,28 @@ export function clientsOfKind(format: string, kind: string | null): readonly Cli
     return all;
   }
   if (format !== 'oci') return all;
-  return kind === 'helm-chart' ? all.filter((c) => c.id === 'helm') : all.filter((c) => c.id !== 'helm');
+  const ids = ociClients(kind, packaging);
+  return all.filter((c) => ids.includes(c.id));
+}
+
+/** The ids of the OCI clients of an artifact's kind and a model's packaging (`clientsOfKind`). */
+function ociClients(kind: string | null, packaging: string | null): readonly string[] {
+  switch (kind) {
+    case 'helm-chart':
+      return ['helm'];
+    case 'model':
+      if (packaging === 'docker') return ['docker-model'];
+      if (packaging === 'modelpack') return ['docker-model', 'modctl'];
+      if (packaging === 'kitops') return ['kit'];
+      return ['docker-model', 'modctl', 'kit', 'oras'];
+    case 'other':
+    case 'signature':
+    case 'sbom':
+    case 'attestation':
+      return ['oras'];
+    default:
+      return ['docker', 'podman'];
+  }
 }
 
 /**
@@ -194,6 +222,10 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'docker.install':
     case 'podman.install':
     case 'helm.install':
+    case 'docker-model.install':
+    case 'modctl.install':
+    case 'kit.install':
+    case 'oras.install':
     case 'curl.install':
     case 'apt.install':
     case 'ansible-galaxy.install.collection':
@@ -363,6 +395,10 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'docker.configure.shell':
     case 'podman.configure.shell':
     case 'helm.configure.shell':
+    case 'docker-model.configure.shell':
+    case 'modctl.configure.shell':
+    case 'kit.configure.shell':
+    case 'oras.configure.shell':
       // A pull of a public repository needs no credential: the page does not ask a visitor to sign in for it.
       return text(
         reader.anonymous
@@ -380,6 +416,20 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.oci-push:Name a local image below this repository, then push it.`);
     case 'helm.publish':
       return text($localize`:@@setup.caption.helm-push:Package the chart, then push it below this repository.`);
+    // The clients of models (formats/oci.md R-OCI-050): Model Runner's mirror of Docker Hub's names is a remote's bound host.
+    case 'docker-model.configure.mirror':
+      return text(
+        $localize`:@@setup.caption.model-runner-mirror:Model Runner then pulls Docker Hub's models through this repository. Set it where Model Runner runs, before it starts.`,
+        $localize`:@@setup.fold.model-runner-mirror:As Model Runner's mirror`,
+      );
+    case 'docker-model.publish':
+      return text($localize`:@@setup.caption.model-runner-push:Packs a GGUF file into a model and pushes it below this repository. The path must be absolute.`);
+    case 'modctl.publish':
+      return text($localize`:@@setup.caption.modctl-push:Builds the model a \`Modelfile\` names, then pushes it below this repository.`);
+    case 'kit.publish':
+      return text($localize`:@@setup.caption.kit-push:Packs the folder of a \`Kitfile\`, then pushes it below this repository.`);
+    case 'oras.publish':
+      return text($localize`:@@setup.caption.oras-push:Pushes the file as an artifact below this repository.`);
     case 'docker.publish.buildx':
       return text($localize`:@@setup.caption.oci-buildx:Or build for two platforms and push in one go.`);
     case 'apt.configure.shell':

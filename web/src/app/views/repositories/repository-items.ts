@@ -149,6 +149,7 @@ export type ItemSort = PackageSort;
                 [name]="p.name"
                 [version]="p.latestVersion"
                 [kind]="p.kind ?? null"
+                [packaging]="p.modelPackaging ?? null"
                 [repository]="repository()"
                 [verb]="shape().commandVerb"
                 [icon]="true"

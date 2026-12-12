@@ -1,6 +1,6 @@
 import { PackageVersion } from '../../api/packages-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
-import { VersionCommand, clientRepositories, versionCommand, withoutBlocked } from './version-command';
+import { VersionCommand, clientRepositories, versionCommand, versionCommandFacts, withoutBlocked } from './version-command';
 import { ValueText, plainText } from '../../shared/value-list';
 
 const at = '2026-11-21T06:30:12.000Z';
@@ -122,6 +122,14 @@ describe('What the head of a version page offers a client', () => {
     // Another note is not the gate's to change.
     const disabled = await version([{ key: 'web/npm-local', class: 'local', publishedAt: at, available: false, badge: false }]);
     expect(withoutBlocked(versionCommand('npm', disabled, false), disabled, ['web/npm-local'])).toMatchObject({ kind: 'note', cause: 'disabled' });
+  });
+
+  it("R-OCI-050 a model's packaging travels with its kind, so that the panel offers its packaging's clients; nothing else has one", async () => {
+    const v = await version();
+    const model = { ...v, format: 'oci', metadata: { kind: 'model', modelPackaging: 'modelpack' } };
+    expect(versionCommandFacts(model, false)).toMatchObject({ kind: 'model', packaging: 'modelpack', digest: null });
+    const image = { ...v, format: 'oci', metadata: { kind: 'image', modelPackaging: 'docker', digest: 'sha256:' + 'a'.repeat(64) } };
+    expect(versionCommandFacts(image, false)).toMatchObject({ kind: 'image', packaging: null });
   });
 
   it('a format without clients offers nothing', async () => {

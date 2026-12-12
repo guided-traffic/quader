@@ -4716,12 +4716,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-oci-chart-deprecated', path: `${ver(P, { format: 'oci', name: factsImages.oldChart }, '0.3.0')}?tab=details`, kinds: ['plain'], de: true },
   // A model (R-OCI-047 to R-OCI-049, R-UI-287): four facts beside the size, the rest in Details, its files by path or by role; a Docker
   // model named by roles, a ModelPack by paths, a KitOps ModelKit by its Kitfile's paths; every tab. A reader who may not read the
-  // config reads the kind and the files and is told why the facts are missing.
+  // config reads the kind and the files and is told why the facts are missing. The head's Pull offers the clients of the packaging
+  // (R-OCI-050): Model Runner for a Docker model, Model Runner and modctl for a ModelPack, kit for a ModelKit.
   ...(['docker', 'modelpack', 'kitops'] as const).map(
     (k): Screen => ({
       id: `package-version-oci-model-${k}`,
       path: ver(P, { format: 'oci', name: factsModels[k].name }, factsModels[k].tag),
       kinds: ['plain'],
+      walk: versionHead,
       tables: 'quader-data-table.image-files',
       de: true,
     }),
@@ -5111,6 +5113,9 @@ export const screens: readonly Screen[] = [
   // Install from chosen: the image repository distributed through dmz-berlin, its pull on the Bastion's host (Q-UI-1656).
   { id: 'setup-oci-bastion', path: `${P}/repositories/images/setup?client=docker&bastion=${seededBastion.name}`, kinds: all, de: true },
   { id: 'setup-oci-remote', path: `${O}/repositories/docker-hub-remote/setup`, kinds: all },
+  // The clients of models (R-OCI-050): Model Runner's sign-in to the host, its pull and its push of a GGUF; kit's pull and unpack.
+  { id: 'setup-oci-model-runner', path: `${P}/repositories/images/setup?client=docker-model`, kinds: ['power'], de: true },
+  { id: 'setup-oci-kit', path: `${P}/repositories/images/setup?client=kit`, kinds: ['power'] },
   { id: 'setup-nuget', path: `${O}/repositories/nuget/setup`, kinds: all },
   { id: 'setup-deb', path: `${O}/repositories/${longDebKey}/setup`, kinds: all, walk: explained },
   { id: 'setup-ansible-local', path: `${O}/repositories/collections/setup`, kinds: ['anonymous', ...all], expected: noSession },

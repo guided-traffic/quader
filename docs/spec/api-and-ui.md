@@ -1760,13 +1760,15 @@ remain as their owners define them.)
   `superseded`, `files_removed`, R-UI-194), read in the same one read of the page as the digest and absent for a format without one
   ([Q-API-384](#q-api-384--the-version-list-reads-a-versions-state-from-the-formats-metadata-behind-includestate)); with `include=kind`
   also `kind`, the member `kind` of the format's version metadata (an OCI artifact's: `image`, `helm-chart`, …,
-  [formats/oci.md](formats/oci.md) R-OCI-041), in the same read, with `group=content` the kind of the entry's leading version; with
+  [formats/oci.md](formats/oci.md) R-OCI-041) and for a model `modelPackaging` (`docker`, `modelpack`, `kitops`, R-OCI-047), in the
+  same read, with `group=content` the kind of the entry's leading version; with
   `include=refs` also `refs`, the branches, tags and other revisions that resolve to a Hugging Face commit now (`{name, kind}`, branches
   first; for a commit none names the ref it was stored through, of the kind `former`, else an empty list) and `committedAt`, the
   upstream's date of the commit where the remote recorded one, and with `include=declaredSize` also `declaredSizeBytes`, the size the commit's stored
   listing declares, absent while the listing is not stored ([formats/huggingface.md](formats/huggingface.md) R-HF-014). An entry of
-  `GET /api/v1/packages` carries `kind`, what its `latestVersion` is, from the summary the list reads for its description, absent for a
-  format without kinds: a row's command menu offers the clients of the kind (Helm for a chart, Q-UI-1250). A Hugging Face model's entry
+  `GET /api/v1/packages` carries `kind`, what its `latestVersion` is, and for a model its `modelPackaging`, from the summary the list
+  reads for its description, absent for a format without kinds: a row's command menu offers the clients of the kind (Helm for a chart,
+  Q-UI-1250; a model's packaging's, formats/oci.md R-OCI-050). A Hugging Face model's entry
   carries `latestRefs` and `latestCommittedAt`, the `refs` and `committedAt` of its `latestVersion`, from the same read: the lists name the
   commit by them, never by its hash (R-UI-283).
   With `include=vulnerabilities`, `GET /api/v1/packages` adds `vulnerabilityGrade` to each entry for a signed-in caller of an installation

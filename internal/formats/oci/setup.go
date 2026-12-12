@@ -8,17 +8,31 @@ const (
 	ClientPodman = "podman"
 	// ClientHelm pulls and installs a Helm chart the registry holds (R-OCI-042); it is offered for a chart, never for an image.
 	ClientHelm = "helm"
+	// The clients of models (R-OCI-050): Docker Model Runner (`docker model`, the standalone `dmr`), modctl of ModelPack, KitOps' kit
+	// and ORAS. A model's commands offer the clients of its packaging (Q-OCI-303).
+	ClientDockerModel = "docker-model"
+	ClientModctl      = "modctl"
+	ClientKit         = "kit"
+	ClientORAS        = "oras"
 )
 
-// clients are the tested clients of the format: the Docker CLI with Buildx and Podman. Kubernetes pulls with an image pull secret
-// and has no client of its own here. Versions are the majors the e2e suite pins (R-OCI-035).
+// clients are the clients of the format: the Docker CLI with Buildx and Podman, Helm for charts, and the four clients of models.
+// Kubernetes pulls with an image pull secret and has no client of its own here. Versions are the majors the e2e suite pins (R-OCI-035,
+// R-OCI-052: Model Runner runs there), and for the other model clients the majors their snippets are written for, as Helm's is.
 func clients() []formats.Client {
 	return []formats.Client{
 		{ID: ClientDocker, DisplayName: "Docker CLI (with Buildx)", Versions: []string{"28"}},
 		{ID: ClientPodman, DisplayName: "Podman", Versions: []string{"5"}},
 		{ID: ClientHelm, DisplayName: "Helm", Versions: []string{"3"}},
+		{ID: ClientDockerModel, DisplayName: "Docker Model Runner (docker model)", Versions: []string{"1"}},
+		{ID: ClientModctl, DisplayName: "modctl", Versions: []string{"0"}},
+		{ID: ClientKit, DisplayName: "KitOps (kit)", Versions: []string{"1"}},
+		{ID: ClientORAS, DisplayName: "ORAS", Versions: []string{"1"}},
 	}
 }
+
+// ModelClients are the clients of models, in the order the screens offer them (R-OCI-050).
+func ModelClients() []string { return []string{ClientDockerModel, ClientModctl, ClientKit, ClientORAS} }
 
 // loginTarget is what a login command names: "<host>/<projectKey>/<repoKey>", the form an image reference starts with
 // (SetupData.ImagePrefix). One spelling serves the login, the pull and the push: Podman and Kubernetes accept the path as the narrower
@@ -35,6 +49,16 @@ const (
 	helmChartExample = "mychart"
 	helmChartDir     = "./mychart"
 	helmChartPackage = "mychart-0.1.0.tgz"
+)
+
+// The examples of the model clients' snippets (R-OCI-050): the model a reader names, the GGUF file Model Runner and ORAS push, the
+// Kitfile's folder kit packs and the folder kit unpacks into.
+const (
+	exampleModel     = "mymodel:1.0"
+	modelFile        = "model.gguf"
+	modelUnpackDir   = "./model"
+	modctlModelfile  = "Modelfile"
+	registryHostWord = `{{shell (registryhost .ImagePrefix)}}`
 )
 
 // The user name of a login. The token service records it and ignores it (R-OCI-004, INV-8), so the instructions use a fixed one.
@@ -74,15 +98,11 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 {{end}}`
 	// Helm signs in to the registry's host, not to a path (`helm registry login`), and names a chart by an oci:// reference with its
 	// version as a flag of its own (R-OCI-042). The release name is the reader's.
-	helmLogin := `{{if .RequiresAuth}}printf '%s' "` + formats.SetupTokenRef + `" | helm registry login {{shell (registryhost .ImagePrefix)}} --username ` +
-		loginUser + ` --password-stdin
-{{else if not .Bastion}}helm registry login {{shell (registryhost .ImagePrefix)}} --username ` + loginUser + `
-{{end}}`
 	helmInstall := "helm pull oci://" + loginTarget + "/" + formats.SetupPackageRef + "\n" +
 		"helm install " + helmRelease + " oci://" + loginTarget + "/" + formats.SetupPackageRef + "\n"
 	helmPush := "helm package " + helmChartDir + "\nhelm push " + helmChartPackage + " oci://" + loginTarget + "\n"
-	return []formats.SetupTemplate{
-		{ID: "helm.shell.configure", Client: ClientHelm, Section: "configure", Lang: "shell", Template: helmLogin},
+	out := []formats.SetupTemplate{
+		{ID: "helm.shell.configure", Client: ClientHelm, Section: "configure", Lang: "shell", Template: hostLogin("helm registry")},
 		{ID: "helm.install", Client: ClientHelm, Section: "install", Lang: "shell", Template: helmInstall, VersionSpec: " --version " + formats.SetupVersionRef, PackageExample: helmChartExample, Examples: []string{helmRelease}},
 		{ID: "helm.publish", Client: ClientHelm, Section: "publish", Lang: "shell", Template: helmPush, Examples: []string{helmChartDir, helmChartPackage}},
 		{ID: "docker.shell.configure", Client: ClientDocker, Section: "configure", Lang: "shell", Template: login("docker")},
@@ -101,6 +121,70 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 			Examples: []string{exampleImage},
 		},
 		{ID: "podman.publish", Client: ClientPodman, Section: "publish", Lang: "shell", Template: push("podman"), Examples: []string{exampleImage}},
+	}
+	return append(out, modelTemplates()...)
+}
+
+// hostLogin is the login of a client that signs in to the registry's host and not to a path: Helm (`helm registry login`), Model
+// Runner, which looks a credential up by the host alone, and kit and oras, whose login names a registry. The token comes on standard
+// input; without a credential the login asks for it, and at a Bastion a public repository's renders nothing (as login's).
+func hostLogin(tool string) string {
+	return `{{if .RequiresAuth}}printf '%s' "` + formats.SetupTokenRef + `" | ` + tool + ` login ` + registryHostWord + ` --username ` + loginUser + ` --password-stdin
+{{else if not .Bastion}}` + tool + ` login ` + registryHostWord + ` --username ` + loginUser + `
+{{end}}`
+}
+
+// modelTemplates are the snippets of the four clients of models (R-OCI-050), each pulling and pushing "<image prefix>/<name>:<tag>":
+//
+//   - Model Runner signs in through the Docker CLI's login, whose credential file it reads, by the registry's host: it looks a credential
+//     up by the exact host, never by a path. A pull goes through the Model Runner daemon; `docker model package --push` pushes from the
+//     CLI, and its GGUF path must be absolute. A remote repository bound to a host is also Model Runner's mirror of Docker Hub's names
+//     (MODEL_RUNNER_REGISTRY_MIRRORS): only a bound host serves `/v2/` at its root, which a mirror's URL is read as.
+//   - modctl's login reads a password from standard input only from a terminal (`--password-stdin` is its default and reads with
+//     terminal.ReadPassword), so the token reaches it as a Docker credential file on standard input (`--authfile /dev/stdin`), built by
+//     the shell's printf as the Kubernetes pull secret is; without a credential the login asks for it.
+//   - kit pulls a ModelKit and unpacks it into a folder; it packs the folder of a Kitfile.
+//   - oras pushes a file as an artifact with the empty config.
+func modelTemplates() []formats.SetupTemplate {
+	ref := loginTarget + "/" + formats.SetupPackageRef
+	model := loginTarget + "/" + exampleModel
+	modctlLogin := `{{if .RequiresAuth}}printf '{"auths":{"%s":{"username":"` + loginUser + `","password":"%s"}}}' ` + registryHostWord + ` "` +
+		formats.SetupTokenRef + `" | modctl login --authfile /dev/stdin ` + registryHostWord + `
+{{else if not .Bastion}}modctl login --username ` + loginUser + ` ` + registryHostWord + `
+{{end}}`
+	tag := ":" + formats.SetupVersionRef
+	return []formats.SetupTemplate{
+		{ID: "docker-model.shell.configure", Client: ClientDockerModel, Section: "configure", Lang: "shell", Template: hostLogin("docker")},
+		{
+			ID: "docker-model.mirror.configure", Client: ClientDockerModel, Section: "configure", Lang: "shell", Classes: []formats.Class{formats.Remote},
+			Template: "{{if .BoundHost}}export MODEL_RUNNER_REGISTRY_MIRRORS=https://{{shell .BoundHost}}\n{{end}}",
+		},
+		{ID: "docker-model.install", Client: ClientDockerModel, Section: "install", Lang: "shell", Template: "docker model pull " + ref + "\n", VersionSpec: tag, PackageExample: exampleModel},
+		{
+			ID: "docker-model.publish", Client: ClientDockerModel, Section: "publish", Lang: "shell",
+			Template: `docker model package --gguf "$PWD/` + modelFile + `" --push ` + model + "\n", Examples: []string{modelFile, exampleModel},
+		},
+
+		{ID: "modctl.shell.configure", Client: ClientModctl, Section: "configure", Lang: "shell", Template: modctlLogin},
+		{ID: "modctl.install", Client: ClientModctl, Section: "install", Lang: "shell", Template: "modctl pull " + ref + "\n", VersionSpec: tag, PackageExample: exampleModel},
+		{
+			ID: "modctl.publish", Client: ClientModctl, Section: "publish", Lang: "shell",
+			Template: "modctl build -f " + modctlModelfile + " -t " + model + " .\nmodctl push " + model + "\n", Examples: []string{modctlModelfile, exampleModel},
+		},
+
+		{ID: "kit.shell.configure", Client: ClientKit, Section: "configure", Lang: "shell", Template: hostLogin("kit")},
+		{
+			ID: "kit.install", Client: ClientKit, Section: "install", Lang: "shell", Template: "kit pull " + ref + "\nkit unpack " + ref + " -d " + modelUnpackDir + "\n",
+			VersionSpec: tag, PackageExample: exampleModel, Examples: []string{modelUnpackDir},
+		},
+		{ID: "kit.publish", Client: ClientKit, Section: "publish", Lang: "shell", Template: "kit pack . -t " + model + "\nkit push " + model + "\n", Examples: []string{exampleModel}},
+
+		{ID: "oras.shell.configure", Client: ClientORAS, Section: "configure", Lang: "shell", Template: hostLogin("oras")},
+		{ID: "oras.install", Client: ClientORAS, Section: "install", Lang: "shell", Template: "oras pull " + ref + "\n", VersionSpec: tag, PackageExample: exampleModel},
+		{
+			ID: "oras.publish", Client: ClientORAS, Section: "publish", Lang: "shell",
+			Template: "oras push " + model + " ./" + modelFile + "\n", Examples: []string{exampleModel, modelFile},
+		},
 	}
 }
 

@@ -209,6 +209,10 @@ func summaryOf(p view.Package) gen.PackageSummary {
 		kind := p.Kind
 		out.Kind = &kind
 	}
+	if p.ModelPackaging != "" {
+		packaging := gen.PackageSummaryModelPackaging(p.ModelPackaging)
+		out.ModelPackaging = &packaging
+	}
 	if p.LatestRefs != nil {
 		refs := make([]gen.PackageVersionRef, 0, len(p.LatestRefs))
 		for _, r := range p.LatestRefs {
@@ -623,6 +627,10 @@ func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.Packa
 	if v.Kind != "" {
 		kind := v.Kind
 		summary.Kind = &kind
+	}
+	if v.ModelPackaging != "" {
+		packaging := gen.PackageVersionSummaryModelPackaging(v.ModelPackaging)
+		summary.ModelPackaging = &packaging
 	}
 	if v.Refs != nil {
 		refs := make([]gen.PackageVersionRef, 0, len(v.Refs))

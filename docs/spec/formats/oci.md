@@ -1734,9 +1734,9 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-014 Docker Buildx | Built for multi-platform push; registry build caches F4 | R-OCI-014, R-OCI-035 |
 | PKG-OCI-015 BuildKit and registry caches | F4 | Deferred |
 | PKG-OCI-016 WebAssembly modules | F4 | Deferred |
-| PKG-OCI-017 ORAS | Specified with the model artifacts (L4), not built | R-OCI-050 |
+| PKG-OCI-017 ORAS | Built: a client of the format with its snippets, offered for an artifact that is no image, chart or model; not run in the e2e set (Q-OCI-304) | R-OCI-050, Q-OCI-306 |
 | PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; a Helm repository format (`index.yaml`) is not offered | R-OCI-042 |
-| PKG-OCI-019 Setup instructions | Built for Docker and Podman; the other clients F4 | R-OCI-030 |
+| PKG-OCI-019 Setup instructions | Built for Docker, Podman, Helm and the four model clients | R-OCI-030, R-OCI-050 |
 | PKG-OCI-020 Scanning limited to images | [vulnerability-scanning.md](../vulnerability-scanning.md#images) R-VULN-033 | Built |
 
 </details>
@@ -2135,30 +2135,40 @@ of 600 bytes cut; integration (in `TestR_OCI_047_…`) the ModelPack's layer pat
 ### R-OCI-050 · The clients of models
 Priority: **P2** · Covers: PKG-OCI-017
 
-Status: **Not built** (package OM-4).
+Status: **Built** (OM-4): `clients` and `modelTemplates` of [setup.go](../../../internal/formats/oci/setup.go), the part "Models" of
+[guide.go](../../../internal/formats/oci/guide.go) ([guide/models.md](../../../internal/formats/oci/guide/models.md) and its three
+sections), `clientsOfKind` of [clients.ts](../../../web/src/app/features/setup/clients.ts) over `modelPackaging` of the lists; unit
+`TestR_OCI_050_TheModelClientsSnippets` and `TestR_OCI_050_TheRealmIsOnTheAuthorityTheRequestArrivedOn`, kit check 8, web unit
+`clients.spec.ts` and `version-command.spec.ts`.
 
 | Client | `configure` | `install` | `publish` |
 |---|---|---|---|
-| `docker-model`: Docker Model Runner (`docker model`, standalone `dmr`) | `docker login <host> -u quader --password-stdin`; Model Runner reads `~/.docker/config.json` (or `DOCKER_USERNAME` and `DOCKER_PASSWORD`) [V] | `docker model pull <image prefix>/<name>:<version>` | `docker model package --gguf "$PWD/model.gguf" --push <image prefix>/<name>:<version>` (the path is absolute) |
-| `modctl` | `modctl login -u quader <host>` reading the token on standard input (its default) | `modctl pull <image prefix>/<name>:<version>` | `modctl build -f Modelfile -t <image prefix>/<name>:<version> .` and `modctl push …` |
-| `kit` | `kit login <host> -u quader --password-stdin` | `kit pull <image prefix>/<name>:<version>` and `kit unpack … -d ./model` | `kit pack . -t <image prefix>/<name>:<version>` and `kit push …` |
-| `oras` | `oras login <host> -u quader --password-stdin` | `oras pull <image prefix>/<name>:<version>` | `oras push <image prefix>/<name>:<version> ./model.gguf` |
+| `docker-model`: Docker Model Runner (`docker model`, standalone `dmr`) | `docker login <host> --username quader --password-stdin`; Model Runner reads `~/.docker/config.json` (or `DOCKER_USERNAME` and `DOCKER_PASSWORD`) [V] | `docker model pull <image prefix>/<name>:<version>` | `docker model package --gguf "$PWD/model.gguf" --push <image prefix>/<name>:<version>` (the path is absolute) |
+| `modctl` | `modctl login --authfile /dev/stdin <host>` reading a credentials document of the token on standard input ([Q-OCI-307](#q-oci-307--modctl-signs-in-with-a-credentials-document-on-standard-input)) | `modctl pull <image prefix>/<name>:<version>` | `modctl build -f Modelfile -t <image prefix>/<name>:<version> .` and `modctl push …` |
+| `kit` | `kit login <host> --username quader --password-stdin` | `kit pull <image prefix>/<name>:<version>` and `kit unpack … -d ./model` | `kit pack . -t <image prefix>/<name>:<version>` and `kit push …` |
+| `oras` | `oras login <host> --username quader --password-stdin` | `oras pull <image prefix>/<name>:<version>` | `oras push <image prefix>/<name>:<version> ./model.gguf` |
 
-- **Registered** in `Descriptor.Clients` beside `docker`, `podman` and `helm` (R-OCI-030), with the templates above and the same rules
-  (the token only by reference, the Bastion's case). Only Model Runner runs in the e2e set (R-OCI-052); the others are registered for the
-  major their snippets are written for, as Helm is.
+- **Registered** in `Descriptor.Clients` after `docker`, `podman` and `helm` (R-OCI-030), with the templates above and the same rules:
+  the token only by reference; `<host>` is the registry host of the image prefix, as Helm's; anonymous access signs in without the
+  token; at a Bastion no `configure`. Only Model Runner runs in the e2e set (R-OCI-052); the others are registered for the major their
+  snippets are written for, as Helm is.
 - **The version's commands** (R-OCI-041) offer the clients of its packaging: a Docker model Model Runner; a ModelPack Model Runner and
-  `modctl`; KitOps `kit`; an artifact with the empty config `oras`; a model no `docker pull` and no pull by digest
-  ([Q-OCI-303](#q-oci-303--a-models-commands-are-its-packagings-clients)).
+  `modctl`; KitOps `kit`; a model whose packaging the row does not carry all four; an artifact that is no image, chart or model (the
+  empty config's, a signature, an SBOM, an attestation) `oras` ([Q-OCI-306](#q-oci-306--an-artifact-that-is-no-image-chart-or-model-is-offered-oras));
+  a model no `docker pull` and no pull by digest ([Q-OCI-303](#q-oci-303--a-models-commands-are-its-packagings-clients)). The package
+  list carries `modelPackaging` of the latest version and the version list with `include=kind` that of each version
+  ([api-and-ui.md](../api-and-ui.md) R-API-029), so that a row's menu offers the same clients as the version page.
 - **Model Runner's realm guard** [V, `transport.go` of `pkg/distribution/oci/remote` at v1.2.10 and v1.2.11]: Model Runner refuses a
   token realm on `localhost`, a Docker-internal name, or a host that resolves to a private, loopback or link-local address, and from
   v1.2.11 allows one on the registry's own authority (host and port), cloud metadata addresses never. Quader's realm is on the authority the
-  request arrived on (R-OCI-003, "Realm"), so Model Runner v1.2.11 and later signs in to a Quader on a private network or `localhost`, also
+  request arrived on (R-OCI-003, "Realm"), so Model Runner v1.2.11 and later signs in to a Quader on a private network, also
   anonymously; earlier versions do not
-  ([H-3140](#h-3140--docker-model-runner-before-v1211-cannot-sign-in-to-a-quader-on-a-private-network)).
+  ([H-3140](#h-3140--docker-model-runner-before-v1211-cannot-sign-in-to-a-quader-on-a-private-network)). Every version speaks plain HTTP
+  to a registry named `localhost` or `*.local` ([H-3195](#h-3195--docker-model-runner-speaks-plain-http-to-a-registry-named-localhost)).
 - **Model Runner's mirror**: `MODEL_RUNNER_REGISTRY_MIRRORS` sends Docker Hub's names to a mirror whose `/v2/` is the URL's path plus
   `/v2` [V]; only a bound host of a Docker Hub remote ([R-OCI-029](#r-oci-029--bound-hosts-the-docker-engine-mirror)) serves `/v2/` at its
-  root, so the guide names that.
+  root, so the guide names that, and Set up client of a remote repository with a bound host adds the snippet
+  `export MODEL_RUNNER_REGISTRY_MIRRORS=https://<bound host>` beside the sign-in.
 - **The guide** (R-UI-049) gains a part "Models": the packagings, the four clients, Model Runner's minimum version and mirror, and that a
   model is no image to the vulnerability scanning.
 - Not a client of this format: RamaLama reads a ModelPack artifact only from a public repository (H-3142); its `car` and `raw` images go
@@ -2196,18 +2206,23 @@ token, set two seconds ahead, since `oci.token_lifetime` is at least 60 s; the w
 ### R-OCI-052 · The model clients' tests
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OM-5).
+Status: **Built** (OM-5): `dmr` of the pinned release built from source by [ociclients/build.sh](../../../test/e2e/ociclients/build.sh)
+into the image of [Dockerfile.dmr](../../../test/e2e/ociclients/Dockerfile.dmr) (`E2E_OCICLIENTS_DMR_VERSION` and its module sum in
+[tools/versions.env](../../../tools/versions.env), checked by [check-pins.mjs](../../../test/e2e/ociclients/check-pins.mjs)), copied to
+the node beside `cosign`; e2e `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel` of
+[oci_clients_test.go](../../../test/e2e/oci_clients_test.go) and the closing run's `TestOCIClosingModels` of
+[oci_closing_test.go](../../../test/e2e/oci_closing_test.go).
 
 As few clients as show a difference on the wire, each at the cheapest tier that shows it
 ([Q-OCI-304](#q-oci-304--model-runner-is-the-one-model-client-of-the-e2e-set-the-others-are-proven-by-their-fixtures)):
 
 | Client | What it does differently on the wire | Already answered [V] | Tier |
 |---|---|---|---|
-| Model Runner v1.2.11 (`dmr`) | containerd's resolver and pusher; a token asked ahead for `pull,push` with Basic; the realm guard; 5 layers at once; `Range` resume | the realm on the request's authority (R-OCI-003); sessions (R-OCI-011); 206 (R-OCI-010) | e2e set `oci`: one pod, `dmr serve` and the rendered snippets of `docker-model` with `dmr` for `docker model` (the same command tree [V]); a Docker model and a ModelPack (`--format cncf`) of a 112-byte GGUF pushed, pulled and listed through a private repository |
+| Model Runner v1.2.11 (`dmr`) | containerd's resolver and pusher; a token asked ahead for `pull,push` with Basic; the realm guard; 5 layers at once; `Range` resume | the realm on the request's authority (R-OCI-003); sessions (R-OCI-011); 206 (R-OCI-010) | e2e set `oci`: one pod, `dmr serve` and the rendered snippets of `docker-model` with `dmr` for `docker model` (the same command tree [V]); a Docker model and a ModelPack (`--format cncf`) of a 112-byte GGUF pushed, pulled and listed through a private repository, the installation named `oci-models.quader.localhost` (H-3195) |
 | `kit` v1.17.0 | 100 MiB `PATCH` chunks only above 100 MiB; otherwise oras-go's | the strict `Content-Range` and the `Range` of each answer (Q-OCI-111) | fixture (unit) and the chunk sequence replayed in process (integration, R-OCI-051) |
 | `modctl` v0.2.3 and `main` | none: oras-go's `HEAD`, monolithic push, manifest by digest then by tag | the conformance suite's push and pull (R-OCI-035) | fixtures of both spellings (unit) |
 | `oras` v1.4.0 | none beyond OCI 1.1: the empty config, `artifactType`, referrers with `OCI-Subject` | the conformance suite | fixtures of a file and a folder (unit) |
-| Docker Hub `ai/` | — | the Docker Hub preset (R-OCI-021) | the closing run: the manifests and configs of `ai/smollm2:latest` and `:360m` through a Docker Hub remote, no weights (`TestOCIClosing…`) |
+| Docker Hub `ai/` | — | the Docker Hub preset (R-OCI-021) | the closing run: the manifests and configs of `ai/smollm2:latest` and `:360m` through a Docker Hub remote whose download on a probe is off, no weights (`TestOCIClosingModels`) |
 | RamaLama, KServe | Podman's and the kubelet's pulls of images | the format's Podman and Kubernetes cases | none of their own |
 
 Acceptance criteria: the e2e case `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel` passes in the set `oci`; the closing run's case
@@ -5220,6 +5235,39 @@ registry.ollama.ai on 2026-12-12), which 128 GiB refuses. The OCI remote's `Defa
 bound. It was 128 GiB when decided on 2026-12-11 and became 150 GiB on 2026-12-12, before anything was built. **Applied in the spec:**
 R-OCI-051; [storage.md](../storage.md) R-STOR-117.
 
+### Q-OCI-306 · An artifact that is no image, chart or model is offered ORAS
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: Q-OCI-303 gives `oras` to an artifact with the empty config. A list row knows the version's kind (R-OCI-041), not its config:
+such an artifact is of the kind `other`, and a signature, an SBOM and an attestation are kinds of their own, which `docker pull` cannot
+fetch either.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `oras` for every kind that is no image, chart or model: `other`, `signature`, `sbom`, `attestation` (chosen) | `clientsOfKind` gives the four kinds `oras` | Every command offered works on the artifact; no new fact in the lists | A signature's row offers a pull nobody may need |
+| (b) `oras` for `other` alone | The attachments keep Docker and Podman | — | `docker pull` of a signature fails |
+| (c) No command for an attachment | The menu is empty there | — | A user who wants the SBOM's file has no command |
+
+**Choice:** (a). **Rationale:** as Q-OCI-303: a command that fails on the artifact beside it is worse than one nobody needs, and ORAS
+pulls any artifact of the registry. **Applied in the spec:** R-OCI-050.
+
+### Q-OCI-307 · modctl signs in with a credentials document on standard input
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: `modctl login` reads a password only from a terminal (`terminal.ReadPassword` of `cmd/login.go`, v0.2.3 [V]); a password piped
+into it fails. Its `--authfile <file>` reads `{"auths":{"<host>":{"username":…,"password":…}}}`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `printf '{"auths":…"%s"…}' <host> "${QUADER_TOKEN}" \| modctl login --authfile /dev/stdin <host>` (chosen) | The token by reference, through the shell's `printf` into the pipe | The token is on no command line and in no file | One line longer than the others' |
+| (b) `modctl login -u quader -p "${QUADER_TOKEN}" <host>` | The token as an argument | Short | The token stands in the process list while the login runs |
+| (c) No `configure` for modctl | The user signs in by hand | — | The one client without a sign-in; prompts in a script |
+
+**Choice:** (a). **Rationale:** R-OCI-030 keeps the token in no argument list, as its image pull secret does with the same `printf`, a
+builtin of the shells the snippets name, so the token reaches the pipe without a process of its own. **Applied in the spec:** R-OCI-050.
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -5358,6 +5406,15 @@ Component: the client. Subject: a user of RamaLama v0.26.0 who pulls a ModelPack
 realm for a token without a credential [V, `ramalama/transports/oci/oci_artifact.py`]. Live: a private repository answers 401 to it. Podman's
 pull of its `car` and `raw` images signs in as Podman does. What makes it real: a team that keeps its models private and uses RamaLama's
 artifact path.
+
+### H-3195 · Docker Model Runner speaks plain HTTP to a registry named localhost
+
+Component: the client (R-OCI-050). Subject: a user whose Quader is served over HTTPS and reached as `localhost:<port>` (a local
+evaluation, a port forward, a tunnel) or by a name ending in `.local`. Model Runner v1.2.11 picks the scheme by the name, `http` for
+those two, with no switch to HTTPS [V, `Scheme` of `pkg/distribution/oci/reference/reference.go`]; the TLS listener answers nothing it reads
+(the e2e set `oci` saw `EOF` on 2026-12-12). Live from L4 on. What makes it real: an HTTPS Quader under such a name. The user names the
+installation by another of its names (its base URL's host or an additional base URL, [endpoints.md](../endpoints.md) R-EP-003), as the set does with
+`oci-models.quader.localhost`; Quader's realm follows that name (R-OCI-003).
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 

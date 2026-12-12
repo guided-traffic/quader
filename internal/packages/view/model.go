@@ -189,6 +189,9 @@ type Package struct {
 	// Kind is what the latest version is in the format's words, from the summary's metadata (an OCI artifact's kind: image,
 	// helm-chart, …, formats/oci.md R-OCI-041); "" for a format without kinds.
 	Kind string
+	// ModelPackaging is the packaging of a model's latest version from the same metadata (docker, modelpack, kitops, formats/oci.md
+	// R-OCI-047): the clients a list offers read it (R-OCI-050); "" for anything that is no model.
+	ModelPackaging string
 	// LatestRefs are a Hugging Face model's branches and tags that resolve to LatestVersion, or the ref it was stored through
 	// (formats/huggingface.md R-HF-014): the lists name the commit by them, never by its hash (R-UI-283); nil for every other format.
 	// LatestCommittedAt is the upstream's date of that commit, nil where none is recorded (Q-HF-42).
@@ -239,6 +242,8 @@ type VersionSummary struct {
 	// Kind is what the version is in the format's words (an OCI artifact's kind, R-OCI-041), read when the caller asks
 	// (VersionFilter.WithKind); "" for none.
 	Kind string
+	// ModelPackaging is a model's packaging, read with Kind (formats/oci.md R-OCI-047, R-OCI-050); "" for anything that is no model.
+	ModelPackaging string
 	// Refs are the branches and tags that resolve to the version now (a Hugging Face commit's, formats/huggingface.md R-HF-014), read
 	// from the format's metadata when the caller asks (VersionFilter.WithRefs); nil for none.
 	Refs []Ref

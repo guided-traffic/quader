@@ -108,7 +108,18 @@ An OCI repository stores models as it stores images: Docker Model Runner's model
 | Details | every other fact: context size, precision, capabilities, name, family, version, vendor, created |
 | Files | each file by the path its layer names, else by its role (**Weights (GGUF)**, **License**); its digest behind the checksums button |
 
-The facts are read from the model's config: a person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the files, not the facts. **Set up client** does not list the model clients yet.
+The facts are read from the model's config: a person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the files, not the facts.
+
+**Set up client** lists four model clients after Docker, Podman and Helm; a version's commands offer only those that read its packaging:
+
+| Client | Sign in | Pull, push (example) | Offered for |
+|---|---|---|---|
+| Docker Model Runner (`docker model`, `dmr`), v1.2.11 or later | `docker login`, as above | `docker model pull quader.example.com/web/models/mymodel:1.0`; `docker model package --gguf "$PWD/model.gguf" --push …` | Docker models, ModelPack |
+| modctl | `modctl login --authfile /dev/stdin <host>`, the token in a credentials document | `modctl pull …`; `modctl build -f Modelfile -t … .` then `modctl push …` | ModelPack |
+| KitOps (`kit`) | `kit login <host> --password-stdin` | `kit pull …` and `kit unpack … -d ./model`; `kit pack . -t …` then `kit push …` | ModelKits |
+| ORAS | `oras login <host> --password-stdin` | `oras pull …`; `oras push … ./model.gguf` | any other artifact: ORAS files, signatures, SBOMs, attestations |
+
+Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. An older Model Runner refuses the sign-in of a Quader on a private network. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: name Quader by another host name it is served under. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
 
 ## A Docker Engine mirror on a bound host
 

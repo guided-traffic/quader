@@ -5377,6 +5377,27 @@ func (e PackageReadmeContentType) Valid() bool {
 	}
 }
 
+// Defines values for PackageSummaryModelPackaging.
+const (
+	PackageSummaryModelPackagingDocker    PackageSummaryModelPackaging = "docker"
+	PackageSummaryModelPackagingKitops    PackageSummaryModelPackaging = "kitops"
+	PackageSummaryModelPackagingModelpack PackageSummaryModelPackaging = "modelpack"
+)
+
+// Valid indicates whether the value is a known member of the PackageSummaryModelPackaging enum.
+func (e PackageSummaryModelPackaging) Valid() bool {
+	switch e {
+	case PackageSummaryModelPackagingDocker:
+		return true
+	case PackageSummaryModelPackagingKitops:
+		return true
+	case PackageSummaryModelPackagingModelpack:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageSummarySignature.
 const (
 	PackageSummarySignatureVerifiedInternal PackageSummarySignature = "verified_internal"
@@ -5548,6 +5569,27 @@ func (e PackageVersionRepositoryUnavailableReason) Valid() bool {
 	case PackageVersionRepositoryUnavailableReasonNotAllowed:
 		return true
 	case PackageVersionRepositoryUnavailableReasonOutsideRange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackageVersionSummaryModelPackaging.
+const (
+	PackageVersionSummaryModelPackagingDocker    PackageVersionSummaryModelPackaging = "docker"
+	PackageVersionSummaryModelPackagingKitops    PackageVersionSummaryModelPackaging = "kitops"
+	PackageVersionSummaryModelPackagingModelpack PackageVersionSummaryModelPackaging = "modelpack"
+)
+
+// Valid indicates whether the value is a known member of the PackageVersionSummaryModelPackaging enum.
+func (e PackageVersionSummaryModelPackaging) Valid() bool {
+	switch e {
+	case PackageVersionSummaryModelPackagingDocker:
+		return true
+	case PackageVersionSummaryModelPackagingKitops:
+		return true
+	case PackageVersionSummaryModelPackagingModelpack:
 		return true
 	default:
 		return false
@@ -21247,6 +21289,10 @@ type PackageSummary struct {
 	// the word and its details on demand at every list (Q-MAL-130); absent while the scanning is off.
 	Malware *MalwareSummary `json:"malware,omitempty"`
 
+	// ModelPackaging The packaging of a model's `latestVersion` (`kind` `model`, formats/oci.md R-OCI-047), from the same metadata: a list offers
+	// the clients that read it (R-OCI-050); absent for anything that is no model.
+	ModelPackaging *PackageSummaryModelPackaging `json:"modelPackaging,omitempty"`
+
 	// Name The name as the format stores it; NuGet IDs in their original casing.
 	Name string `json:"name"`
 
@@ -21269,6 +21315,10 @@ type PackageSummary struct {
 	// anonymous caller from the open findings of what the levels admit, with the public `state` (Q-VULN-280).
 	VulnerabilityGrade *VulnerabilityGrade `json:"vulnerabilityGrade,omitempty"`
 }
+
+// PackageSummaryModelPackaging The packaging of a model's `latestVersion` (`kind` `model`, formats/oci.md R-OCI-047), from the same metadata: a list offers
+// the clients that read it (R-OCI-050); absent for anything that is no model.
+type PackageSummaryModelPackaging string
 
 // PackageSummarySignature The verified badge of `latestVersion` (R-SIG-009, R-SIG-035), present only when it carries a verified signature and the
 // installation verifies signatures (R-ANS-057, Q-ANS-122): the list shows the badge of a verified version only; the version's
@@ -21588,6 +21638,10 @@ type PackageVersionSummary struct {
 	// manifests, config and layers; absent while the scanning is off.
 	Malware *MalwareSummary `json:"malware,omitempty"`
 
+	// ModelPackaging With `include=kind` only, the packaging of a model (`kind` `model`, the member `modelPackaging` of its details,
+	// formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
+	ModelPackaging *PackageVersionSummaryModelPackaging `json:"modelPackaging,omitempty"`
+
 	// Prerelease By the format's version rules.
 	Prerelease  bool      `json:"prerelease"`
 	PublishedAt time.Time `json:"publishedAt"`
@@ -21629,6 +21683,10 @@ type PackageVersionSummary struct {
 	Unlisted *bool  `json:"unlisted,omitempty"`
 	Version  string `json:"version"`
 }
+
+// PackageVersionSummaryModelPackaging With `include=kind` only, the packaging of a model (`kind` `model`, the member `modelPackaging` of its details,
+// formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
+type PackageVersionSummaryModelPackaging string
 
 // PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
 type PatternLists struct {

@@ -14518,10 +14518,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-142 questions on [spec/formats/oci.md](spec/formats/oci.md).
+144 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 142 questions</summary>
+<summary>Q-OCI: 144 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14667,6 +14667,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-303](spec/formats/oci.md#q-oci-303--a-models-commands-are-its-packagings-clients) | A model's commands are its packaging's clients | Decided by the development agent on 2026-12-11 | (a) The clients that read the packaging: Docker model → Model Runner; ModelPack → Model Runner and `modctl`; KitOps → `kit`; the empty config → `oras` | — |
 | [Q-OCI-304](spec/formats/oci.md#q-oci-304--model-runner-is-the-one-model-client-of-the-e2e-set-the-others-are-proven-by-their-fixtures) | Model Runner is the one model client of the e2e set; the others are proven by their fixtures | Decided by the development agent on 2026-12-11 | (a); about 45 s more in the OCI leg [I]. | — |
 | [Q-OCI-305](spec/formats/oci.md#q-oci-305--a-models-layer-is-bounded-at-150-gib-on-the-way-in-and-through-a-remote) | A model's layer is bounded at 150 GiB on the way in and through a remote | Decided by the development agent on 2026-12-11 | (a) 150 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote | — |
+| [Q-OCI-306](spec/formats/oci.md#q-oci-306--an-artifact-that-is-no-image-chart-or-model-is-offered-oras) | An artifact that is no image, chart or model is offered ORAS | Decided by the development agent on 2026-12-12 | (a) `oras` for every kind that is no image, chart or model: `other`, `signature`, `sbom`, `attestation` | — |
+| [Q-OCI-307](spec/formats/oci.md#q-oci-307--modctl-signs-in-with-a-credentials-document-on-standard-input) | modctl signs in with a credentials document on standard input | Decided by the development agent on 2026-12-12 | (a) `printf '{"auths":…"%s"…}' <host> "${QUADER_TOKEN}" \| modctl login --authfile /dev/stdin <host>` | — |
 
 </details>
 

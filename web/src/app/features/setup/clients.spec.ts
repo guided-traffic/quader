@@ -47,6 +47,19 @@ describe('Snippet words', () => {
     expect(ids('msbuild-sdk')).toEqual(['dotnet', 'visual-studio']);
   });
 
+  it("R-OCI-050 a model's commands are its packaging's clients, another artifact's ORAS's, an image's Docker's and Podman's", () => {
+    const ids = (kind: string | null, packaging: string | null = null) => clientsOfKind('oci', kind, packaging).map((c) => c.id);
+    expect(ids('model', 'docker')).toEqual(['docker-model']);
+    expect(ids('model', 'modelpack')).toEqual(['docker-model', 'modctl']);
+    expect(ids('model', 'kitops')).toEqual(['kit']);
+    for (const kind of ['other', 'signature', 'sbom', 'attestation']) expect(ids(kind)).toEqual(['oras']);
+    expect(ids('helm-chart')).toEqual(['helm']);
+    expect(ids('image')).toEqual(['docker', 'podman']);
+    expect(ids(null)).toEqual(['docker', 'podman']);
+    // The client setup of a repository offers every client, as the server registers them.
+    expect(clientsOf('oci').map((c) => c.id)).toEqual(['docker', 'podman', 'helm', 'docker-model', 'modctl', 'kit', 'oras']);
+  });
+
   it('R-UI-121 a sentence says only what the window does not: none for an install, a short one for a file', () => {
     expect(snippetText('npm.install')?.caption).toBeNull();
     expect(snippetText('docker.install')?.caption).toBeNull();

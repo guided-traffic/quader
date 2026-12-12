@@ -148,6 +148,7 @@ export const OPENED_OTHER_TAGS = 4;
                 [version]="v.version"
                 [digest]="v.digest ?? null"
                 [kind]="v.kind ?? null"
+                [packaging]="v.modelPackaging ?? null"
                 [repository]="repository()"
                 [verb]="shape().commandVerb"
                 [icon]="true"

@@ -155,13 +155,15 @@ export function withoutBlocked(command: VersionCommand, version: PackageVersion,
 /**
  * What a client is offered for one version, the head's rule in one place (R-UI-111, R-UI-269, Q-UI-1634): the command (a menu through
  * the repositories a client can take it from, the note why none can, or ClamAV's Set up client), the name the clients install it by (a
- * role's `role/<id>`, Q-ANS-114, the version's name otherwise), its kind (`metadata.kind`: an OCI artifact's, a NuGet package's) and an
- * image's digest (`metadata.digest`, the panel's pull by digest, R-OCI-041; null for any other kind).
+ * role's `role/<id>`, Q-ANS-114, the version's name otherwise), its kind (`metadata.kind`: an OCI artifact's, a NuGet package's), a
+ * model's packaging (`metadata.modelPackaging`, whose clients the panel offers, formats/oci.md R-OCI-050; null for anything that is no
+ * model) and an image's digest (`metadata.digest`, the panel's pull by digest, R-OCI-041; null for any other kind).
  */
 export interface VersionCommandFacts {
   readonly command: VersionCommand;
   readonly name: string;
   readonly kind: string | null;
+  readonly packaging: string | null;
   readonly digest: string | null;
 }
 
@@ -170,10 +172,12 @@ export function versionCommandFacts(version: PackageVersion, clamavClosed: boole
   const k = version.metadata['kind'];
   const kind = typeof k === 'string' ? k : null;
   const d = version.metadata['digest'];
+  const p = version.metadata['modelPackaging'];
   return {
     command: versionCommand(version.format, version, clamavClosed),
     name: roleFacts(version)?.packageName || version.name,
     kind,
+    packaging: kind === 'model' && typeof p === 'string' ? p : null,
     digest: kind === 'image' && typeof d === 'string' && d.startsWith('sha256:') ? d : null,
   };
 }

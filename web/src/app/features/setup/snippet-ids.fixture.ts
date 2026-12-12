@@ -118,10 +118,31 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'docker.publish',
     'docker.publish.buildx',
   ],
+  'oci:docker-model': [
+    'docker-model.configure.mirror',
+    'docker-model.configure.shell',
+    'docker-model.install',
+    'docker-model.publish',
+  ],
   'oci:helm': [
     'helm.configure.shell',
     'helm.install',
     'helm.publish',
+  ],
+  'oci:kit': [
+    'kit.configure.shell',
+    'kit.install',
+    'kit.publish',
+  ],
+  'oci:modctl': [
+    'modctl.configure.shell',
+    'modctl.install',
+    'modctl.publish',
+  ],
+  'oci:oras': [
+    'oras.configure.shell',
+    'oras.install',
+    'oras.publish',
   ],
   'oci:podman': [
     'podman.configure.shell',

@@ -18503,6 +18503,12 @@ export interface components {
              */
             kind?: string;
             /**
+             * @description The packaging of a model's `latestVersion` (`kind` `model`, formats/oci.md R-OCI-047), from the same metadata: a list offers
+             *     the clients that read it (R-OCI-050); absent for anything that is no model.
+             * @enum {string}
+             */
+            modelPackaging?: "docker" | "modelpack" | "kitops";
+            /**
              * @description A Hugging Face model's: the branches and tags that resolve to `latestVersion`, a commit, or the ref it was stored through
              *     (`former`), as `refs` of a version (formats/huggingface.md R-HF-014): the lists name the commit by them, never by its hash
              *     (R-UI-283). Absent for every other format.
@@ -18675,6 +18681,12 @@ export interface components {
              *     the entry's leading version; absent for a format without kinds and for a NuGet library.
              */
             kind?: string;
+            /**
+             * @description With `include=kind` only, the packaging of a model (`kind` `model`, the member `modelPackaging` of its details,
+             *     formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
+             * @enum {string}
+             */
+            modelPackaging?: "docker" | "modelpack" | "kitops";
             /**
              * @description With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
              *     `refs` of its details): a Hugging Face commit's, branches before tags, each by name; a commit none names any more has the

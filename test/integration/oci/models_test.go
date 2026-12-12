@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os"
 	"testing"
 	"time"
@@ -118,6 +119,23 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		if md["kind"] != tc.kind || (tc.packaging == "" && md["modelPackaging"] != nil) || (tc.packaging != "" && md["modelPackaging"] != tc.packaging) {
 			t.Errorf("%s:%s: kind %v, packaging %v, want %s %q", tc.name, tc.tag, md["kind"], md["modelPackaging"], tc.kind, tc.packaging)
 		}
+	}
+	// R-OCI-050: the lists name a model's packaging beside its kind, so that a row offers the clients that read it: the package list by
+	// the latest version, the version list with include=kind by each version.
+	list, _ := get("admin", "/api/v1/packages?repository="+url.QueryEscape(project+"/"+repoLocal))["items"].([]any)
+	for _, it := range list {
+		if pkg := it.(map[string]any); pkg["name"] == "files/model" && pkg["modelPackaging"] != nil {
+			t.Errorf("the package list names a packaging of the ORAS file: %v", pkg)
+		}
+	}
+	versions, _ := get("admin", "/api/v1/packages/"+view.ID("oci", "ai/smollm2")+"/versions?include=kind")["items"].([]any)
+	packagings := map[any]any{}
+	for _, it := range versions {
+		v := it.(map[string]any)
+		packagings[v["version"]] = v["modelPackaging"]
+	}
+	if packagings["latest"] != "docker" || packagings["360m"] != "modelpack" {
+		t.Errorf("the version list's packagings: %v", packagings)
 	}
 
 	// R-OCI-048: the push read the Docker model's config; its facts stand in the version's configs and modelFacts for whoever may read
