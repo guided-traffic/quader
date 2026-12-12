@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { CiAccountsOffer } from './ci-accounts-offer';
+import { OllamaKeysOffer } from './ollama-keys-offer';
 import { MalwareSwitchStore } from './malware-switch';
 import { ProjectContext, projectKeyOf } from './project-context';
 import { SessionStore } from './session-store';
@@ -26,7 +27,7 @@ export interface NavItem {
    * while the server offers the caller **Connected accounts** (R-UI-280); `ci-delegations`, shown while the caller is the delegate of a
    * delegation of CI mappings (`authz/me` `ciDelegations`, R-CI-023).
    */
-  readonly feature?: 'malware' | 'ci-accounts' | 'ci-delegations';
+  readonly feature?: 'malware' | 'ci-accounts' | 'ci-delegations' | 'ollama-keys';
   /** A system role the entry needs besides its capability: the instance-wide cleanup rules are the role `admin`'s (R-STOR-037). */
   readonly role?: 'admin';
 }
@@ -150,6 +151,14 @@ export const NAV_AREAS: readonly NavArea[] = [
         entries: [
           { kind: 'item', route: USER_SETTINGS_HOME, icon: 'person', label: $localize`:@@nav.user-settings.profile:Profile` },
           { kind: 'item', route: '/user-settings/tokens', icon: 'key', label: $localize`:@@nav.user-settings.tokens:Personal tokens` },
+          // Below Personal tokens, where Ollama is used (R-UI-284, Q-UI-1981): the public keys of the Ollama servers that sign in as the user.
+          {
+            kind: 'item',
+            route: '/user-settings/ollama-keys',
+            icon: 'vpn_key',
+            label: $localize`:@@nav.user-settings.ollama-keys:Ollama keys`,
+            feature: 'ollama-keys',
+          },
           { kind: 'item', route: '/user-settings/preferences', icon: 'tune', label: $localize`:@@nav.user-settings.preferences:Preferences` },
           { kind: 'item', route: '/user-settings/sessions', icon: 'devices', label: $localize`:@@nav.user-settings.sessions:Sessions` },
           // After Sessions: the accounts at CI providers, sealed to a session (R-UI-280).
@@ -353,11 +362,17 @@ export class Navigation {
   private readonly context = inject(ProjectContext);
   private readonly malware = inject(MalwareSwitchStore);
   private readonly ciAccounts = inject(CiAccountsOffer);
+  private readonly ollamaKeys = inject(OllamaKeysOffer);
 
   constructor() {
     // Connected accounts (R-UI-280) are offered by the server's rule; asked once a user is signed in.
     effect(() => {
-      if (this.session.authenticated() && this.session.whoami()?.principal.kind === 'user') untracked(() => void this.ciAccounts.load());
+      if (this.session.authenticated() && this.session.whoami()?.principal.kind === 'user') {
+        untracked(() => {
+          void this.ciAccounts.load();
+          void this.ollamaKeys.load();
+        });
+      }
     });
     // The one entry that depends on the installation (Settings › Malware scanning) asks once the caller could see it.
     effect(() => {
@@ -374,11 +389,13 @@ export class Navigation {
     const capabilities = this.session.capabilities();
     const malware = this.malware.enabled();
     const ciAccounts = this.ciAccounts.offered();
+    const ollamaKeys = this.ollamaKeys.offered();
     const delegate = this.session.ciDelegations().length > 0;
     const allowed = (i: Pick<NavItem, 'capability' | 'feature' | 'role'>) =>
       (!i.capability || capabilities.includes(i.capability)) &&
       (i.feature !== 'malware' || malware) &&
       (i.feature !== 'ci-accounts' || ciAccounts) &&
+      (i.feature !== 'ollama-keys' || ollamaKeys) &&
       (i.feature !== 'ci-delegations' || delegate) &&
       (!i.role || this.session.hasRole(i.role));
     const entries = (list: readonly NavEntry[]): NavEntry[] =>

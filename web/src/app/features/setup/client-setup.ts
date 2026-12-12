@@ -83,6 +83,9 @@ type Step = 'configure' | 'install' | 'publish' | 'verify';
  * here only, is never put into a service, the URL or browser storage, and is gone when the route is left; it is checked for its
  * prefix, length and CRC-32 locally and sent nowhere. A token created on the page is shown once and kept the same way.
  */
+/** The formats whose clients read a registry only at the root of a host: a repository's address is its bound host. */
+const HOST_ROOT_FORMATS: ReadonlySet<string> = new Set(['terraform', 'ollama']);
+
 @Component({
   selector: 'quader-client-setup',
   imports: [Busy, Loading, 
@@ -142,6 +145,11 @@ export class ClientSetupPage {
     return project && key ? repoRef(project, key) : null;
   });
   protected readonly anonymous = computed(() => this.session.state() === 'anonymous');
+  /**
+   * Whether the repository's client sends no token but signs with a key the user registers (Ollama, formats/ollama.md R-OLL-019): the
+   * credential row then says where the key is registered, and offers no token.
+   */
+  protected readonly signsWithKey = computed(() => !!this.ref() && this.formatName() === 'ollama');
   /**
    * A system repository of the project `upstream` that answers no client now (`scanner-trivy`; `clamav` while ClamAV definition
    * updates is off): Quader's own work reads through it and every client's request is answered as for a repository that does not
@@ -334,12 +342,13 @@ export class ClientSetupPage {
   });
 
   /**
-   * The address of the header: the repository's on this installation or the Bastion, `<project>/<repository>` for a class. Terraform
-   * and OpenTofu read a registry only at the root of a host, so a Terraform repository's address on this installation is the host the
-   * endpoint binds to it, as a module address starts with it (formats/terraform.md R-TF-013); without one, its address by path.
+   * The address of the header: the repository's on this installation or the Bastion, `<project>/<repository>` for a class. Terraform,
+   * OpenTofu and Ollama read a registry only at the root of a host, so such a repository's address on this installation is the host the
+   * endpoint binds to it, as a module address or a model's name starts with it (formats/terraform.md R-TF-013, formats/ollama.md
+   * R-OLL-019); without one, its address by path.
    */
   protected readonly addresses = computed<readonly string[]>(() => {
-    const host = this.formatName() === 'terraform' && !this.activeBastion() ? this.repository()?.boundHost : undefined;
+    const host = HOST_ROOT_FORMATS.has(this.formatName() ?? '') && !this.activeBastion() ? this.repository()?.boundHost : undefined;
     if (host) return [host];
     const url = this.ref() ? this.setup()?.registryUrl : this.guide()?.registryUrl;
     return url ? [url] : [];

@@ -103,6 +103,7 @@ import { commitName, refsOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
+import { OllamaModelSections, ollamaModelOf, ollamaPart } from './ollama-model';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -141,7 +142,8 @@ export type VersionTab =
   | 'signatures'
   | 'details'
   | 'changelog'
-  | 'import-log';
+  | 'import-log'
+  | 'model';
 
 /** The content routes of the system repositories, `/api/v1/projects/upstream/repositories/<key>/content/` (R-API-025, Q-UI-898). */
 const SYSTEM_CONTENT = systemRepositoryNames().map((name) => contentPath(name, ''));
@@ -247,6 +249,7 @@ interface TabEntry {
     UsedBy,
     PackageTags,
     VersionLinks,
+    OllamaModelSections,
   ],
   templateUrl: './package-version-view.html',
   styleUrl: './package-version-view.scss',
@@ -414,7 +417,14 @@ export class PackageVersionView {
       d && this.documentation() && ((d.format !== 'ansible' && (d.hasReadme || this.leads())) || roleFacts(d) !== null)
         ? [{ id: 'readme', label: readmeLabel }]
         : [];
+    // An Ollama tag opens on what a person reads of its model, or on the models of its list (formats/ollama.md R-OLL-018).
+    const ollama = this.ollama();
+    const model: TabEntry[] =
+      ollama === null
+        ? []
+        : [{ id: 'model', label: ollama.kind === 'list' ? $localize`:@@pkg.tab.ollama-models:Models` : $localize`:@@pkg.tab.ollama-model:Model` }];
     return [
+      ...model,
       ...(this.docsFirst() ? readme : []),
       ...(gradedFirst ? vulnerabilities : []),
       ...(this.docsAnnounced() || this.providerDocs() !== null
@@ -859,7 +869,13 @@ export class PackageVersionView {
    * A model's facts (R-UI-287, Q-UI-2001): the plain path's four in the facts line, the rest in Details; null for no model and for a
    * reader who may not read its config (R-OCI-048).
    */
-  protected readonly modelFactList = computed(() => (this.isModel() ? modelFactsOf(this.metadata()) : null));
+  protected readonly modelFactList = computed(() => (this.isModel() || this.ollama() !== null ? modelFactsOf(this.metadata()) : null));
+  /** A tag of an Ollama repository: its model or its list, read from its manifest, config and text layers (formats/ollama.md R-OLL-018). */
+  protected readonly ollama = computed(() => (this.format() === 'ollama' ? ollamaModelOf(this.metadata()) : null));
+  /** The tag holds a model whose files the Files tab names, an OCI model's or an Ollama model's. */
+  protected readonly modelFilesNamed = computed(() => this.isModel() || this.ollama()?.kind === 'model');
+  /** The version's file is a manifest document, named as what it is rather than by its tag item's path: an image's, an Ollama tag's. */
+  protected readonly manifestFile = computed(() => this.image() !== null || this.ollama() !== null);
   /** Why a model's facts are not shown: held by a refused download, or for whoever may pull it; null where they are or it is no model. */
   protected readonly modelFactsWithheld = computed((): { held: string | null } | null => {
     if (!this.isModel() || this.metadata()['configs'] !== undefined) return null;
@@ -870,7 +886,9 @@ export class PackageVersionView {
   /** The images of the version: the tag's own, or each platform of an index the repository holds, with its configuration and layers. */
   protected readonly parts = computed<readonly ImagePart[]>(() => {
     const img = this.image();
-    return img ? imageParts(this.metadata(), img.platforms) : [];
+    if (img) return imageParts(this.metadata(), img.platforms);
+    const ollama = ollamaPart(this.ollama());
+    return ollama ? [ollama] : [];
   });
   /** The image of a platform's row, when the repository holds it. */
   protected partOf(digest: string): ImagePart | null {
@@ -1250,14 +1268,14 @@ export class PackageVersionView {
   protected readonly tableCaptionPlatforms = $localize`:@@pkg.image.platforms-caption:Platforms of this image index`;
   protected readonly imageFileColumns = computed<readonly TableColumn[]>(() => [
     // A model's files are named by their paths, which take the room a part's short name does not (R-OCI-049).
-    this.isModel()
+    this.modelFilesNamed()
       ? { id: 'part', label: $localize`:@@pkg.file.model-file:File`, width: '12rem', prefer: true }
       : { id: 'part', label: $localize`:@@pkg.file.part:Part`, width: '6rem' },
     { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true, width: '6rem' },
     ...(this.partsMalwareShown() ? [malwareColumn('file')] : []),
   ]);
   protected imageFilesCaption(platform: string | null): string {
-    if (platform === null && this.isModel()) return $localize`:@@pkg.file.oci-model-caption:Manifest, config and files of the model`;
+    if (platform === null && this.modelFilesNamed()) return $localize`:@@pkg.file.oci-model-caption:Manifest, config and files of the model`;
     return platform === null
       ? $localize`:@@pkg.file.image-caption:Manifest, config and layers of the image`
       : $localize`:@@pkg.file.platform-caption:Manifest, config and layers of ${platform}:platform:`;
@@ -1265,6 +1283,14 @@ export class PackageVersionView {
   protected readonly notFetchedTitle = $localize`:@@pkg.image.not-fetched-title:No client has fetched this platform through Quader yet, so its manifest and its size are not held.`;
   protected readonly neverTitle = $localize`:@@pkg.ver.never-title:No client has downloaded this version through Quader yet.`;
   protected readonly copyImageDigest = $localize`:@@pkg.image.copy-digest:Copy digest`;
+  protected readonly ollamaModelHeading = $localize`:@@pkg.model.heading:Model`;
+  protected readonly ollamaListHeading = $localize`:@@pkg.ollama.list-heading:Model list`;
+  protected readonly ollamaLayersCaption = $localize`:@@pkg.ollama.layers-caption:Layers of this model with their media types and sizes`;
+  protected readonly ollamaLayerColumns: readonly TableColumn[] = [
+    { id: 'layer', label: $localize`:@@pkg.ollama.col.layer:Layer`, width: '12rem' },
+    { id: 'mediaType', label: $localize`:@@pkg.image.media-type:Media type`, prefer: true },
+    { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true, width: '6rem' },
+  ];
   protected readonly tableCaptionFiles = $localize`:@@pkg.file.caption:Files of this version`;
   /** Whether the page may name the repositories (a Bastion that hides them does not, Q-UI-1632): the table of Details and the docs' line. */
   protected readonly repositoriesShown = inject(REPOSITORIES_SHOWN);

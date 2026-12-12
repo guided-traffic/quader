@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -1327,5 +1327,74 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
       ['Branches and tags', 'formerly main'],
       ['Committed', expect.stringContaining('07.11.2026')],
     ]);
+  });
+});
+
+describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
+  const openOllama = (version: string, tab?: string) =>
+    open({ format: 'ollama', version, ...(tab ? { tab } : {}) }, (fake) => ollamaFixture(fake), 'team/llama3.2');
+
+  it('R-OLL-018 a model opens on its tab Model: the template, the parameters as a table and the licence as text, a cut text with its download', async () => {
+    const r = await openOllama('3b');
+    expect(tabLabels(r)[0]).toBe('Model');
+    expect(text(r.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('Model');
+    expect([...r.root.querySelectorAll('quader-ollama-model h2')].map((h) => text(h))).toEqual(['Template', 'Parameters', 'License']);
+    expect(r.root.querySelector('[data-testid="ollama-template"]')!.textContent).toContain('{{ .Prompt }}<|eot_id|>');
+    const params = [...r.root.querySelectorAll('[data-testid="ollama-params"] tbody tr')].map((tr) => [
+      text(tr.querySelector('th')!),
+      [...tr.querySelectorAll('code.param-value')].map((c) => c.textContent),
+    ]);
+    expect(params).toEqual([
+      ['stop', ['<|start_header_id|>', '<|eot_id|>']],
+      ['temperature', ['0.6']],
+    ]);
+    const cut = r.root.querySelector('[data-testid="ollama-text-cut"]')!;
+    expect(text(cut)).toContain('of 7.5 KiB');
+    expect(cut.querySelector('a')!.getAttribute('href')).toBe(
+      `/api/v1/projects/web/repositories/ollama-local/content/team/llama3.2/_blobs/sha256%3A11c${'e'.repeat(61)}`,
+    );
+    // The plain path's four facts beside the size, each with its label (R-UI-287); none of them a hash.
+    expect([...r.root.querySelectorAll('.model-fact')].map((f) => f.getAttribute('title'))).toEqual(['Parameters', 'Quantization', 'Format', 'Architecture']);
+    expect(text(r.root.querySelector('.facts-line')!)).not.toMatch(/[0-9a-f]{12}/);
+    await expectAccessible(r.root);
+  });
+
+  it("R-OLL-018 R-UI-283 Details hold the model's other facts, the manifest's digest with its copy and the layers by role; Files name them", async () => {
+    const r = await openOllama('3b', 'details');
+    const facts = r.root.querySelector('[data-testid="ollama-facts"]')!;
+    expect(facts.closest('[data-detail]')).not.toBeNull();
+    const shown = [...facts.querySelectorAll('dt')].map((dt) => [text(dt), text(dt.nextElementSibling!).replace('content_copy', '').trim()]);
+    expect(shown).toEqual([
+      ['Digest', `sha256:3b${'e'.repeat(62)}`],
+      ['Media type', 'application/vnd.docker.distribution.manifest.v2+json'],
+      ['Capabilities', 'completion, tools'],
+      ['Context size', '131,072'],
+      ['Families', 'llama'],
+      ['Minimum Ollama version', '0.6.2'],
+    ]);
+    const layers = [...r.root.querySelectorAll('[data-testid="ollama-layers"] tbody tr')].map((tr) => text(tr.querySelector('.part-name')!));
+    expect(layers).toEqual(['Weights (GGUF)', 'Chat template', 'License', 'Parameters']);
+
+    const files = await openOllama('3b', 'files');
+    expect(text(files.root.querySelector('.version-files .file-path')!)).toBe('Manifest');
+    expect([...files.root.querySelectorAll('.image-files tbody tr .part-name')].map((n) => text(n))).toEqual([
+      'Config',
+      'Weights (GGUF)',
+      'Chat template',
+      'License',
+      'Parameters',
+    ]);
+    expect(text(files.root.querySelector('.image-files')!)).not.toMatch(/[0-9a-f]{12}/);
+    await expectAccessible(files.root);
+  });
+
+  it("R-OLL-018 a list's tab Models names its models by runner and format, each digest behind its checksums button", async () => {
+    const r = await openOllama('multi');
+    expect(tabLabels(r)[0]).toBe('Models');
+    const rows = [...r.root.querySelectorAll('[data-testid="ollama-children"] tbody tr')];
+    expect(rows.map((tr) => text(tr.querySelector('th span')!))).toEqual(['llamacpp, GGUF', 'mlx, SAFETENSORS']);
+    expect(rows[0]!.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of llamacpp, GGUF');
+    expect(text(r.root.querySelector('[data-testid="ollama-children"]')!)).not.toMatch(/[0-9a-f]{12}/);
+    await expectAccessible(r.root);
   });
 });

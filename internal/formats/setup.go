@@ -202,6 +202,11 @@ type SetupData struct {
 	// default. "" when no host of the endpoint is bound to the repository, in a guide that names no repository and for a Bastion. A
 	// client that finds its registry at the root of a host reads it there (formats/terraform.md R-TF-012).
 	BoundHost string
+	// BoundHostPrivate is true when BoundHost resolves, on the server, to an address that is not public (loopback, a private or a
+	// link-local range, shared address space): Ollama reads a model's files from such a host only through a proxy (formats/ollama.md
+	// R-OLL-019, H-3110). The API resolves the host only for a format whose templates or guide name this field; false otherwise and
+	// when the name does not resolve.
+	BoundHostPrivate bool
 }
 
 // HostVariable is the name of the environment variable a client reads the token of a host from, in the form Terraform and OpenTofu

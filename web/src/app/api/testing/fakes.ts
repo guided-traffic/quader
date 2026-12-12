@@ -70,6 +70,7 @@ import { provideDebFakes } from './fakes-deb';
 // <<< T17 deb
 // >>> TF-5 terraform
 import { provideTerraformFakes } from './fakes-terraform';
+import { provideOllamaFakes } from './fakes-ollama';
 // <<< TF-5 terraform
 // >>> T-22 search
 import { provideSearchFakes } from './fakes-search';
@@ -651,6 +652,7 @@ export function provideFakeApis(): Provider[] {
     // <<< T17 deb
     // >>> TF-5 terraform
     ...provideTerraformFakes(),
+    ...provideOllamaFakes(),
     // <<< TF-5 terraform
     // >>> T-22 search
     ...provideSearchFakes(),

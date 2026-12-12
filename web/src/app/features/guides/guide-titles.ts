@@ -120,8 +120,9 @@ function guideTitles(): Readonly<Record<string, string>> {
     // ollama
     'ollama.what': $localize`:@@guide.title.ollama.what:What this repository is`,
     'ollama.configure': $localize`:@@guide.title.ollama.configure:Name the registry's host in a model's name`,
-    'ollama.authenticate': $localize`:@@guide.title.ollama.authenticate:Sign in with Ollama`,
+    'ollama.authenticate': $localize`:@@guide.title.ollama.authenticate:Register the Ollama server's key`,
     'ollama.install': $localize`:@@guide.title.ollama.install:Pull a model`,
+    'ollama.publish': $localize`:@@guide.title.ollama.publish:Push a model`,
     'ollama.troubleshooting': $localize`:@@guide.title.ollama.troubleshooting:Troubleshooting`,
   };
 }

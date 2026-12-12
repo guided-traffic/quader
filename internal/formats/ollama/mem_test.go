@@ -35,6 +35,8 @@ type twin struct {
 	// deleted are the events ollama.manifest.deleted, tombstones the marks a replay wrote (R-OLL-020).
 	deleted    []rows.ManifestDeleted
 	tombstones map[mkey]bool
+	// fileVersions are the version IDs StoredFile was asked by.
+	fileVersions []int64
 }
 
 type mkey struct {
@@ -213,6 +215,71 @@ func (t *twin) StoredTags(ctx context.Context, _ int64, name string, limit int) 
 		out = append(out, vs[i].Version)
 	}
 	return out, nil
+}
+
+// VersionSizes reads each name's versions from the bound host, the manifest each tag's item holds from the rows, and adds the children's
+// rows of a list, as the PostgreSQL port's statement does.
+func (t *twin) VersionSizes(ctx context.Context, versionIDs []int64) (map[int64]int64, error) {
+	out := map[int64]int64{}
+	if t.host == nil {
+		return out, nil
+	}
+	t.mu.Lock()
+	names := map[string]bool{}
+	for k := range t.manifests {
+		names[k.name] = true
+	}
+	t.mu.Unlock()
+	for name := range names {
+		vs, _, err := t.host.Packages().Versions(ctx, t.host.Ref(), name)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range vs {
+			if !slices.Contains(versionIDs, int64(v.ID)) {
+				continue
+			}
+			it, ok, err := t.host.Items().Stat(ctx, t.host.Ref(), formats.Path{Path: TagPath(name, v.Version)})
+			if err != nil || !ok || len(it.Digests.SHA256) != 32 {
+				return nil, err
+			}
+			t.mu.Lock()
+			m, found := t.manifests[mkey{name, [32]byte(it.Digests.SHA256)}]
+			if found {
+				n := m.Size + m.ContentSize
+				for _, r := range t.refs[mkey{name, m.Digest}] {
+					if c, ok := t.manifests[mkey{name, r.Target}]; ok && r.Kind == "child" {
+						n += c.Size + c.ContentSize
+					}
+				}
+				out[int64(v.ID)] = n
+			}
+			t.mu.Unlock()
+		}
+	}
+	return out, nil
+}
+
+// StoredFile reads a live item of the bound host, as the PostgreSQL port reads the items table. It
+// records the version IDs it is asked by, which the view's tests compare with the version's.
+func (t *twin) StoredFile(ctx context.Context, versionID int64, path string, max int64) ([]byte, int64, bool, error) {
+	t.mu.Lock()
+	t.fileVersions = append(t.fileVersions, versionID)
+	t.mu.Unlock()
+	if t.host == nil {
+		return nil, 0, false, nil
+	}
+	it, ok, err := t.host.Items().Stat(ctx, t.host.Ref(), formats.Path{Path: path})
+	if err != nil || !ok || it.Folder {
+		return nil, 0, false, err
+	}
+	rc, err := t.host.Items().Open(ctx, it)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	defer func() { _ = rc.Close() }()
+	body, err := io.ReadAll(io.LimitReader(rc, min(max, it.Size)))
+	return body, it.Size, err == nil, err
 }
 
 // rowsOf are the digests of the manifest rows of a name, sorted.

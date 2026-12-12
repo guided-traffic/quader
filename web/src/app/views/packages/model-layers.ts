@@ -71,9 +71,42 @@ function kitRole(kind: string): string | null {
   return null;
 }
 
+/** An Ollama model's layers (formats/ollama.md R-OLL-004, R-OLL-018): `application/vnd.ollama.image.<role>`. */
+const OLLAMA = 'application/vnd.ollama.image.';
+
+function ollamaRole(role: string): string | null {
+  switch (role) {
+    case 'model':
+      return $localize`:@@pkg.model.role.gguf:Weights (GGUF)`;
+    case 'tensor':
+      return $localize`:@@pkg.model.role.tensor:Tensor`;
+    case 'projector':
+      return $localize`:@@pkg.model.role.mmproj:Multimodal projector`;
+    case 'adapter':
+      return $localize`:@@pkg.model.role.adapter:Adapter`;
+    case 'embed':
+      return $localize`:@@pkg.model.role.embed:Embedding model`;
+    case 'draft':
+      return $localize`:@@pkg.model.role.draft:Draft model`;
+    case 'template':
+    case 'prompt':
+      return $localize`:@@pkg.model.role.chat-template:Chat template`;
+    case 'system':
+      return $localize`:@@pkg.model.role.system:System prompt`;
+    case 'params':
+      return $localize`:@@pkg.model.role.params:Parameters`;
+    case 'messages':
+      return $localize`:@@pkg.model.role.messages:Messages`;
+    case 'license':
+      return $localize`:@@pkg.model.role.license:License`;
+  }
+  return null;
+}
+
 /** The role a model's layer plays by its media type; null for a type no model packaging names. */
 export function layerRole(mediaType: string): string | null {
   const t = mediaType.toLowerCase();
+  if (t.startsWith(OLLAMA)) return ollamaRole(t.slice(OLLAMA.length));
   if (t.startsWith(DOCKER)) return dockerRole(t.slice(DOCKER.length));
   const mp = MODELPACK.exec(t);
   if (mp) return modelPackRole(mp[1]!);

@@ -8,8 +8,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
-// View is the format's part of the package screens: a version is a tag. The facts a model's config names, its size and its family, join
-// with the screens' package (R-OLL-018).
+// View is the format's part of the package screens: a version is a tag, and its page shows the model its manifest names (R-OLL-018,
+// view_model.go).
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -39,6 +39,38 @@ func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q format
 	return formats.Stored{Versions: tags}, err
 }
 
+var _ formats.ViewSizer = (*Format)(nil)
+
+// ViewSizes implements [formats.ViewSizer]: a tag's file is the manifest document, so the size the screens show for the version is the
+// model's, the manifest with its config and layers, and of a model list its children's as well (R-OLL-018). The manifest names every
+// size, so the size is known whether the layers are stored or not. One read answers for every tag asked for.
+func (*Format) ViewSizes(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion) (map[formats.VersionID]formats.ViewSize, error) {
+	out := make(map[formats.VersionID]formats.ViewSize, len(vs))
+	if len(vs) == 0 {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(vs))
+	asked := make(map[int64]bool, len(vs))
+	for i, v := range vs {
+		ids[i] = int64(v.ID)
+		asked[ids[i]] = true
+	}
+	sizes, err := st.VersionSizes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id, n := range sizes {
+		if asked[id] {
+			out[formats.VersionID(id)] = formats.ViewSize{Bytes: n}
+		}
+	}
+	return out, nil
+}
+
 // Withheld returns the tags of the repositories that name a manifest the journal replay withheld (R-OLL-020): the screens list none of
 // them.
 func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos []string) ([]formats.VersionID, error) {
@@ -60,9 +92,4 @@ func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos 
 // Find has nothing to search beyond the name: a model has no description and no keywords.
 func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
 	return nil, nil
-}
-
-// Describe has nothing beyond the generic rows yet: the facts of a model's config are R-OLL-018's.
-func (viewAdapter) Describe(context.Context, formats.DataPorts, []formats.ViewVersion, formats.ViewFields, func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
-	return map[formats.VersionID]formats.ViewData{}, nil
 }

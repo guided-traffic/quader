@@ -275,14 +275,16 @@ export function verdictText(v: UpstreamVerdict): string | null {
 }
 
 /**
- * The sentence of a verdict that cannot exist for a format (R-CUR-014): why Ansible Galaxy is not checked for vulnerabilities, in the
- * words of every other screen (Q-UI-1244); an OCI image is analysed only once its platforms are stored.
+ * The sentence of a verdict that cannot exist for a format (R-CUR-014): why Ansible Galaxy and an Ollama model are not checked for
+ * vulnerabilities, in the words of every other screen (Q-UI-1244, formats/ollama.md R-OLL-017); an OCI image is analysed only once its
+ * platforms are stored.
  */
 export function notCoveredText(format: string): string {
   const f = format as RemoteFormatName;
   switch (f) {
     // The format's reason, the sentence of the version's page and the repository's content (Q-UI-1244, R-UI-221).
     case 'ansible':
+    case 'ollama':
       return notScannedText(f);
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
@@ -291,7 +293,6 @@ export function notCoveredText(format: string): string {
     case 'nuget':
     case 'terraform':
     case 'huggingface':
-    case 'ollama':
       break;
     default:
       unnamedFormat(f);

@@ -64,6 +64,7 @@ import { AnsibleUploadData, AnsibleUploadDialog } from './ansible-upload-dialog'
 import { NpmUploadData, NpmUploadDialog } from './npm-upload-dialog';
 import { NuGetUploadData, NuGetUploadDialog } from './nuget-upload-dialog';
 import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
+import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
@@ -108,6 +109,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     RemoteUpstream,
     Tooltip,
     FileLinkAct,
+    OllamaRemoteKeyBlock,
     TerraformSigningKeys,
   ],
   // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
@@ -291,6 +293,11 @@ export class RepositoryContent {
     const r = this.repository();
     return r?.format === 'terraform' && r.class === 'local';
   });
+  /**
+   * The upstream of an Ollama remote, whose own key stands on the tab **Details** with where it is added there (formats/ollama.md
+   * R-OLL-011), for a reader who sees the upstream: the one who adds the key there. Null for every other repository and reader.
+   */
+  protected readonly ollamaRemote = computed(() => (this.repository()?.format === 'ollama' ? this.upstream() : null));
   /**
    * The host the endpoint of the page binds to the repository, where clients read it at the root (R-EP-006): the repository's read
    * names it (formats/terraform.md R-TF-013, Q-REPO-533). A Terraform repository without one says so, for its modules and providers are

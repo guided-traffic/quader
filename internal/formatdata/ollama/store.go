@@ -11,6 +11,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -52,6 +54,13 @@ type Options struct {
 	Notifier Notifier
 	// Log receives what the read of the set in the background logs; nil discards it.
 	Log *slog.Logger
+	// Blobs reads the stored content the package view shows of a model (R-OLL-018); nil: the view reads none.
+	Blobs BlobReader
+}
+
+// BlobReader opens a stored blob, verified as it is read whole.
+type BlobReader interface {
+	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
 }
 
 // Store implements the data port of the format.
@@ -217,6 +226,45 @@ func (s *Store) StoredTags(ctx context.Context, repoID int64, name string, limit
 		return err
 	})
 	return out, err
+}
+
+// VersionSizes implements the port.
+func (s *Store) VersionSizes(ctx context.Context, versionIDs []int64) (map[int64]int64, error) {
+	out := make(map[int64]int64, len(versionIDs))
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		got, err := qs.OllamaVersionSizes(ctx, versionIDs)
+		for _, r := range got {
+			out[r.VersionID] = r.Bytes
+		}
+		return err
+	})
+	return out, err
+}
+
+// StoredFile implements the port: at most max bytes of the live file at path in the repository of the version, and its whole size; found
+// is false where the repository holds none, or no blob reader is bound.
+func (s *Store) StoredFile(ctx context.Context, versionID int64, path string, max int64) (body []byte, size int64, found bool, err error) {
+	if s.o.Blobs == nil {
+		return nil, 0, false, nil
+	}
+	var got []q.OllamaStoredFileRow
+	err = s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		got, err = qs.OllamaStoredFile(ctx, q.OllamaStoredFileParams{VersionID: versionID, Path: path})
+		return err
+	})
+	if err != nil || len(got) == 0 || len(got[0].BlobSha256) != 32 {
+		return nil, 0, false, err
+	}
+	rc, err := s.o.Blobs.Open(ctx, [32]byte(got[0].BlobSha256), got[0].Size)
+	if err != nil {
+		return nil, 0, false, fmt.Errorf("ollama: open the stored file %s: %w", path, err)
+	}
+	defer func() { _ = rc.Close() }()
+	body, err = io.ReadAll(io.LimitReader(rc, min(max, got[0].Size)))
+	if err != nil {
+		return nil, 0, false, fmt.Errorf("ollama: read the stored file %s: %w", path, err)
+	}
+	return body, got[0].Size, true, nil
 }
 
 // RecordPublished writes package.published of a tag a name was given, with the guards of a first version (audit.PublishGuards: the auto

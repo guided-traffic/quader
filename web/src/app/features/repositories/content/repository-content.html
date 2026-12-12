@@ -92,7 +92,8 @@
 
   @if (view() === 'details') {
     <!-- Details (Q-UI-1067): the further addresses, each with its name above its field (Q-UI-320), the upstream a remote repository
-         caches, the members a virtual one resolves from and the signing keys of a local Terraform repository (R-TF-013). -->
+         caches, the members a virtual one resolves from, an Ollama remote's own key (formats/ollama.md R-OLL-011) and the signing keys of a local
+         Terraform repository (R-TF-013). -->
     @if (hasDetails()) {
       <!-- The tab Details is the repository's details, the place of a key's fingerprint and key ID (R-UI-283, data-detail). -->
       <div class="repository-details" data-detail>
@@ -117,6 +118,9 @@
               }
             </span>
           </p>
+        }
+        @if (ollamaRemote(); as up) {
+          <quader-ollama-remote-key [repository]="ref()" [upstream]="up" />
         }
         @if (terraformKeys()) {
           <quader-terraform-signing-keys [repository]="ref()" [canManage]="managesKeys()" />

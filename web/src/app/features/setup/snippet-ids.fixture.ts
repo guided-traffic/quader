@@ -150,8 +150,9 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'podman.publish',
   ],
   'ollama:ollama': [
-    'ollama.configure.host',
+    'ollama.configure.key',
     'ollama.install',
+    'ollama.publish',
   ],
   'terraform:terraform': [
     'terraform.configure.mirror',

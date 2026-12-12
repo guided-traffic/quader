@@ -347,7 +347,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// The Ollama port keeps the set of model names with a withheld mark as the OCI port does (R-OLL-020); a remote's own key is sealed
 	// with the stored-secret key ring (formats/ollama.md R-OLL-011).
 	ollamaOpts := ollamadata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring, Blobs: ansibleBlobs(blobs),
 		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 		Caches: caches, Log: log.With("component", "ollama-withheld-names"),
 	}

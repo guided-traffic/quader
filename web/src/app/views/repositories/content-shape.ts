@@ -130,6 +130,28 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
     };
   }
   const fetched = $localize`:@@repo.content.fill-remote:It fills as clients fetch through it; Set up client shows how.`;
+  if (format === 'ollama') {
+    // An Ollama repository holds models, and a version is a tag (formats/ollama.md R-OLL-018): the words of an image's tags and the
+    // client's verb Pull, each tag in a row of its own, newest push first (Q-OLL-17).
+    const fill = remote
+      ? $localize`:@@repo.content.ollama.fill-remote:It fills as Ollama pulls models through it; Set up client shows how.`
+      : $localize`:@@repo.content.ollama.fill:Push a model with Ollama; Set up client shows how.`;
+    return {
+      ...contentShapeOf('oci', repositoryClass),
+      itemsLabel: $localize`:@@repo.content.hf.items:Models`,
+      itemLabel: $localize`:@@repo.content.hf.item:Model`,
+      filterLabel: $localize`:@@repo.content.hf.filter:Filter models`,
+      emptyText: remote
+        ? $localize`:@@repo.content.hf.empty:This repository has cached no models yet.`
+        : $localize`:@@repo.content.ollama.empty:This repository holds no models yet.`,
+      fillText: fill,
+      othersFillText: remote ? fill : $localize`:@@repo.content.ollama.fill-others:Members who may push to it fill it with Ollama.`,
+      emptyFilteredText: $localize`:@@repo.content.hf.empty-filtered:No model matches the filter.`,
+      digest: false,
+      notScannedText: notScannedText(format),
+      leadsWithDocumentation: leadsWithDocumentation(format),
+    };
+  }
   if (format === 'huggingface') {
     // A Hugging Face repository is a remote alone, and a version is a commit (formats/huggingface.md R-HF-002).
     return {

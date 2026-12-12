@@ -369,6 +369,10 @@
       <quader-tab [label]="t.label" [count]="t.count ?? null">
         <div class="tab">
           @switch (t.id) {
+            @case ('model') {
+              <!-- What a person reads of an Ollama model, or the models of a list (formats/ollama.md R-OLL-018). -->
+              <quader-ollama-model [metadata]="metadata()" [tagFileUrl]="d.files[0]?.contentUrl ?? null" />
+            }
             @case ('vulnerabilities') {
               @if (activeTab() === 'vulnerabilities') {
                 <!-- The open findings are no snippet of a search engine (R-UI-231). -->
@@ -499,9 +503,9 @@
                              scan's gate or a repository's signature gate refuses offers none, its fact says why (Q-UI-882, R-SIG-074); nor
                              does a file of a system repository or of a disabled one (Q-UI-898, Q-UI-965), whose install panel says why. -->
                         <!-- An image's file is its manifest document: named as what it is, not by the tag item's path (R-OCI-041). -->
-                        @if (image() && offersDownload(f)) {
+                        @if (manifestFile() && offersDownload(f)) {
                           <a class="file-path" [href]="f.contentUrl" download quaderDownload [attr.title]="downloadTitle" i18n="@@pkg.file.manifest">Manifest</a>
-                        } @else if (image()) {
+                        } @else if (manifestFile()) {
                           <span class="file-path" i18n="@@pkg.file.manifest">Manifest</span>
                         } @else if (offersDownload(f)) {
                           <a class="file-path" [href]="f.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ f.path }}</a>
@@ -516,7 +520,7 @@
                              size's line, whole and with its copy action in the card (R-UI-283). -->
                         <span class="secondary file-size"
                           ><span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
-                          >&ngsp;<quader-hash-details [hashes]="[sha256Fact(f.sha256)]" [label]="checksumsOf(image() ? manifestWord : f.path)"
+                          >&ngsp;<quader-hash-details [hashes]="[sha256Fact(f.sha256)]" [label]="checksumsOf(manifestFile() ? manifestWord : f.path)"
                         /></span>
                       </th>
                       @if (malwareShown()) {
@@ -554,7 +558,7 @@
                 @if (part.platform !== null) {
                   <h2 class="image-files-heading" translate="no">{{ part.platform }}</h2>
                 } @else {
-                  @if (isModel()) {
+                  @if (modelFilesNamed()) {
                     <h2 class="image-files-heading" i18n="@@pkg.file.model-content">Content of the model</h2>
                   } @else {
                     <h2 class="image-files-heading" i18n="@@pkg.file.image-content">Content of the image</h2>
@@ -789,6 +793,49 @@
                         <li>{{ m }}</li>
                       }
                     </ul>
+                  }
+                }
+                <!-- An Ollama tag's model or list (formats/ollama.md R-OLL-018): the facts the facts line leaves, the manifest's digest with
+                     its copy action, and each layer's media type and size; a layer's digest behind its checksums button (R-UI-283). -->
+                @if (ollama(); as om) {
+                  <h2>{{ om.kind === 'list' ? ollamaListHeading : ollamaModelHeading }}</h2>
+                  <dl class="facts" data-testid="ollama-facts">
+                    @if (om.manifest; as m) {
+                      <dt i18n="@@pkg.image.digest">Digest</dt>
+                      <dd>
+                        <code translate="no">{{ m.digest }}</code>
+                        <quader-copy-button class="on-line" [value]="m.digest" [label]="copyImageDigest" />
+                      </dd>
+                      <dt i18n="@@pkg.image.media-type">Media type</dt>
+                      <dd translate="no">{{ m.mediaType }}</dd>
+                    }
+                    @if (modelFactList(); as mf) {
+                      @for (f of mf.details; track f.key) {
+                        <dt>{{ f.label }}</dt>
+                        <dd translate="no" [attr.data-testid]="'model-fact-' + f.key">
+                          @if (f.numeric) {
+                            {{ f.value | number }}
+                          } @else {
+                            {{ f.value }}
+                          }
+                        </dd>
+                      }
+                    }
+                  </dl>
+                  @if (parts()[0]; as part) {
+                    <h2 i18n="@@pkg.ollama.layers">Layers</h2>
+                    <quader-data-table data-testid="ollama-layers" [caption]="ollamaLayersCaption" [columns]="ollamaLayerColumns" [empty]="part.layers.length === 0">
+                      @for (l of part.layers; track $index; let i = $index) {
+                        <tr>
+                          <th scope="row"
+                            ><span class="part-name">{{ layerLabel(part, i) }}</span
+                            ><quader-hash-details [hashes]="[digest(l.digest)]" [label]="checksumsOf(layerLabel(part, i))"
+                          /></th>
+                          <td translate="no" class="wrap-name">{{ l.mediaType }}</td>
+                          <td class="num nowrap"><span [attr.title]="l.size + ' B'">{{ size(l.size ?? 0) }}</span></td>
+                        </tr>
+                      }
+                    </quader-data-table>
                   }
                 }
                 @if (image(); as img) {

@@ -32,6 +32,14 @@ type Store interface {
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// StoredTags lists at most limit tags a local repository serves of a name, newest push first; a tag of a withheld manifest is none.
 	StoredTags(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// StoredFile reads at most max bytes of the live file at path in the repository that holds the version, and its whole size; found is
+	// false where the repository holds none. A remote's tags are cache entries and no versions (H-3210). The package view reads a
+	// model's manifest, config and text layers through it when the page is shown (R-OLL-018, Q-OLL-14); it knows the version's ID and the
+	// repository's name, not the repository's ID.
+	StoredFile(ctx context.Context, versionID int64, path string, max int64) (body []byte, size int64, found bool, err error)
+	// VersionSizes answers, for the given version IDs, the bytes of the manifest each tag holds with the config and the layers it names,
+	// and of a model list each child's the same; a version whose tag names no manifest row is absent.
+	VersionSizes(ctx context.Context, versionIDs []int64) (map[int64]int64, error)
 
 	// Deletion and restore (R-OLL-020, Q-OLL-35, delete.go).
 

@@ -30,6 +30,8 @@ const PRESET_SECONDS: Readonly<Record<string, number>> = {
 export interface TokenDraft {
   /** The name of a technical token (R-AUTH-045); empty for every other form. */
   readonly name?: string;
+  /** The public key of an Ollama key (mode `ollama`); empty for every other form. Not secret. */
+  readonly publicKey?: string;
   readonly description: string;
   readonly lifetime: string;
   readonly customDate: string;
@@ -42,13 +44,40 @@ export interface TokenDraft {
 
 /**
  * What the form creates (R-UI-181): a personal token (`token`, a required description), a technical token of a service account
- * (`technical`: its name first, required, then an optional description), or a new secret of a technical token (`secret`: neither,
- * the name is the token's and stays).
+ * (`technical`: its name first, required, then an optional description), a new secret of a technical token (`secret`: neither,
+ * the name is the token's and stays), or an Ollama key (`ollama`, R-UI-284: the server's public key first, then a required
+ * description).
  */
-export type TokenFormMode = 'token' | 'technical' | 'secret';
+export type TokenFormMode = 'token' | 'technical' | 'secret' | 'ollama';
 
-/** The request the form emits: a create of a token, with the name of a technical token in the mode `technical`. */
-export type TokenFormRequest = CreateTokenRequest & { readonly name?: string };
+/**
+ * The request the form emits: a create of a token, with the name of a technical token in the mode `technical` and the public key of
+ * an Ollama server in the mode `ollama`.
+ */
+export type TokenFormRequest = CreateTokenRequest & { readonly name?: string; readonly publicKey?: string };
+
+/** The one algorithm Ollama signs with (identity-and-authentication.md R-AUTH-049). */
+const OLLAMA_KEY = /^ssh-ed25519\s+AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]+={0,2}(?:\s+(.*))?$/;
+
+/**
+ * What is wrong with the line pasted as an Ollama server's public key, or null for a line of `ssh-ed25519 AAAA… [comment]`
+ * (R-UI-284): a key of another algorithm is refused at the field, before the request, as the server would refuse it.
+ */
+export function ollamaKeyProblem(line: string): string | null {
+  const text = line.trim();
+  if (text === '') return $localize`:@@ollama-key.err.empty:Paste the line of the Ollama server's id_ed25519.pub.`;
+  if (OLLAMA_KEY.test(text)) return null;
+  const algorithm = text.split(/\s+/)[0] ?? '';
+  if (/^(ssh-|ecdsa-|sk-)/.test(algorithm)) {
+    return $localize`:@@ollama-key.err.algorithm:This is a key of the type ${algorithm}:algorithm:. Ollama signs with its ed25519 key: paste the line of id_ed25519.pub.`;
+  }
+  return $localize`:@@ollama-key.err.form:Paste the whole line of id_ed25519.pub, which starts with ssh-ed25519 AAAA.`;
+}
+
+/** The comment of a public key's line, which often names the server's user and host; '' for none or a line that is no key. */
+export function ollamaKeyComment(line: string): string {
+  return OLLAMA_KEY.exec(line.trim())?.[1]?.trim() ?? '';
+}
 
 /**
  * The create form of a personal token or of a technical token of a service account (R-UI-029, R-UI-026, R-UI-181): description,
@@ -84,6 +113,30 @@ export type TokenFormRequest = CreateTokenRequest & { readonly name?: string };
           name="description"
           [(value)]="description"
           [error]="fieldError('/description', 'description')"
+        />
+      } @else if (mode() === 'ollama') {
+        <!-- The server's public key, then what it is for, filled with the key's comment (R-UI-284). Nothing of it is secret. -->
+        <quader-text-field
+          width="full"
+          i18n-label="@@ollama-key.field.key"
+          label="Public key"
+          name="publicKey"
+          [value]="publicKey()"
+          (valueChange)="setPublicKey($event)"
+          [required]="true"
+          [error]="fieldError('/publicKey', 'publicKey')"
+          [hint]="ollamaKeyHint"
+        />
+        <quader-text-field
+          width="name"
+          i18n-label="@@token-form.description"
+          label="Description"
+          name="description"
+          [(value)]="description"
+          [required]="true"
+          [error]="fieldError('/description', 'description')"
+          i18n-hint="@@ollama-key.field.description-hint"
+          hint="The server the key belongs to, for example gpu-01. The key's comment fills it."
         />
       } @else if (mode() === 'token') {
         <quader-text-field
@@ -256,7 +309,7 @@ export class TokenForm {
    */
   readonly lifetimeCapped = input(false);
   /** The type of the token this form creates; it decides which endpoints can be offered. */
-  readonly tokenType = input<'pat' | 'sat'>('pat');
+  readonly tokenType = input<'pat' | 'sat' | 'olk'>('pat');
   /** What the form creates: a personal token, a technical token with its name, or a new secret of one (R-UI-181). */
   readonly mode = input<TokenFormMode>('token');
   /** Offers administrator rights: only for the personal token of a caller who holds the administrator role (Q-UI-213). */
@@ -279,6 +332,11 @@ export class TokenForm {
   protected readonly actionList = TOKEN_ACTIONS;
   protected readonly name = signal('');
   protected readonly description = signal('');
+  /** The Ollama server's public key line (mode `ollama`). */
+  protected readonly publicKey = signal('');
+  /** The description the key's comment filled in last: a description the user wrote is never replaced. */
+  private filledDescription = '';
+  protected readonly ollamaKeyHint = $localize`:@@ollama-key.field.key-hint:The line of the Ollama server's key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, ${'C:\\Users\\<username>\\.ollama\\id_ed25519.pub'}:windows: on Windows.`;
   protected readonly lifetime = signal('default');
   protected readonly customDate = signal('');
   protected readonly scopeChoice = signal<TokenScopeChoice>('inherit');
@@ -332,6 +390,7 @@ export class TokenForm {
       if (!d) return;
       untracked(() => {
         this.name.set(d.name ?? '');
+        this.publicKey.set(d.publicKey ?? '');
         this.description.set(d.description);
         this.lifetime.set(d.lifetime);
         this.customDate.set(d.customDate);
@@ -348,9 +407,22 @@ export class TokenForm {
   protected fieldError(pointer: string, key: string): string | null {
     const local = this.localErrors()[key];
     if (local) return local;
+    // A key that is active for a user already is refused at its field (R-UI-284); the answer names nobody.
+    if (key === 'publicKey' && this.failure()?.status === 409) {
+      return $localize`:@@ollama-key.err.taken:This key is registered already. A server's key belongs to one user; remove it there first.`;
+    }
     const server = this.failure()?.fieldErrors.get(pointer);
     if (!server) return null;
     return fieldMessage(server);
+  }
+
+  /** Takes the pasted key; its comment fills the description while the user has written none of their own (R-UI-284). */
+  protected setPublicKey(line: string): void {
+    this.publicKey.set(line);
+    const comment = ollamaKeyComment(line);
+    if (comment === '' || (this.description() !== '' && this.description() !== this.filledDescription)) return;
+    this.description.set(comment);
+    this.filledDescription = comment;
   }
 
   protected toggle(action: TokenAction, on: boolean): void {
@@ -365,6 +437,7 @@ export class TokenForm {
   currentDraft(): TokenDraft {
     return {
       name: this.name(),
+      publicKey: this.publicKey(),
       description: this.description(),
       lifetime: this.lifetime(),
       customDate: this.customDate(),
@@ -382,9 +455,11 @@ export class TokenForm {
     const errors: Record<string, string> = {};
     const description = this.description().trim();
     const name = this.name().trim();
-    if (this.mode() === 'token' && !description) {
+    if ((this.mode() === 'token' || this.mode() === 'ollama') && !description) {
       errors['description'] = $localize`:@@token-form.err.description:Enter a description.`;
     }
+    const keyProblem = this.mode() === 'ollama' ? ollamaKeyProblem(this.publicKey()) : null;
+    if (keyProblem !== null) errors['publicKey'] = keyProblem;
     if (this.mode() === 'technical' && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) {
       errors['name'] = $localize`:@@token-form.err.name:Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.`;
     }
@@ -406,6 +481,7 @@ export class TokenForm {
 
     const request: {
       name?: string;
+      publicKey?: string;
       description: string;
       selfRotatable: boolean;
       ttlSeconds?: number;
@@ -413,6 +489,7 @@ export class TokenForm {
       scope?: CreateTokenRequest['scope'];
     } = { description, selfRotatable: false };
     if (this.mode() === 'technical') request.name = name;
+    if (this.mode() === 'ollama') request.publicKey = this.publicKey().trim();
     if (lifetime === 'never') request.ttlSeconds = 0;
     else if (lifetime === 'custom') request.expiresAt = `${this.customDate()}T23:59:59Z`;
     else if (lifetime in PRESET_SECONDS) request.ttlSeconds = PRESET_SECONDS[lifetime];

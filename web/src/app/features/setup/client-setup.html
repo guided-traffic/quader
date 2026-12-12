@@ -157,6 +157,11 @@
   <!-- The credential in one framed row, a token created in place without leaving the page (R-UI-122). -->
   @if (anonymous()) {
     <p class="credential-line" i18n="@@setup.anonymous">You are not signed in: the snippets hold no credentials.</p>
+  } @else if (signsWithKey()) {
+    <!-- Ollama sends no token: it signs with its server's key, which the user registers once (formats/ollama.md R-OLL-019, R-UI-284). -->
+    <p class="credential-line" data-testid="setup-key-credential">
+      <span i18n="@@setup.cred.ollama-key">Ollama sends no token: it signs with the Ollama server's key, which you register once under <a routerLink="/user-settings/ollama-keys">User settings, Ollama keys</a>.</span>
+    </p>
   } @else if (!ref()) {
     <p class="credential-line">
       <span i18n="@@setup.cred.line-class">The snippets read your token from the variable QUADER_TOKEN.</span>&ngsp;

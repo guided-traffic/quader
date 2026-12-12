@@ -4408,7 +4408,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/ci`, `/ci/test`, `/ci/mappings/new`, `/ci/mappings/{mapping}` (`?issuer=&delegation=`) | CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier ([Q-UI-1860](#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work)) | R-UI-035, [ci-federation.md](ci-federation.md) R-CI-023 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
 | `/guides/{format}/{class}` (`?client=`) | The guide of a class without a repository | R-UI-124 |
-| `/user-settings` (leads to `profile`), `/user-settings/profile`, `/user-settings/tokens`, `/user-settings/preferences`, `/user-settings/sessions`, `/user-settings/connected-accounts`, `/user-settings/usage` | The user settings: profile, personal tokens, preferences, sessions, connected accounts at CI providers, the caller's own usage | R-UI-029, R-UI-280, R-UI-185 |
+| `/user-settings` (leads to `profile`), `/user-settings/profile`, `/user-settings/tokens`, `/user-settings/ollama-keys`, `/user-settings/preferences`, `/user-settings/sessions`, `/user-settings/connected-accounts`, `/user-settings/usage` | The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage | R-UI-029, R-UI-284, R-UI-280, R-UI-185 |
 | `/integrations/webhooks`, `/integrations/webhooks/{key}` | Webhooks (P1, specified, not built) | R-UI-039 |
 | `/admin`, `/admin/dashboard` | The admin area starts at the dashboard for the holder of `settings:read`, else at its first screen the caller may use | R-UI-038 (Q-OPS-175) |
 | `/admin/upstream` (`?q=`) | Upstream registries: the well-known repositories of the project `upstream`, switched on and off | R-UI-187 |
@@ -6043,6 +6043,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
   |---|---|---|
   | **Profile** | `/user-settings/profile` | the avatar, the identity, **Groups**, **System roles** |
   | **Personal tokens** | `/user-settings/tokens` | the caller's tokens, **Create token** |
+  | **Ollama keys** | `/user-settings/ollama-keys` | the public keys of the caller's Ollama servers, **Add Ollama key** (R-UI-284); shown to a user who sees an Ollama repository or has a key |
   | **Preferences** | `/user-settings/preferences` | **Mode**, **Language**, **Time format**, the single-key shortcuts |
   | **Sessions** | `/user-settings/sessions` | the browser sessions, **End all other sessions** |
   | **Connected accounts** | `/user-settings/connected-accounts` | the accounts at CI providers, **Connect**, **Disconnect** (R-UI-280); shown to a user who can write CI mappings or has an account connected |
@@ -14286,8 +14287,14 @@ Acceptance criteria:
 ### R-UI-284 · The user's Ollama keys
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-5 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006 and R-OLL-019; the key
-itself is [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-049.
+Status: **Built** (OL-5 of the Ollama plan): [profile-ollama-keys.ts](../../web/src/app/features/profile/profile-ollama-keys.ts), the
+mode `ollama` of [token-form.ts](../../web/src/app/shared/access/token-form.ts), the entry's offer
+[ollama-keys-offer.ts](../../web/src/app/core/ollama-keys-offer.ts); web unit `profile-ollama-keys.spec.ts`, `ollama-keys-offer.spec.ts`;
+renders `profile-ollama-keys`, `profile-ollama-keys-empty`. The form opens in the page, not in a dialog
+([Q-UI-2003](#q-ui-2003--an-ollama-key-is-added-in-a-form-of-the-page-not-a-dialog)); the entry is shown by the repositories the user
+reads ([Q-UI-2004](#q-ui-2004--the-entry-ollama-keys-is-shown-by-the-repositories-the-user-reads)). Needed by
+[formats/ollama.md](formats/ollama.md) R-OLL-006 and R-OLL-019; the key itself is
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-049.
 
 - **The entry.** User settings get **Ollama keys** at `/user-settings/ollama-keys`, below **Personal tokens**, shown while the
   installation holds a repository of the format `ollama` or the user has a key
@@ -38623,6 +38630,29 @@ Status: **Decided by the development agent on 2026-12-11** — selected from the
 
 **Choice:** (a). **Rationale:** it adds no step for the user of images and gives the user of models a client by its name in the dialog
 that already exists. **Applied in the spec:** R-UI-287; [formats/oci.md](formats/oci.md) R-OCI-050.
+
+### Q-UI-2003 · An Ollama key is added in a form of the page, not a dialog
+
+Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Add Ollama key** opens the form of the personal tokens in a card above the list, its mode `ollama` (chosen) | The token's form, its expiry, its scope and its draft kept across a renewed sign-in, unchanged; the page scrolls as one (R-UI-215) | Not the dialog R-UI-284 first named |
+| (b) A dialog | As R-UI-284 first named it | The scope's permissions make the dialog taller than a narrow window, a second scrollbar inside the page |
+
+**Choice:** (a). Nothing of a key is secret, so the form has no state shown once, which was the dialog's reason elsewhere.
+**Applied in the spec:** R-UI-284.
+
+### Q-UI-2004 · The entry Ollama keys is shown by the repositories the user reads
+
+Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Shown while the user reads an Ollama repository or holds a key in any state, from the lists the API answers (chosen) | No new API; a user who reads no Ollama repository has no use for a key yet | A user who is to push to a repository not yet shared with them finds the page by its address only |
+| (b) A field of the installation's formats in use | Exactly Q-UI-1981's wording | A new API answer that tells every user what the installation holds |
+
+**Choice:** (a). **Applied in the spec:** R-UI-284, the reading of [Q-UI-1981](#q-ui-1981--ollama-keys-are-an-entry-of-the-user-settings-shown-where-ollama-is-used).
 
 ## What this does not cover
 

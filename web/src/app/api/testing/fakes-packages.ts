@@ -98,6 +98,114 @@ function sha(n: number): string {
   return n.toString(16).padStart(64, '0');
 }
 
+/** The Ollama model `team/llama3.2` of a local repository (formats/ollama.md R-OLL-018): the tag `3b` a model, `multi` a list. */
+export const OLLAMA_PACKAGE: PackageSummary = {
+  id: 'pkg_01JBQAOLLAMA',
+  format: 'ollama',
+  name: 'team/llama3.2',
+  description: null,
+  latestVersion: '3b',
+  keywords: [],
+  repositories: ['web/ollama-local'],
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-05T00:00:00.000Z',
+  versionCount: 2,
+  downloadCount: 0,
+};
+
+const OLLAMA_LAYER = 'application/vnd.ollama.image.';
+const ollamaDigest = (n: number): string => 'sha256:' + n.toString(16).padEnd(64, 'e');
+
+/**
+ * A tag of `team/llama3.2` as the view adapter describes it (internal/formats/ollama/view_model.go): the manifest, the config's facts,
+ * the layers by role, the template, the parameters and the licence as text. Its one file is the tag item.
+ */
+function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestSize: number): FakeVersion {
+  const path = `team/llama3.2/_tags/${tag}`;
+  const manifest = metadata['manifest'] as { digest: string };
+  return {
+    packageId: OLLAMA_PACKAGE.id,
+    format: 'ollama',
+    name: OLLAMA_PACKAGE.name,
+    version: tag,
+    prerelease: false,
+    publishedAt: '2026-12-05T00:00:00.000Z',
+    licenses: [],
+    keywords: [],
+    sizeBytes: 2_019_393_798,
+    sizePartial: false,
+    downloadCount: 0,
+    lastDownloadedAt: null,
+    hasReadme: false,
+    metadata,
+    repositories: [{ key: 'web/ollama-local', class: 'local', publishedAt: '2026-12-05T00:00:00.000Z', available: true, badge: false }],
+    files: [
+      {
+        path,
+        sizeBytes: manifestSize,
+        sha256: manifest.digest.replace('sha256:', ''),
+        downloadUrl: `${BASE}/api/v1/projects/web/repositories/ollama-local/content/${path}`,
+        contentUrl: `/api/v1/projects/web/repositories/ollama-local/content/${path}`,
+      },
+    ],
+    readme: null,
+  };
+}
+
+export function ollamaFixture(fake: FakePackagesApi): void {
+  fake.packages.push(OLLAMA_PACKAGE);
+  const blobPath = (d: string) => `team/llama3.2/_blobs/${d}`;
+  const template = ollamaDigest(0x7e3);
+  const license = ollamaDigest(0x11c);
+  fake.versionList.push(
+    ollamaVersion(
+      '3b',
+      {
+        kind: 'model',
+        manifest: { digest: ollamaDigest(0x3b), mediaType: 'application/vnd.docker.distribution.manifest.v2+json', size: 1_024 },
+        config: { digest: ollamaDigest(0xc0f), size: 561 },
+        layers: [
+          { role: 'model', mediaType: `${OLLAMA_LAYER}model`, digest: ollamaDigest(0x90f), size: 2_019_377_376 },
+          { role: 'template', mediaType: `${OLLAMA_LAYER}template`, digest: template, size: 1_429 },
+          { role: 'license', mediaType: `${OLLAMA_LAYER}license`, digest: license, size: 7_712 },
+          { role: 'params', mediaType: `${OLLAMA_LAYER}params`, digest: ollamaDigest(0x9a2), size: 96 },
+        ],
+        modelFacts: [
+          { key: 'parameters', value: '3.2B', plain: true },
+          { key: 'quantization', value: 'Q4_K_M', plain: true },
+          { key: 'format', value: 'gguf', plain: true },
+          { key: 'architecture', value: 'llama', plain: true },
+          { key: 'capabilities', value: 'completion, tools' },
+          { key: 'contextSize', value: '131072' },
+          { key: 'families', value: 'llama' },
+          { key: 'requires', value: '0.6.2' },
+        ],
+        texts: [
+          { role: 'template', text: '<|start_header_id|>user<|end_header_id|>\n\n{{ .Prompt }}<|eot_id|>', size: 1_429, truncated: false, path: blobPath(template) },
+          { role: 'license', text: 'LLAMA 3.2 COMMUNITY LICENSE AGREEMENT', size: 7_712, truncated: true, path: blobPath(license) },
+        ],
+        params: [
+          { key: 'stop', values: ['<|start_header_id|>', '<|eot_id|>'] },
+          { key: 'temperature', values: ['0.6'] },
+        ],
+      },
+      1_024,
+    ),
+    ollamaVersion(
+      'multi',
+      {
+        kind: 'list',
+        manifest: { digest: ollamaDigest(0x1157), mediaType: 'application/vnd.ollama.manifest.list.v2+json', size: 512 },
+        children: [
+          { digest: ollamaDigest(0xc1), mediaType: 'application/vnd.docker.distribution.manifest.v2+json', runner: 'llamacpp', format: 'gguf' },
+          { digest: ollamaDigest(0xc2), mediaType: 'application/vnd.docker.distribution.manifest.v2+json', runner: 'mlx', format: 'safetensors' },
+        ],
+      },
+      512,
+    ),
+  );
+}
+
 function version(
   id: string,
   name: string,

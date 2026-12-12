@@ -1173,6 +1173,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
 			RequiresAuth: requiresAuth, Bastion: bastion, BoundHost: boundHost,
+			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
 		},
 		Package: values["package"], Version: values["version"], DisplayName: values["displayName"], Kind: setupKind(templates, values["kind"]),
 		Scope: scopeName, MayPublish: mayPublish, File: file,

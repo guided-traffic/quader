@@ -429,7 +429,8 @@ Status: **Built** (OL-3): [remotekey.go](../../../internal/formats/ollama/remote
 [formatdata/ollama/remote.go](../../../internal/formatdata/ollama/remote.go) (migration `00242_ollama_remote_keys.sql`),
 [ollama_remote_key.go](../../../internal/api/v1/ollama_remote_key.go) (`GET …/repositories/{repoKey}/ollama/remote-key`), the engine's
 `TokenSigner` (ADR-401); unit `TestR_OLL_011_TheSignedTokenRequest`, `TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey`; integration
-`TestR_OLL_011_TheRemotesOwnKey`. The block on the remote's screen joins with OL-5.
+`TestR_OLL_011_TheRemotesOwnKey`. The block on the remote's tab Details (OL-5):
+[ollama-remote-key.ts](../../../web/src/app/features/repositories/ollama-remote-key.ts); web unit `ollama-remote-key.spec.ts`.
 
 ```mermaid
 sequenceDiagram
@@ -630,7 +631,14 @@ Acceptance criteria:
 ### R-OLL-018 · A model on the package screens
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-5).
+Status: **Built** (OL-5): [view_model.go](../../../internal/formats/ollama/view_model.go) (the version's metadata, read through the
+port's `StoredFile`; the version's size, the model's and not the tag file's, by `ViewSizes` of [view.go](../../../internal/formats/ollama/view.go)),
+[ollama-model.ts](../../../web/src/app/views/packages/ollama-model.ts) and the tab **Model** of
+[package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts), the words of
+[content-shape.ts](../../../web/src/app/views/repositories/content-shape.ts); unit `TestR_OLL_018_AModelsPageReadsItsConfigAndTextLayers`,
+`TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren`; web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
+`package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags are not listed on the package screens yet
+([H-3210](#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)).
 
 A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
 R-UI-283).
@@ -645,6 +653,9 @@ R-UI-283).
 - The facts are the version's `metadata.modelFacts` (R-UI-287), read from the config blob (at most 64 KiB) when the page is shown, and the
   sections from the text layers (each shown up to 256 KiB, a longer one says so and links its download), through the blob store
   (Q-OLL-14); nothing of them is stored in a table.
+- A tag whose manifest a restore's replay withholds (R-OLL-020) has no page: the screens list it nowhere. The read of the page's files
+  (`OllamaStoredFile`) refuses what the serve check refuses as well: an item that holds a withheld manifest, and a blob of a name with a
+  mark that no manifest without a mark names.
 - A model of a remote shows the same once its manifest is stored; before that, the catalogue's lookup (R-OLL-016).
 
 Acceptance criteria:
@@ -655,7 +666,12 @@ Acceptance criteria:
 ### R-OLL-019 · Client setup: the snippets and the guide
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-5).
+Status: **Built** (OL-5): [setup.go](../../../internal/formats/ollama/setup.go) and [guide/](../../../internal/formats/ollama/guide/),
+the server's answer whether a bound host is private in [bound_host.go](../../../internal/api/v1/bound_host.go)
+([Q-OLL-45](#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks)); unit `TestR_OLL_019_TheSetupOfABoundHost`,
+`TestR_OLL_019_WhetherABoundHostIsPrivate`; renders `setup-ollama-local` (unbound, bound, the guide), `setup-ollama-remote`; the manual's
+[ollama.md](../../manual/formats/ollama.md) with the shot `setup-ollama`. The private case is rendered by the unit test's snippets, not
+in the profile, whose hosts are not bound.
 
 The setup screen of a repository (R-UI's setup, `formats.Setup`) shows, with the bound host of the repository filled in:
 
@@ -684,6 +700,8 @@ ollama push ollama.quader.example.com/team/llama3.2:3b
   question to the server, which resolves it.
 - **No bound host.** The screen says that Ollama reaches a repository only through a host bound to it, names the `host_roots` value an
   administrator adds, and shows no command.
+- **No token.** Ollama sends none, so the screen offers none: its credential row says that Ollama signs with the server's key and links
+  **User settings › Ollama keys**; its address is the bound host, as a Terraform repository's is.
 - A remote's screen also shows the remote's public key (R-OLL-011) in its details.
 
 Acceptance criteria:
@@ -1108,6 +1126,18 @@ go with its blob while it never had a manifest item.
 
 **Choice:** (a). **Applied in the spec:** R-OLL-020; [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go).
 
+### Q-OLL-45 · The server resolves a bound host only for a format whose text asks
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s (chosen) | The page says what the client will meet without a question to the user; no other format pays a lookup | The server's resolver may differ from the client's (a split horizon) |
+| (b) The browser decides from the host's name | No lookup | A name says nothing of its address |
+| (c) Always show the proxy's step | Nothing to decide | The plain path of a public installation gains a step it never needs |
+
+**Choice:** (a). A host that does not resolve answers false. **Applied in the spec:** R-OLL-019.
+
 ### Q-OLL-51 · The shadowing check asks a remote for the name's `latest`
 
 Status: **Decided by the development agent** on 2026-12-12, building OL-4 — selected from the options below; it stands until the owner
@@ -1126,6 +1156,15 @@ model of a remote, live from the first virtual repository.
 **Choice:** (a). **Applied in the spec:** R-OLL-015; `UpstreamRequest` of [remote.go](../../../internal/formats/ollama/remote.go).
 
 ## What this does not cover
+
+### H-3210 · A remote's tags are not listed on the package screens
+
+Component: the package screens (R-OLL-018) and the listing they read (`package_version_listing`). Subject: a person browsing what an Ollama
+remote holds. Live. A tag a remote fetched is a cache entry, not a package version; the listing joins the cache entries of OCI remotes
+alone (`oci_remote_tags`, Q-OCI-215), so a remote's models appear in its catalogue and are pulled, but its content list and a model's page
+show none of them. What makes it real: every Ollama remote. Its end is a view of the Ollama remote's tags beside `oci_remote_tags` and
+the statements of the package view that name the format `oci`, which Q-OCI-215 names for a second format whose tags are cache entries, and
+a cache entry read by the statement `OllamaStoredFile`, which reads a repository's own files alone.
 
 ### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
 

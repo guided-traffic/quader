@@ -121,6 +121,24 @@ describe('Set up client', () => {
     expect(address(await at())).not.toBe('tf.example.com:8443');
   });
 
+  it('R-OLL-019 an Ollama repository shows its bound host as its address and names the Ollama keys instead of a token', async () => {
+    const ollama = { ...PACKAGE_FORMAT, name: 'ollama', displayName: 'Ollama', clients: [{ id: 'ollama', displayName: 'Ollama' }] };
+    const r = await open(
+      { project: 'web', key: 'models' },
+      {
+        setup: (get) => {
+          const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+          repos.formatsResult = [...repos.formatsResult, ollama];
+          repos.repositories = [...repos.repositories, { key: 'models', project: 'web', class: 'local', format: 'ollama', boundHost: 'ollama.example.com' } as never];
+        },
+      },
+    );
+    expect(r.root.querySelector<HTMLInputElement>('quader-page-header quader-address-field input')?.value).toBe('ollama.example.com');
+    const line = r.root.querySelector('[data-testid="setup-key-credential"]');
+    expect(line?.querySelector('a')?.getAttribute('href')).toBe('/user-settings/ollama-keys');
+    expect(r.root.querySelector('.credential')).toBeNull();
+  });
+
   it('R-UI-121 the job comes first: Configure, Install and Publish with their snippets, then what the class is, then the rest folded', async () => {
     const r = await open();
     expect(stepHeadings(r)).toEqual(['1Configure', '2Install', '3Publish']);

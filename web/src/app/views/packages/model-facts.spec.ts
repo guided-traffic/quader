@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { settle } from '../../testing/screen';
 import { KindMark } from './kind-mark';
-import { modelFactsOf } from './model-facts';
+import { LABELED_FACTS, modelFactsOf } from './model-facts';
 
 describe('A model is shown as a model (api-and-ui.md R-UI-287)', () => {
   it('R-UI-287 the plain path shows the four facts the format marks plain, in their order; Details the rest', () => {
@@ -48,6 +48,30 @@ describe('A model is shown as a model (api-and-ui.md R-UI-287)', () => {
     // A reader who may not read the config gets no member at all (formats/oci.md R-OCI-048).
     expect(modelFactsOf({ kind: 'model' })).toBeNull();
     expect(modelFactsOf(undefined)).toBeNull();
+  });
+
+  it('R-OLL-018 every key a format lists has its label, the Ollama config facts among them', () => {
+    const f = modelFactsOf({ modelFacts: LABELED_FACTS.map((key) => ({ key, value: 'x' })) })!;
+    expect(f.details.filter((x) => x.label === x.key).map((x) => x.key)).toEqual([]);
+    const ollama = modelFactsOf({
+      modelFacts: [
+        { key: 'parameters', value: '3.2B', plain: true },
+        { key: 'quantization', value: 'Q4_K_M', plain: true },
+        { key: 'format', value: 'gguf', plain: true },
+        { key: 'architecture', value: 'llama', plain: true },
+        { key: 'capabilities', value: 'completion, tools' },
+        { key: 'contextSize', value: '131072' },
+        { key: 'families', value: 'llama' },
+        { key: 'requires', value: '0.6.2' },
+      ],
+    })!;
+    expect(ollama.plain.map((x) => x.value)).toEqual(['3.2B', 'Q4_K_M', 'GGUF', 'llama']);
+    expect(ollama.details.map((x) => [x.label, x.numeric])).toEqual([
+      ['Capabilities', false],
+      ['Context size', true],
+      ['Families', false],
+      ['Minimum Ollama version', false],
+    ]);
   });
 
   it('R-UI-287 at most four facts stand on the plain path', () => {

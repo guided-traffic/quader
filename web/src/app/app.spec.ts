@@ -510,10 +510,12 @@ describe('App shell', () => {
     const sidebar = root.querySelector('aside.sidebar')!;
     expect([...sidebar.querySelectorAll('nav .context-title')].map((t) => t.textContent?.trim())).toEqual(['User settings']);
     const entries = () => [...sidebar.querySelectorAll<HTMLAnchorElement>('nav a.nav-link')];
-    // Connected accounts is offered by the server's rule (R-UI-280): the fakes offer it.
+    // Connected accounts is offered by the server's rule (R-UI-280): the fakes offer it. Ollama keys where the user has a key or sees an
+    // Ollama repository (R-UI-284): the fakes hold a key.
     expect(entries().map((a) => a.querySelector('.nav-label')?.textContent?.trim())).toEqual([
       'Profile',
       'Personal tokens',
+      'Ollama keys',
       'Preferences',
       'Sessions',
       'Connected accounts',
@@ -522,6 +524,7 @@ describe('App shell', () => {
     expect(entries().map((a) => a.getAttribute('href'))).toEqual([
       '/user-settings/profile',
       '/user-settings/tokens',
+      '/user-settings/ollama-keys',
       '/user-settings/preferences',
       '/user-settings/sessions',
       '/user-settings/connected-accounts',
@@ -536,13 +539,13 @@ describe('App shell', () => {
     expect(crumbs()).toEqual(['User settings', 'Profile']);
     // The area's name is a name, not a link, as the admin area's.
     expect(root.querySelector('nav.breadcrumbs li a')).toBeNull();
-    entries()[2]!.click();
+    entries()[3]!.click();
     await settle(fixture);
     expect(TestBed.inject(Router).url).toBe('/user-settings/preferences');
     expect(current()).toEqual(['Preferences']);
     expect(crumbs()).toEqual(['User settings', 'Preferences']);
     // The categories are the side bar's entries: no page of the area has a tab strip.
-    for (const path of ['profile', 'tokens', 'preferences', 'sessions', 'usage']) {
+    for (const path of ['profile', 'tokens', 'ollama-keys', 'preferences', 'sessions', 'usage']) {
       await TestBed.inject(Router).navigateByUrl(`/user-settings/${path}`);
       await settle(fixture);
       expect(root.querySelector('main .tab-nav, main [role="tablist"]')).toBeNull();

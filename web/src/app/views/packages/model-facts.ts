@@ -60,9 +60,39 @@ function label(key: string): string {
       return $localize`:@@pkg.model.fact.vendor:Vendor`;
     case 'created':
       return $localize`:@@pkg.model.fact.created:Created`;
+    // An Ollama model's config (formats/ollama.md R-OLL-018): what the model can do, its families and the Ollama it needs.
+    case 'capabilities':
+      return $localize`:@@pkg.model.fact.capabilities:Capabilities`;
+    case 'families':
+      return $localize`:@@pkg.model.fact.families:Families`;
+    case 'requires':
+      return $localize`:@@pkg.model.fact.requires:Minimum Ollama version`;
   }
   return key;
 }
+
+/** The keys the block names in the reader's words; a key not here is shown as it is (`model-facts.spec.ts` holds the list). */
+export const LABELED_FACTS = [
+  'parameters',
+  'quantization',
+  'format',
+  'architecture',
+  'contextSize',
+  'precision',
+  'inputTypes',
+  'outputTypes',
+  'toolUsage',
+  'reasoning',
+  'languages',
+  'name',
+  'family',
+  'version',
+  'vendor',
+  'created',
+  'capabilities',
+  'families',
+  'requires',
+] as const;
 
 /** The formats of weights written as their makers write them: `gguf` is GGUF. */
 const UPPER_FORMATS = new Set(['gguf', 'dduf', 'onnx', 'ggml']);

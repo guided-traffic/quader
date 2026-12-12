@@ -74,6 +74,9 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 			RequiresAuth: requiresAuth, BoundHost: httpserver.BoundHost(ctx, repoKey),
 		},
 	}
+	if readsPrivacy(nil, f.Guide()) {
+		in.Data.BoundHostPrivate = boundHostPrivate(ctx, resolveBoundHost, in.Data.BoundHost)
+	}
 	if target != nil {
 		in.PublishTarget = *target
 	}

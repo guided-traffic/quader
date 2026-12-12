@@ -254,7 +254,7 @@
     <unit id="nav.context.admin">
       <notes>
         <note category="location">src/app/app.routes.ts:11</note>
-        <note category="location">src/app/core/navigation.ts:173</note>
+        <note category="location">src/app/core/navigation.ts:182</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -264,7 +264,7 @@
     <unit id="nav.section.security-audit">
       <notes>
         <note category="location">src/app/app.routes.ts:12</note>
-        <note category="location">src/app/core/navigation.ts:113</note>
+        <note category="location">src/app/core/navigation.ts:114</note>
       </notes>
       <segment>
         <source>Security audit</source>
@@ -274,7 +274,7 @@
     <unit id="nav.context.user-settings">
       <notes>
         <note category="location">src/app/app.routes.ts:13</note>
-        <note category="location">src/app/core/navigation.ts:149</note>
+        <note category="location">src/app/core/navigation.ts:150</note>
       </notes>
       <segment>
         <source>User settings</source>
@@ -368,7 +368,7 @@
     <unit id="nav.ci-delegations">
       <notes>
         <note category="location">src/app/app.routes.ts:101</note>
-        <note category="location">src/app/core/navigation.ts:105</note>
+        <note category="location">src/app/core/navigation.ts:106</note>
       </notes>
       <segment>
         <source>CI mappings</source>
@@ -378,7 +378,7 @@
     <unit id="nav.guides">
       <notes>
         <note category="location">src/app/app.routes.ts:107</note>
-        <note category="location">src/app/core/navigation.ts:102</note>
+        <note category="location">src/app/core/navigation.ts:103</note>
         <note category="location">src/app/features/search/search-model.ts:116</note>
       </notes>
       <segment>
@@ -3222,7 +3222,7 @@
     </unit>
     <unit id="nav.context.home">
       <notes>
-        <note category="location">src/app/core/navigation.ts:97</note>
+        <note category="location">src/app/core/navigation.ts:98</note>
       </notes>
       <segment>
         <source>Your work</source>
@@ -3231,7 +3231,7 @@
     </unit>
     <unit id="nav.projects">
       <notes>
-        <note category="location">src/app/core/navigation.ts:99</note>
+        <note category="location">src/app/core/navigation.ts:100</note>
         <note category="location">src/app/features/search/search-model.ts:113</note>
       </notes>
       <segment>
@@ -3241,8 +3241,8 @@
     </unit>
     <unit id="nav.repositories">
       <notes>
-        <note category="location">src/app/core/navigation.ts:101</note>
-        <note category="location">src/app/core/navigation.ts:322</note>
+        <note category="location">src/app/core/navigation.ts:102</note>
+        <note category="location">src/app/core/navigation.ts:331</note>
         <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
@@ -3252,7 +3252,7 @@
     </unit>
     <unit id="nav.security-dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:119</note>
+        <note category="location">src/app/core/navigation.ts:120</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -3261,7 +3261,7 @@
     </unit>
     <unit id="nav.security-malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:126</note>
+        <note category="location">src/app/core/navigation.ts:127</note>
       </notes>
       <segment>
         <source>Malware</source>
@@ -3270,7 +3270,7 @@
     </unit>
     <unit id="nav.security-signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:133</note>
+        <note category="location">src/app/core/navigation.ts:134</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3279,8 +3279,8 @@
     </unit>
     <unit id="nav.audit">
       <notes>
-        <note category="location">src/app/core/navigation.ts:137</note>
-        <note category="location">src/app/core/navigation.ts:223</note>
+        <note category="location">src/app/core/navigation.ts:138</note>
+        <note category="location">src/app/core/navigation.ts:232</note>
       </notes>
       <segment>
         <source>Audit log</source>
@@ -3289,7 +3289,7 @@
     </unit>
     <unit id="nav.user-settings.profile">
       <notes>
-        <note category="location">src/app/core/navigation.ts:151</note>
+        <note category="location">src/app/core/navigation.ts:152</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -3298,16 +3298,25 @@
     </unit>
     <unit id="nav.user-settings.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:152</note>
+        <note category="location">src/app/core/navigation.ts:153</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
         <target>Persönliche Token</target>
       </segment>
     </unit>
+    <unit id="nav.user-settings.ollama-keys">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:159</note>
+      </notes>
+      <segment>
+        <source>Ollama keys</source>
+        <target>Ollama-Schlüssel</target>
+      </segment>
+    </unit>
     <unit id="nav.user-settings.preferences">
       <notes>
-        <note category="location">src/app/core/navigation.ts:153</note>
+        <note category="location">src/app/core/navigation.ts:162</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -3316,7 +3325,7 @@
     </unit>
     <unit id="nav.user-settings.sessions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:154</note>
+        <note category="location">src/app/core/navigation.ts:163</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -3325,7 +3334,7 @@
     </unit>
     <unit id="nav.user-settings.connected-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:160</note>
+        <note category="location">src/app/core/navigation.ts:169</note>
       </notes>
       <segment>
         <source>Connected accounts</source>
@@ -3334,7 +3343,7 @@
     </unit>
     <unit id="nav.user-settings.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:163</note>
+        <note category="location">src/app/core/navigation.ts:172</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3343,7 +3352,7 @@
     </unit>
     <unit id="nav.dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:175</note>
+        <note category="location">src/app/core/navigation.ts:184</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -3352,7 +3361,7 @@
     </unit>
     <unit id="nav.upstream">
       <notes>
-        <note category="location">src/app/core/navigation.ts:177</note>
+        <note category="location">src/app/core/navigation.ts:186</note>
       </notes>
       <segment>
         <source>Upstream registries</source>
@@ -3361,7 +3370,7 @@
     </unit>
     <unit id="nav.endpoints">
       <notes>
-        <note category="location">src/app/core/navigation.ts:178</note>
+        <note category="location">src/app/core/navigation.ts:187</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -3370,7 +3379,7 @@
     </unit>
     <unit id="nav.bastions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:180</note>
+        <note category="location">src/app/core/navigation.ts:189</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -3379,7 +3388,7 @@
     </unit>
     <unit id="nav.section.identity">
       <notes>
-        <note category="location">src/app/core/navigation.ts:186</note>
+        <note category="location">src/app/core/navigation.ts:195</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -3388,7 +3397,7 @@
     </unit>
     <unit id="nav.users">
       <notes>
-        <note category="location">src/app/core/navigation.ts:188</note>
+        <note category="location">src/app/core/navigation.ts:197</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -3397,7 +3406,7 @@
     </unit>
     <unit id="nav.groups">
       <notes>
-        <note category="location">src/app/core/navigation.ts:189</note>
+        <note category="location">src/app/core/navigation.ts:198</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -3406,8 +3415,8 @@
     </unit>
     <unit id="nav.service-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:190</note>
-        <note category="location">src/app/core/navigation.ts:308</note>
+        <note category="location">src/app/core/navigation.ts:199</note>
+        <note category="location">src/app/core/navigation.ts:317</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3416,7 +3425,7 @@
     </unit>
     <unit id="nav.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:191</note>
+        <note category="location">src/app/core/navigation.ts:200</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -3425,8 +3434,8 @@
     </unit>
     <unit id="nav.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:194</note>
-        <note category="location">src/app/core/navigation.ts:312</note>
+        <note category="location">src/app/core/navigation.ts:203</note>
+        <note category="location">src/app/core/navigation.ts:321</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3435,7 +3444,7 @@
     </unit>
     <unit id="nav.limits">
       <notes>
-        <note category="location">src/app/core/navigation.ts:195</note>
+        <note category="location">src/app/core/navigation.ts:204</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -3444,8 +3453,8 @@
     </unit>
     <unit id="nav.ci">
       <notes>
-        <note category="location">src/app/core/navigation.ts:198</note>
-        <note category="location">src/app/core/navigation.ts:317</note>
+        <note category="location">src/app/core/navigation.ts:207</note>
+        <note category="location">src/app/core/navigation.ts:326</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3454,7 +3463,7 @@
     </unit>
     <unit id="nav.ci-provisioning">
       <notes>
-        <note category="location">src/app/core/navigation.ts:200</note>
+        <note category="location">src/app/core/navigation.ts:209</note>
       </notes>
       <segment>
         <source>Provisioning pipelines</source>
@@ -3463,7 +3472,7 @@
     </unit>
     <unit id="nav.section.access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:208</note>
+        <note category="location">src/app/core/navigation.ts:217</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3472,8 +3481,8 @@
     </unit>
     <unit id="nav.permissions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:210</note>
-        <note category="location">src/app/core/navigation.ts:305</note>
+        <note category="location">src/app/core/navigation.ts:219</note>
+        <note category="location">src/app/core/navigation.ts:314</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3482,7 +3491,7 @@
     </unit>
     <unit id="nav.explain">
       <notes>
-        <note category="location">src/app/core/navigation.ts:212</note>
+        <note category="location">src/app/core/navigation.ts:221</note>
       </notes>
       <segment>
         <source>Explain access</source>
@@ -3491,7 +3500,7 @@
     </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:213</note>
+        <note category="location">src/app/core/navigation.ts:222</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -3500,7 +3509,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:220</note>
+        <note category="location">src/app/core/navigation.ts:229</note>
       </notes>
       <segment>
         <source>System</source>
@@ -3509,7 +3518,7 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:222</note>
+        <note category="location">src/app/core/navigation.ts:231</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -3518,7 +3527,7 @@
     </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:225</note>
+        <note category="location">src/app/core/navigation.ts:234</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -3527,7 +3536,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:234</note>
+        <note category="location">src/app/core/navigation.ts:243</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3536,7 +3545,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:236</note>
+        <note category="location">src/app/core/navigation.ts:245</note>
       </notes>
       <segment>
         <source>General</source>
@@ -3545,7 +3554,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:237</note>
+        <note category="location">src/app/core/navigation.ts:246</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -3554,7 +3563,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:243</note>
+        <note category="location">src/app/core/navigation.ts:252</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -3563,7 +3572,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:253</note>
+        <note category="location">src/app/core/navigation.ts:262</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -3572,7 +3581,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:257</note>
+        <note category="location">src/app/core/navigation.ts:266</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3581,7 +3590,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:260</note>
+        <note category="location">src/app/core/navigation.ts:269</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -3590,7 +3599,7 @@
     </unit>
     <unit id="nav.settings.property-sets">
       <notes>
-        <note category="location">src/app/core/navigation.ts:266</note>
+        <note category="location">src/app/core/navigation.ts:275</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -3599,7 +3608,7 @@
     </unit>
     <unit id="nav.cleanup">
       <notes>
-        <note category="location">src/app/core/navigation.ts:273</note>
+        <note category="location">src/app/core/navigation.ts:282</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -3608,7 +3617,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:302</note>
+        <note category="location">src/app/core/navigation.ts:311</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3617,7 +3626,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:324</note>
+        <note category="location">src/app/core/navigation.ts:333</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3627,7 +3636,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:330</note>
+        <note category="location">src/app/core/navigation.ts:339</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3636,7 +3645,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:339</note>
+        <note category="location">src/app/core/navigation.ts:348</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3645,7 +3654,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:345</note>
+        <note category="location">src/app/core/navigation.ts:354</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -25090,8 +25099,8 @@
         <note category="location">src/app/features/guides/guide-titles.ts:123</note>
       </notes>
       <segment>
-        <source>Sign in with Ollama</source>
-        <target>Mit Ollama anmelden</target>
+        <source>Register the Ollama server&apos;s key</source>
+        <target>Den Schlüssel des Ollama-Servers registrieren</target>
       </segment>
     </unit>
     <unit id="guide.title.ollama.install">
@@ -25103,9 +25112,18 @@
         <target>Ein Modell ziehen</target>
       </segment>
     </unit>
-    <unit id="guide.title.ollama.troubleshooting">
+    <unit id="guide.title.ollama.publish">
       <notes>
         <note category="location">src/app/features/guides/guide-titles.ts:125</note>
+      </notes>
+      <segment>
+        <source>Push a model</source>
+        <target>Ein Modell pushen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.ollama.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:126</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -33536,6 +33554,263 @@
         <target>Avatar entfernt.</target>
       </segment>
     </unit>
+    <unit id="ollama-key.public-key">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:38</note>
+      </notes>
+      <segment>
+        <source>Public key</source>
+        <target>Öffentlicher Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.copy-public-key">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:38</note>
+      </notes>
+      <segment>
+        <source>Copy public key</source>
+        <target>Öffentlichen Schlüssel kopieren</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.add">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:55,57</note>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:67,68</note>
+      </notes>
+      <segment>
+        <source>Add Ollama key</source>
+        <target>Ollama-Schlüssel hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.show-all">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>Show revoked and expired keys</source>
+        <target>Widerrufene und abgelaufene Schlüssel anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.loading">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:99,100</note>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:154,157</note>
+      </notes>
+      <segment>
+        <source>Loading the Ollama keys.</source>
+        <target>Die Ollama-Schlüssel werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="token-table.soon">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:120,121</note>
+        <note category="location">src/app/shared/access/token-table.ts:140,141</note>
+      </notes>
+      <segment>
+        <source>Expires soon</source>
+        <target>Läuft bald ab</target>
+      </segment>
+    </unit>
+    <unit id="token-table.never">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:124,126</note>
+        <note category="location">src/app/shared/access/token-table.ts:144,146</note>
+      </notes>
+      <segment>
+        <source>Never</source>
+        <target>Nie</target>
+      </segment>
+    </unit>
+    <unit id="token-table.not-used">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:131,133</note>
+        <note category="location">src/app/shared/access/token-table.ts:151,153</note>
+      </notes>
+      <segment>
+        <source>Not used yet</source>
+        <target>Noch nicht verwendet</target>
+      </segment>
+    </unit>
+    <unit id="token-table.revoke">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:138,139</note>
+        <note category="location">src/app/shared/access/token-table.ts:183,184</note>
+      </notes>
+      <segment>
+        <source>Revoke</source>
+        <target>Widerrufen</target>
+      </segment>
+    </unit>
+    <unit id="token-table.state.expired">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:143,144</note>
+        <note category="location">src/app/shared/access/token-table.ts:189,191</note>
+      </notes>
+      <segment>
+        <source>Expired</source>
+        <target>Abgelaufen</target>
+      </segment>
+    </unit>
+    <unit id="token-table.state.revoked">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:146,147</note>
+        <note category="location">src/app/shared/access/token-table.ts:192,194</note>
+      </notes>
+      <segment>
+        <source>Revoked</source>
+        <target>Widerrufen</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.heading">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:166</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:22</note>
+      </notes>
+      <segment>
+        <source>Ollama keys</source>
+        <target>Ollama-Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.intro">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:167</note>
+      </notes>
+      <segment>
+        <source>Ollama signs in to a registry with its server&apos;s key, which a private repository and every push need.</source>
+        <target>Ollama meldet sich bei einer Registry mit dem Schlüssel seines Servers an; ein privates Repository und jeder Push brauchen ihn.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.add-submit">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:168</note>
+      </notes>
+      <segment>
+        <source>Add</source>
+        <target>Hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.empty">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:185</note>
+      </notes>
+      <segment>
+        <source>No Ollama keys yet.</source>
+        <target>Noch keine Ollama-Schlüssel.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.empty-active">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:186</note>
+      </notes>
+      <segment>
+        <source>No active Ollama keys. Revoked and expired ones are shown with the switch above.</source>
+        <target>Keine aktiven Ollama-Schlüssel. Widerrufene und abgelaufene zeigt der Schalter oben.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.col.key">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:189</note>
+      </notes>
+      <segment>
+        <source>Key</source>
+        <target>Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="token-table.scope">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:190</note>
+        <note category="location">src/app/shared/access/token-table.ts:243</note>
+      </notes>
+      <segment>
+        <source>Scope</source>
+        <target>Geltungsbereich</target>
+      </segment>
+    </unit>
+    <unit id="token-table.expires">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:191</note>
+        <note category="location">src/app/shared/access/token-table.ts:247</note>
+      </notes>
+      <segment>
+        <source>Expires</source>
+        <target>Läuft ab</target>
+      </segment>
+    </unit>
+    <unit id="token-table.last-used">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:192</note>
+        <note category="location">src/app/shared/access/token-table.ts:250</note>
+      </notes>
+      <segment>
+        <source>Last used</source>
+        <target>Zuletzt benutzt</target>
+      </segment>
+    </unit>
+    <unit id="token-table.actions">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:193</note>
+        <note category="location">src/app/shared/access/token-table.ts:258</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.draft-restored">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:216</note>
+      </notes>
+      <segment>
+        <source>Your entries were restored. Add the key again.</source>
+        <target>Ihre Eingaben wurden wiederhergestellt. Fügen Sie den Schlüssel erneut hinzu.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.added">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:249</note>
+      </notes>
+      <segment>
+        <source>Ollama key added.</source>
+        <target>Ollama-Schlüssel hinzugefügt.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.revoke-title">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:264</note>
+      </notes>
+      <segment>
+        <source>Revoke this Ollama key?</source>
+        <target>Diesen Ollama-Schlüssel widerrufen?</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.revoke-text">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:266</note>
+      </notes>
+      <segment>
+        <source>The Ollama server of “<ph id="0" equiv="description" disp="description"/>” can no longer pull or push as you. This cannot be undone; the key can be added again.</source>
+        <target>Der Ollama-Server von „<ph id="0" equiv="description" disp="description"/>“ kann nicht mehr als Sie ziehen oder pushen. Das lässt sich nicht rückgängig machen; der Schlüssel kann erneut hinzugefügt werden.</target>
+      </segment>
+    </unit>
+    <unit id="tokens.revoke-confirm">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:268</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:318</note>
+      </notes>
+      <segment>
+        <source>Revoke</source>
+        <target>Widerrufen</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.revoked">
+      <notes>
+        <note category="location">src/app/features/profile/profile-ollama-keys.ts:274</note>
+      </notes>
+      <segment>
+        <source>Ollama key revoked.</source>
+        <target>Ollama-Schlüssel widerrufen.</target>
+      </segment>
+    </unit>
     <unit id="profile.sessions.end-others">
       <notes>
         <note category="location">src/app/features/profile/profile-sessions.ts:25,28</note>
@@ -33908,7 +34183,7 @@
     </unit>
     <unit id="route.profile.preferences.title">
       <notes>
-        <note category="location">src/app/features/profile/user-settings.routes.ts:21</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:27</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -33917,7 +34192,7 @@
     </unit>
     <unit id="route.profile.sessions.title">
       <notes>
-        <note category="location">src/app/features/profile/user-settings.routes.ts:26</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:32</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -33926,7 +34201,7 @@
     </unit>
     <unit id="route.profile.connected-accounts.title">
       <notes>
-        <note category="location">src/app/features/profile/user-settings.routes.ts:31</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:37</note>
       </notes>
       <segment>
         <source>Connected accounts</source>
@@ -33935,7 +34210,7 @@
     </unit>
     <unit id="profile.usage.heading">
       <notes>
-        <note category="location">src/app/features/profile/user-settings.routes.ts:36</note>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:42</note>
         <note category="location">src/app/features/usage/profile-usage.ts:35</note>
       </notes>
       <segment>
@@ -37889,7 +38164,7 @@
     </unit>
     <unit id="repo.content.upstream">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:107,108</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:108,109</note>
       </notes>
       <segment>
         <source>Caches</source>
@@ -37898,7 +38173,7 @@
     </unit>
     <unit id="repo.content.resolves-from">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:113,115</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:114,116</note>
       </notes>
       <segment>
         <source>Resolves from</source>
@@ -37907,7 +38182,7 @@
     </unit>
     <unit id="repo.content.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:126,128</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:130,132</note>
         <note category="location">src/app/views/repositories/repository-items.ts:71,72</note>
       </notes>
       <segment>
@@ -37917,7 +38192,7 @@
     </unit>
     <unit id="repo.content.oci-remote-note3">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:155,157</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:159,161</note>
       </notes>
       <segment>
         <source>Only the tags clients have pulled through this repository are listed here, those it downloaded after a client asked about them, and, in mirror mode, those a pass has fetched.</source>
@@ -37926,7 +38201,7 @@
     </unit>
     <unit id="repo.content.remote-note3">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:157,161</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:161,165</note>
       </notes>
       <segment>
         <source>Only what clients have fetched through this repository is listed here, what it downloaded after a client asked about a version, and, in mirror mode, what a pass has fetched.</source>
@@ -37935,7 +38210,7 @@
     </unit>
     <unit id="files.virtual-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:203,205</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:207,209</note>
       </notes>
       <segment>
         <source>A virtual repository stores only what it generates itself, such as an index; the files of its members are on their pages.</source>
@@ -37944,7 +38219,7 @@
     </unit>
     <unit id="files.raw-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:205,208</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:209,212</note>
       </notes>
       <segment>
         <source>The raw files of the repository, as Quader stores them.</source>
@@ -37953,7 +38228,7 @@
     </unit>
     <unit id="files.delete">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:228,229</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:232,233</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -37962,7 +38237,7 @@
     </unit>
     <unit id="repo.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:238,239</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:242,243</note>
         <note category="location">src/app/features/repositories/repository-detail.html:760,761</note>
         <note category="location">src/app/features/repositories/repository-list.html:271,272</note>
       </notes>
@@ -37973,7 +38248,7 @@
     </unit>
     <unit id="repo.item.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:272,274</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:276,278</note>
       </notes>
       <segment>
         <source>Loading the item.</source>
@@ -37982,7 +38257,7 @@
     </unit>
     <unit id="repo.loading.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:279,281</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:283,285</note>
         <note category="location">src/app/features/repositories/repository-detail.html:123,124</note>
       </notes>
       <segment>
@@ -37992,7 +38267,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:222</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:224</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -38001,7 +38276,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:224</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:226</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -38010,7 +38285,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:226</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:228</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -38019,7 +38294,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:300</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:307</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -38028,7 +38303,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:301</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:308</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -38037,7 +38312,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:381</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:388</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -38046,7 +38321,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:382</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:389</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -38055,7 +38330,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:395</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:402</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -38064,7 +38339,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:505</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:512</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -38073,7 +38348,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:506</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:513</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -38082,7 +38357,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:532</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:539</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -38091,7 +38366,7 @@
     </unit>
     <unit id="files.delete.folder-many">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:620</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:627</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items. They are deleted for good.</source>
@@ -38100,7 +38375,7 @@
     </unit>
     <unit id="files.delete.folder-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:622</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:629</note>
       </notes>
       <segment>
         <source>The folder holds 1 item. It is deleted for good.</source>
@@ -38109,7 +38384,7 @@
     </unit>
     <unit id="files.delete.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:623</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:630</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items. They are deleted for good.</source>
@@ -38118,7 +38393,7 @@
     </unit>
     <unit id="files.delete.file">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:631</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:638</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -38127,7 +38402,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:634</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:641</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -38136,7 +38411,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:636</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:643</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -38145,8 +38420,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:644</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:654</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:651</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:661</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -38155,7 +38430,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:655</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:662</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -43576,6 +43851,69 @@
       <segment>
         <source>Reading the packages again was requested.</source>
         <target>Das Neueinlesen der Pakete wurde angefordert.</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.where-ollama">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:16</note>
+      </notes>
+      <segment>
+        <source>Add it to your account at ollama.com, under Settings, Keys, to pull your private models there.</source>
+        <target>Fügen Sie ihn Ihrem Konto bei ollama.com unter Settings, Keys hinzu, um dort Ihre privaten Modelle zu ziehen.</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.where-hf">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:22</note>
+      </notes>
+      <segment>
+        <source>Hugging Face&apos;s Ollama view does not take this key: the remote reads the Hub&apos;s public models, a private one is not read.</source>
+        <target>Die Ollama-Ansicht von Hugging Face nimmt diesen Schlüssel nicht an: Das Remote-Repository liest die öffentlichen Modelle des Hubs, ein privates wird nicht gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.where-other">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:27</note>
+      </notes>
+      <segment>
+        <source>Add it where the upstream registers Ollama keys, at another Quader under User settings, Ollama keys of the user it pulls as.</source>
+        <target>Fügen Sie ihn dort hinzu, wo der Upstream Ollama-Schlüssel registriert, bei einem anderen Quader unter Benutzer&#xAD;einstellungen, Ollama-Schlüssel des Benutzers, als der es zieht.</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:41,43</note>
+      </notes>
+      <segment>
+        <source>The remote&apos;s Ollama key</source>
+        <target>Der Ollama-Schlüssel des Remote-Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:57,59</note>
+      </notes>
+      <segment>
+        <source>Loading the remote&apos;s key.</source>
+        <target>Der Schlüssel des Remote-Repositorys wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:99</note>
+      </notes>
+      <segment>
+        <source>Copy public key</source>
+        <target>Öffentlichen Schlüssel kopieren</target>
+      </segment>
+    </unit>
+    <unit id="ollama.remote-key.name">
+      <notes>
+        <note category="location">src/app/features/repositories/ollama-remote-key.ts:100</note>
+      </notes>
+      <segment>
+        <source>the remote&apos;s key</source>
+        <target>den Schlüssel des Remote-Repositorys</target>
       </segment>
     </unit>
     <unit id="repo.detail.advanced">
@@ -51263,7 +51601,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:79,80</note>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:162,166</note>
-        <note category="location">src/app/views/packages/package-version-view.html:426,428</note>
+        <note category="location">src/app/views/packages/package-version-view.html:430,432</note>
       </notes>
       <segment>
         <source>This version has no README to show.</source>
@@ -51418,7 +51756,7 @@
     <unit id="pkg.meta.dependencies">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:175</note>
-        <note category="location">src/app/views/packages/package-version-view.html:710,711</note>
+        <note category="location">src/app/views/packages/package-version-view.html:714,715</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -52356,7 +52694,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered.oci">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:288</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:290</note>
       </notes>
       <segment>
         <source>An image is analysed for vulnerabilities once its platforms are stored.</source>
@@ -52365,7 +52703,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:299</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:300</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -52374,7 +52712,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:346</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:347</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -52383,7 +52721,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:347</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:348</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -52392,7 +52730,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:366</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:367</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -52401,7 +52739,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:367</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:368</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -52410,7 +52748,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:369</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:370</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -52419,7 +52757,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:372</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:373</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -52428,7 +52766,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:373</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:374</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -52437,7 +52775,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:376</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:377</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -52446,7 +52784,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:377</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:378</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -52455,7 +52793,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:379</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:380</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>
@@ -64373,16 +64711,25 @@
     </unit>
     <unit id="setup.anonymous">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:159,161</note>
+        <note category="location">src/app/features/setup/client-setup.html:159,160</note>
       </notes>
       <segment>
         <source>You are not signed in: the snippets hold no credentials.</source>
         <target>Sie sind nicht angemeldet: Die Snippets enthalten keine Zugangsdaten.</target>
       </segment>
     </unit>
+    <unit id="setup.cred.ollama-key">
+      <notes>
+        <note category="location">src/app/features/setup/client-setup.html:163,164</note>
+      </notes>
+      <segment>
+        <source>Ollama sends no token: it signs with the Ollama server&apos;s key, which you register once under <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/user-settings/ollama-keys&quot;&gt;" dispEnd="&lt;/a&gt;">User settings, Ollama keys</pc>.</source>
+        <target>Ollama sendet kein Token: Es signiert mit dem Schlüssel des Ollama-Servers, den Sie einmal unter <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/user-settings/ollama-keys&quot;&gt;" dispEnd="&lt;/a&gt;">Benutzer&#xAD;einstellungen, Ollama-Schlüssel</pc> registrieren.</target>
+      </segment>
+    </unit>
     <unit id="setup.cred.line-class">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:162,163</note>
+        <note category="location">src/app/features/setup/client-setup.html:167,168</note>
       </notes>
       <segment>
         <source>The snippets read your token from the variable QUADER_TOKEN.</source>
@@ -64391,7 +64738,7 @@
     </unit>
     <unit id="setup.class.placeholders">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:163,165</note>
+        <note category="location">src/app/features/setup/client-setup.html:168,170</note>
       </notes>
       <segment>
         <source>The addresses show &lt;project&gt; and &lt;repository&gt; where the project and the key of your repository go.</source>
@@ -64400,7 +64747,7 @@
     </unit>
     <unit id="setup.cred.token">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:170,171</note>
+        <note category="location">src/app/features/setup/client-setup.html:175,176</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -64409,7 +64756,7 @@
     </unit>
     <unit id="setup.cred.line-paste">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:172,174</note>
+        <note category="location">src/app/features/setup/client-setup.html:177,179</note>
       </notes>
       <segment>
         <source>The snippets hold the token you paste under More options.</source>
@@ -64418,7 +64765,7 @@
     </unit>
     <unit id="setup.cred.line-env">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:174,175</note>
+        <note category="location">src/app/features/setup/client-setup.html:179,180</note>
       </notes>
       <segment>
         <source>The snippets read it from <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc>.</pc></source>
@@ -64427,7 +64774,7 @@
     </unit>
     <unit id="setup.token.create">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:180,181</note>
+        <note category="location">src/app/features/setup/client-setup.html:185,186</note>
       </notes>
       <segment>
         <source> Create a token </source>
@@ -64436,7 +64783,7 @@
     </unit>
     <unit id="setup.token.with-publish">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:185,187</note>
+        <note category="location">src/app/features/setup/client-setup.html:190,192</note>
       </notes>
       <segment>
         <source>It may also publish</source>
@@ -64445,7 +64792,7 @@
     </unit>
     <unit id="setup.token.once">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:197,198</note>
+        <note category="location">src/app/features/setup/client-setup.html:202,203</note>
       </notes>
       <segment>
         <source>This token is shown once.</source>
@@ -64454,7 +64801,7 @@
     </unit>
     <unit id="setup.token.scope-publish">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:199,200</note>
+        <note category="location">src/app/features/setup/client-setup.html:204,205</note>
       </notes>
       <segment>
         <source>It may read this repository and publish to <ph id="0" equiv="INTERPOLATION" disp="{{ publishTarget() }}"/>.</source>
@@ -64463,7 +64810,7 @@
     </unit>
     <unit id="setup.token.scope-read">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:201,204</note>
+        <note category="location">src/app/features/setup/client-setup.html:206,209</note>
       </notes>
       <segment>
         <source>It may read this repository.</source>
@@ -64472,7 +64819,7 @@
     </unit>
     <unit id="setup.token.read-how">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:205,206</note>
+        <note category="location">src/app/features/setup/client-setup.html:210,211</note>
       </notes>
       <segment>
         <source>Run this, paste the token, press Enter. The shell keeps it out of its history.</source>
@@ -64481,7 +64828,7 @@
     </unit>
     <unit id="setup.token.read-ci">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:207,208</note>
+        <note category="location">src/app/features/setup/client-setup.html:212,213</note>
       </notes>
       <segment>
         <source>In CI: a masked variable named <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc>.</pc></source>
@@ -64490,7 +64837,7 @@
     </unit>
     <unit id="setup.pending-token">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:220</note>
+        <note category="location">src/app/features/setup/client-setup.html:225</note>
       </notes>
       <segment>
         <source>Until a token is pasted, the snippets show this placeholder where it will go:</source>
@@ -64499,8 +64846,8 @@
     </unit>
     <unit id="setup.gate">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:231,234</note>
-        <note category="location">src/app/features/setup/client-setup.html:238,239</note>
+        <note category="location">src/app/features/setup/client-setup.html:236,239</note>
+        <note category="location">src/app/features/setup/client-setup.html:243,244</note>
       </notes>
       <segment>
         <source>This repository serves only artifacts with a verified signature.</source>
@@ -64509,7 +64856,7 @@
     </unit>
     <unit id="setup.gate.any">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:240,241</note>
+        <note category="location">src/app/features/setup/client-setup.html:245,246</note>
       </notes>
       <segment>
         <source>Any trust anchor of the repository counts.</source>
@@ -64518,7 +64865,7 @@
     </unit>
     <unit id="setup.gate.anchors">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:242</note>
+        <note category="location">src/app/features/setup/client-setup.html:247</note>
       </notes>
       <segment>
         <source>Accepted trust anchors:</source>
@@ -64527,7 +64874,7 @@
     </unit>
     <unit id="setup.publish.no-target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:253,256</note>
+        <note category="location">src/app/features/setup/client-setup.html:258,261</note>
       </notes>
       <segment>
         <source> This virtual repository has no default deployment target, so there is nothing to publish to through it. Publish to one of its local repositories instead. </source>
@@ -64536,7 +64883,7 @@
     </unit>
     <unit id="setup.publish.members">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:257,260</note>
+        <note category="location">src/app/features/setup/client-setup.html:262,265</note>
       </notes>
       <segment>
         <source>Open the repository&apos;s settings to see its members</source>
@@ -64545,7 +64892,7 @@
     </unit>
     <unit id="setup.loading.client">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:262,265</note>
+        <note category="location">src/app/features/setup/client-setup.html:267,270</note>
       </notes>
       <segment>
         <source>Loading the client setup.</source>
@@ -64554,7 +64901,7 @@
     </unit>
     <unit id="setup.bastion.no-guide">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:268,270</note>
+        <note category="location">src/app/features/setup/client-setup.html:273,275</note>
       </notes>
       <segment>
         <source>The explanation describes this installation. Choose This installation under Install from to read it.</source>
@@ -64563,7 +64910,7 @@
     </unit>
     <unit id="setup.guide.heading">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:271,272</note>
+        <note category="location">src/app/features/setup/client-setup.html:276,277</note>
       </notes>
       <segment>
         <source>Guide</source>
@@ -64572,7 +64919,7 @@
     </unit>
     <unit id="setup.heading">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:130</note>
+        <note category="location">src/app/features/setup/client-setup.ts:133</note>
       </notes>
       <segment>
         <source>Set up client</source>
@@ -64581,7 +64928,7 @@
     </unit>
     <unit id="setup.more">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:131</note>
+        <note category="location">src/app/features/setup/client-setup.ts:134</note>
       </notes>
       <segment>
         <source>More options</source>
@@ -64590,7 +64937,7 @@
     </unit>
     <unit id="setup.copy-token">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:134</note>
+        <note category="location">src/app/features/setup/client-setup.ts:137</note>
       </notes>
       <segment>
         <source>Copy token</source>
@@ -64599,7 +64946,7 @@
     </unit>
     <unit id="setup.copy-command">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:135</note>
+        <note category="location">src/app/features/setup/client-setup.ts:138</note>
       </notes>
       <segment>
         <source>Copy command</source>
@@ -64608,7 +64955,7 @@
     </unit>
     <unit id="setup.token.label">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:136</note>
+        <note category="location">src/app/features/setup/client-setup.ts:139</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -64617,7 +64964,7 @@
     </unit>
     <unit id="setup.step.target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:275</note>
+        <note category="location">src/app/features/setup/client-setup.ts:283</note>
       </notes>
       <segment>
         <source>Install from</source>
@@ -64626,7 +64973,7 @@
     </unit>
     <unit id="setup.target.help">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:276</note>
+        <note category="location">src/app/features/setup/client-setup.ts:284</note>
       </notes>
       <segment>
         <source>A Bastion serves this repository outside your network, read only: it has no publish snippets, and the same token signs in.</source>
@@ -64635,7 +64982,7 @@
     </unit>
     <unit id="setup.bastion.replace-host">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:432</note>
+        <note category="location">src/app/features/setup/client-setup.ts:441</note>
       </notes>
       <segment>
         <source>`replace-registry-host=always` makes npm fetch every package from this address, also when a lockfile written against another host names that host.</source>
@@ -64644,7 +64991,7 @@
     </unit>
     <unit id="setup.token.description">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:452</note>
+        <note category="location">src/app/features/setup/client-setup.ts:461</note>
       </notes>
       <segment>
         <source>Client setup: <ph id="0" equiv="client" disp="setup.client"/>, <ph id="1" equiv="repository" disp="repository"/>, <ph id="2" equiv="date" disp="new Date().toISOString().slice(0, 10)"/></source>
@@ -64831,9 +65178,45 @@
         <target>Als `.yarnrc.yml` in Ihrem Projekt speichern.</target>
       </segment>
     </unit>
+    <unit id="setup.caption.ollama-key">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:239</note>
+      </notes>
+      <segment>
+        <source>Prints the key the Ollama server signs in with; register it under User settings, Ollama keys.</source>
+        <target>Gibt den Schlüssel aus, mit dem sich der Ollama-Server anmeldet; registrieren Sie ihn unter Benutzer&#xAD;einstellungen, Ollama-Schlüssel.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.ollama-proxy">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:241</note>
+      </notes>
+      <segment>
+        <source>Ollama reads a model&apos;s files from a private address only through a proxy. Replace the marked address with your proxy&apos;s.</source>
+        <target>Ollama liest die Dateien eines Modells von einer privaten Adresse nur über einen Proxy. Ersetzen Sie die markierte Adresse durch die Ihres Proxys.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.ollama-pull">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:243</note>
+      </notes>
+      <segment>
+        <source>Pulls the model by its name on this repository&apos;s host; without a tag, Ollama pulls `latest`.</source>
+        <target>Zieht das Modell über seinen Namen auf dem Host dieses Repositorys; ohne Tag zieht Ollama `latest`.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.ollama-push">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:245</note>
+      </notes>
+      <segment>
+        <source>Names a model of the Ollama server on this repository&apos;s host, then pushes it. Replace the marked names.</source>
+        <target>Benennt ein Modell des Ollama-Servers auf dem Host dieses Repositorys und pusht es dann. Ersetzen Sie die markierten Namen.</target>
+      </segment>
+    </unit>
     <unit id="setup.caption.hf-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:242</note>
+        <note category="location">src/app/features/setup/clients.ts:248</note>
       </notes>
       <segment>
         <source>hf and huggingface_hub read the address and the token from these variables; put them in your shell&apos;s profile.</source>
@@ -64842,7 +65225,7 @@
     </unit>
     <unit id="setup.caption.llama-cpp-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:244</note>
+        <note category="location">src/app/features/setup/clients.ts:250</note>
       </notes>
       <segment>
         <source>llama.cpp reads the address and the token from these variables; put them in your shell&apos;s profile.</source>
@@ -64851,7 +65234,7 @@
     </unit>
     <unit id="setup.caption.tf-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:259</note>
+        <note category="location">src/app/features/setup/clients.ts:265</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read the token of this host from this variable.</source>
@@ -64860,8 +65243,8 @@
     </unit>
     <unit id="setup.fold.cmd">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:265</note>
-        <note category="location">src/app/features/setup/clients.ts:456</note>
+        <note category="location">src/app/features/setup/clients.ts:271</note>
+        <note category="location">src/app/features/setup/clients.ts:462</note>
       </notes>
       <segment>
         <source>In cmd</source>
@@ -64870,7 +65253,7 @@
     </unit>
     <unit id="setup.caption.tf-credentials-block">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:269</note>
+        <note category="location">src/app/features/setup/clients.ts:275</note>
       </notes>
       <segment>
         <source>The way for a host with a port, which no variable can name. Only you can read the file.</source>
@@ -64879,7 +65262,7 @@
     </unit>
     <unit id="setup.fold.tofurc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:270</note>
+        <note category="location">src/app/features/setup/clients.ts:276</note>
       </notes>
       <segment>
         <source>In .tofurc</source>
@@ -64888,7 +65271,7 @@
     </unit>
     <unit id="setup.fold.terraformrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:270</note>
+        <note category="location">src/app/features/setup/clients.ts:276</note>
       </notes>
       <segment>
         <source>In .terraformrc</source>
@@ -64897,7 +65280,7 @@
     </unit>
     <unit id="setup.caption.tf-module2">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:275</note>
+        <note category="location">src/app/features/setup/clients.ts:281</note>
       </notes>
       <segment>
         <source>A module: add the call to one of your `.tf` files.</source>
@@ -64906,7 +65289,7 @@
     </unit>
     <unit id="setup.caption.tf-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:278</note>
+        <note category="location">src/app/features/setup/clients.ts:284</note>
       </notes>
       <segment>
         <source>A provider: add the requirement to one of your `.tf` files.</source>
@@ -64915,7 +65298,7 @@
     </unit>
     <unit id="setup.caption.tf-init2">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:281</note>
+        <note category="location">src/app/features/setup/clients.ts:287</note>
       </notes>
       <segment>
         <source>Run it in the directory of your `.tf` files: it installs the modules and providers.</source>
@@ -64924,7 +65307,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:287</note>
+        <note category="location">src/app/features/setup/clients.ts:293</note>
       </notes>
       <segment>
         <source>Installs every provider through this repository&apos;s network mirror. Only you can read the file.</source>
@@ -64933,7 +65316,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:291</note>
+        <note category="location">src/app/features/setup/clients.ts:297</note>
       </notes>
       <segment>
         <source>A provider of the upstream: add the requirement under its own address to one of your `.tf` files.</source>
@@ -64942,7 +65325,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror-init">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:297</note>
+        <note category="location">src/app/features/setup/clients.ts:303</note>
       </notes>
       <segment>
         <source>Run it in the directory of your `.tf` files: it installs the providers through the mirror.</source>
@@ -64951,7 +65334,7 @@
     </unit>
     <unit id="setup.caption.tf-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:300</note>
+        <note category="location">src/app/features/setup/clients.ts:306</note>
       </notes>
       <segment>
         <source>Packs the module&apos;s directory and uploads it as one version. Replace the marked values.</source>
@@ -64960,7 +65343,7 @@
     </unit>
     <unit id="setup.caption.tf-publish-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:303</note>
+        <note category="location">src/app/features/setup/clients.ts:309</note>
       </notes>
       <segment>
         <source>A provider: uploads the files of its release in the directory as one version. Replace the marked values.</source>
@@ -64969,7 +65352,7 @@
     </unit>
     <unit id="setup.caption.publish-dir">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:307</note>
+        <note category="location">src/app/features/setup/clients.ts:313</note>
       </notes>
       <segment>
         <source>Run in the directory of the package.</source>
@@ -64978,7 +65361,7 @@
     </unit>
     <unit id="setup.caption.publish-berry">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:309</note>
+        <note category="location">src/app/features/setup/clients.ts:315</note>
       </notes>
       <segment>
         <source>Add to `.yarnrc.yml`, then run `yarn npm publish`.</source>
@@ -64987,7 +65370,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-generic">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:311</note>
+        <note category="location">src/app/features/setup/clients.ts:317</note>
       </notes>
       <segment>
         <source>For npm 10, pnpm 10 on npm 10 and Yarn 1. A pipeline step exchanges the job&apos;s ID token for a short-lived Quader token and revokes it again as its last step.</source>
@@ -64996,7 +65379,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-native">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:313</note>
+        <note category="location">src/app/features/setup/clients.ts:319</note>
       </notes>
       <segment>
         <source>For npm 11.5.1 and later, pnpm 11 and 12 and Yarn 4. The client exchanges the job&apos;s ID token itself.</source>
@@ -65005,7 +65388,7 @@
     </unit>
     <unit id="setup.caption.nuget-source-argument">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:318</note>
+        <note category="location">src/app/features/setup/clients.ts:324</note>
       </notes>
       <segment>
         <source>The client takes the token only as an argument, which the process list shows; nuget.config keeps it in the variable.</source>
@@ -65014,8 +65397,8 @@
     </unit>
     <unit id="setup.caption.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:330</note>
-        <note category="location">src/app/features/setup/clients.ts:332</note>
+        <note category="location">src/app/features/setup/clients.ts:336</note>
+        <note category="location">src/app/features/setup/clients.ts:338</note>
       </notes>
       <segment>
         <source>Save next to your solution. Every package then comes through this repository.</source>
@@ -65024,7 +65407,7 @@
     </unit>
     <unit id="setup.fold.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:330</note>
+        <note category="location">src/app/features/setup/clients.ts:336</note>
       </notes>
       <segment>
         <source>As a nuget.config file</source>
@@ -65033,7 +65416,7 @@
     </unit>
     <unit id="setup.caption.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:335</note>
+        <note category="location">src/app/features/setup/clients.ts:341</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: put this line there in place of another `source`.</source>
@@ -65042,7 +65425,7 @@
     </unit>
     <unit id="setup.fold.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:336</note>
+        <note category="location">src/app/features/setup/clients.ts:342</note>
       </notes>
       <segment>
         <source>In paket.dependencies</source>
@@ -65051,7 +65434,7 @@
     </unit>
     <unit id="setup.caption.vs-packagereference">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:339</note>
+        <note category="location">src/app/features/setup/clients.ts:345</note>
       </notes>
       <segment>
         <source>Add to the project file inside an `ItemGroup`, then restore.</source>
@@ -65060,7 +65443,7 @@
     </unit>
     <unit id="setup.caption.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:343</note>
+        <note category="location">src/app/features/setup/clients.ts:349</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: add this repository there as a `source`.</source>
@@ -65069,7 +65452,7 @@
     </unit>
     <unit id="setup.fold.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:343</note>
+        <note category="location">src/app/features/setup/clients.ts:349</note>
       </notes>
       <segment>
         <source>With Paket</source>
@@ -65078,7 +65461,7 @@
     </unit>
     <unit id="setup.caption.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:345</note>
+        <note category="location">src/app/features/setup/clients.ts:351</note>
       </notes>
       <segment>
         <source>A directive of an F# script or a .NET notebook.</source>
@@ -65087,7 +65470,7 @@
     </unit>
     <unit id="setup.fold.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:345</note>
+        <note category="location">src/app/features/setup/clients.ts:351</note>
       </notes>
       <segment>
         <source>In a script or a notebook</source>
@@ -65096,7 +65479,7 @@
     </unit>
     <unit id="setup.caption.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:347</note>
+        <note category="location">src/app/features/setup/clients.ts:353</note>
       </notes>
       <segment>
         <source>The first lines of a C# file that `dotnet run` runs on its own, from .NET 10.</source>
@@ -65105,7 +65488,7 @@
     </unit>
     <unit id="setup.fold.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:347</note>
+        <note category="location">src/app/features/setup/clients.ts:353</note>
       </notes>
       <segment>
         <source>In a file-based app</source>
@@ -65114,8 +65497,8 @@
     </unit>
     <unit id="setup.caption.cake">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:349</note>
-        <note category="location">src/app/features/setup/clients.ts:351</note>
+        <note category="location">src/app/features/setup/clients.ts:355</note>
+        <note category="location">src/app/features/setup/clients.ts:357</note>
       </notes>
       <segment>
         <source>A directive of a Cake script.</source>
@@ -65124,7 +65507,7 @@
     </unit>
     <unit id="setup.fold.cake-addin">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:349</note>
+        <note category="location">src/app/features/setup/clients.ts:355</note>
       </notes>
       <segment>
         <source>As a Cake add-in</source>
@@ -65133,7 +65516,7 @@
     </unit>
     <unit id="setup.fold.cake-tool">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:351</note>
+        <note category="location">src/app/features/setup/clients.ts:357</note>
       </notes>
       <segment>
         <source>As a Cake tool</source>
@@ -65142,7 +65525,7 @@
     </unit>
     <unit id="setup.fold.pmc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:353</note>
+        <note category="location">src/app/features/setup/clients.ts:359</note>
       </notes>
       <segment>
         <source>In the Package Manager console</source>
@@ -65151,7 +65534,7 @@
     </unit>
     <unit id="setup.caption.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:355</note>
+        <note category="location">src/app/features/setup/clients.ts:361</note>
       </notes>
       <segment>
         <source>The version goes into `Directory.Packages.props`, the reference into the project file.</source>
@@ -65160,7 +65543,7 @@
     </unit>
     <unit id="setup.fold.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:355</note>
+        <note category="location">src/app/features/setup/clients.ts:361</note>
       </notes>
       <segment>
         <source>With Central Package Management</source>
@@ -65169,7 +65552,7 @@
     </unit>
     <unit id="setup.caption.curl-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:369</note>
+        <note category="location">src/app/features/setup/clients.ts:375</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The function sends no credential: this repository can be read without signing in.</source>
@@ -65178,7 +65561,7 @@
     </unit>
     <unit id="setup.caption.curl-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:370</note>
+        <note category="location">src/app/features/setup/clients.ts:376</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The token stays off curl&apos;s command line.</source>
@@ -65187,7 +65570,7 @@
     </unit>
     <unit id="setup.caption.wget-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:375</note>
+        <note category="location">src/app/features/setup/clients.ts:381</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The function sends no credential: this repository can be read without signing in.</source>
@@ -65196,7 +65579,7 @@
     </unit>
     <unit id="setup.caption.wget-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:376</note>
+        <note category="location">src/app/features/setup/clients.ts:382</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The token stays off wget&apos;s command line.</source>
@@ -65205,7 +65588,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:381</note>
+        <note category="location">src/app/features/setup/clients.ts:387</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.</source>
@@ -65214,7 +65597,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:382</note>
+        <note category="location">src/app/features/setup/clients.ts:388</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. The token stays in the session, off every command line.</source>
@@ -65223,7 +65606,7 @@
     </unit>
     <unit id="setup.caption.file-checksum">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:387</note>
+        <note category="location">src/app/features/setup/clients.ts:393</note>
       </notes>
       <segment>
         <source>Checks the download against the SHA-256 on the file&apos;s page.</source>
@@ -65232,7 +65615,7 @@
     </unit>
     <unit id="setup.caption.curl-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:394</note>
+        <note category="location">src/app/features/setup/clients.ts:400</note>
       </notes>
       <segment>
         <source>Replacing a file also needs the overwrite permission.</source>
@@ -65241,7 +65624,7 @@
     </unit>
     <unit id="setup.caption.oci-login-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:405</note>
+        <note category="location">src/app/features/setup/clients.ts:411</note>
       </notes>
       <segment>
         <source>Not needed to pull: this repository can be read without signing in.</source>
@@ -65250,7 +65633,7 @@
     </unit>
     <unit id="setup.caption.oci-login">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:406</note>
+        <note category="location">src/app/features/setup/clients.ts:412</note>
       </notes>
       <segment>
         <source>Sign in once on each machine.</source>
@@ -65259,7 +65642,7 @@
     </unit>
     <unit id="setup.caption.oci-pull-secret">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:410</note>
+        <note category="location">src/app/features/setup/clients.ts:416</note>
       </notes>
       <segment>
         <source>Creates an image pull secret. Name it under `imagePullSecrets` of your pods.</source>
@@ -65268,7 +65651,7 @@
     </unit>
     <unit id="setup.fold.kubernetes">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:411</note>
+        <note category="location">src/app/features/setup/clients.ts:417</note>
       </notes>
       <segment>
         <source>For a Kubernetes cluster</source>
@@ -65277,7 +65660,7 @@
     </unit>
     <unit id="setup.caption.oci-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:416</note>
+        <note category="location">src/app/features/setup/clients.ts:422</note>
       </notes>
       <segment>
         <source>Name a local image below this repository, then push it.</source>
@@ -65286,7 +65669,7 @@
     </unit>
     <unit id="setup.caption.helm-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:418</note>
+        <note category="location">src/app/features/setup/clients.ts:424</note>
       </notes>
       <segment>
         <source>Package the chart, then push it below this repository.</source>
@@ -65295,7 +65678,7 @@
     </unit>
     <unit id="setup.caption.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:422</note>
+        <note category="location">src/app/features/setup/clients.ts:428</note>
       </notes>
       <segment>
         <source>Model Runner then pulls Docker Hub&apos;s models through this repository. Set it where Model Runner runs, before it starts.</source>
@@ -65304,7 +65687,7 @@
     </unit>
     <unit id="setup.fold.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:423</note>
+        <note category="location">src/app/features/setup/clients.ts:429</note>
       </notes>
       <segment>
         <source>As Model Runner&apos;s mirror</source>
@@ -65313,7 +65696,7 @@
     </unit>
     <unit id="setup.caption.model-runner-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:426</note>
+        <note category="location">src/app/features/setup/clients.ts:432</note>
       </notes>
       <segment>
         <source>Packs a GGUF file into a model and pushes it below this repository. The path must be absolute.</source>
@@ -65322,7 +65705,7 @@
     </unit>
     <unit id="setup.caption.modctl-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:428</note>
+        <note category="location">src/app/features/setup/clients.ts:434</note>
       </notes>
       <segment>
         <source>Builds the model a `Modelfile` names, then pushes it below this repository.</source>
@@ -65331,7 +65714,7 @@
     </unit>
     <unit id="setup.caption.kit-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:430</note>
+        <note category="location">src/app/features/setup/clients.ts:436</note>
       </notes>
       <segment>
         <source>Packs the folder of a `Kitfile`, then pushes it below this repository.</source>
@@ -65340,7 +65723,7 @@
     </unit>
     <unit id="setup.caption.oras-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:432</note>
+        <note category="location">src/app/features/setup/clients.ts:438</note>
       </notes>
       <segment>
         <source>Pushes the file as an artifact below this repository.</source>
@@ -65349,7 +65732,7 @@
     </unit>
     <unit id="setup.caption.oci-buildx">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:434</note>
+        <note category="location">src/app/features/setup/clients.ts:440</note>
       </notes>
       <segment>
         <source>Or build for two platforms and push in one go.</source>
@@ -65358,7 +65741,7 @@
     </unit>
     <unit id="setup.caption.apt-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:437</note>
+        <note category="location">src/app/features/setup/clients.ts:443</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.</source>
@@ -65367,7 +65750,7 @@
     </unit>
     <unit id="setup.caption.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:441</note>
+        <note category="location">src/app/features/setup/clients.ts:447</note>
       </notes>
       <segment>
         <source>Verifies against the archive&apos;s own keyring instead of a key of Quader&apos;s.</source>
@@ -65376,7 +65759,7 @@
     </unit>
     <unit id="setup.fold.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:442</note>
+        <note category="location">src/app/features/setup/clients.ts:448</note>
       </notes>
       <segment>
         <source>Remote without upstream keys</source>
@@ -65385,7 +65768,7 @@
     </unit>
     <unit id="setup.caption.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:446</note>
+        <note category="location">src/app/features/setup/clients.ts:452</note>
       </notes>
       <segment>
         <source>Install the key file as above first.</source>
@@ -65394,7 +65777,7 @@
     </unit>
     <unit id="setup.fold.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:446</note>
+        <note category="location">src/app/features/setup/clients.ts:452</note>
       </notes>
       <segment>
         <source>As a one-line .list file</source>
@@ -65403,7 +65786,7 @@
     </unit>
     <unit id="setup.caption.apt-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:448</note>
+        <note category="location">src/app/features/setup/clients.ts:454</note>
       </notes>
       <segment>
         <source>The package is in the index within moments.</source>
@@ -65412,7 +65795,7 @@
     </unit>
     <unit id="setup.caption.ansible-cfg">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:450</note>
+        <note category="location">src/app/features/setup/clients.ts:456</note>
       </notes>
       <segment>
         <source>Save next to your playbooks, or as `~/.ansible.cfg`.</source>
@@ -65421,7 +65804,7 @@
     </unit>
     <unit id="setup.caption.ansible-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:452</note>
+        <note category="location">src/app/features/setup/clients.ts:458</note>
       </notes>
       <segment>
         <source>`ansible.cfg` does not expand variables, so the token comes from this one.</source>
@@ -65430,7 +65813,7 @@
     </unit>
     <unit id="setup.caption.ansible-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:459</note>
+        <note category="location">src/app/features/setup/clients.ts:465</note>
       </notes>
       <segment>
         <source>A role download falls back to `~/.netrc`. One line serves every repository on this host.</source>
@@ -65439,7 +65822,7 @@
     </unit>
     <unit id="setup.fold.roles">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:460</note>
+        <note category="location">src/app/features/setup/clients.ts:466</note>
       </notes>
       <segment>
         <source>To install roles</source>
@@ -65448,7 +65831,7 @@
     </unit>
     <unit id="setup.caption.ansible-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:465</note>
+        <note category="location">src/app/features/setup/clients.ts:471</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy collection install -r requirements.yml`.</source>
@@ -65457,8 +65840,8 @@
     </unit>
     <unit id="setup.fold.requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:466</note>
-        <note category="location">src/app/features/setup/clients.ts:476</note>
+        <note category="location">src/app/features/setup/clients.ts:472</note>
+        <note category="location">src/app/features/setup/clients.ts:482</note>
       </notes>
       <segment>
         <source>With a requirements.yml</source>
@@ -65467,7 +65850,7 @@
     </unit>
     <unit id="setup.caption.freshclam-conf">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:469</note>
+        <note category="location">src/app/features/setup/clients.ts:475</note>
       </notes>
       <segment>
         <source>Put this line into `freshclam.conf` of each ClamAV installation. `PrivateMirror` replaces ClamAV&apos;s own network.</source>
@@ -65476,7 +65859,7 @@
     </unit>
     <unit id="setup.caption.freshclam-run">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:471</note>
+        <note category="location">src/app/features/setup/clients.ts:477</note>
       </notes>
       <segment>
         <source>Run it once: it fetches each database whole, then reports each as up to date.</source>
@@ -65485,7 +65868,7 @@
     </unit>
     <unit id="setup.caption.ansible-role-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:475</note>
+        <note category="location">src/app/features/setup/clients.ts:481</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy role install -r requirements.yml`.</source>
@@ -65494,7 +65877,7 @@
     </unit>
     <unit id="setup.caption.ansible-publish-server">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:479</note>
+        <note category="location">src/app/features/setup/clients.ts:485</note>
       </notes>
       <segment>
         <source>Publishes an archive built with `ansible-galaxy collection build` to the server of `ansible.cfg`, with the token in its variable.</source>
@@ -65503,7 +65886,7 @@
     </unit>
     <unit id="setup.caption.verify-npm-signatures">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:481</note>
+        <note category="location">src/app/features/setup/clients.ts:487</note>
       </notes>
       <segment>
         <source>Run it in your project: checks the registry signatures of every installed package, this installation&apos;s of your own packages included.</source>
@@ -65512,7 +65895,7 @@
     </unit>
     <unit id="setup.caption.verify-attestation">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:485</note>
+        <note category="location">src/app/features/setup/clients.ts:491</note>
       </notes>
       <segment>
         <source>Checks with cosign, offline, that this installation received the artifact and what its checks found. Replace the marked values.</source>
@@ -69705,15 +70088,6 @@
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica. This cannot be undone.</source>
         <target>„<ph id="0" equiv="description" disp="description"/>“ funktioniert sofort auf jedem Replikat nicht mehr. Das kann nicht rückgängig gemacht werden.</target>
-      </segment>
-    </unit>
-    <unit id="tokens.revoke-confirm">
-      <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:318</note>
-      </notes>
-      <segment>
-        <source>Revoke</source>
-        <target>Widerrufen</target>
       </segment>
     </unit>
     <unit id="tokens.revoked">
@@ -78348,9 +78722,36 @@
         <target>Rollenzuweisung aufgehoben.</target>
       </segment>
     </unit>
+    <unit id="ollama-key.err.empty">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:68</note>
+      </notes>
+      <segment>
+        <source>Paste the line of the Ollama server&apos;s id_ed25519.pub.</source>
+        <target>Fügen Sie die Zeile der id_ed25519.pub des Ollama-Servers ein.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.err.algorithm">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:72</note>
+      </notes>
+      <segment>
+        <source>This is a key of the type <ph id="0" equiv="algorithm" disp="algorithm"/>. Ollama signs with its ed25519 key: paste the line of id_ed25519.pub.</source>
+        <target>Das ist ein Schlüssel vom Typ <ph id="0" equiv="algorithm" disp="algorithm"/>. Ollama signiert mit seinem ed25519-Schlüssel: Fügen Sie die Zeile der id_ed25519.pub ein.</target>
+      </segment>
+    </unit>
+    <unit id="ollama-key.err.form">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:74</note>
+      </notes>
+      <segment>
+        <source>Paste the whole line of id_ed25519.pub, which starts with ssh-ed25519 AAAA.</source>
+        <target>Fügen Sie die ganze Zeile der id_ed25519.pub ein; sie beginnt mit ssh-ed25519 AAAA.</target>
+      </segment>
+    </unit>
     <unit id="token-form.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:73,74</note>
+        <note category="location">src/app/shared/access/token-form.ts:102,103</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -78359,7 +78760,7 @@
     </unit>
     <unit id="token-form.name-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:78,80</note>
+        <note category="location">src/app/shared/access/token-form.ts:107,109</note>
       </notes>
       <segment>
         <source>The system that uses this token, for example nightly-mirror. It cannot be changed.</source>
@@ -78368,25 +78769,44 @@
     </unit>
     <unit id="token-form.description-optional">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:83,85</note>
+        <note category="location">src/app/shared/access/token-form.ts:112,114</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
         <target>Beschreibung (optional)</target>
       </segment>
     </unit>
+    <unit id="ollama-key.field.key">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:122,124</note>
+      </notes>
+      <segment>
+        <source>Public key</source>
+        <target>Öffentlicher Schlüssel</target>
+      </segment>
+    </unit>
     <unit id="token-form.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:92,94</note>
+        <note category="location">src/app/shared/access/token-form.ts:133,135</note>
+        <note category="location">src/app/shared/access/token-form.ts:145,147</note>
       </notes>
       <segment>
         <source>Description</source>
         <target>Beschreibung</target>
       </segment>
     </unit>
+    <unit id="ollama-key.field.description-hint">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:139,141</note>
+      </notes>
+      <segment>
+        <source>The server the key belongs to, for example gpu-01. The key&apos;s comment fills it.</source>
+        <target>Der Server, dem der Schlüssel gehört, zum Beispiel gpu-01. Der Kommentar des Schlüssels füllt sie aus.</target>
+      </segment>
+    </unit>
     <unit id="token-form.description-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:98,101</note>
+        <note category="location">src/app/shared/access/token-form.ts:151,154</note>
       </notes>
       <segment>
         <source>What the token is for, for example the machine or the job.</source>
@@ -78395,7 +78815,7 @@
     </unit>
     <unit id="token-form.lifetime">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:103,105</note>
+        <note category="location">src/app/shared/access/token-form.ts:156,158</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -78404,7 +78824,7 @@
     </unit>
     <unit id="token-form.life.capped">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:111,114</note>
+        <note category="location">src/app/shared/access/token-form.ts:164,167</note>
       </notes>
       <segment>
         <source> The installation caps the lifetime of service-account tokens. A longer lifetime is refused. </source>
@@ -78413,7 +78833,7 @@
     </unit>
     <unit id="token-form.expires">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:118,120</note>
+        <note category="location">src/app/shared/access/token-form.ts:171,173</note>
       </notes>
       <segment>
         <source>Expires on (UTC)</source>
@@ -78422,7 +78842,7 @@
     </unit>
     <unit id="token-form.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:128,129</note>
+        <note category="location">src/app/shared/access/token-form.ts:181,182</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -78431,7 +78851,7 @@
     </unit>
     <unit id="token-form.scope-admin">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:132,135</note>
+        <note category="location">src/app/shared/access/token-form.ts:185,188</note>
       </notes>
       <segment>
         <source>Administrator: everything on this installation</source>
@@ -78440,7 +78860,7 @@
     </unit>
     <unit id="token-form.scope-all">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:137,139</note>
+        <note category="location">src/app/shared/access/token-form.ts:190,192</note>
       </notes>
       <segment>
         <source>All repository permissions of the owner, without administration</source>
@@ -78449,7 +78869,7 @@
     </unit>
     <unit id="token-form.scope-restricted">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:141,143</note>
+        <note category="location">src/app/shared/access/token-form.ts:194,196</note>
       </notes>
       <segment>
         <source>Only the repositories and actions below</source>
@@ -78458,7 +78878,7 @@
     </unit>
     <unit id="token-form.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:147,149</note>
+        <note category="location">src/app/shared/access/token-form.ts:200,202</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -78467,7 +78887,7 @@
     </unit>
     <unit id="token-form.repositories-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:154,156</note>
+        <note category="location">src/app/shared/access/token-form.ts:207,209</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, for example web/npm-internal or web/npm-team-*; or a class such as @any-local.</source>
@@ -78476,7 +78896,7 @@
     </unit>
     <unit id="token-form.packages">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:159,161</note>
+        <note category="location">src/app/shared/access/token-form.ts:212,214</note>
       </notes>
       <segment>
         <source>Package patterns (optional)</source>
@@ -78485,7 +78905,7 @@
     </unit>
     <unit id="token-form.packages-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:164,166</note>
+        <note category="location">src/app/shared/access/token-form.ts:217,219</note>
       </notes>
       <segment>
         <source>One pattern per line, for example @team-a/*. Empty means every package.</source>
@@ -78494,7 +78914,7 @@
     </unit>
     <unit id="token-form.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:167,168</note>
+        <note category="location">src/app/shared/access/token-form.ts:220,221</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -78503,7 +78923,7 @@
     </unit>
     <unit id="token-form.endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:184,185</note>
+        <note category="location">src/app/shared/access/token-form.ts:237,238</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -78512,7 +78932,7 @@
     </unit>
     <unit id="token-form.endpoints-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:186,189</note>
+        <note category="location">src/app/shared/access/token-form.ts:239,242</note>
       </notes>
       <segment>
         <source> Valid only on the endpoints you tick. Tick none and the token is accepted wherever its type is accepted. A further endpoint accepts only service-account tokens bound to it. </source>
@@ -78521,16 +78941,25 @@
     </unit>
     <unit id="token-form.cancel">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:198,200</note>
+        <note category="location">src/app/shared/access/token-form.ts:251,253</note>
       </notes>
       <segment>
         <source> Cancel </source>
         <target>Abbrechen</target>
       </segment>
     </unit>
+    <unit id="ollama-key.field.key-hint">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:339</note>
+      </notes>
+      <segment>
+        <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
+        <target>Die Zeile des Schlüssels des Ollama-Servers: ~/.ollama/id_ed25519.pub unter macOS, /usr/share/ollama/.ollama/id_ed25519.pub für den Linux-Dienst, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> unter Windows.</target>
+      </segment>
+    </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:317</note>
+        <note category="location">src/app/shared/access/token-form.ts:375</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -78539,7 +78968,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:318</note>
+        <note category="location">src/app/shared/access/token-form.ts:376</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -78548,7 +78977,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:319</note>
+        <note category="location">src/app/shared/access/token-form.ts:377</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -78557,7 +78986,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:320</note>
+        <note category="location">src/app/shared/access/token-form.ts:378</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -78566,7 +78995,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:321</note>
+        <note category="location">src/app/shared/access/token-form.ts:379</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -78575,7 +79004,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:322</note>
+        <note category="location">src/app/shared/access/token-form.ts:380</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -78584,16 +79013,25 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:324</note>
+        <note category="location">src/app/shared/access/token-form.ts:382</note>
       </notes>
       <segment>
         <source>Never expires</source>
         <target>Läuft nie ab</target>
       </segment>
     </unit>
+    <unit id="ollama-key.err.taken">
+      <notes>
+        <note category="location">src/app/shared/access/token-form.ts:412</note>
+      </notes>
+      <segment>
+        <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>
+        <target>Dieser Schlüssel ist bereits registriert. Der Schlüssel eines Servers gehört einem Benutzer; entfernen Sie ihn zuerst dort.</target>
+      </segment>
+    </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:386</note>
+        <note category="location">src/app/shared/access/token-form.ts:459</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -78602,7 +79040,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:389</note>
+        <note category="location">src/app/shared/access/token-form.ts:464</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -78611,7 +79049,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:393</note>
+        <note category="location">src/app/shared/access/token-form.ts:468</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -78620,7 +79058,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:398</note>
+        <note category="location">src/app/shared/access/token-form.ts:473</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -78629,7 +79067,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:401</note>
+        <note category="location">src/app/shared/access/token-form.ts:476</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>
@@ -78789,33 +79227,6 @@
         <target>An einen Endpunkt gebunden, der nicht konfiguriert ist:</target>
       </segment>
     </unit>
-    <unit id="token-table.soon">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:140,141</note>
-      </notes>
-      <segment>
-        <source>Expires soon</source>
-        <target>Läuft bald ab</target>
-      </segment>
-    </unit>
-    <unit id="token-table.never">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:144,146</note>
-      </notes>
-      <segment>
-        <source>Never</source>
-        <target>Nie</target>
-      </segment>
-    </unit>
-    <unit id="token-table.not-used">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:151,153</note>
-      </notes>
-      <segment>
-        <source>Not used yet</source>
-        <target>Noch nicht verwendet</target>
-      </segment>
-    </unit>
     <unit id="token-table.check">
       <notes>
         <note category="location">src/app/shared/access/token-table.ts:165,166</note>
@@ -78841,33 +79252,6 @@
       <segment>
         <source>Rotate</source>
         <target>Rotieren</target>
-      </segment>
-    </unit>
-    <unit id="token-table.revoke">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:183,184</note>
-      </notes>
-      <segment>
-        <source>Revoke</source>
-        <target>Widerrufen</target>
-      </segment>
-    </unit>
-    <unit id="token-table.state.expired">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:189,191</note>
-      </notes>
-      <segment>
-        <source>Expired</source>
-        <target>Abgelaufen</target>
-      </segment>
-    </unit>
-    <unit id="token-table.state.revoked">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:192,194</note>
-      </notes>
-      <segment>
-        <source>Revoked</source>
-        <target>Widerrufen</target>
       </segment>
     </unit>
     <unit id="token-table.caption">
@@ -78915,15 +79299,6 @@
         <target>Eigentümer</target>
       </segment>
     </unit>
-    <unit id="token-table.scope">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:243</note>
-      </notes>
-      <segment>
-        <source>Scope</source>
-        <target>Geltungsbereich</target>
-      </segment>
-    </unit>
     <unit id="token-table.help.scope">
       <notes>
         <note category="location">src/app/shared/access/token-table.ts:244</note>
@@ -78931,24 +79306,6 @@
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
         <target>Was das Token darf: alle Berechtigungen seines Eigentümers oder nur die aufgeführten Repository-Berechtigungen.</target>
-      </segment>
-    </unit>
-    <unit id="token-table.expires">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:247</note>
-      </notes>
-      <segment>
-        <source>Expires</source>
-        <target>Läuft ab</target>
-      </segment>
-    </unit>
-    <unit id="token-table.last-used">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:250</note>
-      </notes>
-      <segment>
-        <source>Last used</source>
-        <target>Zuletzt benutzt</target>
       </segment>
     </unit>
     <unit id="token-table.help.last-used">
@@ -78967,15 +79324,6 @@
       <segment>
         <source>Created</source>
         <target>Erstellt</target>
-      </segment>
-    </unit>
-    <unit id="token-table.actions">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:258</note>
-      </notes>
-      <segment>
-        <source>Actions</source>
-        <target>Aktionen</target>
       </segment>
     </unit>
     <unit id="token-table.select-one">
@@ -85250,7 +85598,7 @@
     <unit id="sig.gate.refused-here">
       <notes>
         <note category="location">src/app/views/files/file-view.ts:117,118</note>
-        <note category="location">src/app/views/packages/package-version-view.html:537,538</note>
+        <note category="location">src/app/views/packages/package-version-view.html:541,542</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:87,88</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:139,140</note>
       </notes>
@@ -85983,7 +86331,7 @@
     <unit id="pkg.readme.loading">
       <notes>
         <note category="location">src/app/views/packages/ansible-docs.html:13,14</note>
-        <note category="location">src/app/views/packages/package-version-view.html:421,422</note>
+        <note category="location">src/app/views/packages/package-version-view.html:425,426</note>
       </notes>
       <segment>
         <source>Loading the README.</source>
@@ -87335,7 +87683,7 @@
         <note category="location">src/app/views/packages/image-details.ts:54,55</note>
         <note category="location">src/app/views/packages/image-details.ts:75,76</note>
         <note category="location">src/app/views/packages/image-details.ts:152,154</note>
-        <note category="location">src/app/views/packages/package-version-view.html:593</note>
+        <note category="location">src/app/views/packages/package-version-view.html:597</note>
       </notes>
       <segment>
         <source>(cut)</source>
@@ -87435,7 +87783,7 @@
     <unit id="pkg.layers.heading">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:107,108</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:892</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:910</note>
       </notes>
       <segment>
         <source>Layers</source>
@@ -87544,8 +87892,9 @@
     <unit id="pkg.image.digest">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:259</note>
-        <note category="location">src/app/views/packages/package-version-view.html:801,803</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1246</note>
+        <note category="location">src/app/views/packages/package-version-view.html:804,805</note>
+        <note category="location">src/app/views/packages/package-version-view.html:848,850</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1264</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -87555,8 +87904,11 @@
     <unit id="pkg.image.media-type">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:260</note>
-        <note category="location">src/app/views/packages/package-version-view.html:807,808</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1247</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:259</note>
+        <note category="location">src/app/views/packages/package-version-view.html:809,810</note>
+        <note category="location">src/app/views/packages/package-version-view.html:854,855</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1265</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1291</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -87567,8 +87919,9 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:261</note>
         <note category="location">src/app/views/packages/image-details.ts:266</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1248</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1256</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1266</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1274</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1292</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -88041,7 +88394,7 @@
     <unit id="pkg.commit.committed">
       <notes>
         <note category="location">src/app/views/packages/model-commit.ts:21</note>
-        <note category="location">src/app/views/packages/package-version-view.html:921,922</note>
+        <note category="location">src/app/views/packages/package-version-view.html:968,969</note>
       </notes>
       <segment>
         <source>Committed</source>
@@ -88219,9 +88572,36 @@
         <target>Erstellt</target>
       </segment>
     </unit>
+    <unit id="pkg.model.fact.capabilities">
+      <notes>
+        <note category="location">src/app/views/packages/model-facts.ts:65</note>
+      </notes>
+      <segment>
+        <source>Capabilities</source>
+        <target>Fähigkeiten</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.fact.families">
+      <notes>
+        <note category="location">src/app/views/packages/model-facts.ts:67</note>
+      </notes>
+      <segment>
+        <source>Families</source>
+        <target>Familien</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.fact.requires">
+      <notes>
+        <note category="location">src/app/views/packages/model-facts.ts:69</note>
+      </notes>
+      <segment>
+        <source>Minimum Ollama version</source>
+        <target>Mindestversion von Ollama</target>
+      </segment>
+    </unit>
     <unit id="pkg.model.fact.yes">
       <notes>
-        <note category="location">src/app/views/packages/model-facts.ts:72</note>
+        <note category="location">src/app/views/packages/model-facts.ts:102</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -88230,7 +88610,7 @@
     </unit>
     <unit id="pkg.model.fact.no">
       <notes>
-        <note category="location">src/app/views/packages/model-facts.ts:73</note>
+        <note category="location">src/app/views/packages/model-facts.ts:103</note>
       </notes>
       <segment>
         <source>No</source>
@@ -88240,6 +88620,7 @@
     <unit id="pkg.model.role.gguf">
       <notes>
         <note category="location">src/app/views/packages/model-layers.ts:28</note>
+        <note category="location">src/app/views/packages/model-layers.ts:80</note>
       </notes>
       <segment>
         <source>Weights (GGUF)</source>
@@ -88267,6 +88648,7 @@
     <unit id="pkg.model.role.license">
       <notes>
         <note category="location">src/app/views/packages/model-layers.ts:31</note>
+        <note category="location">src/app/views/packages/model-layers.ts:101</note>
       </notes>
       <segment>
         <source>License</source>
@@ -88276,6 +88658,7 @@
     <unit id="pkg.model.role.mmproj">
       <notes>
         <note category="location">src/app/views/packages/model-layers.ts:32</note>
+        <note category="location">src/app/views/packages/model-layers.ts:84</note>
       </notes>
       <segment>
         <source>Multimodal projector</source>
@@ -88285,6 +88668,7 @@
     <unit id="pkg.model.role.chat-template">
       <notes>
         <note category="location">src/app/views/packages/model-layers.ts:33</note>
+        <note category="location">src/app/views/packages/model-layers.ts:93</note>
       </notes>
       <segment>
         <source>Chat template</source>
@@ -88393,6 +88777,69 @@
         <target>MCP-Bundle</target>
       </segment>
     </unit>
+    <unit id="pkg.model.role.tensor">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:82</note>
+      </notes>
+      <segment>
+        <source>Tensor</source>
+        <target>Tensor</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.role.adapter">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:86</note>
+      </notes>
+      <segment>
+        <source>Adapter</source>
+        <target>Adapter</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.role.embed">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:88</note>
+      </notes>
+      <segment>
+        <source>Embedding model</source>
+        <target>Embedding-Modell</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.role.draft">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:90</note>
+      </notes>
+      <segment>
+        <source>Draft model</source>
+        <target>Entwurfsmodell</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.role.system">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:95</note>
+      </notes>
+      <segment>
+        <source>System prompt</source>
+        <target>System-Prompt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.role.params">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:97</note>
+      </notes>
+      <segment>
+        <source>Parameters</source>
+        <target>Parameter</target>
+      </segment>
+    </unit>
+    <unit id="pkg.model.role.messages">
+      <notes>
+        <note category="location">src/app/views/packages/model-layers.ts:99</note>
+      </notes>
+      <segment>
+        <source>Messages</source>
+        <target>Nachrichten</target>
+      </segment>
+    </unit>
     <unit id="ns.word.scope">
       <notes>
         <note category="location">src/app/views/packages/namespace-of.ts:52</note>
@@ -88472,6 +88919,141 @@
       <segment>
         <source>The collections of the namespace <ph id="0" equiv="name" disp="namespace"/></source>
         <target>Die Collections des Namespace <ph id="0" equiv="name" disp="namespace"/></target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.section.template">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:122</note>
+      </notes>
+      <segment>
+        <source>Template</source>
+        <target>Vorlage</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.section.system">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:124</note>
+      </notes>
+      <segment>
+        <source>System prompt</source>
+        <target>System-Prompt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.section.license">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:126</note>
+      </notes>
+      <segment>
+        <source>License</source>
+        <target>Lizenz</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.child-unnamed">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:134</note>
+      </notes>
+      <segment>
+        <source>A model the list names no runner of</source>
+        <target>Ein Modell, dessen Runner die Liste nicht nennt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.children">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:149,150</note>
+      </notes>
+      <segment>
+        <source>Models of this list</source>
+        <target>Modelle dieser Liste</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.children-hint">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:150,151</note>
+      </notes>
+      <segment>
+        <source>Ollama picks the one its runner reads.</source>
+        <target>Ollama wählt das, das sein Runner liest.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.section.params">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:166,167</note>
+      </notes>
+      <segment>
+        <source>Parameters</source>
+        <target>Parameter</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.no-texts">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:185,188</note>
+      </notes>
+      <segment>
+        <source>This model has no template, system prompt, parameters or license.</source>
+        <target>Dieses Modell hat keine Vorlage, keinen System-Prompt, keine Parameter und keine Lizenz.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.text-cut">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:193,194</note>
+      </notes>
+      <segment>
+        <source>Shown are the first <ph id="0" equiv="INTERPOLATION" disp="{{ shown(t) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(t.size) }}"/>.</source>
+        <target>Gezeigt werden die ersten <ph id="0" equiv="INTERPOLATION" disp="{{ shown(t) }}"/> von <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(t.size) }}"/>.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.text-download">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:195,198</note>
+      </notes>
+      <segment>
+        <source>Download it whole</source>
+        <target>Ganz herunterladen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.children-caption">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:255</note>
+      </notes>
+      <segment>
+        <source>Models of this list by runner and format</source>
+        <target>Modelle dieser Liste nach Runner und Format</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.params-caption">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:256</note>
+      </notes>
+      <segment>
+        <source>Parameters of this model</source>
+        <target>Parameter dieses Modells</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.col.model">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:258</note>
+      </notes>
+      <segment>
+        <source>Model</source>
+        <target>Modell</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.col.param">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:262</note>
+      </notes>
+      <segment>
+        <source>Parameter</source>
+        <target>Parameter</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.col.value">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:263</note>
+      </notes>
+      <segment>
+        <source>Value</source>
+        <target>Wert</target>
       </segment>
     </unit>
     <unit id="pkg.tag-count">
@@ -88577,7 +89159,7 @@
     <unit id="pkg.meta.keywords">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.html:270,271</note>
-        <note category="location">src/app/views/packages/package-version-view.html:706,707</note>
+        <note category="location">src/app/views/packages/package-version-view.html:710,711</note>
       </notes>
       <segment>
         <source>Keywords</source>
@@ -88614,7 +89196,7 @@
     <unit id="repo.content.hf.version">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:317</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:140</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:162</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -88669,7 +89251,7 @@
     <unit id="repo.content.hf.versions">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:357</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:139</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:161</note>
       </notes>
       <segment>
         <source>Commits</source>
@@ -88796,7 +89378,7 @@
     <unit id="pkg.ver.never-title">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:402</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1266</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1284</note>
       </notes>
       <segment>
         <source>No client has downloaded this version through Quader yet.</source>
@@ -89148,7 +89730,7 @@
     </unit>
     <unit id="pkg.chart.values-cut">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:440,442</note>
+        <note category="location">src/app/views/packages/package-version-view.html:444,446</note>
       </notes>
       <segment>
         <source>The values are longer than 64 KiB; the rest is not shown.</source>
@@ -89157,7 +89739,7 @@
     </unit>
     <unit id="pkg.file.stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:472,473</note>
+        <note category="location">src/app/views/packages/package-version-view.html:476,477</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -89166,7 +89748,7 @@
     </unit>
     <unit id="pkg.file.not-stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:474,476</note>
+        <note category="location">src/app/views/packages/package-version-view.html:478,480</note>
       </notes>
       <segment>
         <source>Not stored</source>
@@ -89175,7 +89757,7 @@
     </unit>
     <unit id="pkg.file.model-more">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:490,491</note>
+        <note category="location">src/app/views/packages/package-version-view.html:494,495</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {The only file.} other {The first <ph id="0" equiv="INTERPOLATION"/> of <ph id="1" equiv="INTERPOLATION_1"/> files, by path.}}</source>
@@ -89184,9 +89766,9 @@
     </unit>
     <unit id="pkg.file.manifest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:503,504</note>
-        <note category="location">src/app/views/packages/package-version-view.html:505,506</note>
-        <note category="location">src/app/views/packages/package-version-view.html:567,568</note>
+        <note category="location">src/app/views/packages/package-version-view.html:507,508</note>
+        <note category="location">src/app/views/packages/package-version-view.html:509,510</note>
+        <note category="location">src/app/views/packages/package-version-view.html:571,572</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -89195,7 +89777,7 @@
     </unit>
     <unit id="pkg.file.model-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:558,560</note>
+        <note category="location">src/app/views/packages/package-version-view.html:562,564</note>
       </notes>
       <segment>
         <source>Content of the model</source>
@@ -89204,7 +89786,7 @@
     </unit>
     <unit id="pkg.file.image-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:560,562</note>
+        <note category="location">src/app/views/packages/package-version-view.html:564,566</note>
       </notes>
       <segment>
         <source>Content of the image</source>
@@ -89213,7 +89795,7 @@
     </unit>
     <unit id="pkg.file.config">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:579,580</note>
+        <note category="location">src/app/views/packages/package-version-view.html:583,584</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -89222,7 +89804,7 @@
     </unit>
     <unit id="pkg.file.layer">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:596,597</note>
+        <note category="location">src/app/views/packages/package-version-view.html:600,601</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="INTERPOLATION" disp="{{ i + 1 }}"/></source>
@@ -89231,7 +89813,7 @@
     </unit>
     <unit id="clamav.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:618,620</note>
+        <note category="location">src/app/views/packages/package-version-view.html:622,624</note>
       </notes>
       <segment>
         <source>Detached signature</source>
@@ -89240,7 +89822,7 @@
     </unit>
     <unit id="clamav.signature.present">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:621</note>
+        <note category="location">src/app/views/packages/package-version-view.html:625</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Present, 1 signature. Quader passes it on; ClamAV checks it.} other {Present, <ph id="0" equiv="INTERPOLATION"/> signatures. Quader passes it on; ClamAV checks it.}}</source>
@@ -89249,7 +89831,7 @@
     </unit>
     <unit id="clamav.signature.none">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:623,625</note>
+        <note category="location">src/app/views/packages/package-version-view.html:627,629</note>
       </notes>
       <segment>
         <source>None</source>
@@ -89258,7 +89840,7 @@
     </unit>
     <unit id="clamav.members.hint">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:629,630</note>
+        <note category="location">src/app/views/packages/package-version-view.html:633,634</note>
       </notes>
       <segment>
         <source>The signature count of the header is the total; lines of a member are not always signatures.</source>
@@ -89267,7 +89849,7 @@
     </unit>
     <unit id="clamav.members.removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:650,652</note>
+        <note category="location">src/app/views/packages/package-version-view.html:654,656</note>
       </notes>
       <segment>
         <source>The files of this version were removed; its metadata stays as history.</source>
@@ -89276,7 +89858,7 @@
     </unit>
     <unit id="clamav.members.not-read">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:652,654</note>
+        <note category="location">src/app/views/packages/package-version-view.html:656,658</note>
       </notes>
       <segment>
         <source>Members not read: the container holds more than the bounds allow.</source>
@@ -89285,7 +89867,7 @@
     </unit>
     <unit id="pkg.meta.deb-description">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:693,694</note>
+        <note category="location">src/app/views/packages/package-version-view.html:697,698</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -89294,7 +89876,7 @@
     </unit>
     <unit id="clamav.details.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:725,726</note>
+        <note category="location">src/app/views/packages/package-version-view.html:729,730</note>
       </notes>
       <segment>
         <source>Definitions</source>
@@ -89303,7 +89885,7 @@
     </unit>
     <unit id="clamav.fact.built">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:727,729</note>
+        <note category="location">src/app/views/packages/package-version-view.html:731,733</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -89312,7 +89894,7 @@
     </unit>
     <unit id="clamav.fact.build-text">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:739,740</note>
+        <note category="location">src/app/views/packages/package-version-view.html:743,744</note>
       </notes>
       <segment>
         <source>Build time as written</source>
@@ -89321,7 +89903,7 @@
     </unit>
     <unit id="clamav.fact.signatures">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:742,743</note>
+        <note category="location">src/app/views/packages/package-version-view.html:746,747</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -89330,7 +89912,7 @@
     </unit>
     <unit id="clamav.fact.level">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:744,746</note>
+        <note category="location">src/app/views/packages/package-version-view.html:748,750</note>
       </notes>
       <segment>
         <source>Functionality level</source>
@@ -89339,7 +89921,7 @@
     </unit>
     <unit id="clamav.fact.builder">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:752,753</note>
+        <note category="location">src/app/views/packages/package-version-view.html:756,757</note>
       </notes>
       <segment>
         <source>Builder</source>
@@ -89348,7 +89930,7 @@
     </unit>
     <unit id="clamav.fact.verification">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:754,755</note>
+        <note category="location">src/app/views/packages/package-version-view.html:758,759</note>
       </notes>
       <segment>
         <source>Verification</source>
@@ -89357,7 +89939,7 @@
     </unit>
     <unit id="clamav.fact.files-removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:757,758</note>
+        <note category="location">src/app/views/packages/package-version-view.html:761,762</note>
       </notes>
       <segment>
         <source>Files removed</source>
@@ -89366,7 +89948,7 @@
     </unit>
     <unit id="clamav.fact.header-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:764,765</note>
+        <note category="location">src/app/views/packages/package-version-view.html:768,769</note>
       </notes>
       <segment>
         <source>MD5 in the header</source>
@@ -89375,7 +89957,7 @@
     </unit>
     <unit id="clamav.fact.computed-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:766,767</note>
+        <note category="location">src/app/views/packages/package-version-view.html:770,771</note>
       </notes>
       <segment>
         <source>MD5 computed by Quader</source>
@@ -89384,8 +89966,8 @@
     </unit>
     <unit id="pkg.chart.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:774,775</note>
         <note category="location">src/app/views/packages/package-version-view.html:778,779</note>
+        <note category="location">src/app/views/packages/package-version-view.html:782,783</note>
       </notes>
       <segment>
         <source>Chart</source>
@@ -89394,7 +89976,7 @@
     </unit>
     <unit id="pkg.chart.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:775</note>
+        <note category="location">src/app/views/packages/package-version-view.html:779</note>
       </notes>
       <segment>
         <source>The chart&apos;s facts and values are not shown: a download of its files would not be served to you now.</source>
@@ -89403,16 +89985,25 @@
     </unit>
     <unit id="pkg.chart.maintainers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:786,787</note>
+        <note category="location">src/app/views/packages/package-version-view.html:790,791</note>
       </notes>
       <segment>
         <source>Maintainers</source>
         <target>Maintainer</target>
       </segment>
     </unit>
+    <unit id="pkg.ollama.layers">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:826,827</note>
+      </notes>
+      <segment>
+        <source>Layers</source>
+        <target>Layer</target>
+      </segment>
+    </unit>
     <unit id="pkg.image.kind">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:798,799</note>
+        <note category="location">src/app/views/packages/package-version-view.html:845,846</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -89421,7 +90012,7 @@
     </unit>
     <unit id="pkg.image.artifact-type">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:811,812</note>
+        <note category="location">src/app/views/packages/package-version-view.html:858,859</note>
       </notes>
       <segment>
         <source>Artifact type</source>
@@ -89430,7 +90021,7 @@
     </unit>
     <unit id="pkg.image.total-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:814,815</note>
+        <note category="location">src/app/views/packages/package-version-view.html:861,862</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -89439,7 +90030,7 @@
     </unit>
     <unit id="pkg.model.facts-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:835</note>
+        <note category="location">src/app/views/packages/package-version-view.html:882</note>
       </notes>
       <segment>
         <source>The model&apos;s facts are not shown: a download of its config would not be served to you now.</source>
@@ -89448,7 +90039,7 @@
     </unit>
     <unit id="pkg.model.facts-hidden">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:837,839</note>
+        <note category="location">src/app/views/packages/package-version-view.html:884,886</note>
       </notes>
       <segment>
         <source>The model&apos;s facts are shown to whoever may pull this model.</source>
@@ -89457,7 +90048,7 @@
     </unit>
     <unit id="pkg.image.platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:841,842</note>
+        <note category="location">src/app/views/packages/package-version-view.html:888,889</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -89466,7 +90057,7 @@
     </unit>
     <unit id="pkg.image.not-fetched">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:883,884</note>
+        <note category="location">src/app/views/packages/package-version-view.html:930,931</note>
       </notes>
       <segment>
         <source>Not fetched</source>
@@ -89475,7 +90066,7 @@
     </unit>
     <unit id="pkg.commit.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:911,912</note>
+        <note category="location">src/app/views/packages/package-version-view.html:958,959</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -89484,7 +90075,7 @@
     </unit>
     <unit id="pkg.commit.hash">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:913,914</note>
+        <note category="location">src/app/views/packages/package-version-view.html:960,961</note>
       </notes>
       <segment>
         <source>Commit hash</source>
@@ -89493,7 +90084,7 @@
     </unit>
     <unit id="pkg.commit.refs">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:918,919</note>
+        <note category="location">src/app/views/packages/package-version-view.html:965,966</note>
       </notes>
       <segment>
         <source>Branches and tags</source>
@@ -89502,7 +90093,7 @@
     </unit>
     <unit id="pkg.meta.release-notes">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:931,932</note>
+        <note category="location">src/app/views/packages/package-version-view.html:978,979</note>
       </notes>
       <segment>
         <source>Release notes</source>
@@ -89511,7 +90102,7 @@
     </unit>
     <unit id="pkg.meta.facts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:939,940</note>
+        <note category="location">src/app/views/packages/package-version-view.html:986,987</note>
       </notes>
       <segment>
         <source>Package details</source>
@@ -89520,7 +90111,7 @@
     </unit>
     <unit id="pkg.meta.frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:947,949</note>
+        <note category="location">src/app/views/packages/package-version-view.html:994,996</note>
       </notes>
       <segment>
         <source>Target frameworks</source>
@@ -89529,7 +90120,7 @@
     </unit>
     <unit id="pkg.meta.dependency-frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:957,959</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1004,1006</note>
       </notes>
       <segment>
         <source>Frameworks of the dependencies</source>
@@ -89538,7 +90129,7 @@
     </unit>
     <unit id="pkg.meta.symbols">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:968,969</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1015,1016</note>
       </notes>
       <segment>
         <source>Symbols</source>
@@ -89547,7 +90138,7 @@
     </unit>
     <unit id="pkg.meta.symbols-served">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:971,972</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1018,1019</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc> The symbol server <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ server }}"/></pc> serves its symbols to a debugger.</source>
@@ -89556,7 +90147,7 @@
     </unit>
     <unit id="pkg.meta.symbols-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:973,974</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1020,1021</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc></source>
@@ -89565,7 +90156,7 @@
     </unit>
     <unit id="pkg.meta.deb-source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:979,980</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1026,1027</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -89574,7 +90165,7 @@
     </unit>
     <unit id="pkg.meta.terraform-platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:988,989</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1035,1036</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -89583,7 +90174,7 @@
     </unit>
     <unit id="pkg.meta.authors">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:998,999</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1045,1046</note>
       </notes>
       <segment>
         <source>Authors</source>
@@ -89592,7 +90183,7 @@
     </unit>
     <unit id="pkg.repo.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1007,1008</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1054,1055</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -89601,7 +90192,7 @@
     </unit>
     <unit id="pkg.tab.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:405</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:408</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -89610,7 +90201,7 @@
     </unit>
     <unit id="pkg.tab.model-card">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:412</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:415</note>
       </notes>
       <segment>
         <source>Model card</source>
@@ -89619,16 +90210,34 @@
     </unit>
     <unit id="pkg.tab.readme">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:412</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:415</note>
       </notes>
       <segment>
         <source>README</source>
         <target>README</target>
       </segment>
     </unit>
+    <unit id="pkg.tab.ollama-models">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:425</note>
+      </notes>
+      <segment>
+        <source>Models</source>
+        <target>Modelle</target>
+      </segment>
+    </unit>
+    <unit id="pkg.tab.ollama-model">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:425</note>
+      </notes>
+      <segment>
+        <source>Model</source>
+        <target>Modell</target>
+      </segment>
+    </unit>
     <unit id="pkg.tab.documentation">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:421</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:431</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -89637,7 +90246,7 @@
     </unit>
     <unit id="pkg.tab.contents">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:427</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:437</note>
       </notes>
       <segment>
         <source>Contents</source>
@@ -89646,7 +90255,7 @@
     </unit>
     <unit id="pkg.tab.values">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:434</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:444</note>
       </notes>
       <segment>
         <source>Values</source>
@@ -89655,7 +90264,7 @@
     </unit>
     <unit id="pkg.tab.files">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:435</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:445</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -89664,7 +90273,7 @@
     </unit>
     <unit id="pkg.tab.signatures">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:437</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:447</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -89673,7 +90282,7 @@
     </unit>
     <unit id="pkg.tab.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:438</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:448</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -89682,7 +90291,7 @@
     </unit>
     <unit id="pkg.tab.changelog">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:440</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:450</note>
       </notes>
       <segment>
         <source>Changelog</source>
@@ -89691,7 +90300,7 @@
     </unit>
     <unit id="pkg.tab.import-log">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:442</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:452</note>
       </notes>
       <segment>
         <source>Import log</source>
@@ -89700,7 +90309,7 @@
     </unit>
     <unit id="pkg.ver.copy-commit">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:542</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:552</note>
       </notes>
       <segment>
         <source>Copy commit hash</source>
@@ -89709,7 +90318,7 @@
     </unit>
     <unit id="pkg.used-by.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:608</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:618</note>
       </notes>
       <segment>
         <source>Used by</source>
@@ -89718,7 +90327,7 @@
     </unit>
     <unit id="pkg.used-by.help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:609</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:619</note>
       </notes>
       <segment>
         <source>Each package by its newest version that uses this version. A mark shows where its range asks for another version or cannot be read.</source>
@@ -89727,7 +90336,7 @@
     </unit>
     <unit id="pkg.runs.build">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:711</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:721</note>
       </notes>
       <segment>
         <source>Adds build logic that runs in every build of a project that references it:</source>
@@ -89736,7 +90345,7 @@
     </unit>
     <unit id="pkg.runs.analyzers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:714</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:724</note>
       </notes>
       <segment>
         <source>Adds analyzers or source generators that run in the compiler:</source>
@@ -89745,7 +90354,7 @@
     </unit>
     <unit id="pkg.runs.scripts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:717</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:727</note>
       </notes>
       <segment>
         <source>Runs PowerShell scripts when Visual Studio installs it into a packages.config project:</source>
@@ -89754,7 +90363,7 @@
     </unit>
     <unit id="pkg.meta.deb-copyright-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:732</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:742</note>
       </notes>
       <segment>
         <source>Copyright file</source>
@@ -89763,7 +90372,7 @@
     </unit>
     <unit id="pkg.chart.copy-values">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:741</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:751</note>
       </notes>
       <segment>
         <source>Copy values.yaml</source>
@@ -89772,7 +90381,7 @@
     </unit>
     <unit id="pkg.image.other-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:849</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:859</note>
       </notes>
       <segment>
         <source>Other tags of this image</source>
@@ -89781,7 +90390,7 @@
     </unit>
     <unit id="pkg.image.open-platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:888</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:906</note>
       </notes>
       <segment>
         <source>Configuration and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -89790,7 +90399,7 @@
     </unit>
     <unit id="pkg.image.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:892</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:910</note>
       </notes>
       <segment>
         <source>Configuration, layers and history</source>
@@ -89799,7 +90408,7 @@
     </unit>
     <unit id="pkg.image.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:897</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:915</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -89808,7 +90417,8 @@
     </unit>
     <unit id="pkg.model.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:899</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:917</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1286</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -89817,7 +90427,7 @@
     </unit>
     <unit id="pkg.image.artifact-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:900</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:918</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -89826,7 +90436,7 @@
     </unit>
     <unit id="pkg.file.manifest-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:906</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:924</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -89835,7 +90445,7 @@
     </unit>
     <unit id="pkg.file.config-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:907</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:925</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -89844,7 +90454,7 @@
     </unit>
     <unit id="pkg.file.layer-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:909</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:927</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="number" disp="n"/></source>
@@ -89853,7 +90463,7 @@
     </unit>
     <unit id="pkg.file.part-of">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:917</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:935</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="part" disp="part"/> of <ph id="1" equiv="platform" disp="platform"/></source>
@@ -89862,7 +90472,7 @@
     </unit>
     <unit id="clamav.member.name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:943</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:961</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -89871,7 +90481,7 @@
     </unit>
     <unit id="pkg.file.size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:944</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:962</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -89880,7 +90490,7 @@
     </unit>
     <unit id="clamav.member.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:947</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:965</note>
       </notes>
       <segment>
         <source>Lines</source>
@@ -89889,7 +90499,7 @@
     </unit>
     <unit id="clamav.member.lines-help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:949</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:967</note>
       </notes>
       <segment>
         <source>The member&apos;s lines that are neither empty nor a comment.</source>
@@ -89898,7 +90508,7 @@
     </unit>
     <unit id="clamav.members">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:952</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:970</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -89907,7 +90517,7 @@
     </unit>
     <unit id="clamav.checksums">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:953</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:971</note>
       </notes>
       <segment>
         <source>Checksums of the archive</source>
@@ -89916,7 +90526,7 @@
     </unit>
     <unit id="clamav.member.digests">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:954</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:972</note>
       </notes>
       <segment>
         <source>SHA-256 of each member</source>
@@ -89925,8 +90535,8 @@
     </unit>
     <unit id="pkg.file.path">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1025</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1179</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1043</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1197</note>
       </notes>
       <segment>
         <source>File</source>
@@ -89935,7 +90545,7 @@
     </unit>
     <unit id="pkg.file.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1026</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1044</note>
       </notes>
       <segment>
         <source>In Quader</source>
@@ -89944,7 +90554,7 @@
     </unit>
     <unit id="pkg.file.model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1029</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1047</note>
       </notes>
       <segment>
         <source>Files of this commit</source>
@@ -89953,7 +90563,7 @@
     </unit>
     <unit id="pkg.file.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1181</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1199</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -89962,7 +90572,7 @@
     </unit>
     <unit id="pkg.file.download-link">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1238</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1256</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -89971,7 +90581,7 @@
     </unit>
     <unit id="pkg.repo.repository">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1240</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1258</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -89980,7 +90590,7 @@
     </unit>
     <unit id="pkg.repo.class">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1241</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1259</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -89989,7 +90599,7 @@
     </unit>
     <unit id="pkg.image.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1245</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1263</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -89998,7 +90608,7 @@
     </unit>
     <unit id="pkg.image.platforms-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1250</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1268</note>
       </notes>
       <segment>
         <source>Platforms of this image index</source>
@@ -90007,7 +90617,7 @@
     </unit>
     <unit id="pkg.file.model-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1254</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1272</note>
       </notes>
       <segment>
         <source>File</source>
@@ -90016,7 +90626,7 @@
     </unit>
     <unit id="pkg.file.part">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1255</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1273</note>
       </notes>
       <segment>
         <source>Part</source>
@@ -90025,7 +90635,7 @@
     </unit>
     <unit id="pkg.file.oci-model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1260</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1278</note>
       </notes>
       <segment>
         <source>Manifest, config and files of the model</source>
@@ -90034,7 +90644,7 @@
     </unit>
     <unit id="pkg.file.image-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1262</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1280</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of the image</source>
@@ -90043,7 +90653,7 @@
     </unit>
     <unit id="pkg.file.platform-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1263</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1281</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -90052,7 +90662,7 @@
     </unit>
     <unit id="pkg.image.not-fetched-title">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1265</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1283</note>
       </notes>
       <segment>
         <source>No client has fetched this platform through Quader yet, so its manifest and its size are not held.</source>
@@ -90061,16 +90671,43 @@
     </unit>
     <unit id="pkg.image.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1267</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1285</note>
       </notes>
       <segment>
         <source>Copy digest</source>
         <target>Digest kopieren</target>
       </segment>
     </unit>
+    <unit id="pkg.ollama.list-heading">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:1287</note>
+      </notes>
+      <segment>
+        <source>Model list</source>
+        <target>Modellliste</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.layers-caption">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:1288</note>
+      </notes>
+      <segment>
+        <source>Layers of this model with their media types and sizes</source>
+        <target>Layer dieses Modells mit ihren Medientypen und Größen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.col.layer">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:1290</note>
+      </notes>
+      <segment>
+        <source>Layer</source>
+        <target>Layer</target>
+      </segment>
+    </unit>
     <unit id="pkg.file.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1268</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1294</note>
       </notes>
       <segment>
         <source>Files of this version</source>
@@ -90079,7 +90716,7 @@
     </unit>
     <unit id="pkg.repo.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1271</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1297</note>
       </notes>
       <segment>
         <source>Repositories that hold this version</source>
@@ -91117,7 +91754,7 @@
     <unit id="repo.content.versions">
       <notes>
         <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -91280,7 +91917,7 @@
     <unit id="repo.content.oci.fetched">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:123</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:146</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:168</note>
       </notes>
       <segment>
         <source>Fetched</source>
@@ -91323,9 +91960,28 @@
         <target>Es füllt sich, wenn Clients darüber abrufen; Client einrichten zeigt, wie.</target>
       </segment>
     </unit>
-    <unit id="repo.content.hf.items">
+    <unit id="repo.content.ollama.fill-remote">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:137</note>
+      </notes>
+      <segment>
+        <source>It fills as Ollama pulls models through it; Set up client shows how.</source>
+        <target>Es füllt sich, wenn Ollama Modelle darüber zieht; Client einrichten zeigt, wie.</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.ollama.fill">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:138</note>
+      </notes>
+      <segment>
+        <source>Push a model with Ollama; Set up client shows how.</source>
+        <target>Pushen Sie ein Modell mit Ollama; Client einrichten zeigt, wie.</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.hf.items">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:141</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:159</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -91334,7 +91990,8 @@
     </unit>
     <unit id="repo.content.hf.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:138</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:142</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:160</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -91343,7 +92000,8 @@
     </unit>
     <unit id="repo.content.hf.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:141</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:143</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:163</note>
       </notes>
       <segment>
         <source>Filter models</source>
@@ -91352,16 +92010,36 @@
     </unit>
     <unit id="repo.content.hf.empty">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:142</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:145</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:164</note>
       </notes>
       <segment>
         <source>This repository has cached no models yet.</source>
         <target>Dieses Repository hat noch keine Modelle im Cache.</target>
       </segment>
     </unit>
+    <unit id="repo.content.ollama.empty">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:146</note>
+      </notes>
+      <segment>
+        <source>This repository holds no models yet.</source>
+        <target>Dieses Repository enthält noch keine Modelle.</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.ollama.fill-others">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:148</note>
+      </notes>
+      <segment>
+        <source>Members who may push to it fill it with Ollama.</source>
+        <target>Mitglieder, die darin pushen dürfen, füllen es mit Ollama.</target>
+      </segment>
+    </unit>
     <unit id="repo.content.hf.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:145</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:149</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:167</note>
       </notes>
       <segment>
         <source>No model matches the filter.</source>
@@ -91370,8 +92048,8 @@
     </unit>
     <unit id="repo.content.files.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:147</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:163</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:169</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:185</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -91380,7 +92058,7 @@
     </unit>
     <unit id="repo.content.hf.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:150</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> commits</source>
@@ -91389,7 +92067,7 @@
     </unit>
     <unit id="repo.content.files.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:154</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:176</note>
       </notes>
       <segment>
         <source>Upload files with your client; Set up client shows how.</source>
@@ -91398,7 +92076,7 @@
     </unit>
     <unit id="repo.content.files">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:157</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:179</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -91407,7 +92085,7 @@
     </unit>
     <unit id="repo.content.files.empty-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:159</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
       </notes>
       <segment>
         <source>This repository has cached no files yet.</source>
@@ -91416,7 +92094,7 @@
     </unit>
     <unit id="repo.content.files.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:160</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:182</note>
       </notes>
       <segment>
         <source>This repository holds no files yet.</source>
@@ -91425,7 +92103,7 @@
     </unit>
     <unit id="repo.content.files.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:162</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:184</note>
       </notes>
       <segment>
         <source>Members who may upload to it fill it with their client.</source>
@@ -91434,7 +92112,7 @@
     </unit>
     <unit id="repo.content.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:168</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:190</note>
       </notes>
       <segment>
         <source>Publish a package with your client; Set up client shows how.</source>
@@ -91443,7 +92121,7 @@
     </unit>
     <unit id="repo.content.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:170</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:192</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -91452,7 +92130,7 @@
     </unit>
     <unit id="repo.content.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:171</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:193</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -91461,7 +92139,7 @@
     </unit>
     <unit id="repo.content.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:173</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:195</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -91470,7 +92148,7 @@
     </unit>
     <unit id="repo.content.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:174</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:196</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -91479,7 +92157,7 @@
     </unit>
     <unit id="repo.content.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:176</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:198</note>
       </notes>
       <segment>
         <source>This repository has cached no packages yet.</source>
@@ -91488,7 +92166,7 @@
     </unit>
     <unit id="repo.content.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:177</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:199</note>
       </notes>
       <segment>
         <source>This repository holds no packages yet.</source>
@@ -91497,7 +92175,7 @@
     </unit>
     <unit id="repo.content.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:179</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:201</note>
       </notes>
       <segment>
         <source>Members who may publish to it fill it with their client.</source>
@@ -91506,7 +92184,7 @@
     </unit>
     <unit id="repo.content.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:180</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:202</note>
       </notes>
       <segment>
         <source>No package matches the filter.</source>
@@ -91515,7 +92193,7 @@
     </unit>
     <unit id="repo.content.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:203</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -91524,7 +92202,7 @@
     </unit>
     <unit id="repo.content.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:183</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:205</note>
       </notes>
       <segment>
         <source>Install</source>
@@ -91533,7 +92211,7 @@
     </unit>
     <unit id="repo.content.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:186</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:208</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> versions</source>
@@ -94111,5 +94789,6 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+
   </file>
 </xliff>

@@ -4170,6 +4170,31 @@ client's rule into the data of every format.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/terraform.md](spec/formats/terraform.md) R-TF-009, R-TF-012.
 
+### ADR-404 · The setup data says whether the bound host resolves to an address that is not public
+
+**Status:** Decided by the development agent on 2026-12-12, building package OL-5 of the Ollama format
+([Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks)). An addition:
+`ContractVersion` stays 21.
+
+**Context.** Ollama reads a model's files from a host that resolves to an address that is not public only through a proxy of its server
+([H-3110](spec/formats/ollama.md#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull)). The setup and the guide must say so
+for such a host and only for it; a template cannot resolve a name.
+
+**Decision.**
+- `formats.SetupData.BoundHostPrivate` is true when `BoundHost` resolves, on the server, to a loopback, private, link-local, unspecified,
+  multicast or shared (RFC 6598) address; an address written as the host is judged without a lookup.
+- The API resolves the host (`internal/api/v1/bound_host.go`, at most 2 s) only for a format whose setup templates or guide sections name
+  `.BoundHostPrivate`; for every other format the field stays false and nothing is looked up. A host that does not resolve answers false.
+- `internal/formats/testdata/contract.txt` records the field.
+
+**Consequences.** The setup page of an Ollama repository costs one lookup of its bound host; no other format's page changes. The server's
+resolver answers, which can differ from a client's in a split horizon.
+
+**Alternatives considered.** The browser deciding by the name: a name says nothing of its address. A field in the Ollama format's own
+data filled by a hook: the core holds the binding and the resolver; the format would repeat both.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/ollama.md](spec/formats/ollama.md) R-OLL-019.
+
 ### ADR-342 · A pipeline an administrator chooses provisions with a fixed bundle of capabilities behind a declared gate
 
 **Status:** Decided by the development agent on 2026-12-10 in building R-CI-040 for the owner's "… es soll auch wieder möglich sein, die
@@ -14674,10 +14699,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-24 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+25 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 24 questions</summary>
+<summary>Q-OLL: 25 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14704,6 +14729,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-30](spec/formats/ollama.md#q-oll-30--a-lookup-without-a-tag-asks-the-upstream-for-latest) | A lookup without a tag asks the upstream for `latest` | Decided by the development agent on 2026-12-12, building OL-3 | (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named | — |
 | [Q-OLL-35](spec/formats/ollama.md#q-oll-35--a-withheld-model-takes-its-own-blobs-with-it-and-a-replica-keeps-the-names-with-a-mark-in-memory) | A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory | Decided by the development agent on 2026-12-12, building OL-7 | (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read | — |
 | [Q-OLL-36](spec/formats/ollama.md#q-oll-36--a-manifest-is-journaled-when-its-row-goes) | A manifest is journaled when its row goes | Decided by the development agent on 2026-12-12, building OL-7 | (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled | — |
+| [Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks) | The server resolves a bound host only for a format whose text asks | Decided by the development agent on 2026-12-12 | (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s | [ADR-404](#adr-404--the-setup-data-says-whether-the-bound-host-resolves-to-an-address-that-is-not-public) |
 | [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-names-latest) | The shadowing check asks a remote for the name's `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The package document is the manifest of `latest` | — |
 
 </details>
@@ -15825,10 +15851,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-994 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+996 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 994 questions</summary>
+<summary>Q-UI: 996 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16826,6 +16852,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1981](spec/api-and-ui.md#q-ui-1981--ollama-keys-are-an-entry-of-the-user-settings-shown-where-ollama-is-used) | Ollama keys are an entry of the user settings, shown where Ollama is used | Decided by the development agent on 2026-12-11 | (a) An entry **Ollama keys**, shown while the installation holds an Ollama repository or the user has a key | — |
 | [Q-UI-2001](spec/api-and-ui.md#q-ui-2001--a-models-plain-path-shows-four-facts) | A model's plain path shows four facts | Decided by the development agent on 2026-12-11 | (a), the order of the table of R-UI-287. | — |
 | [Q-UI-2002](spec/api-and-ui.md#q-ui-2002--set-up-client-lists-the-model-clients-after-the-image-clients) | Set up client lists the model clients after the image clients | Decided by the development agent on 2026-12-11 | (a) Docker, Podman, Helm, then Docker Model Runner, modctl, KitOps and ORAS in the client choice the dialog has | — |
+| [Q-UI-2003](spec/api-and-ui.md#q-ui-2003--an-ollama-key-is-added-in-a-form-of-the-page-not-a-dialog) | An Ollama key is added in a form of the page, not a dialog | Decided by the development agent on 2026-12-12 | (a) **Add Ollama key** opens the form of the personal tokens in a card above the list, its mode `ollama` | — |
+| [Q-UI-2004](spec/api-and-ui.md#q-ui-2004--the-entry-ollama-keys-is-shown-by-the-repositories-the-user-reads) | The entry Ollama keys is shown by the repositories the user reads | Decided by the development agent on 2026-12-12 | (a) Shown while the user reads an Ollama repository or holds a key in any state, from the lists the API answers | — |
 
 </details>
 

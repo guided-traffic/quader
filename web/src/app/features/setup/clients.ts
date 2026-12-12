@@ -232,11 +232,17 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'ansible-galaxy.install.role':
     case 'hf.install':
     case 'llama.cpp.install':
+      return text(null);
+    // Ollama has no registry setting and no token: a model's name starts with the bound host, and the server's key signs in
+    // (formats/ollama.md R-OLL-019). The key matters to a signed-in reader only; the proxy to a host at a private address (H-3110).
+    case 'ollama.configure.key':
+      return text($localize`:@@setup.caption.ollama-key:Prints the key the Ollama server signs in with; register it under User settings, Ollama keys.`, null, true);
+    case 'ollama.configure.proxy':
+      return text($localize`:@@setup.caption.ollama-proxy:Ollama reads a model's files from a private address only through a proxy. Replace the marked address with your proxy's.`);
     case 'ollama.install':
-      return text(null);
-    // Ollama has no registry setting: the snippet's comment names the host a model's name starts with (formats/ollama.md R-OLL-001).
-    case 'ollama.configure.host':
-      return text(null);
+      return text($localize`:@@setup.caption.ollama-pull:Pulls the model by its name on this repository's host; without a tag, Ollama pulls \`latest\`.`);
+    case 'ollama.publish':
+      return text($localize`:@@setup.caption.ollama-push:Names a model of the Ollama server on this repository's host, then pushes it. Replace the marked names.`);
     // The endpoint and the token in the environment (formats/huggingface.md R-HF-013): huggingface_hub and llama.cpp read them at every run.
     case 'hf.configure.env':
       return text($localize`:@@setup.caption.hf-env:hf and huggingface_hub read the address and the token from these variables; put them in your shell's profile.`);

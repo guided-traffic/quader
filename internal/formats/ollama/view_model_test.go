@@ -1,0 +1,164 @@
+package ollama
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// describe pushes nothing: it reads the version rows of the name and asks the view for the tag's page as the core asks, with the
+// repository's name and no ID, and checks that every file was read by the version's ID.
+func (fx *fixture) describe(name, tag string) (formats.ViewData, bool) {
+	fx.t.Helper()
+	vs, _, err := fx.h.Packages().Versions(fx.t.Context(), fx.h.Ref(), name)
+	if err != nil {
+		fx.t.Fatal(err)
+	}
+	i := slices.IndexFunc(vs, func(v formats.VersionRow) bool { return v.Version == tag })
+	if i < 0 {
+		fx.t.Fatalf("no version %s of %s", tag, name)
+	}
+	ref := fx.h.Ref()
+	v := formats.ViewVersion{ID: vs[i].ID, Repo: formats.RepoRef{Name: ref.Name, Format: ref.Format}, Package: name, Version: tag}
+	fx.twin.fileVersions = nil
+	got, err := viewAdapter{}.Describe(fx.t.Context(), fx.h, []formats.ViewVersion{v}, formats.ViewDetails|formats.ViewFacts, nil)
+	if err != nil {
+		fx.t.Fatal(err)
+	}
+	for _, id := range fx.twin.fileVersions {
+		if id != int64(v.ID) {
+			fx.t.Fatalf("a file was read by the version ID %d, want %d", id, v.ID)
+		}
+	}
+	d, ok := got[v.ID]
+	return d, ok
+}
+
+// asJSON is a metadata member as the API writes it.
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// TestR_OLL_018_AModelsPageReadsItsConfigAndTextLayers: the version's page of a pushed model has the four facts of the plain path in their
+// order and the others after them, the template, the system prompt and the licence as text, the params as members by key, the layers by
+// their roles; the config and the text layers are the content the core drops for a reader who may not read them (Q-OLL-14).
+func TestR_OLL_018_AModelsPageReadsItsConfigAndTextLayers(t *testing.T) {
+	fx := newFixture(t)
+	const name = "team/llama3.2"
+	cfg := blob{"application/vnd.docker.container.image.v1+json", []byte(`{"model_format":"gguf","model_family":"llama",` +
+		`"model_families":["llama","clip"],"model_type":"3.2B","file_type":"Q4_K_M","capabilities":["completion","tools"],` +
+		`"context_length":131072,"requires":"0.6.2","architecture":"amd64","os":"linux"}`)}
+	layers := []blob{
+		{"application/vnd.ollama.image.model", []byte("GGUF\x03\x00\x00\x00weights")},
+		{"application/vnd.ollama.image.license", []byte("LLAMA 3.2 COMMUNITY LICENSE AGREEMENT\n")},
+		{"application/vnd.ollama.image.template", []byte("{{ if .System }}<|start_header_id|>system{{ end }}")},
+		{"application/vnd.ollama.image.system", []byte("You are a helpful assistant.")},
+		{"application/vnd.ollama.image.params", []byte(`{"stop":["<|eot_id|>","<|eom_id|>"],"temperature":0.6}`)},
+	}
+	putBlobs(fx.h, name, append([]blob{cfg}, layers...)...)
+	if r, err := pushManifest(fx.h, name, "3b", TypeModel, manifestOf(cfg, layers)); err != nil || r.Code != http.StatusCreated {
+		t.Fatalf("push: %v %v", err, r)
+	}
+	d, ok := fx.describe(name, "3b")
+	if !ok {
+		t.Fatal("no data for the tag")
+	}
+	md := d.Metadata
+	if md["kind"] != "model" {
+		t.Errorf("kind = %v", md["kind"])
+	}
+	wantFacts := `[{"key":"parameters","value":"3.2B","plain":true},{"key":"quantization","value":"Q4_K_M","plain":true},` +
+		`{"key":"format","value":"gguf","plain":true},{"key":"architecture","value":"llama","plain":true},` +
+		`{"key":"capabilities","value":"completion, tools"},{"key":"contextSize","value":"131072"},` +
+		`{"key":"families","value":"llama, clip"},{"key":"requires","value":"0.6.2"}]`
+	if got := asJSON(t, md[memberModelFacts]); got != wantFacts {
+		t.Errorf("modelFacts = %s\nwant %s", got, wantFacts)
+	}
+	var texts []viewText
+	if err := json.Unmarshal([]byte(asJSON(t, md[memberTexts])), &texts); err != nil {
+		t.Fatal(err)
+	}
+	var roles []string
+	for _, x := range texts {
+		roles = append(roles, x.Role)
+	}
+	if strings.Join(roles, ",") != "template,system,license" || texts[1].Text != "You are a helpful assistant." || texts[0].Truncated {
+		t.Errorf("texts = %+v, want the template, the system prompt and the licence in the order of the sections", texts)
+	}
+	if got := asJSON(t, md[memberParams]); got != `[{"key":"stop","values":["<|eot_id|>","<|eom_id|>"]},{"key":"temperature","values":["0.6"]}]` {
+		t.Errorf("params = %s", got)
+	}
+	if got := asJSON(t, md["layers"]); !strings.Contains(got, `"role":"model"`) || !strings.Contains(got, `"role":"params"`) {
+		t.Errorf("layers = %s, want each by its role", got)
+	}
+	if len(d.ContentPaths) != 5 || d.ContentPaths[0] != BlobPath(name, cfg.digest()) || !slices.Contains(d.ContentMetadata, memberModelFacts) {
+		t.Errorf("content = %v %v, want the config and the four text layers", d.ContentMetadata, d.ContentPaths)
+	}
+}
+
+// TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren: a template above 256 KiB is cut at the bound and says so with its whole
+// size; a model list names its children by runner and format, and nothing of a blob.
+func TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren(t *testing.T) {
+	fx := newFixture(t)
+	const name = "team/long"
+	cfg := blob{"application/vnd.docker.container.image.v1+json", []byte(`{"model_format":"gguf"}`)}
+	layers := []blob{{"application/vnd.ollama.image.template", []byte(strings.Repeat("x", maxTextBytes+10))}}
+	putBlobs(fx.h, name, append([]blob{cfg}, layers...)...)
+	child := manifestOf(cfg, layers)
+	if r, err := pushManifest(fx.h, name, "1", TypeModel, child); err != nil || r.Code != http.StatusCreated {
+		t.Fatalf("push: %v %v", err, r)
+	}
+	d, _ := fx.describe(name, "1")
+	texts, _ := d.Metadata[memberTexts].([]viewText)
+	if len(texts) != 1 || !texts[0].Truncated || len(texts[0].Text) != maxTextBytes || texts[0].Size != maxTextBytes+10 {
+		t.Fatalf("texts = %d entries, want the template cut at %d bytes of %d", len(texts), maxTextBytes, maxTextBytes+10)
+	}
+	if got := asJSON(t, d.Metadata[memberModelFacts]); got != `[{"key":"format","value":"gguf","plain":true}]` {
+		t.Errorf("modelFacts = %s, want the one fact the config names", got)
+	}
+
+	fx.h.PutItem(BlobPath(name, digest(child)), blobContentType, child)
+	list := listOf(child)
+	if r, err := pushManifest(fx.h, name, "all", TypeList, list); err != nil || r.Code != http.StatusCreated {
+		t.Fatalf("push list: %v %v", err, r)
+	}
+	d, _ = fx.describe(name, "all")
+	if d.Metadata["kind"] != "list" || d.ContentPaths != nil {
+		t.Errorf("kind = %v, content paths %v", d.Metadata["kind"], d.ContentPaths)
+	}
+	if got := asJSON(t, d.Metadata["children"]); got != `[{"digest":"`+digest(child)+`","mediaType":"`+TypeModel+`","runner":"llamarunner","format":"gguf"}]` {
+		t.Errorf("children = %s", got)
+	}
+
+	// The size the screens show is the model's, not the tag file's: the manifest with its config and layers, and a list's children too.
+	vs, _, err := fx.h.Packages().Versions(t.Context(), fx.h.Ref(), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := make([]formats.ViewVersion, 0, len(vs))
+	want := map[string]int64{"1": int64(len(child) + len(cfg.data) + len(layers[0].data))}
+	want["all"] = int64(len(list)) + want["1"]
+	for _, v := range vs {
+		asked = append(asked, formats.ViewVersion{ID: v.ID, Package: name, Version: v.Version})
+	}
+	sizes, err := New().ViewSizes(t.Context(), fx.h, asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vs {
+		if got := sizes[v.ID]; got.Bytes != want[v.Version] || got.Partial || got.Unknown {
+			t.Errorf("size of %s = %+v, want %d bytes", v.Version, got, want[v.Version])
+		}
+	}
+}
