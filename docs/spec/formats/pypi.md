@@ -275,8 +275,8 @@ the engine's `Cache-Status`; every page carries the `Cache-Control` of Q-PYPI-28
 ```mermaid
 flowchart LR
   C["GET simple/six/<br/>Accept: …v1+json, text/html;q=0.01"] --> N{"negotiation"}
-  N -- "v1+json" --> J["JSON, api-version 1.1"]
-  N -- "v1+html or text/html" --> H["HTML, pypi:repository-version 1.1"]
+  N -- "v1+json" --> J["JSON, api-version 1.3"]
+  N -- "v1+html or text/html" --> H["HTML, pypi:repository-version 1.3"]
   N -- "nothing acceptable" --> E["406"]
   M["the model: one entry per file<br/>local: rows · remote: the stored page · virtual: the merge"] --> J & H
 ```
@@ -289,12 +289,12 @@ flowchart LR
   bytes, and answers `304` to its `If-None-Match`. A local repository's page carries `Cache-Control: private, max-age=0,
   must-revalidate` (Q-PYPI-28): it is computed at each request, so a client revalidates, which its `ETag` makes a `304`.
 - **The project list** `simple/` names every project of the repository with at least one file the caller may read: `<a href="six/">six</a>`,
-  in JSON `{"meta": {"api-version": "1.1"}, "projects": [{"name": "six"}]}`. A remote's list is what it stored, never its upstream's
+  in JSON `{"meta": {"api-version": "1.3"}, "projects": [{"name": "six"}]}`. A remote's list is what it stored, never its upstream's
   (Q-PYPI-14).
 - **A project page** `simple/<project>/` lists the project's files the caller may read: in HTML one anchor per file; in JSON `name`,
   `files`, `versions` (PEP 700) and `meta`. A project without a readable file answers `404`.
-- **URLs are relative** (Q-PYPI-6): a file's URL is `../../packages/<project>/<file>#sha256=<hex>`. A page is the same bytes through any
-  host, bound host, virtual repository or Bastion, and points to the address it was read through (R-REPO-043).
+- **URLs are relative** (Q-PYPI-6): a file's URL is `../../packages/<project>/<file>#sha256=<hex>`, so it points to the address the page
+  was read through (R-REPO-043). A provenance's URL alone is absolute (R-PYPI-028).
 - **A local index is computed at each request** from the format's rows and the package's revision, so it is current after every upload,
   delete and yank, and needs no recalculation and no index job: PKG-PYPI-014's operation does not exist. The metadata reindex
   (R-OPS-022) rebuilds the rows from the stored files.
@@ -309,7 +309,7 @@ Acceptance criteria:
 ### R-PYPI-007 · A file's entry: hashes, size, Python, yank and core metadata
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Built** (PY-3, PY-4): every fact of a local repository's file, `File` of
+Status: **Built** (PY-3, PY-4; api-version 1.3 PY-11): every fact of a local repository's file, `File` of
 [index.go](../../../internal/formats/pypi/index/index.go), and of a remote's from its upstream's page, read by `Parse` of
 [parse.go](../../../internal/formats/pypi/index/parse.go) in either form; unit `TestR_PYPI_007_AFilesEntry`,
 `TestR_PYPI_013_PyPIOrgsTwoFormsParseToOneModel`. A file a remote holds that its upstream's page no longer lists carries the hash, size
@@ -322,11 +322,11 @@ and fill time of its row (Q-REPO-494).
 | Requires-Python | `data-requires-python`, HTML-escaped (`&gt;=3.9`) | `requires-python` | the file's metadata |
 | Yanked | `data-yanked` (the reason, or empty) | `yanked`: the reason, or `true`, or `false` | the version's yank (R-PYPI-012); a remote's page |
 | Core metadata | `data-core-metadata="sha256=<hex>"` and `data-dist-info-metadata` with the same value | `core-metadata: {"sha256": "<hex>"}` | R-PYPI-008 |
+| Provenance | `data-provenance="<URL>"` | `provenance`: the URL, or `null` | R-PYPI-028 |
 
 - The JSON form names the core metadata only as `core-metadata`: pip of about 22.3 fails on `dist-info-metadata` (PEP 714) [V-doc]. The
   HTML form carries both attributes, as PEP 714 allows, for clients that know only the old one.
-- Signatures (`data-gpg-sig`) and project status (api 1.4) are not served. A file's provenance (`data-provenance`, `provenance`, PEP 740)
-  is R-PYPI-028's: until PY-11 lands none is served and the `api-version` is `1.1` (Q-PYPI-4, Q-PYPI-43, H-3251).
+- Signatures (`data-gpg-sig`) and project status (api 1.4) are not served. The pages announce `api-version` 1.3 (Q-PYPI-43).
 
 Acceptance criteria:
 
@@ -1051,7 +1051,11 @@ Acceptance criteria:
 ### R-PYPI-028 · The pages name a file's provenance, at api-version 1.3
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Not built** (package PY-11; a remote's and a virtual's entries PY-12 and PY-13).
+Status: **Built** (PY-11): `File.Provenance` of [index.go](../../../internal/formats/pypi/index/index.go), set by
+`projectPage` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go) for a row with a provenance;
+`TestR_PYPI_028_AFilesProvenance`, the golden pages of `TestR_PYPI_006_PagesMatchTheirGoldenForms`,
+`TestR_PYPI_028_ThePageNamesTheProvenanceAtItsAddress`, and the integration case of R-PYPI-026. Until PY-12 and PY-13 build R-PYPI-029, a
+remote's and a virtual's pages are at 1.3 and name no provenance (`"provenance": null`), and their `.provenance` answers `404`.
 
 - A file with a provenance carries `data-provenance="<URL>"` on its anchor and `"provenance": "<URL>"` in JSON; a file without one carries
   no attribute and `"provenance": null`.
@@ -1067,7 +1071,8 @@ Status: **Not built** (package PY-11; a remote's and a virtual's entries PY-12 a
 Acceptance criteria:
 
 - Unit (`pypi/index`): the golden pages with and without a provenance in both forms at 1.3; the URL on two base URLs.
-- Integration (`pypilocal`, in R-PYPI-026's case): the JSON page's `provenance` is the absolute URL of the stored provenance.
+- Integration (`pypilocal`, in R-PYPI-026's case, one assertion): the JSON page's `provenance` is the absolute URL of the stored
+  provenance.
 
 ### R-PYPI-029 · A remote fetches its upstream's provenance and checks it; a virtual serves its member's
 Priority: **P1** · Covers: BEYOND-022
@@ -1309,7 +1314,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-PYPI-4 · One model rendered as HTML or JSON by `Accept`, at api-version 1.1
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. The
+version is 1.3 since PY-11 ([Q-PYPI-43](#q-pypi-43--the-pages-announce-api-version-13-and-an-absolute-provenance-url)).
 
 | Option | For | Against |
 |---|---|---|
@@ -1703,9 +1709,9 @@ of a private index that omits hashes, and an attacker between Quader and that in
 ### H-3251 · pip and uv install without reading a provenance
 
 Component: the pages (R-PYPI-028) and the installers. Subject: a file installed through Quader whose attestation is invalid or missing.
-Live: since PY-10 Quader refuses an upload whose attestation fails and checks every stored one; until PY-11 to PY-13 land, no page names
-a provenance and a remote passes none on. Once they land, Quader shows the verdict at the file and alarms on an invalid one; pip and uv
-still read no `provenance` [I] and install the file. What makes it real: a team that relies on provenance without a
+Live: since PY-10 Quader refuses an upload whose attestation fails and checks every stored one; since PY-11 a local repository's page
+names the provenance, and until PY-12 and PY-13 land a remote passes none on. Quader shows the verdict at the file and alarms on an
+invalid one; pip and uv read no `provenance` [I] and install the file. What makes it real: a team that relies on provenance without a
 signature gate on the repository (R-SIG-061), which refuses such a file, and without a tool of its own.
 
 ### H-3310 · A remote holds a provenance to the publisher its upstream names, not to one Quader chose
@@ -1725,6 +1731,13 @@ since PY-10. Such an upload answers `400 attestation_invalid` (`publisher_unknow
 attestations of anyone but a Trusted Publisher [V-doc]; the guide says to leave them out (R-PYPI-030). Google Cloud and CircleCI publishers,
 whose kinds the platform reads in a remote's provenance (R-SIG-080), cannot upload with attestations: Quader's CI federation has no issuer of
 those kinds. What makes it real: a team that signs in one job and uploads from another, or uploads from a laptop.
+
+### H-3324 · A file in the trash leaves its provenance served
+
+Component: the local class's companions (R-PYPI-027, `OnItemsRemoved` of [hooks.go](../../../internal/formats/pypi/hooks.go)), live
+since PY-10. A wheel or sdist moved to the trash on its own leaves the page, but its `.provenance` stays in place and is served to a reader
+of its path, as its `.metadata` is: the mechanism of Helm's [H-3320](helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served),
+closed by the trash's own cascade (R-STOR-022).
 
 ### H-3252 · A project no claim covers is merged from every member
 

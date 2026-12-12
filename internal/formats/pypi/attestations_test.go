@@ -229,7 +229,41 @@ func TestR_PYPI_027_AnAttestedUploadKeepsItsProvenance(t *testing.T) {
 	})
 }
 
-// TestR_PYPI_027_DetectNamesEachAttestationOfAProvenance: a provenance of two bundles and three attestations names three signatures of
+// TestR_PYPI_028_ThePageNamesTheProvenanceAtItsAddress: a local repository's page names an attested wheel's provenance by its absolute
+// URL on the base URL it was read through, in both forms, and a file without one by none; the file's own URL stays relative. Two
+// in-memory hosts on two base URLs, a wheel and an sdist of a few hundred bytes, milliseconds.
+func TestR_PYPI_028_ThePageNamesTheProvenanceAtItsAddress(t *testing.T) {
+	data := wheelOf("acme-tools", "1.0", "x")
+	for _, base := range []string{"https://quader.example.com", "https://pypi.internal.example:8443"} {
+		o := hostOptions()
+		o.Verdicts, o.BaseURL = &formattest.Attestations{Publisher: []byte(ghPublisher)}, base
+		h := formattest.NewHost(New(), o)
+		if r, err := attested(h, "acme-tools", "1.0", acmeWheel, data, attestationsField(attestationOf(predPublish, acmeWheel, data))); err != nil || r.Code != http.StatusOK {
+			t.Fatalf("the attested upload: %v %d %q", err, r.Code, r.Body.String())
+		}
+		if err := sdist("acme-tools", "1.0")(h); err != nil {
+			t.Fatal(err)
+		}
+		name := h.Repo().Name
+		want := base + "/api/pypi/" + name.Project + "/" + name.Key + "/packages/acme-tools/" + acmeWheel + ".provenance"
+		got := map[string]any{}
+		for _, f := range jsonPage(t, h, "acme-tools").Files {
+			got[f["filename"].(string)] = f["provenance"]
+			if !strings.HasPrefix(f["url"].(string), "../../packages/") {
+				t.Errorf("a file's URL %v is not relative", f["url"])
+			}
+		}
+		if got[acmeWheel] != want || got["acme-tools-1.0.tar.gz"] != nil {
+			t.Errorf("on %s the JSON names the provenances %v, want the wheel's %s alone", base, got, want)
+		}
+		if page := get(t, h, "simple/acme-tools/", "", "").Body.String(); strings.Count(page, "data-provenance=") != 1 ||
+			!strings.Contains(page, `data-provenance="`+want+`">`+acmeWheel+`<`) {
+			t.Errorf("on %s the HTML names the provenance otherwise:\n%s", base, page)
+		}
+	}
+}
+
+// TestR_PYPI_027_DetectNamesEachAttestationOfAProvenance:a provenance of two bundles and three attestations names three signatures of
 // the file beside it, each a part of the provenance by its JSON pointer, its role by its predicate type, held to its bundle's publisher;
 // a file names none. Unit, milliseconds.
 func TestR_PYPI_027_DetectNamesEachAttestationOfAProvenance(t *testing.T) {

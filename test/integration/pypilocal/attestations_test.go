@@ -49,7 +49,8 @@ func fixture(t *testing.T, name string) []byte {
 // the wheel with its attestation of a virtual Sigstore whose root is an installation anchor: the file is stored with its provenance,
 // served with its media type, and the worker reads the attestation valid (R-PYPI-027). An attestation that names another file, one of
 // acme/other's workflow and the valid one through a person's token are each refused 400 attestation_invalid, store nothing and record
-// signature.attestation_refused once. The provenance goes with its file; a delete of it alone is 409.
+// signature.attestation_refused once. The page names the provenance by its absolute URL (R-PYPI-028). The provenance goes with its file;
+// a delete of it alone is 409.
 //
 // Integration, area pypilocal: the wheel of 564 bytes and about 19 KB of attestations, committed; the issuer double on the loopback; a
 // few seconds with the replica's start and the worker's check.
@@ -115,6 +116,11 @@ func TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored(t *test
 		}
 		if got := e.st.Text(`SELECT encode(provenance_sha256, 'hex') FROM pypi_files WHERE filename = $1`, attestedWheel); got != sha256Hex(prov.Body) {
 			t.Fatalf("the file's row records the provenance %q", got)
+		}
+		// R-PYPI-028: the page names the provenance it serves, by its absolute URL on the address it was read through.
+		if pg, _ := e.page(e.tokC, "acme-tools"); len(pg.Files) != 1 || pg.Files[0].Provenance == nil ||
+			*pg.Files[0].Provenance != "http://"+testenv.DefaultHost+base+"packages/acme-tools/"+attestedWheel+".provenance" {
+			t.Fatalf("the page names the provenance %+v", pg.Files)
 		}
 		e.wantValidAttestation()
 	})

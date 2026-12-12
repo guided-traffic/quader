@@ -1,13 +1,13 @@
 // Package index is the model of the pages of a simple repository index and their two forms (formats/pypi.md R-PYPI-006, R-PYPI-007,
 // Q-PYPI-4): the project list `simple/` and a project's page `simple/<project>/`, rendered as PEP 503's HTML with PEP 629's version
-// meta element or as PEP 691's JSON with PEP 700's members, at api-version 1.1, and the choice between them by Accept (negotiate.go).
+// meta element or as PEP 691's JSON with PEP 700's members, at api-version 1.3, and the choice between them by Accept (negotiate.go).
 // Every class builds one model (a local repository from its rows, a remote from its stored upstream page, a virtual from the merge) and
-// renders it here, so a page has the same bytes whatever host, bound host, virtual repository or Bastion it is read through: a file's
-// URL is relative (Q-PYPI-6). It is a leaf: it imports nothing of the format.
+// renders it here. A file's URL is relative (Q-PYPI-6); its provenance's is absolute, as PEP 740 asks, so a page read through two
+// addresses differs in that attribute alone (R-PYPI-028, Q-PYPI-43). It is a leaf: it imports nothing of the format.
 //
-//	                      ┌─▶ HTML  <a href="../../packages/six/<file>#sha256=…" data-requires-python=… data-core-metadata=…>
+//	                      ┌─▶ HTML  <a href="../../packages/six/<file>#sha256=…" data-core-metadata=… data-provenance="https://…">
 //	Page{Name, Files} ────┤
-//	                      └─▶ JSON  {"meta": {"api-version": "1.1"}, "name", "files": [{url, hashes, size, upload-time, …}], "versions"}
+//	                      └─▶ JSON  {"meta": {"api-version": "1.3"}, "name", "files": [{url, hashes, size, provenance, …}], "versions"}
 package index
 
 import (
@@ -20,9 +20,9 @@ import (
 	"time"
 )
 
-// APIVersion is the version of the simple repository API the pages announce: 1.1 adds size, upload-time and versions to 1.0
-// (Q-PYPI-4). Tracks (1.2), provenance (1.3) and project status (1.4) are not served.
-const APIVersion = "1.1"
+// APIVersion is the version of the simple repository API the pages announce (Q-PYPI-43): 1.1 adds size, upload-time and versions to
+// 1.0, 1.3 a file's provenance (PEP 740). 1.2's tracks and alternate locations are optional and not served, nor is 1.4's project status.
+const APIVersion = "1.3"
 
 // File is one file of a project's page (R-PYPI-007).
 type File struct {
@@ -41,6 +41,9 @@ type File struct {
 	YankReason string
 	// CoreMetadata is the digest of a wheel's core metadata in hexadecimal (PEP 658, PEP 714), "" when there is none.
 	CoreMetadata string
+	// Provenance is the absolute URL of the file's provenance (PEP 740, R-PYPI-028), "" when it has none. A virtual member's page
+	// document leaves it out: that document names no address (Q-PYPI-6).
+	Provenance string `json:",omitempty"`
 }
 
 // Page is a project's page: its normalized name, its files in the order they are listed, and its versions (PEP 700).
@@ -116,6 +119,9 @@ func (p Page) html() []byte {
 		if f.Yanked {
 			b.WriteString(" data-yanked=\"" + html.EscapeString(f.YankReason) + "\"")
 		}
+		if f.Provenance != "" {
+			b.WriteString(" data-provenance=\"" + html.EscapeString(f.Provenance) + "\"")
+		}
 		b.WriteString(">" + html.EscapeString(f.Filename) + "</a><br>\n")
 	}
 	b.WriteString("  </body>\n</html>\n")
@@ -145,6 +151,8 @@ type jsonFile struct {
 	Yanked     any    `json:"yanked"`
 	Size       int64  `json:"size"`
 	UploadTime string `json:"upload-time,omitempty"`
+	// Provenance is the provenance's URL, or null for a file without one (PEP 740).
+	Provenance *string `json:"provenance"`
 }
 
 type jsonPage struct {
@@ -187,6 +195,9 @@ func (p Page) json() []byte {
 		}
 		if !f.UploadTime.IsZero() {
 			jf.UploadTime = f.UploadTime.UTC().Format(uploadTime)
+		}
+		if f.Provenance != "" {
+			jf.Provenance = &f.Provenance
 		}
 		doc.Files[i] = jf
 	}

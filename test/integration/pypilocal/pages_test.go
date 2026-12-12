@@ -24,6 +24,7 @@ type simplePage struct {
 		Hashes       map[string]string `json:"hashes"`
 		CoreMetadata map[string]string `json:"core-metadata"`
 		Yanked       any               `json:"yanked"`
+		Provenance   *string           `json:"provenance"`
 	} `json:"files"`
 	Versions []string `json:"versions"`
 }
@@ -74,7 +75,7 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 
 	t.Run("the pages list the files at once, in the form Accept asks", func(t *testing.T) {
 		list := e.st.Do(e.r, http.MethodGet, base+"simple/", e.tokC, nil, "Accept", acceptPip)
-		if list.Status != http.StatusOK || string(list.Body) != `{"meta":{"api-version":"1.1"},"projects":[{"name":"six"}]}`+"\n" {
+		if list.Status != http.StatusOK || string(list.Body) != `{"meta":{"api-version":"1.3"},"projects":[{"name":"six"}]}`+"\n" {
 			t.Fatalf("the project list: %d %s", list.Status, list.Body)
 		}
 		p, a := e.page(e.tokC, "six")
@@ -142,7 +143,7 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 		if _, a := e.page(e.tokC, "six"); a.status != http.StatusNotFound {
 			t.Fatalf("the page of a deleted project: %d", a.status)
 		}
-		if list := e.st.Do(e.r, http.MethodGet, base+"simple/", e.tokC, nil, "Accept", acceptPip); string(list.Body) != `{"meta":{"api-version":"1.1"},"projects":[]}`+"\n" {
+		if list := e.st.Do(e.r, http.MethodGet, base+"simple/", e.tokC, nil, "Accept", acceptPip); string(list.Body) != `{"meta":{"api-version":"1.3"},"projects":[]}`+"\n" {
 			t.Fatalf("the project list after the delete: %s", list.Body)
 		}
 	})

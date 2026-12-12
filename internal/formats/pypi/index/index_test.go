@@ -57,8 +57,11 @@ func TestR_PYPI_006_TheFormFollowsAccept(t *testing.T) {
 	}
 }
 
+// sdistProvenance is the absolute URL of the sdist's provenance in page (R-PYPI-028).
+const sdistProvenance = "https://quader.example.com/api/pypi/acme/py-local/packages/six/six-1.17.0.tar.gz.provenance"
+
 // page is a model of three files: a wheel with every fact, a yanked wheel without a reason, and an sdist without core metadata whose
-// Requires-Python needs escaping.
+// Requires-Python needs escaping and that has a provenance.
 func page() Page {
 	at := time.Date(2026, 12, 12, 9, 30, 0, 123456000, time.UTC)
 	return Page{
@@ -74,7 +77,7 @@ func page() Page {
 			},
 			{
 				Filename: "six-1.17.0.tar.gz", URL: FileURL("six", "six-1.17.0.tar.gz"), SHA256: strings.Repeat("d", 64), Size: 34031,
-				RequiresPython: ">=2.7, !=3.0.*, <4",
+				RequiresPython: ">=2.7, !=3.0.*, <4", Provenance: sdistProvenance,
 			},
 		},
 		Versions: []string{"1.16.0", "1.17.0"},
@@ -82,7 +85,8 @@ func page() Page {
 }
 
 // TestR_PYPI_006_PagesMatchTheirGoldenForms: the HTML and the JSON of a model of three files and of a project list match the golden
-// pages of a few hundred bytes (R-PYPI-006, R-PYPI-007); the JSON carries PEP 691's and PEP 700's keys and none other.
+// pages of a few hundred bytes at api-version 1.3 (R-PYPI-006, R-PYPI-007, R-PYPI-028); the JSON carries PEP 691's, PEP 700's and
+// PEP 740's keys and none other.
 func TestR_PYPI_006_PagesMatchTheirGoldenForms(t *testing.T) {
 	list := List{Projects: []string{"six", "zope-interface"}}
 	for name, body := range map[string][]byte{
@@ -99,11 +103,11 @@ func TestR_PYPI_006_PagesMatchTheirGoldenForms(t *testing.T) {
 	if got := sortedKeys(doc); !slices.Equal(got, []string{"files", "meta", "name", "versions"}) {
 		t.Errorf("the page's keys are %v", got)
 	}
-	allowed := []string{"core-metadata", "filename", "hashes", "requires-python", "size", "upload-time", "url", "yanked"}
+	allowed := []string{"core-metadata", "filename", "hashes", "provenance", "requires-python", "size", "upload-time", "url", "yanked"}
 	for _, f := range doc["files"].([]any) {
 		for _, k := range sortedKeys(f.(map[string]any)) {
 			if !slices.Contains(allowed, k) {
-				t.Errorf("a file carries the key %q, which PEP 691 and PEP 700 do not name", k)
+				t.Errorf("a file carries the key %q, which PEP 691, PEP 700 and PEP 740 do not name", k)
 			}
 		}
 	}
@@ -118,7 +122,7 @@ func TestR_PYPI_007_AFilesEntry(t *testing.T) {
 		`data-requires-python="&gt;=3.9"`,
 		`data-core-metadata="sha256=` + strings.Repeat("c", 64) + `" data-dist-info-metadata="sha256=` + strings.Repeat("c", 64) + `"`,
 		`data-yanked="broken &#34;&lt;build&gt;&#34;"`,
-		`data-requires-python="&gt;=2.7, !=3.0.*, &lt;4">six-1.17.0.tar.gz</a>`,
+		`data-requires-python="&gt;=2.7, !=3.0.*, &lt;4" data-provenance="` + sdistProvenance + `">six-1.17.0.tar.gz</a>`,
 		`#sha256=` + strings.Repeat("a", 64) + `" data-yanked="">six-1.16.0-py2.py3-none-any.whl</a>`,
 	} {
 		if !strings.Contains(h, want) {
@@ -151,6 +155,32 @@ func TestR_PYPI_007_AFilesEntry(t *testing.T) {
 	}
 	if ETag(page().Render(HTML)) == ETag(page().Render(JSON)) || !strings.HasPrefix(ETag(nil), `"`) {
 		t.Error("the two forms share a validator, or it is not strong")
+	}
+}
+
+// TestR_PYPI_028_AFilesProvenance: a file with a provenance carries its absolute URL as data-provenance and provenance; a file without
+// one carries no attribute and "provenance": null; both forms announce api-version 1.3 with or without a provenance on the page.
+func TestR_PYPI_028_AFilesProvenance(t *testing.T) {
+	h := string(page().Render(HTML))
+	if n := strings.Count(h, "data-provenance="); n != 1 || !strings.Contains(h, `data-provenance="`+sdistProvenance+`">six-1.17.0.tar.gz<`) {
+		t.Errorf("the HTML names %d provenances, want the sdist's alone:\n%s", n, h)
+	}
+	var doc struct {
+		Meta  map[string]string `json:"meta"`
+		Files []map[string]any  `json:"files"`
+	}
+	if err := json.Unmarshal(page().Render(JSON), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []any{nil, nil, sdistProvenance} {
+		if got, ok := doc.Files[i]["provenance"]; !ok || got != want {
+			t.Errorf("file %d: provenance %v (present %v), want %v", i, got, ok, want)
+		}
+	}
+	bare := Page{Name: "six", Files: []File{{Filename: "six-1.17.0.tar.gz", URL: FileURL("six", "six-1.17.0.tar.gz"), SHA256: strings.Repeat("d", 64)}}}
+	if !strings.Contains(string(bare.Render(HTML)), `<meta name="pypi:repository-version" content="1.3">`) ||
+		!strings.Contains(string(bare.Render(JSON)), `{"meta":{"api-version":"1.3"}`) || doc.Meta["api-version"] != "1.3" {
+		t.Error("a page does not announce api-version 1.3")
 	}
 }
 

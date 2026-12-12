@@ -107,8 +107,8 @@ func projectList(ctx context.Context, rq *formats.Request, st Store) (index.List
 }
 
 // projectPage is the model of `simple/<project>/`: the project's live files the caller may read, ordered by version and file name, each
-// with its version's yank, and the versions they belong to. The page is decided as a read of the project; a project without a file the
-// caller may read is missing.
+// with its version's yank and, when it has one, its provenance's URL, and the versions they belong to. The page is decided as a read of
+// the project; a project without a file the caller may read is missing.
 func projectPage(ctx context.Context, rq *formats.Request, st Store, project string) (index.Page, error) {
 	target := formats.Target{Package: project, Path: dirSimple + "/" + project, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
@@ -142,9 +142,14 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 		return strings.Compare(a.Filename, b.Filename)
 	})
 	p := index.Page{Name: project, Files: make([]index.File, len(files))}
+	links := rq.Host.Links(rq)
 	for i, r := range files {
 		e := rowEntry(project, r)
 		e.YankReason, e.Yanked = yanks[r.Version]
+		if r.Provenance != nil {
+			// Absolute on the address the page was read through, as PEP 740 asks (R-PYPI-028, Q-PYPI-43).
+			e.Provenance = links.Path(ProvenancePath(project, r.Filename))
+		}
 		p.Files[i] = e
 		v := display[r.Version]
 		if v == "" {
