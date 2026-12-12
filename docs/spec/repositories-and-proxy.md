@@ -4842,6 +4842,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Ollama | `GET` and `HEAD` of the manifest of a tag | the manifest's config and layers; of a list every child and its config and layers ([formats/ollama.md](formats/ollama.md) R-OLL-016) | A pull by digest fetches its own content |
 | generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26) | the file | A `GET` fetches the file itself |
 | PyPI | `HEAD` of a distribution file | every wheel and sdist of the file's version its project's page lists, and each wheel's `.metadata` the page announces ([formats/pypi.md](formats/pypi.md) R-PYPI-014, R-PYPI-016, Q-PYPI-15) | pip and uv read the project page and the `.metadata` of candidate versions and fetch the file they chose themselves: neither is a probe |
+| Helm | `HEAD` of a chart archive the remote's index lists | the archive, not its `.prov` ([formats/helm.md](formats/helm.md) R-HELM-014) | `helm install` and `helm pull` read the index and fetch the archive themselves; a `HEAD` of the index is none, as it would start a fill of up to 32 MiB (Q-HELM-18) |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):

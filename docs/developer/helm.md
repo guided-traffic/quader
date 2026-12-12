@@ -5,8 +5,9 @@ repository takes ChartMuseum's upload API (`POST api/charts`, the push plugin's 
 the archive at `charts/<name>/<name>-<version>.tgz` beside its provenance file `<archive>.prov` and serves both; a version is published
 once, and its row stays as the tombstone of a deleted one. `index.yaml` is rendered from the rows at the request (HELM-3), and
 `DELETE api/charts/<name>/<version>` removes a version with its `.prov`. A version's page reads its facts and the archive's README and
-values, and the platform deprecates a version (HELM-7). The classes remote and virtual and the screens come later. Four leaves read a
-chart's name, its version and its `Chart.yaml` and
+values, and the platform deprecates a version (HELM-7). A remote repository reads its upstream's `index.yaml` once per fill into rows
+and serves Quader's index rendered from them (HELM-4, [below](#the-remote)). The class virtual and the screens come later. Four leaves
+read a chart's name, its version and its `Chart.yaml` and
 write an index one way for the format, its data port and the remote's parse (HELM-1); they import nothing of the format host. The files
 come out of an archive through `internal/formats/chartarchive`, the reader the format `oci` shares (HELM-P2).
 
@@ -34,6 +35,34 @@ The checks run twice: before the commit, outside any transaction, so a refusal c
 row of `helm_index_revisions` is locked by raising it, so two uploads of one version, or of two spellings of one name, cannot both pass.
 Every hook takes the package row lock first and the revision row last, so no two transactions wait on each other
 in a circle.
+
+## The remote
+
+The remote engine owns the request path, freshness, collapsing, the negative cache and the circuit; the format adds what Helm needs
+around one document, the upstream's `index.yaml` (R-HELM-013).
+
+```mermaid
+flowchart LR
+  F["engine: GET &lt;url&gt;index.yaml<br/>(fresh 600 s)"] --> A["AcceptResponse: Content-Length<br/>above 32 MiB → 502"]
+  A --> PF["PrepareFill (no transaction):<br/>workmem.Charge 20×bytes, index.Read,<br/>entry sums vs RemoteEntrySums"]
+  PF --> MP["Mappings: charts/&lt;name&gt;/&lt;archive&gt;[.prov]<br/>→ the entry's URL, changed entries only"]
+  PF --> OF["OnFill (fill transaction): sums again,<br/>PutRemoteEntries, DropRemoteEntries,<br/>RaiseRevision, metadata_changed"]
+  G["GET charts/&lt;name&gt;/&lt;archive&gt;"] --> BA["BeforeArtifact: the entry's digest<br/>(404 when the index lists none)"]
+  BA --> CF["OnCommit, origin fill (remote_fill.go):<br/>version, properties, helm_versions"]
+  I["GET index.yaml"] --> RI["handlers_remote.go: HelmRemoteIndexRows<br/>(entries ∪ held versions), delivery rules,<br/>serveIndex as a local's"]
+```
+
+- **Changed entries only.** Each entry's row carries a SHA-256 over everything the row says (`entryRow`). A fill compares the sums with
+  the stored ones outside the transaction to decide the URL map's rows, and again inside it to decide the rows it writes, so an index
+  that changed nothing writes nothing and leaves the revision, and with it every replica's rendition, alone.
+- **A held version stays.** `HelmRemoteIndexRows` lists the upstream's entries joined with the remote's own `helm_versions` (the stored
+  archive's digest wins) and adds the held versions the upstream dropped (R-REPO-029).
+- **The bound costs no buffer.** `AcceptResponse` refuses an announced length above `MaxDocumentBytes` before a byte is read;
+  `PrepareFill` checks the stored length before it reads, then charges the parse's work memory to the replica's guard.
+- **The purge of a restore** (`helm-remote` of [fixup/helm.go](../../internal/backup/fixup/helm.go)) empties each remote's stored files
+  through the storage delete path, then its cache entries, its entry rows and its version rows, and raises the revision.
+- **Pulled forward from HELM-5**, because the class remote does not register without them: the probe (a `HEAD` of a listed archive), the
+  catalogue's `Lookup` and `VersionProbe`, and the delivery rules on the index (the kit's check 23 with `Listings`).
 
 ## Files
 
@@ -63,16 +92,27 @@ in a circle.
 | [chart/decode.go](../../internal/formats/helm/chart/decode.go) | Helm's reading of YAML over the YAML module's node tree (Q-HELM-26): YAML 1.1 scalars, a number's text as Helm makes it, keys without regard to case, aliases and merge keys within 100,000 nodes |
 | [index/index.go](../../internal/formats/helm/index/index.go) | The index model (`Header`, `Entry`, `Chart`), `ArchiveURL`, `Sort`, `Write` and the streaming `Writer` (R-HELM-006, Q-HELM-7) |
 | [index/write.go](../../internal/formats/helm/index/write.go) | An entry's fixed shape in Helm's field order, the quoting every YAML reader takes |
+| [remote.go](../../internal/formats/helm/remote.go) | The class remote's descriptor rows and its adapter (R-HELM-013): `AcceptResponse`, `ExpectsType`, `PrepareFill` with the URL map rows, `OnFill`, `BeforeArtifact`, `NamingDocument` |
+| [remote_fill.go](../../internal/formats/helm/remote_fill.go) | `commitFill`: an archive or `.prov` a fill stored becomes the chart's version, its properties and its `helm_versions` row |
+| [remote_store.go](../../internal/formats/helm/remote_store.go), [rows/remote.go](../../internal/formats/helm/rows/remote.go) | The port's methods of the entry rows and their row type |
+| [handlers_remote.go](../../internal/formats/helm/handlers_remote.go) | Quader's index of a remote over `HelmRemoteIndexRows` with the delivery rules; an archive or `.prov` through the engine, the probe |
+| [catalogue.go](../../internal/formats/helm/catalogue.go) | The upstream catalogue (R-HELM-014): `Lookup` by name and `VersionProbe` over the entry rows; `Bind` takes the data port |
+| [virtual.go](../../internal/formats/helm/virtual.go) | The class virtual's descriptor rows (HELM-6 adds the class) |
+| [index/read.go](../../internal/formats/helm/index/read.go) | `Read`: an upstream index as Helm reads it, bounded (32 MiB, 100,000 versions, a node budget), the entries Helm skips counted; `ReadCost` |
+| [chart/reader.go](../../internal/formats/helm/chart/reader.go) | The walk `Read` uses: maps, lists, text and an entry's fields in one pass, with the node budget's `ErrBudget` |
+| [formatdata/helm/remote.go](../../internal/formatdata/helm/remote.go) | The port over `helm_remote_entries` ([00251_helm_remote.sql](../../internal/meta/postgres/migrations/00251_helm_remote.sql), [queries/helm_remote.sql](../../internal/meta/postgres/queries/helm_remote.sql)); `PurgeRemoteCaches` |
+| [test/helmstub](../../test/helmstub/stub.go) | The counting test upstream: an index per directory, archives relative or on a second host, a huge index never held |
 
 ## Tables
 
 | Table | A row is | Written by |
 |---|---|---|
-| `helm_versions` | a chart version of a local repository, keyed by its canonical form: the name as written and folded, the version as written, the archive's SHA-256 and size, the facts of `Chart.yaml` (jsonb, with `deprecated` set or removed by the platform), the state `live`, `trashed` or `deleted` (the tombstone that keeps the digest) | `OnCommit`, `OnItemsRemoved`, `OnItemsRestored`; `Deprecate` |
+| `helm_versions` | a chart version of a local repository, or one a remote stored, keyed by its canonical form: the name as written and folded, the version as written, the archive's SHA-256 and size, the facts of `Chart.yaml` (jsonb, with `deprecated` set or removed by the platform), the state `live`, `trashed` or `deleted` (the tombstone that keeps the digest) | `OnCommit`, `OnItemsRemoved`, `OnItemsRestored`; `Deprecate` |
 | `package_runtimes`, `package_dependencies` | the version's `kubeVersion` as `kubernetes`, its dependencies by name and range (the platform's tables) | `OnCommit` through `PutVersionFacts`; the task `describe` |
 | `helm_index_revisions` | a repository's revision of its index, raised by every commit, removal and restore (a registered revision column) | the same hooks |
+| `helm_remote_entries` | an entry of a remote's upstream index, keyed by name and canonical version: the version as written, the digest and `created` (null when the entry has none), the chart's facts (jsonb), the SHA-256 of the row (`entry_sha256`) | `OnFill`; the purge |
 
-Both cascade with their repository and are purged with a retired one (`upstream_repository_purge`).
+All three cascade with their repository and are purged with a retired one (`upstream_repository_purge`, redefined by 00251).
 
 ## Tests
 
@@ -92,6 +132,10 @@ Both cascade with their repository and are purged with a retired one (`upstream_
 | `TestR_HELM_006_TheIndexOfALocalRepository` of helmlocal | integration, a second replica, about ten requests | 3.9 |
 | `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` of helmlocal | integration, a worker replica, the fixture of [testdata/](../../test/integration/helmlocal/testdata/): an archive of 211 bytes, its `.prov` of 556 bytes, the public key | 1.4 |
 | `TestR_HELM_022_AVersionsFactsReachThePlatform` of helmlocal | integration, one installation, two archives of 900 and 300 bytes, about ten requests: the store's SQL the twin stands in for | 3.2 |
+| `TestR_HELM_013_*` of `helm/index` | unit, indexes of a few hundred bytes; 100,001 empty entries (about 500 KB); one buffer of 32 MiB and one byte | 0.06 |
+| `TestR_HELM_013_*`, `TestR_REPO_065_WhatAProbeOfHelmIs` of `helm` | unit over the twin, indexes of about 1 KB and archives of a few hundred bytes; the body of 32 MiB and one byte is a counter, never a buffer | under 0.01 each |
+| the kit's remote checks 4, 22, 23, 24 and 28 in `TestR_HELM_001_Conformance` ([remote_conformance_test.go](../../internal/formats/helm/remote_conformance_test.go)) | kit, the same index and archives | part of its 0.11 |
+| `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, two remotes over the stub, six versions of about 300 bytes on three host names, about 25 requests | 2.4 (3.4 the package) |
 
 `go test ./internal/formats/helm/index/ -run Golden -update` writes the golden index again. `go run
 ./test/integration/helmlocal/testdata/gen.go` makes the signed fixture again with a new key. The cases of Helm's YAML reading are what
