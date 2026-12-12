@@ -19479,7 +19479,7 @@ yet; see "The permission table" below.
 
 **The permission table** (`FORMAT_ICONS` of [format-icon.ts](../../web/src/app/shared/format-icon.ts), the one place; switching a format
 to its original is its one line there, after its owner's permission is recorded here and its file and its entry in
-[NOTICE.txt](../../web/public/formats/NOTICE.txt) are in place). The repository records a permission for the three logos of the table
+[NOTICE.txt](../../web/public/formats/NOTICE.txt) are in place). The repository records a permission for the four logos of the table
 below and for no other; a format whose logo is not recorded as allowed counts as not allowed yet:
 
 | Format | Icon | Recorded in the repository |
@@ -19487,6 +19487,7 @@ below and for no other; a format whose logo is not recorded as allowed counts as
 | `deb` | original | Debian's Open Use Logo, CC BY-SA 3.0, SPI's trademark policy (the table above, `NOTICE.txt`) |
 | `nuget` | original | the NuGet project's media repository, CC BY 2.0; no trademark guideline found (H-878) |
 | `oci` | original | the Open Container Initiative's icon, Apache-2.0, the Linux Foundation's trademark usage (H-877); Docker's whale not |
+| `helm` | original | the Helm project's icon of the CNCF's artwork, made available under the Linux Foundation's trademark usage (H-3336) |
 | `npm` | Quader's, "not yet" in the tooltip | npm, Inc.: "only with our permission" (the table above) |
 | `ansible` | Quader's, "not yet" in the tooltip | Red Hat: "without Ansible approval is prohibited" (the table above) |
 | `clamav` | Quader's, "not yet" in the tooltip | nothing: the format came after this decision, its logo's terms were never read |
@@ -19511,6 +19512,7 @@ is its owner's decision. The development agent read each owner's terms on 2026-1
 | `nuget` | NuGet logo, `nuget.svg`, and the owner's white variant `nuget_96_mono_w.png`, from the NuGet project's media repository [NuGet/Media](https://github.com/NuGet/Media) | CC BY 2.0 ("all content in this repository unless stated otherwise") | No logo or trademark guideline of the NuGet project or of the .NET Foundation, whose project NuGet is, was found. nuget.org's terms (Microsoft, January 2025) say Microsoft's logos and product icons need an express licence; Microsoft's trademark list (FY27Q2) does not name NuGet ([H-878](#h-878--the-owner-and-the-terms-of-the-nuget-mark-are-not-published)) | Yes | The owner's files unchanged; CC BY 2.0 attribution (the project, the source at its commit, the licence, no changes) in the notices; the mark only names the NuGet format |
 | `oci` | Open Container Initiative icon, `oci-icon-color.svg` and the owner's white variant `oci-icon-white.svg`, from [opencontainers/artwork](https://github.com/opencontainers/artwork) | Apache-2.0 (the repository's licence) | The Linux Foundation's [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage): official versions only, no colour variations, nothing on top of the logo, never more prominent than the user's own name, no implied endorsement, a trademark notice; a logo in "any commercial or marketing context" other than those the page permits needs written permission ([H-877](#h-877--the-oci-logo-rests-on-a-non-commercial-use-under-the-linux-foundations-terms)) | Yes | The official files unchanged, the owner's white variant on the dark scheme, smaller than and beside the format's name; "Open Container Initiative®" and "OCI™" notices and the Apache-2.0 text next to the files |
 | `oci` | Docker's whale, [Docker trademark guidelines](https://www.docker.com/legal/trademark-guidelines/) | — | Docker's logos "may be taken only from Docker's product sheet or from Docker's service screen shot following authorization"; to indicate compatibility only the word marks, "not logo marks", may be used | No | — |
+| `helm` | Helm icon, `helm-icon-color.svg` and the owner's white variant `helm-icon-white.svg`, from the CNCF's [cncf/artwork](https://github.com/cncf/artwork) (`projects/helm/icon/`), which the Helm project names as the home of its official logo ([helm/community `art/`](https://github.com/helm/community/tree/main/art)); read on 2026-12-12 | No copyright licence of its own: "All artwork in this repo is made available under the Linux Foundation trademark usage guidelines" (the repository's `LICENSE.md`) | The Linux Foundation's [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage), as for `oci`; Helm® is a registered mark of the Linux Foundation, its logo is not in its list ([H-3336](#h-3336--the-helm-logo-rests-on-the-linux-foundations-terms-alone)) | Yes | The official files unchanged, the owner's white variant on the dark scheme, smaller than and beside the format's name; the "Helm®" notice next to the files |
 | `npm` | npm logo, [npm Logos and Usage](https://docs.npmjs.com/policies/logos-and-usage) (last changed 2025-05-20) | — | "The npm Logos signify us, or a special relationship with us, and you may use them only with our permission"; the logos "may not be used to refer to the project, service, or company in a nominative sense" | No | The neutral glyph; the word mark with "npm is a registered trademark of npm, Inc." in the notices |
 | `ansible` | Ansible's mark and the Ansible Galaxy logo, [ansible/logos](https://github.com/ansible/logos) and Red Hat's [trademark guidelines](https://www.redhat.com/en/about/trademark-guidelines-and-policies) | CC BY-SA 4.0 (the logos repository) | "Any use of the Ansible logos and marks without Ansible approval is prohibited"; Red Hat's guidelines give no permission for a Red Hat logo without a separate written agreement | No | The neutral glyph |
 | `generic` | none: plain files have no brand | — | — | — | The neutral glyph |
@@ -39434,6 +39436,17 @@ Microsoft; nuget.org's terms (Microsoft) reserve Microsoft's logos and product i
 does not name NuGet. Not verified: who holds a trademark in the NuGet logo, and whether that holder counts it among
 Microsoft's product icons. What makes it real: such a holder stating that the logo needs a licence. Then Quader's own icon
 for `nuget`.
+
+### H-3336 · The Helm logo rests on the Linux Foundation's terms alone
+
+Component: the format icon of `helm` ([Q-UI-225](#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)).
+Subject: every installation that holds a Helm repository. Dormant today: Quader is an open-source project and is not sold.
+The CNCF's artwork repository grants no copyright licence of its own for the files: it makes them "available under" the Linux
+Foundation's trademark usage, which allows a logo expressly only as a link and for private merchandise and asks for written
+permission "in any commercial or marketing context" (as for `oci`, H-877). Quader follows the rest of that page (official files, no
+colour change, nothing on top, smaller than the name, the trademark notice). What makes it real: Quader sold or run as a paid service
+with the logo in its interface, or a request of the Linux Foundation or the CNCF. Then their written permission, or Quader's own icon
+for `helm` (one line in `FORMAT_ICONS`).
 
 ### H-879 · An owner's terms can change after the day they were read
 

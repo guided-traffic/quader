@@ -2,7 +2,7 @@ Format logos
 
 The web UI shows the logo of a package format's ecosystem next to the format's name, to name the format. The logos and
 the names are trademarks of their owners. Quader is not affiliated with, sponsored or endorsed by any of them. Each file is
-the owner's file, unchanged. The terms below were read on 2026-11-11.
+the owner's file, unchanged. The terms below were read on 2026-11-11, Helm's on 2026-12-12.
 
 --------------------------------------------------------------------------------
 Debian Open Use Logo (without "Debian" label)
@@ -47,6 +47,21 @@ formats/oci/LICENSE.txt (the repository's LICENSE file, unchanged). No changes w
 
 Open Container Initiative(R) is a registered trademark and OCI(TM) a trademark of The Linux Foundation. The OCI logo is a
 trademark of The Linux Foundation. Trademark usage: https://www.linuxfoundation.org/legal/trademark-usage
+
+--------------------------------------------------------------------------------
+Helm logo, icon
+Files: formats/helm/helm-icon-color.svg, formats/helm/helm-icon-white.svg (the white variant, on the dark scheme)
+SHA-256: ad04fbc7841a55023ad7806aa133a86ebd0aab21c2179be97f9048617138e7b1  helm-icon-color.svg
+         27f04d79dee015af43552fce65c97a7770ef10c84b72080f8aea6c31e90f383e  helm-icon-white.svg
+Source: https://github.com/cncf/artwork at 2ccc6e6ad8d78c6c7bd10cd49dc64565c5d31995,
+        projects/helm/icon/color/helm-icon-color.svg and projects/helm/icon/white/helm-icon-white.svg
+        (the Helm project names that repository as the home of its official logo: https://github.com/helm/community/tree/main/art)
+Owner: The Linux Foundation
+
+All artwork of that repository is made available under the Linux Foundation trademark usage guidelines
+(https://www.linuxfoundation.org/legal/trademark-usage). No changes were made to the files.
+
+Helm(R) is a registered trademark of The Linux Foundation; its logo is used here under those guidelines.
 
 --------------------------------------------------------------------------------
 Formats without a logo

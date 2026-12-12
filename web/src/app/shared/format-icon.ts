@@ -41,6 +41,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `deb` | original | Debian's Open Use Logo, CC BY-SA 3.0, SPI's trademark policy allows it beside a product's description |
  * | `nuget` | original | the NuGet project's media repository, CC BY 2.0; no trademark guideline published (H-878) |
  * | `oci` | original | the Open Container Initiative's icon, Apache-2.0, the Linux Foundation's trademark usage (H-877); never Docker's whale |
+ * | `helm` | original | the Helm project's icon of the CNCF's artwork, the Linux Foundation's trademark usage (H-3336) |
  * | `npm` | custom, pending | npm, Inc. allows its logos "only with our permission" |
  * | `ansible` | custom, pending | "Any use of the Ansible logos and marks without Ansible approval is prohibited" |
  * | `clamav` | custom, pending | no permission recorded for ClamAV's logo |
@@ -48,13 +49,13 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `huggingface` | custom, pending | no permission recorded for Hugging Face's logo |
  * | `ollama` | custom, pending | no permission recorded for Ollama's logo |
  * | `pypi` | custom, pending | no permission recorded for the Python Software Foundation's logos |
- * | `helm` | custom, pending | no permission recorded for the Helm project's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   deb: logo('formats/deb/openlogo-nd.svg', null, true),
   nuget: logo('formats/nuget/nuget.svg', 'formats/nuget/nuget_96_mono_w.png'),
   oci: logo('formats/oci/oci-icon-color.svg', 'formats/oci/oci-icon-white.svg'),
+  helm: logo('formats/helm/helm-icon-color.svg', 'formats/helm/helm-icon-white.svg'),
   npm: custom('n', true),
   ansible: custom('A', true),
   clamav: custom('C', true),
@@ -62,7 +63,6 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   huggingface: custom('H', true),
   ollama: custom('O', true),
   pypi: custom('P', true),
-  helm: custom('H', true),
   generic: custom('', false),
 };
 

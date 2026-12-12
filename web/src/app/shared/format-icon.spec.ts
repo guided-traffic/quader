@@ -3,12 +3,14 @@ import debian from '../../../public/formats/deb/openlogo-nd.svg' with { loader: 
 import nuget from '../../../public/formats/nuget/nuget.svg' with { loader: 'text' };
 import ociColour from '../../../public/formats/oci/oci-icon-color.svg' with { loader: 'text' };
 import ociWhite from '../../../public/formats/oci/oci-icon-white.svg' with { loader: 'text' };
+import helmColour from '../../../public/formats/helm/helm-icon-color.svg' with { loader: 'text' };
+import helmWhite from '../../../public/formats/helm/helm-icon-white.svg' with { loader: 'text' };
 import { expectAccessible, renderScreen } from '../testing/screen';
 import { spokenText } from '../testing/axe';
 import { FormatIcon, FormatIconView, FormatMark, formatIcon, formatIconTip } from './format-icon';
 
 /** The formats Quader has today; the UI holds no such list (FMT-001), the spec does to cover each answer. */
-const FORMATS = ['generic', 'npm', 'nuget', 'oci', 'deb', 'ansible', 'clamav'] as const;
+const FORMATS = ['generic', 'npm', 'nuget', 'oci', 'deb', 'ansible', 'clamav', 'helm'] as const;
 
 /** The files a logo names: its mark and its variant for a dark ground. */
 const files = (i: FormatIcon): string[] => (i.kind === 'logo' ? [i.src, ...(i.dark ? [i.dark] : [])] : []);
@@ -19,6 +21,8 @@ const SVG: Readonly<Record<string, string>> = {
   'formats/nuget/nuget.svg': nuget,
   'formats/oci/oci-icon-color.svg': ociColour,
   'formats/oci/oci-icon-white.svg': ociWhite,
+  'formats/helm/helm-icon-color.svg': helmColour,
+  'formats/helm/helm-icon-white.svg': helmWhite,
 };
 
 async function render(format: string) {
@@ -42,6 +46,16 @@ describe('formatIcon', () => {
     });
   });
 
+  it('R-UI-006 Helm shows the Helm project icon of the CNCF artwork, its white variant on the dark scheme', () => {
+    expect(formatIcon('helm')).toEqual({
+      kind: 'logo',
+      src: 'formats/helm/helm-icon-color.svg',
+      dark: 'formats/helm/helm-icon-white.svg',
+      plate: false,
+    });
+    expect(formatIconTip('helm', 'Helm')).toBe('Helm');
+  });
+
   it('R-UI-020 npm, Ansible and ClamAV, whose logos may not be used yet, get Quader own icon with their letter, marked pending', () => {
     expect(formatIcon('npm')).toEqual({ kind: 'custom', letter: 'n', pending: true });
     expect(formatIcon('ansible')).toEqual({ kind: 'custom', letter: 'A', pending: true });
@@ -62,7 +76,7 @@ describe('formatIcon', () => {
 
   it('R-UI-001 every logo file is named in the notices with its owner, source and licence', () => {
     const logos = FORMATS.flatMap((f) => files(formatIcon(f)));
-    expect(logos.length).toBe(5);
+    expect(logos.length).toBe(7);
     const named = [...notice.matchAll(/^Files?: (.+)$/gm)].flatMap((m) =>
       (m[1] ?? '').replace(/ \([^)]*\)/g, '').split(', '),
     );
@@ -73,6 +87,7 @@ describe('formatIcon', () => {
     expect(notice).toContain('Debian is a registered trademark owned by Software in the Public Interest, Inc.');
     expect(notice).toContain('Creative Commons Attribution 2.0');
     expect(notice).toContain('Apache License, Version 2.0');
+    expect(notice).toContain('Helm(R) is a registered trademark of The Linux Foundation');
   });
 
   it('R-UI-001 no logo carries a script, an event handler, a foreign object or a reference outside its own file', () => {
