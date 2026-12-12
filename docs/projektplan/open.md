@@ -58,8 +58,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
      PY-10 to PY-13, about 10.5 builder-days against the 4 named when the owner chose; the offline check of an upload, the remote, the
      virtual, the screens and npm's provenance held to its `repository` were not counted then); PY-P4 (the scheme `pep740`, a
-     signature held to the publisher its statement names) landed on 2026-12-12; PY-P5 (the upload's check) and PY-P7 (npm's provenance held to its
-     `repository`) **in work** since 2026-12-12.
+     signature held to the publisher its statement names) landed on 2026-12-12; PY-P5 (an upload's attestations checked offline against the roots of
+     its repository's scope, the statement written from the CI job's token) landed on 2026-12-12; PY-P7 (npm's provenance held to its
+     `repository`) and PY-10 (PyPI's local class takes and checks attestations) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -184,6 +185,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `shares_virtual`/`in_virtual`, `AutoClaimState`'s `is_member`, `MembershipsOfMember`): an auto claim is skipped where it need not be,
   nothing is exposed; filter them by the virtual's format, with a case in the integration area `virtual` (the builder of GN-P2,
   2026-12-12).
+- **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
+  (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
+  carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
+  recommendation; not yet seen in a PyPI provenance).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
