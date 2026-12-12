@@ -3,8 +3,8 @@
 Status: L2 in work (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L2; the
 build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Package OL-1 built the format's frame with the class `local` on
 2026-12-12, tested at the unit and kit tier; package OL-3 the class `remote` with its presets, its key, its catalogue and its probes, tested
-at the unit and kit tier and in the integration area `ollamaremote`; the bound host, the virtual class, the screens and the client's tests
-follow.
+at the unit and kit tier and in the integration area `ollamaremote`; OL-2 the bound host with its handshake, the blob's `Location` and
+the integration area `ollamalocal`; the virtual class, the screens and the real client's tests follow.
 Each requirement names the package that builds it.
 
 This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
@@ -77,10 +77,11 @@ Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
 ### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (OL-1, OL-3): [internal/formats/ollama](../../../internal/formats/ollama) registered by `internal/formats/all`
-with the classes `local` and `remote`, `ollama` among `FormatName`, `LocalFormatName` and `RemoteFormatName` of the API, the two presets,
-the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version line; the class `virtual`
-joins with OL-4 (Q-OLL-18); `BoundRegistry` and the bound `/v2/` with OL-P1 and OL-2.
+Status: **Built in part** (OL-1, OL-3, OL-2): [internal/formats/ollama](../../../internal/formats/ollama) registered by
+`internal/formats/all` with the classes `local` and `remote`, `ollama` among `FormatName`, `LocalFormatName` and `RemoteFormatName` of
+the API, the two presets, the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version
+line; `BoundRegistry` (OL-2) on the bound `/v2/` of OL-P1, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`
+([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)). The class `virtual` joins with OL-4 (Q-OLL-18).
 
 Quader MUST offer the format `ollama` with the classes `local`, `remote` and `virtual` (Q-OLL-1, Q-OLL-4). Its client is Ollama (`ollama
 pull`, `ollama push`, and every program that asks an Ollama server to pull).
@@ -143,8 +144,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (OL-1) by path: [format.go](../../../internal/formats/ollama/format.go),
-[errors.go](../../../internal/formats/ollama/errors.go); kit `TestR_OLL_003_Conformance`, fuzz `FuzzR_ARCH_028_Match`. The blob's
-`Location` of R-OLL-007 joins with OL-2.
+[errors.go](../../../internal/formats/ollama/errors.go); kit `TestR_OLL_003_Conformance`, fuzz `FuzzR_ARCH_028_Match`; the blob's
+`Location` of R-OLL-007 by OL-2.
 
 Below `<root>` (relative paths, `<ref>` a tag or a digest):
 
@@ -167,8 +168,8 @@ Below `<root>` (relative paths, `<ref>` a tag or a digest):
   the 404 of R-OLL-002. A quota refusal is 413 `SIZE_INVALID`, as a registry answers it. Ollama prints a refusal's body as it came, so the
   `message` is a sentence a person reads: the malware gate's text, the reason of a 413, the key that is not registered (R-OLL-006).
 - A manifest answer carries `Content-Type` (the stored media type), `Content-Length` and `Docker-Content-Digest`; a blob answer
-  `Content-Type: application/octet-stream`, `Content-Length`, `Accept-Ranges: bytes`, `Docker-Content-Digest` and, on `GET`, the
-  `Location` of R-OLL-007.
+  `Content-Type: application/octet-stream`, `Content-Length`, `Accept-Ranges: bytes`, `Docker-Content-Digest` and, on a `GET` without
+  `Range` on the bound host, the `Location` of R-OLL-007.
 
 Acceptance criteria:
 
@@ -263,7 +264,10 @@ Acceptance criteria:
 ### R-OLL-006 · The token handshake on a bound host
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-2; the key and the signed request in OL-P2).
+Status: **Built** (2026-12-12, package OL-2) on OL-P1's bound `/v2/` and OL-P2's key and signed request: the format declares
+`BoundRegistry` in [format.go](../../../internal/formats/ollama/format.go); integration
+`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)), whose
+client ([client_test.go](../../../test/integration/ollamalocal/client_test.go)) signs as `auth.Sign` signs.
 
 ```mermaid
 sequenceDiagram
@@ -299,10 +303,17 @@ Acceptance criteria:
 ### R-OLL-007 · Pulling a blob: its size, its body and the URL its parts read
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-2; the grant for a registry token's request in OL-P3).
+Status: **Built** (2026-12-12, package OL-2) on OL-P3's grant for a registry token's request: `blobLocation` in
+[handlers_blob.go](../../../internal/formats/ollama/handlers_blob.go) for a local and a remote blob, the route's grant in
+[format.go](../../../internal/formats/ollama/format.go); unit `TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead`
+([handlers_blob_test.go](../../../internal/formats/ollama/handlers_blob_test.go)), integration
+`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`. The 24 hours are asserted on the grant's `qdr_exp`, not on a fake clock; a
+grant's expiry is R-EP-021's test.
 
-- `HEAD` answers 200 with `Content-Length` and no body. `GET` without `Range` answers 200 with the body and a `Location` header: the
-  absolute URL of the same blob on the response base URL (Q-OLL-5). `GET` with `Range: bytes=a-b` or `bytes=n-` answers 206 (R-STOR-012).
+- `HEAD` answers 200 with `Content-Length` and no body. `GET` without `Range` answers 200 with the body and, on the bound host, a
+  `Location` header: the absolute URL of the same blob on the response base URL (Q-OLL-5), its path the request's own. `GET` with
+  `Range: bytes=a-b` or `bytes=n-` answers 206 (R-STOR-012) without a `Location`. By path there is no `Location` (R-OLL-001): a tool
+  there sends its credential with every request, and a Bastion, which keeps an answer by path, must never keep one reader's grant.
 - **The `Location` authorizes the parts.** Ollama sends the parts without `Authorization` to the `Location` [V-code], so:
 
   | The `GET` was authenticated by | `Location` |
@@ -321,17 +332,20 @@ Status: **Not built** (package OL-2; the grant for a registry token's request in
 Acceptance criteria:
 
 - Integration (`ollamalocal`, OL-2): on a private repository, the recorded GGUF sequence (`HEAD`, the discovery `GET` with `Bearer`,
-  three ranged `GET`s without `Authorization` to its `Location`) reads a blob of 3 KiB whole; the same `Location` with another path,
-  after the key's revocation, or after 24 hours on a fake clock answers 401 `invalid_grant`; the recorded `transfer` sequence (a drained
-  `GET`, then a `GET` with `Bearer` and `Range: bytes=1024-`) reads it.
+  three ranged `GET`s without `Authorization` to its `Location`) reads a blob of 3 KiB whole; the `Location`'s grant expires no earlier
+  than 23 hours on; the same grant on another blob's path, or after the key's revocation, answers 401; the recorded `transfer` sequence
+  (a drained `GET`, then a `GET` with `Bearer` and `Range: bytes=1024-`) reads it; a public model's `Location` carries no grant.
+- Unit: the `Location` is the request's own path with a grant on the bound host, the URL as requested for a grant's request, and absent
+  on `HEAD`, a `Range` request, by path and on a 404.
 
 ### R-OLL-008 · Pushing blobs: the GGUF path, the tensor path and mounts
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (OL-1) by path: [push.go](../../../internal/formats/ollama/push.go); unit
 `TestR_OLL_008_TheGGUFPathUploadsInPartsAndFinishesWithoutABody`, `TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest`,
-`TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`. `X-Content-Length` is read with
-the session's bound (R-OLL-010, OM-P1); the bound host's case comes with OL-2.
+`TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`; the bound host's case by OL-2
+(integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`, whose session URLs are the bound host's `/v2/`). `X-Content-Length`
+is not read: the session's bound refuses the first `PATCH` whose `Content-Length` crosses it, not the `POST` (H-3206).
 
 Every blob upload is an upload session of the platform (R-STOR-011, `Host.Uploads()`), so it holds one part in the spool, whatever the
 blob's size (R-OLL-010).
@@ -342,8 +356,8 @@ blob's size (R-OLL-010).
   answers 307. `PUT …?digest=<d>` with no body finalizes; `etag` is ignored. The answer is 201 with `Location` naming the blob and
   `Docker-Content-Digest`.
 - **The tensor path** [V-code `transfer/upload.go`] (Q-OLL-7). `POST <name>/blobs/uploads/?digest=<d>` with no body: 201 when the name
-  already holds the blob (nothing is read), else 202 opening a session as above. `X-Content-Length`, where sent, is the declared length
-  (a declared length above the session's bound answers 413 at once). No `X-Direct-Upload-URL` is offered. A `POST ?digest=` **with** a
+  already holds the blob (nothing is read), else 202 opening a session as above. `X-Content-Length` is ignored; a blob above the
+  session's bound is refused at its first `PATCH` that crosses it (H-3206). No `X-Direct-Upload-URL` is offered. A `POST ?digest=` **with** a
   body is a monolithic upload as R-OCI-011 has it.
 - **Mounts.** `POST …/uploads/?mount=<d>&from=<ns>/<model>` links the blob when `<from>` is a name of the same repository that holds it
   and the caller may read it (201); otherwise it opens a session (202), as R-OCI-012 does. A `from` that names no name (Ollama copies a
@@ -382,8 +396,10 @@ Acceptance criteria:
 ### R-OLL-010 · Large models: what bounds a push and a fill
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built.** The bounds are the platform's, built by packages OM-P1 (a session's bound) and OM-P2 (a large fill staged) of
-FULL.md block L4; Ollama's case of them is tested in OL-2.
+Status: **Built in part** (2026-12-12, package OL-2): a push's bound, the session bound of
+[storage.md](../storage.md#r-stor-117--an-upload-session-is-bounded-by-a-size-of-its-own), tested for Ollama in
+`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` (subtest `R-OLL-010`). The refusal names the bound in bytes, not the key to
+raise: that text is R-STOR-117's. A fill's bound is R-STOR-118's, built with the remote (OL-3).
 
 | Ingest | Bounded by | With the defaults |
 |---|---|---|
@@ -399,9 +415,10 @@ FULL.md block L4; Ollama's case of them is tested in OL-2.
 
 Acceptance criteria:
 
-- Integration (`ollamalocal`, OL-2; the session's bound itself is tested once in OM-P1): with `storage.upload.max_size` 1 KiB and
-  `storage.uploads.max_size` 64 KiB, an Ollama push of a blob of 8 KiB is stored and one that declares 128 KiB is refused 413 with the
-  message.
+- Integration (`ollamalocal`, OL-2; the session's bound itself is tested once in OM-P1): with the configuration's smallest values,
+  `storage.upload.max_size` 1 MiB, `storage.uploads.part_size` 5 MiB and `storage.uploads.max_size` 6 MiB, an Ollama push of a blob of
+  5 MiB and 8 KiB (one session above one part) is stored, and a `PATCH` that declares 7 MiB is refused 413 `SIZE_INVALID` naming the
+  bound before its body is read.
 - A fill's staging is tested once in OM-P2, for every format; Ollama's remote adds no case of its own.
 
 ### R-OLL-011 · Remote repository: upstreams, presets and the remote's own key
@@ -477,7 +494,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (OL-3): [remote.go](../../../internal/formats/ollama/remote.go) (`DigestAddressed`, `VerifyAnnouncedDigests`);
-integration `TestR_OLL_013_Blobs` and the blob case of `TestR_OLL_011_TheRemotesOwnKey`.
+integration `TestR_OLL_013_Blobs` and the blob case of `TestR_OLL_011_TheRemotesOwnKey`. The discovery's `Location` on the bound host
+by OL-2 (`remoteBlobGet` in [remote_handlers.go](../../../internal/formats/ollama/remote_handlers.go)); unit subtest `R-OLL-013` of
+`TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead`.
 
 - A blob is fetched through the upstream's redirects (R2, the Hub's `resolve` and its CDN), which receive no credential (R-REPO-039),
   verified against the digest of its address before its last byte leaves (`DigestAddressed`, `VerifyAnnouncedDigests`, R-REPO-078 rule
@@ -565,7 +584,10 @@ Acceptance criteria:
 ### R-OLL-017 · Scans: the malware gate and the model check, never the image scanner
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-2).
+Status: **Built** (2026-12-12, package OL-2): the platform's gate on every `Download` route and its model check, no code of the format's
+own; integration `TestR_MAL_045_AnOllamaModelIsGatedByItsBlobs` ([malware_test.go](../../../test/integration/ollamalocal/malware_test.go)),
+whose GGUF of 2 KiB is above the worker's ClamAV limit of 1 KiB and decided by `malware-model-check` alone. The version's `not_covered`
+shows with the screens (OL-5).
 
 - **Malware** ([malware-scanning.md](../malware-scanning.md) R-MAL-045): every blob, a config, a layer, a list's child, has its verdict;
   `GET` and `HEAD` of a blob and of a manifest by digest are gated, a manifest by tag is not. A GGUF layer (`model`, `projector`,
@@ -1042,3 +1064,11 @@ Component: the signed token request (R-OLL-011, ADR-401). Subject: a remote whos
 token request before each request to an upstream whose challenge it remembers, and the format signs it then, so each such request reads the
 key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
 request, such as another Quader with private models; it costs a database read per upstream request, not a token request.
+
+### H-3206 · A tensor push's declared length is not read at its start
+
+Component: the tensor path's `POST ?digest=` (R-OLL-008). Subject: a user pushing a tensor model with a blob above
+`storage.uploads.max_size` or the repository's `maxUploadSize`. Live. Ollama sends the blob's length as `X-Content-Length`; a session
+takes no declared length at its start (`UploadSessions`), so the refusal comes at the first `PATCH` whose `Content-Length` crosses the
+bound, 413 before that body is read (R-STOR-117). What makes it real: the parts below the bound are sent and staged before the refusal,
+up to the bound's size in transfer and in the object store until the session is aborted or expires.

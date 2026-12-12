@@ -10,8 +10,10 @@
 //	               PUT <name>/manifests/<tag>                     ─▶ the manifest, the tag, the version and the rows
 //	ollama pull ─▶ GET <name>/manifests/<tag>, HEAD/GET <name>/blobs/<digest>
 //
-// A client reaches a repository through a host bound to it (Q-OLL-2); the path /api/ollama/<project>/<key>/v2/ serves the same routes
-// to tools and tests. This package holds the local class; the remote and the virtual class join with their adapters.
+// A client reaches a repository through a host bound to it (Q-OLL-2, BoundRegistry): /v2/ there, with the token handshake Ollama signs
+// with its key (R-OLL-006) and a blob's Location that authorizes the parts Ollama reads without a credential (R-OLL-007). The path
+// /api/ollama/<project>/<key>/v2/ serves the same routes to tools and tests. This package holds the local class; the remote and the
+// virtual class join with their adapters.
 package ollama
 
 import (
@@ -95,6 +97,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			LowerCasePaths: true,
 			// Writes pass the ownership check with the name as the package (R-OLL-009).
 			OwnershipDefault: catalog.OwnershipEnforce,
+			// An Ollama client calls /v2/<namespace>/<model>/… on the host of the model's name: a host bound to the repository serves the
+			// routes below v2/ there, and the token service there grants the names of the bound repository (R-OLL-001, R-EP-022).
+			BoundRegistry: true,
 			// Ollama prints the registry's error list as it came (R-OLL-003); a Bastion answers in the same shape.
 			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeDistribution, ReplayHeaders: []string{"Docker-Content-Digest"}},
 		},
@@ -249,6 +254,11 @@ func (f *Format) buildRoutes() []formats.Route {
 		}
 		return r
 	}
+	blobGet := route(routeBlobGet, http.MethodGet, "/v2/{namespace}/{model}/blobs/{digest}", formats.Download, read,
+		matchLast(wordBlobs, paramDigest), []string{"v2/library/llama3.2/blobs/" + dgst}, f.handleBlobGet)
+	// Ollama reads a blob's parts from the Location of its GET without a credential, reusing that one URL for hours (R-OLL-007): the
+	// URL carries a grant, also for a registry token's request, that lives a day (R-EP-023, Q-OLL-6).
+	blobGet.DownloadGrant, blobGet.RegistryTokenGrant, blobGet.DownloadGrantTTL = true, true, formats.MaxDownloadGrantTTL
 	return []formats.Route{
 		route(routeManifestGetTag, http.MethodGet, "/v2/{namespace}/{model}/manifests/{tag}", formats.Metadata, read,
 			matchManifestBy(false), []string{"v2/library/llama3.2/manifests/3b", "v2/team/model/manifests/latest"}, f.handleManifestGet),
@@ -256,8 +266,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			matchManifestBy(true), []string{"v2/library/llama3.2/manifests/" + dgst}, f.handleManifestGet),
 		route(routeManifestPut, http.MethodPut, "/v2/{namespace}/{model}/manifests/{reference}", formats.Upload, deploy,
 			matchLast(wordManifests, paramReference), []string{"v2/team/model/manifests/1b", "v2/team/model/manifests/" + dgst}, f.handleManifestPut),
-		route(routeBlobGet, http.MethodGet, "/v2/{namespace}/{model}/blobs/{digest}", formats.Download, read,
-			matchLast(wordBlobs, paramDigest), []string{"v2/library/llama3.2/blobs/" + dgst}, f.handleBlobGet),
+		blobGet,
 		route(routeUploadStart, http.MethodPost, "/v2/{namespace}/{model}/blobs/uploads/", formats.Upload, deploy,
 			matchUploadStart, []string{"v2/team/model/blobs/uploads/"}, f.handleUploadStart),
 		route(routeUploadPatch, http.MethodPatch, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,

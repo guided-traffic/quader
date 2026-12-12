@@ -187,8 +187,8 @@ func matchesETag(header, d string) bool {
 }
 
 // remoteBlobGet is GET and HEAD of a blob of a remote repository (R-OLL-013): filled once under the engine's flight through the
-// upstream's redirects, verified against its digest, served with ranges and conditional requests from the stored item. A blob names no
-// tag: it is delivered while the name is.
+// upstream's redirects, verified against its digest, served with ranges and conditional requests from the stored item, with the
+// discovery's Location on the bound host as a local blob has it (R-OLL-007). A blob names no tag: it is delivered while the name is.
 func (f *Format) remoteBlobGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, digest := rq.Params.Get(paramName), rq.Params.Get(paramDigest)
 	if !ValidDigest(digest) {
@@ -200,7 +200,11 @@ func (f *Format) remoteBlobGet(ctx context.Context, rq *formats.Request, w http.
 	if err := gateRemote(ctx, rq, formats.Target{Package: name, Path: path, Actions: []formats.Action{formats.ActionRead}}, delivered); err != nil {
 		return err
 	}
-	vw := validatorWriter{ResponseWriter: w, digest: digest, contentType: blobContentType}
+	location, err := discoveryLocation(rq)
+	if err != nil {
+		return err
+	}
+	vw := validatorWriter{ResponseWriter: w, digest: digest, contentType: blobContentType, location: location}
 	if err := rq.Host.Remote().Artifact(ctx, storedValidators(rq), formats.Path{Path: path}, formats.Digests{}, vw); err != nil {
 		return missing(err, errBlobUnknown)
 	}

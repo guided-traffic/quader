@@ -578,8 +578,9 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-12, package OL-P1 of the Ollama plan): the fact and its rules in [bound.go](../../internal/formats/catalog/bound.go) and
 `checkBoundRegistry` of [formats.go](../../internal/formats/formats.go), `Dispatcher.RegistryBinding` and the match in
 [registry_target.go](../../internal/api/dispatch/registry_target.go), the fixture `testformat.Registry`
-([registry.go](../../internal/formats/formattest/testformat/registry.go)). No format declares it yet; the Ollama format will
-([formats/ollama.md](formats/ollama.md) R-OLL-001, whose client writes `<host>/<namespace>/<model>` and calls `/v2/<namespace>/<model>/…`).
+([registry.go](../../internal/formats/formattest/testformat/registry.go)); the links in `protocolBase` of
+[formathost/host.go](../../internal/formathost/host.go) (package OL-2). The Ollama format declares it ([formats/ollama.md](formats/ollama.md)
+R-OLL-001, whose client writes `<host>/<namespace>/<model>` and calls `/v2/<namespace>/<model>/…`).
 
 ```mermaid
 flowchart LR
@@ -599,6 +600,9 @@ flowchart LR
   or on a host bound to one of its repositories. The binding is read once per request through `RegistryBinding`, which names the format.
 - **The core routes on such a host.** `/v2/` answers the version check as everywhere, `/v2/_catalog` an empty catalog, and `/v2/_token`
   is the token service, whose scopes name the bound repository's names ([formats/oci.md](formats/oci.md) R-OCI-043).
+- **Links.** A link the format writes on such a host names `/v2/<rest>` there, without the project and the key, as the registry root's
+  links do on its bound host (R-OCI-029): a client continues at a `Location` with the registry token that only `/v2/` takes. By path the
+  links keep both.
 - **The route table** keeps the one pattern of the registry root below `/v2/` (R-ARCH-005, R-OCI-005): the dispatcher matches the bound
   format behind it, so the enforcement point of the registry tokens stays in front of every handler below `/v2/`.
 - **A Bastion** serves none of it yet ([bastion.md](bastion.md) H-3118): its handshake's `boundPrefixes` names `/v2/` for the format, and
@@ -610,6 +614,8 @@ Acceptance criteria:
   `GET /v2/ns/m/manifests/1` reaches its route with the repository fixed, and an anonymous caller of a private repository gets `401`;
   `/v2/` and `/v2/_token` there stay the core's; on an unbound host and on a host bound to an OCI repository the path keeps its OCI
   meaning (`TestR_EP_022_TheV2OfABoundHostIsItsRepositorysFormats`).
+- Unit (`internal/formathost`): the fixture format's links on its bound host are `/v2/…`, by path `/api/<format>/<project>/<key>/v2/…`
+  (`TestR_EP_022_LinksOfABoundRegistryFormatOnItsHostAreItsV2`).
 - Unit (`internal/formats/catalog`, `internal/formats`): `Register` refuses `BoundRegistry` on the registry root's format, `Validate` on a
   format without a GET route below `v2/` (`TestR_EP_022_RegisterHoldsBoundRegistryToItsRules` in each).
 
@@ -976,8 +982,8 @@ Built (2026-12-12, package OL-P3 of the Ollama plan): the two fields and their r
 `checkDownloadGrant` of [formats.go](../../internal/formats/formats.go), the minting in
 [formathost/grants.go](../../internal/formathost/grants.go), the route's life in `Signer.Mint`
 ([downloadgrant](../../internal/auth/downloadgrant/grant.go)), an Ollama key's grant in [grant.go](../../internal/auth/grant.go) and the
-stage's match below the bound `/v2/` in `Dispatcher.DownloadGrantRoute`. The fixture `testformat.Registry` declares both on its blob; no
-format does yet. Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates a blob's `GET` with a registry token
+stage's match below the bound `/v2/` in `Dispatcher.DownloadGrantRoute`. The fixture `testformat.Registry` declares both on its blob, and
+the Ollama format's blob does (package OL-2). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates a blob's `GET` with a registry token
 and reads the blob's parts from the answer's `Location` without a credential, for as long as the download runs.
 
 - **A registry token's request** ([Q-EP-109](#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows)).
@@ -3179,8 +3185,8 @@ together with broad grants.
 
 ### H-3116 · A blob's grant is a bearer URL for 24 hours
 
-Component: the download grant of a route with a life of its own (R-EP-023). Subject: the blobs of a private Ollama repository. Dormant until
-the Ollama format declares it (package OL-2). The `Location` of a blob carries a grant for 24 hours: whoever obtains the URL reads that one
-blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
+Component: the download grant of a route with a life of its own (R-EP-023). Subject: the blobs of a private Ollama repository. Live:
+the Ollama format's blob declares it (package OL-2). The `Location` of a blob carries a grant for 24 hours: whoever obtains the URL reads
+that one blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
 R-AUTH-023. Ollama's server log can hold the URL with its query, as Go prints a failed request's URL [I]. What makes it real: a log or a
 proxy log shared beyond the people who may read the model.

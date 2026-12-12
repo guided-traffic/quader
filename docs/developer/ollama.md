@@ -2,7 +2,8 @@
 
 The format `ollama` ([formats/ollama.md](../spec/formats/ollama.md)) keeps and serves Ollama models. Package OL-1 built its frame with the
 class `local`, OL-3 the class `remote` of `registry.ollama.ai` and Hugging Face's Ollama view; both are reached by path at
-`/api/ollama/<project>/<key>/v2/`; an `ollama` client needs the host bound to the repository, which OL-P1 and OL-2 build. The format imports no sibling: it stands on the platform's upload sessions, item store and package rows
+`/api/ollama/<project>/<key>/v2/`, and OL-2 serves them at `/v2/` of a host bound to the repository (`BoundRegistry`, R-EP-022), which is
+what an `ollama` client needs. The format imports no sibling: it stands on the platform's upload sessions, item store and package rows
 (Q-OLL-1, ADR-380).
 
 ## Files
@@ -13,7 +14,7 @@ class `local`, OL-3 the class `remote` of `registry.ollama.ai` and Hugging Face'
 | [names.go](../../internal/formats/ollama/names.go) | Ollama's grammar of a name, a tag and a digest; folding to lower case (R-OLL-002) |
 | [paths.go](../../internal/formats/ollama/paths.go) | The layout `<name>/_manifests/`, `_tags/`, `_blobs/`; `Classify`; the package document `<name>/_tags` |
 | [manifest.go](../../internal/formats/ollama/manifest.go), [inspect.go](../../internal/formats/ollama/inspect.go) | The strict reader of a model and of a model list on `internal/formats/untrusted` (R-OLL-004); `Inspect` for kit check 6 |
-| [handlers_manifest.go](../../internal/formats/ollama/handlers_manifest.go), [handlers_blob.go](../../internal/formats/ollama/handlers_blob.go) | Reads of manifests and blobs; the manifest push, which checks every reference before it commits (R-OLL-009) |
+| [handlers_manifest.go](../../internal/formats/ollama/handlers_manifest.go), [handlers_blob.go](../../internal/formats/ollama/handlers_blob.go) | Reads of manifests and blobs; a blob's `GET` on the bound host names the URL its parts read, with a grant (`blobLocation`, R-OLL-007); the manifest push, which checks every reference before it commits (R-OLL-009) |
 | [push.go](../../internal/formats/ollama/push.go) | The blob push: a session, the bodyless `POST ?digest=` of the tensor path, a monolithic upload, a mount (R-OLL-008) |
 | [hooks.go](../../internal/formats/ollama/hooks.go), [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go) | `OnCommit` writes the rows and the version; `OnItemsRemoved` cascades along the references (R-OLL-005, Q-OLL-19) |
 | [view.go](../../internal/formats/ollama/view.go) | The package view: a tag is an unranked version, newest push first (Q-OLL-17) |
@@ -74,6 +75,28 @@ sequenceDiagram
 A remote's writes answer 405. The remote's key is opened by the data port for one signature and never reaches the format; the engine
 sends the signature in place of a credential, to the upstream's origin alone, and keeps the token for its lifetime.
 
+## A pull on the bound host
+
+```mermaid
+sequenceDiagram
+    participant C as Ollama
+    participant S as Stage
+    participant F as Format
+    C->>S: GET /v2/<name>/manifests/<tag>
+    S-->>C: 401 Bearer realm=<host>/v2/_token (private repository only)
+    C->>S: GET /v2/_token?… signed with its key
+    S-->>C: 200 registry token, narrowed from the Ollama key
+    C->>F: HEAD, then GET /v2/<name>/blobs/<d> with Bearer
+    F-->>C: 200 Location: <same URL>?qdr_exp&qdr_tid&qdr_sig (24 h)
+    C->>S: GET <Location> with Range, no Authorization
+    S->>F: authenticated by the grant (path checked)
+    F-->>C: 206 the part
+```
+
+The grant names the Ollama key, so revoking the key ends every part's read. By path there is no `Location`: a tool there sends its
+credential each time, and a Bastion keeps answers by path. Links of a bound-registry format on its bound host are the host's `/v2/`
+(`protocolBase` in [host.go](../../internal/formathost/host.go)), so a push's session URLs stay where the registry token is accepted.
+
 ## Removal
 
 `LockRemoval` locks the package before the items go. A removed tag removes its version and, when no other tag names it, the manifest
@@ -92,5 +115,9 @@ manifest of the name names. A blob that a kept manifest names is refused with 40
 | `TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey` | unit (`internal/api/v1`) | a generated key |
 | [test/integration/ollamaremote](../../test/integration/ollamaremote) | integration against the stack and `test/ollamastub` in process | GGUFs of 128 bytes, text layers of bytes |
 
-The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s. The integration area `ollamalocal` and the e2e set come with
-OL-2 and OL-6.
+| `TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead` | unit, a fake grant issuer, a local and a remote host | a blob of 31 B |
+| `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` | integration `ollamalocal`, one replica, the client of [client_test.go](../../test/integration/ollamalocal/client_test.go) | models of 3 KiB and 512 B; one blob of 5 MiB and 8 KiB for the session bound (R-OLL-010) |
+| `TestR_MAL_045_AnOllamaModelIsGatedByItsBlobs` | integration `ollamalocal`, the clamd stand-in and the model check in process | a GGUF of 2 KiB, the EICAR stand-in as template |
+
+The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 9 s (shard A), measured on
+a loaded machine. The e2e set comes with OL-6.

@@ -313,10 +313,10 @@ func Configuration(handover bool) iface.Configuration {
 // 503 for a rate limit; NuGet and Ansible Galaxy with the longest wait of 30 s their clients are told (R-BAS-058); npm with its audit
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
 // Hugging Face with the five headers its client reads of an answer (formats/huggingface.md R-HF-010); Ollama with the manifest's
-// digest as a replay header (formats/ollama.md R-OLL-003); Debian with the defaults. The error shapes and the read routes that take a
-// body are the formats' declarations (R-BAS-095): npm's npm with its three audit routes, Hugging Face's npm with its two paths-info
-// routes, NuGet's text, OCI's and Ollama's distribution, OCI's with the token service's POST, Ansible Galaxy's galaxy, problem for
-// the rest. Generic has no routes and no entry.
+// digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Debian
+// with the defaults. The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
+// with its three audit routes, Hugging Face's npm with its two paths-info routes, NuGet's text, OCI's and Ollama's distribution,
+// OCI's with the token service's POST, Ansible Galaxy's galaxy, problem for the rest. Generic has no routes and no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
 		return iface.HandshakeFormat{
@@ -349,6 +349,7 @@ func Formats() iface.HandshakeFormats {
 	}
 	ollama := plain("ollama")
 	ollama.ReplayHeaders, ollama.ErrorShape = []string{"Docker-Content-Digest"}, iface.ErrorShapeDistribution
+	ollama.BoundPrefixes = []string{"/v2/"}
 	return iface.HandshakeFormats{ansible, clamav, plain("deb"), hf, npm, nuget, oci, ollama, terraform}
 }
 

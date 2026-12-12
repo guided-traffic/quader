@@ -24,12 +24,13 @@ const blobContentType = "application/octet-stream"
 func digestOf(sha256 []byte) string { return "sha256:" + hex.EncodeToString(sha256) }
 
 // validatorWriter sets the validators of a stored item as the registry spells them when the status line goes out: the digest in
-// Docker-Content-Digest and the ETag as "sha256:<hex>". contentType, when set, replaces the stored media type (a blob is octet-stream).
-// An error answer carries neither.
+// Docker-Content-Digest and the ETag as "sha256:<hex>". contentType, when set, replaces the stored media type (a blob is octet-stream);
+// location, when set, is the Location of a 200 (R-OLL-007). An error answer carries none of them.
 type validatorWriter struct {
 	http.ResponseWriter
 	digest      string
 	contentType string
+	location    string
 }
 
 func (w validatorWriter) WriteHeader(code int) {
@@ -40,6 +41,9 @@ func (w validatorWriter) WriteHeader(code int) {
 		h.Set("ETag", `"`+w.digest+`"`)
 		if w.contentType != "" && code != http.StatusNotModified {
 			h.Set("Content-Type", w.contentType)
+		}
+		if w.location != "" && code == http.StatusOK {
+			h.Set("Location", w.location)
 		}
 	}
 	w.ResponseWriter.WriteHeader(code)
@@ -72,6 +76,11 @@ func storedValidators(rq *formats.Request) *formats.Request {
 
 // serveStored serves the item at a canonical path of the request's repository, or answers missing() when it holds none.
 func serveStored(ctx context.Context, rq *formats.Request, w http.ResponseWriter, path, contentType string, missing func() error) error {
+	return serveStoredAt(ctx, rq, w, path, contentType, "", missing)
+}
+
+// serveStoredAt is serveStored whose 200 carries the Location, when one is given.
+func serveStoredAt(ctx context.Context, rq *formats.Request, w http.ResponseWriter, path, contentType, location string, missing func() error) error {
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {
 		return err
@@ -79,7 +88,7 @@ func serveStored(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 	if !found || it.Folder || len(it.Digests.SHA256) != 32 {
 		return missing()
 	}
-	vw := validatorWriter{ResponseWriter: w, digest: digestOf(it.Digests.SHA256), contentType: contentType}
+	vw := validatorWriter{ResponseWriter: w, digest: digestOf(it.Digests.SHA256), contentType: contentType, location: location}
 	return rq.Host.Items().Serve(ctx, storedValidators(rq), vw, it, formats.ServeStored)
 }
 

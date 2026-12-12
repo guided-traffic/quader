@@ -4818,7 +4818,7 @@ rights. A key pair made by Quader: a private key through a browser. Nonces recor
 [Q-OLL-6](spec/formats/ollama.md#q-oll-6--the-grant-of-a-blob-lives-24-hours),
 [Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows),
 [Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours)). The platform's part built (2026-12-12,
-package OL-P3: R-EP-023); the blob's `Location` with OL-2.
+package OL-P3: R-EP-023); the blob's `Location` built (2026-12-12, package OL-2: R-OLL-007).
 
 **Context.** Ollama reads a blob's `Location` once and sends up to 16 ranged parts there without `Authorization`, reusing the URL for every
 part and retry of a download that runs for hours; a part's refusal is written into the file and found only at the digest check.
