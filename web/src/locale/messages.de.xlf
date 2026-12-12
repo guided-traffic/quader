@@ -29795,7 +29795,7 @@
     </unit>
     <unit id="pkg.acts.change-deprecation">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:52,53</note>
+        <note category="location">src/app/features/packages/package-version.ts:57,58</note>
       </notes>
       <segment>
         <source> Change deprecation </source>
@@ -29804,7 +29804,7 @@
     </unit>
     <unit id="pkg.acts.undo-deprecation">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:55,56</note>
+        <note category="location">src/app/features/packages/package-version.ts:60,61</note>
       </notes>
       <segment>
         <source> Undo deprecation </source>
@@ -29813,7 +29813,7 @@
     </unit>
     <unit id="pkg.acts.deprecate-collection">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:59,61</note>
+        <note category="location">src/app/features/packages/package-version.ts:64,65</note>
       </notes>
       <segment>
         <source> Deprecate collection </source>
@@ -29822,16 +29822,43 @@
     </unit>
     <unit id="pkg.acts.deprecate-version">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:63,64</note>
+        <note category="location">src/app/features/packages/package-version.ts:68,69</note>
       </notes>
       <segment>
         <source> Deprecate version </source>
         <target> Version als veraltet markieren </target>
       </segment>
     </unit>
+    <unit id="pkg.acts.change-yank">
+      <notes>
+        <note category="location">src/app/features/packages/package-version.ts:78,79</note>
+      </notes>
+      <segment>
+        <source> Change reason </source>
+        <target> Grund ändern </target>
+      </segment>
+    </unit>
+    <unit id="pkg.acts.undo-yank">
+      <notes>
+        <note category="location">src/app/features/packages/package-version.ts:81,82</note>
+      </notes>
+      <segment>
+        <source> Undo yank </source>
+        <target> Zurückziehen aufheben </target>
+      </segment>
+    </unit>
+    <unit id="pkg.acts.yank-version">
+      <notes>
+        <note category="location">src/app/features/packages/package-version.ts:85,86</note>
+      </notes>
+      <segment>
+        <source> Yank version </source>
+        <target> Version zurückziehen </target>
+      </segment>
+    </unit>
     <unit id="pkg.acts.label">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:149</note>
+        <note category="location">src/app/features/packages/package-version.ts:180</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -30111,6 +30138,96 @@
       <segment>
         <source> Add signature </source>
         <target> Signatur hinzufügen </target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.title-change">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:35,36</note>
+      </notes>
+      <segment>
+        <source>Change the reason of the yank of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
+        <target>Grund für das Zurückziehen von <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> ändern</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.title">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:37,38</note>
+      </notes>
+      <segment>
+        <source>Yank <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
+        <target><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc> zurückziehen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.effect">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:42,44</note>
+      </notes>
+      <segment>
+        <source> The version stays listed and downloadable. Installers take it only when a project asks for exactly this version, and show the reason. </source>
+        <target> Die Version bleibt sichtbar und herunterladbar. Installer nehmen sie nur, wenn ein Projekt genau diese Version anfordert, und zeigen den Grund an. </target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.repository">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:46,47</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.reason">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:59,60</note>
+      </notes>
+      <segment>
+        <source>Reason (optional)</source>
+        <target>Grund (optional)</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.reason-hint">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>Plain text, at most 512 characters.</source>
+        <target>Reiner Text, höchstens 512 Zeichen.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.cancel">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:70,71</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.reason-too-long">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:105</note>
+      </notes>
+      <segment>
+        <source>The reason is longer than 512 characters.</source>
+        <target>Der Grund ist länger als 512 Zeichen.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.save">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:107</note>
+      </notes>
+      <segment>
+        <source>Save the reason</source>
+        <target>Grund speichern</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yank.confirm">
+      <notes>
+        <note category="location">src/app/features/packages/yank-dialog.ts:108</note>
+      </notes>
+      <segment>
+        <source>Yank</source>
+        <target>Zurückziehen</target>
       </segment>
     </unit>
     <unit id="holders.explain">
@@ -51857,7 +51974,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:79,80</note>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:162,166</note>
-        <note category="location">src/app/views/packages/package-version-view.html:430,432</note>
+        <note category="location">src/app/views/packages/package-version-view.html:444,446</note>
       </notes>
       <segment>
         <source>This version has no README to show.</source>
@@ -52012,7 +52129,7 @@
     <unit id="pkg.meta.dependencies">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:177</note>
-        <note category="location">src/app/views/packages/package-version-view.html:714,715</note>
+        <note category="location">src/app/views/packages/package-version-view.html:728,729</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -53757,7 +53874,7 @@
     <unit id="mark.deprecated">
       <notes>
         <note category="location">src/app/features/search/search-field.ts:140</note>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:22,24</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:28,30</note>
       </notes>
       <segment>
         <source>Deprecated</source>
@@ -83308,18 +83425,36 @@
         <target>Nichts anzuzeigen.</target>
       </segment>
     </unit>
+    <unit id="mark.yanked">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:34,35</note>
+      </notes>
+      <segment>
+        <source>Yanked</source>
+        <target>Zurückgezogen</target>
+      </segment>
+    </unit>
     <unit id="mark.unlisted">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:28,29</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:40,41</note>
       </notes>
       <segment>
         <source>Unlisted</source>
         <target>Nicht gelistet</target>
       </segment>
     </unit>
+    <unit id="mark.yanked-title">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:70</note>
+      </notes>
+      <segment>
+        <source>Installed only when a project asks for exactly this version.</source>
+        <target>Wird nur installiert, wenn ein Projekt genau diese Version anfordert.</target>
+      </segment>
+    </unit>
     <unit id="mark.unlisted-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:50</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:71</note>
       </notes>
       <segment>
         <source>Hidden from search; still downloaded when a project asks for exactly this version.</source>
@@ -85854,7 +85989,7 @@
     <unit id="sig.gate.refused-here">
       <notes>
         <note category="location">src/app/views/files/file-view.ts:117,118</note>
-        <note category="location">src/app/views/packages/package-version-view.html:541,542</note>
+        <note category="location">src/app/views/packages/package-version-view.html:555,556</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:87,88</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:139,140</note>
       </notes>
@@ -86596,7 +86731,7 @@
     <unit id="pkg.readme.loading">
       <notes>
         <note category="location">src/app/views/packages/ansible-docs.html:13,14</note>
-        <note category="location">src/app/views/packages/package-version-view.html:425,426</note>
+        <note category="location">src/app/views/packages/package-version-view.html:439,440</note>
       </notes>
       <segment>
         <source>Loading the README.</source>
@@ -87948,7 +88083,7 @@
         <note category="location">src/app/views/packages/image-details.ts:54,55</note>
         <note category="location">src/app/views/packages/image-details.ts:75,76</note>
         <note category="location">src/app/views/packages/image-details.ts:152,154</note>
-        <note category="location">src/app/views/packages/package-version-view.html:597</note>
+        <note category="location">src/app/views/packages/package-version-view.html:611</note>
       </notes>
       <segment>
         <source>(cut)</source>
@@ -88048,7 +88183,7 @@
     <unit id="pkg.layers.heading">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:107,108</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:914</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:916</note>
       </notes>
       <segment>
         <source>Layers</source>
@@ -88157,9 +88292,9 @@
     <unit id="pkg.image.digest">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:259</note>
-        <note category="location">src/app/views/packages/package-version-view.html:804,805</note>
-        <note category="location">src/app/views/packages/package-version-view.html:848,850</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1268</note>
+        <note category="location">src/app/views/packages/package-version-view.html:818,819</note>
+        <note category="location">src/app/views/packages/package-version-view.html:862,864</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1270</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -88170,10 +88305,10 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:260</note>
         <note category="location">src/app/views/packages/ollama-model.ts:259</note>
-        <note category="location">src/app/views/packages/package-version-view.html:809,810</note>
-        <note category="location">src/app/views/packages/package-version-view.html:854,855</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1269</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1295</note>
+        <note category="location">src/app/views/packages/package-version-view.html:823,824</note>
+        <note category="location">src/app/views/packages/package-version-view.html:868,869</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1271</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1297</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -88184,9 +88319,9 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:261</note>
         <note category="location">src/app/views/packages/image-details.ts:266</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1270</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1278</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1296</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1272</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1280</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1298</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -88659,7 +88794,7 @@
     <unit id="pkg.commit.committed">
       <notes>
         <note category="location">src/app/views/packages/model-commit.ts:21</note>
-        <note category="location">src/app/views/packages/package-version-view.html:968,969</note>
+        <note category="location">src/app/views/packages/package-version-view.html:982,983</note>
       </notes>
       <segment>
         <source>Committed</source>
@@ -89424,7 +89559,7 @@
     <unit id="pkg.meta.keywords">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.html:270,271</note>
-        <note category="location">src/app/views/packages/package-version-view.html:710,711</note>
+        <note category="location">src/app/views/packages/package-version-view.html:724,725</note>
       </notes>
       <segment>
         <source>Keywords</source>
@@ -89643,7 +89778,7 @@
     <unit id="pkg.ver.never-title">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:402</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1288</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1290</note>
       </notes>
       <segment>
         <source>No client has downloaded this version through Quader yet.</source>
@@ -89993,9 +90128,36 @@
         <target>Jede Version dieser Collection ist veraltet.</target>
       </segment>
     </unit>
+    <unit id="pkg.yanked">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:370</note>
+      </notes>
+      <segment>
+        <source>Yanked.</source>
+        <target>Zurückgezogen.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yanked-detail">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:371,373</note>
+      </notes>
+      <segment>
+        <source>Installers take this version only when a project asks for exactly it.</source>
+        <target>Installer nehmen diese Version nur, wenn ein Projekt genau sie anfordert.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.yanked-reason">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:374</note>
+      </notes>
+      <segment>
+        <source>Reason:</source>
+        <target>Grund:</target>
+      </segment>
+    </unit>
     <unit id="pkg.chart.values-cut">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:444,446</note>
+        <note category="location">src/app/views/packages/package-version-view.html:458,460</note>
       </notes>
       <segment>
         <source>The values are longer than 64 KiB; the rest is not shown.</source>
@@ -90004,7 +90166,7 @@
     </unit>
     <unit id="pkg.file.stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:476,477</note>
+        <note category="location">src/app/views/packages/package-version-view.html:490,491</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -90013,7 +90175,7 @@
     </unit>
     <unit id="pkg.file.not-stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:478,480</note>
+        <note category="location">src/app/views/packages/package-version-view.html:492,494</note>
       </notes>
       <segment>
         <source>Not stored</source>
@@ -90022,7 +90184,7 @@
     </unit>
     <unit id="pkg.file.model-more">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:494,495</note>
+        <note category="location">src/app/views/packages/package-version-view.html:508,509</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {The only file.} other {The first <ph id="0" equiv="INTERPOLATION"/> of <ph id="1" equiv="INTERPOLATION_1"/> files, by path.}}</source>
@@ -90031,9 +90193,9 @@
     </unit>
     <unit id="pkg.file.manifest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:507,508</note>
-        <note category="location">src/app/views/packages/package-version-view.html:509,510</note>
-        <note category="location">src/app/views/packages/package-version-view.html:571,572</note>
+        <note category="location">src/app/views/packages/package-version-view.html:521,522</note>
+        <note category="location">src/app/views/packages/package-version-view.html:523,524</note>
+        <note category="location">src/app/views/packages/package-version-view.html:585,586</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -90042,7 +90204,7 @@
     </unit>
     <unit id="pkg.file.model-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:562,564</note>
+        <note category="location">src/app/views/packages/package-version-view.html:576,578</note>
       </notes>
       <segment>
         <source>Content of the model</source>
@@ -90051,7 +90213,7 @@
     </unit>
     <unit id="pkg.file.image-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:564,566</note>
+        <note category="location">src/app/views/packages/package-version-view.html:578,580</note>
       </notes>
       <segment>
         <source>Content of the image</source>
@@ -90060,7 +90222,7 @@
     </unit>
     <unit id="pkg.file.config">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:583,584</note>
+        <note category="location">src/app/views/packages/package-version-view.html:597,598</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -90069,7 +90231,7 @@
     </unit>
     <unit id="pkg.file.layer">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:600,601</note>
+        <note category="location">src/app/views/packages/package-version-view.html:614,615</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="INTERPOLATION" disp="{{ i + 1 }}"/></source>
@@ -90078,7 +90240,7 @@
     </unit>
     <unit id="clamav.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:622,624</note>
+        <note category="location">src/app/views/packages/package-version-view.html:636,638</note>
       </notes>
       <segment>
         <source>Detached signature</source>
@@ -90087,7 +90249,7 @@
     </unit>
     <unit id="clamav.signature.present">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:625</note>
+        <note category="location">src/app/views/packages/package-version-view.html:639</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Present, 1 signature. Quader passes it on; ClamAV checks it.} other {Present, <ph id="0" equiv="INTERPOLATION"/> signatures. Quader passes it on; ClamAV checks it.}}</source>
@@ -90096,7 +90258,7 @@
     </unit>
     <unit id="clamav.signature.none">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:627,629</note>
+        <note category="location">src/app/views/packages/package-version-view.html:641,643</note>
       </notes>
       <segment>
         <source>None</source>
@@ -90105,7 +90267,7 @@
     </unit>
     <unit id="clamav.members.hint">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:633,634</note>
+        <note category="location">src/app/views/packages/package-version-view.html:647,648</note>
       </notes>
       <segment>
         <source>The signature count of the header is the total; lines of a member are not always signatures.</source>
@@ -90114,7 +90276,7 @@
     </unit>
     <unit id="clamav.members.removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:654,656</note>
+        <note category="location">src/app/views/packages/package-version-view.html:668,670</note>
       </notes>
       <segment>
         <source>The files of this version were removed; its metadata stays as history.</source>
@@ -90123,7 +90285,7 @@
     </unit>
     <unit id="clamav.members.not-read">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:656,658</note>
+        <note category="location">src/app/views/packages/package-version-view.html:670,672</note>
       </notes>
       <segment>
         <source>Members not read: the container holds more than the bounds allow.</source>
@@ -90132,7 +90294,7 @@
     </unit>
     <unit id="pkg.meta.deb-description">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:697,698</note>
+        <note category="location">src/app/views/packages/package-version-view.html:711,712</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -90141,7 +90303,7 @@
     </unit>
     <unit id="clamav.details.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:729,730</note>
+        <note category="location">src/app/views/packages/package-version-view.html:743,744</note>
       </notes>
       <segment>
         <source>Definitions</source>
@@ -90150,7 +90312,7 @@
     </unit>
     <unit id="clamav.fact.built">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:731,733</note>
+        <note category="location">src/app/views/packages/package-version-view.html:745,747</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -90159,7 +90321,7 @@
     </unit>
     <unit id="clamav.fact.build-text">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:743,744</note>
+        <note category="location">src/app/views/packages/package-version-view.html:757,758</note>
       </notes>
       <segment>
         <source>Build time as written</source>
@@ -90168,7 +90330,7 @@
     </unit>
     <unit id="clamav.fact.signatures">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:746,747</note>
+        <note category="location">src/app/views/packages/package-version-view.html:760,761</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -90177,7 +90339,7 @@
     </unit>
     <unit id="clamav.fact.level">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:748,750</note>
+        <note category="location">src/app/views/packages/package-version-view.html:762,764</note>
       </notes>
       <segment>
         <source>Functionality level</source>
@@ -90186,7 +90348,7 @@
     </unit>
     <unit id="clamav.fact.builder">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:756,757</note>
+        <note category="location">src/app/views/packages/package-version-view.html:770,771</note>
       </notes>
       <segment>
         <source>Builder</source>
@@ -90195,7 +90357,7 @@
     </unit>
     <unit id="clamav.fact.verification">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:758,759</note>
+        <note category="location">src/app/views/packages/package-version-view.html:772,773</note>
       </notes>
       <segment>
         <source>Verification</source>
@@ -90204,7 +90366,7 @@
     </unit>
     <unit id="clamav.fact.files-removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:761,762</note>
+        <note category="location">src/app/views/packages/package-version-view.html:775,776</note>
       </notes>
       <segment>
         <source>Files removed</source>
@@ -90213,7 +90375,7 @@
     </unit>
     <unit id="clamav.fact.header-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:768,769</note>
+        <note category="location">src/app/views/packages/package-version-view.html:782,783</note>
       </notes>
       <segment>
         <source>MD5 in the header</source>
@@ -90222,7 +90384,7 @@
     </unit>
     <unit id="clamav.fact.computed-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:770,771</note>
+        <note category="location">src/app/views/packages/package-version-view.html:784,785</note>
       </notes>
       <segment>
         <source>MD5 computed by Quader</source>
@@ -90231,8 +90393,8 @@
     </unit>
     <unit id="pkg.chart.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:778,779</note>
-        <note category="location">src/app/views/packages/package-version-view.html:782,783</note>
+        <note category="location">src/app/views/packages/package-version-view.html:792,793</note>
+        <note category="location">src/app/views/packages/package-version-view.html:796,797</note>
       </notes>
       <segment>
         <source>Chart</source>
@@ -90241,7 +90403,7 @@
     </unit>
     <unit id="pkg.chart.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:779</note>
+        <note category="location">src/app/views/packages/package-version-view.html:793</note>
       </notes>
       <segment>
         <source>The chart&apos;s facts and values are not shown: a download of its files would not be served to you now.</source>
@@ -90250,7 +90412,7 @@
     </unit>
     <unit id="pkg.chart.maintainers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:790,791</note>
+        <note category="location">src/app/views/packages/package-version-view.html:804,805</note>
       </notes>
       <segment>
         <source>Maintainers</source>
@@ -90259,7 +90421,7 @@
     </unit>
     <unit id="pkg.ollama.layers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:826,827</note>
+        <note category="location">src/app/views/packages/package-version-view.html:840,841</note>
       </notes>
       <segment>
         <source>Layers</source>
@@ -90268,7 +90430,7 @@
     </unit>
     <unit id="pkg.image.kind">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:845,846</note>
+        <note category="location">src/app/views/packages/package-version-view.html:859,860</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -90277,7 +90439,7 @@
     </unit>
     <unit id="pkg.image.artifact-type">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:858,859</note>
+        <note category="location">src/app/views/packages/package-version-view.html:872,873</note>
       </notes>
       <segment>
         <source>Artifact type</source>
@@ -90286,7 +90448,7 @@
     </unit>
     <unit id="pkg.image.total-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:861,862</note>
+        <note category="location">src/app/views/packages/package-version-view.html:875,876</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -90295,7 +90457,7 @@
     </unit>
     <unit id="pkg.model.facts-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:882</note>
+        <note category="location">src/app/views/packages/package-version-view.html:896</note>
       </notes>
       <segment>
         <source>The model&apos;s facts are not shown: a download of its config would not be served to you now.</source>
@@ -90304,7 +90466,7 @@
     </unit>
     <unit id="pkg.model.facts-hidden">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:884,886</note>
+        <note category="location">src/app/views/packages/package-version-view.html:898,900</note>
       </notes>
       <segment>
         <source>The model&apos;s facts are shown to whoever may pull this model.</source>
@@ -90313,7 +90475,7 @@
     </unit>
     <unit id="pkg.image.platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:888,889</note>
+        <note category="location">src/app/views/packages/package-version-view.html:902,903</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -90322,7 +90484,7 @@
     </unit>
     <unit id="pkg.image.not-fetched">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:930,931</note>
+        <note category="location">src/app/views/packages/package-version-view.html:944,945</note>
       </notes>
       <segment>
         <source>Not fetched</source>
@@ -90331,7 +90493,7 @@
     </unit>
     <unit id="pkg.commit.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:958,959</note>
+        <note category="location">src/app/views/packages/package-version-view.html:972,973</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -90340,7 +90502,7 @@
     </unit>
     <unit id="pkg.commit.hash">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:960,961</note>
+        <note category="location">src/app/views/packages/package-version-view.html:974,975</note>
       </notes>
       <segment>
         <source>Commit hash</source>
@@ -90349,7 +90511,7 @@
     </unit>
     <unit id="pkg.commit.refs">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:965,966</note>
+        <note category="location">src/app/views/packages/package-version-view.html:979,980</note>
       </notes>
       <segment>
         <source>Branches and tags</source>
@@ -90358,7 +90520,7 @@
     </unit>
     <unit id="pkg.meta.release-notes">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:978,979</note>
+        <note category="location">src/app/views/packages/package-version-view.html:992,993</note>
       </notes>
       <segment>
         <source>Release notes</source>
@@ -90367,7 +90529,7 @@
     </unit>
     <unit id="pkg.meta.facts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:986,987</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1000,1001</note>
       </notes>
       <segment>
         <source>Package details</source>
@@ -90376,7 +90538,7 @@
     </unit>
     <unit id="pkg.meta.frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:994,996</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1008,1010</note>
       </notes>
       <segment>
         <source>Target frameworks</source>
@@ -90385,7 +90547,7 @@
     </unit>
     <unit id="pkg.meta.dependency-frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1004,1006</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1018,1020</note>
       </notes>
       <segment>
         <source>Frameworks of the dependencies</source>
@@ -90394,7 +90556,7 @@
     </unit>
     <unit id="pkg.meta.symbols">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1015,1016</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1029,1030</note>
       </notes>
       <segment>
         <source>Symbols</source>
@@ -90403,7 +90565,7 @@
     </unit>
     <unit id="pkg.meta.symbols-served">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1018,1019</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1032,1033</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc> The symbol server <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ server }}"/></pc> serves its symbols to a debugger.</source>
@@ -90412,7 +90574,7 @@
     </unit>
     <unit id="pkg.meta.symbols-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1020,1021</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1034,1035</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc></source>
@@ -90421,7 +90583,7 @@
     </unit>
     <unit id="pkg.meta.deb-source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1026,1027</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1040,1041</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -90430,7 +90592,7 @@
     </unit>
     <unit id="pkg.meta.terraform-platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1035,1036</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1049,1050</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -90439,7 +90601,7 @@
     </unit>
     <unit id="pkg.meta.authors">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1045,1046</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1059,1060</note>
       </notes>
       <segment>
         <source>Authors</source>
@@ -90448,7 +90610,7 @@
     </unit>
     <unit id="pkg.repo.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1054,1055</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1068,1069</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -90646,7 +90808,7 @@
     </unit>
     <unit id="pkg.image.other-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:863</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:865</note>
       </notes>
       <segment>
         <source>Other tags of this image</source>
@@ -90655,7 +90817,7 @@
     </unit>
     <unit id="pkg.image.open-platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:910</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:912</note>
       </notes>
       <segment>
         <source>Configuration and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -90664,7 +90826,7 @@
     </unit>
     <unit id="pkg.image.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:914</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:916</note>
       </notes>
       <segment>
         <source>Configuration, layers and history</source>
@@ -90673,7 +90835,7 @@
     </unit>
     <unit id="pkg.image.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:919</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:921</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -90682,8 +90844,8 @@
     </unit>
     <unit id="pkg.model.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:921</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1290</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:923</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1292</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -90692,7 +90854,7 @@
     </unit>
     <unit id="pkg.image.artifact-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:922</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:924</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -90701,7 +90863,7 @@
     </unit>
     <unit id="pkg.file.manifest-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:928</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:930</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -90710,7 +90872,7 @@
     </unit>
     <unit id="pkg.file.config-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:929</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:931</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -90719,7 +90881,7 @@
     </unit>
     <unit id="pkg.file.layer-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:931</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:933</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="number" disp="n"/></source>
@@ -90728,7 +90890,7 @@
     </unit>
     <unit id="pkg.file.part-of">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:939</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:941</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="part" disp="part"/> of <ph id="1" equiv="platform" disp="platform"/></source>
@@ -90737,7 +90899,7 @@
     </unit>
     <unit id="clamav.member.name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:965</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:967</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -90746,7 +90908,7 @@
     </unit>
     <unit id="pkg.file.size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:966</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:968</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -90755,7 +90917,7 @@
     </unit>
     <unit id="clamav.member.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:969</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:971</note>
       </notes>
       <segment>
         <source>Lines</source>
@@ -90764,7 +90926,7 @@
     </unit>
     <unit id="clamav.member.lines-help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:971</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:973</note>
       </notes>
       <segment>
         <source>The member&apos;s lines that are neither empty nor a comment.</source>
@@ -90773,7 +90935,7 @@
     </unit>
     <unit id="clamav.members">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:974</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:976</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -90782,7 +90944,7 @@
     </unit>
     <unit id="clamav.checksums">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:975</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:977</note>
       </notes>
       <segment>
         <source>Checksums of the archive</source>
@@ -90791,7 +90953,7 @@
     </unit>
     <unit id="clamav.member.digests">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:976</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:978</note>
       </notes>
       <segment>
         <source>SHA-256 of each member</source>
@@ -90800,8 +90962,8 @@
     </unit>
     <unit id="pkg.file.path">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1047</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1201</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1049</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1203</note>
       </notes>
       <segment>
         <source>File</source>
@@ -90810,7 +90972,7 @@
     </unit>
     <unit id="pkg.file.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1048</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1050</note>
       </notes>
       <segment>
         <source>In Quader</source>
@@ -90819,7 +90981,7 @@
     </unit>
     <unit id="pkg.file.model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1051</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1053</note>
       </notes>
       <segment>
         <source>Files of this commit</source>
@@ -90828,7 +90990,7 @@
     </unit>
     <unit id="pkg.file.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1203</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1205</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -90837,7 +90999,7 @@
     </unit>
     <unit id="pkg.file.download-link">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1260</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1262</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -90846,7 +91008,7 @@
     </unit>
     <unit id="pkg.repo.repository">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1262</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1264</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -90855,7 +91017,7 @@
     </unit>
     <unit id="pkg.repo.class">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1263</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1265</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -90864,7 +91026,7 @@
     </unit>
     <unit id="pkg.image.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1267</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1269</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -90873,7 +91035,7 @@
     </unit>
     <unit id="pkg.image.platforms-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1272</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1274</note>
       </notes>
       <segment>
         <source>Platforms of this image index</source>
@@ -90882,7 +91044,7 @@
     </unit>
     <unit id="pkg.file.model-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1276</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1278</note>
       </notes>
       <segment>
         <source>File</source>
@@ -90891,7 +91053,7 @@
     </unit>
     <unit id="pkg.file.part">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1277</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1279</note>
       </notes>
       <segment>
         <source>Part</source>
@@ -90900,7 +91062,7 @@
     </unit>
     <unit id="pkg.file.oci-model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1282</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1284</note>
       </notes>
       <segment>
         <source>Manifest, config and files of the model</source>
@@ -90909,7 +91071,7 @@
     </unit>
     <unit id="pkg.file.image-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1284</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1286</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of the image</source>
@@ -90918,7 +91080,7 @@
     </unit>
     <unit id="pkg.file.platform-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1285</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1287</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -90927,7 +91089,7 @@
     </unit>
     <unit id="pkg.image.not-fetched-title">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1287</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1289</note>
       </notes>
       <segment>
         <source>No client has fetched this platform through Quader yet, so its manifest and its size are not held.</source>
@@ -90936,7 +91098,7 @@
     </unit>
     <unit id="pkg.image.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1289</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1291</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -90945,7 +91107,7 @@
     </unit>
     <unit id="pkg.ollama.list-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1291</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1293</note>
       </notes>
       <segment>
         <source>Model list</source>
@@ -90954,7 +91116,7 @@
     </unit>
     <unit id="pkg.ollama.layers-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1292</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1294</note>
       </notes>
       <segment>
         <source>Layers of this model with their media types and sizes</source>
@@ -90963,7 +91125,7 @@
     </unit>
     <unit id="pkg.ollama.col.layer">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1294</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1296</note>
       </notes>
       <segment>
         <source>Layer</source>
@@ -90972,7 +91134,7 @@
     </unit>
     <unit id="pkg.file.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1298</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1300</note>
       </notes>
       <segment>
         <source>Files of this version</source>
@@ -90981,7 +91143,7 @@
     </unit>
     <unit id="pkg.repo.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1301</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1303</note>
       </notes>
       <segment>
         <source>Repositories that hold this version</source>

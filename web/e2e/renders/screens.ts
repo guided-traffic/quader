@@ -102,6 +102,7 @@ import {
 } from './properties';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
+import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import {
   capacityConnections,
   capacityGuard,
@@ -4689,6 +4690,18 @@ export const screens: readonly Screen[] = [
     states: overlays('install', 'switch', 'acts', 'dialog'),
   },
   { id: 'deprecation-packages', path: `${P}/packages?deprecated=true`, kinds: ['plain'], de: true },
+  // Yank (R-API-085, Q-UI-2016, Q-UI-2019): the banner, the switch's and the table's marks, the head's menu below the deprecation's act,
+  // the dialog of the reason and its refusal, answered in the browser while no format of the seed yanks (yanks.ts).
+  {
+    id: 'yank-npm-version',
+    path: ver(P, yankedNpm, yankedNpm.version),
+    kinds: ['power'],
+    walk: yankActs,
+    expected: yankRefused,
+    de: true,
+    states: overlays('install', 'switch', 'acts', 'dialog', 'refused'),
+  },
+  { id: 'yank-npm-versions', path: table(P, yankedNpm), kinds: ['plain'], walk: yankedVersions, de: true, tables: versionList },
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a repository's tab Cleanup with its rules, scheduled
   // deletions and runs; a rule's page with the question of Delete scheduled versions now, and one with its preview; the editor of npm, of

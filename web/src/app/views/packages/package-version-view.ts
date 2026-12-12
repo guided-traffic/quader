@@ -6,7 +6,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { ValueTextView } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PackageDeprecation, PackageDocTree, PackageSummary, PackageVersion, PackageVersionDocs } from '../../api/packages-api';
+import { PackageDeprecation, PackageDocTree, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
 import { VulnerabilityVersionReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
@@ -194,7 +194,7 @@ interface TabEntry {
  * else the first tab is Vulnerabilities where the version is graded, else its documentation (Q-UI-456).
  *
  * A view (R-UI-223): it reads through `PackageReads` and `VulnerabilityReads`, takes `signedIn` as an input and acts nowhere. The page
- * that composes it projects the acts of the head (`[versionActs]`, the deprecation's menu) and their refusals above the tabs
+ * that composes it projects the acts of the head (`[versionActs]`, the menu of the deprecation and the yank) and their refusals above the tabs
  * (`[versionNotices]`), and provides the places of views/acts.ts: the signature gate's release in a refused artifact's banner and the
  * tab Import log. It tells the page the package it opened (`packageOpened`) and the version it shows (`versionShown`).
  */
@@ -761,13 +761,15 @@ export class PackageVersionView {
     const a = this.deprecated()?.alternatePackage;
     return a?.packageId ? packageCommands(this.project(), this.format(), a.name) : null;
   });
+  /** The version's yank (R-API-085, Q-UI-2016): the banner says it, with the publisher's reason. */
+  protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
   protected readonly alternateRange = computed(() => {
     const r = this.deprecated()?.alternatePackage?.range;
     return r && r !== '*' ? r : null;
   });
 
   /**
-   * After an act of the page changed the version (a deprecation): the view, its switch and the package's row show the new state at
+   * After an act of the page changed the version (a deprecation, a yank): the view, its switch and the package's row show the new state at
    * once, without a reload (R-UI-213).
    */
   changed(): void {

@@ -224,3 +224,37 @@ func TestR_API_085_AYankedVersionCarriesItsYankInTheListAndTheDetails(t *testing
 		t.Errorf("the details = %s", b)
 	}
 }
+
+// TestR_API_085_TheFormatListSaysWhichFormatsYank: the member yanks of every format of the list is whether the format has a Yanker, so a
+// version's page offers the act only where the operation is not refused as not applicable.
+func TestR_API_085_TheFormatListSaysWhichFormatsYank(t *testing.T) {
+	val := newValidator(t)
+	s := newSetup(t, func(o *Options) { o.Access = allowAll{} }, authed)
+	s.handler = val.Handler(t, s.handler)
+	w := s.get("/api/v1/formats")
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var body struct {
+		Formats []struct {
+			Name  string `json:"name"`
+			Yanks *bool  `json:"yanks"`
+		} `json:"formats"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Formats) == 0 {
+		t.Fatal("no formats")
+	}
+	for _, f := range body.Formats {
+		format, ok := formats.Lookup(f.Name)
+		if !ok {
+			t.Errorf("%s is listed and not registered", f.Name)
+			continue
+		}
+		if want := formats.CapabilitiesOf(format).Yanker != nil; f.Yanks == nil || *f.Yanks != want {
+			t.Errorf("%s: yanks = %v, want %v", f.Name, f.Yanks, want)
+		}
+	}
+}

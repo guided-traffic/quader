@@ -22,7 +22,7 @@ import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 
 type Opened = Awaited<ReturnType<typeof open>>;
 
@@ -514,6 +514,72 @@ describe('The page of a version (R-UI-111)', () => {
         }),
       );
       expect(r.root.querySelector('[data-testid="version-acts"]')).toBeNull();
+    });
+  });
+
+  describe('Yanking (R-API-085)', () => {
+    /** The page of @team-a/ui 1.4.0 where npm stands for a format whose versions are yanked (`yanks`), or for one whose are not. */
+    async function yanking(yanks = true, setup?: (fake: FakePackagesApi) => void) {
+      const r = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+          setup: (get) => {
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, yanks }];
+            setup?.(get(PackagesApi) as FakePackagesApi);
+          },
+        }),
+      );
+      return { ...r, fake: r.get(PackagesApi) as FakePackagesApi };
+    }
+    const menu = async (r: Opened): Promise<string[]> => {
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      return [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container .menu > *')].map((e) => (e.matches('.menu-divider') ? '—' : text(e)));
+    };
+
+    it('R-API-085 a yanked version says so with its reason, as text, in its banner and its menu', async () => {
+      const r = await yanking(true, (fake) => {
+        for (const v of fake.versionList) if (v.version === '1.4.0') v.yanked = { reason: 'Breaks <b>imports</b>' };
+      });
+      const banner = r.root.querySelector('[data-testid="yank-banner"]')!;
+      expect(text(banner.querySelector('.deprecation-text')!)).toBe('Yanked. Installers take this version only when a project asks for exactly it. Reason: Breaks <b>imports</b>');
+      expect(banner.querySelector('b')).toBeNull();
+      expect(await menu(r)).toEqual(['Deprecate version', '—', 'Change reason', 'Undo yank']);
+      await expectAccessible(r.root);
+    });
+
+    it('R-API-085 Yank version opens the dialog, and the banner shows the yank without a reload; Undo yank clears it at once', async () => {
+      const r = await yanking();
+      expect(r.root.querySelector('[data-testid="yank-banner"]')).toBeNull();
+      expect(await menu(r)).toEqual(['Deprecate version', '—', 'Yank version']);
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu-item')].find((b) => text(b) === 'Yank version')!.click();
+      await settle(r.fixture);
+      const d = document.querySelector<HTMLElement>('.quader-dialog')!;
+      expect(text(d.querySelector('h2')!)).toBe('Yank @team-a/ui 1.4.0');
+      [...d.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Yank')!.click();
+      await settle(r.fixture);
+      expect(document.querySelector('.quader-dialog')).toBeNull();
+      expect(text(r.root.querySelector('[data-testid="yank-banner"] .deprecation-text')!)).toBe('Yanked. Installers take this version only when a project asks for exactly it.');
+      await menu(r);
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu-item')].find((b) => text(b) === 'Undo yank')!.click();
+      await settle(r.fixture);
+      expect(r.fake.yankCalls).toEqual(['set web/npm-local @team-a/ui@1.4.0', 'clear web/npm-local @team-a/ui@1.4.0']);
+      expect(r.root.querySelector('[data-testid="yank-banner"]')).toBeNull();
+    });
+
+    it("R-API-085 the refusal of Undo yank is shown above the tabs; a format whose versions are never yanked offers no yank", async () => {
+      const r = await yanking(true, (fake) => {
+        for (const v of fake.versionList) if (v.version === '1.4.0') v.yanked = { reason: '' };
+        fake.yankFailure = new ApiError(403, { code: 'forbidden', detail: 'You may not deploy @team-a/ui here.' }, 'req-1');
+      });
+      await menu(r);
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu-item')].find((b) => text(b) === 'Undo yank')!.click();
+      await settle(r.fixture);
+      expect(text(r.root)).toContain('You may not deploy @team-a/ui here.');
+      expect(r.root.querySelector('[data-testid="yank-banner"]')).not.toBeNull();
+      const plain = await yanking(false);
+      expect(await menu(plain)).toEqual(['Deprecate version']);
     });
   });
 

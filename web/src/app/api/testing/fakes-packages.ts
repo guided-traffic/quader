@@ -18,6 +18,8 @@ import {
   PackageVersion,
   PackageVersionContents,
   PackageVersionSummary,
+  PackageYank,
+  PackageYankInput,
   PackagesApi,
   TerraformProviderDocIndex,
   TerraformProviderDocPage,
@@ -990,6 +992,10 @@ export class FakePackagesApi extends PackagesApi {
   deprecationCalls: string[] = [];
   /** The refusal the next deprecation write throws once. */
   deprecationFailure: ApiError | null = null;
+  /** Every yank the screen set or undid, as `set <repository> <name>@<version> <reason>` or `clear …` (R-API-085). */
+  yankCalls: string[] = [];
+  /** The refusal the next yank write throws once. */
+  yankFailure: ApiError | null = null;
   listFilters: PackageFilters[] = [];
   /** Rejects the next `list` page once. */
   listError: ApiError | null = null;
@@ -1269,6 +1275,28 @@ export class FakePackagesApi extends PackagesApi {
       throw e;
     }
     return this.dependentsFixtures.get(packageId) ?? { items: [], total: 0, whole: true };
+  }
+
+  override async setYank(repository: string, name: string, input: PackageYankInput): Promise<PackageYank> {
+    this.yankCalls.push(`set ${repository} ${name}@${input.version} ${input.reason ?? ''}`.trimEnd());
+    this.throwYankFailure();
+    const held: PackageYank = { reason: input.reason ?? '' };
+    this.versionList = this.versionList.map((x) => (x.name === name && x.version === input.version ? { ...x, yanked: held } : x));
+    return held;
+  }
+
+  override async clearYank(repository: string, name: string, v: string): Promise<void> {
+    this.yankCalls.push(`clear ${repository} ${name}@${v}`);
+    this.throwYankFailure();
+    this.versionList = this.versionList.map((x) => (x.name === name && x.version === v ? { ...x, yanked: undefined } : x));
+  }
+
+  private throwYankFailure(): void {
+    if (this.yankFailure) {
+      const e = this.yankFailure;
+      this.yankFailure = null;
+      throw e;
+    }
   }
 
   private throwDeprecationFailure(): void {

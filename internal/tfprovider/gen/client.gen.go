@@ -1687,6 +1687,11 @@ type FormatDescriptor struct {
 	// a repository of such a format has a wiki level of its own that is worth setting. `false` for a format whose
 	// repository serves no documentation; its wiki level then changes nothing.
 	Wiki bool `json:"wiki"`
+
+	// Yanks Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
+	// offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
+	// answers `409 not_applicable`.
+	Yanks bool `json:"yanks"`
 }
 
 // FormatDescriptorClasses defines model for FormatDescriptor.Classes.

@@ -2787,9 +2787,9 @@ one is found, restored and marked ([Q-NUGET-142](formats/nuget.md#q-nuget-142--u
 are shown, each with its own word.
 
 A **yanked** version is neither (PEP 592, [Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu);
-**partly built**: the state and the operation (PY-P2, [yank_api.go](../../internal/api/v1/yank_api.go)); the mark, the banner and the act
-are package PY-P3 of [pypi-plan.md](../projektplan/plans/pypi-plan.md), and no format yanks until PyPI's PY-3): it is found
-and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
+**built**: the state and the operation ([yank_api.go](../../internal/api/v1/yank_api.go)), the mark, the banner and the act
+([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)); no format yanks until PyPI's PY-3 of
+[pypi-plan.md](../projektplan/plans/pypi-plan.md)): it is found and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
 held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
 Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo's and RubyGems' when they come.
 
@@ -2801,9 +2801,13 @@ Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo'
   decides as for a deprecation: `deploy` on the package, its lock, a version the caller may not read answered `404`, the rows, the
   package's revision and the audit event `package.metadata_changed` with the change `yank` or `unyank` in one transaction. A remote or virtual repository, and a
   format that does not yank, answer `409 not_applicable`. A repeat changes nothing and records nothing.
-- The mark **Yanked** (a warning badge, the reason as its title) stands wherever **Deprecated** stands; the version's page says
-  **Yanked.** and the reason in its banner; the menu of the version's head offers **Yank version** with a small dialog for the reason, and
-  on a yanked version **Change reason** and **Undo yank**.
+- `yanks` of the format list (`GET /api/v1/formats`) says whether a format has `Yanker`
+  ([Q-UI-2019](#q-ui-2019--the-versions-page-offers-the-yank-where-the-format-list-says-the-format-yanks)).
+- The mark **Yanked** (a warning badge, the reason as its title) stands beside a version wherever **Deprecated** does: the table of
+  versions, the switch of the version's head, the opened row of a repository's content. A package's row carries no yank, which is a
+  version's. The version's page says **Yanked.** and the reason in its banner; for a format with `yanks` and a reader who may deploy, the
+  menu of the version's head offers **Yank version** with a small dialog for the reason, and on a yanked version **Change reason** and
+  **Undo yank** (without a dialog), below the deprecation's acts.
 
 **The API.**
 - `deprecation` (`PackageDeprecation`: `scope` `version` or `package`, `message`, `reasons`, `alternatePackage` with `name`, `range` and,
@@ -2855,9 +2859,11 @@ Acceptance criteria:
   `TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed`; `ansiblelocal`,
   `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed`; about a second each): the write, the refusals, the served
   document, the version list, the filter, the suggestion, the clear.
-- Web unit (`deprecation-mark.spec.ts`, `deprecation-dialog.spec.ts`, `package-version.spec.ts`, `package-list.spec.ts`): the marks, the
-  dialog per format, the banner, the act and its refusal, the filter.
-- The renders `deprecation-*` and `ui-states` of the dialog and its refusal (light and dark, 390, 1,024 and 1,440 px, English and German).
+- Unit (`internal/api/v1`, `TestR_API_085_TheFormatListSaysWhichFormatsYank`, milliseconds): `yanks` is the format's `Yanker`.
+- Web unit (`deprecation-mark.spec.ts`, `yank-dialog.spec.ts`, `package-version.spec.ts`,
+  `package-list.spec.ts`): the marks, the dialogs, the banners, the acts and their refusal, the filter.
+- The renders `deprecation-*` and `yank-*` (`yank-*` with the format list and the version answered in the browser while no format yanks)
+  and `ui-states` of the dialogs and their refusal (light and dark, 390, 1,024 and 1,440 px, English and German).
 
 ### R-API-086 · A version's page lists the packages that depend on its package
 Priority: **P1** · Covers: quader-only
@@ -38800,8 +38806,7 @@ without package names (the test's **Try a file**, the delivery section, the tab 
 ### Q-UI-2016 · A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
-**Partly built**: the state `yanked` and its operation (PY-P2); the mark **Yanked** and the act are package PY-P3 of
-[pypi-plan.md](../projektplan/plans/pypi-plan.md).
+**Built**: the state `yanked`, its operation, the mark **Yanked** and the act (R-API-085).
 
 Context: PEP 592's yank tells installers to skip a version unless it is pinned exactly, with a reason they print. pypi.org yanks from its
 web interface; the upload API has no yank. R-API-085 has two states, deprecated (found, chosen by ranges, marked) and NuGet's unlisted
@@ -38831,6 +38836,22 @@ Context: a PyPI version holds an sdist and up to dozens of wheels, each for a Py
 | (c) The generic files view of the repository | Exists | No grouping by version, no reading of tags |
 
 **Choice:** (a). **Applied in the spec:** [formats/pypi.md](formats/pypi.md) R-PYPI-021.
+
+### Q-UI-2019 · The version's page offers the yank where the format list says the format yanks
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+**Built** (R-API-085).
+
+Context: the act of Q-UI-2016 stands only for a format whose versions are yanked. The deprecation's act reads a list of formats in the
+web interface (npm, NuGet, Ansible Galaxy). The yank is the format's `Yanker`, which the server knows and the format list did not say.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A member `yanks` of the format list, `Yanker` of the format (chosen) | The act appears the day a format gains `Yanker` (PyPI's PY-3, later Cargo and RubyGems), and never before; the screens and the server ask one source | One member more in the format list |
+| (b) A list of formats in the web interface, as the deprecation's | No API change | Offers an act the server refuses with `409` until the format yanks, and must be kept in step by hand |
+| (c) Offer the act for every format and show the `409` | Nothing to keep | An act a person cannot use, on every version of every format |
+
+**Choice:** (a). **Applied in the spec:** R-API-085; `FormatDescriptor.yanks` of [openapi.yaml](../../api/openapi.yaml).
 
 ## What this does not cover
 

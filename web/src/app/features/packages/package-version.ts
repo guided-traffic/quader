@@ -1,9 +1,10 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, computed, inject, input, resource, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { PackageDeprecation, PackageSummary, PackageVersion, PackagesApi } from '../../api/packages-api';
+import { PackageDeprecation, PackageSummary, PackageVersion, PackageYank, PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { Breadcrumbs } from '../../core/breadcrumbs';
+import { FormatCatalog } from '../../core/format-names';
 import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, valueOf } from '../../shared/paged-resource';
@@ -13,11 +14,13 @@ import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
 import { modelDownloads } from './model-downloads';
 import { providePackageActs } from './package-acts';
 import { PackageMemory } from './package-memory';
+import { YankDialog, YankDialogData } from './yank-dialog';
 
 /**
  * The page of one version (R-UI-111) as the main installation shows it: the view of the version (views/packages/package-version-view.ts,
  * R-UI-223) with the main installation's acts. The page records the package in "recently opened" and names it in the breadcrumb, offers
- * the deprecation in the view's head (R-API-085, Q-UI-1301) and its refusal above the tabs, and provides the acts the view's places draw
+ * the deprecation and the yank in the view's head (R-API-085, Q-UI-1301, Q-UI-2016) and their refusal above the tabs, and provides the
+ * acts the view's places draw
  * (package-acts.ts): the signature gate's release, a role's Upload collection, an Ansible collection's Import log.
  */
 @Component({
@@ -39,36 +42,56 @@ import { PackageMemory } from './package-memory';
       (packageOpened)="opened($event)"
       (versionShown)="shown($event)"
     >
-      <!-- The version's acts for those who may deploy it (R-API-085, Q-UI-1301): a menu at the end of the head, as a repository's. -->
+      <!-- The version's acts for those who may deploy it (R-API-085, Q-UI-1301, Q-UI-2016): a menu at the end of the head, as a
+           repository's; the deprecation where the format carries one, the yank where the format's versions are yanked. -->
       <ng-container versionActs>
-        @if (mayDeprecate() && detail()) {
+        @if (mayAct() && detail()) {
           <button class="btn btn-default btn-icon" type="button" data-testid="version-acts" [attr.aria-label]="actsLabel" [cdkMenuTriggerFor]="actsMenu">
             <span class="material-icons" aria-hidden="true">more_vert</span>
           </button>
           <ng-template #actsMenu>
             <div class="menu" cdkMenu>
-              @if (deprecated()) {
-                <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-deprecation">
-                  Change deprecation
-                </button>
-                <button class="menu-item" cdkMenuItem type="button" [disabled]="deprecationBusy()" (cdkMenuItemTriggered)="undoDeprecation()" i18n="@@pkg.acts.undo-deprecation">
-                  Undo deprecation
-                </button>
-              } @else if (deprecatesPackage()) {
-                <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-collection">
-                  Deprecate collection
-                </button>
-              } @else {
-                <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-version">
-                  Deprecate version
-                </button>
+              @if (deprecates()) {
+                @if (deprecated()) {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-deprecation">
+                    Change deprecation
+                  </button>
+                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoDeprecation()" i18n="@@pkg.acts.undo-deprecation">
+                    Undo deprecation
+                  </button>
+                } @else if (deprecatesPackage()) {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-collection">
+                    Deprecate collection
+                  </button>
+                } @else {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-version">
+                    Deprecate version
+                  </button>
+                }
+              }
+              @if (yanks()) {
+                @if (deprecates()) {
+                  <div class="menu-divider" role="separator"></div>
+                }
+                @if (yanked()) {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openYank()" i18n="@@pkg.acts.change-yank">
+                    Change reason
+                  </button>
+                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoYank()" i18n="@@pkg.acts.undo-yank">
+                    Undo yank
+                  </button>
+                } @else {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openYank()" i18n="@@pkg.acts.yank-version">
+                    Yank version
+                  </button>
+                }
               }
             </div>
           </ng-template>
         }
       </ng-container>
       <ng-container versionNotices>
-        @if (deprecationFailure(); as f) {
+        @if (actFailure(); as f) {
           <quader-error-notice [error]="f" />
         }
       </ng-container>
@@ -81,6 +104,7 @@ export class PackageVersionPage {
   private readonly breadcrumbs = inject(Breadcrumbs);
   private readonly session = inject(SessionStore);
   private readonly dialog = inject(QuaderDialog);
+  private readonly catalog = inject(FormatCatalog);
 
   /** Route parameters: the project, then the matcher's format, name and version. */
   readonly project = input.required<string>();
@@ -119,61 +143,87 @@ export class PackageVersionPage {
     if (d && version && named && named !== version) this.breadcrumbs.name(version, named);
   }
 
-  // ---- Deprecating the version, or an Ansible collection as a whole (R-API-085, Q-UI-1301) ----
+  // ---- Deprecating and yanking the version, or deprecating an Ansible collection as a whole (R-API-085, Q-UI-1301, Q-UI-2016) ----
 
   /** The version the view shows; null until it has answered. */
   protected readonly detail = signal<PackageVersion | null>(null);
   /** The version's deprecation, its own or its package's (R-API-085). */
   protected readonly deprecated = computed<PackageDeprecation | null>(() => this.detail()?.deprecation ?? null);
-  /** The local repositories that hold the version, for a format whose protocol carries a deprecation (npm, NuGet, Ansible Galaxy). */
-  private readonly deprecationHolders = computed(
+  /** The version's yank (R-API-085, Q-UI-2016). */
+  protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
+  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy). */
+  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible'].includes(this.detail()?.format ?? ''));
+  private readonly formats = resource({ loader: () => this.catalog.formats() });
+  /** The format's versions are yanked (`yanks` of the format list, the format's `Yanker`); until the formats answer, no act. */
+  protected readonly yanks = computed(() => (valueOf(this.formats) ?? []).some((f) => f.name === this.detail()?.format && f.yanks));
+  /** The local repositories that hold the version, for a format with one of the acts. */
+  private readonly actHolders = computed(
     () => {
       const d = this.detail();
-      if (!d || !['npm', 'nuget', 'ansible'].includes(d.format)) return undefined;
+      if (!d || !(this.deprecates() || this.yanks())) return undefined;
       const keys = d.repositories.filter((r) => r.class === 'local').map((r) => r.key);
       return keys.length > 0 ? { name: d.name, keys } : undefined;
     },
     { equal: (a, b) => a?.name === b?.name && (a?.keys ?? []).join('\n') === (b?.keys ?? []).join('\n') },
   );
-  /** Those of them in which the reader may deploy the package: the act stands only for them, the server decides again. */
-  protected readonly deprecationRepositories = resource({
-    params: () => this.deprecationHolders(),
+  /** Those of them in which the reader may deploy the package: the acts stand only for them, the server decides again. */
+  protected readonly actRepositories = resource({
+    params: () => this.actHolders(),
     loader: async ({ params }) => {
       const allowed = await this.session.check(params.keys.map((repository) => ({ repository, action: 'deploy', package: params.name })));
       return params.keys.filter((_, i) => allowed[i]);
     },
   });
-  protected readonly mayDeprecate = computed(() => (valueOf(this.deprecationRepositories) ?? []).length > 0);
+  protected readonly mayAct = computed(() => (valueOf(this.actRepositories) ?? []).length > 0);
   /** Ansible Galaxy deprecates the collection, not the version: the menu's words say which. */
   protected readonly deprecatesPackage = computed(() => this.format() === 'ansible');
   protected readonly actsLabel = $localize`:@@pkg.acts.label:More actions`;
-  protected readonly deprecationBusy = signal(false);
-  protected readonly deprecationFailure = signal<ApiError | null>(null);
+  protected readonly actBusy = signal(false);
+  protected readonly actFailure = signal<ApiError | null>(null);
 
   protected async openDeprecation(): Promise<void> {
     const d = this.detail();
     if (!d) return;
     const data: DeprecationDialogData = {
-      format: d.format, name: d.name, version: d.version, repositories: valueOf(this.deprecationRepositories) ?? [], current: this.deprecated(),
+      format: d.format, name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.deprecated(),
     };
     const ref = this.dialog.open<DeprecationDialog, DeprecationDialogData, PackageDeprecation>(DeprecationDialog, { data, width: '36rem' });
     if (await firstValueFrom(ref.closed)) this.view().changed();
   }
 
   /** **Undo deprecation**: the same act, without a dialog; its refusal is shown above the tabs, whole (R-UI-216). */
-  protected async undoDeprecation(): Promise<void> {
+  protected undoDeprecation(): Promise<void> {
+    return this.act((repository, d) => this.api.clearDeprecation(repository, d.name, this.deprecatesPackage() ? undefined : d.version));
+  }
+
+  /** **Yank version** and **Change reason**: the small dialog of the reason (Q-UI-2016). */
+  protected async openYank(): Promise<void> {
     const d = this.detail();
-    const repository = (valueOf(this.deprecationRepositories) ?? [])[0];
-    if (!d || !repository || this.deprecationBusy()) return;
-    this.deprecationBusy.set(true);
-    this.deprecationFailure.set(null);
+    if (!d) return;
+    const data: YankDialogData = { name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.yanked() };
+    const ref = this.dialog.open<YankDialog, YankDialogData, PackageYank>(YankDialog, { data, width: '36rem' });
+    if (await firstValueFrom(ref.closed)) this.view().changed();
+  }
+
+  /** **Undo yank**: without a dialog, as Undo deprecation. */
+  protected undoYank(): Promise<void> {
+    return this.act((repository, d) => this.api.clearYank(repository, d.name, d.version));
+  }
+
+  /** Runs an act without a dialog in the first repository the reader may deploy in; the view shows its result at once (R-UI-213). */
+  private async act(run: (repository: string, d: PackageVersion) => Promise<void>): Promise<void> {
+    const d = this.detail();
+    const repository = (valueOf(this.actRepositories) ?? [])[0];
+    if (!d || !repository || this.actBusy()) return;
+    this.actBusy.set(true);
+    this.actFailure.set(null);
     try {
-      await this.api.clearDeprecation(repository, d.name, this.deprecatesPackage() ? undefined : d.version);
+      await run(repository, d);
       this.view().changed();
     } catch (e) {
-      this.deprecationFailure.set(asApiError(e));
+      this.actFailure.set(asApiError(e));
     } finally {
-      this.deprecationBusy.set(false);
+      this.actBusy.set(false);
     }
   }
 }

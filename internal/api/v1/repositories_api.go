@@ -484,6 +484,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// VulnerabilityScanning says whether the format is scanned, by the vulnerability adapter (R-VULN-009) or the image scanning (R-VULN-033), so the screens know whether a repository
 		// of it can have findings at all (R-UI-052).
 		VulnerabilityScanning bool `json:"vulnerabilityScanning"`
+		// Yanks says whether the format's versions can be yanked (formats.Yanker, R-API-085), so a version's page offers the act only
+		// where the operation is not refused as not applicable.
+		Yanks bool `json:"yanks"`
 		// Mirror is the catalog fact Entry.Mirror: a remote of the format can run in mode mirror (R-UI-021).
 		Mirror bool `json:"mirror"`
 		// Wiki is the catalog fact Facts.Wiki: the format has wiki content, so the wiki level of its repositories is worth setting
@@ -535,6 +538,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		if f, ok := formats.Lookup(string(d.ID)); ok {
 			caps := formats.CapabilitiesOf(f)
 			x.VulnerabilityScanning = caps.Vulnerability != nil || caps.ImageScanned != nil
+			x.Yanks = caps.Yanker != nil
 			x.SignatureKinds = signatureKindsOf(f)
 		}
 		for _, c := range d.Classes {

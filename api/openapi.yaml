@@ -9410,6 +9410,7 @@ paths:
                     pinsAndClaims: false
                     checksumSidecars: true
                     vulnerabilityScanning: false
+                    yanks: false
                     mirror: false
                     wiki: false
                     unlistable: true
@@ -38003,7 +38004,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
       properties:
         name:
           type: string
@@ -38077,6 +38078,12 @@ components:
         vulnerabilityScanning:
           type: boolean
           description: Whether stored versions of the format are matched against advisories (the format has the vulnerability adapter, R-VULN-009); a format without it has no vulnerability counts anywhere (R-UI-052).
+        yanks:
+          type: boolean
+          description: |
+            Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
+            offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
+            answers `409 not_applicable`.
         # >>> M6b mirror
         mirror:
           type: boolean

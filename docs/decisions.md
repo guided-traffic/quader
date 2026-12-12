@@ -16014,10 +16014,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1005 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1006 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1005 questions</summary>
+<summary>Q-UI: 1006 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17026,6 +17026,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2015](spec/api-and-ui.md#q-ui-2015--a-screen-knows-a-format-without-package-names-by-its-descriptors-pattern-subject-and-remote-class) | A screen knows a format without package names by its descriptor's pattern subject and remote class | Decided by the development agent on 2026-12-12 (GN-3) | (a) now; (b) is the better end and replaces it when the API's schema is next changed. | — |
 | [Q-UI-2016](spec/api-and-ui.md#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu) | A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu | Decided by the development agent on 2026-12-12 | (a) A third state `yanked` with a reason, one operation and one act beside the deprecation's, a mark **Yanked** | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 | [Q-UI-2017](spec/api-and-ui.md#q-ui-2017--a-pypi-versions-files-are-a-table-of-what-each-runs-on-the-hash-in-a-rows-details) | A PyPI version's files are a table of what each runs on, the hash in a row's details | Decided by the development agent on 2026-12-12 | (a) **Files** on the version's page: kind, the Python and the platform in words from the tags, size, upload time, **Download**; the SHA-256 in the row's details | — |
+| [Q-UI-2019](spec/api-and-ui.md#q-ui-2019--the-versions-page-offers-the-yank-where-the-format-list-says-the-format-yanks) | The version's page offers the yank where the format list says the format yanks | Decided by the development agent on 2026-12-12 | (a) A member `yanks` of the format list, `Yanker` of the format | — |
 
 </details>
 

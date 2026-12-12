@@ -54,8 +54,8 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
             } @else if (v.prerelease) {
               <span class="badge muted" i18n="@@pkg.badge.prerelease">Pre-release</span>
             }
-            <!-- A deprecated or unlisted version says so here as in every list (R-API-085, Q-UI-1300). -->
-            <quader-deprecation-mark [deprecation]="v.deprecation" [unlisted]="v.unlisted" />
+            <!-- A deprecated, yanked or unlisted version says so here as in every list (R-API-085, Q-UI-1300, Q-UI-2016). -->
+            <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" />
           </a>
         }
         <div class="menu-divider" role="separator"></div>

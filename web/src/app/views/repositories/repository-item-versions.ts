@@ -88,7 +88,7 @@ export const OPENED_OTHER_TAGS = 4;
               @if (v.prerelease) {
                 <span class="badge" i18n="@@repo.content.prerelease">Pre-release</span>
               }
-              <quader-deprecation-mark [deprecation]="v.deprecation" [unlisted]="v.unlisted" />
+              <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" />
               <!-- A cleanup rule scheduled it for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
               <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             }

@@ -182,6 +182,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   pinsAndClaims: false,
   checksumSidecars: true,
   vulnerabilityScanning: false,
+  yanks: false,
   mirror: false,
   settingsSchema: null,
   wiki: false,
@@ -212,6 +213,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   pinsAndClaims: false,
   checksumSidecars: false,
   vulnerabilityScanning: false,
+  yanks: false,
   mirror: false,
   settingsSchema: null,
   wiki: false,
@@ -323,6 +325,7 @@ export const PACKAGE_FORMAT: FormatDescriptor = {
   patternSubject: 'name',
   pathPatterns: true,
   vulnerabilityScanning: true,
+  yanks: false,
   mirror: true,
   settingsSchema: NPM_SETTINGS_SCHEMA,
   wiki: true,
@@ -399,6 +402,7 @@ export const OCI_FORMAT: FormatDescriptor = {
     { name: 'attestation or SBOM', role: 'attestation' },
   ],
   vulnerabilityScanning: true,
+  yanks: false,
   displayName: 'OCI (Docker)',
   classes: ['local', 'remote', 'virtual'],
   clients: [
@@ -484,6 +488,7 @@ export const DEB_FORMAT: FormatDescriptor = {
   pathPatterns: false,
   // Debian's advisories are not matched yet (internal/api/v1/registry_format_test.go).
   vulnerabilityScanning: false,
+  yanks: false,
 };
 
 /** The settings of the Ansible Galaxy format (internal/formats/ansible/settings.schema.json): two members, both for remote repositories. */
@@ -518,6 +523,7 @@ export const ANSIBLE_FORMAT: FormatDescriptor = {
   clients: [{ id: 'ansible-galaxy', displayName: 'Ansible Galaxy (ansible-galaxy)' }],
   // No public advisory source (Q-UI-1244).
   vulnerabilityScanning: false,
+  yanks: false,
   protocolBasePath: '/api/ansible/{project}/{key}/',
   upstreamPresets: [...ANSIBLE_PRESETS],
   settingsSchema: ANSIBLE_SETTINGS_SCHEMA,
@@ -547,6 +553,7 @@ export const TERRAFORM_FORMAT: FormatDescriptor = {
   defaultMetadataTtlSeconds: 600,
   defaultNotFoundTtlSeconds: 300,
   vulnerabilityScanning: false,
+  yanks: false,
   mirror: false,
   settingsSchema: null,
   wiki: false,
@@ -577,6 +584,7 @@ export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   defaultNotFoundTtlSeconds: 300,
   defaultMaxArtifactBytes: 50_000_000_000,
   vulnerabilityScanning: false,
+  yanks: false,
   mirror: false,
   settingsSchema: null,
   wiki: false,

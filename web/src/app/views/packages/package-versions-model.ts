@@ -1,6 +1,6 @@
 import type { VersionCleanup } from '../../api/cleanup-api';
 import { MalwareSummary } from '../../api/malware-api';
-import { PackageDeprecation, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
+import { PackageDeprecation, PackageVersionRef, PackageVersionSummary, PackageYank } from '../../api/packages-api';
 import { SignatureStatus } from '../../api/signatures-api';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { SortDirection, TableSort } from '../../shared/ui/data-table';
@@ -49,6 +49,8 @@ export interface VersionRow {
   readonly aliasesMore: boolean;
   /** Its deprecation, its own or its package's (R-API-085); null for none. */
   readonly deprecation: PackageDeprecation | null;
+  /** Its yank (PEP 592, R-API-085); null for none. */
+  readonly yanked: PackageYank | null;
   /** The format hides it from its search and serves it by its number (NuGet, R-NUGET-006). */
   readonly unlisted: boolean;
   /** Its malware state, its worst stored part's (R-MAL-039); null while the scanning is off. */
@@ -110,6 +112,7 @@ export function versionRows(
     aliases: v.aliases ?? null,
     aliasesMore: v.aliasesMore ?? false,
     deprecation: v.deprecation ?? null,
+    yanked: v.yanked ?? null,
     unlisted: v.unlisted ?? false,
     malware: v.malware ?? null,
     cleanup: v.cleanup ?? null,

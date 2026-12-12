@@ -17228,6 +17228,12 @@ export interface components {
             /** @description Whether stored versions of the format are matched against advisories (the format has the vulnerability adapter, R-VULN-009); a format without it has no vulnerability counts anywhere (R-UI-052). */
             vulnerabilityScanning: boolean;
             /**
+             * @description Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
+             *     offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
+             *     answers `409 not_applicable`.
+             */
+            yanks: boolean;
+            /**
              * @description Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
              *     packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.
              */
@@ -34476,6 +34482,7 @@ export interface operations {
                      *           "pinsAndClaims": false,
                      *           "checksumSidecars": true,
                      *           "vulnerabilityScanning": false,
+                     *           "yanks": false,
                      *           "mirror": false,
                      *           "wiki": false,
                      *           "unlistable": true,

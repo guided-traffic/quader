@@ -37,6 +37,8 @@ export type TerraformProviderDocKind = Schema<'TerraformProviderDocKind'>;
 export type TerraformProviderDocPage = Schema<'TerraformProviderDocPage'>;
 export type PackageDeprecation = Schema<'PackageDeprecation'>;
 export type PackageDeprecationInput = Schema<'PackageDeprecationInput'>;
+export type PackageYank = Schema<'PackageYank'>;
+export type PackageYankInput = Schema<'PackageYankInput'>;
 export type PackageVersionContents = Schema<'PackageVersionContents'>;
 export type PackageFileEntry = Schema<'PackageFileEntry'>;
 export type ClientSetup = Schema<'ClientSetup'>;
@@ -164,9 +166,15 @@ function deprecationUrl(repository: string, name: string): string {
   return `/api/v1/projects/${seg(project ?? '')}/repositories/${seg(key ?? '')}/packages/${seg(name)}/deprecation`;
 }
 
+/** The yank of a version of a package of a repository (`<projectKey>/<repoKey>`, R-API-085); the name is one path segment. */
+function yankUrl(repository: string, name: string): string {
+  const [project, key] = repository.split('/');
+  return `/api/v1/projects/${seg(project ?? '')}/repositories/${seg(key ?? '')}/packages/${seg(name)}/yank`;
+}
+
 /**
  * Packages across repositories (R-API-029): the reads of the views (`PackageReads`, R-UI-223) and the main installation's writes of a
- * package, the deprecation (R-API-085).
+ * package, the deprecation and the yank (R-API-085).
  */
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpPackagesApi) })
 export abstract class PackagesApi extends PackageReads {
@@ -177,6 +185,13 @@ export abstract class PackagesApi extends PackageReads {
   abstract setDeprecation(repository: string, name: string, input: PackageDeprecationInput): Promise<PackageDeprecation>;
   /** Clears the deprecation of a version (`version`) or of a whole package (no version). */
   abstract clearDeprecation(repository: string, name: string, version?: string): Promise<void>;
+  /**
+   * Yanks a version of a local repository (`<projectKey>/<repoKey>`) with a reason, or changes the reason (R-API-085, Q-UI-2016); answers
+   * the yank it holds now. A format whose versions are never yanked answers 409 `not_applicable`.
+   */
+  abstract setYank(repository: string, name: string, input: PackageYankInput): Promise<PackageYank>;
+  /** Undoes the yank of a version. */
+  abstract clearYank(repository: string, name: string, version: string): Promise<void>;
 }
 
 @Injectable()
@@ -266,6 +281,14 @@ export class HttpPackagesApi extends PackagesApi {
 
   override async clearDeprecation(repository: string, name: string, version?: string): Promise<void> {
     await this.client.delete(deprecationUrl(repository, name), { params: cleanQuery({ version }) });
+  }
+
+  override async setYank(repository: string, name: string, input: PackageYankInput): Promise<PackageYank> {
+    return (await this.client.putJson<PackageYank>(yankUrl(repository, name), input)).body;
+  }
+
+  override async clearYank(repository: string, name: string, version: string): Promise<void> {
+    await this.client.delete(yankUrl(repository, name), { params: { version } });
   }
 
   override async dependents(packageId: string, version: string, project?: string): Promise<PackageDependents> {

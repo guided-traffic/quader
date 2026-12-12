@@ -39,7 +39,7 @@ export interface DocPages {
   'use/packages':
     | 'a-packages-page'
     | 'a-versions-page'
-    | 'deprecated-and-unlisted-versions'
+    | 'deprecated-yanked-and-unlisted-versions'
     | 'the-command-of-a-version'
     | 'the-packages-list';
   'use/properties': 'in-the-api' | 'on-the-screens' | 'property-sets' | 'rules' | 'who-may';

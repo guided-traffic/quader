@@ -90,7 +90,7 @@
         <quader-status-badge-menu [format]="format()" [name]="name()" [version]="version() ?? null" [repositories]="badgeHolders()" />
       }
     }
-    <!-- The page's acts of the version at the end of the head (R-API-085, Q-UI-1301: the deprecation's menu); none in a view without acts. -->
+    <!-- The page's acts of the version at the end of the head (R-API-085, Q-UI-1301, Q-UI-2016: the menu of the deprecation and the yank); none in a view without acts. -->
     <ng-content select="[versionActs]" />
   </ng-container>
 </quader-page-header>
@@ -358,6 +358,20 @@
                 &ngsp;<span translate="no">{{ range }}</span>
               }</span
             >
+          }</span
+        >
+      </p>
+    }
+    <!-- The yank (R-API-085, Q-UI-2016): the word, what it does, and the publisher's reason as text, never markup. -->
+    @if (yanked(); as y) {
+      <p class="banner-warning" role="note" data-testid="yank-banner">
+        <span class="material-icons inline warn" aria-hidden="true">remove_circle_outline</span>
+        <span class="deprecation-text"
+          ><strong i18n="@@pkg.yanked">Yanked.</strong>&ngsp;<span i18n="@@pkg.yanked-detail"
+            >Installers take this version only when a project asks for exactly it.</span
+          >
+          @if (y.reason) {
+            &ngsp;<span><ng-container i18n="@@pkg.yanked-reason">Reason:</ng-container>&ngsp;<span class="deprecation-message" translate="no">{{ y.reason }}</span></span>
           }</span
         >
       </p>

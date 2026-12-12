@@ -86,15 +86,17 @@ The command holds no token: **Set up client**, at the end of the tabs, configure
 ([Connecting a package client](../formats/client-setup.md)). When a remote's rules do not deliver the version, a note names the
 repository, the reason and its tab **Upstream**.
 
-## Deprecated and unlisted versions
+## Deprecated, yanked and unlisted versions
 
 A deprecated version still installs; Quader marks it **Deprecated** in every list, and pointing at the mark shows the publisher's
-message. A NuGet version can also be **Unlisted**: hidden from search, installed when asked for exactly.
+message. A NuGet version can also be **Unlisted**: hidden from search, installed when asked for exactly. A version of a format that
+yanks is **Yanked**: still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
 
 **Who:** the deploy permission on the package, and its ownership where it has owners
 
 On a version of a local repository, the head's menu offers **Deprecate version** (npm, NuGet) or **Deprecate collection** (Ansible),
-then **Change deprecation** and **Undo deprecation**.
+then **Change deprecation** and **Undo deprecation**. For a format that yanks, it offers **Yank version** with an optional reason,
+then **Change reason** and **Undo yank**.
 
 | Format | You enter | Clients |
 |---|---|---|

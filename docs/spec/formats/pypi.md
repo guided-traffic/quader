@@ -427,7 +427,7 @@ Acceptance criteria:
 ### R-PYPI-012 · Deleting, and yanking a version
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-3). The platform's state and operation are built (PY-P2, R-API-085); its mark and act are PY-P3.
+Status: **Not built** (package PY-3). The platform's state, operation, mark and act are built (R-API-085).
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
