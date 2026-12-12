@@ -73,7 +73,7 @@ repairs a damaged one from another connection; **Scrub now** starts it. **Findin
 
 A strip per connection, one cell per hour to week of the period: red where clients were refused, amber where Quader absorbed a fault.
 The list below names each outage, failed start check, damaged copy or refused upload, and whether it lasts. A replica records an outage
-only after five failures in a row opened its circuit.
+once five failures in a row opened its circuit.
 
 ## Capacity
 
@@ -90,16 +90,17 @@ and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share
 
 ## Large files
 
-A push in chunks and a remote's file above one part (not a Debian, NuGet, Ansible or Terraform package) hold one spool part at
-once. The rest is held whole and refused above the spool.
+Pushes in chunks and remote files above one part (except Debian, NuGet, Ansible and Terraform packages) hold one spool part; the
+rest is held whole.
 
 | Transfer | Bounded by | Default |
 |---|---|---|
 | Push in chunks | `config.storage.uploads.max_size`, at most 10,000 × `config.storage.uploads.part_size` | 150 GiB |
-| Single request | `config.storage.upload.max_size`, within the spool | 10 GiB |
+| Single request | `config.storage.upload.max_size` | 10 GiB |
 | Either push | the repository's lower limit | none |
 | Remote's file | the remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB |
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
+| Large remote files at once, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
 
 ## Deletions paused
 

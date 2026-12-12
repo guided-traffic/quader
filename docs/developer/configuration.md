@@ -339,6 +339,9 @@ proxy:
   query_cache_bytes: 8MiB            # default; 0 turns the cache off, per replica: answers of pass-through queries, e.g. a forwarded search (R-ARCH-013 step 6, Q-ARCH-270)
   claims:
     remote_refusal: true             # default (R-REPO-023)
+  staged_fills:
+    max_bytes: 1TiB                  # default; at least 1MiB, per replica: the announced bytes of the fills staged in the object store at once (R-STOR-118)
+    max_caller_percent: 25           # default; 1 to 100, of max_bytes for the fills one caller leads
 npm:
   publish:
     max_tarball_size: 256MiB         # default; at least 1KiB and at most storage.upload.max_size (R-NPM-007)

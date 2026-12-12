@@ -430,15 +430,18 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 // the verification, and the commit of the item and its entry (R-REPO-025 step 10).
 //
 // From the first byte on, the transfer is a download from the upstream: the replica's tracker sees its begin, every byte read before
-// the spool and its end with the fetch's result (operations-and-observability.md R-OPS-049).
+// the spool and its end with the fetch's result (operations-and-observability.md R-OPS-049). A fill the stager stages holds its room of
+// the replica's staged fills from before its first byte until it ends (inStagedRoom, storage.md R-STOR-118).
 func (f *fetcher) artifact(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
 	if res, ok := f.admitBody(ctx, resp); !ok {
 		return res
 	}
-	dl := f.beginDownload(resp)
-	res := f.artifactBody(ctx, resp, idle)
-	endDownload(ctx, dl, res)
-	return res
+	return f.inStagedRoom(resp.ContentLength, func() flightResult {
+		dl := f.beginDownload(resp)
+		res := f.artifactBody(ctx, resp, idle)
+		endDownload(ctx, dl, res)
+		return res
+	})
 }
 
 // artifactBody is the transfer of an admitted artifact's body, its verification and its commit.

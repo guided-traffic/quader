@@ -166,7 +166,8 @@ flowchart LR
 | Property | Where | Effect |
 |---|---|---|
 | `origin` `fill`, no principal | the row, migration [00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql) | `row.matches` refuses it: no request can continue, finalize or abort a fill |
-| Not counted for a caller | `UploadStagedBytes`, the cap of `UploadInsertSession`, `row.uploader` | a fill takes nothing of a caller's staged bytes, open sessions or spool share |
+| Not counted for a caller's uploads | `UploadStagedBytes`, the cap of `UploadInsertSession`, `row.uploader` | a fill takes nothing of a caller's staged bytes, open sessions or spool share |
+| Bounded per replica and per caller | `stagedBound` of [staged_bound.go](../../internal/proxy/staged_bound.go), storage.md [Q-STOR-716](../spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | the announced bytes a replica stages at once stay within `proxy.staged_fills.max_bytes` (1 TiB), a caller's within a quarter of it, keyed as the download limits key it (an anonymous client by its address prefix); beyond it `503` with `Retry-After`, a fill above the share 502 |
 | Ended by its fetch | `Fill.Close` | a fill that is not committed is aborted and its objects removed, with a context of its own |
 | Collected as a session | [gc_uploads.go](../../internal/blob/gc_uploads.go), the orphan sweep | what a dead replica leaves is removed as a cut session's |
 
@@ -248,11 +249,13 @@ merges at once, within the share of each caller ([H-14](../spec/storage.md#h-14-
 `writer_lease` also has to exceed the time one part takes to send, or a part never completes (the upload is cut at three quarters of the
 lease): with parts of 16 MiB the default of 60 s needs 0.4 MB/s, a part of 5 GiB needs about 119 MB/s; startup refuses a configuration whose part cannot be sent at 32 MiB/s within three quarters of the lease, and nothing checks the real bandwidth.
 
-### H-3171 · The staged bytes of fills are bounded by the fetch slots and the remotes' limits, not per caller
+### H-3223 · A caller holds its share of the staged fills on every replica, and four callers together a replica's whole bound
 
-Component: the staged fill ([fill.go](../../internal/uploads/fill.go)) and the engine's slots (R-REPO-040). Subject: every caller that may
-read a remote, anonymous ones included where the remote is public. A fill above one part no longer holds the spool, so the spool's budget
-no longer bounds how many large fills run at once: a replica stages up to its fetch slots (`proxy.max_concurrent_fetches`, 256; a
-repository at most a quarter) at once, each up to its remote's `limits.maxArtifactBytes` (a Hugging Face remote 50 GB). A caller who asks
-for many large files of a remote makes the object store hold their parts until each fill ends. Live for every remote whose limit is above
-one part.
+Component: the bound on staged fills (`stagedBound` of [staged_bound.go](../../internal/proxy/staged_bound.go), storage.md
+[Q-STOR-716](../spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller)). Subject: every
+caller that may fill a remote whose limit is above one part, anonymous ones included where the remote is public. The bound is per replica in
+memory, as the fetch slots: a caller whose requests reach every replica holds its share (256 GiB by default) on each, and four callers at
+their share hold a replica's whole `proxy.staged_fills.max_bytes` (1 TiB), so every other caller's large fill there answers `503` until one
+ends. An anonymous client is keyed by its address, IPv6 by its `/64` (R-LIM-002): one with several prefixes holds a share per prefix, within
+the replica's bound. Live for every remote whose limit is above one part; what the object store holds stays within replicas ×
+`max_bytes`.

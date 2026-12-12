@@ -160,6 +160,8 @@ type Engine struct {
 	m     *metrics
 	slots *slots
 	neg   *negatives
+	// staged bounds the bytes of the fills the replica stages in the object store (staged_bound.go); nil without a Stager.
+	staged *stagedBound
 
 	state   *cache.Cache[int64, *repoState]
 	mdBytes *cache.Cache[[32]byte, []byte]
@@ -261,6 +263,9 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 	}
 	e.slots.now = o.Now
 	e.readOnly = readOnly
+	if o.Stager != nil { // a staged fill holds one part of the spool, so its own bound applies (R-STOR-118, Q-STOR-716)
+		e.staged = newStagedBound(o.Config.StagedFills, e.m)
+	}
 	e.slots.onWait = e.raiseYield
 	e.base, e.cancel = context.WithCancel(context.Background())
 	e.neg = &negatives{store: o.Negatives, inv: o.Invalid, counter: o.Lookups, now: o.Now}

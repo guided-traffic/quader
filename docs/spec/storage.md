@@ -753,7 +753,9 @@ Priority: **P2** · Covers: quader-only
 Built (package OM-P2 of the OCI model artifacts): `StageFill` and `Fill` of [fill.go](../../internal/uploads/fill.go) on the session code of
 R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/proxy/staged.go), asked by `admitBody` of
 [fetch.go](../../internal/proxy/fetch.go) and `artifactBody` of [artifact.go](../../internal/proxy/artifact.go); the column `origin` of
-`upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). Needed by
+`upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). The bound (package LF-2 of the
+follow-ups of L2 and L4): `stagedBound` and `inStagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), asked by `artifact`
+of [artifact.go](../../internal/proxy/artifact.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
 [formats/ollama.md](formats/ollama.md) R-OLL-010; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
 [ADR-390](../decisions.md#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store)).
@@ -784,14 +786,34 @@ flowchart LR
 - **Its row.** A staged fill is a row of `upload_sessions` with `origin` `fill`, no principal, the remote as its repository and the
   item's path as its binding: no request can continue it, its bytes count toward no caller's `max_staged_bytes` nor its open sessions,
   and the spool's part counts toward no caller's share. The fetch aborts it and removes its row on every path but the commit; the
-  collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a cut session. A remote's fills in flight
-  are bounded by the engine's slots (R-REPO-055) and each by the remote's `limits.maxArtifactBytes`, not by `storage.uploads.max_size`.
+  collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a cut session. Each is bounded by the
+  remote's `limits.maxArtifactBytes`, not by `storage.uploads.max_size`; how many run at once, by the bound below.
+- **The bound** ([Q-STOR-716](#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller)). A staged fill
+  reserves its announced length before its first byte, one of unknown length its remote's limit (at most 10,000 parts and at most the
+  share), and gives it back when it ends, committed, failed or panicked. Per replica and in memory, as the fetch slots (R-REPO-040); a
+  request that joins another's flight reserves nothing.
+
+  | Key | Default | Bounds | Reached |
+  |---|---|---|---|
+  | `proxy.staged_fills.max_bytes` | 1TiB | the fills the replica stages at once | `503` with `Retry-After: 5` |
+  | `proxy.staged_fills.max_caller_percent` | 25 (256 GiB) | the fills one caller leads: the subject of the download limits (R-LIM-001), so a user, a token, a CI project, an anonymous client's address prefix, the system for a mirror's pass | `503` with `Retry-After: 5`; a fill above the share 502 `upstream_item_too_large`, for good |
+
+  A mirror's pass or a background download that finds no room waits 5 s as for a full spool (`spool_busy`, R-REPO-052).
+  `quader_remote_staged_fill_bytes` is what the replica has reserved; `quader_remote_staged_fill_refusals_total{reason}` counts the
+  refusals (`replica`, `caller`, `too_large`), each reason logged once a minute with the caller, the sizes and the bound.
 - **The spool's refusal** of R-STOR-114 (a body larger than the whole budget) applies to a fill of at most one part only, so the chart's
   spools of 18 GiB and 3 GiB fill a 50 GB file. It narrows
   [H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it) to the fills that stay in the spool.
 - **A cut fill** starts again from the first byte ([H-3144](#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)); a
   `Range` of a fill in flight still waits for it
   ([repositories-and-proxy.md](repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928).
+
+```yaml
+proxy:
+  staged_fills:
+    max_bytes: 1TiB           # default; at least 1MiB, per replica: the announced bytes of the fills it stages at once
+    max_caller_percent: 25    # default; 1 to 100, of max_bytes for the fills one caller leads
+```
 
 Acceptance criteria — "large" is a declared size and a few streamed parts, never a large body:
 
@@ -808,6 +830,15 @@ Acceptance criteria — "large" is a declared size and a few streamed parts, nev
   stores nothing. `TestR_STOR_118_AFillOfDeclared49GBIsAdmittedOnTheChartsSpool`: a declared 49,000,000,000 bytes on a spool budget of
   1 GiB is admitted, one part and 64 KiB arrive and the upstream breaks off; one part was staged, and no row of origin `fill` and no
   multipart upload is left.
+- Unit (`internal/proxy`, milliseconds, `TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller`): parts of 5 MiB, a bound of
+  24 MiB, a share of half; fills of 6 MiB block on a channel. A caller's third fill answers 503 with `Retry-After: 5` naming
+  `max_caller_percent`, a third caller's beside four running fills naming `max_bytes`, a mirror's pass waits `spool_busy`; a fill above the
+  share is 502 `upstream_item_too_large`, one of one part is not counted, one of unknown length holds the share; the room comes back when a
+  fill is stored, fails or panics, and the gauge and the counters follow. `…AStagedFillHoldsItsRoomFromBeforeItsFirstByteUntilItEnds`:
+  through the engine's artifact path, a fill whose staging blocks holds the room, the next caller's fill is refused before its stager is
+  asked, and a failed and a panicking staging give the room back.
+- Unit (`internal/config`, milliseconds, `TestR_STOR_118_TheStagedFillsOfAReplicaHaveABoundAndACallersShare`): the defaults and the share,
+  a bound below 1 MiB and a share outside 1 to 100 refused naming the key.
 
 ### R-STOR-005 · Blob commit protocol and deduplication
 Priority: **MVP** · Covers: STOR-001, STOR-002, STOR-019
@@ -13084,6 +13115,32 @@ show; the registry codes a client reads are each protocol's.
 renders the four as `BLOB_UPLOAD_UNKNOWN`, `BLOB_UPLOAD_INVALID`, `DIGEST_INVALID` and `SIZE_INVALID`, as before.
 
 **Applied in the spec:** R-STOR-011, R-STOR-117.
+
+### Q-STOR-716 · A replica's staged fills are bounded by their bytes, in total and per caller
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: a staged fill holds one part of the spool (Q-STOR-711), so the spool's budget no longer bounds how many large fills run at once:
+256 fetch slots of a replica did, each fill up to its remote's limit (a Hugging Face remote 50 GB), and nothing bounded what one caller
+started ([upload-sessions.md](../security/upload-sessions.md#a-remotes-fill), H-3171 until it was closed by this decision).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory (chosen) | `proxy.staged_fills.max_bytes`, `max_caller_percent` | Bounds what the object store holds, the quantity at risk; no row, no query; the spool's pattern (`max_principal_percent`) | A fill of unknown length reserves its remote's limit; per replica, so a caller holds its share on each |
+| (b) A count of staged fills per replica and per caller | Two integers | Needs no length | Bounds bytes only through each remote's limit, which an operator may raise without end |
+| (c) Fills count toward the caller's `storage.uploads.max_staged_bytes`, summed in PostgreSQL | One bound per caller for the installation | Covers every replica at once | The fill's row needs its caller (a migration), every fill a query, anonymous callers are one key (H-592), and the replica's total stays unbounded |
+
+**Choice:** (a). **Rationale:** the caller is the subject the download limits charge the fill to (R-LIM-001): the request that leads the
+flight, so an anonymous client is its address prefix and not every anonymous client at once, a background download its starter, a mirror's
+pass the system. A fill that finds no room is refused at once, as the spool refuses a body it cannot hold now, and not queued as a fetch
+slot is: the check runs once the upstream answered, so a wait would hold the fetch slot and an open upstream response. A client answers
+`503` with `Retry-After: 5`, a background request waits as for a full spool (`spool_busy`), whose text in the download queue already says
+that the space for downloads in progress is full. The defaults give a caller 256 GiB, what its upload sessions may stage
+(`storage.uploads.max_staged_bytes`), above the 156.25 GiB 10,000 default parts hold, so on the defaults no fill a stager takes is refused
+for good; four callers at their share fill a replica
+([H-3223](../security/upload-sessions.md#h-3223--a-caller-holds-its-share-of-the-staged-fills-on-every-replica-and-four-callers-together-a-replicas-whole-bound)).
+
+**Applied in the spec:** R-STOR-118; [upload-sessions.md](../security/upload-sessions.md#a-remotes-fill).
 
 ## What this does not cover
 

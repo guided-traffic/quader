@@ -681,7 +681,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `proxy`
 
 <details>
-<summary>42 keys</summary>
+<summary>44 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -726,6 +726,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `proxy.outbound.tls.use_system_roots` `QUADER_PROXY_OUTBOUND_TLS_USE_SYSTEM_ROOTS` | boolean; default `true` |  |
 | `proxy.query_cache_bytes` `QUADER_PROXY_QUERY_CACHE_BYTES` | size, at least 0; default `8MiB` | Per replica: the answers of pass-through queries to the upstreams of remote repositories, such as a package search; an answer above the whole budget is not kept; 0 turns the cache off. |
 | `proxy.queue_timeout_seconds` `QUADER_PROXY_QUEUE_TIMEOUT_SECONDS` | integer, 0 to 600; default `10` | How long a fetch waits for a free slot before it answers 503 with Retry-After: 5; 0 refuses at once. |
+| `proxy.staged_fills.max_bytes` `QUADER_PROXY_STAGED_FILLS_MAX_BYTES` | size, at least 1MiB; default `1TiB` | Per replica: the announced bytes of the remote fills it stages in the object store at once; a fill beyond it answers 503 with Retry-After, a mirror's waits. |
+| `proxy.staged_fills.max_caller_percent` `QUADER_PROXY_STAGED_FILLS_MAX_CALLER_PERCENT` | integer, 1 to 100; default `25` | Share of max\_bytes the fills one caller leads may hold on a replica (a user, a token, a CI project, an anonymous client's address); a fill larger than the share is refused with 502 upstream\_item\_too\_large. |
 | `proxy.upstream_downloads.publish_interval` `QUADER_PROXY_UPSTREAM_DOWNLOADS_PUBLISH_INTERVAL` | duration, 1s to 30s; default `2s` | How often a replica writes its running downloads from upstreams to PostgreSQL, and how often an open overview reads them again. |
 
 </details>

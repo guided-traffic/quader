@@ -22,6 +22,8 @@ type metrics struct {
 	egressDenied *prometheus.CounterVec
 	fillRefused  *prometheus.CounterVec
 	tokens       *prometheus.CounterVec
+	stagedBytes  prometheus.Gauge
+	stagedRefuse *prometheus.CounterVec
 }
 
 func newMetrics(reg prometheus.Registerer) *metrics {
@@ -76,13 +78,24 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			Name: "quader_oci_upstream_token_requests_total",
 			Help: "Requests to the token service of a remote repository's upstream in the token handshake, by outcome: ok, denied, failed (R-OCI-034).",
 		}, []string{"repo", "outcome"}),
+		stagedBytes: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "quader_remote_staged_fill_bytes",
+			Help: "Bytes the remote fills this replica stages in the object store have reserved of proxy.staged_fills.max_bytes (R-STOR-118).",
+		}),
+		stagedRefuse: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "quader_remote_staged_fill_refusals_total",
+			Help: "Remote fills refused before their first byte because the replica's staged fills (replica), the caller's share of them (caller) or a fill larger than the share (too_large) left no room (R-STOR-118).",
+		}, []string{"reason"}),
 	}
 	if reg != nil {
 		reg.MustRegister(m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
-			m.bypass, m.queueWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens)
+			m.bypass, m.queueWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
 	}
 	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining} {
 		m.bypass.WithLabelValues(r) // visible from the first scrape
+	}
+	for _, r := range []string{stagedFullReplica, stagedFullCaller, stagedTooLarge} {
+		m.stagedRefuse.WithLabelValues(r)
 	}
 	return m
 }

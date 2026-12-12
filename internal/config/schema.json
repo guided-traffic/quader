@@ -4199,6 +4199,31 @@
           "type": "integer",
           "x-quader-env": "QUADER_PROXY_QUEUE_TIMEOUT_SECONDS"
         },
+        "staged_fills": {
+          "additionalProperties": false,
+          "properties": {
+            "max_bytes": {
+              "default": "1TiB",
+              "description": "Per replica: the announced bytes of the remote fills it stages in the object store at once; a fill beyond it answers 503 with Retry-After, a mirror's waits (R-STOR-118).",
+              "type": [
+                "string",
+                "integer"
+              ],
+              "x-quader-env": "QUADER_PROXY_STAGED_FILLS_MAX_BYTES",
+              "x-quader-minimum": "1MiB",
+              "x-quader-type": "bytes"
+            },
+            "max_caller_percent": {
+              "default": 25,
+              "description": "Share of max_bytes the fills one caller leads may hold on a replica (a user, a token, a CI project, an anonymous client's address); a fill larger than the share is refused with 502 upstream_item_too_large (R-STOR-118).",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "x-quader-env": "QUADER_PROXY_STAGED_FILLS_MAX_CALLER_PERCENT"
+            }
+          },
+          "type": "object"
+        },
         "upstream_downloads": {
           "additionalProperties": false,
           "properties": {

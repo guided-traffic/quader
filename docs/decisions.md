@@ -15453,10 +15453,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-301 questions on [spec/storage.md](spec/storage.md).
+302 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 301 questions</summary>
+<summary>Q-STOR: 302 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15761,6 +15761,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is) | A fill larger than one part is staged as an upload session is | Decided by the development agent on 2026-12-11 | (c) Above one part, the session's staging: parts through the spool into a multipart upload, verified, then finalized as a session | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
 | [Q-STOR-712](spec/storage.md#q-stor-712--a-sessions-start-reads-a-declared-length-and-the-session-keeps-it) | A session's start reads a declared length, and the session keeps it | Decided by the development agent on 2026-12-12 | (c) Check it at the start and keep it as the session's bound | [ADR-407](#adr-407--an-upload-sessions-start-takes-the-length-the-client-declared) |
 | [Q-STOR-713](spec/storage.md#q-stor-713--the-refusals-of-an-upload-session-carry-codes-of-the-platform-not-of-the-oci-format) | The refusals of an upload session carry codes of the platform, not of the OCI format | Decided by the development agent on 2026-12-12 | (c) Codes of the platform | — |
+| [Q-STOR-716](spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | A replica's staged fills are bounded by their bytes, in total and per caller | Decided by the development agent on 2026-12-12 | (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory | — |
 
 </details>
 

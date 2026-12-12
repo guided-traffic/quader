@@ -44,6 +44,22 @@ type Proxy struct {
 
 	// The overview of the downloads from upstreams (operations-and-observability.md R-OPS-052).
 	UpstreamDownloads ProxyUpstreamDownloads `yaml:"upstream_downloads"`
+
+	// The bound on the fills a replica stages in the object store (storage.md R-STOR-118, Q-STOR-716).
+	StagedFills ProxyStagedFills `yaml:"staged_fills"`
+}
+
+// ProxyStagedFills bounds the bytes of the remote fills one replica stages in the object store at once, in total and per caller (storage.md
+// R-STOR-118, Q-STOR-716): a fill reserves its announced length before its first byte.
+type ProxyStagedFills struct {
+	MaxBytes         ByteSize `yaml:"max_bytes" default:"1TiB" validate:"min=1MiB" doc:"Per replica: the announced bytes of the remote fills it stages in the object store at once; a fill beyond it answers 503 with Retry-After, a mirror's waits (R-STOR-118)."`
+	MaxCallerPercent int      `yaml:"max_caller_percent" default:"25" validate:"min=1,max=100" doc:"Share of max_bytes the fills one caller leads may hold on a replica (a user, a token, a CI project, an anonymous client's address); a fill larger than the share is refused with 502 upstream_item_too_large (R-STOR-118)."`
+}
+
+// Share is the most bytes the staged fills of one caller hold on a replica: max_caller_percent of max_bytes.
+func (s ProxyStagedFills) Share() int64 {
+	m := int64(s.MaxBytes)
+	return m/100*int64(s.MaxCallerPercent) + m%100*int64(s.MaxCallerPercent)/100 // exact, without overflowing a large bound
 }
 
 // ProxyUpstreamDownloads configures the overview of the downloads from the upstreams of remote repositories (R-OPS-050, Q-OPS-424). The

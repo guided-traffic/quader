@@ -414,6 +414,7 @@ flowchart TD
 | [state.go](../../internal/proxy/state.go) | the per-repository state cache (circuit, gone documents), the probe slot, `markGone` |
 | [negative.go](../../internal/proxy/negative.go) | the negative L1 and its readers' validation (R-REPO-028) |
 | [staged.go](../../internal/proxy/staged.go) | the staged fill (R-STOR-118): `Stager` (the replica's `*uploads.Service`), `stages` (above one part, and no fill hook that reads the body: `StagedFill`), `ingest`, `commitStaged` (the item commit on the staged blob, the session's end in its transaction) |
+| [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve before the first byte, give back on every end), `stagedRefused` (503, `spool_busy` for a background request, 502 above the share; the counter and the log line) |
 | [integrity.go](../../internal/proxy/integrity.go), [body.go](../../internal/proxy/body.go) | digests, the withheld tail (`stream`), the size limit, the idle timeout of a body |
 | [background.go](../../internal/proxy/background.go), [fill.go](../../internal/proxy/fill.go), [get.go](../../internal/proxy/get.go) | the background request of a mirror's pass (`Priority == PriorityBackground`): its outcomes (`ErrPreempted`, `*BackgroundWait`, `*upstream.RateLimitError`), `Engine.Fill`, `Engine.Get`, the signal `mirror_yield`; read [mirror.md](mirror.md#the-remote-engines-side-c1) |
 | [slots.go](../../internal/proxy/slots.go) (`slotHold`: `exchanged` returns the repository's share and the background count, `release` the replica's slot), [probe.go](../../internal/proxy/probe.go), [cachestatus.go](../../internal/proxy/cachestatus.go), [metrics.go](../../internal/proxy/metrics.go), [store.go](../../internal/proxy/store.go) | fetch slots, `Probe`, the `Cache-Status` header, metrics, the reads of the sqlc queries |
@@ -519,7 +520,8 @@ An artifact above `storage.uploads.part_size` (or of unknown length) is staged w
 body (`StagedFill`): `admitBody` skips the spool's admission, `ingest` hands the body to `uploads.Service.StageFill`, which writes it part by
 part into a session of `origin` `fill`, and the checks above run on its digests (`blob.Hashed`). `commitStaged` then finalizes the session
 with the item commit as its `CommitFunc`; a deferred `Fill.Close` aborts it on every other path. A fill of at most one part comes back
-spooled and takes the path above.
+spooled and takes the path above. Before its first byte `artifact` reserves the fill's announced length with `inStagedRoom`, within
+`proxy.staged_fills.max_bytes` of the replica and its caller's share (the subject of `f.charge`), and gives it back when the fill ends.
 
 ```mermaid
 flowchart LR
@@ -664,6 +666,7 @@ virtual request records its allowed populate event with the grant reason of the 
 | Tier | Where | Proves |
 |---|---|---|
 | unit | [proxy_test.go](../../internal/proxy/proxy_test.go) | the URL builder (`%2e%2e`, `a b`), the `Cache-Status` forms, digest policies, the withheld tail, the size limit, the idle timeout, slot shares, the classification table, the negative readers, `withStatus` |
+| unit | [staged_bound_test.go](../../internal/proxy/staged_bound_test.go) | R-STOR-118 (Q-STOR-716): with fills that block on a channel, the replica's bound and a caller's share, 503 with `Retry-After`, `spool_busy` for a mirror's pass, 502 above the share; the room back after a stored, a failed and a panicking fill, also through `artifact` with a stager that blocks. Milliseconds, no body |
 | unit | [held_test.go](../../internal/proxy/held_test.go) | R-REPO-041, Q-NUGET-86: `fillHeld`, a body within the withheld tail is answered from the stored entry and not streamed, a longer one streams unless the format inspects it or the host holds the fill |
 | unit | [remote_test.go](../../internal/formathost/remote_test.go) | mode, settings member, currency of the bridge |
 | unit | [virtual_remotes_verify_test.go](../../internal/formathost/virtual_remotes_verify_test.go) | R-REPO-041 through the binding to the virtual engine: the request for a remote member binds the digests where the format binds them for the remote itself (an npm tarball and document), whatever the member's `checksumPolicy`, and a Debian pool file follows the policy, for `Metadata` and `Cached` |
