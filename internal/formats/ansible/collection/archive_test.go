@@ -335,7 +335,9 @@ func TestR_ANS_031_BoundsAreRefusedAsBounds(t *testing.T) {
 		}
 	})
 	t.Run("a manifest of 2 GiB is never inflated", func(t *testing.T) {
-		rc := crafted.TarGzEntry("MANIFEST.json", 2<<30).Open()
+		// The archive held in memory expands to the bytes of crafted.TarGzEntry's stream without compressing 2 GiB of zeros first,
+		// which took most of a minute under the race detector.
+		rc := crafted.TarGzBomb("MANIFEST.json", 2<<30).Open()
 		defer func() { _ = rc.Close() }()
 		data, err := readAll(rc)
 		if err != nil {
