@@ -71,7 +71,7 @@ import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './re
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation } from './terraform';
-import { ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
+import { ollamaCached, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
@@ -4666,6 +4666,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-ollama-details', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-ollama-files', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=files`, kinds: ['plain'] },
   { id: 'package-version-ollama-list', path: ver(O, ollamaModel, ollamaModel.list), kinds: ['plain'], de: true },
+  // A model an Ollama remote fetched (cached.ts): its tag is a version with the page of a pushed model, its time the fetch's.
+  { id: 'package-ollama-remote-versions', path: pkg(O, ollamaCached), kinds: ['plain'], tables: versionList },
+  { id: 'package-version-ollama-remote', path: ver(O, ollamaCached, ollamaCached.tag), kinds: ['plain'], de: true },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.

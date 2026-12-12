@@ -328,8 +328,8 @@ type PackageViewFilesRow struct {
 	Lead   bool
 }
 
-// The files of a version: the live file items linked to it. A remote repository's image tag is a version of oci_remote_tags, whose id
-// is the negative id of its cache entry (00067), and owns no item: its file is the live item of the manifest document the tag names, as
+// The files of a version: the live file items linked to it. A remote repository's image tag is a version of oci_remote_tags (a model's
+// tag of ollama_remote_tags), whose id is the negative id of its cache entry (00067, 00245), and owns no item: its file is the live item of the manifest document the tag names, as
 // a local tag's file is the tag item whose content is that document, so that its malware scan and its signature stand where a local
 // image's do (malware-scanning.md R-MAL-024, Q-MAL-111; formats/oci.md R-OCI-036). `lead` marks the version's lead item, whose
 // properties are the version's (storage.md R-STOR-020, Q-STOR-621); a remote tag has none (H-2811).
@@ -544,6 +544,20 @@ SELECT c.i::int AS idx
                              OR e.background_sha256 = e.blob_sha256
                              OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats st ON st.item_id = i.id
                                          WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                                           AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0)) OFFSET 0))
+             OR ($8::boolean AND $11::boolean AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = $9::bigint AND r.class = 'remote' AND r.format = 'ollama')
+                 AND EXISTS (SELECT 1 FROM remote_cache_entries e
+                      WHERE e.repo_id = $9::bigint AND e.tag_name = $10::text AND e.blob_sha256 = c.digest
+                        AND e.kind = 'metadata' AND e.variant = ''
+                        AND (e.fetched_at, e.tag) > (c.at, (c.version COLLATE "C"))
+                        AND NOT (-e.id = ANY($2::bigint[]))
+                        AND ($3::boolean OR e.tag = ANY($4::text[])
+                             OR ($5::jsonb -> $6::bigint::text IS NOT NULL
+                                 AND row_readable($6::bigint, $7::text, e.tag, $5::jsonb)))
+                        AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+                        AND (e.background_sha256 = e.blob_sha256
+                             OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats st ON st.item_id = i.id
+                                         WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                                            AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0)) OFFSET 0))))
 `
 
@@ -569,7 +583,8 @@ type PackageViewImageSeenParams struct {
 // holder that comes earlier in the order of the versions names already, so that the candidate leads no image: for a ranked candidate a
 // version of a higher key; for an unranked one a ranked version or, with by_time (one holder), an unranked one of a later time and
 // version. Of the holder's version rows (package_id) and, with remote, its tag entries (repo_id, name) under the listing rules of
-// oci_remote_tags as checks per entry. Each check is the first visible entry of a range of package_versions_by_document,
+// oci_remote_tags as checks per entry, or of ollama_remote_tags, whose every tag is unranked (00245), behind a one-time check of the
+// repository's format. Each check is the first visible entry of a range of package_versions_by_document,
 // package_versions_document_unranked, remote_cache_entries_tag_digest or remote_cache_entries_tag_digest_unranked; OFFSET 0 keeps each a
 // check per candidate, which the planner otherwise turns into a semi-join that reads every tag of the name (measured: 1,001 entries for 64
 // candidates). The candidates come as one row each from the joined ordinalities of the arrays: subscripting the arrays per row cost 55 ms
@@ -665,6 +680,21 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
                             WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                               AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0))
          ORDER BY e.fetched_at DESC, e.tag DESC LIMIT 101)
+       UNION ALL
+       (SELECT e.tag::text, e.fetched_at, ('\x00'::bytea || convert_to(e.tag, 'UTF8') || '\x0001'::bytea) FROM remote_cache_entries e
+         WHERE $9::boolean AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = $10::bigint AND r.class = 'remote' AND r.format = 'ollama')
+           AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
+           AND e.kind = 'metadata' AND e.variant = ''
+           AND NOT (-e.id = ANY($3::bigint[]))
+           AND ($4::boolean OR e.tag = ANY($5::text[])
+                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+                    AND row_readable($7::bigint, $8::text, e.tag, $6::jsonb)))
+           AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+           AND (e.background_sha256 = e.blob_sha256
+                OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats st ON st.item_id = i.id
+                            WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                              AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0))
+         ORDER BY e.fetched_at DESC, e.tag DESC LIMIT 101)
   ) t
 `
 
@@ -691,7 +721,7 @@ type PackageViewImageTagsRow struct {
 
 // The list by content (R-API-029, Q-API-432): the visible versions of one holder that name the given contents, the leader and the aliases
 // of a page's images. Per content at most 101 ranked ones by key, highest first, and at most 101 unranked ones by time, newest first; of
-// the version rows and, with remote, of the tag entries under the listing rules. Each part is the first entries of a range of the indexes
+// the version rows and, with remote, of the tag entries under the listing rules (of a remote Ollama repository every tag unranked, 00245). Each part is the first entries of a range of the indexes
 // by document.
 func (q *Queries) PackageViewImageTags(ctx context.Context, arg PackageViewImageTagsParams) ([]PackageViewImageTagsRow, error) {
 	rows, err := q.db.Query(ctx, packageViewImageTags,
@@ -844,6 +874,26 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
                               AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
          ORDER BY e.fetched_at DESC, e.tag DESC
          LIMIT 1)
+       UNION ALL
+       -- the newest tag of a remote Ollama repository, every one of which its format does not rank (00245)
+       (SELECT -e.id, e.tag::text, e.fetched_at
+          FROM remote_cache_entries e
+         WHERE r.class = 'remote' AND r.format = 'ollama'
+           AND e.repo_id = p.repo_id AND e.tag_name = p.name
+           AND e.kind = 'metadata' AND e.variant = ''
+           AND NOT (-e.id = ANY($1::bigint[]))
+           AND (p.repo_id = ANY($2::bigint[])
+                OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($3::text[])
+                OR p.id IN (SELECT readable_packages($4::jsonb))
+                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                    AND row_readable(p.repo_id, p.name, e.tag, $4::jsonb)))
+           AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+           AND (e.background_sha256 = e.blob_sha256
+        OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                    WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                      AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+         ORDER BY e.fetched_at DESC, e.tag DESC
+         LIMIT 1)
   ) l
  WHERE concat_ws(chr(31), r.format, p.name) = ANY($5::text[])
    AND p.name = ANY(ARRAY(SELECT substr(k, strpos(k, chr(31)) + 1) FROM unnest($5::text[]) k))
@@ -881,7 +931,8 @@ type PackageViewLatestRow struct {
 // key is above every unranked one's, so the first entry of a walk is ranked whenever the package has a ranked version of its kind; a
 // pre-release counts only while no ranked release is visible. Beside them the newest visible version the format does not rank (a key of
 // the class 0x00: an image tag such as latest or sha-5ccfd1a), by its time, of the version rows and of a remote's tags, one walk of
-// package_versions_unranked and remote_cache_entries_tag_unranked each (Q-API-431): the latest of a package that has no ranked version.
+// package_versions_unranked and remote_cache_entries_tag_unranked each (Q-API-431): the latest of a package that has no ranked version;
+// of a remote Ollama repository, whose every tag is unranked (00245), its newest tag, one walk of remote_cache_entries_tag_time.
 // The walks carry no bound of the class: the planner read every ranked tag by a bitmap scan and sorted them when they had one.
 // The caller picks the latest of a package among its rows' candidates (latestOf: a release, else a pre-release, else the newest
 // unranked one), and a package row with a candidate is a repository that holds a visible version. It reads no version past the ones it
@@ -1256,7 +1307,10 @@ WITH walk AS (
                           OR h.package_id IN (SELECT readable_packages($9::jsonb))
                           OR ($9::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
                               AND row_readable(h.repo_id, h.pname, pv.version, $9::jsonb))))
-               + (SELECT count(*) FROM oci_remote_tags t
+               + (SELECT count(*)
+                    FROM (SELECT o.id, o.package_id, o.version, o.manifest_sha256 FROM oci_remote_tags o
+                          UNION ALL
+                          SELECT o.id, o.package_id, o.version, o.manifest_sha256 FROM ollama_remote_tags o) t
                    WHERE t.package_id = h.package_id AND t.manifest_sha256 = i.blob_sha256
                      AND (i.version_id IS NULL OR i.version_id = t.id)
                      AND NOT (t.id = ANY($6::bigint[]))
@@ -1365,8 +1419,10 @@ type PackageViewListRow struct {
 // A statement of one package of one repository (holder_repo, holder_name) takes whole and allowed, the readable versions decided in
 // Go, as booleans and a list, and readable for the holder when its filter has a version expression (a package the filter decides
 // whole is whole or nothing).
-// The versions are those of package_version_listing: the rows of package_versions and the tags of a remote OCI repository, which
-// are read from the repository's cache entries (R-OCI-036); the second kind has a negative id and no lead item.
+// The versions are those of package_version_listing: the rows of package_versions and the tags of a remote OCI or Ollama repository,
+// which are read from the repository's cache entries (R-OCI-036, formats/ollama.md R-OLL-018); the second kind has a negative id and no
+// lead item. The statements that read a remote's tag entries themselves restate the rules of oci_remote_tags and ollama_remote_tags per
+// entry: an Ollama tag's key is that of a string the format does not rank (00245), so it is read with the unranked part of the order.
 //
 // A version's downloads and its last download are those of the items whose downloads are fetches of it (R-API-079), by the rule its
 // format declares (formats.VersionFetch), passed in as the formats of each rule: any_file names the formats whose every file of a
@@ -1747,14 +1803,16 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
   FROM remote_cache_entries e
  WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
    AND e.kind = 'metadata' AND e.variant = ''
-   AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) > ($3::text::timestamptz, ($4::text COLLATE "C"))
    AND NOT (-e.id = ANY($5::bigint[]))
    AND ($6::boolean OR e.tag = ANY($7::text[])
         OR ($8::jsonb -> $9::bigint::text IS NOT NULL
             AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
-   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
-   AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+   AND ((EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
+         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0))
+        OR (EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'ollama' OFFSET 0)
+            AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)))
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
         OR e.background_sha256 = e.blob_sha256
         OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
@@ -1821,14 +1879,16 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
   FROM remote_cache_entries e
  WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
    AND e.kind = 'metadata' AND e.variant = ''
-   AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
    AND (e.fetched_at, e.tag) < ($3::text::timestamptz, ($4::text COLLATE "C"))
    AND NOT (-e.id = ANY($5::bigint[]))
    AND ($6::boolean OR e.tag = ANY($7::text[])
         OR ($8::jsonb -> $9::bigint::text IS NOT NULL
             AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
-   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
-   AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+   AND ((EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
+         AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+         AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0))
+        OR (EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'ollama' OFFSET 0)
+            AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)))
    AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
         OR e.background_sha256 = e.blob_sha256
         OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
@@ -1857,9 +1917,9 @@ type PackageViewTagPageDescRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-// PackageViewVersionPageDesc for the tags of a name in a remote OCI repository (R-OCI-036), which are its cache entries and no version
-// rows: in the order of the index remote_cache_entries_tag_time, each entry kept by the rules of the view oci_remote_tags (00113),
-// written here as checks per entry, each one index lookup. Read through the view, or with the checks as joins, the planner starts from
+// PackageViewVersionPageDesc for the tags of a name in a remote OCI or Ollama repository (R-OCI-036, R-OLL-018), which are its cache
+// entries and no version rows: in the order of the index remote_cache_entries_tag_time, each entry kept by the rules of the view
+// oci_remote_tags (00113) or ollama_remote_tags (00245), written here as checks per entry, each one index lookup. Read through the view, or with the checks as joins, the planner starts from
 // the manifest's side and reads every tag entry of the name before it sorts (measured, Q-OCI-267); OFFSET 0 keeps each check a check per
 // entry. A change of the view's rules changes them here too; the listing tests of R-OCI-036 read both.
 func (q *Queries) PackageViewTagPageDesc(ctx context.Context, arg PackageViewTagPageDescParams) ([]PackageViewTagPageDescRow, error) {
@@ -1895,24 +1955,46 @@ func (q *Queries) PackageViewTagPageDesc(ctx context.Context, arg PackageViewTag
 }
 
 const packageViewTagUnrankedAsc = `-- name: PackageViewTagUnrankedAsc :many
-SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
-  FROM remote_cache_entries e
- WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
-   AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
-   AND (e.fetched_at, e.tag) > ($3::text::timestamptz, ($4::text COLLATE "C"))
-   AND NOT (-e.id = ANY($5::bigint[]))
-   AND ($6::boolean OR e.tag = ANY($7::text[])
-        OR ($8::jsonb -> $9::bigint::text IS NOT NULL
-            AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
-   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
-   AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
-   AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
-        OR e.background_sha256 = e.blob_sha256
-        OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
-                    WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
-                      AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
- ORDER BY e.fetched_at, e.tag
+SELECT u.version, u.created_at, u.sort_key, u.digest FROM (
+  (SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
+     FROM remote_cache_entries e
+    WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
+      AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
+      AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+      AND (e.fetched_at, e.tag) > ($3::text::timestamptz, ($4::text COLLATE "C"))
+      AND NOT (-e.id = ANY($5::bigint[]))
+      AND ($6::boolean OR e.tag = ANY($7::text[])
+           OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+               AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
+      AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
+      AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+      AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
+           OR e.background_sha256 = e.blob_sha256
+           OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                       WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                         AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+    ORDER BY e.fetched_at, e.tag
+    LIMIT $11::int)
+  UNION ALL
+  (SELECT e.tag::text, e.fetched_at, ('\x00'::bytea || convert_to(e.tag, 'UTF8') || '\x0001'::bytea), e.blob_sha256
+     FROM remote_cache_entries e
+    WHERE EXISTS (SELECT 1 FROM repositories r WHERE r.id = $1::bigint AND r.class = 'remote' AND r.format = 'ollama')
+      AND e.repo_id = $1::bigint AND e.tag_name = $2::text
+      AND e.kind = 'metadata' AND e.variant = ''
+      AND (e.fetched_at, e.tag) > ($3::text::timestamptz, ($4::text COLLATE "C"))
+      AND NOT (-e.id = ANY($5::bigint[]))
+      AND ($6::boolean OR e.tag = ANY($7::text[])
+           OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+               AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
+      AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+      AND (e.background_sha256 = e.blob_sha256
+           OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                       WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                         AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+    ORDER BY e.fetched_at, e.tag
+    LIMIT $11::int)
+) u
+ ORDER BY u.created_at, (u.version COLLATE "C")
  LIMIT $11::int
 `
 
@@ -1976,24 +2058,46 @@ func (q *Queries) PackageViewTagUnrankedAsc(ctx context.Context, arg PackageView
 }
 
 const packageViewTagUnrankedDesc = `-- name: PackageViewTagUnrankedDesc :many
-SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
-  FROM remote_cache_entries e
- WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
-   AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
-   AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
-   AND (e.fetched_at, e.tag) < ($3::text::timestamptz, ($4::text COLLATE "C"))
-   AND NOT (-e.id = ANY($5::bigint[]))
-   AND ($6::boolean OR e.tag = ANY($7::text[])
-        OR ($8::jsonb -> $9::bigint::text IS NOT NULL
-            AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
-   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
-   AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
-   AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
-        OR e.background_sha256 = e.blob_sha256
-        OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
-                    WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
-                      AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
- ORDER BY e.fetched_at DESC, e.tag DESC
+SELECT u.version, u.created_at, u.sort_key, u.digest FROM (
+  (SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
+     FROM remote_cache_entries e
+    WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
+      AND e.kind = 'metadata' AND e.variant = '' AND e.tag_sort_key < '\x01'::bytea
+      AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+      AND (e.fetched_at, e.tag) < ($3::text::timestamptz, ($4::text COLLATE "C"))
+      AND NOT (-e.id = ANY($5::bigint[]))
+      AND ($6::boolean OR e.tag = ANY($7::text[])
+           OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+               AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
+      AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = e.repo_id AND r.class = 'remote' AND r.format = 'oci' OFFSET 0)
+      AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+      AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
+           OR e.background_sha256 = e.blob_sha256
+           OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                       WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                         AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+    ORDER BY e.fetched_at DESC, e.tag DESC
+    LIMIT $11::int)
+  UNION ALL
+  (SELECT e.tag::text, e.fetched_at, ('\x00'::bytea || convert_to(e.tag, 'UTF8') || '\x0001'::bytea), e.blob_sha256
+     FROM remote_cache_entries e
+    WHERE EXISTS (SELECT 1 FROM repositories r WHERE r.id = $1::bigint AND r.class = 'remote' AND r.format = 'ollama')
+      AND e.repo_id = $1::bigint AND e.tag_name = $2::text
+      AND e.kind = 'metadata' AND e.variant = ''
+      AND (e.fetched_at, e.tag) < ($3::text::timestamptz, ($4::text COLLATE "C"))
+      AND NOT (-e.id = ANY($5::bigint[]))
+      AND ($6::boolean OR e.tag = ANY($7::text[])
+           OR ($8::jsonb -> $9::bigint::text IS NOT NULL
+               AND row_readable($9::bigint, $10::text, e.tag, $8::jsonb)))
+      AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+      AND (e.background_sha256 = e.blob_sha256
+           OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                       WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                         AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+    ORDER BY e.fetched_at DESC, e.tag DESC
+    LIMIT $11::int)
+) u
+ ORDER BY u.created_at DESC, (u.version COLLATE "C") DESC
  LIMIT $11::int
 `
 
@@ -2020,7 +2124,9 @@ type PackageViewTagUnrankedDescRow struct {
 
 // PackageViewVersionUnrankedDesc for the tags of a name in a remote OCI repository (R-OCI-036): the tags that are no version, by their
 // fetch time, in the order of the index remote_cache_entries_tag_unranked, each entry kept by the rules of the view oci_remote_tags as
-// checks per entry, as PackageViewTagPageDesc writes them.
+// checks per entry, as PackageViewTagPageDesc writes them; and of a remote Ollama repository every tag (00245: its format ranks none),
+// in the order of remote_cache_entries_tag_time, by the rules of ollama_remote_tags, with the key the format gives a tag. Each branch
+// reads nothing for a repository of the other format: the Ollama branch's check of the repository is a one-time filter.
 func (q *Queries) PackageViewTagUnrankedDesc(ctx context.Context, arg PackageViewTagUnrankedDescParams) ([]PackageViewTagUnrankedDescRow, error) {
 	rows, err := q.db.Query(ctx, packageViewTagUnrankedDesc,
 		arg.RepoID,
@@ -2089,6 +2195,23 @@ SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
         OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
                     WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                       AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+UNION ALL
+SELECT e.tag::text, e.fetched_at, e.repo_id, ('\x00'::bytea || convert_to(e.tag, 'UTF8') || '\x0001'::bytea), e.blob_sha256
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'ollama'
+  JOIN remote_cache_entries e ON e.repo_id = p.repo_id AND e.tag_name = p.name AND e.kind = 'metadata' AND e.variant = ''
+ WHERE p.id = ANY($1::bigint[])
+   AND NOT (-e.id = ANY($2::bigint[]))
+   AND (p.repo_id = ANY($3::bigint[])
+        OR concat_ws(chr(31), p.repo_id::text, p.name, e.tag) = ANY($4::text[])
+        OR p.id IN (SELECT readable_packages($5::jsonb))
+        OR ($5::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, e.tag, $5::jsonb)))
+   AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+   AND (e.background_sha256 = e.blob_sha256
+        OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                    WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                      AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
 `
 
 type PackageViewUnrankedNamesParams struct {
@@ -2110,7 +2233,7 @@ type PackageViewUnrankedNamesRow struct {
 // The visible versions of the given packages (by id) that their format does not rank, one row per version per repository, with their
 // time: the second part of the order of the versions of a package that several repositories of the scope hold, which the caller groups
 // per version (a version by its oldest row) and sorts (R-API-029, Q-API-431, H-1901). Each part reads a partial index of the versions it
-// returns.
+// returns; a remote Ollama repository's part, every tag of the name (00245), the index remote_cache_entries_tag_time.
 func (q *Queries) PackageViewUnrankedNames(ctx context.Context, arg PackageViewUnrankedNamesParams) ([]PackageViewUnrankedNamesRow, error) {
 	rows, err := q.db.Query(ctx, packageViewUnrankedNames,
 		arg.PackageIds,

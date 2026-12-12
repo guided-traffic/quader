@@ -151,36 +151,65 @@ WHERE pv.trashed_at IS NULL AND r.format = 'ollama' AND (rp.key || '/' || r.key)
 
 -- name: OllamaStoredFile :many
 -- The live file at a path of the repository that holds a version, as the package view reads it (formats/ollama.md R-OLL-018, Q-OLL-14).
--- At most one row. A tag a remote fetched is a cache entry and no version (H-3210), so only a repository's own files are read.
-SELECT i.blob_sha256, b.size
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN items i ON i.repo_id = p.repo_id
-JOIN blobs b ON b.sha256 = i.blob_sha256
-WHERE pv.id = sqlc.arg(version_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
-  -- What the serve check refuses (R-OLL-020, ServeCheck of delete.go) is not read either: an item that holds a manifest a mark of the
-  -- name withholds, and a blob of a name with a mark that no manifest of the name that is not withheld names.
-  AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256)
-  AND (NOT starts_with(i.path, p.name || '/_blobs/')
-       OR NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name)
+-- At most one row. A version is a row of package_versions or, with a negative id, a remote's tag entry of ollama_remote_tags (00245),
+-- whose path is the entry's: its document is the manifest, and the remote's other files are its items.
+WITH v AS (
+  SELECT p.repo_id, p.name::text AS name, NULL::bytea AS doc, ''::text AS doc_path
+    FROM package_versions pv
+    JOIN packages p ON p.id = pv.package_id
+   WHERE pv.id = sqlc.arg(version_id)::bigint
+  UNION ALL
+  SELECT e.repo_id, e.tag_name::text, e.blob_sha256, e.path::text
+    FROM remote_cache_entries e
+   WHERE sqlc.arg(version_id)::bigint < 0 AND e.id = -sqlc.arg(version_id)::bigint
+     AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+), f AS (
+  SELECT v.repo_id, v.name, i.blob_sha256
+    FROM v
+    JOIN items i ON i.repo_id = v.repo_id AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
+  UNION ALL
+  SELECT v.repo_id, v.name, v.doc
+    FROM v
+   WHERE v.doc IS NOT NULL AND v.doc_path = sqlc.arg(path)::text
+)
+SELECT f.blob_sha256, b.size
+FROM f
+JOIN blobs b ON b.sha256 = f.blob_sha256
+  -- What the serve check refuses (R-OLL-020, ServeCheck of delete.go) is not read either: a file that holds a manifest a mark of the name
+  -- withholds, and a blob of a name with a mark that no manifest of the name that is not withheld names. Only a local repository's
+  -- replay writes a mark.
+WHERE NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = f.repo_id AND t.name = f.name AND t.digest = f.blob_sha256)
+  AND (NOT starts_with(sqlc.arg(path)::text, f.name || '/_blobs/')
+       OR NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = f.repo_id AND t.name = f.name)
        OR EXISTS (
           SELECT 1 FROM ollama_references r
-           WHERE r.repo_id = p.repo_id AND r.name = p.name AND r.target = i.blob_sha256
+           WHERE r.repo_id = f.repo_id AND r.name = f.name AND r.target = f.blob_sha256
              AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))
 LIMIT 1;
 
 -- name: OllamaVersionSizes :many
 -- The size of each version as the package screens show it (formats/ollama.md R-OLL-018): the manifest its tag holds with the config and
--- the layers it names, and for a model list each child's the same. A version whose tag names no manifest row is absent.
-SELECT pv.id AS version_id,
+-- the layers it names, and for a model list each child's the same. A version is a row of package_versions, whose lead item holds the
+-- manifest, or, with a negative id, a remote's tag entry (00245), whose document is the manifest. A version whose tag names no manifest
+-- row is absent.
+WITH v AS (
+  SELECT pv.id, p.repo_id, p.name::text AS name, i.blob_sha256 AS digest
+    FROM package_versions pv
+    JOIN packages p ON p.id = pv.package_id
+    JOIN items i ON i.id = pv.lead_item_id
+   WHERE pv.id = ANY(sqlc.arg(version_ids)::bigint[])
+  UNION ALL
+  SELECT -e.id, e.repo_id, e.tag_name::text, e.blob_sha256
+    FROM remote_cache_entries e
+   WHERE e.id = ANY(SELECT -x FROM unnest(sqlc.arg(version_ids)::bigint[]) AS x WHERE x < 0)
+     AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+)
+SELECT v.id::bigint AS version_id,
        (m.size + m.content_size + COALESCE((
          SELECT sum(c.size + c.content_size)
          FROM ollama_references r
          JOIN ollama_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
          WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.kind = 'child'
        ), 0))::bigint AS bytes
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN items i ON i.id = pv.lead_item_id
-JOIN ollama_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = i.blob_sha256
-WHERE pv.id = ANY(sqlc.arg(version_ids)::bigint[]);
+FROM v
+JOIN ollama_manifests m ON m.repo_id = v.repo_id AND m.name = v.name AND m.digest = v.digest;

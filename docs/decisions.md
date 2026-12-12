@@ -14777,10 +14777,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-25 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+26 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 25 questions</summary>
+<summary>Q-OLL: 26 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14808,7 +14808,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-35](spec/formats/ollama.md#q-oll-35--a-withheld-model-takes-its-own-blobs-with-it-and-a-replica-keeps-the-names-with-a-mark-in-memory) | A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory | Decided by the development agent on 2026-12-12, building OL-7 | (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read | — |
 | [Q-OLL-36](spec/formats/ollama.md#q-oll-36--a-manifest-is-journaled-when-its-row-goes) | A manifest is journaled when its row goes | Decided by the development agent on 2026-12-12, building OL-7 | (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled | — |
 | [Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks) | The server resolves a bound host only for a format whose text asks | Decided by the development agent on 2026-12-12 | (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s | [ADR-404](#adr-404--the-setup-data-says-whether-the-bound-host-resolves-to-an-address-that-is-not-public) |
-| [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-names-latest) | The shadowing check asks a remote for the name's `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The package document is the manifest of `latest` | — |
+| [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | — |
+| [Q-OLL-59](spec/formats/ollama.md#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank) | A remote's tag is listed with the key of a tag the format does not rank | Decided by the development agent on 2026-12-12, building LF-3 | (a) A view `ollama_remote_tags` beside OCI's, its key computed from the tag as the format's `SortKey` writes it, a tag read by the walk of the unranked part on the index of the fetch time | — |
 
 </details>
 

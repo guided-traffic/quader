@@ -9,11 +9,38 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 )
 
-// remoteTwin is the remote class's part of the in-memory twin: a remote's own key and the tags it holds, by name. The PostgreSQL port
-// reads the held tags from the remote's cache entries; the twin is told them.
+// remoteTwin is the remote class's part of the in-memory twin: a remote's own key, the tags it holds, by name, and the tags the package
+// screens list as versions, by their negative IDs. The PostgreSQL port reads the held tags and the listed ones from the remote's cache
+// entries (ollama_remote_tags, 00245); the twin is told them.
 type remoteTwin struct {
-	key  ed25519.PrivateKey
-	held map[string][]rows.HeldTag
+	key      ed25519.PrivateKey
+	held     map[string][]rows.HeldTag
+	versions map[int64]remoteVersion
+}
+
+// remoteVersion is a tag a remote fetched as the screens list it: the entry `<name>/_tags/<tag>` whose document is the manifest. The
+// remote's other files are its items.
+type remoteVersion struct {
+	name, tag string
+	doc       []byte
+}
+
+// listTag records that the screens list a remote's tag as the version id, a negative number.
+func (t *twin) listTag(id int64, name, tag string, doc []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.remote.versions == nil {
+		t.remote.versions = map[int64]remoteVersion{}
+	}
+	t.remote.versions[id] = remoteVersion{name: name, tag: tag, doc: doc}
+}
+
+// listedTag is the remote's tag the version id names; ok is false for an ID of package_versions, which is positive.
+func (t *twin) listedTag(id int64) (remoteVersion, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	v, ok := t.remote.versions[id]
+	return v, ok && id < 0
 }
 
 // holdTag records that the remote holds a tag of a name.

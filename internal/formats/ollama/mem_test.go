@@ -218,9 +218,16 @@ func (t *twin) StoredTags(ctx context.Context, _ int64, name string, limit int) 
 }
 
 // VersionSizes reads each name's versions from the bound host, the manifest each tag's item holds from the rows, and adds the children's
-// rows of a list, as the PostgreSQL port's statement does.
+// rows of a list, as the PostgreSQL port's statement does; a remote's listed tag, by its negative ID, holds the manifest of its document.
 func (t *twin) VersionSizes(ctx context.Context, versionIDs []int64) (map[int64]int64, error) {
 	out := map[int64]int64{}
+	for _, id := range versionIDs {
+		if v, ok := t.listedTag(id); ok {
+			if n, found := t.modelSize(v.name, sha256.Sum256(v.doc)); found {
+				out[id] = n
+			}
+		}
+	}
 	if t.host == nil {
 		return out, nil
 	}
@@ -243,29 +250,40 @@ func (t *twin) VersionSizes(ctx context.Context, versionIDs []int64) (map[int64]
 			if err != nil || !ok || len(it.Digests.SHA256) != 32 {
 				return nil, err
 			}
-			t.mu.Lock()
-			m, found := t.manifests[mkey{name, [32]byte(it.Digests.SHA256)}]
-			if found {
-				n := m.Size + m.ContentSize
-				for _, r := range t.refs[mkey{name, m.Digest}] {
-					if c, ok := t.manifests[mkey{name, r.Target}]; ok && r.Kind == "child" {
-						n += c.Size + c.ContentSize
-					}
-				}
+			if n, found := t.modelSize(name, [32]byte(it.Digests.SHA256)); found {
 				out[int64(v.ID)] = n
 			}
-			t.mu.Unlock()
 		}
 	}
 	return out, nil
 }
 
-// StoredFile reads a live item of the bound host, as the PostgreSQL port reads the items table. It
-// records the version IDs it is asked by, which the view's tests compare with the version's.
+// modelSize is the manifest's row with the config and the layers it names, and a list's children's rows the same.
+func (t *twin) modelSize(name string, d [32]byte) (int64, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	m, found := t.manifests[mkey{name, d}]
+	if !found {
+		return 0, false
+	}
+	n := m.Size + m.ContentSize
+	for _, r := range t.refs[mkey{name, m.Digest}] {
+		if c, ok := t.manifests[mkey{name, r.Target}]; ok && r.Kind == "child" {
+			n += c.Size + c.ContentSize
+		}
+	}
+	return n, true
+}
+
+// StoredFile reads a live item of the bound host, as the PostgreSQL port reads the items table, and a remote's listed tag by its
+// document. It records the version IDs it is asked by, which the view's tests compare with the version's.
 func (t *twin) StoredFile(ctx context.Context, versionID int64, path string, max int64) ([]byte, int64, bool, error) {
 	t.mu.Lock()
 	t.fileVersions = append(t.fileVersions, versionID)
 	t.mu.Unlock()
+	if v, ok := t.listedTag(versionID); ok && path == TagPath(v.name, v.tag) {
+		return v.doc[:min(max, int64(len(v.doc)))], int64(len(v.doc)), true, nil
+	}
 	if t.host == nil {
 		return nil, 0, false, nil
 	}

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { APIRequestContext } from '@playwright/test';
+import { ollamaCached, ollamaCachedModel, pullOllamaModel, pushOllamaModel } from './ollama';
 import { Api, ar, cachedSources, expectStatus, mainProject, otherProject, patient, tarEntry, tarGz } from './seed';
 
 /**
@@ -171,6 +172,17 @@ async function cacheDeb(ctx: APIRequestContext, auth: Record<string, string>): P
   await expectStatus(await patient(() => ctx.get(`${cache}/${pool}`, { headers: auth })), [200], `${file} through ${cachedSources.debCache}`);
 }
 
+/**
+ * Pushes {@link ollamaCached} into the source and pulls it through the remote as `ollama pull` does (formats/ollama.md R-OLL-018): the
+ * remote lists the tag as a version once the pull is counted, with the page of a pushed model.
+ */
+async function cacheOllama(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
+  const { name, tag } = ollamaCached;
+  const m = ollamaCachedModel();
+  await pushOllamaModel(ctx, `/api/ollama/${otherProject}/${cachedSources.ollama}/v2`, auth, name, tag, m);
+  await pullOllamaModel(ctx, `/api/ollama/${otherProject}/${cachedSources.ollamaCache}/v2`, auth, name, tag, m);
+}
+
 /** The packages the list API answers for a repository, with their descriptions. */
 async function listed(ctx: APIRequestContext, auth: Record<string, string>, repo: string, format: string): Promise<{ name: string; description?: string }[]> {
   const res = await ctx.get(`/api/v1/packages?format=${format}&repository=${encodeURIComponent(repo)}`, { headers: auth });
@@ -193,7 +205,7 @@ async function until(seconds: number, what: string, ok: () => Promise<boolean>):
  * cached.
  */
 export async function removeCachedSources(admin: Api): Promise<void> {
-  for (const key of [cachedSources.npm, cachedSources.deb]) {
+  for (const key of [cachedSources.npm, cachedSources.deb, cachedSources.ollama]) {
     const path = `/api/v1/projects/${otherProject}/repositories/${key}`;
     await expectStatus(await admin.delete(path), [202, 204, 404], `delete the source ${key}`);
     await until(120, `the deletion of ${key}`, async () => (await admin.get(path)).status() === 404);
@@ -201,13 +213,17 @@ export async function removeCachedSources(admin: Api): Promise<void> {
 }
 
 /**
- * The cached versions of both formats, as the power user, and the wait for their description: the package list of each remote answers
- * the description of its package once the job described the version (R-NPM-050, R-DEB-037).
+ * The cached versions of the formats, as the power user, and the wait for their description: the package list of each remote answers
+ * the description of its package once the job described the version (R-NPM-050, R-DEB-037), and an Ollama remote its model once the pull
+ * is counted (R-OLL-018).
  */
 export async function seedCachedVersions(ctx: APIRequestContext, edge: string, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   await cacheNpm(ctx, edge, auth);
   await cacheDeb(ctx, auth);
+  await cacheOllama(ctx, auth);
+  const ollama = `${otherProject}/${cachedSources.ollamaCache}`;
+  await until(120, `${ollamaCached.name} in ${ollama}`, async () => (await listed(ctx, auth, ollama, 'ollama')).some((p) => p.name === ollamaCached.name));
   for (const [repo, format, name] of [
     [`${mainProject}/${cachedSources.npmCache}`, 'npm', cachedNpm.name],
     [`${mainProject}/${cachedSources.debCache}`, 'deb', cachedDeb.name],

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // describe pushes nothing: it reads the version rows of the name and asks the view for the tag's page as the core asks, with the
@@ -160,5 +161,56 @@ func TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren(t *testing.T
 		if got := sizes[v.ID]; got.Bytes != want[v.Version] || got.Partial || got.Unknown {
 			t.Errorf("size of %s = %+v, want %d bytes", v.Version, got, want[v.Version])
 		}
+	}
+}
+
+// TestR_OLL_018_ARemotesFetchedTagHasTheModelPage: a tag a remote fetched is a version of the screens under a negative ID
+// (ollama_remote_tags, migration 00245). The page reads its manifest from the tag's entry and its config and text layers from the remote's
+// items, each by that ID, and its size is the model's, as a pushed tag's; its key is the one the view gives every tag, which the migration
+// writes in SQL. Milliseconds; bytes.
+func TestR_OLL_018_ARemotesFetchedTagHasTheModelPage(t *testing.T) {
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: newTwin(), Resolver: proceedResolver{}})
+	tw := bind(h)
+	const name, tag, id = "library/smollm2", "135m", -7
+	cfg, layers := model(tag)
+	body := manifestOf(cfg, layers)
+	putBlobs(h, name, append([]blob{cfg}, layers...)...)
+	m, err := Parse(body, TypeModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.PutManifest(t.Context(), nil, manifestInput(1, name, m)); err != nil {
+		t.Fatal(err)
+	}
+	tw.listTag(id, name, tag, body)
+
+	ref := h.Ref()
+	v := formats.ViewVersion{ID: id, Repo: formats.RepoRef{Name: ref.Name, Class: formats.Remote, Format: ref.Format}, Package: name, Version: tag}
+	got, err := viewAdapter{}.Describe(t.Context(), h, []formats.ViewVersion{v}, formats.ViewDetails|formats.ViewFacts, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, ok := got[v.ID]
+	if !ok || d.Metadata["kind"] != "model" {
+		t.Fatalf("data = %v %v, want the model's page", ok, d.Metadata)
+	}
+	if got := asJSON(t, d.Metadata[memberModelFacts]); !strings.Contains(got, `"value":"llama"`) {
+		t.Errorf("modelFacts = %s, want the config's family", got)
+	}
+	if texts, _ := d.Metadata[memberTexts].([]viewText); len(texts) != 1 || texts[0].Role != "template" || texts[0].Text != string(layers[1].data) {
+		t.Errorf("texts = %+v, want the template", texts)
+	}
+	for _, asked := range tw.fileVersions {
+		if asked != id {
+			t.Errorf("a file was read by the version ID %d, want %d", asked, id)
+		}
+	}
+
+	sizes, err := New().ViewSizes(t.Context(), h, []formats.ViewVersion{v})
+	if want := int64(len(body) + len(cfg.data) + len(layers[0].data) + len(layers[1].data)); err != nil || sizes[v.ID].Bytes != want {
+		t.Errorf("size = %+v %v, want %d: the manifest with its config and layers", sizes, err, want)
+	}
+	if k := (viewAdapter{}).SortKey(tag); string(k) != "\x00"+tag+"\x00\x01" {
+		t.Errorf("SortKey(%q) = %x, want 0x00, the tag and 0x00 0x01 as 00245 writes it", tag, k)
 	}
 }

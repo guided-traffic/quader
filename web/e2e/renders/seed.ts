@@ -79,7 +79,14 @@ export const projects = [
 export const remoteSource = { key: 'image-source', prefix: 'vendor' } as const;
 export const remoteCache = { key: 'image-cache' } as const;
 /** The repositories of the cached versions' renders (cached.ts): a local source and a remote of it, per format. */
-export const cachedSources = { npm: 'npm-docs-source', npmCache: 'npm-docs-cache', deb: 'deb-docs-source', debCache: 'deb-docs-cache' } as const;
+export const cachedSources = {
+  npm: 'npm-docs-source',
+  npmCache: 'npm-docs-cache',
+  deb: 'deb-docs-source',
+  debCache: 'deb-docs-cache',
+  ollama: 'ollama-docs-source',
+  ollamaCache: 'ollama-docs-cache',
+} as const;
 /**
  * A remote over the same upstream whose tag arrived by a background download (W-25, R-REPO-065): the seed asks only `HEAD` of the
  * tag `3.0`, an index of three platforms, and the remote downloads in the background the two of its list (`linux/amd64`,
@@ -246,6 +253,9 @@ export const repositories: readonly RepoSeed[] = [
   { project: mainProject, key: cachedSources.npmCache, format: 'npm', class: 'remote', description: 'The packages of npm-docs-source, cached.', url: `${edge}/api/npm/${otherProject}/${cachedSources.npm}/` },
   { project: otherProject, key: cachedSources.deb, format: 'deb', class: 'local', description: 'The upstream of deb-docs-cache.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: mainProject, key: cachedSources.debCache, format: 'deb', class: 'remote', description: 'The packages of deb-docs-source, cached.', url: `${edge}/api/deb/${otherProject}/${cachedSources.deb}/` },
+  // A model an Ollama remote fetched (formats/ollama.md R-OLL-018): a version of the package screens with the page of a pushed model.
+  { project: otherProject, key: cachedSources.ollama, format: 'ollama', class: 'local', description: 'The upstream of ollama-docs-cache.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: cachedSources.ollamaCache, format: 'ollama', class: 'remote', description: 'The models of ollama-docs-source, cached.', url: `${edge}/api/ollama/${otherProject}/${cachedSources.ollama}/` },
 ];
 
 /** Who is what: the project roles of R-AUTHZ-026 and the system role `admin` (R-AUTHZ-010); see R-UI-067. */

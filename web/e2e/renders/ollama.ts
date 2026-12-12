@@ -7,11 +7,12 @@ import { Schema, amend } from './answer';
  * repository's path route as `ollama push` does: each blob in one POST ?digest= with its bytes, then the manifest by its tag. The bytes
  * are a few kilobytes: a GGUF header and filler stand for the weights, the template, the system prompt, the licence and the parameters are
  * what a model of the library carries. The remote names registry.ollama.ai and fetches nothing: its page shows its own key, which needs
- * no upstream.
+ * no upstream. A second remote fetches from a local repository of the profile (cached.ts), which the seed deletes afterwards.
  *
  *   team/llama3.2:3b        a model: weights, template, system prompt, licence, parameters, and a config with every fact the page shows
  *   team/llama3.2:multi     a model list of two children, one for llama.cpp, one for MLX
  *   team/nomic-embed:latest a second model of fewer layers, so the content list has more than one row
+ *   library/qwen3:0.6b      the model the remote ollama-docs-cache fetched
  */
 
 /** The repositories: a local one the seed pushes to, and a remote of the library. */
@@ -118,6 +119,52 @@ const llamaConfig = (fileType: string, format: string): Record<string, unknown> 
 
 async function check(res: APIResponse, ok: readonly number[], what: string): Promise<void> {
   if (!ok.includes(res.status())) throw new Error(`${what}: ${res.status()} ${(await res.text()).slice(0, 600)}`);
+}
+
+/** The model a remote fetched (R-OLL-018, cached.ts): a model of the library under its size, as `ollama pull` stores it. */
+export const ollamaCached = { format: 'ollama', name: 'library/qwen3', tag: '0.6b' } as const;
+
+/** The manifest's types a client accepts on a pull. */
+export const ollamaAccept = `${typeModel}, ${typeList}`;
+
+/** {@link ollamaCached}: weights, the template, the licence and the parameters, and a config with the facts the page shows. */
+export function ollamaCachedModel(): { manifest: Buffer; blobs: Blob[] } {
+  return model(
+    {
+      model_format: 'gguf',
+      model_family: 'qwen3',
+      model_families: ['qwen3'],
+      model_type: '751.63M',
+      file_type: 'Q4_K_M',
+      capabilities: ['completion', 'tools', 'thinking'],
+      context_length: 40960,
+      architecture: 'amd64',
+      os: 'linux',
+      rootfs: { type: 'layers', diff_ids: [] },
+    },
+    [
+      blob(layer('model'), weights('qwen3:0.6b', 5120)),
+      blob(layer('template'), Buffer.from('{{- range .Messages }}<|im_start|>{{ .Role }}\n{{ .Content }}<|im_end|>\n{{ end }}<|im_start|>assistant\n')),
+      blob(layer('license'), Buffer.from('Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n')),
+      blob(layer('params'), json({ repeat_penalty: 1, stop: ['<|im_start|>', '<|im_end|>'], temperature: 0.6, top_k: 20, top_p: 0.95 })),
+    ],
+  );
+}
+
+/** Pushes a model's blobs, then its manifest under the tag, through a local repository's path route `at` (…/v2), as `ollama push` does. */
+export async function pushOllamaModel(ctx: APIRequestContext, at: string, auth: Record<string, string>, name: string, tag: string, m: { manifest: Buffer; blobs: Blob[] }): Promise<void> {
+  for (const b of m.blobs) {
+    const res = await ctx.post(`${at}/${name}/blobs/uploads/?digest=${digestOf(b.data)}`, { data: b.data, headers: { ...auth, 'Content-Type': 'application/octet-stream' } });
+    await check(res, [201], `upload ${b.mediaType} of ${name}`);
+  }
+  const res = await ctx.put(`${at}/${name}/manifests/${tag}`, { data: m.manifest, headers: { ...auth, 'Content-Type': typeModel } });
+  await check(res, [201], `push ${name}:${tag}`);
+}
+
+/** Pulls a model through a repository's path route `at` (…/v2) as `ollama pull` does: the manifest by its tag, then each blob. */
+export async function pullOllamaModel(ctx: APIRequestContext, at: string, auth: Record<string, string>, name: string, tag: string, m: { blobs: Blob[] }): Promise<void> {
+  await check(await ctx.get(`${at}/${name}/manifests/${tag}`, { headers: { ...auth, Accept: ollamaAccept } }), [200], `pull ${name}:${tag}`);
+  for (const b of m.blobs) await check(await ctx.get(`${at}/${name}/blobs/${digestOf(b.data)}`, { headers: auth }), [200], `pull ${b.mediaType} of ${name}`);
 }
 
 /** Pushes the models with the power user's personal access token through the repository's path route (R-OLL-008, R-OLL-009). */

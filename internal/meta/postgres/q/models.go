@@ -1572,6 +1572,18 @@ type OllamaRemoteKey struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type OllamaRemoteTag struct {
+	ID             int64
+	PackageID      int64
+	RepoID         int64
+	Name           string
+	Version        string
+	CreatedAt      pgtype.Timestamptz
+	ManifestSha256 []byte
+	SortKey        []byte
+	Prerelease     bool
+}
+
 type OllamaTombstone struct {
 	RepoID     int64
 	Name       string
@@ -1675,7 +1687,7 @@ type PackageVersionListing struct {
 	TrashedAt      pgtype.Timestamptz
 	DocumentSha256 []byte
 	SortKey        []byte
-	Prerelease     pgtype.Bool
+	Prerelease     bool
 }
 
 type PendingSidecar struct {

@@ -68,6 +68,7 @@ func newEnv(t *testing.T, written ...string) *tenv {
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
+		"QUADER_STORAGE_STATS_FLUSH_INTERVAL=1s",
 	}})
 	ops := e.st.User("ops")
 	e.st.Bind("admin", ops)

@@ -642,8 +642,11 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 `TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren`; integration, the subtest R-OLL-018 of
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([view_test.go](../../../test/integration/ollamalocal/view_test.go)) and of
 `TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand` (a withheld tag); web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
-`package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags are not listed on the package screens yet
-([H-3210](#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)).
+`package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags (LF-3): the view `ollama_remote_tags` of
+[00245](../../../internal/meta/postgres/migrations/00245_ollama_remote_tags.sql) and the statements that restate it
+([Q-OLL-59](#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank)); unit
+`TestR_OLL_018_ARemotesFetchedTagHasTheModelPage`, integration `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage`
+([versions_test.go](../../../test/integration/ollamaremote/versions_test.go)); renders `package-ollama-remote-versions`, `package-version-ollama-remote`.
 
 A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
 R-UI-283).
@@ -661,7 +664,9 @@ R-UI-283).
 - A tag whose manifest a restore's replay withholds (R-OLL-020) has no page: the screens list it nowhere. The read of the page's files
   (`OllamaStoredFile`) refuses what the serve check refuses as well: an item that holds a withheld manifest, and a blob of a name with a
   mark that no manifest without a mark names.
-- A model of a remote shows the same once its manifest is stored; before that, the catalogue's lookup (R-OLL-016).
+- A tag a remote fetched is a version with the same page and size once a client pulled it or the probe's download stored its model, as
+  an OCI remote's tag is ([oci.md](oci.md) R-OCI-036), its time the fetch's; before that, the catalogue's lookup (R-OLL-016). A replay
+  writes no mark in a remote (R-OLL-020), so nothing withholds a remote's tag.
 
 Acceptance criteria:
 
@@ -1178,16 +1183,26 @@ virtual repository asks no remote for any tag of it.
 `shadowCheck` of [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go), `documentTarget` of
 [remote.go](../../../internal/formats/ollama/remote.go).
 
+### Q-OLL-59 · A remote's tag is listed with the key of a tag the format does not rank
+
+Status: **Decided by the development agent** on 2026-12-12, building LF-3 — selected from the options below; it stands until the owner
+objects.
+
+Context: a remote's tags are cache entries; Q-OCI-215 lists an OCI remote's through the view `oci_remote_tags`. The generated key of an
+entry, `tag_sort_key`, is OCI's order, which ranks a tag such as `3.2` or `v1` as a version; Ollama ranks none (Q-OLL-17).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A view `ollama_remote_tags` beside OCI's, its key computed from the tag as the format's `SortKey` writes it, a tag read by the walk of the unranked part on the index of the fetch time (chosen) | A remote lists its tags in the order a local repository lists its own; no column and no index for one format | The rules stand in the view and once more per entry in the statements, as OCI's do |
+| (b) The view with `tag_sort_key` | No key of its own | A remote orders `3.2` above `latest` and a local repository the other way round |
+| (c) A key per format generated on `remote_cache_entries` | An index on the key | A column every format's entries carry for one format's order, and a rewrite of every entry |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-018; [00245](../../../internal/meta/postgres/migrations/00245_ollama_remote_tags.sql),
+[package_view.sql](../../../internal/meta/postgres/queries/package_view.sql), `CatalogueStoredVersions` of
+[upstream_catalogue.sql](../../../internal/meta/postgres/queries/upstream_catalogue.sql), `OllamaStoredFile` and `OllamaVersionSizes`
+of [ollama.sql](../../../internal/meta/postgres/queries/ollama.sql).
+
 ## What this does not cover
-
-### H-3210 · A remote's tags are not listed on the package screens
-
-Component: the package screens (R-OLL-018) and the listing they read (`package_version_listing`). Subject: a person browsing what an Ollama
-remote holds. Live. A tag a remote fetched is a cache entry, not a package version; the listing joins the cache entries of OCI remotes
-alone (`oci_remote_tags`, Q-OCI-215), so a remote's models appear in its catalogue and are pulled, but its content list and a model's page
-show none of them. What makes it real: every Ollama remote. Its end is a view of the Ollama remote's tags beside `oci_remote_tags` and
-the statements of the package view that name the format `oci`, which Q-OCI-215 names for a second format whose tags are cache entries, and
-a cache entry read by the statement `OllamaStoredFile`, which reads a repository's own files alone.
 
 ### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
 
