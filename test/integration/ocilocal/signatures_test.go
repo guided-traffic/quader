@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/vuln/imagescan"
 )
 
 // TestR_SIG_025_AnImagesDeletionTakesItsSignatures: an image with a referrer and a cosign .sig tag, as a push leaves them; the delete of
@@ -41,7 +42,7 @@ func TestR_SIG_025_AnImagesDeletionTakesItsSignatures(t *testing.T) {
 	ctx := context.Background()
 	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
 		ptx, _ := postgres.Unwrap(tx)
-		_, err := q.New(ptx).VulnImageDiscover(ctx, q.VulnImageDiscoverParams{MaxRows: 100})
+		_, err := q.New(ptx).VulnImageDiscover(ctx, q.VulnImageDiscoverParams{MaxRows: 100, Tool: imagescan.ToolGrype})
 		return err
 	}); err != nil {
 		t.Fatal(err)
