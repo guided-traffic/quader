@@ -13,7 +13,7 @@ Quader answers a refusal with one line of text, `<code>: <detail>`, which the cl
 | 404 | `not_found` | The project, the version or the file does not exist here or is hidden from you | Check the name and the address; the index is the repository URL with `simple/` |
 | 405 | `method_not_allowed` | An upload to a remote repository, which takes none | Upload to a local repository, or through a virtual one |
 | 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
-| 409 | `pypi_file_exists` | A file of this name is published, or was and was deleted, with other bytes | Publish a new version; Twine's `--skip-existing` goes on past it |
+| 409 | `pypi_file_exists` | A file of this name is published, or was and was deleted, with other bytes | Publish a new version |
 | 413 | `payload_too_large` | The file is larger than the upload limit of the repository | Make the file smaller; ask an administrator about the limit |
 | 429 | `rate_limited` | Too many requests, or too many rejected credentials from your address | Wait for the period of `Retry-After` |
 | 502 | `upstream_error` | The upstream answered with an error or with no index page, and nothing is cached | Retry later; tell an administrator when it persists |

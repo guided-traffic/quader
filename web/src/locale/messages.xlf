@@ -58647,7 +58647,7 @@
         <note category="location">src/app/features/setup/clients.ts:262</note>
       </notes>
       <segment>
-        <source>Uploads what `uv build` wrote, with the token from the variable.</source>
+        <source>Uploads what `uv build` wrote, with the token of the index `quader`, and skips a file the repository holds.</source>
       </segment>
     </unit>
     <unit id="setup.caption.poetry-source-anonymous">

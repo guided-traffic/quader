@@ -14,14 +14,15 @@ import (
 
 var update = flag.Bool("update", false, "write the golden pages of testdata/")
 
-// The Accept headers the clients send [I]: pip's and uv's prefer JSON and take HTML at a lower quality; Poetry's HTTP library sends */*.
+// The Accept headers pip 26.3.1, uv 0.13.15 and Poetry 2.5.3 send (R-PYPI-019): each prefers JSON.
 const (
-	acceptPip = "application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html; q=0.1, text/html; q=0.01"
-	acceptUV  = "application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2, text/html;q=0.01"
+	acceptPip    = "application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html; q=0.1, text/html; q=0.01"
+	acceptUV     = "application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2, text/html;q=0.01"
+	acceptPoetry = "application/vnd.pypi.simple.v1+json, */*;q=0.1"
 )
 
-// TestR_PYPI_006_TheFormFollowsAccept is the negotiation table of R-PYPI-006 (Q-PYPI-4): JSON for pip and uv, HTML for Poetry and for no
-// Accept, a latest type answered as version 1, and 406 for what accepts neither form.
+// TestR_PYPI_006_TheFormFollowsAccept is the negotiation table of R-PYPI-006 (Q-PYPI-4): JSON for pip, uv and Poetry, HTML for no Accept
+// and */*, a latest type answered as version 1, and 406 for what accepts neither form.
 func TestR_PYPI_006_TheFormFollowsAccept(t *testing.T) {
 	for _, c := range []struct {
 		accept      string
@@ -30,6 +31,7 @@ func TestR_PYPI_006_TheFormFollowsAccept(t *testing.T) {
 	}{
 		{acceptPip, JSON, MediaJSON},
 		{acceptUV, JSON, MediaJSON},
+		{acceptPoetry, JSON, MediaJSON},
 		{"*/*", HTML, "text/html; charset=utf-8"},
 		{"", HTML, "text/html; charset=utf-8"},
 		{"text/html", HTML, "text/html; charset=utf-8"},

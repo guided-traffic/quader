@@ -5292,6 +5292,8 @@ export const screens: readonly Screen[] = [
   // An Ollama repository bound to no host: the value an administrator adds; then as a bound host answers, with its guide (R-OLL-019).
   { id: 'setup-pypi-local', path: `${O}/repositories/${pypiRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-pypi-remote', path: `${P}/repositories/${pypiRepos.cache}/setup`, kinds: ['power'] },
+  // uv on the public local repository: the publish snippet sets the index's credential, which the configure snippet leaves out (R-PYPI-020).
+  { id: 'setup-pypi-uv', path: `${O}/repositories/${pypiRepos.local}/setup?client=uv`, kinds: ['power'], de: true },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).

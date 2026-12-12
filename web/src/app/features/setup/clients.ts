@@ -259,7 +259,7 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'uv.configure.token-env':
       return text($localize`:@@setup.caption.uv-token-env:uv reads the token of the index \`quader\` from these variables; put them in your shell's profile.`, null, true);
     case 'uv.publish':
-      return text($localize`:@@setup.caption.uv-publish:Uploads what \`uv build\` wrote, with the token from the variable.`);
+      return text($localize`:@@setup.caption.uv-publish:Uploads what \`uv build\` wrote, with the token of the index \`quader\`, and skips a file the repository holds.`);
     case 'poetry.configure.source':
       return text(
         reader.anonymous

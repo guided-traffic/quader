@@ -46,19 +46,20 @@ PEP 658, PEP 691, PEP 700, PEP 714; the current `api-version` is 1.4), [names](h
 | `<file>` | A distribution's file name: `six-1.17.0-py2.py3-none-any.whl`, `six-1.17.0.tar.gz` |
 
 Tags: [V] read in this repository's code; [V-live] one request to pypi.org or files.pythonhosted.org on 2026-12-12; [V-doc] read in the
-references above on 2026-12-12; [I] inferred, proven by the test the requirement names.
+references above on 2026-12-12; [V-e2e] seen in the e2e set (R-PYPI-019); [V-run] what the pinned client (R-PYPI-019) sent to a server
+that records requests, on 2026-12-12; [I] inferred, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
 
 | Fact | Tag | Used by |
 |---|---|---|
 | pip, uv and Poetry install from an index URL that ends in `simple/` and ask `<index><project>/` with the normalized name and a trailing slash; a repository may redirect another spelling | [V-doc] PEP 503 | R-PYPI-002, R-PYPI-003 |
-| pip and uv send an `Accept` that prefers `application/vnd.pypi.simple.v1+json` and accepts `text/html` with a lower q-value; Poetry reads the HTML page | [I] | R-PYPI-006, R-PYPI-019 |
+| pip, uv and Poetry ask for JSON: pip and uv send `application/vnd.pypi.simple.v1+json` first and HTML with a lower q-value, Poetry `application/vnd.pypi.simple.v1+json, */*;q=0.1` | [V-run] | R-PYPI-006, R-PYPI-019 |
 | A file's URL in a page may be relative; clients resolve it against the page's URL | [V-doc] PEP 503, PEP 691 | Q-PYPI-6 |
-| pip and uv read a wheel's core metadata from `<file URL>.metadata` when the page announces `data-core-metadata` or `core-metadata`, and verify its hash | [V-doc] PEP 658, PEP 714; [I] for the clients | R-PYPI-008 |
+| pip and uv read a wheel's core metadata from `<file URL>.metadata` when the page announces `data-core-metadata` or `core-metadata`, and verify its hash | [V-doc] PEP 658, PEP 714; [V-e2e] for uv; [I] for pip | R-PYPI-008 |
 | A yanked file is ignored unless it is the only match of an exact pin (`==`, `===`); pip and uv print the reason | [V-doc] PEP 592 | R-PYPI-012 |
 | Twine, uv and Poetry upload one file per request: `POST <repo>` as `multipart/form-data` with `:action=file_upload`, `protocol_version=1`, the core metadata as fields, at least one digest and the file in `content`; Twine follows no redirect | [V-doc] upload API; [I] for the clients | R-PYPI-009 |
-| Twine `--skip-existing` goes on after `409`; uv `publish --check-url` reads the index to skip a file it holds | [I] | R-PYPI-010 |
+| Twine stops on a `409`; its `--skip-existing` is refused for any index but pypi.org's and test.pypi.org's. `uv publish --index <name>` reads the index and uploads with the index's credential and skips a file the index lists; `--check-url` alone reads it without one | [V-e2e], [V-run] | R-PYPI-010, R-PYPI-020 |
 | Every client sends Basic credentials; the user name `__token__` with a token is the convention of tokens | [V] the authentication stage takes Basic with any user name (`stage.go` of `internal/auth`, R-AUTH-001) | R-PYPI-020 |
 | pypi.org answers a project page with `cache-control: max-age=600, public`, `vary: Accept, Accept-Encoding`, an `ETag`; its files live on `files.pythonhosted.org` at `/packages/<2>/<2>/<60 hex>/<file>` with `cache-control: max-age=365000000, immutable`; an unknown project answers `404`; `simple/Six/` answers `301` to `simple/six/` | [V-live] | R-PYPI-013, Q-PYPI-12 |
 | pypi.org's project list `simple/` is 47,374,680 bytes of JSON and 49,819,388 of HTML uncompressed | [V-live] | Q-PYPI-14, R-PYPI-016 |
@@ -300,7 +301,7 @@ flowchart LR
 
 Acceptance criteria:
 
-- Unit (`pypi/index`, `TestR_PYPI_006_…`): the negotiation table (pip's and uv's `Accept` [I], Poetry's, none, `application/json` →
+- Unit (`pypi/index`, `TestR_PYPI_006_…`): the negotiation table (pip's, uv's and Poetry's `Accept`, none, `application/json` →
   `406`); the HTML and JSON of a model of three files match golden pages of a few hundred bytes; the JSON validates against PEP 691's
   keys.
 - Integration (`pypilocal`): after an upload the project page lists the file at once; a second `GET` with the `ETag` answers `304`.
@@ -424,7 +425,7 @@ integration `TestR_PYPI_010_AFileNameIsPublishedOnce`. A delete of a version's l
 
 - **The same bytes again answer `200`** and change nothing: a client's retry after a lost answer succeeds.
 - **Other bytes under a stored file name answer `409 pypi_file_exists`**, also for a holder of `overwrite` (Q-PYPI-5). Twine
-  `--skip-existing` reads the `409` and goes on [I]. A file's hash is in lock files (`uv.lock`, `poetry.lock`, pip's `--require-hashes`)
+  stops on the `409` [V-e2e]. A file's hash is in lock files (`uv.lock`, `poetry.lock`, pip's `--require-hashes`)
   and in every page a client cached; a replaced file breaks every one of them.
 - **A deleted file name stays taken**: the delete leaves a tombstone of the name and its digest, as npm's unpublish does
   ([npm.md](npm.md) R-NPM-008) and as pypi.org does. The same bytes are accepted again (a restore from the trash, or the same build
@@ -737,25 +738,22 @@ longer runs, and Twine's refusal also read in its `settings.py`.
 | Client | Installs | Publishes | Its own difference |
 |---|---|---|---|
 | pip | the index URL; JSON by `Accept` | — | sends the credential `.netrc` holds for the index's host with its first request, no `401` before it [V-e2e]; with `--no-input` and no keyring the `401` ends it without a prompt [V-e2e]; installs with `--require-hashes` against the wheel's SHA-256 [V-e2e] and checks the `#sha256=` fragment |
-| uv | the index URL; JSON, and `.metadata` before a wheel: `uv lock` reads the core metadata and no wheel, `uv sync` the wheel once [V-e2e] | `uv publish --index <name>`, the index's `publish-url`; token as `__token__` | `--index <name>` reads the index as the check URL with the index's credential and skips a file it holds [V-e2e]; `--check-url <index>` alone reads it without a credential, takes the `401` and uploads again [V-e2e] |
-| Poetry | a source of priority `primary`; JSON: Poetry 2.5.3 sends `Accept: application/vnd.pypi.simple.v1+json, */*;q=0.1` (its `http_repository.py`) | `poetry publish -r <name>` | its own multipart form; installs through the virtual repository what it published into the deploy target [V-e2e] |
-| Twine | — | `twine upload -r <name>` (`~/.pypirc`) or `--repository-url <repo>` | sends all three digests; prints the `409` and Quader's text and stops [V-e2e]. Twine 7 refuses `--skip-existing` for any index but pypi.org's and test.pypi.org's before it sends a request [V-e2e] |
+| uv | the index URL; JSON, and `.metadata` before a wheel: `uv lock` reads the core metadata and no wheel, `uv sync` the wheel once [V-e2e] | `uv publish --index <name>`, the index's `publish-url`; token as `__token__` | `--index <name>` reads the index as the check URL with the index's credential and skips a file it holds [V-e2e]; it uploads with that credential too, `UV_PUBLISH_TOKEN` is not needed [V-run]; `--check-url <index>` alone reads it without a credential, takes the `401` and uploads again [V-e2e] |
+| Poetry | a source of priority `primary`; JSON: `Accept: application/vnd.pypi.simple.v1+json, */*;q=0.1` [V-run] | `poetry publish -r <name>` | its own multipart form; installs through the virtual repository what it published into the deploy target [V-e2e] |
+| Twine | — | `twine upload -r <name>` (`~/.pypirc`) or `--repository-url <repo>` | sends `sha256_digest` and `blake2_256_digest`, no MD5 [V-run]; prints the `409` and Quader's text and stops [V-e2e]. Twine 7 refuses `--skip-existing` for any index but pypi.org's and test.pypi.org's before it sends a request [V-e2e] |
 
 - setuptools and distutils produce the wheels and sdists; their `setup.py upload` and `register` are not supported, as pypi.org no longer
   supports them [I]. Pipenv reads pip's index settings and is not a client of its own.
-- What the set showed corrects three facts of [Client behaviour](#client-behaviour-this-page-relies-on) marked [I]: Poetry asks for JSON,
-  not HTML; Twine's `--skip-existing` reads no `409` from an index other than pypi.org; uv's check URL needs the index's credential on a
-  private repository, which `--index <name>` gives it.
 
 Acceptance criteria: R-PYPI-025's e2e set.
 
 ### R-PYPI-020 · Setup snippets and guide per client
 Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-026
 
-Status: **Built** (PY-7): [setup.go](../../../internal/formats/pypi/setup.go), the guide
+Status: **Built** (PY-7, PY-16): [setup.go](../../../internal/formats/pypi/setup.go), the guide
 [guide.go](../../../internal/formats/pypi/guide.go) with [guide/](../../../internal/formats/pypi/guide/), the captions of
 [clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_PYPI_020_*`, the kit's check of the setup, renders
-`setup-pypi-local` and `setup-pypi-remote`. The virtual class's snippets are the local's (`writable` of setup.go).
+`setup-pypi-local`, `setup-pypi-remote` and `setup-pypi-uv`. The virtual class's snippets are the local's (`writable` of setup.go).
 pip and Twine are one client (Q-PYPI-35): Twine's snippets are pip's publish snippets.
 
 The client setup (R-API-030) gives each client its snippets for the repository, with the token never on a command line (Q-PYPI-20):
@@ -763,7 +761,7 @@ The client setup (R-API-030) gives each client its snippets for the repository, 
 | Client | Install | Publish | The token |
 |---|---|---|---|
 | pip (pip and Twine) | `pip.conf`: `[global] index-url = <index>` | `~/.pypirc`: `[quader] repository = <repo>`, `username = __token__`; `twine upload -r quader dist/*` | `~/.netrc`, written by a command: `machine <host> login __token__ password <token>`; publishing `TWINE_PASSWORD` |
-| uv | `pyproject.toml`: `[[tool.uv.index]] name = "quader"`, `url = "<index>"`, `publish-url = "<repo>"`, `default = true` | `uv publish --index quader` | `UV_INDEX_QUADER_USERNAME=__token__`, `UV_INDEX_QUADER_PASSWORD`; publishing `UV_PUBLISH_TOKEN` |
+| uv | `pyproject.toml`: `[[tool.uv.index]] name = "quader"`, `url = "<index>"`, `publish-url = "<repo>"`, `default = true` | `uv publish --index quader` | `UV_INDEX_QUADER_USERNAME=__token__`, `UV_INDEX_QUADER_PASSWORD`, for installing and publishing; the publish snippet sets them itself where the configure snippet does not (a repository open to anonymous readers) |
 | Poetry | `poetry source add --priority=primary quader <index>` | `poetry config repositories.quader <repo>`, `poetry publish -r quader` | `poetry config http-basic.quader __token__`, which asks for the token at a prompt |
 
 - The commands and variables are the clients' documented ones [I]; the e2e set (R-PYPI-025) runs each client's.
@@ -911,7 +909,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019), and the image's smoke test | one image with pip, uv, Poetry and Twine; the stub's two wheels of 1.2 KB, six files of 311 bytes to 1.2 KB built in the test or by `poetry build`, about 8 KB in all; the stub as upstream | the set 26.3 and 23.8 s, its step 79 s (109 s with the client image rebuilt) in two runs [V, locally]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases**, each one thing no cheaper tier shows (Q-PYPI-21): (1) Twine uploads a wheel and an sdist to the local repository
-  (its form with three digests) and again after the bytes changed: it prints the `409` and Quader's text and stops; (2) Poetry publishes
+  (its form with SHA-256 and BLAKE2b-256) and again after the bytes changed: it prints the `409` and Quader's text and stops; (2) Poetry publishes
   through the virtual repository into its deploy target and installs from the virtual repository; (3) uv publishes to the local
   repository and skips, the second time, the file its check URL finds; it locks over the virtual repository and the remote from
   `.metadata` alone and downloads the wheel only to install it; (4) pip installs with `--require-hashes` from a private remote with the
@@ -1279,7 +1277,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Both forms from one model; HTML without `Accept`; `406` for nothing acceptable; 1.1 (chosen) | Poetry reads HTML, pip and uv prefer JSON [I]; a remote's HTML-only upstream still answers JSON; 1.1 is what Quader fills (`size`, `upload-time`, `versions`) | Two renderers |
+| (a) Both forms from one model; HTML without `Accept`; `406` for nothing acceptable; 1.1 (chosen) | pip, uv and Poetry ask for JSON [V-run]; HTML is PEP 503's form for a client that asks for no other; a remote's HTML-only upstream still answers JSON; 1.1 is what Quader fills (`size`, `upload-time`, `versions`) | Two renderers |
 | (b) HTML only | One renderer | uv and pip lose `size` and `upload-time`, which 1.1 added for their resolvers |
 | (c) Announce 1.4 | Newest | 1.2's tracks, 1.3's provenance and 1.4's status would be promises the pages do not keep |
 
@@ -1291,7 +1289,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Same bytes `200`, other bytes `409` also for `overwrite`, a deleted name tombstoned (chosen) | Lock files and cached pages hold the hash; pypi.org and npm (R-NPM-008) do the same; Twine's `--skip-existing` reads `409` | A broken file is replaced only by a new version |
+| (a) Same bytes `200`, other bytes `409` also for `overwrite`, a deleted name tombstoned (chosen) | Lock files and cached pages hold the hash; pypi.org and npm (R-NPM-008) do the same; Twine stops on the `409` and prints its text [V-e2e] | A broken file is replaced only by a new version |
 | (b) `overwrite` replaces a file | A quick fix | Every lock file that recorded the old hash fails to install; a resolver's cached page lies |
 | (c) `409` also for the same bytes | Strict | A retry after a lost answer fails |
 

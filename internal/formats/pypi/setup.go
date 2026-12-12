@@ -25,12 +25,11 @@ const (
 	tokenUser   = "__token__"
 	uvIndexUser = "UV_INDEX_QUADER_USERNAME"
 	uvIndexPass = "UV_INDEX_QUADER_PASSWORD" //nolint:gosec // the name of an environment variable, not a credential
-	uvPublish   = "UV_PUBLISH_TOKEN"         //nolint:gosec // the name of an environment variable, not a credential
 	twinePass   = "TWINE_PASSWORD"           //nolint:gosec // the name of an environment variable, not a credential
 )
 
 func optionNames() []string {
-	return []string{uvIndexPass, uvPublish, twinePass, tokenUser, "password"}
+	return []string{uvIndexPass, twinePass, tokenUser, "password"}
 }
 
 // indexURL is the expression of the index URL (R-PYPI-002): `simple/` below the repository URL, which ends in its slash.
@@ -42,7 +41,8 @@ const exampleDist = "dist/*"
 // SetupTemplates are the client setup snippets of R-PYPI-020 (Q-PYPI-20): how pip, uv and Poetry read the index, where each keeps the
 // token, how a package is installed, and how Twine, uv and Poetry publish. The token is never in pip.conf, pyproject.toml or a command a
 // shell's history keeps: pip reads it from ~/.netrc, which a command writes, because netrc expands no variable; uv and Twine from their
-// variables; Poetry from its credential store, which asks for it at a prompt. A template sees [formats.SetupData] and never a token: the
+// variables (uv's of the index, which `uv publish --index` reads the index and uploads with, R-PYPI-019); Poetry from its credential
+// store, which asks for it at a prompt. A template sees [formats.SetupData] and never a token: the
 // credential is the reference the shell expands, in a line the API drops for a reader who asked for snippets without one.
 //
 // A publish goes to the repository URL itself, Twine's, uv's and Poetry's upload URL (Q-PYPI-1); the API shows it only to a caller who
@@ -70,10 +70,12 @@ username = ` + tokenUser + "\n"
 		}
 		return s + "default = true\n"
 	}
-	uvEnv := `{{if .RequiresAuth}}export ` + uvIndexUser + `=` + tokenUser + `
+	uvCreds := `export ` + uvIndexUser + `=` + tokenUser + `
 export ` + uvIndexPass + `="` + formats.SetupTokenRef + `"
-{{end}}`
-	uvPublishCmd := uvPublish + `="` + formats.SetupTokenRef + `" uv publish --index quader` + "\n"
+`
+	uvEnv := `{{if .RequiresAuth}}` + uvCreds + `{{end}}`
+	// The publish needs the credential the configure snippet sets only for a repository that is not open to anonymous readers.
+	uvPublishCmd := `{{if and (not .RequiresAuth) (not .Anonymous)}}` + uvCreds + `{{end}}uv publish --index quader` + "\n"
 	poetrySource := `poetry source add --priority=primary quader {{shell (printf "%ssimple/" .RegistryURL)}}
 {{if .RequiresAuth}}poetry config http-basic.quader ` + tokenUser + `
 {{end}}`

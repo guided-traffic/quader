@@ -57,7 +57,7 @@ func TestR_PYPI_020_TheSnippetsOfEveryClientAndClass(t *testing.T) {
 		"uv.token-env.configure": "export UV_INDEX_QUADER_USERNAME=__token__\n" +
 			"export UV_INDEX_QUADER_PASSWORD=\"" + formats.SetupTokenRef + "\"\n",
 		"uv.install":              "uv add <package>\n",
-		"uv.publish":              "UV_PUBLISH_TOKEN=\"" + formats.SetupTokenRef + "\" uv publish --index quader\n",
+		"uv.publish":              "uv publish --index quader\n",
 		"poetry.source.configure": "poetry source add --priority=primary quader " + index + "\npoetry config http-basic.quader __token__\n",
 		"poetry.install":          "poetry add <package>\n",
 		"poetry.publish":          "poetry config repositories.quader " + repo + "\npoetry publish -r quader\n",
@@ -88,6 +88,21 @@ func TestR_PYPI_020_TheSnippetsOfEveryClientAndClass(t *testing.T) {
 			t.Errorf("no template %s", id)
 		}
 	}
+	// uv publish reads the index and uploads with the index's credential (R-PYPI-019): the configure snippet sets it for a private
+	// repository; for one open to anonymous readers the publish snippet sets it itself, and without a credential it sets none.
+	public := setupData(false)
+	public.Anonymous = false
+	for _, tpl := range New().SetupTemplates() {
+		if tpl.ID != "uv.publish" {
+			continue
+		}
+		if got, w := renderSetup(t, tpl, public), want["uv.token-env.configure"]+want["uv.publish"]; got != w {
+			t.Errorf("uv.publish of a public repository =\n%s\nwant\n%s", got, w)
+		}
+		if got := renderSetup(t, tpl, setupData(false)); got != want["uv.publish"] {
+			t.Errorf("uv.publish without a credential = %q, want %q", got, want["uv.publish"])
+		}
+	}
 	// A remote shows uv's pyproject.toml without a publish URL, a local and a virtual repository with one.
 	for class, wantID := range map[formats.Class]string{formats.Local: "uv.pyproject.configure", formats.Virtual: "uv.pyproject.configure", formats.Remote: "uv.pyproject-read.configure"} {
 		var ids []string
@@ -104,7 +119,7 @@ func TestR_PYPI_020_TheSnippetsOfEveryClientAndClass(t *testing.T) {
 
 // credentialLine is the only form of a line that may hold the token reference (Q-PYPI-20): a variable assigned in the environment,
 // alone or as the prefix of one command, or the shell's builtin printf that appends the netrc line, which no process list shows.
-var credentialLine = regexp.MustCompile(`^(export )?[A-Z_]+="\$\{QUADER_TOKEN\}"( \\| uv publish --index quader)?$|^printf 'machine %s login __token__ password %s\\n' \S+ "\$\{QUADER_TOKEN\}" >>~/\.netrc$`)
+var credentialLine = regexp.MustCompile(`^(export )?[A-Z_]+="\$\{QUADER_TOKEN\}"( \\)?$|^printf 'machine %s login __token__ password %s\\n' \S+ "\$\{QUADER_TOKEN\}" >>~/\.netrc$`)
 
 // TestR_PYPI_020_NoSnippetHoldsTheTokenOnACommandLine: the token reference stands only in a variable or the netrc builtin, never as the
 // argument of pip, uv, Poetry or Twine, and never in pip.conf, pyproject.toml or ~/.pypirc. Strings, milliseconds.

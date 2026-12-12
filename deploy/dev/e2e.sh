@@ -128,7 +128,7 @@
 #   e2e.sh ollama-clients-down  removes the Ollama client pod and its namespace
 #   e2e.sh pypi         the PyPI acceptance tests (every TestR_PYPI_019_...): the counting Python package index test upstream and one client pod
 #                       (pip, uv, Poetry and Twine in the namespace quader-e2e-pypi); the default profile; a local, a remote of the stub
-#                       and a virtual repository over both; twine upload and --skip-existing, poetry publish through the virtual repository
+#                       and a virtual repository over both; twine upload and its 409, poetry publish through the virtual repository
 #                       and poetry install from it, uv publish with its check URL and uv pip install over the remote, pip install
 #                       --require-hashes with the credential in .netrc and without one; CI: job e2e-pypi
 #   e2e.sh pypi-clients  the smoke test of the PyPI client pod (every client is the release its pin names, the CA is trusted, the edge

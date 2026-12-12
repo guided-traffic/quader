@@ -8,7 +8,7 @@ package e2e
 // repository over both whose deploy target is the local one. Each case is one thing a client does that no cheaper tier shows, with the
 // client's configuration written in the form the setup snippets give (R-PYPI-020) in a home of the case's own:
 //
-//  1. Twine uploads a wheel and an sdist to the local repository, its form with three digests, and again after the bytes changed: it
+//  1. Twine uploads a wheel and an sdist to the local repository, its form with SHA-256 and BLAKE2b-256, and again after the bytes changed: it
 //     prints Quader's 409 with its text and stops (Twine 7 refuses --skip-existing for any index but pypi.org's and test.pypi.org's).
 //  2. Poetry publishes through the virtual repository into its deploy target and installs from the virtual repository, a source of
 //     priority primary with the http-basic credential.
@@ -441,7 +441,7 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 		home := pyHome(t, e.withToken(files))
 		const twine = `TWINE_PASSWORD="$QUADER_TOKEN" twine upload --non-interactive --disable-progress-bar --verbose -r quader `
 
-		// Twine's form carries md5_digest, sha256_digest and blake2_256_digest; Quader checks the first two against the bytes (R-PYPI-010).
+		// Twine 7's form carries sha256_digest and blake2_256_digest; Quader checks the SHA-256 against the bytes (R-PYPI-009).
 		before := pyServedNow(t)
 		pyMust(t, home, twine+"first/*")
 		mid := pyServedNow(t)
@@ -506,8 +506,9 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 	t.Run("R-PYPI-008 R-PYPI-019 uv skips the file its check URL finds and resolves over the remote from the core metadata alone", func(t *testing.T) {
 		wheel := pypistub.Wheel(pyUV, "1.0.0", "VALUE = \"uv\"\n")
 		// The snippets of R-PYPI-020: the index in pyproject.toml with its publish URL, the credential in UV_INDEX_QUADER_USERNAME and
-		// _PASSWORD, publishing with UV_PUBLISH_TOKEN. `uv publish --index quader` is `--publish-url <repo> --check-url <index>`, and it
-		// reads the check URL with the index's credential: with --check-url alone uv reads it without one, takes the 401 and uploads.
+		// _PASSWORD. `uv publish --index quader` is `--publish-url <repo> --check-url <index>`, and it reads the check URL and uploads with
+		// the index's credential, so UV_PUBLISH_TOKEN below is redundant: with --check-url alone uv reads the index without one, takes the
+		// 401 and uploads.
 		index := func(url string, publish bool) []byte {
 			s := "\n[[tool.uv.index]]\nname = \"quader\"\nurl = \"" + url + "\"\ndefault = true\n"
 			if publish {

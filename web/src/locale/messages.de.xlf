@@ -65855,8 +65855,8 @@
         <note category="location">src/app/features/setup/clients.ts:262</note>
       </notes>
       <segment>
-        <source>Uploads what `uv build` wrote, with the token from the variable.</source>
-        <target>Lädt hoch, was `uv build` geschrieben hat, mit dem Token aus der Variable.</target>
+        <source>Uploads what `uv build` wrote, with the token of the index `quader`, and skips a file the repository holds.</source>
+        <target>Lädt hoch, was `uv build` geschrieben hat, mit dem Token des Index `quader`, und überspringt eine Datei, die das Repository schon hat.</target>
       </segment>
     </unit>
     <unit id="setup.caption.poetry-source-anonymous">
